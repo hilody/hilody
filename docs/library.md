@@ -119,7 +119,10 @@ trio). Readers always use stored columns and never recompute keys. Changing
     offers Undo restoring both. `confirmAndRemoveRemoteFavorite` backs
     `removeEntryOnPage` (`playlist_page_actions.dart`) on the Favorites page
     (Cancel restores edit-mode focus; off keeps the page removal with Undo; on
-    removes directly via `removeRemoteConfirmed`). `MenuActionRunner`
+    removes directly via `removeRemoteConfirmed`). A confirmed removal from the
+    library closes menus, sheets, and Song info above the page, then shows Undo
+    on the root messenger; plain and failure toasts show on the layer that is
+    open (falling back to root). `MenuActionRunner`
     (`FavoriteAction`), `FavoriteToggle` (`favorite_toggle.dart` ->
     `SongFavoriteButton` / `FavoriteButton`), and `clearFavoritesFlow`
     (`playlist_confirm_flows.dart`, checking online rows via `confirmWithCheck`

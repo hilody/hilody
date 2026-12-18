@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
@@ -35,6 +36,7 @@ import 'package:hilody_ui/hilody_ui.dart'
         KChip,
         KDestructiveButton,
         KOverlayPageScope,
+        KPullPage,
         SelectionRow,
         buildHilodyTheme;
 import 'package:material_ui/material_ui.dart';
@@ -871,8 +873,19 @@ void main() {
       },
     );
 
-    Future<({BuildContext ctx, int playlistId, TrackInfo r1Info})>
-    pumpOverlayScenario(WidgetTester tester) async {
+    Future<
+      ({
+        BuildContext ctx,
+        ProviderContainer container,
+        int playlistId,
+        TrackInfo r1Info,
+      })
+    >
+    pumpOverlayScenario(
+      WidgetTester tester, {
+      Locale locale = const Locale('en'),
+      bool usePullPage = false,
+    }) async {
       tester.view.physicalSize = const Size(500, 2600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -912,45 +925,93 @@ void main() {
       final favSub = c.listen(favoriteTrackIdsProvider, (_, _) {});
       addTearDown(favSub.close);
 
-      late BuildContext rootCtx;
       late BuildContext pageCtx;
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: c,
-          child: MaterialApp(
-            theme: buildHilodyTheme(brightness: Brightness.light),
-            locale: const Locale('en'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: Builder(
-                builder: (context) {
-                  rootCtx = context;
-                  return const Text('Library Home');
-                },
+      if (usePullPage) {
+        final router = GoRouter(
+          initialLocation: '/pull',
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (_, _) => const Scaffold(body: Text('Library Home')),
+              routes: [
+                GoRoute(
+                  path: 'pull',
+                  pageBuilder: (_, state) => KPullPage<void>(
+                    key: state.pageKey,
+                    child: Scaffold(
+                      body: Builder(
+                        builder: (inner) {
+                          pageCtx = inner;
+                          return const Text('Pull Page');
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: c,
+            child: MaterialApp.router(
+              routerConfig: router,
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              locale: locale,
+              localizationsDelegates: [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      } else {
+        late BuildContext rootCtx;
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: c,
+            child: MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              locale: locale,
+              localizationsDelegates: [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) {
+                    rootCtx = context;
+                    return const Text('Library Home');
+                  },
+                ),
               ),
             ),
           ),
-        ),
-      );
+        );
 
-      // Push a detail page so tests also prove overlay popping never pops the
-      // current page itself.
-      unawaited(
-        Navigator.of(rootCtx).push<void>(
-          MaterialPageRoute<void>(
-            builder: (context) => Scaffold(
-              body: Builder(
-                builder: (inner) {
-                  pageCtx = inner;
-                  return const Text('Library Detail Page');
-                },
+        // Push a detail page so tests also prove overlay popping never pops the
+        // current page itself.
+        unawaited(
+          Navigator.of(rootCtx).push<void>(
+            MaterialPageRoute<void>(
+              builder: (context) => Scaffold(
+                body: Builder(
+                  builder: (inner) {
+                    pageCtx = inner;
+                    return const Text('Library Detail Page');
+                  },
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
+      }
 
       final r1Info = TrackInfo(
         id: r1,
@@ -964,7 +1025,7 @@ void main() {
           locator: 'r1',
         ),
       );
-      return (ctx: pageCtx, playlistId: pl, r1Info: r1Info);
+      return (ctx: pageCtx, container: c, playlistId: pl, r1Info: r1Info);
     }
 
     testWidgets(
@@ -1043,6 +1104,10 @@ void main() {
         expect(await _favoriteIds(db), isNot(contains(r1)));
         expect(await _visibleIds(db), contains(r1));
         expect(find.byType(KOverlayPageScope), findsOneWidget);
+        expect(
+          find.text('Removed from Favorites').hitTestable(),
+          findsOneWidget,
+        );
 
         // Re-favorite from Song Info (keeps Song Info open).
         final favOffChip = find.widgetWithText(
@@ -1141,6 +1206,280 @@ void main() {
           db.tracks,
         )..where((t) => t.id.equals(r1.value))).getSingle();
         expect(row.inLibrary, 0);
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
+
+    testWidgets(
+      'Song info -> un-heart with box unchecked shows hit-testable check-off toast while Song info stays open',
+      (tester) async {
+        final s = await pumpOverlayScenario(tester);
+
+        final info = openSongInfo(s.ctx, s.r1Info);
+        await tester.pumpAndSettle();
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(KChip, en.libraryInfoFavoriteOn));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+        expect(
+          find.text('Removed from Favorites').hitTestable(),
+          findsOneWidget,
+        );
+        expect(find.text('Undo'), findsNothing);
+        expect(await _favoriteIds(db), isNot(contains(r1)));
+        expect(await _visibleIds(db), contains(r1));
+        expect(
+          (await _playlistEntries(
+            db,
+            s.playlistId,
+          )).where((e) => e.deletedAt == null),
+          hasLength(3),
+        );
+        await expectLibraryMembershipInvariant(db);
+
+        Navigator.of(s.ctx, rootNavigator: true).pop();
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 10));
+        await info;
+      },
+    );
+
+    testWidgets(
+      'Song info -> write failure shows hit-testable failure toast while Song info stays open and leaves data unchanged',
+      (tester) async {
+        final s = await pumpOverlayScenario(tester);
+
+        final info = openSongInfo(s.ctx, s.r1Info);
+        await tester.pumpAndSettle();
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        await db.customStatement(
+          'CREATE TRIGGER fail_tracks_update '
+          'BEFORE UPDATE ON tracks '
+          "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+        );
+
+        // Check ON -> removeRemoteConfirmed fails on UPDATE tracks.
+        await tester.tap(find.widgetWithText(KChip, en.libraryInfoFavoriteOn));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(SelectionRow));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(KDestructiveButton));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+        expect(
+          find.text(en.libraryFavoriteFailed).hitTestable(),
+          findsOneWidget,
+        );
+        expect(await _favoriteIds(db), contains(r1));
+        expect(await _visibleIds(db), contains(r1));
+        expect(
+          (await _playlistEntries(db, s.playlistId))
+              .where((e) => e.deletedAt == null)
+              .map((e) => (e.uid, e.sortKey, e.addedAt)),
+          [('e-loc', 'a0', 1100), ('e-r1', 'a1', 1200), ('e-r2', 'a2', 1300)],
+        );
+        await expectLibraryMembershipInvariant(db);
+
+        // Let the first toast close, then fail check-off write via trigger.
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(find.text(en.libraryFavoriteFailed), findsNothing);
+
+        await db.customStatement('DROP TRIGGER fail_tracks_update');
+        await db.customStatement(
+          'CREATE TRIGGER fail_entries_delete '
+          'BEFORE DELETE ON playlist_entries '
+          "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+        );
+
+        await tester.tap(find.widgetWithText(KChip, en.libraryInfoFavoriteOn));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+        expect(
+          find.text(en.libraryFavoriteFailed).hitTestable(),
+          findsOneWidget,
+        );
+        expect(await _favoriteIds(db), contains(r1));
+        expect(await _visibleIds(db), contains(r1));
+        await expectLibraryMembershipInvariant(db);
+
+        // Also verify adding heart failure via INSERT trigger while Song info
+        // stays open (un-heart first with triggers dropped, then reject INSERT).
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await db.customStatement('DROP TRIGGER fail_entries_delete');
+
+        await tester.tap(find.widgetWithText(KChip, en.libraryInfoFavoriteOn));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(FilledButton));
+        await tester.pumpAndSettle();
+        expect(await _favoriteIds(db), isNot(contains(r1)));
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+
+        await db.customStatement(
+          'CREATE TRIGGER fail_entries_insert '
+          'BEFORE INSERT ON playlist_entries '
+          "BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+        );
+
+        await tester.tap(find.widgetWithText(KChip, en.libraryInfoFavoriteOff));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+        expect(
+          find.text(en.libraryFavoriteFailed).hitTestable(),
+          findsOneWidget,
+        );
+        expect(await _favoriteIds(db), isNot(contains(r1)));
+        expect(await _visibleIds(db), contains(r1));
+        await expectLibraryMembershipInvariant(db);
+
+        await db.customStatement('DROP TRIGGER fail_entries_insert');
+        Navigator.of(s.ctx, rootNavigator: true).pop();
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 10));
+        await info;
+      },
+    );
+
+    testWidgets(
+      'Song info -> adding heart to an online song outside the library shows hit-testable library toast while Song info stays open',
+      (tester) async {
+        final rOut = TrackId(
+          await addLibraryTrack(
+            db,
+            source: remoteSrc,
+            locator: 'r-out',
+            title: 'Starboy',
+            artists: ['The Weeknd'],
+            album: 'Starboy',
+            status: TrackStatus.remote,
+          ),
+        );
+        final rOutInfo = TrackInfo(
+          id: rOut,
+          title: 'Starboy',
+          status: TrackAvailability.remote,
+          relPath: 'r-out',
+          artist: 'The Weeknd',
+          remote: RemoteTrackInfo(
+            sourceId: remoteSrc,
+            installId: 'audius',
+            locator: 'r-out',
+          ),
+        );
+        final s = await pumpOverlayScenario(tester, locale: const Locale('vi'));
+
+        final info = openSongInfo(s.ctx, rOutInfo);
+        await tester.pumpAndSettle();
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(KChip, vi.libraryInfoFavoriteOff));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+        expect(
+          find.text('Đã thêm vào Yêu thích và Thư viện').hitTestable(),
+          findsOneWidget,
+        );
+        expect(await _favoriteIds(db), contains(rOut));
+        expect(await _visibleIds(db), contains(rOut));
+        await expectLibraryMembershipInvariant(db);
+
+        Navigator.of(s.ctx, rootNavigator: true).pop();
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 10));
+        await info;
+      },
+    );
+
+    testWidgets(
+      'confirmAndRemoveRemoteFavorite closes overlays above the page and shows hit-testable Undo',
+      (tester) async {
+        final s = await pumpOverlayScenario(tester);
+
+        final info = openSongInfo(s.ctx, s.r1Info);
+        await tester.pumpAndSettle();
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        final flow = confirmAndRemoveRemoteFavorite(
+          s.ctx,
+          r1,
+          title: 'Blinding Lights',
+          now: () => 5000,
+          container: s.container,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(SelectionRow));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(KDestructiveButton));
+        await tester.pumpAndSettle();
+
+        expect(await flow, RemoteUnfavoriteOutcome.removedFromLibrary);
+        expect(find.byType(KOverlayPageScope), findsNothing);
+        expect(find.text('Library Detail Page'), findsOneWidget);
+        await info;
+        expect(await _favoriteIds(db), isNot(contains(r1)));
+        expect(await _visibleIds(db), isNot(contains(r1)));
+        expect(find.text('Undo').hitTestable(), findsOneWidget);
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        expect(await _favoriteIds(db), contains(r1));
+        expect(await _visibleIds(db), contains(r1));
+        expect(
+          (await _playlistEntries(db, s.playlistId))
+              .where((e) => e.deletedAt == null)
+              .map((e) => (e.uid, e.sortKey, e.addedAt)),
+          [('e-loc', 'a0', 1100), ('e-r1', 'a1', 1200), ('e-r2', 'a2', 1300)],
+        );
+        await expectLibraryMembershipInvariant(db);
+      },
+    );
+
+    testWidgets(
+      'confirmed removal closes overlays above a page-backed KPullPage while keeping the KPullPage open',
+      (tester) async {
+        final s = await pumpOverlayScenario(tester, usePullPage: true);
+        expect(find.text('Pull Page').hitTestable(), findsOneWidget);
+
+        final info = openSongInfo(s.ctx, s.r1Info);
+        await tester.pumpAndSettle();
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(KChip, en.libraryInfoFavoriteOn));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(SelectionRow));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(KDestructiveButton));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(KOverlayPageScope), findsNothing);
+        await info;
+        await tester.pump(const Duration(milliseconds: 10));
+        expect(find.text('Pull Page').hitTestable(), findsOneWidget);
+        expect(find.text('Library Home').hitTestable(), findsNothing);
+        expect(find.text('Undo').hitTestable(), findsOneWidget);
+        expect(await _favoriteIds(db), isNot(contains(r1)));
+        expect(await _visibleIds(db), isNot(contains(r1)));
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pull Page').hitTestable(), findsOneWidget);
+        expect(await _favoriteIds(db), contains(r1));
+        expect(await _visibleIds(db), contains(r1));
         await expectLibraryMembershipInvariant(db);
       },
     );
