@@ -583,6 +583,7 @@ void main() {
     await planStarted.future;
     final stopping = rig.driver.stop();
     // Let the tool timeout fire after the stop, then release the plan.
+    // reuse-ok: test-real-sleep: negative-past-interval: the real 50 ms tool timeout must fire after the stop; no hook observes it (the cancel flag is already true from the stop)
     await Future<void>.delayed(const Duration(milliseconds: 200));
     planGate.complete();
     await stopping;
