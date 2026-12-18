@@ -144,7 +144,7 @@ Future<({ResolvedTracks tracks, bool limit})> resolveTracks(
       refusal = 'trackIds is empty';
     } else if (found.absent.isEmpty && notApproved.isNotEmpty) {
       refusal =
-          'none of the ids was $notOnApprovedCardText: ${notApproved.join(', ')}';
+          'every id was $notOnApprovedCardText: ${notApproved.join(', ')}';
     } else if (notApproved.isNotEmpty) {
       refusal =
           'none of the ids could be used (not in library: '

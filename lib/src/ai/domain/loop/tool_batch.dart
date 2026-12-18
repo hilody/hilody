@@ -66,6 +66,7 @@ class ToolBatch {
               card,
               stoppedByUserText,
               reason: 'stopped',
+              extra: const [ErrorPart(code: batchStoppedCode, kind: 'stopped')],
               from: AiMessageState.allowed,
             )) {
               return BatchEnd.failed;
@@ -125,6 +126,7 @@ class ToolBatch {
     AiMessage card,
     String text, {
     String? reason,
+    List<AiPart> extra = const [],
     AiMessageState from = AiMessageState.allowed,
   }) async {
     final call = callOf(card);
@@ -134,7 +136,10 @@ class ToolBatch {
         card.id,
         from: from,
         to: AiMessageState.skipped,
-        parts: skippedParts(card, call, text, reason: reason),
+        parts: [
+          ...skippedParts(card, call, text, reason: reason),
+          ...extra,
+        ],
       ),
     );
   }

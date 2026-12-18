@@ -144,8 +144,9 @@ refuse them.
     `TurnState.error`. On a later retry, open `allowed` / `pending` rows in a
     halted, limited, stopped, or too-large round are skipped first (`SkipCards`
     and re-check in `ToolBatch._runOne`) and never executed; `done` writes that
-    settled during grace or after Stop persist `ErrorPart(batchHaltedCode)` /
-    `ErrorPart(batchStoppedCode)` so a fresh driver still recognizes the halt.
+    settled during grace or after Stop — and `ToolBatch` stop-skipped rows —
+    persist `ErrorPart(batchHaltedCode)` / `ErrorPart(batchStoppedCode)` so a
+    fresh driver still recognizes the halt.
   - **Tool timeouts and cooperative write cancellation (`tool_batch.dart`, `write_tool_base.dart`, `tool_env.dart`):**
     Each tool run gets a cooperative `ToolEnv.cancelled` flag (`timedOut ||
     stopRequested`) checked by `WriteTool.call` after `plan()` and before
@@ -209,15 +210,19 @@ refuse them.
   5. for user-approved calls, `callHash(call)` (SHA-256 over canonical key-sorted
      arguments) matches `approvedHash`.
   6. **Approval scope (`ConfirmPart.approvedTrackIds`, `ToolEnv.approvedTrackIds`):**
-     When the user taps Allow on a card that displayed a preview, `ConfirmCard`
-     passes the preview's song ids through `allow(shownTrackIds:)` and the store
-     persists them on `ConfirmPart.approvedTrackIds` (`null` for older cards or
-     cards shown without a preview, leaving no extra restriction; `callHash` is
-     unchanged). At run time `ToolBatch` passes the set into `ToolEnv`; every
-     write tool acts only on items whose song id is in the set (add/play tools
-     filter `trackIds` before library lookup in `resolveTracks`; remove tools
-     keep only entries whose track id was approved) and reports dropped ids to
-     the model (`notApproved`, `"not on the approved card"`).
+     `ConfirmCard` keeps Allow disabled while `chatConfirmPreviewProvider` is
+     loading (Deny stays enabled). Once the preview settles, tapping Allow
+     passes every song id in the card's preview (`preview.tracks`) — the whole
+     card list, including rows folded behind "+N" — through
+     `allow(shownTrackIds:)` and the store persists them on
+     `ConfirmPart.approvedTrackIds` (`null` for older cards or cards whose
+     preview settled to `null` after a failure/refusal, leaving no extra
+     restriction; `callHash` is unchanged). At run time `ToolBatch` passes the
+     set into `ToolEnv`; every write tool acts only on items whose song id is
+     in the set (add/play tools filter `trackIds` before library lookup in
+     `resolveTracks`; remove tools keep only entries whose track id was
+     approved) and reports dropped ids to the model (`notApproved`,
+     `"not on the approved card"`).
   Pending confirmation cards expire after `pendingCardLifetime = 24 h`.
 - **Conversation store & CAS invariants (`conversation_store.dart`, `conversation_rows.dart`):**
   - Every state transition is a compare-and-set (`UPDATE ... WHERE state = from`):
@@ -229,11 +234,15 @@ refuse them.
     `liveTextBytes = 256 KiB` (truncates with `liveTextTruncationMarker` `\n[…]`),
     `partsJsonBytes = 1 MiB`, `blobBytes = 256 KiB` (oversized provider blobs
     replaced by `oversizeBlobMarker` `{"tooLarge":true}` and flattened on
-    `endTurn`; any non-terminal or preview-limit drafts of that round are
-    inserted directly as `skipped` with `tooLargeSkippedText` in the same
-    `completeRound` transaction — pending writes with a denied `too_large`
-    confirm part, too-large winning over a simultaneous preview limit, while
-    non-limit terminal refusals keep their own outcome),
+    `endTurn`; when the round has calls, the assistant row is persisted as
+    `error(too_large)` with `ErrorPart('too_large')` so it survives flattening
+    and `TurnInspector` / `ChatLoop` keep the turn ended in `error(too_large)`
+    without retrying a model round, and any non-terminal or preview-limit
+    drafts of that round are inserted directly as `skipped` with
+    `tooLargeSkippedText` in the same `completeRound` transaction — pending
+    writes with a denied `too_large` confirm part, too-large winning over a
+    simultaneous preview limit, while non-limit terminal refusals keep their
+    own outcome),
     `conversationBlobBytes = 4 MiB`. Violations mark a still-streaming message
     `error(too_large)` and throw `AiStoreTooLarge`; if another caller already
     ended the message, `completeRound` returns lost without throwing or writing.

@@ -499,7 +499,17 @@ void main() {
         'startIndex': 0,
       }, env);
       expect(badStart.isError, isTrue);
-      expect(badStart.text, contains(notOnApprovedCardText));
+      expect(
+        badStart.text,
+        'the song at startIndex was $notOnApprovedCardText',
+      );
+
+      final noneApproved = await tool('queue_tracks').run({
+        'trackIds': [2],
+      }, env);
+      expect(noneApproved.isError, isTrue);
+      expect(noneApproved.text, 'every id was $notOnApprovedCardText: 2');
+      expect(pw.queued, hasLength(1));
     });
 
     test(
@@ -534,7 +544,7 @@ void main() {
           'trackIds': [2],
         }, env);
         expect(noneApproved.isError, isTrue);
-        expect(noneApproved.text, contains(notOnApprovedCardText));
+        expect(noneApproved.text, 'every id was $notOnApprovedCardText: 2');
         expect(pw.created, hasLength(1));
       },
     );
@@ -588,6 +598,21 @@ void main() {
       expect(json(rp)['notInPlaylist'], isEmpty);
       expect(json(rp)['notApproved'], [6]);
       expect(json(rp)['notApprovedReason'], notOnApprovedCardText);
+
+      final rqNone = await tool('remove_from_queue').run({
+        'entryIds': [102],
+      }, env);
+      expect(rqNone.isError, isTrue);
+      expect(rqNone.text, 'every id was $notOnApprovedCardText: 102');
+      expect(pw.removals, hasLength(1));
+
+      final rpNone = await tool('remove_from_playlist').run({
+        'playlistId': 7,
+        'entryIds': [6],
+      }, env);
+      expect(rpNone.isError, isTrue);
+      expect(rpNone.text, 'every id was $notOnApprovedCardText: 6');
+      expect(plw.removals, hasLength(1));
     });
   });
 }

@@ -192,7 +192,7 @@ class RemoveFromQueueTool extends WriteTool {
     }
     if (approved != null && removable.isEmpty && notApproved.isNotEmpty) {
       return WritePlan.refuse(
-        'none of the entries was $notOnApprovedCardText: '
+        'every id was $notOnApprovedCardText: '
         '${notApproved.join(', ')}',
       );
     }

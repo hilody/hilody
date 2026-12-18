@@ -47,7 +47,7 @@ class CreatePlaylistTool extends WriteTool {
     if (t.visible.isEmpty && args.trackIds.isNotEmpty) {
       if (t.absent.isEmpty && t.notApproved.isNotEmpty) {
         return WritePlan.refuse(
-          'none of the ids was $notOnApprovedCardText: '
+          'every id was $notOnApprovedCardText: '
           '${t.notApproved.join(', ')}',
         );
       }
@@ -211,7 +211,7 @@ class RemoveFromPlaylistTool extends WriteTool {
     if (removable.isEmpty) {
       return WritePlan.refuse(
         notApproved.isNotEmpty
-            ? 'none of the entries was $notOnApprovedCardText: '
+            ? 'every id was $notOnApprovedCardText: '
                   '${notApproved.join(', ')}'
             : 'none of the entries is in playlist $id',
       );
