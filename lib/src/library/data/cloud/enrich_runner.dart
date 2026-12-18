@@ -9,6 +9,7 @@ import '../../../database/remote_library_folders.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/path/posix_path.dart';
 import '../../../foundation/result.dart';
+import '../../../media/domain/cover_colors.dart' as media;
 import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../../storage/domain/cloud/remote_entry.dart';
 import '../../../storage/domain/cloud/scan_scope.dart';
@@ -17,10 +18,13 @@ import '../../../storage/domain/cloud/storage_provider.dart';
 import '../../../storage/domain/net/source_priority.dart';
 import '../../domain/cloud/cloud_versions.dart';
 import '../../domain/cloud/paged_listing.dart';
+import '../../domain/scan/album_grouping.dart';
 import '../../domain/scan/lrc_match.dart';
 import '../../domain/scan/native_failure.dart';
+import '../../domain/scan/read_rules.dart';
 import '../../domain/scan/scan_diff.dart';
 import '../../domain/scan/tag_read.dart';
+import '../scan/library_passes.dart' as library_passes;
 import '../scan/native_cover_maker.dart';
 import '../scan/native_tag_reader.dart';
 import '../scan/scan_writer.dart';
@@ -116,9 +120,15 @@ class EnrichRetry {
 }
 
 class EnrichRunner {
-  EnrichRunner(this.db, ReadCloudTags reader, {this.covers})
-    : read = reader,
-      dav = null;
+  EnrichRunner(
+    this.db,
+    ReadCloudTags reader, {
+    this.covers,
+    this.readRules,
+    this.albumGrouping,
+    this.runLibraryPasses,
+  }) : read = reader,
+       dav = null;
 
   EnrichRunner.webDav(
     this.db,
@@ -126,6 +136,10 @@ class EnrichRunner {
     Directory cache, {
     DecodeTags<TagRead>? decode,
     ExtractFolderCover? extract,
+    CoverMaker? coverMaker,
+    this.readRules,
+    this.albumGrouping,
+    this.runLibraryPasses,
   }) : read = null,
        covers = null,
        dav = (
@@ -133,6 +147,7 @@ class EnrichRunner {
          cache: cache,
          decode: decode,
          extract: extract,
+         coverMaker: coverMaker ?? const RustCoverMaker(),
        );
 
   final ({
@@ -140,11 +155,15 @@ class EnrichRunner {
     Directory cache,
     DecodeTags<TagRead>? decode,
     ExtractFolderCover? extract,
+    CoverMaker coverMaker,
   })?
   dav;
   final AppDatabase db;
   final ReadCloudTags? read;
   final CloudCoverRedo? covers;
+  final LibraryReadRules Function()? readRules;
+  final AlbumGrouping Function()? albumGrouping;
+  final Future<void> Function(Set<String> baseTitleKeys)? runLibraryPasses;
   final _retry = EnrichRetry();
 
   Future<int> run(
@@ -176,7 +195,7 @@ class EnrichRunner {
         index,
         config.extract ??
             (path, {required sidecars}) async {
-              final results = await const RustCoverMaker().extract(
+              final results = await config.coverMaker.extract(
                 cacheDir: config.cache.path,
                 items: [(trackId: 0, path: path)],
                 sidecars: sidecars,
@@ -185,7 +204,22 @@ class EnrichRunner {
               if (result.cacheFailure || result.error?.transient == true) {
                 throw const SourceError(SourceErrorKind.protocol);
               }
-              return result.key;
+              final key = result.key;
+              final colors = result.colors;
+              if (key != null &&
+                  key.isNotEmpty &&
+                  colors != null &&
+                  colors.palette.isNotEmpty) {
+                await upsertCoverColors(
+                  db,
+                  coverKey: key,
+                  seed: colors.seed,
+                  colors: colors.palette,
+                  version: media.coverColorsVersion,
+                  now: DateTime.now().millisecondsSinceEpoch,
+                );
+              }
+              return key;
             },
       );
       ranges = RangeTagReader(
@@ -205,79 +239,108 @@ class EnrichRunner {
     position._lastFailure = 0;
     var after = start, done = 0;
     int? through;
-    while (!cancel.isCancelled) {
-      final page = await pendingTracks(
-        db,
-        source.id,
-        after: after,
-        through: through,
-        includePresent: includePresent,
-        covers: covers != null || ranges != null,
-        limit: ranges == null ? 128 : writeBatchRows,
-      );
-      if (page.isEmpty) {
-        if (through != null || start == 0) break;
-        through = start;
-        after = 0;
-        continue;
-      }
-      after = page.last.id;
-      if (ranges != null) {
-        try {
-          final count = await _rangePage(
-            source,
-            page,
-            ranges,
-            cancel,
-            position,
-          );
-          done += count;
-          if (count > 0) progress?.call(done);
-        } catch (_) {
-          cancel.cancel();
-          rethrow;
+    LibraryReadRules? cachedRules;
+    LibraryReadRules? activeRules() => cachedRules ??= readRules?.call();
+    final affectedBaseTitles = <String>{};
+    try {
+      while (!cancel.isCancelled) {
+        final page = await pendingTracks(
+          db,
+          source.id,
+          after: after,
+          through: through,
+          includePresent: includePresent,
+          covers: covers != null || ranges != null,
+          limit: ranges == null ? 128 : writeBatchRows,
+        );
+        if (page.isEmpty) {
+          if (through != null || start == 0) break;
+          through = start;
+          after = 0;
+          continue;
         }
-        continue;
-      }
-      var next = 0;
-      Object? failure;
-      StackTrace? trace;
-      Future<void> worker() async {
-        while (!cancel.isCancelled && next < page.length) {
-          final track = page[next++];
+        after = page.last.id;
+        if (ranges != null) {
           try {
-            if (track.tagsVersion < cloudTagsVersion) {
-              final tags = await read!(track, cancel);
-              if (cancel.isCancelled || tags.error?.transient == true) {
+            final count = await _rangePage(
+              source,
+              page,
+              ranges,
+              cancel,
+              position,
+              activeRules,
+              affectedBaseTitles,
+            );
+            done += count;
+            if (count > 0) progress?.call(done);
+          } catch (_) {
+            cancel.cancel();
+            rethrow;
+          }
+          continue;
+        }
+        var next = 0;
+        Object? failure;
+        StackTrace? trace;
+        Future<void> worker() async {
+          while (!cancel.isCancelled && next < page.length) {
+            final track = page[next++];
+            try {
+              if (track.tagsVersion < cloudTagsVersion) {
+                final tags = await read!(track, cancel);
+                if (cancel.isCancelled || tags.error?.transient == true) {
+                  continue;
+                }
+                if (!await _commit(
+                  source,
+                  track,
+                  tags,
+                  cancel,
+                  activeRules(),
+                  affectedBaseTitles,
+                )) {
+                  continue;
+                }
+              }
+              if (!cancel.isCancelled &&
+                  track.coverScanVersion < cloudCoverVersion) {
+                await covers?.run(track, cancel);
+              }
+              if (!cancel.isCancelled) {
+                done++;
+                progress?.call(done);
+              }
+            } catch (e, st) {
+              // A file ACL failure says nothing about account access.
+              if (e is SourceError && fileScoped(e)) {
+                if (track.id > position._lastFailure) {
+                  position._lastFailure = track.id;
+                }
                 continue;
               }
-              if (!await _commit(source, track, tags, cancel)) continue;
+              failure ??= e;
+              trace ??= st;
+              cancel.cancel();
             }
-            if (!cancel.isCancelled &&
-                track.coverScanVersion < cloudCoverVersion) {
-              await covers?.run(track, cancel);
-            }
-            if (!cancel.isCancelled) {
-              done++;
-              progress?.call(done);
-            }
-          } catch (e, st) {
-            // A file ACL failure says nothing about account access.
-            if (e is SourceError && fileScoped(e)) {
-              if (track.id > position._lastFailure) {
-                position._lastFailure = track.id;
-              }
-              continue;
-            }
-            failure ??= e;
-            trace ??= st;
-            cancel.cancel();
           }
         }
-      }
 
-      await Future.wait(List.generate(workers, (_) => worker()));
-      if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+        await Future.wait(List.generate(workers, (_) => worker()));
+        if (failure != null) Error.throwWithStackTrace(failure!, trace!);
+      }
+    } finally {
+      if (affectedBaseTitles.isNotEmpty) {
+        final run = runLibraryPasses;
+        if (run != null) {
+          await run(affectedBaseTitles);
+        } else {
+          await library_passes.runLibraryPasses(
+            db,
+            grouping: albumGrouping?.call() ?? AlbumGrouping.defaults,
+            baseTitleKeys: affectedBaseTitles,
+          );
+        }
+      }
     }
     return done;
   }
@@ -287,6 +350,8 @@ class EnrichRunner {
     Track track,
     TagRead tags,
     CancelToken cancel,
+    LibraryReadRules? rules,
+    Set<String> affectedBaseTitles,
   ) => db.transaction(() async {
     final current = await (db.select(
       db.tracks,
@@ -299,11 +364,18 @@ class EnrichRunner {
         current.revision != track.revision) {
       return false;
     }
-    final built = _build(source, track, tags, hasDetails: true);
+    final built = _build(source, track, tags, hasDetails: true, rules: rules);
     final out = await writeBatch(db, source.id, [
       SnapshotWrite(built),
     ], statusPolicy: SnapshotStatusPolicy.remoteRef);
-    return !out.sourceGone;
+    if (out.sourceGone) return false;
+    if (current.albumBaseTitleKey case final oldKey?) {
+      affectedBaseTitles.add(oldKey);
+    }
+    if (built.row.albumBaseTitleKey.value case final newKey?) {
+      affectedBaseTitles.add(newKey);
+    }
+    return true;
   });
 
   BuiltTrack _build(
@@ -311,6 +383,7 @@ class EnrichRunner {
     Track track,
     TagRead tags, {
     required bool hasDetails,
+    LibraryReadRules? rules,
     LrcMatch? lrc,
   }) => buildSnapshotRow(
     lrc: lrc,
@@ -323,6 +396,7 @@ class EnrichRunner {
     revision: track.revision,
     read: tags,
     now: DateTime.now().millisecondsSinceEpoch,
+    readRules: rules,
     stored: StoredTrackRow(
       id: track.id,
       locator: track.locator,
@@ -338,6 +412,8 @@ class EnrichRunner {
     RangeTagReader<TagRead> ranges,
     CancelToken cancel,
     EnrichRetry retry,
+    LibraryReadRules? Function() activeRules,
+    Set<String> affectedBaseTitles,
   ) async {
     final ids = page.map((t) => t.id).toList();
     final details = {
@@ -374,6 +450,7 @@ class EnrichRunner {
       };
       final writes = <WriteItem>[];
       final artwork = <int, String?>{};
+      final pageBaseTitles = <String>{};
       var count = 0;
       for (final track in page) {
         final path = track.locator;
@@ -401,22 +478,23 @@ class EnrichRunner {
           if (tags.error?.transient == true) continue;
           final detail = details[track.id];
           final lyric = detail?.lrcLocator;
-          writes.add(
-            SnapshotWrite(
-              _build(
-                source,
-                track,
-                tags,
-                hasDetails: detail != null,
-                lrc: lyric == null
-                    ? null
-                    : LrcMatch(
-                        locator: lyric,
-                        revision: detail!.lrcRevision ?? '',
-                      ),
-              ),
-            ),
+          final built = _build(
+            source,
+            track,
+            tags,
+            hasDetails: detail != null,
+            rules: activeRules(),
+            lrc: lyric == null
+                ? null
+                : LrcMatch(locator: lyric, revision: detail!.lrcRevision ?? ''),
           );
+          if (now.albumBaseTitleKey case final oldKey?) {
+            pageBaseTitles.add(oldKey);
+          }
+          if (built.row.albumBaseTitleKey.value case final newKey?) {
+            pageBaseTitles.add(newKey);
+          }
+          writes.add(SnapshotWrite(built));
         }
         if (now.coverScanVersion < cloudCoverVersion) {
           artwork[track.id] = pass.keys[folderKeyOf(path)];
@@ -431,6 +509,7 @@ class EnrichRunner {
         statusPolicy: SnapshotStatusPolicy.remoteRef,
       );
       if (out.sourceGone) return 0;
+      affectedBaseTitles.addAll(pageBaseTitles);
       await db.batch((batch) {
         for (final e in artwork.entries) {
           batch.customStatement(

@@ -20,11 +20,13 @@ import 'package:hilody/src/library/data/cloud/subsonic/subsonic_row_builder.dart
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/cloud/remote_revision.dart';
+import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show SourceError, SourceErrorKind, StorageProvider, cloudStorageProvider;
 import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
@@ -2231,5 +2233,40 @@ void main() {
       await ListingRunner(fixture.db, fixture).run(uid, CancelToken());
       expect(await updateCount(fixture.db), 0);
     });
+
+    test(
+      'addToLibrary applies album grouping rules to Subsonic rows',
+      () async {
+        final groupedWriter = BrowseTrackWriter(
+          db,
+          now: () => clock,
+          albumGrouping: () =>
+              const AlbumGrouping(byAlbumArtist: false, byYear: true),
+        );
+        await groupedWriter.addToLibrary(subsonicUid, [
+          CloudSongItem(
+            accountUid: subsonicUid,
+            locator: 'grp-1',
+            relPath: '',
+            serverTags: const CloudSongTags(
+              title: 'Track 1',
+              artists: ['Artist A'],
+              album: 'Shared Album',
+              year: 2021,
+            ),
+          ),
+        ]);
+        final row = (await allTracks()).single;
+        expect(row.albumArtistKey, '');
+        expect(
+          row.albumTitleKey,
+          albumTitleKeyWith(
+            baseTitleKey: groupKey('Shared Album'),
+            byYear: true,
+            year: 2021,
+          ),
+        );
+      },
+    );
   });
 }

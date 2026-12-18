@@ -10,9 +10,11 @@ import '../../../../media/domain/track_id.dart';
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../domain/membership/library_membership.dart';
+import '../../../domain/scan/album_grouping.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/tag_read.dart';
 import '../../membership/membership_writes.dart';
+import '../../scan/library_passes.dart' as library_passes;
 import '../../scan/track_row_builder.dart';
 import '../cloud_accounts_query.dart';
 import '../subsonic/subsonic_cover_import.dart';
@@ -24,13 +26,19 @@ const maxBrowseLibraryAdd = 1000;
 const _sqlChunk = 500;
 const _maxConcurrentCoverImports = 4;
 
-typedef _ExistingRow = ({int id, String status, String? scanError});
+typedef _ExistingRow = ({
+  int id,
+  String status,
+  String? scanError,
+  String? albumBaseTitleKey,
+});
 
 typedef _EnsureOutcome = ({
   List<TrackId> ids,
   int sourceId,
   String sourceKind,
   bool wroteNames,
+  Set<String> affectedAlbumBaseTitles,
 });
 
 /// Turns browsed cloud song items into `tracks` rows and adds them to the
@@ -42,6 +50,8 @@ final class BrowseTrackWriter {
     this.clientFor,
     int Function()? now,
     this.readRules,
+    this.albumGrouping,
+    this.runLibraryPasses,
   }) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
   final AppDatabase _db;
@@ -49,6 +59,8 @@ final class BrowseTrackWriter {
   final FutureOr<SubsonicClient?> Function(String uid)? clientFor;
   final int Function() _now;
   final LibraryReadRules Function()? readRules;
+  final AlbumGrouping Function()? albumGrouping;
+  final Future<void> Function(Set<String> baseTitleKeys)? runLibraryPasses;
 
   /// Ensures a `tracks` row exists for each item in [items] under [accountUid]
   /// and returns their ids in input order.
@@ -70,6 +82,7 @@ final class BrowseTrackWriter {
       () => _ensureInTx(accountUid, snapshot, stamp),
     );
     _notifyAfterCommit(outcome);
+    await _resolveAlbums(outcome.affectedAlbumBaseTitles);
     return outcome.ids;
   }
 
@@ -94,10 +107,25 @@ final class BrowseTrackWriter {
       return addRemoteWrite(_db, outcome.ids, stamp);
     });
     _notifyAfterCommit(outcome);
+    await _resolveAlbums(outcome.affectedAlbumBaseTitles);
     if (outcome.sourceKind == SourceKind.subsonic) {
       _importCovers(outcome.sourceId, accountUid, snapshot);
     }
     return added;
+  }
+
+  Future<void> _resolveAlbums(Set<String> baseTitleKeys) async {
+    if (baseTitleKeys.isEmpty) return;
+    final run = runLibraryPasses;
+    if (run != null) {
+      await run(baseTitleKeys);
+    } else {
+      await library_passes.runLibraryPasses(
+        _db,
+        grouping: albumGrouping?.call() ?? AlbumGrouping.defaults,
+        baseTitleKeys: baseTitleKeys,
+      );
+    }
   }
 
   void _checkCount(List<CloudSongItem> items, int max) {
@@ -182,6 +210,10 @@ final class BrowseTrackWriter {
 
     final rules = readRules?.call();
     final nameEntries = <TrackNamesEntry>[];
+    final affectedAlbumBaseTitles = <String>{
+      for (final item in uniqueItems)
+        ?existing[item.locator]?.albumBaseTitleKey,
+    };
     await _insertNew(
       source: source,
       isWebDav: isWebDav,
@@ -191,6 +223,7 @@ final class BrowseTrackWriter {
       rules: rules,
       idByLocator: idByLocator,
       nameEntries: nameEntries,
+      affectedAlbumBaseTitles: affectedAlbumBaseTitles,
     );
     await _insertNew(
       source: source,
@@ -201,6 +234,7 @@ final class BrowseTrackWriter {
       rules: rules,
       idByLocator: idByLocator,
       nameEntries: nameEntries,
+      affectedAlbumBaseTitles: affectedAlbumBaseTitles,
     );
 
     if (nameEntries.isNotEmpty) {
@@ -212,6 +246,7 @@ final class BrowseTrackWriter {
       sourceId: source.id,
       sourceKind: source.kind,
       wroteNames: nameEntries.isNotEmpty,
+      affectedAlbumBaseTitles: affectedAlbumBaseTitles,
     );
   }
 
@@ -227,7 +262,8 @@ final class BrowseTrackWriter {
       final part = locators.sublist(from, end);
       final rows = await _db
           .customSelect(
-            'SELECT id, locator, status, scan_error FROM tracks '
+            'SELECT id, locator, status, scan_error, album_base_title_key '
+            'FROM tracks '
             'WHERE source_id = ? '
             'AND locator IN (${List.filled(part.length, '?').join(', ')})',
             variables: [
@@ -242,6 +278,7 @@ final class BrowseTrackWriter {
           id: r.read<int>('id'),
           status: r.read<String>('status'),
           scanError: r.readNullable<String>('scan_error'),
+          albumBaseTitleKey: r.readNullable<String>('album_base_title_key'),
         );
       }
     }
@@ -300,6 +337,7 @@ final class BrowseTrackWriter {
     required LibraryReadRules? rules,
     required Map<String, int> idByLocator,
     required List<TrackNamesEntry> nameEntries,
+    required Set<String> affectedAlbumBaseTitles,
   }) async {
     if (items.isEmpty) return;
     final builtTracks = [
@@ -308,6 +346,11 @@ final class BrowseTrackWriter {
             ? _buildWebDavRow(item, source, now, rules)
             : _buildSubsonicBrowseRow(item, source, now, rules),
     ];
+    for (final built in builtTracks) {
+      if (built.row.albumBaseTitleKey.value case final key?) {
+        affectedAlbumBaseTitles.add(key);
+      }
+    }
     final ids = await upsertTrackSnapshots(_db, _db.tracks, [
       for (final built in builtTracks) built.row,
     ], statusPolicy: statusPolicy);

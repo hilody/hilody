@@ -12,7 +12,9 @@ import '../../data/cloud/cloud_cover_redo.dart';
 import '../../data/cloud/enrich_runner.dart';
 import '../../domain/cloud/network_rules.dart';
 import '../../domain/cloud/sync_schedule.dart';
+import '../scan/album_grouping_settings.dart';
 import '../scan/duplicate_hiding.dart';
+import '../scan/read_rules_settings.dart';
 import 'cloud_account_prefs_provider.dart';
 import 'cloud_settings.dart';
 import 'cloud_sync_controller.dart';
@@ -37,6 +39,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
   CloudServices services() => ref.read(cloudServicesProvider);
   final db = ref.watch(appDatabaseProvider);
   final duplicates = ref.watch(duplicateHidingProvider);
+  final albumGrouping = ref.watch(albumGroupingRunnerProvider);
   final launchedAt = DateTime.now();
   final controller = CloudSyncController(
     db,
@@ -48,11 +51,19 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
       storedAuth: storedAuth,
     ),
     (provider) => provider is WebDavProvider
-        ? EnrichRunner.webDav(db, provider, ref.read(appPathsProvider).cacheDir)
+        ? EnrichRunner.webDav(
+            db,
+            provider,
+            ref.read(appPathsProvider).cacheDir,
+            readRules: () => ref.read(currentReadRulesProvider),
+            runLibraryPasses: (keys) => albumGrouping.run(baseTitleKeys: keys),
+          )
         : EnrichRunner(
             db,
             rangeTagReader(provider, services().decode),
             covers: CloudCoverRedo(db, provider, services().saveCover),
+            readRules: () => ref.read(currentReadRulesProvider),
+            runLibraryPasses: (keys) => albumGrouping.run(baseTitleKeys: keys),
           ),
     network: () => CloudNetwork(
       metered: services().metered(),

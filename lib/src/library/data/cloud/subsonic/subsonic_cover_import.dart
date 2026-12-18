@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Variable;
 
 import '../../../../database/database.dart';
 import '../../../../foundation/async/cancel_token.dart';
+import '../../../../media/domain/cover_colors.dart' as media;
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../domain/scan/scan_versions.dart';
 import '../../scan/native_cover_import.dart';
@@ -50,24 +51,37 @@ class SubsonicCoverImport {
         final result = await importer.import(path: file.path, outDir: outDir);
         final key = result.key;
         if (key == null || cancel.isCancelled) return;
+        final colors = result.colors;
         // Match current references at completion, even if the album changed
         // while the image was downloading.
-        await db.customUpdate(
-          '''
+        await db.transaction(() async {
+          if (key.isNotEmpty && colors != null && colors.palette.isNotEmpty) {
+            await upsertCoverColors(
+              db,
+              coverKey: key,
+              seed: colors.seed,
+              colors: colors.palette,
+              version: media.coverColorsVersion,
+              now: DateTime.now().millisecondsSinceEpoch,
+            );
+          }
+          await db.customUpdate(
+            '''
  UPDATE tracks SET cover_key = ?, cover_scan_version = ?, cover_error = NULL
  WHERE source_id = ? AND id IN
  (SELECT track_id FROM track_details WHERE cover_src = ?)
  AND EXISTS (SELECT 1 FROM sources WHERE id = tracks.source_id
  AND deleted_at IS NULL AND kind = 'subsonic')
  ''',
-          variables: [
-            Variable(key),
-            Variable(coverPassVersion),
-            Variable(sourceId),
-            Variable(ref),
-          ],
-          updates: {db.tracks},
-        );
+            variables: [
+              Variable(key),
+              Variable(coverPassVersion),
+              Variable(sourceId),
+              Variable(ref),
+            ],
+            updates: {db.tracks},
+          );
+        });
       } finally {
         await dir.delete(recursive: true);
       }

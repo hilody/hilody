@@ -8,9 +8,15 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/data/scan/native_cover_maker.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
+import 'package:hilody/src/library/domain/scan/album_grouping.dart';
+import 'package:hilody/src/library/domain/scan/cover_read.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart' as media;
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
@@ -613,4 +619,117 @@ void main() {
       );
     },
   );
+  test('enrichment resolves VA folder scope for WebDAV compilations', () async {
+    files['a/va.flac'] = '1';
+    await list();
+    final runner = EnrichRunner.webDav(
+      fixture.db,
+      provider,
+      cache,
+      decode: (paths) async => {
+        for (final p in paths)
+          p: TagRead(
+            path: p,
+            fields: const TagFields(
+              title: 'Hit',
+              artists: ['Artist A'],
+              album: 'Greatest Hits',
+              compilation: true,
+            ),
+          ),
+      },
+      extract: (path, {required sidecars}) async => null,
+    );
+    expect(await runner.run(uid, CancelToken()), 1);
+    final track = (await rows()).single;
+    expect(
+      track.albumArtistKey,
+      vaArtistKey(vaAlbumScope(track.sourceId, 'a')),
+    );
+  });
+
+  test('enrichment applies custom read rules, album grouping, and saves cover colors', () async {
+    files.addAll({'a/split.flac': '1', 'a/cover.jpg': '2'});
+    await list();
+    final maker = _FakeCoverMaker(
+      key: 'aa/0123456789abcdef0123456789abcdef',
+      colors: const media.CoverColors(
+        seed: 0xFF224466,
+        palette: [0xFF224466, 0xFF88AACC],
+      ),
+    );
+    final runner = EnrichRunner.webDav(
+      fixture.db,
+      provider,
+      cache,
+      coverMaker: maker,
+      readRules: () => LibraryReadRules(separators: const ['~']),
+      albumGrouping: () =>
+          const AlbumGrouping(byAlbumArtist: false, byYear: true),
+      decode: (paths) async => {
+        for (final p in paths)
+          p: TagRead(
+            path: p,
+            fields: const TagFields(
+              title: 'Duet',
+              artists: ['Alpha ~ Beta'],
+              album: 'Shared',
+              year: 2024,
+            ),
+          ),
+      },
+    );
+    expect(await runner.run(uid, CancelToken()), 1);
+    final track = (await rows()).single;
+    final artists = await (fixture.db.select(
+      fixture.db.trackArtists,
+    )..where((a) => a.trackId.equals(track.id))).get();
+    expect(artists.map((a) => a.artistName), ['Alpha', 'Beta']);
+    expect(track.albumArtistKey, '');
+    expect(
+      track.albumTitleKey,
+      albumTitleKeyWith(
+        baseTitleKey: groupKey('Shared'),
+        byYear: true,
+        year: 2024,
+      ),
+    );
+    expect(track.coverKey, 'aa/0123456789abcdef0123456789abcdef');
+    final stored = await coverColorsFor(
+      fixture.db,
+      'aa/0123456789abcdef0123456789abcdef',
+    );
+    expect(stored, isNotNull);
+    expect(stored!.seed, 0xFF224466);
+    expect(stored.colors, [0xFF224466, 0xFF88AACC]);
+    expect(stored.version, media.coverColorsVersion);
+  });
+}
+
+class _FakeCoverMaker implements CoverMaker {
+  const _FakeCoverMaker({required this.key, this.colors});
+  final String key;
+  final media.CoverColors? colors;
+
+  @override
+  Future<List<CoverRead>> extract({
+    required String cacheDir,
+    required List<({int trackId, String path})> items,
+    required bool sidecars,
+  }) async => [
+    for (final item in items)
+      CoverRead(
+        trackId: item.trackId,
+        status: CoverStatus.found,
+        key: key,
+        made: true,
+        colors: colors,
+      ),
+  ];
+
+  @override
+  Future<List<CoverColorsRead>> colorsFor({
+    required String cacheDir,
+    required List<String> keys,
+  }) async => const [];
 }

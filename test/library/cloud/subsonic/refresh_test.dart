@@ -10,6 +10,7 @@ import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dar
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart' as media;
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/domain/net/source_http_types.dart';
@@ -20,6 +21,8 @@ import '../../../database/support/test_db.dart';
 import '../../../storage/subsonic/server.dart';
 
 class _Importer implements CoverImporter {
+  _Importer({this.colors});
+  final media.CoverColors? colors;
   String? pathUsed;
   List<int>? bytes;
   @override
@@ -30,7 +33,7 @@ class _Importer implements CoverImporter {
   }) async {
     pathUsed = path;
     bytes = await File(path).readAsBytes();
-    return const CoverImportResult.done(key: 'new-key');
+    return CoverImportResult.done(key: 'new-key', colors: colors);
   }
 }
 
@@ -317,4 +320,28 @@ void main() {
       expect(genreEmissions.last, ['Jazz']);
     },
   );
+
+  test('SubsonicCoverImport persists extracted cover colors', () async {
+    await upsertTrackDetails(
+      db,
+      TrackDetailsCompanion(trackId: Value(id), coverSrc: const Value('art-1')),
+    );
+    final colored = _Importer(
+      colors: const media.CoverColors(
+        seed: 0xFF112233,
+        palette: [0xFF112233, 0xFF445566],
+      ),
+    );
+    await SubsonicCoverImport(
+      db,
+      'unused',
+      importer: colored,
+    ).load(source, 'art-1', server.client, CancelToken());
+    expect((await track(id)).coverKey, 'new-key');
+    final stored = await coverColorsFor(db, 'new-key');
+    expect(stored, isNotNull);
+    expect(stored!.seed, 0xFF112233);
+    expect(stored.colors, [0xFF112233, 0xFF445566]);
+    expect(stored.version, media.coverColorsVersion);
+  });
 }

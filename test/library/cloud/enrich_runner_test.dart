@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -7,8 +8,12 @@ import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/cloud_cover_redo.dart';
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/data/cloud/native_cloud_media.dart';
+import 'package:hilody/src/library/data/scan/native_cover_maker.dart';
+import 'package:hilody/src/library/domain/scan/cover_read.dart';
 import 'package:hilody/src/library/domain/scan/native_failure.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/media/domain/cover_colors.dart' as media;
 import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
 import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
@@ -164,4 +169,54 @@ void main() {
     expect((await row()).coverKey, 'cover2');
     expect(reads, 1);
   });
+  test('NativeCloudMedia.saveCover persists extracted cover colors', () async {
+    final dir = await Directory.systemTemp.createTemp('native-cloud-media-');
+    addTearDown(() => dir.delete(recursive: true));
+    final cloudMedia = NativeCloudMedia(
+      dir,
+      db: f.db,
+      coverMaker: _ColorMaker(
+        key: 'bb/0123456789abcdef0123456789abcdef',
+        colors: const media.CoverColors(
+          seed: 0xFF335577,
+          palette: [0xFF335577, 0xFF99BBDD],
+        ),
+      ),
+    );
+    final key = await cloudMedia.saveCover(Uint8List.fromList([0x89, 0x50]));
+    expect(key, 'bb/0123456789abcdef0123456789abcdef');
+    final stored = await coverColorsFor(f.db, key);
+    expect(stored, isNotNull);
+    expect(stored!.seed, 0xFF335577);
+    expect(stored.colors, [0xFF335577, 0xFF99BBDD]);
+    expect(stored.version, media.coverColorsVersion);
+  });
+}
+
+class _ColorMaker implements CoverMaker {
+  const _ColorMaker({required this.key, required this.colors});
+  final String key;
+  final media.CoverColors colors;
+
+  @override
+  Future<List<CoverRead>> extract({
+    required String cacheDir,
+    required List<({int trackId, String path})> items,
+    required bool sidecars,
+  }) async => [
+    for (final item in items)
+      CoverRead(
+        trackId: item.trackId,
+        status: CoverStatus.found,
+        key: key,
+        made: true,
+        colors: colors,
+      ),
+  ];
+
+  @override
+  Future<List<CoverColorsRead>> colorsFor({
+    required String cacheDir,
+    required List<String> keys,
+  }) async => const [];
 }
