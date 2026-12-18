@@ -49,9 +49,36 @@ class SkinUpdate {
   );
 }
 
-/// Every live repository skin whose own repository lists an eligible newer
-/// version. Shared by `skinUpdatesProvider`, `skinStoreItemsProvider`, and
-/// `SkinUpdateAll` so counts and dispatches always agree (audit 10-03).
+/// Picks the single winning installed row per manifest `id` for store views
+/// and update counts.
+///
+/// Priority among live rows sharing the same `id`:
+/// 1. Repository install over file install.
+/// 2. Earliest `installedAt`.
+/// 3. Lexicographically smallest `installId` as deterministic tie-breaker.
+List<SkinRow> selectWinningSkinRows(Iterable<SkinRow> live) {
+  final winners = <String, SkinRow>{};
+  for (final row in live) {
+    final existing = winners[row.id];
+    if (existing == null || _compareStoreWinner(row, existing) < 0) {
+      winners[row.id] = row;
+    }
+  }
+  return winners.values.toList();
+}
+
+int _compareStoreWinner(SkinRow a, SkinRow b) {
+  final aRepo = a.originKind == SkinOrigin.repo;
+  final bRepo = b.originKind == SkinOrigin.repo;
+  if (aRepo != bRepo) return aRepo ? -1 : 1;
+  final byInstalledAt = a.installedAt.compareTo(b.installedAt);
+  if (byInstalledAt != 0) return byInstalledAt;
+  return a.installId.compareTo(b.installId);
+}
+
+/// Every winning live repository skin whose own repository lists an eligible
+/// newer version. Shared by `skinUpdatesProvider`, `skinStoreItemsProvider`,
+/// and `SkinUpdateAll` so counts and dispatches always agree.
 List<SkinUpdate> findSkinUpdates({
   required Iterable<SkinRow> live,
   required Iterable<PluginRepoRow> repos,
@@ -59,7 +86,7 @@ List<SkinUpdate> findSkinUpdates({
 }) {
   final byUrl = {for (final repo in repos) repo.url: repo};
   return [
-    for (final row in live)
+    for (final row in selectWinningSkinRows(live))
       if (row.originKind == SkinOrigin.repo)
         ?resolveSkinUpdate(row, byUrl[row.repoUrl], catalogs).update,
   ];

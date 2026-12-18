@@ -39,20 +39,28 @@ class SkinActivitySnapshot {
   const SkinActivitySnapshot({
     this.updating = const {},
     this.missing = const {},
+    this.missingScanFailed = false,
     this.updateAll = const SkinUpdateAllState(),
   });
 
   final Set<String> updating;
   final Map<String, RestoreAction> missing;
+
+  /// True when the most recent missing-package scan failed, so folder presence
+  /// is unknown and skins must not be advertised as drawable until a retry
+  /// succeeds.
+  final bool missingScanFailed;
   final SkinUpdateAllState updateAll;
 
   SkinActivitySnapshot copyWith({
     Set<String>? updating,
     Map<String, RestoreAction>? missing,
+    bool? missingScanFailed,
     SkinUpdateAllState? updateAll,
   }) => SkinActivitySnapshot(
     updating: updating ?? this.updating,
     missing: missing ?? this.missing,
+    missingScanFailed: missingScanFailed ?? this.missingScanFailed,
     updateAll: updateAll ?? this.updateAll,
   );
 }
@@ -87,19 +95,26 @@ class SkinActivity {
     return out.stream;
   }
 
-  void awaitStartupScan(Future<List<SkinRestoreCandidate>> scan) {
-    scan.then(_applyStartup, onError: (Object _) => _applyStartup(const []));
+  void awaitStartupScan(Future<List<SkinRestoreCandidate>?> scan) {
+    scan.then(_applyStartup, onError: (Object _) => _applyStartup(null));
   }
 
-  void _applyStartup(List<SkinRestoreCandidate> candidates) {
+  void _applyStartup(List<SkinRestoreCandidate>? candidates) {
     if (_disposed || _startupDone) return;
     _startupDone = true;
     if (!_fullScan) {
-      final missing = {..._snapshot.missing};
-      for (final c in candidates) {
-        if (!_newer.contains(c.installId)) missing[c.installId] = c.action;
+      if (candidates == null) {
+        _snapshot = _snapshot.copyWith(missingScanFailed: true);
+      } else {
+        final missing = {..._snapshot.missing};
+        for (final c in candidates) {
+          if (!_newer.contains(c.installId)) missing[c.installId] = c.action;
+        }
+        _snapshot = _snapshot.copyWith(
+          missing: missing,
+          missingScanFailed: false,
+        );
       }
-      _snapshot = _snapshot.copyWith(missing: missing);
     }
     _newer.clear();
     _ready = true;
@@ -132,8 +147,15 @@ class SkinActivity {
     _set(
       _snapshot.copyWith(
         missing: {for (final c in candidates) c.installId: c.action},
+        missingScanFailed: false,
       ),
     );
+  }
+
+  void setScanFailed() {
+    _fullScan = true;
+    _ready = true;
+    _set(_snapshot.copyWith(missingScanFailed: true));
   }
 
   void setUpdateAll(SkinUpdateAllState state) =>

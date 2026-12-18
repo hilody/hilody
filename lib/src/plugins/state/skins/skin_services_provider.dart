@@ -34,8 +34,9 @@ class SkinServices {
   final SkinHeldPackages held;
   final SkinPreviewCache previews;
 
-  /// Live skins whose package folder was missing at startup scan.
-  final Future<List<SkinRestoreCandidate>> startupRestore;
+  /// Live skins whose package folder was missing at startup scan, or null when
+  /// the startup scan failed.
+  final Future<List<SkinRestoreCandidate>?> startupRestore;
 
   /// Fresh missing-folder scan queued on [queue]. Null when the scan failed.
   Future<List<SkinRestoreCandidate>?> findMissingPackages() => queue.run(
@@ -61,13 +62,16 @@ final skinServicesProvider = Provider<SkinServices>((ref) {
     files: files,
     cacheDir: ref.read(appPathsProvider).cacheDir,
   );
-  final restore = Completer<List<SkinRestoreCandidate>>();
+  final restore = Completer<List<SkinRestoreCandidate>?>();
   final queue = PluginWriteQueue(
     firstJob: () async {
+      List<SkinRestoreCandidate>? missing;
       try {
-        restore.complete(await sweeper.findMissing() ?? const []);
+        missing = await sweeper.findMissing();
+      } on Object catch (error) {
+        _log.warning('Skin startup restore scan failed: ${error.runtimeType}');
       } finally {
-        if (!restore.isCompleted) restore.complete(const []);
+        if (!restore.isCompleted) restore.complete(missing);
       }
       try {
         await sweeper.sweep();

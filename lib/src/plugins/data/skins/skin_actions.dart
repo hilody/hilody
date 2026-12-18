@@ -23,9 +23,9 @@ class SkinActions {
     required SkinFiles files,
     required SkinHeldPackages held,
     required CatalogCache catalogs,
-    required Future<List<SkinRestoreCandidate>> startupRestore,
+    required Future<List<SkinRestoreCandidate>?> startupRestore,
     required Future<List<SkinRestoreCandidate>?> Function() findMissing,
-  }) {
+  }) : _findMissing = findMissing {
     activity = SkinActivity()..awaitStartupScan(startupRestore);
     final writer = SkinWriter(rows: rows, files: files);
     installer = SkinInstaller(
@@ -73,6 +73,9 @@ class SkinActions {
     );
   }
 
+  final Future<List<SkinRestoreCandidate>?> Function() _findMissing;
+  Future<bool>? _scanRetry;
+
   late final SkinActivity activity;
   late final SkinInstaller installer;
   late final SkinUpdater updater;
@@ -80,4 +83,21 @@ class SkinActions {
   late final SkinRepairer repairer;
   late final SkinRemover remover;
   late final SkinRestorer restorer;
+
+  /// Re-runs the missing-package scan (for example after a failed startup
+  /// scan). Returns true when the scan succeeded and cleared the error state.
+  Future<bool> retryMissingScan() =>
+      _scanRetry ??= _runMissingScan().whenComplete(() {
+        _scanRetry = null;
+      });
+
+  Future<bool> _runMissingScan() async {
+    final candidates = await _findMissing();
+    if (candidates == null) {
+      activity.setScanFailed();
+      return false;
+    }
+    activity.setMissing(candidates);
+    return true;
+  }
 }

@@ -5,6 +5,7 @@ import '../../../foundation/text/text_fold.dart';
 import '../../data/install/sweep_and_restore.dart' show RestoreAction;
 import '../../data/repos/catalog_cache.dart';
 import '../../data/skins/skin_rows.dart';
+import '../../data/skins/skin_sweeper.dart' show skinRestoreActionOf;
 import '../../data/skins/skin_update_candidates.dart';
 import '../../domain/package/skin_warning.dart';
 import '../../domain/skins/catalog_skin_entry.dart';
@@ -33,8 +34,21 @@ final installedSkinsProvider = Provider<AsyncValue<List<InstalledSkinView>>>((
   if (!live.hasValue) return const AsyncLoading();
   final rows = live.requireValue;
   final activity = ref.watch(skinActivityProvider);
-  if (rows.isNotEmpty && !activity.hasValue && !activity.hasError) {
-    return const AsyncLoading();
+  if (rows.isNotEmpty) {
+    if (activity.hasError) {
+      return asyncFailure(
+        activity.error!,
+        activity.stackTrace!,
+        'skin startup scan',
+      );
+    }
+    if (!activity.hasValue) return const AsyncLoading();
+    if (activity.requireValue.missingScanFailed) {
+      return AsyncError(
+        StateError('Skin package scan failed'),
+        StackTrace.current,
+      );
+    }
   }
   final missing = activity.value?.missing ?? const <String, RestoreAction>{};
   final skinRows = ref.watch(skinRowsProvider);
@@ -84,7 +98,10 @@ SkinUnreadableReason? _unreadableReasonOf(
   if (!manifestPresent || !row.hasSupportedPart) {
     return SkinUnreadableReason.broken;
   }
-  return switch (missingAction) {
+  final effectiveMissing =
+      missingAction ??
+      (row.packageDir == null ? skinRestoreActionOf(row) : null);
+  return switch (effectiveMissing) {
     RestoreAction.download => SkinUnreadableReason.packageMissing,
     RestoreAction.pickFile => SkinUnreadableReason.reinstallFromFile,
     null => null,
@@ -175,8 +192,11 @@ List<SkinStoreItem> buildSkinStoreItems({
   final seenSkinIds = <String>{};
   final items = <SkinStoreItem>[];
 
-  // Installed skins always show with their own source.
-  for (final row in live) {
+  // Installed skins beat uninstalled entries; among installed rows sharing the
+  // same manifest id, a repo install beats a file install, then earliest
+  // installedAt wins. Every installed row stays manageable in
+  // `installedSkinsProvider`.
+  for (final row in selectWinningSkinRows(live)) {
     seenSkinIds.add(row.id);
     final view = viewById[row.installId];
     final repo = row.originKind == SkinOrigin.repo && row.repoUrl != null

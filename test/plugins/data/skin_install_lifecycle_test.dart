@@ -225,10 +225,10 @@ void main() {
       return served(bytes, url: uri);
     });
     final sweeper = SkinSweeper(rows, files);
-    final startup = Completer<List<SkinRestoreCandidate>>();
+    final startup = Completer<List<SkinRestoreCandidate>?>();
     queue = PluginWriteQueue(
       firstJob: () async {
-        startup.complete(await sweeper.findMissing() ?? const []);
+        startup.complete(await sweeper.findMissing());
         await sweeper.sweep();
       },
     );

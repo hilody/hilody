@@ -95,23 +95,24 @@ final repoViewsProvider = Provider<AsyncValue<List<RepoView>>>((ref) {
       .whenData((rows) => [for (final row in rows) _viewOf(row, catalogs)]);
 });
 
-/// Repositories that list plugin entries (for Kho plugin Lọc › Repository).
+/// Repositories counted for Kho plugin (Lọc › Repository and `repoCount`):
+/// excludes only repositories known to be skins-only (`skinCount > 0 &&
+/// pluginCount == 0`), keeping unreadable or empty catalogs counted as on dev.
 final pluginStoreFilterReposProvider = Provider<List<RepoView>>((ref) {
   final repos = ref.watch(repoViewsProvider).value ?? const <RepoView>[];
   return [
     for (final repo in repos)
-      if (repo.hasPlugins) repo,
+      if (!repo.isSkinsOnly) repo,
   ];
 });
 
-/// Repositories relevant to Kho plugin's error band: those that have (or had)
-/// plugin entries, plus uncached failed repos without skins (excluding
-/// skins-only repos such as `hilody-skins`).
+/// Repositories relevant to Kho plugin's error band: excludes only repositories
+/// known to be skins-only.
 final pluginStoreBannerReposProvider = Provider<List<RepoView>>((ref) {
   final repos = ref.watch(repoViewsProvider).value ?? const <RepoView>[];
   return [
     for (final repo in repos)
-      if (repo.hasPlugins || (repo.errorKind != null && !repo.hasSkins)) repo,
+      if (!repo.isSkinsOnly) repo,
   ];
 });
 

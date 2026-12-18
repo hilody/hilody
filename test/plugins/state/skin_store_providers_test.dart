@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
@@ -70,6 +71,21 @@ String _validSkinManifest(String id, {String name = 'Neon', int version = 1}) =>
       },
     });
 
+class _FailOnceLiveSkinRows extends SkinRows {
+  _FailOnceLiveSkinRows(super.db, {super.clock});
+
+  var _remainingFailures = 1;
+
+  @override
+  Future<List<SkinRow>> live() {
+    if (_remainingFailures > 0) {
+      _remainingFailures--;
+      return Future.error(StateError('transient read failure'));
+    }
+    return super.live();
+  }
+}
+
 void main() {
   late AppDatabase db;
   late Directory tmp;
@@ -133,18 +149,20 @@ void main() {
 
   Future<String> insertSkinRow({
     required String id,
+    String? name,
     int version = 1,
     String? repoUrl,
     String? manifestJson,
     bool createFolder = true,
   }) async {
+    final displayName = name ?? 'Skin $id';
     final installId = repoUrl != null
         ? repoSkinInstallId(repoUrl, id)
-        : fileSkinInstallId('Skin $id', 'hilody');
+        : fileSkinInstallId(displayName, 'hilody');
     final dirName = 'v$version-1';
     final json =
         manifestJson ??
-        _validSkinManifest(id, name: 'Skin $id', version: version);
+        _validSkinManifest(id, name: displayName, version: version);
     if (createFolder) {
       final folder = Directory('${tmp.path}/data/skins/$installId/$dirName')
         ..createSync(recursive: true);
@@ -291,7 +309,7 @@ void main() {
     expect(byId['corrupt']!.unreadableReason, SkinUnreadableReason.broken);
   });
 
-  test('per-store counts (red team C4): skins-only repo keeps Kho plugin isBare, hides filter chip and error band', () async {
+  test('per-store counts: skins-only repo keeps Kho plugin isBare, hides filter chip and error band', () async {
     await addRepo(
       url: 'https://raw.githubusercontent.com/hilody/hilody-skins/main/skins.json',
       name: 'Hilody Skins',
@@ -326,9 +344,10 @@ void main() {
     final view = container.read(repoViewsProvider).requireValue.single;
     expect(view.pluginCount, 0);
     expect(view.skinCount, 2);
+    expect(view.isSkinsOnly, isTrue);
   });
 
-  test('per-store counts (red team C4): plugins-only repo keeps Skin store bare and hides error band', () async {
+  test('per-store counts: plugins-only repo keeps Skin store bare and hides error band', () async {
     await addRepo(
       url: 'https://plugins.example.com/plugins.json',
       name: 'Plugins Only',
@@ -354,5 +373,264 @@ void main() {
     expect(container.read(storeViewProvider).requireValue.isBare, isFalse);
     expect(container.read(pluginStoreFilterReposProvider), hasLength(1));
     expect(container.read(pluginStoreBannerReposProvider), hasLength(1));
+  });
+
+  test('per-store counts: repo with unreadable catalog still counts for Kho plugin', () async {
+    final (_, repoId) = await container
+        .read(pluginRepoRowsProvider)
+        .add(
+          url: 'https://broken.example.com/plugins.json',
+          name: 'Broken Repo',
+          catalogJson: 'not valid json',
+          addressKind: AddressKind.public,
+          now: ++clock,
+        );
+    await container
+        .read(pluginRepoRowsProvider)
+        .saveFailure(repoId!, errorKind: 'network', now: ++clock);
+
+    final storeSub = container.listen(storeViewProvider, (_, _) {});
+    final skinBareSub = container.listen(skinStoreIsBareProvider, (_, _) {});
+    addTearDown(storeSub.close);
+    addTearDown(skinBareSub.close);
+    await until(
+      () =>
+          container.read(storeViewProvider).hasValue &&
+          container.read(skinStoreIsBareProvider).hasValue,
+    );
+
+    final pluginStore = container.read(storeViewProvider).requireValue;
+    expect(pluginStore.repoCount, 1);
+    expect(pluginStore.isBare, isFalse);
+    expect(container.read(pluginStoreFilterReposProvider), hasLength(1));
+    expect(container.read(pluginStoreBannerReposProvider), hasLength(1));
+    expect(container.read(skinStoreIsBareProvider).requireValue, isTrue);
+  });
+
+  test(
+    'per-store counts: repo with empty catalog still counts for Kho plugin',
+    () async {
+      await addRepo(
+        url: 'https://empty.example.com/plugins.json',
+        name: 'Empty Repo',
+        plugins: const [],
+        skins: const [],
+      );
+
+      final storeSub = container.listen(storeViewProvider, (_, _) {});
+      final skinBareSub = container.listen(skinStoreIsBareProvider, (_, _) {});
+      addTearDown(storeSub.close);
+      addTearDown(skinBareSub.close);
+      await until(
+        () =>
+            container.read(storeViewProvider).hasValue &&
+            container.read(skinStoreIsBareProvider).hasValue,
+      );
+
+      final pluginStore = container.read(storeViewProvider).requireValue;
+      expect(pluginStore.repoCount, 1);
+      expect(pluginStore.isBare, isFalse);
+      expect(container.read(pluginStoreFilterReposProvider), hasLength(1));
+      expect(container.read(skinStoreIsBareProvider).requireValue, isTrue);
+    },
+  );
+
+  test('failed startup scan preserves error state until retry succeeds, and null packageDir is never drawable', () async {
+    final failOnceRows = _FailOnceLiveSkinRows(db, clock: () => ++clock);
+    final customContainer = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        appPathsProvider.overrideWithValue(TestAppPaths.under(tmp)),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+        pluginClockProvider.overrideWithValue(() => ++clock),
+        skinRowsProvider.overrideWithValue(failOnceRows),
+      ],
+    );
+    addTearDown(customContainer.dispose);
+
+    // Insert a live repo skin whose folder is missing on disk, plus a live row
+    // whose package_dir column is NULL.
+    const repoUrl = 'https://a.example.com/skins.json';
+    final missingId = repoSkinInstallId(repoUrl, 'missing-dir');
+    final nullDirId = fileSkinInstallId('Null Dir', 'hilody');
+    await failOnceRows.installOrRevive(
+      missingId,
+      SkinDraft(
+        id: 'missing-dir',
+        version: 1,
+        parts: const ['seekbar'],
+        manifestJson: _validSkinManifest('missing-dir', name: 'Missing'),
+        packageDir: 'v1-1',
+        packageSha256: 'a' * 64,
+        size: 1024,
+      ),
+      const SkinSource.repo(repoUrl: repoUrl),
+    );
+    await db.customStatement(
+      'INSERT INTO skins (install_id, id, version, parts, manifest_json, '
+      'package_dir, package_sha256, size, origin, installed_at, updated_at) '
+      "VALUES (?, 'null-dir', 1, '[\"seekbar\"]', ?, NULL, ?, 1024, 'file', 10, 10)",
+      [nullDirId, _validSkinManifest('null-dir', name: 'Null Dir'), 'b' * 64],
+    );
+
+    final installedSub = customContainer.listen(
+      installedSkinsProvider,
+      (_, _) {},
+    );
+    addTearDown(installedSub.close);
+
+    // Startup scan fails transiently: installedSkinsProvider must report error,
+    // NEVER advertising missing-folder skins as drawable.
+    await customContainer.read(skinServicesProvider).queue.startup;
+    await until(() => customContainer.read(installedSkinsProvider).hasError);
+    expect(customContainer.read(installedSkinsProvider).hasError, isTrue);
+    expect(
+      customContainer.read(skinActivityProvider).requireValue.missingScanFailed,
+      isTrue,
+    );
+
+    // Retrying the scan succeeds and accurately marks both rows non-drawable.
+    expect(
+      await customContainer.read(skinActionsProvider).retryMissingScan(),
+      isTrue,
+    );
+    await until(() => customContainer.read(installedSkinsProvider).hasValue);
+    final views = {
+      for (final v in customContainer.read(installedSkinsProvider).requireValue)
+        v.installId: v,
+    };
+    expect(views[missingId]!.isDrawable, isFalse);
+    expect(
+      views[missingId]!.unreadableReason,
+      SkinUnreadableReason.packageMissing,
+    );
+    expect(views[nullDirId]!.isDrawable, isFalse);
+    expect(
+      views[nullDirId]!.unreadableReason,
+      SkinUnreadableReason.reinstallFromFile,
+    );
+
+    // Even if a live row with NULL package_dir is not in the missing map, it
+    // is still never drawable.
+    customContainer.read(skinActionsProvider).activity.setMissing(const []);
+    await until(
+      () => customContainer
+          .read(skinActivityProvider)
+          .requireValue
+          .missing
+          .isEmpty,
+    );
+    final afterEmptyMissing = {
+      for (final v in customContainer.read(installedSkinsProvider).requireValue)
+        v.installId: v,
+    };
+    expect(afterEmptyMissing[nullDirId]!.isDrawable, isFalse);
+    expect(
+      afterEmptyMissing[nullDirId]!.unreadableReason,
+      SkinUnreadableReason.reinstallFromFile,
+    );
+  });
+
+  test('duplicate live rows with same manifest id: deterministic winner for store and updates while all rows stay manageable', () async {
+    const repoA = 'https://a.example.com/skins.json';
+    const repoB = 'https://b.example.com/skins.json';
+    await addRepo(
+      url: repoA,
+      name: 'Repo A',
+      skins: [
+        _skinEntry('neon', name: 'Neon A', version: 2),
+        _skinEntry('pulse', name: 'Pulse A', version: 1),
+      ],
+      addedAt: 10,
+    );
+    await addRepo(
+      url: repoB,
+      name: 'Repo B',
+      skins: [_skinEntry('pulse', name: 'Pulse B', version: 2)],
+      addedAt: 20,
+    );
+
+    // 1. File install (earlier) vs Repo install (later) for `neon`: repo wins.
+    final neonFileId = await insertSkinRow(
+      id: 'neon',
+      name: 'Neon File',
+      version: 1,
+      repoUrl: null,
+    );
+    final neonRepoId = await insertSkinRow(
+      id: 'neon',
+      name: 'Neon Repo',
+      version: 1,
+      repoUrl: repoA,
+    );
+
+    // 2. Repo A (earlier, no update) vs Repo B (later, v2 update) for `pulse`:
+    // Repo A wins, and update counts follow the same winner (no update for pulse).
+    final pulseAId = await insertSkinRow(
+      id: 'pulse',
+      name: 'Pulse A',
+      version: 1,
+      repoUrl: repoA,
+    );
+    final pulseBId = await insertSkinRow(
+      id: 'pulse',
+      name: 'Pulse B',
+      version: 1,
+      repoUrl: repoB,
+    );
+
+    // 3. Two file installs for `mono`: earliest installedAt wins.
+    final monoFirstId = await insertSkinRow(
+      id: 'mono',
+      name: 'Mono First',
+      version: 1,
+      repoUrl: null,
+    );
+    final monoSecondId = await insertSkinRow(
+      id: 'mono',
+      name: 'Mono Second',
+      version: 1,
+      repoUrl: null,
+    );
+
+    final installedSub = container.listen(installedSkinsProvider, (_, _) {});
+    final itemsSub = container.listen(skinStoreItemsProvider, (_, _) {});
+    final updatesSub = container.listen(skinUpdatesProvider, (_, _) {});
+    addTearDown(installedSub.close);
+    addTearDown(itemsSub.close);
+    addTearDown(updatesSub.close);
+    await container.read(skinServicesProvider).queue.startup;
+    await until(
+      () =>
+          container.read(installedSkinsProvider).hasValue &&
+          container.read(skinStoreItemsProvider).hasValue &&
+          container.read(skinUpdatesProvider).hasValue,
+    );
+
+    // Settings provider lists ALL 6 installed rows so every copy stays manageable.
+    final allInstalled = container.read(installedSkinsProvider).requireValue;
+    expect(allInstalled.map((s) => s.installId).toSet(), {
+      neonFileId,
+      neonRepoId,
+      pulseAId,
+      pulseBId,
+      monoFirstId,
+      monoSecondId,
+    });
+
+    // Store emits exactly ONE item per manifest id with deterministic winners.
+    final storeItems = container.read(skinStoreItemsProvider).requireValue;
+    expect(storeItems.map((i) => i.id).toList(), hasLength(3));
+    final byId = {for (final item in storeItems) item.id: item};
+    expect(byId['neon']!.installId, neonRepoId);
+    expect(byId['neon']!.state, SkinStoreItemState.updateAvailable);
+    expect(byId['pulse']!.installId, pulseAId);
+    expect(byId['pulse']!.state, SkinStoreItemState.installed);
+    expect(byId['mono']!.installId, monoFirstId);
+
+    // Update counts follow the same winner: only neon has an update (not pulseB).
+    final updates = container.read(skinUpdatesProvider).requireValue;
+    expect(updates.map((u) => u.row.installId).toList(), [neonRepoId]);
   });
 }

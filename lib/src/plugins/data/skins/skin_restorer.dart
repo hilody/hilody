@@ -31,7 +31,7 @@ class SkinRestorer {
     required this._activity,
   });
 
-  final Future<List<SkinRestoreCandidate>> _startup;
+  final Future<List<SkinRestoreCandidate>?> _startup;
   final Future<List<SkinRestoreCandidate>?> Function() _scan;
   final SkinRepairer _repairer;
   final SkinActivity _activity;
@@ -55,7 +55,10 @@ class SkinRestorer {
   Future<List<SkinRestoreOutcome>> _restore(
     List<SkinRestoreCandidate>? candidates,
   ) async {
-    if (candidates == null) return const [];
+    if (candidates == null) {
+      _activity.setScanFailed();
+      return const [];
+    }
     _activity.setMissing(candidates);
     final outcomes = <SkinRestoreOutcome>[];
     for (final candidate in candidates) {

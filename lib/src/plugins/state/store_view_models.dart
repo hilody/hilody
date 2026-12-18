@@ -97,6 +97,9 @@ class RepoView {
 
   /// True when the cached catalog lists at least one skin entry.
   bool get hasSkins => skinCount > 0;
+
+  /// True only when the cached catalog is known to list skins and no plugins.
+  bool get isSkinsOnly => skinCount > 0 && pluginCount == 0;
 }
 
 /// The values the filter offers, from every known plugin (not filtered).
