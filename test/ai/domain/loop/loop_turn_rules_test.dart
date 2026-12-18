@@ -119,6 +119,25 @@ class _FailTransitionStore extends LoopStoreAdapter {
       error: error,
     );
   }
+
+  @override
+  Future<int?> closeOpenCards(
+    int conversationId, {
+    required List<AiPart>? Function(AiMessage card) skipParts,
+    List<AiPart>? appendUser,
+  }) {
+    if (appendUser == null &&
+        (alsoFailSkip ||
+            (failTo == AiMessageState.skipped && (failAll || thrown == 0)))) {
+      thrown++;
+      throw StateError('injected closeOpenCards failure');
+    }
+    return super.closeOpenCards(
+      conversationId,
+      skipParts: skipParts,
+      appendUser: appendUser,
+    );
+  }
 }
 
 class _PauseLatestTurnStore extends LoopStoreAdapter {
@@ -1593,8 +1612,10 @@ void main() {
           const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
         );
 
-        // Fresh driver retries with a healthy store: the left-over allowed
-        // sibling must be skipped, NEVER executed.
+        // Fresh driver after a restart (in-memory stop debt lost) retries with
+        // a healthy store: the durable batch_stopped marker skips the left-over
+        // allowed sibling without executing it.
+        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -1662,6 +1683,9 @@ void main() {
           expect((await rig.store.sweepAfterCrash()).unknown, 1);
         }
 
+        // Simulate restart (in-memory stop latch lost) to exercise the durable
+        // DB-only CX-1d barrier.
+        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -1804,6 +1828,9 @@ void main() {
           expect((await rig.store.sweepAfterCrash()).unknown, 1);
         }
 
+        // Simulate restart (in-memory stop latch lost) to exercise the durable
+        // DB-only CX-1d barrier.
+        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -1871,6 +1898,9 @@ void main() {
           expect((await rig.store.sweepAfterCrash()).unknown, 1);
         }
 
+        // Simulate restart (in-memory stop latch lost) to exercise the durable
+        // DB-only CX-1d barrier.
+        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -1939,6 +1969,9 @@ void main() {
           expect((await rig.store.sweepAfterCrash()).unknown, 1);
         }
 
+        // Simulate restart (in-memory stop latch lost) to exercise the durable
+        // DB-only CX-1d barrier.
+        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         expect(await second.allow(pendingCall.id), CardAnswer.accepted);
         await second.inFlight;
@@ -2232,6 +2265,7 @@ void main() {
         const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
       );
 
+      rig.env.stopDebt.clear(rig.conv.id);
       final second = rig.newDriver();
       await ((await second.retry()) as DriverStarted).done;
 
@@ -2302,6 +2336,7 @@ void main() {
         );
         expect(chatItemsOf([before[0]]).single, isA<ChatToolItem>());
 
+        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -2374,6 +2409,7 @@ void main() {
         );
         expect(chatItemsOf([before[0]]).single, isA<ChatToolItem>());
 
+        rig.env.stopDebt.clear(rig.conv.id);
         final second = rig.newDriver();
         await ((await second.retry()) as DriverStarted).done;
 
@@ -2766,5 +2802,91 @@ void main() {
       expect(driver.lastView, limitReachedView);
       await driver.dispose();
     });
+
+    test(
+      'RC-2: send after failed running->done heals running row to unknown and '
+      'tells the model the result is unknown',
+      () async {
+        final pw = FakePlaybackWrite();
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [FakeTool('read_a'), const QueueTracksTool()],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('read_a'),
+                toolCall('queue_tracks', {
+                  'trackIds': [1],
+                }),
+              ],
+            ),
+            replies('acknowledged'),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.running,
+          failTo: AiMessageState.done,
+        );
+        await rig.driver.dispose();
+        rig.driver = rig.newDriver(store: failStore);
+
+        await rig.send('go');
+        expect(cardStates(await rig.cards()), [
+          'read_a:running',
+          'queue_tracks:allowed',
+        ]);
+
+        // Healthy driver sends a new user message: closes open cards and heals
+        // the running row to unknown in the same transaction.
+        await rig.driver.dispose();
+        rig.driver = rig.newDriver();
+        await rig.send('what happened?');
+
+        expect(pw.queued, isEmpty);
+        expect(cardStates(await rig.cards()), [
+          'read_a:unknown',
+          'queue_tracks:skipped',
+        ]);
+        expect(rig.runner.runs, 2);
+        expect(
+          jsonEncode(rig.runner.requests.last.input),
+          contains('The result is unknown'),
+        );
+        expect(rig.driver.turnState, TurnState.idle);
+      },
+    );
+
+    test(
+      '09-R03: send whose append fails leaves open cards untouched and reports '
+      'DriverFailed',
+      () async {
+        rig = await Rig.create(
+          limits: const ConversationStoreLimits(partsJsonBytes: 512),
+          script: [
+            replies('', calls: [toolCall('write_a'), toolCall('write_b')]),
+            replies('never'),
+          ],
+        );
+        await rig.send('go');
+        expect(cardStates(await rig.cards()), [
+          'write_a:pending',
+          'write_b:pending',
+        ]);
+        final rowsBefore = (await rig.rows()).length;
+
+        final res = await rig.driver.send([TextPart('x' * 600)]);
+
+        expect(res, isA<DriverFailed>());
+        expect((await rig.rows()).length, rowsBefore);
+        expect(cardStates(await rig.cards()), [
+          'write_a:pending',
+          'write_b:pending',
+        ]);
+        expect(rig.runner.runs, 1);
+      },
+    );
   });
 }

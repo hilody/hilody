@@ -41,6 +41,9 @@ class SessionEnvironment implements LoopEnvironment {
       _ref.read(aiDetachedWritesProvider);
 
   @override
+  StopDebtTracker get stopDebt => _ref.read(aiStopDebtProvider);
+
+  @override
   Future<LoopSettings> settings() async {
     final enabled = {
       for (final g in AiToolGroup.values) g: _ref.read(aiToolGroupProvider(g)),

@@ -141,6 +141,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     final wasOpen = state.conversationId == id;
     if (wasOpen) await _closeDriver();
     _recoveredConversations.remove(id);
+    _env.stopDebt.clear(id);
     await _store.delete(id);
     if (wasOpen) await _openNew();
   });
@@ -150,6 +151,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<void> deleteAll() => _exclusive(() async {
     await _closeDriver();
     _recoveredConversations.clear();
+    _env.stopDebt.clearAll();
     await _store.deleteAll();
     for (final row in await installedChatRows(ref)) {
       try {

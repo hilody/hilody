@@ -153,6 +153,8 @@ class FakeEnv implements LoopEnvironment {
   ToolEnv toolEnv = fakeEnv();
   @override
   final DetachedWriteTracker detachedWrites = DetachedWriteTracker();
+  @override
+  final StopDebtTracker stopDebt = StopDebtTracker();
   LoopSettings current = const LoopSettings();
   LoopPlugin? installed = pluginOf();
 

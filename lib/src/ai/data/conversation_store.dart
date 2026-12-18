@@ -681,7 +681,8 @@ class ConversationStore {
   /// [AiStoreTooLarge] mutates nothing. Inside the transaction, open tool rows
   /// are re-selected directly from SQLite (no ids passed in). Each row's new
   /// parts are built via [skipParts]; a row with no [ToolCallPart] (or
-  /// unreadable parts, or when [skipParts] returns null) is quarantined by
+  /// unreadable parts, when [skipParts] returns null, or when the encoded skip
+  /// parts exceed [ConversationStoreLimits.partsJsonBytes]) is quarantined by
   /// moving its state to `skipped` while leaving `parts_json` unchanged. Any
   /// exception rolls back the entire transaction.
   ///
@@ -715,8 +716,10 @@ class ConversationStore {
         if (decoded != null && decoded.parts.any((p) => p is ToolCallPart)) {
           final nextParts = skipParts(decoded);
           if (nextParts != null) {
-            nextPartsJson = encodeParts(nextParts);
-            _checkPartsSize(nextPartsJson);
+            final encoded = encodeParts(nextParts);
+            if (utf8Size(encoded) <= limits.partsJsonBytes) {
+              nextPartsJson = encoded;
+            }
           }
         }
         final n =

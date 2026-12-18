@@ -16,6 +16,7 @@ import '../../plugins/state/plugin_store_providers.dart';
 import '../data/chat_turn_runner.dart' show ChatStreamStatus;
 import '../data/chip_scope_adapter.dart';
 import '../domain/loop/detached_writes.dart';
+import '../domain/loop/stop_debt.dart';
 import '../domain/output/chat_readiness.dart';
 import '../domain/tools/ai_tool_registry.dart';
 import '../domain/tools/read_tools.dart';
@@ -31,6 +32,12 @@ final aiToolRegistryProvider = Provider<AiToolRegistry>(
 /// window. Shared across every conversation and driver of this app run.
 final aiDetachedWritesProvider = Provider<DetachedWriteTracker>(
   (ref) => DetachedWriteTracker(),
+);
+
+/// App-run tracker of uncommitted user Stops. Shared across every driver of
+/// this session so a failed Stop survives driver replacement.
+final aiStopDebtProvider = Provider<StopDebtTracker>(
+  (ref) => StopDebtTracker(),
 );
 
 /// The text the player shows as the source of a queue the assistant started

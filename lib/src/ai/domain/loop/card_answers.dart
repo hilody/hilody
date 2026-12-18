@@ -6,6 +6,10 @@ import 'card_results.dart';
 import 'loop_context.dart';
 import 'may_execute.dart';
 
+/// Outcome of [CardAnswers.answer]: whether the compare-and-set won, lost to
+/// another writer ([moved]), or threw ([failed]).
+enum AnswerWrite { won, moved, failed }
+
 /// Answers the tool cards of the latest turn without running them (deny,
 /// expire, skip). Every move is a compare-and-set, so a card another caller
 /// moved first is left alone.
@@ -34,10 +38,18 @@ class CardAnswers {
     return null;
   }
 
+  /// Re-reads the single open card [id] from `openCards` (only called after a
+  /// lost compare-and-set, never after a store failure).
+  Future<AiMessage?> openCardById(int id) async {
+    for (final card in await ctx.store.openCards(ctx.conversationId)) {
+      if (card.id == id) return card;
+    }
+    return null;
+  }
+
   /// Moves a pending or allowed card to `skipped` with [text] as its result;
-  /// its confirm part (if any) takes [status] and [reason]. False when the
-  /// card had moved.
-  Future<bool> answer(
+  /// its confirm part (if any) takes [status] and [reason].
+  Future<AnswerWrite> answer(
     AiMessage card,
     ToolCallPart call,
     String text,
@@ -45,49 +57,100 @@ class CardAnswers {
     String? reason,
   }) async {
     try {
-      return await ctx.store.transition(
+      final won = await ctx.store.transition(
         card.id,
         from: card.state,
         to: AiMessageState.skipped,
         parts: skippedParts(card, call, text, status: status, reason: reason),
       );
+      return won ? AnswerWrite.won : AnswerWrite.moved;
     } on Object catch (e, s) {
       ctx.report(e, s);
-      return false;
+      return AnswerWrite.failed;
     }
   }
 
-  /// Marks the cards [ids] of [snap] expired.
-  Future<void> expire(LoopSnapshot snap, List<int> ids) async {
+  /// Marks the cards [ids] of [snap] expired. Re-reads via `openCards` only on
+  /// a lost compare-and-set ([AnswerWrite.moved]), never on a store failure.
+  /// Returns false when a store operation failed or a pending card stayed open.
+  Future<bool> expire(LoopSnapshot snap, List<int> ids) async {
     for (final id in ids) {
       final card = ctx.cardById(snap, id);
       final call = card == null ? null : callOf(card);
-      if (card != null && call != null) {
-        await answer(card, call, expiredText, ConfirmStatus.expired);
+      if (card == null || call == null) continue;
+      final first = await answer(
+        card,
+        call,
+        expiredText,
+        ConfirmStatus.expired,
+      );
+      if (first == AnswerWrite.won) continue;
+      if (first == AnswerWrite.failed) return false;
+      final AiMessage? fresh;
+      try {
+        fresh = await openCardById(id);
+      } on Object catch (e, s) {
+        ctx.report(e, s);
+        return false;
+      }
+      if (fresh == null || fresh.state != AiMessageState.pending) continue;
+      final retryCall = callOf(fresh);
+      if (retryCall == null) continue;
+      final second = await answer(
+        fresh,
+        retryCall,
+        expiredText,
+        ConfirmStatus.expired,
+      );
+      if (second == AnswerWrite.failed) return false;
+      if (second == AnswerWrite.moved) {
+        final AiMessage? still;
+        try {
+          still = await openCardById(id);
+        } on Object catch (e, s) {
+          ctx.report(e, s);
+          return false;
+        }
+        if (still != null && still.state == AiMessageState.pending) {
+          return false;
+        }
       }
     }
+    return true;
   }
 
-  /// Skips every pending and allowed card of the conversation, the latest
-  /// turn and earlier ones: a card is valid until the next user message, so
-  /// none may stay open behind it (an open card keeps its turn from being
-  /// flattened). With [onlyAllowed], calls the user said yes to but that did
-  /// not run are skipped and the ones still waiting for an answer stay
-  /// pending. [onRead] gets the open cards right after the read, before any
-  /// is answered.
-  Future<void> skipOpen(
+  /// Skips every `allowed` card of the conversation with bare [text], leaving
+  /// `pending` cards approvable (switch / dispose cleanup). [onRead] gets the
+  /// open cards right after the read, before any is answered. Returns false
+  /// when a store write failed.
+  Future<bool> skipAllowed(
     String text,
     ConfirmStatus status, {
-    bool onlyAllowed = false,
     void Function(List<AiMessage> open)? onRead,
   }) async {
     final open = await ctx.store.openCards(ctx.conversationId);
     onRead?.call(open);
     for (final card in open) {
-      if (onlyAllowed && card.state != AiMessageState.allowed) continue;
+      if (card.state != AiMessageState.allowed) continue;
       final call = callOf(card);
-      if (call != null) await answer(card, call, text, status);
+      if (call == null) {
+        try {
+          await ctx.store.transition(
+            card.id,
+            from: AiMessageState.allowed,
+            to: AiMessageState.skipped,
+          );
+        } on Object catch (e, s) {
+          ctx.report(e, s);
+          return false;
+        }
+        continue;
+      }
+      if (await answer(card, call, text, status) == AnswerWrite.failed) {
+        return false;
+      }
     }
+    return true;
   }
 
   /// The chat is read-only now: write calls of the newest round that are
@@ -107,13 +170,33 @@ class CardAnswers {
         final call = callOf(card);
         final tool = call == null ? null : ctx.env.registry.byName(call.name);
         if (!open || call == null || tool?.risk != ToolRisk.write) continue;
-        await answer(
+        final res = await answer(
           card,
           call,
           notAllowedNowText(ExecRefusal.readOnly),
           ConfirmStatus.denied,
           reason: ExecRefusal.readOnly.code,
         );
+        if (res == AnswerWrite.failed) return;
+        if (res == AnswerWrite.moved) {
+          final fresh = await openCardById(card.id);
+          final freshCall = fresh == null ? null : callOf(fresh);
+          if (fresh != null &&
+              freshCall != null &&
+              (fresh.state == AiMessageState.pending ||
+                  fresh.state == AiMessageState.allowed)) {
+            if (await answer(
+                  fresh,
+                  freshCall,
+                  notAllowedNowText(ExecRefusal.readOnly),
+                  ConfirmStatus.denied,
+                  reason: ExecRefusal.readOnly.code,
+                ) ==
+                AnswerWrite.failed) {
+              return;
+            }
+          }
+        }
       }
     } on Object catch (e, s) {
       ctx.report(e, s);

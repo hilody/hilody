@@ -1037,5 +1037,81 @@ void main() {
         expect(notifies, 1);
       },
     );
+
+    test('quarantines a card whose skip parts exceed partsJsonBytes instead of '
+        'rolling back the transaction (req 10)', () async {
+      final tight = ConversationStore(
+        db,
+        limits: const ConversationStoreLimits(partsJsonBytes: 512),
+      );
+      addTearDown(tight.dispose);
+
+      await addUser(tight, chat, 'go');
+      final a = await addStreaming(tight, chat);
+      // Fits comfortably as an open card (~360 bytes), but adding skipped
+      // result + batch_stopped parts pushes it over the 512-byte row cap.
+      final bigCall = ToolCallPart.parsed(
+        id: 't1-r1-0',
+        name: 'write_a',
+        args: {'payload': 'a' * 260},
+      );
+      final smallCall = call('t1-r1-1');
+      final committed = await tight.completeRound(
+        messageId: a,
+        finalParts: const [TextPart('x')],
+        blob: '{"b":1}',
+        calls: [
+          ToolCardDraft(call: bigCall, needsConfirm: true),
+          ToolCardDraft(call: smallCall, needsConfirm: true),
+        ],
+      );
+      final bigBefore = (await tight.message(committed.cardIds[0]))!.message;
+
+      await Future<void>.delayed(Duration.zero);
+      var notifies = 0;
+      final sub = tight.changes.listen((_) => notifies++);
+      addTearDown(sub.cancel);
+
+      final userId = await tight.closeOpenCards(
+        chat,
+        skipParts: (card) {
+          final c = callOf(card);
+          if (c == null) return null;
+          return [
+            ...skippedParts(
+              card,
+              c,
+              stoppedByUserText,
+              status: ConfirmStatus.denied,
+              reason: 'stopped',
+            ),
+            const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+          ];
+        },
+        appendUser: const [TextPart('next')],
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(notifies, 1);
+      expect(userId, isNotNull);
+
+      final bigAfter = (await tight.message(committed.cardIds[0]))!.message;
+      final smallAfter = (await tight.message(committed.cardIds[1]))!.message;
+      // Oversize skip fell back to quarantine: state skipped, parts unchanged.
+      expect(bigAfter.state, AiMessageState.skipped);
+      expect(bigAfter.parts, bigBefore.parts);
+      // Normal sibling still got full skip parts and batch_stopped marker.
+      expect(smallAfter.state, AiMessageState.skipped);
+      expect(resultTextOf(smallAfter), stoppedByUserText);
+      expect(confirmOf(smallAfter)?.reason, 'stopped');
+      expect(
+        smallAfter.parts.whereType<ErrorPart>().single,
+        const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+      );
+      // User message committed in the same transaction.
+      expect((await tight.message(userId!))!.message.parts, const [
+        TextPart('next'),
+      ]);
+    });
   });
 }

@@ -205,19 +205,43 @@ refuse them.
     (35 s); `stop()` / `dispose()` / `runExclusive` also wait for the store
     writes around it and, in ask mode, for a write's preview, which have no
     deadline of their own.
-- **Single flight and concurrency (`loop_driver.dart`, `flight_gate.dart`, `model_round.dart`):**
+- **Single flight, atomic `send`, and durable Stop (`loop_driver.dart`, `flight_gate.dart`, `stop_debt.dart`, `card_answers.dart`, `model_round.dart`):**
   at most one in-flight turn; `send` / `retry` while it runs return `DriverBusy`
   (dropped, never queued). Allow and Deny are compare-and-set answers on the
-  stored card, so they work during a flight and two Allows run the tool once. A
-  model round starts only via `ConversationStore.appendIfLatest(expectedSeq:)`
-  in one transaction, so a round never starts on a transcript that moved; one
-  lost compare re-reads, and a second lost compare in a row ends the turn in
-  `error` with an error card (never silently). Plugin and model switches run
-  under `runExclusive` (stop and await the flight first). A user Stop always
-  wins (`FlightGate.userStopPending` is checked on every release: open cards
-  denied, turn ends). Switching to `readOnly` denies pending or allowed write
-  calls at once (`applyPermission`). A call in the final round, an unknown tool,
-  or unparsed arguments gets an error result and never runs.
+  stored card (`CardAnswers.answer` distinguishes `won`, `moved`, and `failed`:
+  `deny` and `expire` re-read via `openCards` only on `moved`, never on a store
+  failure, and a failing `ExpireCards` step ends in `TurnState.error`), so they
+  work during a flight and two Allows run the tool once. `send` closes all open
+  (`pending` / `allowed`) cards with `newMessageText`, moves any stray `running`
+  rows to `unknown`, and appends the user message atomically in one
+  `ConversationStore.closeOpenCards` transaction (size-checking `appendUser` up
+  front so failures roll back everything and report `NoticeSendFailed`; rows
+  missing a `ToolCallPart` or whose encoded skip parts exceed `partsJsonBytes`
+  fall back to state-only quarantine). A model round starts only via
+  `ConversationStore.appendIfLatest(expectedSeq:)` in one transaction, so a
+  round never starts on a transcript that moved; one lost compare re-reads, and
+  a second lost compare in a row ends the turn in `error` with an error card
+  (never silently). Plugin and model switches run under `runExclusive` (stop and
+  await the flight first; switch cleanup skips only `allowed` cards with bare
+  `stoppedByUserText` so `pending` cards stay approvable, and `runExclusive`
+  preserves `TurnState.error` + `_lastView` if switch cleanup fails). A user
+  Stop always wins (`FlightGate.userStopPending` is checked on every release)
+  and closes all open cards + heals `running -> unknown` atomically via
+  `closeOpenCards` with `stoppedByUserText`, `reason: 'stopped'`, and
+  `ErrorPart(batchStoppedCode)`. A queued Stop (`_endPendingUserStop`) preserves
+  the finished flight's `TurnState.error` + view when that flight ended in
+  error, while a parked Stop after an older error ends `idle` when it succeeds.
+  **Session-scoped Stop latch (`StopDebtTracker` / `aiStopDebtProvider`):** if a
+  user Stop cannot commit (including Stop arriving during a paused unmarked
+  result write or a failed prerequisite recovery read / `send` early return),
+  the latch stays set across driver replacement: `allow`, `deny`, `retry`, and
+  `applyPermission` retry the Stop close first and end in `TurnState.error`
+  (`internalErrorView`) while it still fails without reaching `RunTools`,
+  clearing only when the Stop close or a new `send` commits (restart gap:
+  in-memory only; D5 restart recovery closes `allowed` cards after a restart
+  anyway). Switching to `readOnly` denies pending or allowed write calls at once
+  (`applyPermission`). A call in the final round, an unknown tool, or unparsed
+  arguments gets an error result and never runs.
 - **Streaming runner (`lib/src/ai/data/chat_turn_runner.dart`):**
   Runs one `PluginKind.aiChat` streaming script per round with
   `chatRunTimeout = 300 s` and manifest `chat.idleTimeoutSec`. A monotonic
@@ -309,9 +333,9 @@ refuse them.
     one transaction via `ConversationStore.closeOpenCards` as interrupted
     (`interruptedSkippedText`, `reason: 'interrupted'`, or the round's existing
     limit/too-large/halt skip wording if already set; any `running` rows of the
-    conversation become `unknown`; a row missing its `ToolCallPart` is
-    quarantined via a state-only move to `skipped`, parts unchanged; any error
-    rolls back everything). A round with only `pending` cards stays untouched so
+    conversation become `unknown`; a row missing its `ToolCallPart` or whose
+    encoded skip parts exceed `partsJsonBytes` is quarantined via a state-only
+    move to `skipped`, parts unchanged; any error rolls back everything). A round with only `pending` cards stays untouched so
     the user can approve or let them expire normally. Recovery succeeds when the
     transaction commits (or no close was needed); on failure, `LoopDriver` keeps
     recovery pending and ends in `TurnState.error` (`internalErrorView`), gating

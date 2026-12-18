@@ -20,6 +20,8 @@ import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_flush.dart';
 import 'package:hilody/src/ai/state/chat_providers.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_send.dart';
+import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/state/play/play_requests.dart';
 import 'package:hilody/src/plugins/data/install/remover.dart';
@@ -1445,6 +1447,91 @@ void main() {
       },
     );
   }
+
+  test('09-R03: composer send whose append fails leaves open cards pending and '
+      'records NoticeSendFailed', () async {
+    late _FlakySkipConversationStore flakyStore;
+    t = await ChatHarness.create(
+      makeStore: (db) =>
+          flakyStore = _FlakySkipConversationStore(db, failSkipAt: 0)
+            ..healthy = true,
+    );
+    await t.session.newConversation();
+    t.engine.rounds.add(
+      ScriptedRound.calls([
+        {
+          'name': 'create_playlist',
+          'args': {'name': 'Trip', 'trackIds': <int>[]},
+        },
+      ]),
+    );
+    await t.sendAndWait('make playlist');
+    expect(t.session.state.turnState, TurnState.awaitingConfirm);
+
+    // Next send fails inside closeOpenCards: cards stay pending and notice
+    // is NoticeSendFailed.
+    flakyStore.healthy = false;
+    final notice = t.container.read(composerSendNoticeProvider.notifier);
+    final result = await sendFromComposer(
+      session: t.session,
+      notice: notice,
+      text: 'never mind',
+    );
+    expect(result, isA<SendFailed>());
+    expect(
+      t.container.read(composerSendNoticeProvider),
+      isA<NoticeSendFailed>(),
+    );
+    final cards = (await transcript())
+        .where((m) => m.role == AiMessageRole.tool)
+        .toList();
+    expect(cards.map((c) => c.state), [AiMessageState.pending]);
+  });
+
+  test('session-scoped Stop latch survives conversation switch (driver '
+      'replacement) and is cleared on commit', () async {
+    late _FlakySkipConversationStore flakyStore;
+    final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+    t = await ChatHarness.create(
+      tools: [writeProbe],
+      makeStore: (db) =>
+          flakyStore = _FlakySkipConversationStore(db, failSkipAt: 0)
+            ..healthy = true,
+    );
+    final convId = await t.session.newConversation();
+    t.engine.rounds.add(
+      ScriptedRound.calls([
+        {'name': 'write_probe', 'args': <String, Object?>{}},
+      ]),
+    );
+    await t.sendAndWait('run write');
+    final card = (await transcript()).lastWhere(
+      (m) => m.role == AiMessageRole.tool,
+    );
+    final callId = callOf(card)!.id;
+
+    // Stop fails on closeOpenCards: session-scoped latch is set.
+    flakyStore.healthy = false;
+    await t.session.stop();
+    expect(t.session.state.turnState, TurnState.error);
+    expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isTrue);
+
+    // Switch away and back (replaces LoopDriver for convId).
+    await t.session.newConversation();
+    flakyStore.healthy = true;
+    expect(await t.session.open(convId), isTrue);
+
+    // Allow on the replacement driver must honor the latched Stop instead of
+    // running write_probe.
+    expect(await t.session.allow(callId), CardAnswer.notPending);
+    expect(writeProbe.runs, 0);
+    expect(t.container.read(aiStopDebtProvider).hasDebt(convId), isFalse);
+    final after = (await transcript()).lastWhere(
+      (m) => m.role == AiMessageRole.tool,
+    );
+    expect(after.state, AiMessageState.skipped);
+    expect(resultTextOf(after), stoppedByUserText);
+  });
 }
 
 /// A library whose `playableOf` waits for the test once [hold] is set.

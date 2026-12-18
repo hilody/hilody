@@ -8,8 +8,10 @@ import '../settings/tool_groups.dart';
 import '../tools/ai_tool_registry.dart';
 import '../tools/tool_env.dart';
 import 'detached_writes.dart';
+import 'stop_debt.dart';
 
 export 'detached_writes.dart';
+export 'stop_debt.dart';
 
 bool _allGroupsOn(AiToolGroup group) => true;
 
@@ -69,6 +71,10 @@ abstract interface class LoopEnvironment {
 
   /// App-scoped tracker of timed-out write futures still pending past grace.
   DetachedWriteTracker get detachedWrites;
+
+  /// Session-scoped tracker of uncommitted user Stops (survives driver
+  /// replacement).
+  StopDebtTracker get stopDebt;
 
   Future<LoopSettings> settings();
 
@@ -239,10 +245,11 @@ abstract interface class LoopStore {
   ///
   /// Open tool rows are re-selected inside the transaction; [skipParts] builds
   /// the replacement parts for each row that carries a [ToolCallPart] (a row
-  /// without one, or when [skipParts] returns null, is quarantined with a
-  /// state-only move). Returns the appended user message id when [appendUser]
-  /// is given, or null otherwise. Throws [LoopStoreTooLarge] without mutating
-  /// anything when [appendUser] or a skip's parts exceed the row cap.
+  /// without one, when [skipParts] returns null, or when the encoded skip
+  /// parts exceed the row cap, is quarantined with a state-only move). Returns
+  /// the appended user message id when [appendUser] is given, or null
+  /// otherwise. Throws [LoopStoreTooLarge] without mutating anything when
+  /// [appendUser] exceeds the row cap.
   Future<int?> closeOpenCards(
     int conversationId, {
     required List<AiPart>? Function(AiMessage card) skipParts,
