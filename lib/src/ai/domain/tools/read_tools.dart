@@ -53,7 +53,8 @@ class GetNowPlayingTool extends AiTool {
     final now = await env.playback.nowPlaying();
     final id = now.trackId;
     if (id == null) return ToolOutcome.ok(_json({'loaded': false}));
-    final found = await env.library.visibleOf([id]);
+    // The loaded song can be online, so look it up as play does.
+    final found = await env.library.playableOf([id]);
     final track = found.visible.isEmpty ? null : found.visible.single;
     return ToolOutcome.ok(
       _json({
@@ -112,19 +113,7 @@ class GetQueueTool extends AiTool {
       for (final e in window) e.trackId,
     ]);
     final byId = {for (final t in found.visible) t.id: t};
-    final rows = [
-      for (final e in window)
-        byId[e.trackId] == null
-            ? joinRow([e.entryId, null, '(unavailable)'])
-            : joinRow([
-                e.entryId,
-                e.trackId,
-                byId[e.trackId]!.title,
-                byId[e.trackId]!.artist,
-                byId[e.trackId]!.album,
-                byId[e.trackId]!.year,
-              ]),
-    ];
+    final rows = [for (final e in window) queueEntryRow(e, byId[e.trackId])];
     return ToolOutcome.ok(
       listResult(
         rows: rows,

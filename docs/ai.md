@@ -71,10 +71,14 @@ refuse them.
 | Write | `add_to_playlist`, `remove_from_playlist` | `playlist_edit` |
 
 - **Adapter workarounds (`lib/src/ai/data/tool_env_*.dart`):**
-  - `playableOf` vs `visibleOf`: `get_queue`, `play_tracks`, and `queue_tracks`
-    resolve tracks via `playableOf` (`forPlay: true`) so online/non-Library
-    queued songs stay addressable, whereas library reads and playlist writes use
-    `visibleOf`.
+  - `playableOf` vs `visibleOf`: `get_now_playing`, `get_queue`, `play_tracks`,
+    `queue_tracks`, the now-playing / queue variables (`{{now_playing}}`,
+    `{{title}}`, `{{artist}}`, `{{album}}`, `{{queue}}`), and the now-playing
+    chip resolve tracks via `playableOf` (`forPlay: true`) so online/non-Library
+    playing or queued songs stay addressable; lyrics (`get_lyrics` and
+    `{{lyrics}}`), library reads, and playlist writes stay on `visibleOf`
+    (explicit lyrics policy). `get_queue` and `{{queue}}` share `queueEntryRow`
+    (`tool_rows.dart`), blanking the `trackId` cell of unavailable entries.
   - `PlaylistsWritePortImpl.add` (`tool_env_write.dart`): `PlaylistStore.addToPlaylists`
     returns counts only (`added`, `skipped`), so the adapter reads the playlist
     before the write to derive `addedTrackIds` for `DonePart` cards.

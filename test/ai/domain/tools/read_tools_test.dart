@@ -108,6 +108,28 @@ void main() {
       expect(hidden.containsKey('trackId'), isFalse);
     });
 
+    test('shows an online song outside the library', () async {
+      const snapshot = NowPlayingSnapshot(
+        trackId: 2,
+        playing: true,
+        index: 0,
+        length: 1,
+        positionMs: 12000,
+        durationMs: 180000,
+      );
+      final r = _decode(
+        await tool('get_now_playing').run(
+          {},
+          fakeEnv(
+            library: FakeLibrary(trackCount: 1, remoteIds: {2}),
+            playback: FakePlayback(now: snapshot),
+          ),
+        ),
+      );
+      expect(r['track'], '2|Song 2|Artist|Album|2002');
+      expect(r['trackId'], 2);
+    });
+
     test('rejects an unexpected argument', () async {
       final o = await tool('get_now_playing').run({'x': 1}, fakeEnv());
       expect(o.isError, isTrue);
