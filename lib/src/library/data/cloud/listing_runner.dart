@@ -10,6 +10,7 @@ import '../../../foundation/async/cancel_token.dart';
 import '../../../foundation/path/posix_path.dart';
 import '../../../foundation/result.dart';
 import '../../../media/domain/library_keys.dart';
+import '../../../storage/data/webdav/webdav_depth1.dart';
 import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../../storage/domain/cloud/remote_entry.dart';
 import '../../../storage/domain/cloud/remote_scan_provider.dart';
@@ -197,8 +198,11 @@ class ListingRunner {
           key: key,
         );
         previous[old.locator] = old;
-        if (old.status == 'missing') state.revisitParents(old.locator);
-        if (old.status == 'present' || old.status == 'missing') {
+        final excluded = _policyExcluded(old.key, old.locator);
+        if (old.status == 'missing' && !excluded) {
+          state.revisitParents(old.locator);
+        }
+        if (!excluded && (old.status == 'present' || old.status == 'missing')) {
           final signal = moveSignal(moveKey, old.revision, old.locator);
           if (signal == null) continue;
           if (fallback) {
@@ -346,14 +350,28 @@ class ListingRunner {
       }
       await _write(source, ready, previous, check);
       written += ready.length;
-      await markTracksMissing(db, [
-        for (final old in previous.values)
-          if (old.status == 'present' &&
-              complete.contains(old.key) &&
-              !seen.contains(old.locator) &&
-              !state.isRetained(old.locator))
-            old.id,
-      ], now);
+      final policyExcludedIds = <int>[];
+      final missingIds = <int>[];
+      for (final old in previous.values) {
+        if (!complete.contains(old.key) ||
+            seen.contains(old.locator) ||
+            state.isRetained(old.locator)) {
+          continue;
+        }
+        if (!confirmed.contains(old.key) &&
+            _policyExcluded(old.key, old.locator)) {
+          if (old.status == 'present' || old.status == 'missing') {
+            policyExcludedIds.add(old.id);
+          }
+          if (old.status == 'present') {
+            missingIds.add(old.id);
+          }
+        } else if (old.status == 'present') {
+          missingIds.add(old.id);
+        }
+      }
+      await _retireSavedPolicyExcluded(policyExcludedIds, now);
+      await markTracksMissing(db, missingIds, now);
       // A previous page may already have persisted a matching directory
       // etag. Invalidate both persisted and buffered nodes before relisting.
       for (final key in dropped) {
@@ -509,4 +527,49 @@ class ListingRunner {
       updates: {db.tracks},
     );
   }
+
+  /// Retires saved tracks newly excluded by listing policy (e.g. `.mp4` or
+  /// skipped folders like `@Recycle`) to `remote` references, preserving IDs
+  /// and playlist/favorite links with the same saved-reference semantics as
+  /// `retireCloudTracks`. Unsaved excluded rows remain `present` here and are
+  /// marked `missing` by `markTracksMissing`.
+  Future<void> _retireSavedPolicyExcluded(List<int> ids, int now) async {
+    final unique = ids.toSet().toList();
+    if (unique.isEmpty) return;
+    const chunk = 500;
+    var changed = 0;
+    for (var i = 0; i < unique.length; i += chunk) {
+      final part = unique.sublist(
+        i,
+        i + chunk > unique.length ? unique.length : i + chunk,
+      );
+      changed += await db.customUpdate(
+        "UPDATE tracks SET status = '${TrackStatus.remote}', "
+        'in_library = 1, lib = (dup_hidden = 0), '
+        'missing_since = NULL, updated_at = ? '
+        'WHERE id IN (${List.filled(part.length, '?').join(', ')}) '
+        "AND +status IN ('${TrackStatus.present}', '${TrackStatus.missing}') "
+        'AND (in_library = 1 OR EXISTS ('
+        'SELECT 1 FROM playlist_entries e '
+        'JOIN playlists p ON p.id = e.playlist_id '
+        'WHERE e.track_id = tracks.id AND e.deleted_at IS NULL '
+        "AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind = 'favorites')"
+        '))',
+        variables: [
+          Variable.withInt(now),
+          for (final id in part) Variable.withInt(id),
+        ],
+      );
+    }
+    if (changed > 0) db.notifyUpdates({const TableUpdate('tracks')});
+  }
+}
+
+bool _policyExcluded(String folderKey, String locator) {
+  final rel = folderKey.isEmpty
+      ? locator
+      : locator.startsWith('$folderKey/')
+      ? locator.substring(folderKey.length + 1)
+      : locator;
+  return !audioKey(locator) || !scanKey(rel);
 }

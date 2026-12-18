@@ -11,11 +11,9 @@ import '../../../../media/domain/track_id.dart';
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../domain/membership/library_membership.dart';
-import '../../../domain/scan/album_grouping.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/tag_read.dart';
 import '../../membership/membership_writes.dart';
-import '../../scan/library_passes.dart' as library_passes;
 import '../../scan/track_row_builder.dart';
 import '../cloud_accounts_query.dart';
 import '../subsonic/subsonic_cover_import.dart';
@@ -54,7 +52,6 @@ final class BrowseTrackWriter {
     this.clientFor,
     int Function()? now,
     this.readRules,
-    this.albumGrouping,
     this.runLibraryPasses,
   }) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
@@ -63,7 +60,6 @@ final class BrowseTrackWriter {
   final FutureOr<SubsonicClient?> Function(String uid)? clientFor;
   final int Function() _now;
   final LibraryReadRules Function()? readRules;
-  final AlbumGrouping Function()? albumGrouping;
   final Future<void> Function(Set<String> baseTitleKeys)? runLibraryPasses;
 
   /// Ensures a `tracks` row exists for each item in [items] under [accountUid]
@@ -121,14 +117,11 @@ final class BrowseTrackWriter {
   Future<void> _resolveAlbums(Set<String> baseTitleKeys) async {
     if (baseTitleKeys.isEmpty) return;
     final run = runLibraryPasses;
-    if (run != null) {
+    if (run == null) return;
+    try {
       await run(baseTitleKeys);
-    } else {
-      await library_passes.runLibraryPasses(
-        _db,
-        grouping: albumGrouping?.call() ?? AlbumGrouping.defaults,
-        baseTitleKeys: baseTitleKeys,
-      );
+    } on Exception catch (e) {
+      _log.warning('album grouping pass failed (${e.runtimeType})');
     }
   }
 

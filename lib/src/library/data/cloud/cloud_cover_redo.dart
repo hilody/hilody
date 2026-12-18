@@ -13,7 +13,10 @@ final _log = Logger('library.cloud.cover_recovery');
 const _evictKeyChunk = 200;
 
 typedef SaveCloudCover = Future<String> Function(Uint8List bytes);
-typedef ScheduleCloudAccountCoverRecovery = Future<void> Function(String uid);
+typedef ScheduleCloudAccountCoverRecovery = Future<void> Function(
+  String uid,
+  CancelToken cancel,
+);
 typedef RecoverSubsonicCoverRef = Future<void> Function(
   int sourceId,
   String accountUid,
@@ -21,15 +24,29 @@ typedef RecoverSubsonicCoverRef = Future<void> Function(
   CancelToken cancel,
 );
 
+Future<T> _withChildCancel<T>(
+  CancelToken parent,
+  Future<T> Function(CancelToken cancel) action,
+) async {
+  final child = CancelToken();
+  final detach = parent.listen(child.cancel);
+  try {
+    return await action(child);
+  } finally {
+    detach();
+  }
+}
+
 /// Resets evicted cloud cover rows and dispatches recovery for affected live
-/// accounts. Present WebDAV rows schedule enrichment through the sync
-/// controller; saved remote WebDAV and Subsonic rows are recovered separately.
+/// accounts. Each per-account or per-cover callback receives a fresh child
+/// [CancelToken] linked one-way to [cancel] so one account failure never
+/// cancels other accounts or later recovery batches.
 Future<void> recoverEvictedCloudCovers(
   AppDatabase db,
   Iterable<String> keys, {
-  required ScheduleCloudAccountCoverRecovery scheduleWebDavPresent,
-  required ScheduleCloudAccountCoverRecovery recoverWebDavRemote,
-  required RecoverSubsonicCoverRef recoverSubsonicRemote,
+  ScheduleCloudAccountCoverRecovery? scheduleWebDavPresent,
+  ScheduleCloudAccountCoverRecovery? recoverWebDavRemote,
+  RecoverSubsonicCoverRef? recoverSubsonicRemote,
   required CancelToken cancel,
 }) async {
   final valid = {
@@ -120,30 +137,46 @@ Future<void> recoverEvictedCloudCovers(
     }
   }
 
-  for (final uid in webDavPresentUids) {
-    if (cancel.isCancelled) return;
-    try {
-      await scheduleWebDavPresent(uid);
-    } on Exception catch (e) {
-      _log.warning('webdav cover recovery failed (${e.runtimeType})');
+  if (scheduleWebDavPresent != null) {
+    for (final uid in webDavPresentUids) {
+      if (cancel.isCancelled) return;
+      try {
+        await _withChildCancel(
+          cancel,
+          (jobCancel) => scheduleWebDavPresent(uid, jobCancel),
+        );
+      } on Exception catch (e) {
+        _log.warning('webdav cover recovery failed (${e.runtimeType})');
+      }
     }
   }
 
-  for (final uid in webDavRemoteUids.difference(webDavPresentUids)) {
-    if (cancel.isCancelled) return;
-    try {
-      await recoverWebDavRemote(uid);
-    } on Exception catch (e) {
-      _log.warning('remote webdav cover recovery failed (${e.runtimeType})');
+  if (recoverWebDavRemote != null) {
+    for (final uid in webDavRemoteUids.difference(webDavPresentUids)) {
+      if (cancel.isCancelled) return;
+      try {
+        await _withChildCancel(
+          cancel,
+          (jobCancel) => recoverWebDavRemote(uid, jobCancel),
+        );
+      } on Exception catch (e) {
+        _log.warning('remote webdav cover recovery failed (${e.runtimeType})');
+      }
     }
   }
 
-  for (final (sourceId, uid, coverRef) in subsonicRefs) {
-    if (cancel.isCancelled) return;
-    try {
-      await recoverSubsonicRemote(sourceId, uid, coverRef, cancel);
-    } on Exception catch (e) {
-      _log.warning('subsonic cover recovery failed (${e.runtimeType})');
+  if (recoverSubsonicRemote != null) {
+    for (final (sourceId, uid, coverRef) in subsonicRefs) {
+      if (cancel.isCancelled) return;
+      try {
+        await _withChildCancel(
+          cancel,
+          (jobCancel) =>
+              recoverSubsonicRemote(sourceId, uid, coverRef, jobCancel),
+        );
+      } on Exception catch (e) {
+        _log.warning('subsonic cover recovery failed (${e.runtimeType})');
+      }
     }
   }
 }

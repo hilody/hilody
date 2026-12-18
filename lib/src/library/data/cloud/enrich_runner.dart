@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart';
+import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
@@ -18,13 +19,11 @@ import '../../../storage/domain/cloud/storage_provider.dart';
 import '../../../storage/domain/net/source_priority.dart';
 import '../../domain/cloud/cloud_versions.dart';
 import '../../domain/cloud/paged_listing.dart';
-import '../../domain/scan/album_grouping.dart';
 import '../../domain/scan/lrc_match.dart';
 import '../../domain/scan/native_failure.dart';
 import '../../domain/scan/read_rules.dart';
 import '../../domain/scan/scan_diff.dart';
 import '../../domain/scan/tag_read.dart';
-import '../scan/library_passes.dart' as library_passes;
 import '../scan/native_cover_maker.dart';
 import '../scan/native_tag_reader.dart';
 import '../scan/scan_writer.dart';
@@ -34,6 +33,8 @@ import 'cloud_cover_redo.dart';
 import 'range_tags/folder_cover_pass.dart';
 import 'range_tags/range_tag_reader.dart';
 import 'webdav/webdav_sidecars.dart';
+
+final _log = Logger('library.cloud.enrich_runner');
 
 typedef ReadCloudTags = Future<TagRead> Function(
   Track track,
@@ -133,7 +134,6 @@ class EnrichRunner {
     ReadCloudTags reader, {
     this.covers,
     this.readRules,
-    this.albumGrouping,
     this.runLibraryPasses,
   }) : read = reader,
        dav = null;
@@ -146,7 +146,6 @@ class EnrichRunner {
     ExtractFolderCover? extract,
     CoverMaker? coverMaker,
     this.readRules,
-    this.albumGrouping,
     this.runLibraryPasses,
   }) : read = null,
        covers = null,
@@ -170,7 +169,6 @@ class EnrichRunner {
   final ReadCloudTags? read;
   final CloudCoverRedo? covers;
   final LibraryReadRules Function()? readRules;
-  final AlbumGrouping Function()? albumGrouping;
   final Future<void> Function(Set<String> baseTitleKeys)? runLibraryPasses;
   final _retry = EnrichRetry();
 
@@ -340,13 +338,11 @@ class EnrichRunner {
       if (affectedBaseTitles.isNotEmpty) {
         final run = runLibraryPasses;
         if (run != null) {
-          await run(affectedBaseTitles);
-        } else {
-          await library_passes.runLibraryPasses(
-            db,
-            grouping: albumGrouping?.call() ?? AlbumGrouping.defaults,
-            baseTitleKeys: affectedBaseTitles,
-          );
+          try {
+            await run(affectedBaseTitles);
+          } on Exception catch (e) {
+            _log.warning('album grouping pass failed (${e.runtimeType})');
+          }
         }
       }
     }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
@@ -730,6 +731,39 @@ void main() {
       expect(await tracks(), isEmpty);
     });
   }
+  test(
+    'policy-excluded saved rows are separated before move matching and become remote',
+    () async {
+      await f.repo.addLibraryFolder(uid, 'a');
+      final source = await (f.db.select(
+        f.db.sources,
+      )..where((s) => s.uid.equals(uid))).getSingle();
+      final excludedId = await f.db.customInsert(
+        "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,revision,size_bytes,added_at,updated_at) "
+        "VALUES('excl-uid',?,'a/@Recycle/song.mp3','a/@Recycle/song.mp3','Old','present',1,1,'[\"1\",12,null,null]',12,1,1)",
+        variables: [Variable(source.id)],
+      );
+      f.files['a'] = [
+        const RemoteEntry(
+          locator: 'a/song.mp3',
+          name: 'song.mp3',
+          size: 12,
+          fileId: '1',
+        ),
+      ];
+      await runner.run(uid, CancelToken());
+      final byLocator = {for (final t in await tracks()) t.locator: t};
+      expect(byLocator.keys, unorderedEquals(['a/@Recycle/song.mp3', 'a/song.mp3']));
+      final retired = byLocator['a/@Recycle/song.mp3']!;
+      expect(retired.id, excludedId);
+      expect(retired.status, TrackStatus.remote);
+      expect(retired.inLibrary, 1);
+      expect(retired.lib, 1);
+      final fresh = byLocator['a/song.mp3']!;
+      expect(fresh.id, isNot(excludedId));
+      expect(fresh.status, TrackStatus.present);
+    },
+  );
 }
 
 class Rejected extends FakeScanProvider {

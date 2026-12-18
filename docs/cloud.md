@@ -111,8 +111,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   via `runLibraryPasses` (`albumResolvePass`); writes verify
   visibility/locator/revision in tx; transient errors stay pending (wrap cursor),
   permanent record pass version; `coverMissesProvider` triggers
-  `recoverEvictedCloudCovers` (present WebDAV rows schedule enrichment; saved
-  remote WebDAV and Subsonic rows recover separately); post-pass runs
+  `recoverEvictedCloudCovers` (resets `cover_scan_version = 0` for evicted
+  cloud rows so the next regular WebDAV sync recovers them without clearing a
+  user pause or bypassing the account queue, and re-imports Subsonic covers
+  with a fresh child cancel token per job); post-pass runs
   `duplicateHidingProvider.apply()` + `collectOrphanTracks`.
   `reportAuthFailed` cancels token, invalidates queued scans, blocks retries until
   `clearAuthFailed`. 429/503 honour `Retry-After` (1 min fallback). Pausing
@@ -215,8 +217,14 @@ direct writes until `occ files:scan`/access; rclone caches ~5 min
   <= 16 via `RustTagReader.read`, always deletes batch, and isolates picture-gap
   HTTP 200 (`noRange`) to that file. WebDAV listing and `WebDavSidecars` reuse
   `posix_path.dart` and `local_audio_catalog.dart` (`isAudioPath`,
-  `isSkippedFolderName`) so accepted audio extensions and skipped folders match
-  local scans. `WebDavSidecars` matches `.lrc` by stem (`fetchLyrics` UTF-8 +
+  `isSkippedFolderName`) so accepted audio extensions (accepting `.dff`,
+  excluding `.mp4`) and skipped folders (including `@Recycle`) match local
+  scans. On a complete listing, previously scanned rows newly excluded by these
+  rules are separated before move matching and missing reconciliation: saved
+  rows (in library, favorites, or regular playlists) transition to `remote`
+  references keeping their IDs and links, while unsaved excluded rows go
+  `missing` and are collected after the normal grace period. `WebDavSidecars`
+  matches `.lrc` by stem (`fetchLyrics` UTF-8 +
   optional BOM <= 1 MiB). `FolderCoverPass` (32 MiB, `RustCoverMaker.extract`,
   persisting `cover_colors`) tries track/cover/folder/front images before
   embedded art and memoizes failed sidecar fetches per pass so repeated 5xx for
@@ -265,8 +273,9 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   tags; clears `cloud_gone`; Subsonic: `buildSubsonicTrackRow`; WebDAV: `present`
   in live folders else `remote`). `addToLibrary` (1..1000 `maxBrowseLibraryAdd`,
   outside tx) batches `track_details.cover_src` conflict updates, adds
-  membership, resolves affected album grouping via `runLibraryPasses`, and
-  imports Subsonic covers async (10 s `OneShotStorageLookup`).
+  membership, resolves affected album grouping when `runLibraryPasses` is
+  wired (logging operational pass failures without failing the committed add),
+  and imports Subsonic covers async (10 s `OneShotStorageLookup`).
 
 ## Online cloud UI, routes, Settings, and First run
 

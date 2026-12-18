@@ -8,6 +8,8 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/data/scan/library_passes.dart'
+    as library_passes;
 import 'package:hilody/src/library/data/scan/native_cover_maker.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
@@ -21,6 +23,7 @@ import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
 
+import '../../../database/support/test_db.dart';
 import '../../../storage/webdav/server.dart';
 import '../../../support/test_app_paths.dart';
 import '../fixture.dart';
@@ -626,6 +629,11 @@ void main() {
       fixture.db,
       provider,
       cache,
+      runLibraryPasses: (keys) => library_passes.runLibraryPasses(
+        fixture.db,
+        grouping: AlbumGrouping.defaults,
+        baseTitleKeys: keys,
+      ),
       decode: (paths) async => {
         for (final p in paths)
           p: TagRead(
@@ -664,8 +672,11 @@ void main() {
       cache,
       coverMaker: maker,
       readRules: () => LibraryReadRules(separators: const ['~']),
-      albumGrouping: () =>
-          const AlbumGrouping(byAlbumArtist: false, byYear: true),
+      runLibraryPasses: (keys) => library_passes.runLibraryPasses(
+        fixture.db,
+        grouping: const AlbumGrouping(byAlbumArtist: false, byYear: true),
+        baseTitleKeys: keys,
+      ),
       decode: (paths) async => {
         for (final p in paths)
           p: TagRead(
@@ -704,6 +715,192 @@ void main() {
     expect(stored.colors, [0xFF224466, 0xFF88AACC]);
     expect(stored.version, media.coverColorsVersion);
   });
+
+  for (final depth1 in [false, true]) {
+    test(
+      'policy-excluded saved songs survive as remote past GC grace period (${depth1 ? "depth1" : "infinity"})',
+      () async {
+        final source = await (fixture.db.select(
+          fixture.db.sources,
+        )..where((s) => s.uid.equals(uid))).getSingle();
+        final serverCalls = <String>[];
+        final modeProvider = WebDavProvider(
+          await serve((req) async {
+            await req.drain<void>();
+            final key = req.uri.path.substring(5);
+            final depth = req.headers.value('depth');
+            final res = req.response;
+            if (depth != null) {
+              serverCalls.add('$depth $key');
+              if (depth == 'infinity' && depth1) {
+                res.statusCode = 403;
+                await res.close();
+                return;
+              }
+              res.statusCode = 207;
+              final prefix = key.isEmpty ? '' : '$key/';
+              final extra = depth1 ? '<fileid>dir-$key</fileid>' : '';
+              final xml = StringBuffer(item(prefix, etag: 'r1', extra: extra));
+              if (depth != '0') {
+                if (key == '') {
+                  xml.write(item('sample.flac', etag: 's0'));
+                } else if (key == 'a') {
+                  xml.write(
+                    item(
+                          'a/keep.flac',
+                          etag: 'e-keep',
+                          extra:
+                              '<getcontentlength>1000</getcontentlength>${depth1 ? "<fileid>f-keep</fileid>" : ""}',
+                        ) +
+                        item(
+                          'a/saved_lib.mp4',
+                          etag: 'e-saved',
+                          extra:
+                              '<getcontentlength>1000</getcontentlength>${depth1 ? "<fileid>f-saved</fileid>" : ""}',
+                        ) +
+                        item(
+                          'a/fav.mp4',
+                          etag: 'e-fav',
+                          extra:
+                              '<getcontentlength>1000</getcontentlength>${depth1 ? "<fileid>f-fav</fileid>" : ""}',
+                        ) +
+                        item(
+                          'a/unsaved.mp4',
+                          etag: 'e-unsaved',
+                          extra:
+                              '<getcontentlength>1000</getcontentlength>${depth1 ? "<fileid>f-unsaved</fileid>" : ""}',
+                        ) +
+                        item('a/@Recycle/', etag: 'e-rec', extra: extra),
+                  );
+                  if (depth == 'infinity') {
+                    xml.write(
+                      item(
+                            'a/@Recycle/playlist.mp3',
+                            etag: 'e-pl',
+                            extra: '<getcontentlength>1000</getcontentlength>',
+                          ) +
+                          item(
+                            'a/@Recycle/unsaved.mp3',
+                            etag: 'e-rec-u',
+                            extra: '<getcontentlength>1000</getcontentlength>',
+                          ),
+                    );
+                  }
+                }
+              }
+              res.write(multi(xml.toString()));
+            } else {
+              res.statusCode = 206;
+              res.headers.set('content-range', 'bytes 0-0/1000');
+              res.add([0]);
+            }
+            await res.close();
+          }),
+        );
+
+        Future<int> seedPresent(String locator, {bool inLibrary = false}) async {
+          final id = await addTrack(
+            fixture.db,
+            source.id,
+            locator: locator,
+            status: TrackStatus.present,
+            now: 1000,
+          );
+          if (inLibrary) {
+            await fixture.db.customStatement(
+              'UPDATE tracks SET in_library=1 WHERE id=?',
+              [id],
+            );
+          }
+          return id;
+        }
+
+        final savedLibId = await seedPresent('a/saved_lib.mp4', inLibrary: true);
+        final favId = await seedPresent('a/fav.mp4');
+        final playlistId = await seedPresent('a/@Recycle/playlist.mp3');
+        final unsavedMp4Id = await seedPresent('a/unsaved.mp4');
+        final unsavedRecycleId = await seedPresent('a/@Recycle/unsaved.mp3');
+
+        await favorite(favId);
+        final regularPlaylist = await fixture.db.customInsert(
+          "INSERT INTO playlists(uid,name,created_at,updated_at) VALUES('reg-list','Regular',1,1)",
+        );
+        await fixture.db.customStatement(
+          "INSERT INTO playlist_entries(uid,playlist_id,track_id,sort_key,added_at,updated_at) VALUES('reg-entry',?,?,'a',1,1)",
+          [regularPlaylist, playlistId],
+        );
+
+        final originalUids = {
+          for (final t in await rows()) t.id: t.uid,
+        };
+
+        await ListingRunner(fixture.db, modeProvider).run(uid, CancelToken());
+
+        if (depth1) {
+          expect(serverCalls, contains('1 a'));
+          expect(serverCalls, isNot(contains('1 a/@Recycle')));
+        } else {
+          expect(serverCalls, contains('infinity a'));
+        }
+
+        final afterList = {for (final t in await rows()) t.locator: t};
+        expect(afterList['a/keep.flac']!.status, TrackStatus.present);
+
+        for (final (locator, id) in [
+          ('a/saved_lib.mp4', savedLibId),
+          ('a/fav.mp4', favId),
+          ('a/@Recycle/playlist.mp3', playlistId),
+        ]) {
+          final track = afterList[locator]!;
+          expect(track.id, id);
+          expect(track.uid, originalUids[id]);
+          expect(track.status, TrackStatus.remote);
+          expect(track.inLibrary, 1);
+          expect(track.lib, 1);
+          expect(track.missingSince, isNull);
+        }
+
+        expect(afterList['a/unsaved.mp4']!.id, unsavedMp4Id);
+        expect(afterList['a/unsaved.mp4']!.status, TrackStatus.missing);
+        expect(afterList['a/@Recycle/unsaved.mp3']!.id, unsavedRecycleId);
+        expect(afterList['a/@Recycle/unsaved.mp3']!.status, TrackStatus.missing);
+
+        final dayEight =
+            DateTime.now().millisecondsSinceEpoch +
+            missingGraceMs +
+            const Duration(days: 1).inMilliseconds;
+        final collected = await collectOrphanTracks(fixture.db, now: dayEight);
+        expect(collected, 2);
+
+        final afterGc = {for (final t in await rows()) t.locator: t};
+        expect(
+          afterGc.keys,
+          unorderedEquals([
+            'a/keep.flac',
+            'a/saved_lib.mp4',
+            'a/fav.mp4',
+            'a/@Recycle/playlist.mp3',
+          ]),
+        );
+        expect(afterGc['a/saved_lib.mp4']!.id, savedLibId);
+        expect(afterGc['a/fav.mp4']!.id, favId);
+        expect(afterGc['a/@Recycle/playlist.mp3']!.id, playlistId);
+
+        final favLink = await fixture.db
+            .customSelect(
+              "SELECT track_id FROM playlist_entries WHERE uid='favorite' AND deleted_at IS NULL",
+            )
+            .getSingle();
+        expect(favLink.read<int>('track_id'), favId);
+        final regLink = await fixture.db
+            .customSelect(
+              "SELECT track_id FROM playlist_entries WHERE uid='reg-entry' AND deleted_at IS NULL",
+            )
+            .getSingle();
+        expect(regLink.read<int>('track_id'), playlistId);
+      },
+    );
+  }
 }
 
 class _FakeCoverMaker implements CoverMaker {

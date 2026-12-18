@@ -99,7 +99,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
     },
   );
   var disposed = false;
-  final recoveryCancel = CancelToken();
+  final disposeCancel = CancelToken();
   final recoveryChain = SerialChain();
   late final CoverMissQueue coverMisses;
   Future<void> runCoverRecovery() async {
@@ -108,73 +108,53 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
       if (keys.isEmpty) continue;
       final accounts = CloudAccountsQuery(db);
       SubsonicCoverImport? subsonicImport;
-      await recoverEvictedCloudCovers(
-        db,
-        keys,
-        cancel: recoveryCancel,
-        scheduleWebDavPresent: (uid) async {
-          if (disposed ||
-              controller.status(uid).phase == SyncPhase.enrichPaused) {
-            return;
-          }
-          await controller.resumeEnrich(uid);
-        },
-        recoverWebDavRemote: (uid) async {
-          if (disposed) return;
-          final phase = controller.status(uid).phase;
-          if (phase == SyncPhase.enrichPaused ||
-              phase == SyncPhase.needsLogin) {
-            return;
-          }
-          final net = network();
-          if (!net.allowed(allowMetered: false)) return;
-          final account = await accounts.find(uid);
-          if (disposed ||
-              account == null ||
-              account.source.deletedAt != null ||
-              account.source.kind != SourceKind.webdav) {
-            return;
-          }
-          final src = account.source;
-          final provider = services().factory(
-            src.kind,
-            cloudAddressOf(src, account.mount),
-            src.account!,
-            storedAuth: cloudAuth(src.configJson),
-          );
-          await controller
-              .enrich(provider)
-              .run(uid, recoveryCancel, workers: net.workers);
-        },
-        recoverSubsonicRemote: (sourceId, uid, coverRef, cancel) async {
-          if (disposed || cancel.isCancelled) return;
-          final account = await accounts.find(uid);
-          if (disposed ||
-              account == null ||
-              account.source.deletedAt != null ||
-              account.source.kind != SourceKind.subsonic) {
-            return;
-          }
-          final src = account.source;
-          final provider = services().factory(
-            src.kind,
-            cloudAddressOf(src, account.mount),
-            src.account!,
-            storedAuth: cloudAuth(src.configJson),
-          );
-          if (provider is! SubsonicProvider) return;
-          subsonicImport ??= SubsonicCoverImport(
-            db,
-            ref.read(appPathsProvider).cacheDir.path,
-          );
-          await subsonicImport!.load(
-            sourceId,
-            coverRef,
-            provider.client,
-            cancel,
-          );
-        },
-      );
+      final batchCancel = CancelToken();
+      final detach = disposeCancel.listen(batchCancel.cancel);
+      try {
+        await recoverEvictedCloudCovers(
+          db,
+          keys,
+          cancel: batchCancel,
+          // Present and saved-remote WebDAV recovery stay disabled here until
+          // CloudSyncController exposes a pause-preserving queued enrich entry
+          // and counts pending saved-remote covers; resetting
+          // cover_scan_version = 0 lets the next regular sync recover them.
+          recoverSubsonicRemote: (sourceId, uid, coverRef, cancel) async {
+            if (disposed ||
+                cancel.isCancelled ||
+                controller.status(uid).phase == SyncPhase.needsLogin) {
+              return;
+            }
+            final account = await accounts.find(uid);
+            if (disposed ||
+                account == null ||
+                account.source.deletedAt != null ||
+                account.source.kind != SourceKind.subsonic) {
+              return;
+            }
+            final src = account.source;
+            final provider = services().factory(
+              src.kind,
+              cloudAddressOf(src, account.mount),
+              src.account!,
+              storedAuth: cloudAuth(src.configJson),
+            );
+            if (provider is! SubsonicProvider) return;
+            subsonicImport ??= SubsonicCoverImport(
+              db,
+              ref.read(appPathsProvider).cacheDir.path,
+            );
+            await subsonicImport!.load(
+              sourceId,
+              coverRef,
+              provider.client,
+              cancel,
+            );
+          },
+        );
+      } finally {
+        detach();
+      }
     }
   }
 
@@ -196,7 +176,7 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
   );
   ref.onDispose(() {
     disposed = true;
-    recoveryCancel.cancel();
+    disposeCancel.cancel();
     coverMisses.dispose();
     controller.dispose();
   });
