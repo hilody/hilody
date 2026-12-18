@@ -19,6 +19,7 @@ import '../../../data/cloud/browse/folder_browse_service.dart';
 import '../../../data/cloud/browse/library_browse_service.dart';
 import '../../../data/cloud/cloud_accounts_query.dart';
 import '../../../data/cloud/subsonic/subsonic_cover_import.dart';
+import '../../scan/album_grouping_settings.dart';
 import '../../scan/read_rules_settings.dart';
 import '../cloud_account_prefs_provider.dart';
 import '../cloud_account_states_impl.dart';
@@ -379,10 +380,11 @@ final folderBrowseServiceProvider =
       return service;
     });
 
-/// Single [BrowseTrackWriter] wired to the app database, read rules and
-/// background Subsonic cover import.
+/// Single [BrowseTrackWriter] wired to the app database, read rules, album
+/// grouping runner and background Subsonic cover import.
 final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
   final db = ref.watch(appDatabaseProvider);
+  final albumGrouping = ref.watch(albumGroupingRunnerProvider);
   final covers = SubsonicCoverImport(
     db,
     ref.watch(appPathsProvider).cacheDir.path,
@@ -396,5 +398,6 @@ final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
       return storage is SubsonicProvider ? storage.client : null;
     },
     readRules: () => ref.read(currentReadRulesProvider),
+    runLibraryPasses: (keys) => albumGrouping.run(baseTitleKeys: keys),
   );
 });

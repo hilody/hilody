@@ -27,6 +27,7 @@ import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show SourceError, SourceErrorKind, StorageProvider, cloudStorageProvider;
+import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
 import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -2338,206 +2339,265 @@ void main() {
       );
     });
 
-    test(
-      'per-item cover import rethrows programming Errors instead of swallowing them',
-      () async {
-        final server = Server();
-        await server.start((r) => respond(r, data: {}));
-        final covers = _CountingCoverImport(
-          db,
-          'unused',
-          importer: _FakeCoverImporter(),
-          throwOnRef: 'art-bug',
-          throwError: StateError('cover-load-bug'),
-        );
-        final writerWithBug = BrowseTrackWriter(
-          db,
-          covers: covers,
-          clientFor: (uid) => uid == subsonicUid ? server.client : null,
-          now: () => clock,
-        );
-        final uncaught = Completer<Object>();
-        await runZonedGuarded(
-          () async {
-            await writerWithBug.addToLibrary(subsonicUid, [
-              _subsonicItem(subsonicUid, 'bug-load-1', coverRef: 'art-bug'),
-            ]);
-            await pumpEventQueue();
-          },
-          (error, _) {
-            if (!uncaught.isCompleted) uncaught.complete(error);
-          },
-        );
-        expect(
-          await uncaught.future.timeout(const Duration(seconds: 1)),
-          isA<StateError>(),
-        );
-      },
-    );
+    test('per-item cover import rethrows programming Errors instead of swallowing them', () async {
+      final server = Server();
+      await server.start((r) => respond(r, data: {}));
+      final covers = _CountingCoverImport(
+        db,
+        'unused',
+        importer: _FakeCoverImporter(),
+        throwOnRef: 'art-bug',
+        throwError: StateError('cover-load-bug'),
+      );
+      final writerWithBug = BrowseTrackWriter(
+        db,
+        covers: covers,
+        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        now: () => clock,
+      );
+      final uncaught = Completer<Object>();
+      await runZonedGuarded(
+        () async {
+          await writerWithBug.addToLibrary(subsonicUid, [
+            _subsonicItem(subsonicUid, 'bug-load-1', coverRef: 'art-bug'),
+          ]);
+          await pumpEventQueue();
+        },
+        (error, _) {
+          if (!uncaught.isCompleted) uncaught.complete(error);
+        },
+      );
+      expect(
+        await uncaught.future.timeout(const Duration(seconds: 1)),
+        isA<StateError>(),
+      );
+    });
 
-    test(
-      'ensureTrack and addToLibrary without runLibraryPasses do not regroup local albums',
-      () async {
-        final localSource = await addSource(
+    test('ensureTrack and addToLibrary without runLibraryPasses do not regroup local albums', () async {
+      final localSource = await addSource(
+        db,
+        kind: SourceKind.local,
+        uid: 'local-1',
+        name: 'Local',
+      );
+      final baseKey = groupKey('Shared Album');
+      Future<int> insertLocal(String locator, int year) async {
+        final id = await addTrack(
           db,
-          kind: SourceKind.local,
-          uid: 'local-1',
-          name: 'Local',
+          localSource,
+          locator: locator,
+          title: 'Local $year',
+          now: 1000,
         );
-        final baseKey = groupKey('Shared Album');
-        Future<int> insertLocal(String locator, int year) async {
-          final id = await addTrack(
-            db,
-            localSource,
-            locator: locator,
-            title: 'Local $year',
-            now: 1000,
-          );
-          await db.customStatement(
-            'UPDATE tracks SET album=?, album_base_title_key=?, album_title_key=?, '
-            'artist=?, album_artist=?, album_artist_key=?, year=? WHERE id=?',
-            [
-              'Shared Album',
-              baseKey,
-              baseKey,
-              'Artist A',
-              'Artist A',
-              groupKey('Artist A'),
-              year,
-              id,
-            ],
-          );
-          return id;
+        await db.customStatement(
+          'UPDATE tracks SET album=?, album_base_title_key=?, album_title_key=?, '
+          'artist=?, album_artist=?, album_artist_key=?, year=? WHERE id=?',
+          [
+            'Shared Album',
+            baseKey,
+            baseKey,
+            'Artist A',
+            'Artist A',
+            groupKey('Artist A'),
+            year,
+            id,
+          ],
+        );
+        return id;
+      }
+
+      final id2020 = await insertLocal('/music/2020.flac', 2020);
+      final id2024 = await insertLocal('/music/2024.flac', 2024);
+
+      const customGrouping = AlbumGrouping(byAlbumArtist: false, byYear: true);
+      await library_passes.runLibraryPasses(
+        db,
+        grouping: customGrouping,
+        baseTitleKeys: {baseKey},
+      );
+
+      final key2020 = albumTitleKeyWith(
+        baseTitleKey: baseKey,
+        byYear: true,
+        year: 2020,
+      );
+      final key2024 = albumTitleKeyWith(
+        baseTitleKey: baseKey,
+        byYear: true,
+        year: 2024,
+      );
+      expect((await trackById(id2020)).albumTitleKey, key2020);
+      expect((await trackById(id2024)).albumTitleKey, key2024);
+      expect((await trackById(id2020)).albumArtistKey, '');
+
+      // Playing or adding a browsed song without a wired runner must not
+      // fall back to default grouping and merge the user's split local albums.
+      await writer.ensureTrack(subsonicUid, [
+        _subsonicItem(
+          subsonicUid,
+          'sub-shared-1',
+          album: 'Shared Album',
+          artists: const ['Artist A'],
+          albumArtists: const ['Artist A'],
+        ),
+      ]);
+      expect((await trackById(id2020)).albumTitleKey, key2020);
+      expect((await trackById(id2024)).albumTitleKey, key2024);
+      expect((await trackById(id2020)).albumArtistKey, '');
+
+      await writer.addToLibrary(subsonicUid, [
+        _subsonicItem(
+          subsonicUid,
+          'sub-shared-2',
+          album: 'Shared Album',
+          artists: const ['Artist A'],
+          albumArtists: const ['Artist A'],
+        ),
+      ]);
+      expect((await trackById(id2020)).albumTitleKey, key2020);
+      expect((await trackById(id2024)).albumTitleKey, key2024);
+      expect((await trackById(id2020)).albumArtistKey, '');
+    });
+
+    test('failed grouping pass after commit keeps addToLibrary result, starts covers, and logs warning', () async {
+      final server = Server();
+      await server.start((r) {
+        if (r.uri.path.endsWith('getCoverArt.view')) {
+          r.response
+            ..headers.set('content-type', 'image/png')
+            ..add([137, 80, 78, 71]);
+        } else {
+          respond(r, data: {});
         }
+      });
+      final importer = _FakeCoverImporter();
+      final covers = _CountingCoverImport(db, 'unused', importer: importer);
+      final logs = <LogRecord>[];
+      final sub = Logger.root.onRecord.listen(logs.add);
+      addTearDown(sub.cancel);
 
-        final id2020 = await insertLocal('/music/2020.flac', 2020);
-        final id2024 = await insertLocal('/music/2024.flac', 2024);
+      final failingWriter = BrowseTrackWriter(
+        db,
+        covers: covers,
+        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+        now: () => clock,
+        runLibraryPasses: (_) async {
+          throw const FileSystemException('transient grouping failure');
+        },
+      );
 
-        const customGrouping = AlbumGrouping(byAlbumArtist: false, byYear: true);
-        await library_passes.runLibraryPasses(
-          db,
-          grouping: customGrouping,
-          baseTitleKeys: {baseKey},
-        );
+      final added = await failingWriter.addToLibrary(subsonicUid, [
+        _subsonicItem(
+          subsonicUid,
+          'grp-fail-1',
+          album: 'Broken Pass Album',
+          coverRef: 'cov-after-fail',
+        ),
+      ]);
+      expect(added, (added: 1, already: 0, notRemote: 0));
+      await covers.waitForDispatches(1);
+      await Future.wait(covers.loads);
+      expect(covers.dispatchedRefs, ['cov-after-fail']);
+      expect(
+        logs.any(
+          (r) =>
+              r.level == Level.WARNING &&
+              r.message.contains('FileSystemException'),
+        ),
+        isTrue,
+      );
 
-        final key2020 = albumTitleKeyWith(
-          baseTitleKey: baseKey,
+      final row = (await allTracks()).single;
+      expect(row.inLibrary, 1);
+      expect(row.lib, 1);
+
+      // ensureTrack also returns committed ids if grouping fails operationally.
+      final ids = await failingWriter.ensureTrack(subsonicUid, [
+        _subsonicItem(subsonicUid, 'grp-fail-2', album: 'Broken Pass Album'),
+      ]);
+      expect(ids, hasLength(1));
+
+      // A later grouping pass repairs the album keys cleanly.
+      const custom = AlbumGrouping(byAlbumArtist: false, byYear: true);
+      await library_passes.runLibraryPasses(
+        db,
+        grouping: custom,
+        baseTitleKeys: {groupKey('Broken Pass Album')},
+      );
+      expect((await trackById(row.id)).albumArtistKey, '');
+    });
+
+    test('browseTrackWriterProvider runs library grouping and split rules like a scan', () async {
+      final cacheDir = await Directory.systemTemp.createTemp('browse-grp-');
+      addTearDown(() => cacheDir.delete(recursive: true));
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          appPathsProvider.overrideWithValue(TestAppPaths.single(cacheDir)),
+          currentReadRulesProvider.overrideWithValue(
+            LibraryReadRules(separators: const ['~']),
+          ),
+          currentAlbumGroupingProvider.overrideWithValue(
+            const AlbumGrouping(byAlbumArtist: false, byYear: true),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final provided = container.read(browseTrackWriterProvider);
+      await provided.addToLibrary(subsonicUid, [
+        CloudSongItem(
+          accountUid: subsonicUid,
+          locator: 'prov-grp-1',
+          relPath: '',
+          serverTags: const CloudSongTags(
+            title: 'Duet 2020',
+            artists: ['Alpha ~ Beta'],
+            album: 'Browsed Album',
+            albumArtists: ['Artist A'],
+            year: 2020,
+          ),
+        ),
+        CloudSongItem(
+          accountUid: subsonicUid,
+          locator: 'prov-grp-2',
+          relPath: '',
+          serverTags: const CloudSongTags(
+            title: 'Duet 2024',
+            artists: ['Alpha ~ Beta'],
+            album: 'Browsed Album',
+            albumArtists: ['Artist A'],
+            year: 2024,
+          ),
+        ),
+      ]);
+
+      final rows = {for (final t in await allTracks()) t.locator: t};
+      final r2020 = rows['prov-grp-1']!;
+      final r2024 = rows['prov-grp-2']!;
+      expect(r2020.albumArtistKey, '');
+      expect(r2024.albumArtistKey, '');
+      expect(
+        r2020.albumTitleKey,
+        albumTitleKeyWith(
+          baseTitleKey: groupKey('Browsed Album'),
           byYear: true,
           year: 2020,
-        );
-        final key2024 = albumTitleKeyWith(
-          baseTitleKey: baseKey,
+        ),
+      );
+      expect(
+        r2024.albumTitleKey,
+        albumTitleKeyWith(
+          baseTitleKey: groupKey('Browsed Album'),
           byYear: true,
           year: 2024,
-        );
-        expect((await trackById(id2020)).albumTitleKey, key2020);
-        expect((await trackById(id2024)).albumTitleKey, key2024);
-        expect((await trackById(id2020)).albumArtistKey, '');
-
-        // Playing or adding a browsed song without a wired runner must not
-        // fall back to default grouping and merge the user's split local albums.
-        await writer.ensureTrack(subsonicUid, [
-          _subsonicItem(
-            subsonicUid,
-            'sub-shared-1',
-            album: 'Shared Album',
-            artists: const ['Artist A'],
-            albumArtists: const ['Artist A'],
-          ),
-        ]);
-        expect((await trackById(id2020)).albumTitleKey, key2020);
-        expect((await trackById(id2024)).albumTitleKey, key2024);
-        expect((await trackById(id2020)).albumArtistKey, '');
-
-        await writer.addToLibrary(subsonicUid, [
-          _subsonicItem(
-            subsonicUid,
-            'sub-shared-2',
-            album: 'Shared Album',
-            artists: const ['Artist A'],
-            albumArtists: const ['Artist A'],
-          ),
-        ]);
-        expect((await trackById(id2020)).albumTitleKey, key2020);
-        expect((await trackById(id2024)).albumTitleKey, key2024);
-        expect((await trackById(id2020)).albumArtistKey, '');
-      },
-    );
-
-    test(
-      'failed grouping pass after commit keeps addToLibrary result, starts covers, and logs warning',
-      () async {
-        final server = Server();
-        await server.start((r) {
-          if (r.uri.path.endsWith('getCoverArt.view')) {
-            r.response
-              ..headers.set('content-type', 'image/png')
-              ..add([137, 80, 78, 71]);
-          } else {
-            respond(r, data: {});
-          }
-        });
-        final importer = _FakeCoverImporter();
-        final covers = _CountingCoverImport(db, 'unused', importer: importer);
-        final logs = <LogRecord>[];
-        final sub = Logger.root.onRecord.listen(logs.add);
-        addTearDown(sub.cancel);
-
-        final failingWriter = BrowseTrackWriter(
-          db,
-          covers: covers,
-          clientFor: (uid) => uid == subsonicUid ? server.client : null,
-          now: () => clock,
-          runLibraryPasses: (_) async {
-            throw const FileSystemException('transient grouping failure');
-          },
-        );
-
-        final added = await failingWriter.addToLibrary(subsonicUid, [
-          _subsonicItem(
-            subsonicUid,
-            'grp-fail-1',
-            album: 'Broken Pass Album',
-            coverRef: 'cov-after-fail',
-          ),
-        ]);
-        expect(added, (added: 1, already: 0, notRemote: 0));
-        await covers.waitForDispatches(1);
-        await Future.wait(covers.loads);
-        expect(covers.dispatchedRefs, ['cov-after-fail']);
-        expect(
-          logs.any(
-            (r) =>
-                r.level == Level.WARNING &&
-                r.message.contains('FileSystemException'),
-          ),
-          isTrue,
-        );
-
-        final row = (await allTracks()).single;
-        expect(row.inLibrary, 1);
-        expect(row.lib, 1);
-
-        // ensureTrack also returns committed ids if grouping fails operationally.
-        final ids = await failingWriter.ensureTrack(subsonicUid, [
-          _subsonicItem(
-            subsonicUid,
-            'grp-fail-2',
-            album: 'Broken Pass Album',
-          ),
-        ]);
-        expect(ids, hasLength(1));
-
-        // A later grouping pass repairs the album keys cleanly.
-        const custom = AlbumGrouping(byAlbumArtist: false, byYear: true);
-        await library_passes.runLibraryPasses(
-          db,
-          grouping: custom,
-          baseTitleKeys: {groupKey('Broken Pass Album')},
-        );
-        expect((await trackById(row.id)).albumArtistKey, '');
-      },
-    );
+        ),
+      );
+      final artists = await (db.select(
+        db.trackArtists,
+      )..where((a) => a.trackId.equals(r2020.id))).get();
+      expect(artists.map((a) => a.artistName), ['Alpha', 'Beta']);
+    });
   });
 }
 
