@@ -44,11 +44,13 @@ class FoldersPage extends ConsumerWidget {
     required this.location,
     required this.entry,
     this.left,
+    this.keepFilter = false,
   });
 
   final FolderLocation location;
   final FolderLocation entry;
   final FolderLocation? left;
+  final bool keepFilter;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -61,6 +63,8 @@ class FoldersPage extends ConsumerWidget {
     // A row tap, a menu link or the view switch moves sideways or down: no
     // folder was left. Only a move up carries the folder it left.
     void open(FolderLocation to) => moveToFolder(context, to, entry: entry);
+    void openKeep(FolderLocation to) =>
+        moveToFolder(context, to, entry: entry, keepFilter: true);
     void openUp(FolderLocation to) {
       final place = ref.read(folderPlaceProvider(key)).value;
       moveToFolder(
@@ -76,8 +80,10 @@ class FoldersPage extends ConsumerWidget {
       child: LibraryListFrame(
         list: BrowseList.folders,
         filterHint: l10n.libraryFilterFoldersHint,
+        filterScope: location,
+        keepFilter: keepFilter,
         viewBuilder: (context, input) =>
-            FoldersViewSwitch(placeKey: key, open: open),
+            FoldersViewSwitch(placeKey: key, open: openKeep),
         headerBuilder: (context, input) =>
             FormFactor.of(context) == FormFactor.mobile
             ? FolderHeaderRow(placeKey: key, openUp: openUp)
