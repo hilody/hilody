@@ -65,6 +65,19 @@ void main() {
       expect(find.text('Gemini'), findsOneWidget);
       expect(find.text('Add an AI service…'), findsOneWidget);
     });
+
+    testWidgets('reinstalled sole plugin can be picked again', (tester) async {
+      final setup = await pumpComposer(
+        tester,
+        readiness: const ChatPluginReinstalled(),
+        plugins: [chatPlugin()],
+      );
+      await tester.tap(byIconButton(_pluginButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Claude'));
+      await tester.pumpAndSettle();
+      expect(setup.session.calls, contains('switchPlugin p1'));
+    });
   });
 
   group('permission picker', () {

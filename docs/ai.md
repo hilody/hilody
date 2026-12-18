@@ -71,10 +71,14 @@ refuse them.
 | Write | `add_to_playlist`, `remove_from_playlist` | `playlist_edit` |
 
 - **Adapter workarounds (`lib/src/ai/data/tool_env_*.dart`):**
-  - `playableOf` vs `visibleOf`: `get_queue`, `play_tracks`, and `queue_tracks`
-    resolve tracks via `playableOf` (`forPlay: true`) so online/non-Library
-    queued songs stay addressable, whereas library reads and playlist writes use
-    `visibleOf`.
+  - `playableOf` vs `visibleOf`: `get_now_playing`, `get_queue`, `play_tracks`,
+    `queue_tracks`, the now-playing / queue variables (`{{now_playing}}`,
+    `{{title}}`, `{{artist}}`, `{{album}}`, `{{queue}}`), and the now-playing
+    chip resolve tracks via `playableOf` (`forPlay: true`) so online/non-Library
+    playing or queued songs stay addressable; lyrics (`get_lyrics` and
+    `{{lyrics}}`), library reads, and playlist writes stay on `visibleOf`
+    (explicit lyrics policy). `get_queue` and `{{queue}}` share `queueEntryRow`
+    (`tool_rows.dart`), blanking the `trackId` cell of unavailable entries.
   - `PlaylistsWritePortImpl.add` (`tool_env_write.dart`): `PlaylistStore.addToPlaylists`
     returns counts only (`added`, `skipped`), so the adapter reads the playlist
     before the write to derive `addedTrackIds` for `DonePart` cards.
@@ -127,7 +131,44 @@ refuse them.
     (`chat_output_parser.dart`).
   - All confirmation cards of a round must resolve before any call in that round
     runs; `ToolBatch` executes allowed calls serially in model order. Hitting a
-    turn item cap skips all remaining calls in the batch and ends the turn.
+    turn item cap skips all remaining calls in the batch and ends the turn
+    (`BatchEnd.limit`). A turn that ended with the item limit (any tool row in
+    the turn carrying `ErrorPart(limitReachedCode)`, including after flattening
+    deletes a calls-only assistant row) stays ended: `ChatLoop.next` returns
+    `Done(limitReached: true)`, `TurnInspector` reports `TurnState.error` with
+    the limit card, and `retry` never starts a model round or runs open calls
+    (a new user message starts a new turn normally).
+  - **Failed skip / result transition safety (`tool_batch.dart`, `chat_loop.dart`):**
+    If a sibling skip or a result transition throws, `ToolBatch` stops the batch
+    immediately (`BatchEnd.failed`, no further calls run) and the turn ends in
+    `TurnState.error`. On a later retry, open `allowed` / `pending` rows in a
+    halted, limited, stopped, or too-large round are skipped first (`SkipCards`
+    and re-check in `ToolBatch._runOne`) and never executed; `done` writes that
+    settled during grace or after Stop — and `ToolBatch` stop-skipped rows —
+    persist `ErrorPart(batchHaltedCode)` / `ErrorPart(batchStoppedCode)` so a
+    fresh driver still recognizes the halt.
+  - **Tool timeouts and cooperative write cancellation (`tool_batch.dart`, `write_tool_base.dart`, `tool_env.dart`):**
+    Each tool run gets a cooperative `ToolEnv.cancelled` flag (`timedOut ||
+    stopRequested`) checked by `WriteTool.call` after `plan()` and before
+    `execute()`. Pressing Stop cancels a write that has not started writing
+    (`error`, `"not run: stopped before the change"`), while a write already in
+    `execute()` finishes (up to `toolTimeout + writeGrace`). On a read timeout
+    (`toolTimeout`, default 30 s), the call becomes `error` (`toolTimedOutText`)
+    and any late failure is reported via `ctx.report`. On a write timeout,
+    `ToolBatch` sets the cancel flag and waits up to `writeGrace` (default 5 s)
+    for the call to settle: if it settles in time, the real outcome (`done` +
+    `DonePart`, `error`, or `limit`) is stored so `TurnItemUsage` counts what
+    changed; if still running, it becomes `unknown` (`writeTimedOutText`) and
+    any late failure is reported. Either way, every later call in the batch is
+    `skipped` (`writeStillRunningText`) and the turn ends `idle` with no limit
+    card (`BatchEnd.halt`), unless the settled outcome is the item limit: then
+    the turn ends as a limit, like any limit (`BatchEnd.limit`). When a Stop
+    came before the timeout, a cancelled write keeps the stop wording. A hung
+    `execute()` past the grace cannot be killed in Dart — only kept from
+    running anything after it in the turn. The wait for the tool itself is
+    bounded by `toolTimeout + writeGrace` (35 s); `stop()` / `dispose()` /
+    `runExclusive` also wait for the store writes around it and, in ask mode,
+    for a write's preview, which have no deadline of their own.
 - **Single flight and concurrency (`loop_driver.dart`, `flight_gate.dart`, `model_round.dart`):**
   at most one in-flight turn; `send` / `retry` while it runs return `DriverBusy`
   (dropped, never queued). Allow and Deny are compare-and-set answers on the
@@ -146,17 +187,42 @@ refuse them.
   `chatRunTimeout = 300 s` and manifest `chat.idleTimeoutSec`. A monotonic
   `_generation` counter drops late stream events after cancel or completion.
   Unknown `emit` event types are silently ignored.
-- **Execution gate (`lib/src/ai/domain/loop/may_execute.dart`):**
-  Right before every call moves `allowed -> running` (reads and writes alike),
+- **Execution gate & stored refusals (`may_execute.dart`, `model_round.dart`, `conversation_store.dart`):**
+  Every refusal decided at round commit is persisted directly in its terminal
+  state inside the same `completeRound` transaction (never queued `allowed` and
+  never re-checked later against changed library state or `maxRounds`): parser
+  refusals (unoffered/unknown tool, final-round call, unparsed arguments) are
+  inserted `skipped` with `refusalText`; ask-mode writes whose `describe`
+  preview (run with current `turnUsage`) refuses are inserted `error` with the
+  refusal text, or `error` + `limit_reached` when the turn item limit is hit
+  (other non-terminal calls of that round are inserted `skipped` with
+  `limitSkippedText` and the turn ends with the limit card). `ToolBatch._storedRefusal`
+  remains only as a fallback for rows stored before this change. Right before
+  any `allowed` call moves `allowed -> running` (reads and writes alike),
   `mayExecute` verifies:
   1. tool exists and `tool.risk != ToolRisk.external`;
-  2. writes are refused in `AiPermission.readOnly`;
+  2. writes are refused in `AiPermission.readOnly`, and in `AiPermission.ask`
+     when `approvedHash == null` (`ExecRefusal.notApproved`);
   3. `tool.group` is enabled now;
   4. `RoundBinding(installId, installGeneration, model)` still matches the
      conversation's live binding (blocks calls across plugin reinstall/switch or
      model switch);
   5. for user-approved calls, `callHash(call)` (SHA-256 over canonical key-sorted
      arguments) matches `approvedHash`.
+  6. **Approval scope (`ConfirmPart.approvedTrackIds`, `ToolEnv.approvedTrackIds`):**
+     `ConfirmCard` keeps Allow disabled while `chatConfirmPreviewProvider` is
+     loading (Deny stays enabled). Once the preview settles, tapping Allow
+     passes every song id in the card's preview (`preview.tracks`) — the whole
+     card list, including rows folded behind "+N" — through
+     `allow(shownTrackIds:)` and the store persists them on
+     `ConfirmPart.approvedTrackIds` (`null` for older cards or cards whose
+     preview settled to `null` after a failure/refusal, leaving no extra
+     restriction; `callHash` is unchanged). At run time `ToolBatch` passes the
+     set into `ToolEnv`; every write tool acts only on items whose song id is
+     in the set (add/play tools filter `trackIds` before library lookup in
+     `resolveTracks`; remove tools keep only entries whose track id was
+     approved) and reports dropped ids to the model (`notApproved`,
+     `"not on the approved card"`).
   Pending confirmation cards expire after `pendingCardLifetime = 24 h`.
 - **Conversation store & CAS invariants (`conversation_store.dart`, `conversation_rows.dart`):**
   - Every state transition is a compare-and-set (`UPDATE ... WHERE state = from`):
@@ -168,8 +234,18 @@ refuse them.
     `liveTextBytes = 256 KiB` (truncates with `liveTextTruncationMarker` `\n[…]`),
     `partsJsonBytes = 1 MiB`, `blobBytes = 256 KiB` (oversized provider blobs
     replaced by `oversizeBlobMarker` `{"tooLarge":true}` and flattened on
-    `endTurn`), `conversationBlobBytes = 4 MiB`. Violations mark the message
-    `error(too_large)` and throw `AiStoreTooLarge`.
+    `endTurn`; when the round has calls, the assistant row is persisted as
+    `error(too_large)` with `ErrorPart('too_large')` so it survives flattening
+    and `TurnInspector` / `ChatLoop` keep the turn ended in `error(too_large)`
+    without retrying a model round, and any non-terminal or preview-limit
+    drafts of that round are inserted directly as `skipped` with
+    `tooLargeSkippedText` in the same `completeRound` transaction — pending
+    writes with a denied `too_large` confirm part, too-large winning over a
+    simultaneous preview limit, while non-limit terminal refusals keep their
+    own outcome),
+    `conversationBlobBytes = 4 MiB`. Violations mark a still-streaming message
+    `error(too_large)` and throw `AiStoreTooLarge`; if another caller already
+    ended the message, `completeRound` returns lost without throwing or writing.
   - `error_json` stores only `{code, kind, retryAfterSec?}` — never raw provider
     error text.
   - `changes` stream coalesces notifications once per microtask (never firing on

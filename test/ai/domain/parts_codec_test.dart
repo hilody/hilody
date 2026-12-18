@@ -50,6 +50,7 @@ final _allParts = <AiPart>[
       status: s,
       reason: s == ConfirmStatus.denied ? 'user' : null,
       approvalHash: s == ConfirmStatus.allowed ? 'abc123' : null,
+      approvedTrackIds: s == ConfirmStatus.allowed ? const [1, 2] : null,
     ),
   const DonePart(callId: 't1-r1-1'),
   const DonePart(
@@ -115,6 +116,41 @@ void main() {
         expect(plain, isNot(filled));
       },
     );
+
+    test('a confirm part round-trips approvedTrackIds and decodes old JSON as null', () {
+      const withIds = ConfirmPart(
+        callId: 'c1',
+        status: ConfirmStatus.allowed,
+        approvalHash: 'h1',
+        approvedTrackIds: [1, 2],
+      );
+      final json = partToJson(withIds);
+      expect(json['approvedTrackIds'], [1, 2]);
+      expect(partFromJson(json), withIds);
+
+      const emptyIds = ConfirmPart(
+        callId: 'c1',
+        status: ConfirmStatus.allowed,
+        approvalHash: 'h1',
+        approvedTrackIds: [],
+      );
+      expect(partToJson(emptyIds)['approvedTrackIds'], const <int>[]);
+      expect(partFromJson(partToJson(emptyIds)), emptyIds);
+      expect(emptyIds, isNot(withIds));
+
+      const old =
+          '{"v":1,"parts":[{"t":"confirm","callId":"c1","status":"allowed",'
+          '"approvalHash":"h1"}]}';
+      final decoded = decodeParts(old).single as ConfirmPart;
+      expect(decoded.approvedTrackIds, isNull);
+      expect(partToJson(decoded).containsKey('approvedTrackIds'), isFalse);
+
+      // Damaged approvedTrackIds falls back to UnknownPart.
+      const damaged =
+          '{"v":1,"parts":[{"t":"confirm","callId":"c1","status":"allowed",'
+          '"approvedTrackIds":["bad"]}]}';
+      expect(decodeParts(damaged).single, isA<UnknownPart>());
+    });
 
     test('the text carries the format version', () {
       final json = jsonDecode(encodeParts(const [TextPart('a')]));

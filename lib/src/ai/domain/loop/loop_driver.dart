@@ -38,6 +38,7 @@ class LoopDriver {
     required LoopEnvironment env,
     DateTime Function()? now,
     Duration toolTimeout = const Duration(seconds: 30),
+    Duration writeGrace = const Duration(seconds: 5),
     Duration liveFlushInterval = const Duration(seconds: 1),
     String Function()? newBoundary,
     this.onInternalError,
@@ -52,6 +53,7 @@ class LoopDriver {
       env: env,
       now: now ?? DateTime.now,
       toolTimeout: toolTimeout,
+      writeGrace: writeGrace,
       newBoundary: newBoundary ?? newChatBoundary,
       report: _report,
       emitLive: (id, text) {
@@ -68,6 +70,7 @@ class LoopDriver {
       cards: _cards,
       busy: () => _gate.busy,
       setState: _setState,
+      setView: (v) => _lastView = v,
       report: _report,
     );
   }
@@ -151,9 +154,10 @@ class LoopDriver {
   }
 
   /// The user allows the pending call [callId]. The Allow is bound to the
-  /// call as stored now: its name and arguments, in this conversation; the
-  /// tool does not run if they differ at execution.
-  Future<CardAnswer> allow(String callId) async {
+  /// call as stored now (its name and arguments, in this conversation; the
+  /// tool does not run if they differ at execution) and, when [shownTrackIds]
+  /// is passed from a previewed card, restricts writes to those songs.
+  Future<CardAnswer> allow(String callId, {List<int>? shownTrackIds}) async {
     final found = await _cards.pendingCard(callId);
     if (found == null) return CardAnswer.notPending;
     final (snap, card, call) = found;
@@ -176,7 +180,11 @@ class LoopDriver {
       );
       return CardAnswer.refused;
     }
-    final won = await _store.approve(card.id, approvalHash: callHash(call));
+    final won = await _store.approve(
+      card.id,
+      approvalHash: callHash(call),
+      approvedTrackIds: shownTrackIds?.toSet().toList(),
+    );
     if (!won) return CardAnswer.notPending;
     _kick(callId);
     return CardAnswer.accepted;
@@ -199,11 +207,14 @@ class LoopDriver {
     return CardAnswer.accepted;
   }
 
-  /// Stops the turn: the text streamed so far stays, the call being run
-  /// finishes, later calls are `skipped`, no next round starts. Completes
-  /// when the turn future has ended. While a switch ([runExclusive]) holds
-  /// the gate, it may also wait for the short switch body queued before it.
-  /// Must not be awaited from inside a [runExclusive] body.
+  /// Stops the turn: the text streamed so far stays, a write that has not
+  /// started writing is cancelled before it mutates, a write already writing
+  /// finishes (up to the tool timeout plus the write grace; a hung write past
+  /// the grace cannot be killed in Dart, only kept from running anything after
+  /// it), later calls are `skipped`, and no next round starts. Completes when
+  /// the turn future has ended. While a switch ([runExclusive]) holds the
+  /// gate, it may also wait for the short switch body queued before it. Must
+  /// not be awaited from inside a [runExclusive] body.
   Future<void> stop() async {
     if (_disposed) return;
     if (_gate.busy) {
@@ -410,9 +421,11 @@ class LoopDriver {
         now: _ctx.now(),
       );
       switch (action) {
-        case Done():
+        case Done(:final limitReached, :final tooLarge):
+          if (limitReached) _lastView = limitReachedView;
+          if (tooLarge) _lastView = tooLargeView;
           await _finish(
-            TurnState.idle,
+            limitReached || tooLarge ? TurnState.error : TurnState.idle,
             endTurn: true,
             turnId: transcript.turnId,
           );
@@ -435,20 +448,51 @@ class LoopDriver {
             _setState(TurnState.error);
             return;
           }
-        case RunTools(:final cards):
-          _setState(TurnState.runningTools);
-          final limit = await _tools.run(cards);
-          if (limit) {
-            _lastView = const ChatOutcomeView(
-              end: ChatMessageEnd.error,
-              card: ChatCardKind.limitReached,
-            );
+        case SkipCards(
+          :final cards,
+          :final text,
+          :final reason,
+          :final haltTurn,
+        ):
+          if (!await _tools.skipCards(cards, text: text, reason: reason)) {
+            _lastView = internalErrorView;
+            await _finish(TurnState.error);
+            return;
+          }
+          if (haltTurn) {
+            _lastView = null;
             await _finish(
-              TurnState.error,
+              TurnState.idle,
               endTurn: true,
               turnId: transcript.turnId,
             );
             return;
+          }
+        case RunTools(:final cards):
+          _setState(TurnState.runningTools);
+          switch (await _tools.run(cards)) {
+            case BatchEnd.done:
+              break;
+            case BatchEnd.limit:
+              _lastView = limitReachedView;
+              await _finish(
+                TurnState.error,
+                endTurn: true,
+                turnId: transcript.turnId,
+              );
+              return;
+            case BatchEnd.halt:
+              _lastView = null;
+              await _finish(
+                TurnState.idle,
+                endTurn: true,
+                turnId: transcript.turnId,
+              );
+              return;
+            case BatchEnd.failed:
+              _lastView = internalErrorView;
+              await _finish(TurnState.error);
+              return;
           }
         case RunModel():
           _setState(TurnState.streaming);

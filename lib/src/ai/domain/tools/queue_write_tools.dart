@@ -45,8 +45,10 @@ class PlayTracksTool extends WriteTool {
     }
     final startAt = t.visible.indexWhere((v) => v.id == ids[start]);
     if (startAt < 0) {
-      return const WritePlan.refuse(
-        'the song at startIndex is not in the library',
+      return WritePlan.refuse(
+        t.notApproved.contains(ids[start])
+            ? 'the song at startIndex was $notOnApprovedCardText'
+            : 'the song at startIndex is not in the library',
       );
     }
     final snaps = [for (final v in t.visible) snapshotOf(v)];
@@ -63,6 +65,9 @@ class PlayTracksTool extends WriteTool {
             'playing': snaps.length,
             'startedWith': t.visible[startAt].id,
             if (t.absent.isNotEmpty) 'notFound': t.absent,
+            if (t.notApproved.isNotEmpty) 'notApproved': t.notApproved,
+            if (t.notApproved.isNotEmpty)
+              'notApprovedReason': notOnApprovedCardText,
           }),
           done: ToolDone(
             added: snaps,
@@ -122,6 +127,9 @@ class QueueTracksTool extends WriteTool {
             if (res.startedPlayback)
               'note': 'the queue was empty, so playback started',
             if (t.absent.isNotEmpty) 'notFound': t.absent,
+            if (t.notApproved.isNotEmpty) 'notApproved': t.notApproved,
+            if (t.notApproved.isNotEmpty)
+              'notApprovedReason': notOnApprovedCardText,
           }),
           done: ToolDone(added: snaps, absent: t.absent),
         );
@@ -165,10 +173,29 @@ class RemoveFromQueueTool extends WriteTool {
     // The card shows the entries that are in the queue now.
     final queue = await env.playback.queue();
     final wanted = {for (final i in queue.items) i.entryId: i.trackId};
-    final inQueue = [
-      for (final id in ids)
-        if (wanted.containsKey(id)) wanted[id]!,
-    ];
+    final approved = env.approvedTrackIds;
+    final removable = <int>[];
+    final notApproved = <int>[];
+    final inQueue = <int>[];
+    for (final id in ids) {
+      final trackId = wanted[id];
+      if (trackId == null) {
+        if (approved == null) removable.add(id);
+        continue;
+      }
+      if (approved != null && !approved.contains(trackId)) {
+        notApproved.add(id);
+        continue;
+      }
+      removable.add(id);
+      inQueue.add(trackId);
+    }
+    if (approved != null && removable.isEmpty && notApproved.isNotEmpty) {
+      return WritePlan.refuse(
+        'every id was $notOnApprovedCardText: '
+        '${notApproved.join(', ')}',
+      );
+    }
     final shown = await env.library.playableOf(inQueue);
     final byId = {for (final v in shown.visible) v.id: v};
     final preview = [
@@ -178,7 +205,7 @@ class RemoveFromQueueTool extends WriteTool {
     return WritePlan.ready(
       ToolPreview(summary: 'remove from queue', tracks: preview),
       () async {
-        final removed = await env.playbackWrite.removeEntries(ids);
+        final removed = await env.playbackWrite.removeEntries(removable);
         final titles = await env.library.playableOf([
           for (final e in removed) e.trackId,
         ]);
@@ -190,14 +217,18 @@ class RemoveFromQueueTool extends WriteTool {
                 : snapshotOf(titleById[e.trackId]!),
         ];
         final gone = {for (final e in removed) e.entryId};
+        final blocked = notApproved.toSet();
         return ToolOutcome.ok(
           jsonEncode({
             'removed': removed.length,
             'removedEntryIds': [for (final e in removed) e.entryId],
             'notInQueue': [
               for (final id in ids)
-                if (!gone.contains(id)) id,
+                if (!gone.contains(id) && !blocked.contains(id)) id,
             ],
+            if (notApproved.isNotEmpty) 'notApproved': notApproved,
+            if (notApproved.isNotEmpty)
+              'notApprovedReason': notOnApprovedCardText,
           }),
           done: ToolDone(removed: snaps),
         );

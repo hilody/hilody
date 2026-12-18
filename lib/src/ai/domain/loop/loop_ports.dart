@@ -109,10 +109,19 @@ class LoopError {
 
 /// A call of a finished round, to be stored as a tool row.
 class CardDraft {
-  const CardDraft({required this.call, required this.needsConfirm});
+  const CardDraft({
+    required this.call,
+    this.needsConfirm = false,
+    this.terminal,
+  }) : assert(terminal == null || !needsConfirm);
 
   final ToolCallPart call;
   final bool needsConfirm;
+
+  /// When set, the row is stored directly in this terminal state (`skipped` or
+  /// `error`) with its error result [text], and (when [limit]) the limit error
+  /// part and stored error.
+  final ({AiMessageState state, String text, bool limit})? terminal;
 }
 
 class RoundCommit {
@@ -136,7 +145,7 @@ class LoopStoreTooLarge implements Exception {
 }
 
 /// How [LoopStore.startCall] ended.
-enum CallStart { started, moved, readOnly }
+enum CallStart { started, moved, readOnly, notApproved }
 
 /// The conversation store as the loop uses it. `data/loop_store_adapter.dart`
 /// implements it on `ConversationStore`.
@@ -158,7 +167,8 @@ abstract interface class LoopStore {
   Future<List<AiMessage>> openCards(int conversationId);
 
   /// `allowed -> running` in one step. A write is refused while the chat is
-  /// read-only; the permission is read in the same step.
+  /// read-only, or in ask mode without a stored approval hash; the permission
+  /// is read in the same step.
   Future<CallStart> startCall(int messageId, {required bool write});
 
   /// Appends a user message; returns its id.
@@ -206,10 +216,15 @@ abstract interface class LoopStore {
     LoopError? error,
   });
 
-  /// `pending -> allowed` (the confirm part takes the status and the
-  /// [approvalHash] of the call the user saw); false when the card was not
+  /// `pending -> allowed` (the confirm part takes the status, the
+  /// [approvalHash] of the call the user saw, and optionally the
+  /// [approvedTrackIds] shown on the card); false when the card was not
   /// pending.
-  Future<bool> approve(int messageId, {required String approvalHash});
+  Future<bool> approve(
+    int messageId, {
+    required String approvalHash,
+    List<int>? approvedTrackIds,
+  });
 
   /// Call when a turn ends (flattens it when a blob was too large).
   Future<void> endTurn(int turnId);

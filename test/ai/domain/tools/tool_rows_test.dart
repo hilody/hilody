@@ -34,6 +34,19 @@ void main() {
     expect(cell, endsWith('…'));
   });
 
+  test('queueEntryRow formats available rows and blanks unavailable ids', () {
+    const entry = QueueEntryRef(entryId: 100, trackId: 7);
+    const track = TrackRow(
+      id: 7,
+      title: 'Title',
+      artist: 'Artist',
+      album: 'Album',
+      year: 2024,
+    );
+    expect(queueEntryRow(entry, track), '100|7|Title|Artist|Album|2024');
+    expect(queueEntryRow(entry, null), '100||(unavailable)');
+  });
+
   group('listResult', () {
     test('small list is returned whole with total and offset', () {
       final out = jsonDecode(listResult(rows: ['a', 'b'], total: 7, offset: 5));

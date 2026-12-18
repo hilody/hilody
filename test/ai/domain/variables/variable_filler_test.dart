@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/tools/read_tools.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/domain/variables/variable_catalog.dart';
 import 'package:hilody/src/ai/domain/variables/title_rule.dart';
@@ -199,5 +202,92 @@ void main() {
     );
     final r = await _fill('{{lyrics}}', env) as FillDone;
     expect((r.parts.single as DataPart).text, isNot(contains('</data')));
+  });
+
+  test('queue variable blanks the id of an unavailable song', () async {
+    final env = fakeEnv(
+      library: FakeLibrary(trackCount: 1),
+      playback: FakePlayback(
+        q: const QueueSnapshot(
+          items: [
+            QueueEntryRef(entryId: 100, trackId: 1),
+            QueueEntryRef(entryId: 101, trackId: 99),
+          ],
+          current: 0,
+        ),
+      ),
+    );
+    final done = await _fill('{{queue}}', env) as FillDone;
+    final lines = (done.parts.single as DataPart).text.split('\n');
+    expect(lines, contains('100|1|Song 1|Artist|Album|2001'));
+    expect(lines, contains('101||(unavailable)'));
+    expect(lines, isNot(contains('101|99|(unavailable)')));
+  });
+
+  test('queue variable and get_queue give the same row for available, '
+      'online-only and unavailable entries', () async {
+    final env = fakeEnv(
+      library: FakeLibrary(trackCount: 1, remoteIds: {2}),
+      playback: FakePlayback(
+        q: const QueueSnapshot(
+          items: [
+            QueueEntryRef(entryId: 100, trackId: 1),
+            QueueEntryRef(entryId: 101, trackId: 2),
+            QueueEntryRef(entryId: 102, trackId: 99),
+          ],
+          current: 0,
+        ),
+      ),
+    );
+    final done = await _fill('{{queue}}', env) as FillDone;
+    final varRows = (done.parts.single as DataPart).text
+        .split('\n')
+        .where((l) => RegExp(r'^\d+\|').hasMatch(l))
+        .toList();
+    final toolOutcome = await const GetQueueTool().run({}, env);
+    expect(toolOutcome.isError, isFalse);
+    final toolRows =
+        ((jsonDecode(toolOutcome.text) as Map<String, Object?>)['items']
+                as List)
+            .cast<String>();
+
+    expect(varRows, toolRows);
+    expect(varRows, [
+      '100|1|Song 1|Artist|Album|2001',
+      '101|2|Song 2|Artist|Album|2002',
+      '102||(unavailable)',
+    ]);
+  });
+
+  test('nowPlaying / title / artist / album variables show an online song '
+      'outside the library', () async {
+    final env = fakeEnv(
+      library: FakeLibrary(trackCount: 1, remoteIds: {2}),
+      playback: FakePlayback(now: _now(2)),
+    );
+    final now = await _fill('{{now_playing}}', env) as FillDone;
+    expect(
+      (now.parts.single as DataPart).text,
+      startsWith('2|Song 2|Artist|Album|2002\n'),
+    );
+    final fields =
+        await _fill('{{title}}|{{artist}}|{{album}}', env) as FillDone;
+    expect(fields.parts.whereType<DataPart>().map((p) => p.text).toList(), [
+      'Song 2',
+      'Artist',
+      'Album',
+    ]);
+  });
+
+  test('lyrics variable for an online-only song is missing', () async {
+    final env = fakeEnv(
+      library: FakeLibrary(trackCount: 1, remoteIds: {2}),
+      playback: FakePlayback(now: _now(2)),
+      lyrics: FakeLyrics(const LyricsFound(lines: ['online'], synced: false)),
+    );
+    final r = await _fill('{{lyrics}}', env) as FillBlocked;
+    final issue = r.issues.single as FillMissing;
+    expect(issue.variable, AiVariable.lyrics);
+    expect(issue.reason, 'the playing song is not available');
   });
 }

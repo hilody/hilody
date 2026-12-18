@@ -69,13 +69,18 @@ String clipUtf8(String text, int maxBytes) {
   return '$out$marker';
 }
 
-/// The song loaded in the player as a visible row, or why there is none.
+/// The song loaded in the player as a playable row, or why there is none.
 Future<({TrackRow? row, String? missing, NowPlayingSnapshot? now})>
-currentTrack(ToolEnv env) async {
+currentTrack(ToolEnv env) => _currentTrack(env, playable: true);
+
+Future<({TrackRow? row, String? missing, NowPlayingSnapshot? now})>
+_currentTrack(ToolEnv env, {required bool playable}) async {
   final now = await env.playback.nowPlaying();
   final id = now.trackId;
   if (id == null) return (row: null, missing: 'nothing is playing', now: now);
-  final found = await env.library.visibleOf([id]);
+  final found = playable
+      ? await env.library.playableOf([id])
+      : await env.library.visibleOf([id]);
   if (found.visible.isEmpty) {
     return (row: null, missing: 'the playing song is not available', now: now);
   }
@@ -108,21 +113,19 @@ Future<VariableRead> _readQueue(ToolEnv env) async {
   final queue = await env.playback.queue();
   final items = queue.items;
   if (items.isEmpty) return const VariableMissing('the queue is empty');
-  final found = await env.library.visibleOf([for (final e in items) e.trackId]);
+  // The queue can hold online songs, so look them up as play does.
+  final found = await env.library.playableOf([
+    for (final e in items) e.trackId,
+  ]);
   final byId = {for (final t in found.visible) t.id: t};
-  String row(QueueEntryRef e) {
-    final t = byId[e.trackId];
-    return t == null
-        ? joinRow([e.entryId, e.trackId, '(unavailable)'])
-        : joinRow([e.entryId, e.trackId, t.title, t.artist, t.album, t.year]);
-  }
 
   String render(int from, int to) => [
     'rows: entryId|trackId|title|artist|album|year',
     'length: ${items.length}',
     if (queue.current != null) 'current: ${queue.current}',
     if (from > 0 || to < items.length) 'window: $from-${to - 1}',
-    for (var i = from; i < to; i++) row(items[i]),
+    for (var i = from; i < to; i++)
+      queueEntryRow(items[i], byId[items[i].trackId]),
   ].join('\n');
 
   final current = queue.current ?? 0;
@@ -141,7 +144,8 @@ Future<VariableRead> _readQueue(ToolEnv env) async {
 }
 
 Future<VariableRead> _readLyrics(ToolEnv env) async {
-  final cur = await currentTrack(env);
+  // Lyrics policy: keep visibleOf, matching get_lyrics.
+  final cur = await _currentTrack(env, playable: false);
   final row = cur.row;
   if (row == null) return VariableMissing(cur.missing!);
   return switch (await env.lyrics.read(row.id)) {

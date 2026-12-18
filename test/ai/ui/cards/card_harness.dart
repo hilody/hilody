@@ -107,6 +107,7 @@ Future<CardSetup> pumpCard(
   ChatOutcomeView? view,
   DateTime Function()? clock,
   ToolPreview? preview,
+  Future<ToolPreview?>? previewFuture,
   Map<int, TrackInfo> library = const {},
   String? pluginHost = 'api.anthropic.com',
   List<Override> extra = const [],
@@ -126,7 +127,9 @@ Future<CardSetup> pumpCard(
       trackRowLoaderProvider.overrideWithValue(
         (ids) async => [for (final id in ids) ?library[id.value]],
       ),
-      chatConfirmPreviewProvider.overrideWith((ref, call) async => preview),
+      chatConfirmPreviewProvider.overrideWith(
+        (ref, call) => previewFuture ?? Future.value(preview),
+      ),
       chatCardHostProvider.overrideWith((ref, installId) async => pluginHost),
       chatPlaylistLocationProvider.overrideWithValue(
         (id) async => id == null ? '/playlists' : '/playlists/p$id',

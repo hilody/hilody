@@ -43,9 +43,11 @@ enum ExecRefusal {
   unknownTool('the tool does not exist'),
   external('external tools never run unasked'),
   readOnly('the chat is read-only'),
+  notApproved('the user did not approve this call'),
   groupOff('the tool group is turned off'),
   pluginChanged('the plugin changed'),
   modelChanged('the model changed'),
+  toolsUnsupported('the model does not support tools'),
   hashMismatch('the call changed after it was allowed');
 
   const ExecRefusal(this.text);
@@ -73,11 +75,13 @@ final class ExecRefused extends ExecDecision {
 
 /// The gate right before a call goes `allowed -> running` (reads too).
 ///
-/// Checks the permission the chat has now (no write in `readOnly`), the
-/// switch of the tool's group, that the plugin install and the model are the
-/// ones the round was made with ([round] against [current]; [current] is null
-/// when the plugin is gone), and, for a call the user allowed, that it is
-/// still the call they saw ([approvedHash] from [callHash]).
+/// Checks the permission the chat has now (no write in `readOnly`, and in
+/// `ask` a write requires a user approval), the switch of the tool's group,
+/// that the plugin install and the model are the ones the round was made with
+/// ([round] against [current]; [current] is null when the plugin is gone),
+/// that the current model supports tools ([modelSupportsTools]),
+/// and, for a call the user allowed, that it is still the call they saw
+/// ([approvedHash] from [callHash]).
 ExecDecision mayExecute({
   required ToolCallPart call,
   required AiTool? tool,
@@ -85,6 +89,7 @@ ExecDecision mayExecute({
   required bool Function(AiToolGroup group) groupEnabled,
   required RoundBinding round,
   required RoundBinding? current,
+  bool modelSupportsTools = true,
   String? approvedHash,
 }) {
   if (tool == null) return const ExecRefused(ExecRefusal.unknownTool);
@@ -93,6 +98,11 @@ ExecDecision mayExecute({
   }
   if (tool.risk == ToolRisk.write && permission == AiPermission.readOnly) {
     return const ExecRefused(ExecRefusal.readOnly);
+  }
+  if (tool.risk == ToolRisk.write &&
+      permission == AiPermission.ask &&
+      approvedHash == null) {
+    return const ExecRefused(ExecRefusal.notApproved);
   }
   if (!groupEnabled(tool.group)) {
     return const ExecRefused(ExecRefusal.groupOff);
@@ -104,6 +114,9 @@ ExecDecision mayExecute({
   }
   if (current.model != round.model) {
     return const ExecRefused(ExecRefusal.modelChanged);
+  }
+  if (!modelSupportsTools) {
+    return const ExecRefused(ExecRefusal.toolsUnsupported);
   }
   if (approvedHash != null && approvedHash != callHash(call)) {
     return const ExecRefused(ExecRefusal.hashMismatch);

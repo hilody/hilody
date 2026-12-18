@@ -1,26 +1,127 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/ai/data/conversation_rows.dart';
+import 'package:hilody/src/ai/data/loop_store_adapter.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/parts_codec.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/loop_driver.dart';
+import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/loop/may_execute.dart';
 import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/state/chat_view/message_view.dart';
 import 'package:hilody/src/ai/state/stored_error_card.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/domain/tools/item_caps.dart';
+import 'package:hilody/src/ai/domain/tools/queue_write_tools.dart';
+import 'package:hilody/src/ai/domain/tools/read_tools.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
+import '../tools/fake_tool_env.dart';
 import 'loop_fixtures.dart';
+
+class _CountingPlayback extends FakePlayback {
+  int nowPlayingCalls = 0;
+
+  @override
+  Future<NowPlayingSnapshot> nowPlaying() {
+    nowPlayingCalls++;
+    return super.nowPlaying();
+  }
+}
+
+class _CrashAfterCommitStore extends LoopStoreAdapter {
+  _CrashAfterCommitStore(super.store, this.onAfterCommit);
+
+  final Future<void> Function() onAfterCommit;
+  bool _fired = false;
+
+  @override
+  Future<RoundCommit?> completeRound(
+    int messageId, {
+    required List<AiPart> parts,
+    String? blob,
+    List<CardDraft> calls = const [],
+  }) async {
+    final res = await super.completeRound(
+      messageId,
+      parts: parts,
+      blob: blob,
+      calls: calls,
+    );
+    if (!_fired && res != null) {
+      _fired = true;
+      await onAfterCommit();
+      throw StateError('crash right after commit');
+    }
+    return res;
+  }
+}
+
+class _FailTransitionStore extends LoopStoreAdapter {
+  _FailTransitionStore(
+    super.store, {
+    required this.failFrom,
+    required this.failTo,
+    this.skipFirst = 0,
+    this.failAll = false,
+  });
+
+  final AiMessageState failFrom;
+  final AiMessageState failTo;
+  final int skipFirst;
+  final bool failAll;
+  int seen = 0;
+  int thrown = 0;
+
+  @override
+  Future<bool> transition(
+    int messageId, {
+    required AiMessageState from,
+    required AiMessageState to,
+    List<AiPart>? parts,
+    LoopError? error,
+  }) {
+    if (from == failFrom && to == failTo) {
+      seen++;
+      if (seen > skipFirst && (failAll || thrown == 0)) {
+        thrown++;
+        throw StateError('injected transition failure');
+      }
+    }
+    return super.transition(
+      messageId,
+      from: from,
+      to: to,
+      parts: parts,
+      error: error,
+    );
+  }
+}
+
+class _HangingPlayableLibrary extends FakeLibrary {
+  _HangingPlayableLibrary(this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<({List<TrackRow> visible, List<int> absent})> playableOf(
+    List<int> ids,
+  ) async {
+    await gate.future;
+    return super.playableOf(ids);
+  }
+}
 
 FakeTool _write(
   String name, {
@@ -150,6 +251,383 @@ void main() {
       expect(confirm.status, ConfirmStatus.denied);
       expect(confirm.reason, 'too_large');
     });
+
+    test('blob over cap with read, ask write and limit write stores all three '
+        'skipped too-large atomically; crash after commit leaves nothing '
+        'runnable and live + reloaded views are too-large', () async {
+      final playbackWrite = FakePlaybackWrite();
+      Step bigComboReply() =>
+          (ctl) async => RunOk(
+            jsonEncode({
+              'finish': 'tool_calls',
+              'text': 'looking',
+              'toolCalls': [
+                toolCall('read_a'),
+                toolCall('write_a'),
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+              ],
+              'provider': {'blob': 'x' * (300 * 1024)},
+            }),
+            pluginVersion: '3',
+          );
+
+      // 1. Crash right after completeRound commits (before endTurn flattens).
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: [
+          FakeTool('read_a'),
+          _write('write_a'),
+          const RemoveFromQueueTool(),
+        ],
+        script: [bigComboReply(), replies('never')],
+      );
+      rig.env.toolEnv = fakeEnv(playbackWrite: playbackWrite);
+      var hookFired = 0;
+      late List<AiMessage> rowsAtCommit;
+      late List<AiMessage> cardsAtCommit;
+      late List<StoredMessage> openAtCommit;
+      final crashStore = _CrashAfterCommitStore(rig.store, () async {
+        hookFired++;
+        // Capture immediately after commit, before any driver follow-up write;
+        // assertions run outside the flight so the driver's catch-all cannot
+        // swallow a failing expect.
+        rowsAtCommit = await rig.rows();
+        cardsAtCommit = await rig.cards();
+        openAtCommit = await rig.store.openToolCards(rig.conv.id);
+      });
+      await rig.driver.dispose();
+      rig.driver = LoopDriver(
+        conversationId: rig.conv.id,
+        store: crashStore,
+        runner: rig.runner,
+        env: rig.env,
+        now: () => rig.clock(),
+        newBoundary: () => 'kfixedbound',
+        onInternalError: (e, s) => rig.errors.add(e),
+      );
+
+      await rig.send('go');
+      expect(hookFired, 1);
+      expect(rig.errors, [
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          'crash right after commit',
+        ),
+      ]);
+      expect(cardStates(cardsAtCommit), [
+        'read_a:skipped',
+        'write_a:skipped',
+        'remove_from_queue:skipped',
+      ]);
+      for (final c in cardsAtCommit) {
+        expect(resultText(c), tooLargeSkippedText);
+        expect(c.parts.whereType<ErrorPart>(), isEmpty);
+      }
+      expect(confirmOf(cardsAtCommit[1])!.status, ConfirmStatus.denied);
+      expect(confirmOf(cardsAtCommit[1])!.reason, 'too_large');
+      expect(openAtCommit, isEmpty);
+      expect(await rig.store.openToolCards(rig.conv.id), isEmpty);
+
+      // Immediately after commit (before any retry), the UI path already
+      // renders the too-large error card on the assistant row.
+      final itemsAtCommit = chatItemsOf(rowsAtCommit);
+      final errorCardAtCommit = itemsAtCommit.whereType<ChatCardItem>().first;
+      expect(errorCardAtCommit.message.role, AiMessageRole.assistant);
+      expect(errorCardAtCommit.message.state, AiMessageState.error);
+      final partAtCommit = errorCardAtCommit.message.parts
+          .whereType<ErrorPart>()
+          .single;
+      expect(partAtCommit.code, 'too_large');
+      expect(
+        cardOfStoredError(
+          code: partAtCommit.code,
+          kind: partAtCommit.kind,
+        ).card,
+        ChatCardKind.tooLarge,
+      );
+
+      // Reload on a fresh driver: inspection already reports error + too-large
+      // card before any retry; retry runs no model round and flattens.
+      final restarted = rig.newDriver();
+      await restarted.inspect();
+      expect(restarted.turnState, TurnState.error);
+      expect(restarted.lastView?.card, ChatCardKind.tooLarge);
+
+      await ((await restarted.retry()) as DriverStarted).done;
+      expect(rig.runner.runs, 1);
+      expect(rig.tool('read_a').runs, isEmpty);
+      expect(rig.tool('write_a').runs, isEmpty);
+      expect(playbackWrite.removals, isEmpty);
+      expect(restarted.turnState, TurnState.error);
+      expect(restarted.lastView?.card, ChatCardKind.tooLarge);
+      final afterReload = await rig.rows();
+      expect(
+        afterReload
+            .expand((m) => m.parts)
+            .whereType<ErrorPart>()
+            .where((p) => p.code == limitReachedCode),
+        isEmpty,
+      );
+      final assistants = afterReload
+          .where((m) => m.role == AiMessageRole.assistant)
+          .toList();
+      expect(assistants, hasLength(1));
+      expect(assistants.single.state, AiMessageState.error);
+      expect(
+        assistants.single.parts.whereType<ErrorPart>().single.code,
+        'too_large',
+      );
+      await restarted.dispose();
+
+      // 2. Normal completion (no crash): live view is too-large, and after
+      // flattening no limit card survives on reload.
+      await rig.dispose();
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: [
+          FakeTool('read_a'),
+          _write('write_a'),
+          const RemoveFromQueueTool(),
+        ],
+        script: [bigComboReply(), replies('never')],
+      );
+      await rig.send('go');
+      expect(rig.driver.turnState, TurnState.error);
+      expect(rig.driver.lastView?.card, ChatCardKind.tooLarge);
+      final rows = await rig.rows();
+      expect(
+        rows
+            .expand((m) => m.parts)
+            .whereType<ErrorPart>()
+            .where((p) => p.code == limitReachedCode),
+        isEmpty,
+      );
+      final surviving = await rig.cards();
+      expect(surviving, hasLength(1));
+      expect(surviving.single.state, AiMessageState.skipped);
+      expect(confirmOf(surviving.single)!.reason, 'too_large');
+      expect(rig.errors, isEmpty);
+    });
+
+    test(
+      'calls-only oversized reply (auto write, no confirm) keeps its too-large '
+      'card after endTurn and reload without retrying a model round',
+      () async {
+        final pw = FakePlaybackWrite();
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: const [QueueTracksTool()],
+          script: [
+            (ctl) async => RunOk(
+              jsonEncode({
+                'finish': 'tool_calls',
+                'text': '',
+                'toolCalls': [
+                  toolCall('queue_tracks', {
+                    'trackIds': [1],
+                  }),
+                ],
+                'provider': {'blob': 'x' * (300 * 1024)},
+              }),
+              pluginVersion: '3',
+            ),
+            replies('never asked'),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+
+        await rig.send('go');
+        expect(rig.runner.runs, 1);
+        expect(pw.queued, isEmpty);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.tooLarge);
+        expect(rig.errors, isEmpty);
+
+        // Normal endTurn flattened away the auto-write skipped row and tool
+        // calls, but kept the error(too_large) assistant row.
+        final stored = await rig.store.messages(rig.conv.id, limit: 100);
+        expect(stored.every((m) => m.providerJson == null), isTrue);
+        expect(await rig.cards(), isEmpty);
+        expect(stored.map((m) => m.message.role).toList(), [
+          AiMessageRole.user,
+          AiMessageRole.assistant,
+        ]);
+        expect(stored[1].message.state, AiMessageState.error);
+        expect(stored[1].error, const AiStoredError.local('too_large'));
+        expect(stored[1].message.parts, const [
+          ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+        ]);
+
+        // Before any retry, the UI rendering path produces the too-large
+        // ErrorCard item (and no empty assistant text bubble).
+        final items = chatItemsOf([for (final m in stored) m.message]);
+        expect(items, hasLength(2));
+        expect(items[0], isA<ChatUserItem>());
+        expect(items[1], isA<ChatCardItem>());
+        final cardRow = items[1].message;
+        final errPart = cardRow.parts.whereType<ErrorPart>().single;
+        final card = cardOfStoredError(code: errPart.code, kind: errPart.kind);
+        expect(card.card, ChatCardKind.tooLarge);
+        expect(card.action, ChatCardAction.newConversation);
+
+        // Fresh driver: inspect reports error with the too-large card, and
+        // retry starts no model round.
+        final reloaded = rig.newDriver();
+        await reloaded.inspect();
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.tooLarge);
+
+        await ((await reloaded.retry()) as DriverStarted).done;
+        expect(rig.runner.runs, 1);
+        expect(pw.queued, isEmpty);
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.tooLarge);
+        expect(rig.errors, isEmpty);
+        await reloaded.dispose();
+      },
+    );
+
+    test('reply exceeding both parts cap and blob cap with a call ends as '
+        'too_large, blocks retry, and allows a new user message', () async {
+      final pw = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        tools: const [QueueTracksTool()],
+        script: [
+          (ctl) async => RunOk(
+            jsonEncode({
+              'finish': 'tool_calls',
+              'text': 'a' * 1100000,
+              'toolCalls': [
+                toolCall('queue_tracks', {
+                  'trackIds': [1],
+                }),
+              ],
+              'provider': {'blob': 'x' * (300 * 1024)},
+            }),
+            pluginVersion: '3',
+          ),
+          replies('recovered'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+
+      await rig.send('go');
+      expect(rig.runner.runs, 1);
+      expect(pw.queued, isEmpty);
+      expect(await rig.cards(), isEmpty);
+      expect(rig.driver.turnState, TurnState.error);
+      expect(rig.driver.lastView?.card, ChatCardKind.tooLarge);
+      expect(rig.driver.lastView?.action, ChatCardAction.newConversation);
+
+      // Stored assistant row carries the standalone too_large ErrorPart and
+      // maps directly to the too-large card (New conversation, no Retry).
+      final stored = await rig.store.messages(rig.conv.id, limit: 100);
+      expect(stored.map((m) => m.message.role).toList(), [
+        AiMessageRole.user,
+        AiMessageRole.assistant,
+      ]);
+      expect(stored[1].message.state, AiMessageState.error);
+      expect(stored[1].error, const AiStoredError.local('too_large'));
+      expect(stored[1].message.parts, const [
+        ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+      ]);
+      final items = chatItemsOf([for (final m in stored) m.message]);
+      final cardRow = items.whereType<ChatCardItem>().single.message;
+      final errPart = cardRow.parts.whereType<ErrorPart>().single;
+      final card = cardOfStoredError(code: errPart.code, kind: errPart.kind);
+      expect(card.card, ChatCardKind.tooLarge);
+      expect(card.action, ChatCardAction.newConversation);
+
+      // Fresh driver inspection sees error + too-large card; retry starts no
+      // model round.
+      final reloaded = rig.newDriver();
+      await reloaded.inspect();
+      expect(reloaded.turnState, TurnState.error);
+      expect(reloaded.lastView?.card, ChatCardKind.tooLarge);
+      expect(reloaded.lastView?.action, ChatCardAction.newConversation);
+
+      await ((await reloaded.retry()) as DriverStarted).done;
+      expect(rig.runner.runs, 1);
+      expect(pw.queued, isEmpty);
+      expect(reloaded.turnState, TurnState.error);
+      expect(reloaded.lastView?.card, ChatCardKind.tooLarge);
+
+      // A new user message starts a fresh turn and succeeds.
+      await ((await reloaded.send([
+        const TextPart('next'),
+      ])) as DriverStarted).done;
+      expect(rig.runner.runs, 2);
+      expect(reloaded.turnState, TurnState.idle);
+      final rows = await rig.rows();
+      expect(rows.last.role, AiMessageRole.assistant);
+      expect(rows.last.state, AiMessageState.complete);
+      expect(rows.last.parts, const [TextPart('recovered')]);
+      expect(rig.errors, isEmpty);
+      await reloaded.dispose();
+    });
+
+    test(
+      'conversation blob cap rollback ends as too_large and blocks retry',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [FakeTool('read_a')],
+          limits: const ConversationStoreLimits(
+            blobBytes: 100,
+            conversationBlobBytes: 150,
+          ),
+          script: [
+            (ctl) async => RunOk(
+              jsonEncode({
+                'finish': 'tool_calls',
+                'text': 'r1',
+                'toolCalls': [toolCall('read_a')],
+                'provider': {'b': 'a' * 70},
+              }),
+              pluginVersion: '3',
+            ),
+            (ctl) async => RunOk(
+              jsonEncode({
+                'finish': 'stop',
+                'text': 'r2',
+                'toolCalls': const <Object>[],
+                'provider': {'b': 'b' * 70},
+              }),
+              pluginVersion: '3',
+            ),
+            replies('after'),
+          ],
+        );
+
+        await rig.send('go');
+        expect(rig.runner.runs, 2);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.tooLarge);
+        expect(rig.driver.lastView?.action, ChatCardAction.newConversation);
+
+        final reloaded = rig.newDriver();
+        await reloaded.inspect();
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.tooLarge);
+
+        await ((await reloaded.retry()) as DriverStarted).done;
+        expect(rig.runner.runs, 2);
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.tooLarge);
+
+        await ((await reloaded.send([
+          const TextPart('next'),
+        ])) as DriverStarted).done;
+        expect(rig.runner.runs, 3);
+        expect(reloaded.turnState, TurnState.idle);
+        expect(rig.errors, isEmpty);
+        await reloaded.dispose();
+      },
+    );
   });
 
   group('a new message', () {
@@ -265,6 +743,920 @@ void main() {
         cardOfStoredError(code: code, kind: 'server').card,
         ChatCardKind.pluginError,
       );
+    });
+  });
+
+  group('stored refusals and ask-mode write gate', () {
+    test('09-R01: ask-mode write refused at preview stays error and never runs '
+        'even if the track becomes visible before sibling approval', () async {
+      final remoteIds = <int>{};
+      final playbackWrite = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: const [QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('queue_tracks', {
+                'trackIds': [1],
+              }),
+              toolCall('queue_tracks', {
+                'trackIds': [99],
+              }),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(
+        library: FakeLibrary(trackCount: 1, remoteIds: remoteIds),
+        playbackWrite: playbackWrite,
+      );
+
+      await rig.send('queue both');
+      expect(rig.driver.turnState, TurnState.awaitingConfirm);
+      final before = await rig.cards();
+      expect(cardStates(before), [
+        'queue_tracks:pending',
+        'queue_tracks:error',
+      ]);
+      expect(
+        resultText(before[1]),
+        contains('none of the ids is a song in the library: 99'),
+      );
+      expect(playbackWrite.queued, isEmpty);
+
+      // Library changes while the first card waits for the user.
+      remoteIds.add(99);
+      expect(
+        await rig.driver.allow(callOf(before[0])!.id),
+        CardAnswer.accepted,
+      );
+      await rig.driver.inFlight;
+
+      expect(playbackWrite.queued, hasLength(1));
+      expect(playbackWrite.queued.single.ids, [1]);
+      expect(cardStates(await rig.cards()), [
+        'queue_tracks:done',
+        'queue_tracks:error',
+      ]);
+      expect(rig.runner.runs, 2);
+      expect(rig.errors, isEmpty);
+    });
+
+    test('09-R02: model without tools refuses registry read and ask-mode write '
+        'at commit without running ports', () async {
+      final playback = _CountingPlayback();
+      final playbackWrite = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: const [GetNowPlayingTool(), QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('get_now_playing'),
+              toolCall('queue_tracks', {
+                'trackIds': [1],
+              }),
+            ],
+          ),
+          replies('ok'),
+        ],
+      );
+      rig.env.installed = pluginOf(tools: false);
+      rig.env.toolEnv = fakeEnv(
+        library: FakeLibrary(trackCount: 1),
+        playback: playback,
+        playbackWrite: playbackWrite,
+      );
+
+      await rig.send('play');
+
+      final cards = await rig.cards();
+      expect(cardStates(cards), [
+        'get_now_playing:skipped',
+        'queue_tracks:skipped',
+      ]);
+      expect(resultText(cards[0]), 'not run: unknown tool');
+      expect(resultText(cards[1]), 'not run: unknown tool');
+      expect(confirmOf(cards[1]), isNull);
+      expect(playback.nowPlayingCalls, 0);
+      expect(playbackWrite.queued, isEmpty);
+      expect(rig.runner.runs, 2);
+      expect(rig.driver.turnState, TurnState.idle);
+    });
+
+    test(
+      'final-round call stored as skipped does not run if maxRounds is raised '
+      'before retry',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          script: [
+            replies('', calls: [toolCall('read_a')]),
+            replies('after'),
+          ],
+        );
+        // maxRounds: 0 makes round 1 a final round (no tools offered).
+        rig.env.current = const LoopSettings(maxRounds: 0);
+        // Simulate a stop/crash right after completeRound commits round 1,
+        // before the next pump step executes any tool rows.
+        var crashHookFired = 0;
+        rig.env.onPlugin = () async {
+          if ((await rig.cards()).isNotEmpty) {
+            crashHookFired++;
+            throw StateError('crash right after commit');
+          }
+        };
+
+        await rig.send('go');
+        expect(crashHookFired, 1);
+        expect(rig.errors, hasLength(1));
+        final stored = (await rig.cards()).single;
+        expect(stored.state, AiMessageState.skipped);
+        expect(resultText(stored), contains('tools are not available'));
+
+        rig.env.onPlugin = null;
+        rig.env.current = const LoopSettings(maxRounds: 6);
+        final restarted = rig.newDriver();
+        await ((await restarted.retry()) as DriverStarted).done;
+
+        final after = (await rig.cards()).single;
+        expect(after.state, AiMessageState.skipped);
+        expect(resultText(after), contains('tools are not available'));
+        expect(rig.tool('read_a').runs, isEmpty);
+        expect(rig.runner.runs, 2);
+        expect(rig.errors, hasLength(1));
+        await restarted.dispose();
+      },
+    );
+
+    test('limit in ask mode: remove_from_queue over 50 stores error+limit, '
+        'skips later calls, and ends the turn with the limit card', () async {
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: [const RemoveFromQueueTool(), FakeTool('read_a')],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('remove_from_queue', {
+                'entryIds': [for (var i = 1; i <= 51; i++) i],
+              }),
+              toolCall('read_a'),
+            ],
+          ),
+          replies('never'),
+        ],
+      );
+
+      await rig.send('clear queue');
+
+      final cards = await rig.cards();
+      expect(cardStates(cards), ['remove_from_queue:error', 'read_a:skipped']);
+      expect(
+        cards[0].parts.whereType<ErrorPart>().single.code,
+        limitReachedCode,
+      );
+      expect(
+        (await rig.store.message(cards[0].id))!.error,
+        const AiStoredError.local(limitReachedCode),
+      );
+      expect(resultText(cards[0]), contains('limit reached'));
+      expect(resultText(cards[1]), limitSkippedText);
+      expect(rig.tool('read_a').runs, isEmpty);
+      expect(rig.driver.turnState, TurnState.error);
+      expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+      expect(rig.runner.runs, 1);
+      expect(rig.errors, isEmpty);
+    });
+
+    test(
+      'ask-mode write preview sees earlier rounds turnUsage and hits limit',
+      () async {
+        final playbackWrite = FakePlaybackWrite()
+          ..entries = [
+            for (var i = 1; i <= 55; i++) QueueEntryRef(entryId: i, trackId: i),
+          ];
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          tools: const [RemoveFromQueueTool()],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 45; i++) i],
+                }),
+              ],
+            ),
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 46; i <= 51; i++) i],
+                }),
+              ],
+            ),
+            replies('never'),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(playbackWrite: playbackWrite);
+
+        await rig.send('trim queue');
+        final first = (await rig.cards()).single;
+        expect(first.state, AiMessageState.pending);
+        expect(await rig.driver.allow(callOf(first)!.id), CardAnswer.accepted);
+        await rig.driver.inFlight;
+
+        final cards = await rig.cards();
+        expect(cardStates(cards), [
+          'remove_from_queue:done',
+          'remove_from_queue:error',
+        ]);
+        expect(confirmOf(cards[1]), isNull);
+        expect(
+          cards[1].parts.whereType<ErrorPart>().single.code,
+          limitReachedCode,
+        );
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+        expect(rig.runner.runs, 2);
+      },
+    );
+
+    test(
+      'legacy allowed read row is refused when the current model has no tools',
+      () async {
+        final playback = _CountingPlayback();
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: const [GetNowPlayingTool()],
+          script: [replies('after')],
+        );
+        rig.env.installed = pluginOf(tools: false);
+        rig.env.toolEnv = fakeEnv(playback: playback);
+        await rig.seedRound(['get_now_playing']);
+
+        await ((await rig.driver.retry()) as DriverStarted).done;
+
+        final card = (await rig.cards()).single;
+        expect(card.state, AiMessageState.skipped);
+        expect(
+          resultText(card),
+          notAllowedNowText(ExecRefusal.toolsUnsupported),
+        );
+        expect(playback.nowPlayingCalls, 0);
+        expect(rig.runner.runs, 1);
+        expect(rig.errors, isEmpty);
+      },
+    );
+
+    test(
+      'limit in ask mode skips earlier open drafts of the same round',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          tools: [
+            FakeTool('read_a'),
+            _write('write_a'),
+            const RemoveFromQueueTool(),
+          ],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('read_a'),
+                toolCall('write_a'),
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+              ],
+            ),
+            replies('never'),
+          ],
+        );
+
+        await rig.send('clear queue');
+
+        final cards = await rig.cards();
+        expect(cardStates(cards), [
+          'read_a:skipped',
+          'write_a:skipped',
+          'remove_from_queue:error',
+        ]);
+        expect(resultText(cards[0]), limitSkippedText);
+        expect(resultText(cards[1]), limitSkippedText);
+        expect(confirmOf(cards[1]), isNull);
+        expect(
+          cards[2].parts.whereType<ErrorPart>().single.code,
+          limitReachedCode,
+        );
+        expect(
+          (await rig.store.message(cards[2].id))!.error,
+          const AiStoredError.local(limitReachedCode),
+        );
+        expect(await rig.store.openToolCards(rig.conv.id), isEmpty);
+        expect(rig.tool('read_a').runs, isEmpty);
+        expect(rig.tool('write_a').runs, isEmpty);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+        expect(rig.runner.runs, 1);
+        expect(rig.errors, isEmpty);
+      },
+    );
+
+    test(
+      'preview-limit reply still stamps the plugin version that ran it',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          tools: const [RemoveFromQueueTool()],
+          script: [
+            (ctl) async => RunOk(
+              replyJson(
+                '',
+                calls: [
+                  toolCall('remove_from_queue', {
+                    'entryIds': [for (var i = 1; i <= 51; i++) i],
+                  }),
+                ],
+              ),
+              pluginVersion: '4',
+            ),
+          ],
+        );
+
+        await rig.send('clear queue');
+
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+        final assistant = (await rig.rows()).firstWhere(
+          (m) => m.role == AiMessageRole.assistant,
+        );
+        expect(assistant.state, AiMessageState.complete);
+        expect(assistant.pluginVersion, 4);
+        expect(rig.errors, isEmpty);
+      },
+    );
+
+    test(
+      'a turn ended by a preview limit stays ended on reload, flattening and '
+      'retry; a new user message runs normally',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          tools: [const RemoveFromQueueTool(), FakeTool('read_a')],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+                toolCall('read_a'),
+              ],
+            ),
+            replies('next turn ok'),
+          ],
+        );
+
+        await rig.send('clear queue');
+        expect(rig.runner.runs, 1);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+
+        // Fresh driver inspects and retries: stays error + limit card, zero
+        // model rounds and zero tool calls.
+        final reloaded = rig.newDriver();
+        expect(
+          await reloaded.inspect(),
+          isA<Done>().having((d) => d.limitReached, 'limitReached', isTrue),
+        );
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.limitReached);
+        await ((await reloaded.retry()) as DriverStarted).done;
+        expect(rig.runner.runs, 1);
+        expect(rig.tool('read_a').runs, isEmpty);
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.limitReached);
+        await reloaded.dispose();
+
+        // Also after flattening (the calls-only assistant row is deleted).
+        final turnId = (await rig.rows()).first.id;
+        expect(await rig.store.flattenTurn(turnId), isTrue);
+        expect(
+          (await rig.rows()).where((m) => m.role == AiMessageRole.assistant),
+          isEmpty,
+        );
+
+        final afterFlatten = rig.newDriver();
+        expect(
+          await afterFlatten.inspect(),
+          isA<Done>().having((d) => d.limitReached, 'limitReached', isTrue),
+        );
+        expect(afterFlatten.turnState, TurnState.error);
+        expect(afterFlatten.lastView?.card, ChatCardKind.limitReached);
+        await ((await afterFlatten.retry()) as DriverStarted).done;
+        expect(rig.runner.runs, 1);
+        expect(rig.tool('read_a').runs, isEmpty);
+
+        // A new user message starts a new turn normally.
+        final next = await afterFlatten.send([const TextPart('try again')]);
+        await (next as DriverStarted).done;
+        expect(rig.runner.runs, 2);
+        expect(afterFlatten.turnState, TurnState.idle);
+        expect(rig.errors, isEmpty);
+        await afterFlatten.dispose();
+      },
+    );
+
+    test(
+      'a turn ended by a runtime limit stays ended on reload and retry; a new '
+      'user message runs normally',
+      () async {
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [const RemoveFromQueueTool(), FakeTool('read_a')],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+                toolCall('read_a'),
+              ],
+            ),
+            replies('next turn ok'),
+          ],
+        );
+
+        await rig.send('clear queue');
+        expect(rig.runner.runs, 1);
+        expect(rig.tool('read_a').runs, isEmpty);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(rig.driver.lastView?.card, ChatCardKind.limitReached);
+
+        final reloaded = rig.newDriver();
+        expect(
+          await reloaded.inspect(),
+          isA<Done>().having((d) => d.limitReached, 'limitReached', isTrue),
+        );
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.limitReached);
+        await ((await reloaded.retry()) as DriverStarted).done;
+        expect(rig.runner.runs, 1);
+        expect(rig.tool('read_a').runs, isEmpty);
+        expect(reloaded.turnState, TurnState.error);
+        expect(reloaded.lastView?.card, ChatCardKind.limitReached);
+
+        final next = await reloaded.send([const TextPart('another')]);
+        await (next as DriverStarted).done;
+        expect(rig.runner.runs, 2);
+        expect(reloaded.turnState, TurnState.idle);
+        expect(rig.errors, isEmpty);
+        await reloaded.dispose();
+      },
+    );
+  });
+
+  group('failed skip and failed transition safety (09-R12)', () {
+    test(
+      'store throwing on first sibling skip after write timeout stops batch in '
+      'error and a second driver retry never runs the sibling',
+      () async {
+        final pw = FakePlaybackWrite();
+        final gate = Completer<void>();
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: const [QueueTracksTool()],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('queue_tracks', {
+                  'trackIds': [1],
+                }),
+                toolCall('queue_tracks', {
+                  'trackIds': [2],
+                }),
+                toolCall('queue_tracks', {
+                  'trackIds': [3],
+                }),
+              ],
+            ),
+            replies('never'),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(
+          library: _HangingPlayableLibrary(gate),
+          playbackWrite: pw,
+        );
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.allowed,
+          failTo: AiMessageState.skipped,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          toolTimeout: const Duration(milliseconds: 50),
+          writeGrace: const Duration(milliseconds: 50),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        await rig.send('go');
+
+        expect(failStore.thrown, 1);
+        expect(rig.errors, hasLength(1));
+        expect(rig.driver.turnState, TurnState.error);
+        expect(pw.queued, isEmpty);
+        expect(cardStates(await rig.cards()), [
+          'queue_tracks:unknown',
+          'queue_tracks:allowed',
+          'queue_tracks:allowed',
+        ]);
+
+        // Second driver retries with a healthy library and store: the siblings
+        // that failed to skip must be skipped first and NEVER run.
+        rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
+
+        expect(pw.queued, isEmpty);
+        expect(cardStates(await rig.cards()), [
+          'queue_tracks:unknown',
+          'queue_tracks:skipped',
+          'queue_tracks:skipped',
+        ]);
+        expect(resultText((await rig.cards())[1]), writeStillRunningText);
+        expect(resultText((await rig.cards())[2]), writeStillRunningText);
+        expect(rig.runner.runs, 1);
+        expect(second.turnState, TurnState.idle);
+        await second.dispose();
+      },
+    );
+
+    test(
+      'store throwing on sibling skip after runtime limit stops batch in error '
+      'and a second driver retry skips the sibling without running it',
+      () async {
+        final pw = FakePlaybackWrite();
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: const [RemoveFromQueueTool(), QueueTracksTool()],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_queue', {
+                  'entryIds': [for (var i = 1; i <= 51; i++) i],
+                }),
+                toolCall('queue_tracks', {
+                  'trackIds': [1],
+                }),
+              ],
+            ),
+            replies('never'),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.allowed,
+          failTo: AiMessageState.skipped,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        await rig.send('go');
+
+        expect(failStore.thrown, 1);
+        expect(rig.driver.turnState, TurnState.error);
+        expect(pw.queued, isEmpty);
+        expect(cardStates(await rig.cards()), [
+          'remove_from_queue:error',
+          'queue_tracks:allowed',
+        ]);
+
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
+
+        expect(pw.queued, isEmpty);
+        expect(cardStates(await rig.cards()), [
+          'remove_from_queue:error',
+          'queue_tracks:skipped',
+        ]);
+        expect(resultText((await rig.cards())[1]), limitSkippedText);
+        expect(rig.runner.runs, 1);
+        expect(second.turnState, TurnState.error);
+        expect(second.lastView?.card, ChatCardKind.limitReached);
+        await second.dispose();
+      },
+    );
+
+    test('store throwing on result transition stops batch in error without '
+        'running later siblings', () async {
+      final pw = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        tools: [FakeTool('read_a'), const QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('read_a'),
+              toolCall('queue_tracks', {
+                'trackIds': [1],
+              }),
+            ],
+          ),
+          replies('never'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+      final failStore = _FailTransitionStore(
+        rig.store,
+        failFrom: AiMessageState.running,
+        failTo: AiMessageState.done,
+      );
+      await rig.driver.dispose();
+      rig.driver = LoopDriver(
+        conversationId: rig.conv.id,
+        store: failStore,
+        runner: rig.runner,
+        env: rig.env,
+        now: () => rig.clock(),
+        newBoundary: () => 'kfixedbound',
+        onInternalError: (e, s) => rig.errors.add(e),
+      );
+
+      await rig.send('go');
+
+      expect(failStore.thrown, 1);
+      expect(rig.driver.turnState, TurnState.error);
+      expect(pw.queued, isEmpty);
+      expect(cardStates(await rig.cards()), [
+        'read_a:running',
+        'queue_tracks:allowed',
+      ]);
+      expect(rig.runner.runs, 1);
+    });
+
+    test(
+      'Stop between calls in auto mode with a failing sibling skip never runs '
+      'the sibling on a fresh driver retry',
+      () async {
+        final readStarted = Completer<void>();
+        final readGate = Completer<void>();
+        final pw = FakePlaybackWrite();
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [
+            FakeTool(
+              'read_a',
+              onRun: (_, _) async {
+                readStarted.complete();
+                await readGate.future;
+                return const ToolOutcome.ok('ok');
+              },
+            ),
+            const QueueTracksTool(),
+          ],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('read_a'),
+                toolCall('queue_tracks', {
+                  'trackIds': [1],
+                }),
+                toolCall('queue_tracks', {
+                  'trackIds': [2],
+                }),
+              ],
+            ),
+            replies('never'),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(playbackWrite: pw);
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.allowed,
+          failTo: AiMessageState.skipped,
+          skipFirst: 1,
+          failAll: true,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        final started = await rig.driver.send([const TextPart('go')]);
+        await readStarted.future;
+        final stopping = rig.driver.stop();
+        readGate.complete();
+        await stopping;
+        await (started as DriverStarted).done;
+
+        expect(failStore.thrown, greaterThanOrEqualTo(1));
+        expect(pw.queued, isEmpty);
+        final beforeRetry = await rig.cards();
+        expect(cardStates(beforeRetry), [
+          'read_a:done',
+          'queue_tracks:skipped',
+          'queue_tracks:allowed',
+        ]);
+        expect(confirmOf(beforeRetry[1]), isNull);
+        expect(
+          beforeRetry[1].parts.whereType<ErrorPart>().single,
+          const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+        );
+
+        // Fresh driver retries with a healthy store: the left-over allowed
+        // sibling must be skipped, NEVER executed.
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
+
+        expect(pw.queued, isEmpty);
+        final afterRetry = await rig.cards();
+        expect(cardStates(afterRetry), [
+          'read_a:done',
+          'queue_tracks:skipped',
+          'queue_tracks:skipped',
+        ]);
+        expect(resultText(afterRetry[2]), stoppedByUserText);
+        expect(rig.runner.runs, 1);
+        expect(second.turnState, TurnState.idle);
+        await second.dispose();
+      },
+    );
+  });
+
+  group('approval scope covers only the songs shown on the card', () {
+    test('ask mode queue_tracks [1,2] with only 1 shown runs only 1 even after '
+        '2 becomes visible', () async {
+      final remoteIds = <int>{};
+      final pw = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: const [QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('queue_tracks', {
+                'trackIds': [1, 2],
+              }),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(
+        library: FakeLibrary(trackCount: 1, remoteIds: remoteIds),
+        playbackWrite: pw,
+      );
+
+      await rig.send('queue both');
+      expect(rig.driver.turnState, TurnState.awaitingConfirm);
+      final pending = (await rig.cards()).single;
+
+      // Preview showed only song 1; user allows with shownTrackIds: [1].
+      expect(
+        await rig.driver.allow(callOf(pending)!.id, shownTrackIds: const [1]),
+        CardAnswer.accepted,
+      );
+      // Song 2 becomes visible before or as the call executes.
+      remoteIds.add(2);
+      await rig.driver.inFlight;
+
+      expect(pw.queued, hasLength(1));
+      expect(pw.queued.single.ids, [1]);
+      final done = (await rig.cards()).single;
+      expect(done.state, AiMessageState.done);
+      expect(confirmOf(done)!.approvedTrackIds, [1]);
+      final res = jsonDecode(resultText(done)) as Map<String, Object?>;
+      expect(res['queued'], 1);
+      expect(res['notApproved'], [2]);
+      expect(res['notApprovedReason'], 'not on the approved card');
+      expect(rig.errors, isEmpty);
+    });
+
+    test('ask mode remove_from_queue removes only entries whose track id was '
+        'shown on the card', () async {
+      final queueItems = <QueueEntryRef>[
+        const QueueEntryRef(entryId: 101, trackId: 1),
+      ];
+      final pw = FakePlaybackWrite()..entries = queueItems;
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: const [RemoveFromQueueTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('remove_from_queue', {
+                'entryIds': [101, 102],
+              }),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(
+        playback: FakePlayback(q: QueueSnapshot(items: queueItems)),
+        playbackWrite: pw,
+      );
+
+      await rig.send('remove both');
+      expect(rig.driver.turnState, TurnState.awaitingConfirm);
+      final pending = (await rig.cards()).single;
+
+      // Entry 102 (track 2) appears in the queue after preview; user allowed
+      // with only track 1 shown.
+      queueItems.add(const QueueEntryRef(entryId: 102, trackId: 2));
+      expect(
+        await rig.driver.allow(callOf(pending)!.id, shownTrackIds: const [1]),
+        CardAnswer.accepted,
+      );
+      await rig.driver.inFlight;
+
+      expect(pw.removals, [
+        [101],
+      ]);
+      final done = (await rig.cards()).single;
+      expect(done.state, AiMessageState.done);
+      final res = jsonDecode(resultText(done)) as Map<String, Object?>;
+      expect(res['removed'], 1);
+      expect(res['removedEntryIds'], [101]);
+      expect(res['notApproved'], [102]);
+      expect(res['notApprovedReason'], 'not on the approved card');
+      expect(rig.errors, isEmpty);
+    });
+
+    test('old card without approvedTrackIds keeps existing behaviour', () async {
+      final remoteIds = <int>{};
+      final pw = FakePlaybackWrite();
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: const [QueueTracksTool()],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('queue_tracks', {
+                'trackIds': [1, 2],
+              }),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+      rig.env.toolEnv = fakeEnv(
+        library: FakeLibrary(trackCount: 1, remoteIds: remoteIds),
+        playbackWrite: pw,
+      );
+
+      await rig.send('queue both');
+      final pending = (await rig.cards()).single;
+      // Legacy approval (or card without preview): no approvedTrackIds stored.
+      await rig.store.resolveConfirm(
+        pending.id,
+        ConfirmStatus.allowed,
+        approvalHash: callHash(callOf(pending)!),
+      );
+      remoteIds.add(2);
+
+      final restarted = rig.newDriver();
+      await ((await restarted.retry()) as DriverStarted).done;
+
+      expect(pw.queued, hasLength(1));
+      expect(pw.queued.single.ids, [1, 2]);
+      expect(confirmOf((await rig.cards()).single)!.approvedTrackIds, isNull);
+      await restarted.dispose();
     });
   });
 }

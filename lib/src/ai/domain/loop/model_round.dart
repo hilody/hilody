@@ -5,7 +5,6 @@ import '../conversation/parts.dart';
 import '../input/chat_input_builder.dart';
 import '../input/system_prompt.dart';
 import '../input/tool_selection.dart';
-import '../output/ai_error_code.dart';
 import '../output/chat_outcome.dart';
 import '../output/chat_output_parser.dart';
 import '../output/outcome_mapper.dart';
@@ -15,13 +14,6 @@ import 'card_results.dart';
 import 'loop_context.dart';
 import 'loop_ports.dart';
 import 'loop_state.dart';
-
-const _tooLargeView = ChatOutcomeView(
-  end: ChatMessageEnd.error,
-  card: ChatCardKind.tooLarge,
-  action: ChatCardAction.newConversation,
-  errorCode: AiErrorCode.tooLarge,
-);
 
 /// How a model round ended, for the pump.
 class RoundResult {
@@ -115,7 +107,7 @@ class ModelRound {
     }
 
     if (built is ChatInputTooLarge) {
-      return _storeFailure(messageId, _tooLargeView);
+      return _storeFailure(messageId, tooLargeView);
     }
     final input = (built as ChatInputBuilt).input;
 
@@ -160,15 +152,15 @@ class ModelRound {
     final output = view.output;
     if (view.end == ChatMessageEnd.complete && output != null) {
       await live.drain();
-      final result = await _storeReply(
+      final stored = await _storeReply(
         messageId,
         output,
         conversation.permission,
       );
-      if (result.goOn && outcome is RunOk) {
+      if (stored.committed && outcome is RunOk) {
         await _stampVersion(messageId, outcome, plugin);
       }
-      return result;
+      return stored.result;
     }
     return _storeFailure(messageId, view);
   }
@@ -188,19 +180,51 @@ class ModelRound {
         if (p is ToolCallPart) p,
   ].length;
 
-  Future<RoundResult> _storeReply(
+  Future<({RoundResult result, bool committed})> _storeReply(
     int messageId,
     ChatRoundOutput output,
     AiPermission permission,
   ) async {
-    final drafts = <CardDraft>[
-      for (final c in output.calls)
-        CardDraft(
-          call: c.part,
-          needsConfirm:
-              c.refusal == null && await _needsConfirm(c.part, permission),
-        ),
-    ];
+    var limitHit = false;
+    final drafts = <CardDraft>[];
+    for (final c in output.calls) {
+      if (limitHit) {
+        // Left non-terminal so the store skips it atomically with
+        // limitSkippedText, or with tooLargeSkippedText when the blob is over
+        // its cap.
+        drafts.add(CardDraft(call: c.part));
+        continue;
+      }
+      if (c.refusal != null) {
+        drafts.add(
+          CardDraft(
+            call: c.part,
+            terminal: (
+              state: AiMessageState.skipped,
+              text: refusalText(c.refusal!),
+              limit: false,
+            ),
+          ),
+        );
+        continue;
+      }
+      final check = await _previewCall(c.part, permission);
+      if (check.refusal != null) {
+        if (check.limit) limitHit = true;
+        drafts.add(
+          CardDraft(
+            call: c.part,
+            terminal: (
+              state: AiMessageState.error,
+              text: check.refusal!,
+              limit: check.limit,
+            ),
+          ),
+        );
+      } else {
+        drafts.add(CardDraft(call: c.part, needsConfirm: check.confirm));
+      }
+    }
     try {
       final commit = await ctx.store.completeRound(
         messageId,
@@ -212,66 +236,66 @@ class ModelRound {
         calls: drafts,
       );
       // Someone else ended the message (a stop got in first).
-      if (commit == null) return const RoundResult.end(TurnState.idle);
-      // The blob did not fit, so this turn can never be sent whole again and
-      // a running turn is never flattened: the turn ends here. Calls of the
-      // round do not run (a reply without calls ends the turn on its own and
-      // is flattened when it does).
-      if (commit.blobTooLarge && drafts.isNotEmpty) {
-        await _skipDrafts(commit.cardIds, drafts);
-        return const RoundResult.end(TurnState.error, _tooLargeView);
+      if (commit == null) {
+        return (
+          result: const RoundResult.end(TurnState.idle),
+          committed: false,
+        );
       }
-      return const RoundResult.next();
+      // The blob did not fit, so this turn can never be sent whole again and
+      // a running turn is never flattened: the turn ends here. The store
+      // already inserted runnable (and limit) drafts as skipped in the same
+      // transaction (a reply without calls ends the turn on its own and is
+      // flattened when it does).
+      if (commit.blobTooLarge && drafts.isNotEmpty) {
+        return (
+          result: const RoundResult.end(TurnState.error, tooLargeView),
+          committed: true,
+        );
+      }
+      if (limitHit) {
+        return (
+          result: const RoundResult.end(TurnState.error, limitReachedView),
+          committed: true,
+        );
+      }
+      return (result: const RoundResult.next(), committed: true);
     } on LoopStoreTooLarge {
       // The store marked the message `error(too_large)`.
-      return const RoundResult.end(TurnState.error);
+      return (
+        result: const RoundResult.end(TurnState.error, tooLargeView),
+        committed: false,
+      );
     }
   }
 
-  /// Moves the cards stored for [drafts] to `skipped` with the too-large
-  /// text; a card someone else moved first is left alone.
-  Future<void> _skipDrafts(List<int> ids, List<CardDraft> drafts) async {
-    for (var i = 0; i < ids.length && i < drafts.length; i++) {
-      final draft = drafts[i];
-      try {
-        await ctx.store.transition(
-          ids[i],
-          from: draft.needsConfirm
-              ? AiMessageState.pending
-              : AiMessageState.allowed,
-          to: AiMessageState.skipped,
-          parts: [
-            draft.call,
-            if (draft.needsConfirm)
-              ConfirmPart(
-                callId: draft.call.id,
-                status: ConfirmStatus.denied,
-                reason: AiErrorCode.tooLarge.wire,
-              ),
-            errorResult(draft.call, tooLargeSkippedText),
-          ],
-        );
-      } on Object catch (e, s) {
-        ctx.report(e, s);
-      }
+  /// Decides how an unrefused call is stored: an ask-mode write waits for the
+  /// user unless its preview already refused it (stored as `error` right away,
+  /// never queued to run); everything else starts `allowed`.
+  Future<({bool confirm, String? refusal, bool limit})> _previewCall(
+    ToolCallPart call,
+    AiPermission permission,
+  ) async {
+    if (permission != AiPermission.ask) {
+      return (confirm: false, refusal: null, limit: false);
     }
-  }
-
-  /// An ask-mode write waits for the user, unless its preview is already a
-  /// refusal (the model is told at run time, no card).
-  Future<bool> _needsConfirm(ToolCallPart call, AiPermission permission) async {
-    if (permission != AiPermission.ask) return false;
     final tool = ctx.env.registry.byName(call.name);
-    if (tool == null || tool.risk != ToolRisk.write) return false;
+    if (tool == null || tool.risk != ToolRisk.write) {
+      return (confirm: false, refusal: null, limit: false);
+    }
     try {
       final preview = await tool.describe(
         call.args ?? const {},
-        ctx.env.toolEnv,
+        ctx.env.toolEnv.copyWith(turnUsage: ctx.turnUsage),
       );
-      return preview?.refusal == null;
+      final refusal = preview?.refusal;
+      if (refusal != null) {
+        return (confirm: false, refusal: refusal, limit: preview!.limitReached);
+      }
+      return (confirm: true, refusal: null, limit: false);
     } on Object catch (e, s) {
       ctx.report(e, s);
-      return true;
+      return (confirm: true, refusal: null, limit: false);
     }
   }
 

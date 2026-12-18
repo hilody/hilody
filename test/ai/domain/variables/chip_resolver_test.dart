@@ -185,4 +185,26 @@ void main() {
       expect(r.data.text, isNot(contains(word)));
     }
   });
+
+  test('now-playing chip resolves an online song', () async {
+    final env = fakeEnv(
+      library: FakeLibrary(trackCount: 1, remoteIds: {2}),
+      playback: FakePlayback(
+        now: const NowPlayingSnapshot(
+          trackId: 2,
+          playing: true,
+          index: 0,
+          length: 1,
+          positionMs: 1000,
+          durationMs: 200000,
+        ),
+      ),
+    );
+    final r = await _resolver(
+      _Scopes(),
+      env: env,
+    ).resolve(chipRefOf(const AskAiTarget.nowPlaying())) as ChipResolved;
+    expect(r.data.source, DataSource.nowPlaying);
+    expect(r.data.text, startsWith('2|Song 2|Artist|Album|2002\n'));
+  });
 }

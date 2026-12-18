@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/chat_loop.dart';
 import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
@@ -228,6 +229,131 @@ void main() {
         _row(AiMessageRole.assistant, AiMessageState.complete),
       ];
       expect(_next(rows), isA<Done>());
+    });
+
+    test('a limited turn stays ended when armed or unarmed, also after '
+        'flattening', () {
+      final call = _call('c_lim');
+      final limitRow = _row(
+        AiMessageRole.tool,
+        AiMessageState.error,
+        parts: [
+          call,
+          errorResult(call, 'limit reached'),
+          const ErrorPart(code: limitReachedCode, kind: 'invalidResponse'),
+        ],
+      );
+      final withAssistant = [
+        _row(AiMessageRole.assistant, AiMessageState.complete, parts: [call]),
+        limitRow,
+      ];
+      for (final rows in [
+        withAssistant,
+        // After flattening a calls-only assistant is deleted, leaving only the
+        // tool row with its ErrorPart.
+        [
+          _row(
+            AiMessageRole.tool,
+            AiMessageState.error,
+            parts: const [
+              ErrorPart(code: limitReachedCode, kind: 'invalidResponse'),
+            ],
+          ),
+        ],
+      ]) {
+        for (final armed in [true, false]) {
+          expect(
+            _next(rows, armed: armed),
+            isA<Done>().having((d) => d.limitReached, 'limitReached', isTrue),
+          );
+        }
+      }
+    });
+
+    test('a too-large turn stays ended when armed or unarmed, also after '
+        'flattening', () {
+      final call = _call('c_big');
+      final beforeFlatten = [
+        _row(
+          AiMessageRole.assistant,
+          AiMessageState.error,
+          parts: [
+            call,
+            const ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+          ],
+        ),
+        _row(
+          AiMessageRole.tool,
+          AiMessageState.skipped,
+          parts: [call, errorResult(call, tooLargeSkippedText)],
+        ),
+      ];
+      final afterFlatten = [
+        _row(
+          AiMessageRole.assistant,
+          AiMessageState.error,
+          parts: const [ErrorPart(code: 'too_large', kind: 'invalidResponse')],
+        ),
+      ];
+      for (final rows in [beforeFlatten, afterFlatten]) {
+        for (final armed in [true, false]) {
+          expect(
+            _next(rows, armed: armed),
+            isA<Done>().having((d) => d.tooLarge, 'tooLarge', isTrue),
+          );
+        }
+      }
+    });
+
+    test('a halted round with an allowed sibling returns SkipCards instead of '
+        'RunTools when armed', () {
+      final c1 = _call('c1');
+      final c2 = _call('c2');
+      final rows = [
+        _row(AiMessageRole.assistant, AiMessageState.complete, parts: [c1, c2]),
+        _row(
+          AiMessageRole.tool,
+          AiMessageState.unknown,
+          parts: [c1, errorResult(c1, writeTimedOutText)],
+        ),
+        _row(AiMessageRole.tool, AiMessageState.allowed, parts: [c2]),
+      ];
+      final action = _next(rows, armed: true);
+      expect(
+        action,
+        isA<SkipCards>()
+            .having((s) => s.cards.map((c) => c.id), 'cards', [rows[2].id])
+            .having((s) => s.text, 'text', writeStillRunningText)
+            .having((s) => s.haltTurn, 'haltTurn', isTrue),
+      );
+    });
+
+    test('an auto-mode row skipped by stop with batchStoppedCode skips '
+        'remaining allowed siblings instead of running them', () {
+      final c1 = _call('c1');
+      final c2 = _call('c2');
+      final rows = [
+        _row(AiMessageRole.assistant, AiMessageState.complete, parts: [c1, c2]),
+        _row(
+          AiMessageRole.tool,
+          AiMessageState.skipped,
+          parts: [
+            c1,
+            errorResult(c1, stoppedByUserText),
+            const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+          ],
+        ),
+        _row(AiMessageRole.tool, AiMessageState.allowed, parts: [c2]),
+      ];
+      final action = _next(rows, armed: true);
+      expect(
+        action,
+        isA<SkipCards>()
+            .having((s) => s.cards.map((c) => c.id), 'cards', [rows[2].id])
+            .having((s) => s.text, 'text', stoppedByUserText)
+            .having((s) => s.reason, 'reason', 'stopped')
+            .having((s) => s.haltTurn, 'haltTurn', isTrue),
+      );
     });
   });
 }

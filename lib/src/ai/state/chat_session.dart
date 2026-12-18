@@ -223,8 +223,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<DriverStart> retry() async =>
       await _driver?.retry() ?? const DriverClosed();
 
-  Future<CardAnswer> allow(String callId) async =>
-      await _driver?.allow(callId) ?? CardAnswer.notPending;
+  Future<CardAnswer> allow(String callId, {List<int>? shownTrackIds}) async =>
+      await _driver?.allow(callId, shownTrackIds: shownTrackIds) ??
+      CardAnswer.notPending;
 
   Future<CardAnswer> deny(String callId) async =>
       await _driver?.deny(callId) ?? CardAnswer.notPending;

@@ -159,11 +159,60 @@ void main() {
       );
     });
 
-    test('starts a write in an ask chat; a second start is moved', () async {
-      final card = await allowedCard();
+    test(
+      'starts an approved write in an ask chat; a second start is moved',
+      () async {
+        await addUser(store, chat);
+        final card = (await toolRound(
+          store,
+          chat,
+          callId: 'c1',
+          needsConfirm: true,
+        )).card;
+        await store.resolveConfirm(
+          card,
+          ConfirmStatus.allowed,
+          approvalHash: 'h1',
+        );
 
-      expect(await store.startCall(card, write: true), StartCall.started);
-      expect(await store.startCall(card, write: true), StartCall.moved);
+        expect(await store.startCall(card, write: true), StartCall.started);
+        expect(await store.startCall(card, write: true), StartCall.moved);
+      },
+    );
+
+    test('refuses an unapproved write in an ask chat', () async {
+      final hashless = await allowedCard();
+      expect(
+        await store.startCall(hashless, write: true),
+        StartCall.notApproved,
+      );
+      expect(
+        (await store.message(hashless))!.message.state,
+        AiMessageState.allowed,
+      );
+
+      // A confirmed write without an approval hash is also refused.
+      final pending = (await toolRound(
+        store,
+        chat,
+        callId: 'c2',
+        needsConfirm: true,
+      )).card;
+      await store.resolveConfirm(pending, ConfirmStatus.allowed);
+      expect(
+        await store.startCall(pending, write: true),
+        StartCall.notApproved,
+      );
+      expect(
+        (await store.message(pending))!.message.state,
+        AiMessageState.allowed,
+      );
+
+      // Reads without confirmation still start in ask mode, and unapproved
+      // writes start once the chat is auto.
+      expect(await store.startCall(hashless, write: false), StartCall.started);
+      await store.setPermission(chat, AiPermission.auto);
+      expect(await store.startCall(pending, write: true), StartCall.started);
     });
   });
 

@@ -39,6 +39,7 @@ class LoopStoreAdapter implements LoopStore {
         StartCall.started => CallStart.started,
         StartCall.moved => CallStart.moved,
         StartCall.readOnly => CallStart.readOnly,
+        StartCall.notApproved => CallStart.notApproved,
       };
 
   @override
@@ -92,7 +93,11 @@ class LoopStoreAdapter implements LoopStore {
         blob: blob,
         calls: [
           for (final c in calls)
-            ToolCardDraft(call: c.call, needsConfirm: c.needsConfirm),
+            ToolCardDraft(
+              call: c.call,
+              needsConfirm: c.needsConfirm,
+              terminal: c.terminal,
+            ),
         ],
       );
       if (!r.won) return null;
@@ -142,12 +147,16 @@ class LoopStoreAdapter implements LoopStore {
   }
 
   @override
-  Future<bool> approve(int messageId, {required String approvalHash}) =>
-      store.resolveConfirm(
-        messageId,
-        ConfirmStatus.allowed,
-        approvalHash: approvalHash,
-      );
+  Future<bool> approve(
+    int messageId, {
+    required String approvalHash,
+    List<int>? approvedTrackIds,
+  }) => store.resolveConfirm(
+    messageId,
+    ConfirmStatus.allowed,
+    approvalHash: approvalHash,
+    approvedTrackIds: approvedTrackIds,
+  );
 
   @override
   Future<void> endTurn(int turnId) async {

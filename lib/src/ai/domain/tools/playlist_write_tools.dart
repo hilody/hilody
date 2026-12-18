@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../conversation/track_ref_snapshot.dart';
 import '../settings/tool_groups.dart';
 import 'ai_tool.dart';
 import 'model_text.dart';
@@ -44,6 +45,19 @@ class CreatePlaylistTool extends WriteTool {
       return WritePlan.refuse(t.refusal!, limitReached: r.limit);
     }
     if (t.visible.isEmpty && args.trackIds.isNotEmpty) {
+      if (t.absent.isEmpty && t.notApproved.isNotEmpty) {
+        return WritePlan.refuse(
+          'every id was $notOnApprovedCardText: '
+          '${t.notApproved.join(', ')}',
+        );
+      }
+      if (t.notApproved.isNotEmpty) {
+        return WritePlan.refuse(
+          'none of the ids could be used (not in library: '
+          '${t.absent.join(', ')}; $notOnApprovedCardText: '
+          '${t.notApproved.join(', ')})',
+        );
+      }
       return WritePlan.refuse(
         'none of the ids is a song in the library: ${t.absent.join(', ')}',
       );
@@ -61,6 +75,9 @@ class CreatePlaylistTool extends WriteTool {
           'name': name,
           'tracks': made.count,
           if (t.absent.isNotEmpty) 'notFound': t.absent,
+          if (t.notApproved.isNotEmpty) 'notApproved': t.notApproved,
+          if (t.notApproved.isNotEmpty)
+            'notApprovedReason': notOnApprovedCardText,
         }),
         done: ToolDone(added: snaps, absent: t.absent),
       );
@@ -123,6 +140,9 @@ class AddToPlaylistTool extends WriteTool {
             'added': added.length,
             'alreadyThere': res.skipped,
             if (t.absent.isNotEmpty) 'notFound': t.absent,
+            if (t.notApproved.isNotEmpty) 'notApproved': t.notApproved,
+            if (t.notApproved.isNotEmpty)
+              'notApprovedReason': notOnApprovedCardText,
           }),
           done: ToolDone(added: added, absent: t.absent),
         );
@@ -171,20 +191,31 @@ class RemoveFromPlaylistTool extends WriteTool {
     final current = await env.playlists.entries(id);
     if (current == null) return WritePlan.refuse('playlist $id not found');
     final wanted = ids.toSet();
-    // Only entries the card shows are removed: `current` keeps the entries
-    // whose song the user can see, so a guessed entry id of a hidden song
-    // is reported as not in the playlist.
-    final removable = [
-      for (final e in current.entries)
-        if (wanted.contains(e.entryId)) e.entryId,
-    ];
-    if (removable.isEmpty) {
-      return WritePlan.refuse('none of the entries is in playlist $id');
+    final approved = env.approvedTrackIds;
+    // Only entries the card shows (and whose song id was approved when an
+    // approval set is present) are removed: `current` keeps the entries whose
+    // song the user can see, so a guessed entry id of a hidden song is
+    // reported as not in the playlist.
+    final removable = <int>[];
+    final notApproved = <int>[];
+    final shown = <TrackRefSnapshot>[];
+    for (final e in current.entries) {
+      if (!wanted.contains(e.entryId)) continue;
+      if (approved != null && !approved.contains(e.track.id)) {
+        notApproved.add(e.entryId);
+        continue;
+      }
+      removable.add(e.entryId);
+      shown.add(snapshotOf(e.track));
     }
-    final shown = [
-      for (final e in current.entries)
-        if (wanted.contains(e.entryId)) snapshotOf(e.track),
-    ];
+    if (removable.isEmpty) {
+      return WritePlan.refuse(
+        notApproved.isNotEmpty
+            ? 'every id was $notOnApprovedCardText: '
+                  '${notApproved.join(', ')}'
+            : 'none of the entries is in playlist $id',
+      );
+    }
     return WritePlan.ready(
       ToolPreview(
         summary: sanitizeModelText(current.name, maxRunes: playlistNameMax),
@@ -204,14 +235,18 @@ class RemoveFromPlaylistTool extends WriteTool {
                 : snapshotOf(byId[e.trackId]!),
         ];
         final gone = {for (final e in res.removed) e.entryId};
+        final blocked = notApproved.toSet();
         return ToolOutcome.ok(
           jsonEncode({
             'playlistId': id,
             'removed': res.removed.length,
             'notInPlaylist': [
               for (final e in ids)
-                if (!gone.contains(e)) e,
+                if (!gone.contains(e) && !blocked.contains(e)) e,
             ],
+            if (notApproved.isNotEmpty) 'notApproved': notApproved,
+            if (notApproved.isNotEmpty)
+              'notApprovedReason': notOnApprovedCardText,
           }),
           done: ToolDone(removed: snaps),
         );

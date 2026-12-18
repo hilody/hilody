@@ -4,10 +4,28 @@ import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../output/chat_output_parser.dart';
 import '../tools/ai_tool.dart';
+import '../tools/write_tool_base.dart';
 import 'card_results.dart';
 import 'loop_context.dart';
 import 'loop_ports.dart';
 import 'may_execute.dart';
+
+/// How a [ToolBatch] run ended.
+enum BatchEnd {
+  /// Every call ran or was skipped without halting the turn.
+  done,
+
+  /// A call hit the turn's item limit: remaining calls were skipped and the
+  /// turn ends with the limit card.
+  limit,
+
+  /// A write timed out: remaining calls were skipped and the turn ends idle.
+  halt,
+
+  /// A store transition failed (skip or result write threw): the batch stopped
+  /// early and the turn ends in error.
+  failed,
+}
 
 /// Runs the allowed calls of one round in the model's order, one at a time.
 class ToolBatch {
@@ -15,22 +33,74 @@ class ToolBatch {
 
   final LoopContext ctx;
 
-  /// Runs [cards]. Returns true when a call hit the turn's item limit: the
-  /// rest of the batch is skipped and the turn ends with the limit card.
-  /// After a stop request the call being run finishes and every later call
-  /// is skipped with the fixed text.
-  Future<bool> run(List<AiMessage> cards) async {
-    var limitHit = false;
+  /// Runs [cards]. Returns [BatchEnd.limit] when a call hit the turn's item
+  /// limit, [BatchEnd.halt] when a write timed out (remaining calls are skipped
+  /// and the turn ends idle), or [BatchEnd.done] otherwise. After a stop
+  /// request a write still checking is cancelled before mutating, one already
+  /// writing finishes, and every later call is skipped with the fixed text.
+  Future<BatchEnd> run(List<AiMessage> cards) async {
+    var end = BatchEnd.done;
     for (final card in cards) {
-      if (limitHit) {
-        await _skip(card, limitSkippedText);
-      } else if (ctx.stopRequested) {
-        await _skip(card, stoppedByUserText, reason: 'stopped');
-      } else if (await _runOne(card)) {
-        limitHit = true;
+      switch (end) {
+        case BatchEnd.limit:
+          if (!await _skip(
+            card,
+            limitSkippedText,
+            from: AiMessageState.allowed,
+          )) {
+            return BatchEnd.failed;
+          }
+        case BatchEnd.halt:
+          if (!await _skip(
+            card,
+            writeStillRunningText,
+            from: AiMessageState.allowed,
+          )) {
+            return BatchEnd.failed;
+          }
+        case BatchEnd.failed:
+          return BatchEnd.failed;
+        case BatchEnd.done:
+          if (ctx.stopRequested) {
+            if (!await _skip(
+              card,
+              stoppedByUserText,
+              reason: 'stopped',
+              extra: const [ErrorPart(code: batchStoppedCode, kind: 'stopped')],
+              from: AiMessageState.allowed,
+            )) {
+              return BatchEnd.failed;
+            }
+          } else {
+            end = await _runOne(card);
+            if (end == BatchEnd.failed) return BatchEnd.failed;
+          }
       }
     }
-    return limitHit;
+    return end;
+  }
+
+  /// Skips open [cards] (left behind after a failed skip in a halted, limited,
+  /// stopped or too-large turn). Re-reads each row from the store first; false
+  /// when a transition throws.
+  Future<bool> skipCards(
+    List<AiMessage> cards, {
+    required String text,
+    String? reason,
+  }) async {
+    for (final card in cards) {
+      final snap = await ctx.snapshot();
+      final fresh = snap == null ? null : ctx.cardById(snap, card.id);
+      if (fresh == null ||
+          (fresh.state != AiMessageState.allowed &&
+              fresh.state != AiMessageState.pending)) {
+        continue;
+      }
+      if (!await _skip(fresh, text, reason: reason, from: fresh.state)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// Marks calls left `running` by a run that never stored its result as
@@ -52,53 +122,77 @@ class ToolBatch {
     return true;
   }
 
-  Future<void> _skip(
+  Future<bool> _skip(
     AiMessage card,
     String text, {
     String? reason,
+    List<AiPart> extra = const [],
     AiMessageState from = AiMessageState.allowed,
   }) async {
     final call = callOf(card);
-    if (call == null) return;
-    await _guard(
+    if (call == null) return true;
+    return _guard(
       () => ctx.store.transition(
         card.id,
         from: from,
         to: AiMessageState.skipped,
-        parts: skippedParts(card, call, text, reason: reason),
+        parts: [
+          ...skippedParts(card, call, text, reason: reason),
+          ...extra,
+        ],
       ),
     );
   }
 
-  Future<void> _guard(Future<Object?> Function() body) async {
+  Future<bool> _guard(Future<Object?> Function() body) async {
     try {
       await body();
+      return true;
     } on Object catch (e, s) {
       ctx.report(e, s);
+      return false;
     }
   }
 
-  /// Returns true when the call hit the item limit.
-  Future<bool> _runOne(AiMessage listed) async {
+  /// Runs one allowed call and returns how the batch should proceed.
+  Future<BatchEnd> _runOne(AiMessage listed) async {
     final snap = await ctx.snapshot();
-    if (snap == null) return false;
+    if (snap == null) return BatchEnd.done;
     final card = ctx.cardById(snap, listed.id);
     // Another caller moved it (a permission switch denied it, say).
-    if (card == null || card.state != AiMessageState.allowed) return false;
+    if (card == null || card.state != AiMessageState.allowed) {
+      return BatchEnd.done;
+    }
     final call = callOf(card);
-    if (call == null) return false;
+    if (call == null) return BatchEnd.done;
+    final round = ctx.roundOf(snap, card);
+    if (snap.transcript != null) {
+      if (snap.transcript!.hitLimit) {
+        return await _skip(card, limitSkippedText)
+            ? BatchEnd.limit
+            : BatchEnd.failed;
+      }
+      if (round != null) {
+        final halt = haltedRoundSkip(snap.transcript!.cardsOf(round));
+        if (halt != null) {
+          return await _skip(card, halt.text, reason: halt.reason)
+              ? BatchEnd.halt
+              : BatchEnd.failed;
+        }
+      }
+    }
     final settings = await ctx.env.settings();
     final tool = ctx.env.registry.byName(call.name);
 
     final refusal = _storedRefusal(call, tool, settings.maxRounds);
     if (refusal != null) {
-      await _skip(card, refusalText(refusal));
-      return false;
+      return await _skip(card, refusalText(refusal))
+          ? BatchEnd.done
+          : BatchEnd.failed;
     }
 
     final conversation = snap.conversation;
     final plugin = await ctx.env.plugin(conversation);
-    final round = ctx.roundOf(snap, card);
     // The Allow is bound to the call the user saw: its hash is stored with
     // the card, so the check holds after a restart too. A card that needed no
     // confirmation has none.
@@ -123,49 +217,91 @@ class ToolBatch {
               installGeneration: plugin.installGeneration,
               model: plugin.model,
             ),
+      modelSupportsTools: plugin?.capabilities.tools ?? false,
       approvedHash: approvedHash,
     );
     if (decision is ExecRefused) {
-      await _skip(
-        card,
-        notAllowedNowText(decision.reason),
-        reason: decision.reason.code,
-      );
-      return false;
+      return await _skip(
+            card,
+            notAllowedNowText(decision.reason),
+            reason: decision.reason.code,
+          )
+          ? BatchEnd.done
+          : BatchEnd.failed;
     }
 
     // The permission is checked again in the step that starts the call, so a
-    // switch to read-only that committed after the check above still wins.
+    // switch to read-only or ask that committed after the snapshot still wins.
     final started = await ctx.store.startCall(
       card.id,
       write: tool!.risk == ToolRisk.write,
     );
     switch (started) {
       case CallStart.moved:
-        return false;
+        return BatchEnd.done;
       case CallStart.readOnly:
-        await _skip(
-          card,
-          notAllowedNowText(ExecRefusal.readOnly),
-          reason: ExecRefusal.readOnly.code,
-        );
-        return false;
+        return await _skip(
+              card,
+              notAllowedNowText(ExecRefusal.readOnly),
+              reason: ExecRefusal.readOnly.code,
+            )
+            ? BatchEnd.done
+            : BatchEnd.failed;
+      case CallStart.notApproved:
+        return await _skip(
+              card,
+              notAllowedNowText(ExecRefusal.notApproved),
+              reason: ExecRefusal.notApproved.code,
+            )
+            ? BatchEnd.done
+            : BatchEnd.failed;
       case CallStart.started:
         return _execute(card, call, tool);
     }
   }
 
-  Future<bool> _execute(AiMessage card, ToolCallPart call, AiTool tool) async {
-    final env = ctx.env.toolEnv.copyWith(turnUsage: ctx.turnUsage);
-    final isWrite = tool.risk == ToolRisk.write;
-    ToolOutcome? outcome;
+  Future<BatchEnd> _execute(
+    AiMessage card,
+    ToolCallPart call,
+    AiTool tool,
+  ) async {
     var timedOut = false;
+    // A Stop that came before the timeout keeps its own wording.
+    var stoppedFirst = false;
+    final confirm = confirmOf(card);
+    final approvedTrackIds =
+        confirm?.status == ConfirmStatus.allowed &&
+            confirm?.approvedTrackIds != null
+        ? confirm!.approvedTrackIds!.toSet()
+        : null;
+    final env = ctx.env.toolEnv.copyWith(
+      turnUsage: ctx.turnUsage,
+      cancelled: () => timedOut || ctx.stopRequested,
+      approvedTrackIds: approvedTrackIds,
+    );
+    final isWrite = tool.risk == ToolRisk.write;
+    final pending = Future.sync(() => tool.run(call.args ?? const {}, env));
+    ToolOutcome? outcome;
+    var stillRunning = false;
     try {
-      outcome = await tool
-          .run(call.args ?? const {}, env)
-          .timeout(ctx.toolTimeout);
+      outcome = await pending.timeout(ctx.toolTimeout);
     } on TimeoutException {
+      stoppedFirst = ctx.stopRequested;
       timedOut = true;
+      if (isWrite) {
+        try {
+          outcome = await pending.timeout(ctx.writeGrace);
+        } on TimeoutException {
+          stillRunning = true;
+          unawaited(pending.then<void>((_) {}, onError: ctx.report));
+        } on Object catch (e, s) {
+          ctx.report(e, s);
+          outcome = const ToolOutcome.error('tool failed');
+        }
+      } else {
+        stillRunning = true;
+        unawaited(pending.then<void>((_) {}, onError: ctx.report));
+      }
     } on Object catch (e, s) {
       ctx.report(e, s);
       outcome = const ToolOutcome.error('tool failed');
@@ -175,7 +311,7 @@ class ToolBatch {
     final List<AiPart> parts;
     LoopError? error;
     var limit = false;
-    if (timedOut) {
+    if (stillRunning) {
       // A write that was cut off may still have happened.
       to = isWrite ? AiMessageState.unknown : AiMessageState.error;
       parts = finishedParts(
@@ -192,23 +328,38 @@ class ToolBatch {
         const ErrorPart(code: limitReachedCode, kind: 'invalidResponse'),
       ];
     } else if (outcome.isError) {
+      final text = isWrite && outcome.text == writeCancelledText
+          ? (stoppedFirst
+                ? writeStoppedBeforeChangeText
+                : timedOut
+                ? writeTimedOutBeforeChangeText
+                : ctx.stopRequested
+                ? writeStoppedBeforeChangeText
+                : outcome.text)
+          : outcome.text;
       to = AiMessageState.error;
-      parts = finishedParts(card, call, errorResult(call, outcome.text));
+      parts = finishedParts(card, call, errorResult(call, text));
     } else {
       to = AiMessageState.done;
-      parts = finishedParts(
-        card,
-        call,
-        ToolResultPart(
-          id: call.id,
-          providerId: call.providerId,
-          name: call.name,
-          content: [TextPart(outcome.text)],
+      parts = [
+        ...finishedParts(
+          card,
+          call,
+          ToolResultPart(
+            id: call.id,
+            providerId: call.providerId,
+            name: call.name,
+            content: [TextPart(outcome.text)],
+          ),
+          done: outcome.done?.toPart(call.id),
         ),
-        done: outcome.done?.toPart(call.id),
-      );
+        if (isWrite && timedOut)
+          const ErrorPart(code: batchHaltedCode, kind: 'halted')
+        else if (isWrite && ctx.stopRequested)
+          const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+      ];
     }
-    await _guard(
+    if (!await _guard(
       () => ctx.store.transition(
         card.id,
         from: AiMessageState.running,
@@ -216,8 +367,14 @@ class ToolBatch {
         parts: parts,
         error: error,
       ),
-    );
-    return limit;
+    )) {
+      return BatchEnd.failed;
+    }
+    // A write that settled in the grace with the item limit ends the turn as
+    // a limit, so the live card matches the stored `limit_reached` row.
+    if (limit) return BatchEnd.limit;
+    if (isWrite && timedOut) return BatchEnd.halt;
+    return BatchEnd.done;
   }
 }
 
@@ -225,6 +382,7 @@ final _callRound = RegExp(r'^t\d+-r(\d+)-\d+$');
 
 /// Why a stored call must be answered with an error instead of running: it
 /// names no tool, its arguments never parsed, or it came in the final round.
+/// Fallback for rows written before refusals were stored at round commit.
 ChatCallRefusal? _storedRefusal(
   ToolCallPart call,
   AiTool? tool,

@@ -1,6 +1,8 @@
 import '../../../plugins/domain/package/chat_spec.dart';
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
+import '../output/ai_error_code.dart';
+import 'card_results.dart';
 import 'loop_ports.dart';
 import 'loop_state.dart';
 import 'may_execute.dart';
@@ -29,6 +31,58 @@ class ChatLoop {
     required bool armed,
     required DateTime now,
   }) {
+    // A turn that ended with the item limit stays ended (including after
+    // flattening, when a calls-only assistant row may have been deleted).
+    if (transcript.hitLimit) {
+      final running = [
+        for (final r in transcript.rows)
+          if (r.role == AiMessageRole.tool && r.state == AiMessageState.running)
+            r,
+      ];
+      if (running.isNotEmpty) {
+        return armed ? HealRunning(running) : const Done(limitReached: true);
+      }
+      final open = [
+        for (final r in transcript.rows)
+          if (r.role == AiMessageRole.tool &&
+              (r.state == AiMessageState.pending ||
+                  r.state == AiMessageState.allowed))
+            r,
+      ];
+      if (open.isNotEmpty && armed) {
+        return SkipCards(open, text: limitSkippedText);
+      }
+      return const Done(limitReached: true);
+    }
+
+    // A turn that ended too large stays ended (including after flattening,
+    // when skipped tool rows and tool calls have been stripped).
+    if (transcript.hitTooLarge) {
+      final running = [
+        for (final r in transcript.rows)
+          if (r.role == AiMessageRole.tool && r.state == AiMessageState.running)
+            r,
+      ];
+      if (running.isNotEmpty) {
+        return armed ? HealRunning(running) : const Done(tooLarge: true);
+      }
+      final open = [
+        for (final r in transcript.rows)
+          if (r.role == AiMessageRole.tool &&
+              (r.state == AiMessageState.pending ||
+                  r.state == AiMessageState.allowed))
+            r,
+      ];
+      if (open.isNotEmpty && armed) {
+        return SkipCards(
+          open,
+          text: tooLargeSkippedText,
+          reason: AiErrorCode.tooLarge.wire,
+        );
+      }
+      return const Done(tooLarge: true);
+    }
+
     final assistants = transcript.assistants;
     if (assistants.isEmpty) return _model(1, settings, capabilities, armed);
 
@@ -77,6 +131,17 @@ class ChatLoop {
         if (c.state == AiMessageState.allowed) c,
     ];
     if (allowed.isNotEmpty) {
+      final halt = haltedRoundSkip(cards);
+      if (halt != null) {
+        return armed
+            ? SkipCards(
+                allowed,
+                text: halt.text,
+                reason: halt.reason,
+                haltTurn: true,
+              )
+            : const NeedsUserTap(TapReason.toolsWaiting);
+      }
       return armed
           ? RunTools(allowed)
           : const NeedsUserTap(TapReason.toolsWaiting);

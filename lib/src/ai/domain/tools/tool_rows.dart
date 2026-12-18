@@ -34,6 +34,12 @@ String joinRow(Iterable<Object?> cells) =>
 String trackRowText(TrackRow t) =>
     joinRow([t.id, t.title, t.artist, t.album, t.year]);
 
+/// `entryId|trackId|title|artist|album|year`, or `entryId||(unavailable)` when
+/// [t] is null so an unavailable song's id is never sent.
+String queueEntryRow(QueueEntryRef e, TrackRow? t) => t == null
+    ? joinRow([e.entryId, null, '(unavailable)'])
+    : joinRow([e.entryId, e.trackId, t.title, t.artist, t.album, t.year]);
+
 /// Tools whose result rows name songs, with the column of the song (track)
 /// id in each row. Other leading columns are rank or entry ids, which are
 /// not track ids. The tool descriptions state the same layouts; a result of

@@ -46,6 +46,7 @@ class LoopContext {
     required this.env,
     required this.now,
     required this.toolTimeout,
+    required this.writeGrace,
     required this.newBoundary,
     required this.report,
     required this.emitLive,
@@ -58,6 +59,7 @@ class LoopContext {
   final LoopEnvironment env;
   final DateTime Function() now;
   final Duration toolTimeout;
+  final Duration writeGrace;
   final String Function() newBoundary;
   final void Function(Object error, StackTrace stack) report;
   final void Function(int messageId, String text) emitLive;

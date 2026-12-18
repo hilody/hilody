@@ -168,6 +168,7 @@ class ConfirmPart extends AiPart {
     required this.status,
     this.reason,
     this.approvalHash,
+    this.approvedTrackIds,
   });
 
   /// The [ToolCallPart.id] the card is about.
@@ -182,16 +183,31 @@ class ConfirmPart extends AiPart {
   /// check before the call runs survives a restart.
   final String? approvalHash;
 
+  /// Song ids shown on the confirmation card when the user allowed it; only
+  /// with [ConfirmStatus.allowed]. Null for older cards or cards shown without
+  /// a preview (no extra restriction beyond the call's arguments).
+  final List<int>? approvedTrackIds;
+
   @override
   bool operator ==(Object other) =>
       other is ConfirmPart &&
       other.callId == callId &&
       other.status == status &&
       other.reason == reason &&
-      other.approvalHash == approvalHash;
+      other.approvalHash == approvalHash &&
+      const DeepCollectionEquality().equals(
+        other.approvedTrackIds,
+        approvedTrackIds,
+      );
 
   @override
-  int get hashCode => Object.hash(callId, status, reason, approvalHash);
+  int get hashCode => Object.hash(
+    callId,
+    status,
+    reason,
+    approvalHash,
+    approvedTrackIds == null ? null : Object.hashAll(approvedTrackIds!),
+  );
 }
 
 /// The queue a tool replaced, enough to offer "play the old queue again".

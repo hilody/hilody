@@ -89,8 +89,13 @@ class FakeChatSession extends ChatSessionController {
     return cardAnswer;
   }
 
+  List<int>? lastShownTrackIds;
+
   @override
-  Future<CardAnswer> allow(String callId) => _answer('allow $callId');
+  Future<CardAnswer> allow(String callId, {List<int>? shownTrackIds}) {
+    lastShownTrackIds = shownTrackIds;
+    return _answer('allow $callId');
+  }
 
   @override
   Future<CardAnswer> deny(String callId) => _answer('deny $callId');

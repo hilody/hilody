@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
@@ -28,20 +30,24 @@ final _call = ToolCallPart.parsed(
   args: const {'tag': 'x', 'n': 2},
 );
 
+const _defaultTool = Object();
+
 ExecDecision _gate({
-  AiTool? tool,
+  Object? tool = _defaultTool,
   AiPermission permission = AiPermission.auto,
   bool Function(AiToolGroup)? groups,
   RoundBinding? current = _round,
+  bool modelSupportsTools = true,
   String? hash,
   ToolCallPart? call,
 }) => mayExecute(
   call: call ?? _call,
-  tool: tool ?? _write,
+  tool: identical(tool, _defaultTool) ? _write : tool as AiTool?,
   permission: permission,
   groupEnabled: groups ?? (_) => true,
   round: _round,
   current: current,
+  modelSupportsTools: modelSupportsTools,
   approvedHash: hash,
 );
 
@@ -161,7 +167,46 @@ void main() {
         _gate(tool: FakeTool('ext', risk: ToolRisk.external)),
         _refusedWith(ExecRefusal.external),
       );
-      expect(_gate(tool: null), isA<ExecAllowed>());
+    });
+
+    test('unknown tool (null) is refused with unknownTool', () {
+      expect(_gate(tool: null), _refusedWith(ExecRefusal.unknownTool));
+    });
+
+    test('ask-mode writes require a matching approval hash', () {
+      expect(
+        _gate(permission: AiPermission.ask),
+        _refusedWith(ExecRefusal.notApproved),
+      );
+      // Checked after readOnly and before groupOff.
+      expect(
+        _gate(permission: AiPermission.ask, groups: (_) => false),
+        _refusedWith(ExecRefusal.notApproved),
+      );
+      expect(
+        _gate(permission: AiPermission.ask, hash: callHash(_call)),
+        isA<ExecAllowed>(),
+      );
+      expect(_gate(permission: AiPermission.auto), isA<ExecAllowed>());
+      expect(
+        _gate(tool: _read, permission: AiPermission.ask),
+        isA<ExecAllowed>(),
+      );
+    });
+
+    test('refused when the current model does not support tools', () {
+      expect(
+        _gate(modelSupportsTools: false),
+        _refusedWith(ExecRefusal.toolsUnsupported),
+      );
+      expect(
+        _gate(tool: _read, modelSupportsTools: false),
+        _refusedWith(ExecRefusal.toolsUnsupported),
+      );
+      expect(
+        _gate(current: null, modelSupportsTools: false),
+        _refusedWith(ExecRefusal.pluginChanged),
+      );
     });
   });
 
@@ -297,5 +342,57 @@ void main() {
         await restarted.dispose();
       },
     );
+
+    test('ask-mode seeded allowed write without confirm part is refused with notApproved', () async {
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        script: [replies('after')],
+      );
+      // Pre-fix row: an allowed write with no confirm part / approval hash.
+      await rig.seedRound(['write_a']);
+
+      await ((await rig.driver.retry()) as DriverStarted).done;
+
+      final card = (await rig.cards()).single;
+      expect(card.state, AiMessageState.skipped);
+      expect(resultText(card), notAllowedNowText(ExecRefusal.notApproved));
+      expect(rig.tool('write_a').runs, isEmpty);
+    });
+
+    test('auto-to-ask switch during plugin lookup refuses hashless write at '
+        'startCall', () async {
+      rig = await Rig.create(
+        permission: AiPermission.auto,
+        script: [replies('after')],
+      );
+      await rig.seedRound(['write_a']);
+
+      final atPlugin = Completer<void>();
+      final resume = Completer<void>();
+      rig.env.onPlugin = () async {
+        // Wait for the batch's own plugin lookup (after _runOne's snapshot
+        // already saw auto), not _pump()'s earlier lookup.
+        if (rig.driver.turnState == TurnState.runningTools) {
+          rig.env.onPlugin = null;
+          atPlugin.complete();
+          await resume.future;
+        }
+      };
+
+      final started = (await rig.driver.retry()) as DriverStarted;
+      await atPlugin.future;
+      // Snapshot already saw auto; switching to ask now must still be
+      // caught in startCall's transaction.
+      await rig.store.setPermission(rig.conv.id, AiPermission.ask);
+      resume.complete();
+      await started.done;
+
+      final card = (await rig.cards()).single;
+      expect(card.state, AiMessageState.skipped);
+      expect(resultText(card), notAllowedNowText(ExecRefusal.notApproved));
+      expect(rig.tool('write_a').runs, isEmpty);
+      expect(rig.runner.runs, 1);
+      expect(rig.errors, isEmpty);
+    });
   });
 }

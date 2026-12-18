@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/driver_results.dart';
 import 'package:hilody/src/ai/domain/output/ai_error_code.dart';
 import 'package:hilody/src/ai/domain/output/chat_outcome.dart';
@@ -422,6 +423,103 @@ void main() {
       expect(find.text('Thử lại'), findsNothing);
       expect(find.textContaining('Thử lại sau'), findsNothing);
     });
+
+    testWidgets(
+      'too_large keeps New conversation actionable across trailing skipped '
+      'tool rows before and after flattening, then drops it when superseded',
+      (tester) async {
+        final tooLarge = _stored('too_large', kind: 'invalidResponse');
+        final readCall = writeCall('search_library', {'query': 'x'}, id: 'c1');
+        final askCall = writeCall('queue_tracks', {
+          'trackIds': [1],
+        }, id: 'c2');
+        final limitCall = writeCall('remove_from_queue', {
+          'entryIds': [1],
+        }, id: 'c3');
+        final readSkip = toolRow(
+          3,
+          state: AiMessageState.skipped,
+          parts: [readCall, errorResult(readCall, tooLargeSkippedText)],
+        );
+        final confirmSkip = toolRow(
+          4,
+          state: AiMessageState.skipped,
+          parts: [
+            askCall,
+            ConfirmPart(
+              callId: askCall.id,
+              status: ConfirmStatus.denied,
+              reason: 'too_large',
+            ),
+            errorResult(askCall, tooLargeSkippedText),
+          ],
+        );
+        final limitSkip = toolRow(
+          5,
+          state: AiMessageState.skipped,
+          parts: [limitCall, errorResult(limitCall, tooLargeSkippedText)],
+        );
+        final flattenedConfirmSkip = toolRow(
+          4,
+          state: AiMessageState.skipped,
+          parts: [
+            ConfirmPart(
+              callId: askCall.id,
+              status: ConfirmStatus.denied,
+              reason: 'too_large',
+            ),
+          ],
+        );
+
+        // Before flattening: mixed skipped tool rows follow the assistant.
+        final setup = await pumpCard(
+          tester,
+          tooLarge,
+          messages: [userRow(1), tooLarge, readSkip, confirmSkip, limitSkip],
+        );
+        expect(find.text('Cuộc này quá dài để gửi'), findsOneWidget);
+        expect(find.text('Thử lại'), findsNothing);
+        expect(find.text('Cuộc trò chuyện mới'), findsOneWidget);
+        await tester.tap(find.text('Cuộc trò chuyện mới'));
+        await settle(tester);
+        expect(setup.session.calls.where((c) => c == 'new'), hasLength(1));
+
+        // After flattening: only the denied confirm tool row survives.
+        setup.container.read(fakeChatMessagesProvider.notifier).set([
+          userRow(1),
+          tooLarge,
+          flattenedConfirmSkip,
+        ]);
+        await settle(tester);
+        expect(find.text('Thử lại'), findsNothing);
+        expect(find.text('Cuộc trò chuyện mới'), findsOneWidget);
+        await tester.tap(find.text('Cuộc trò chuyện mới'));
+        await settle(tester);
+        expect(setup.session.calls.where((c) => c == 'new'), hasLength(2));
+
+        // Superseded by a later assistant row: card becomes read-only.
+        setup.container.read(fakeChatMessagesProvider.notifier).set([
+          userRow(1),
+          tooLarge,
+          flattenedConfirmSkip,
+          chatMessage(6, state: AiMessageState.complete),
+        ]);
+        await settle(tester);
+        expect(find.text('Cuộc trò chuyện mới'), findsNothing);
+        expectNoButtons();
+
+        // Superseded by a new user row: action disappears.
+        setup.container.read(fakeChatMessagesProvider.notifier).set([
+          userRow(1),
+          tooLarge,
+          flattenedConfirmSkip,
+          userRow(6),
+        ]);
+        await settle(tester);
+        expect(find.text('Cuộc trò chuyện mới'), findsNothing);
+        expectNoButtons();
+      },
+    );
   });
 
   group('countdown', () {

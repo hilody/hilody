@@ -7,6 +7,9 @@ import '../domain/conversation/ai_conversation.dart';
 import '../domain/conversation/ai_message.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/conversation/parts_codec.dart';
+import '../domain/loop/card_results.dart'
+    show errorResult, limitReachedCode, limitSkippedText, tooLargeSkippedText;
+import '../domain/output/ai_error_code.dart';
 import '../domain/permission.dart';
 import 'conversation_maintenance.dart';
 import 'conversation_queries.dart';
@@ -28,6 +31,10 @@ enum StartCall {
 
   /// A write while the chat is read-only: nothing was written.
   readOnly,
+
+  /// A write while the chat is ask-mode without a user approval hash:
+  /// nothing was written.
+  notApproved,
 }
 
 // Message states a row can leave, and where it may go. A confirm answer other
@@ -430,6 +437,7 @@ class ConversationStore {
     required String partsJson,
     String? liveText,
     String? providerJson,
+    String? errorJson,
     String? installId,
     int? installGeneration,
     int? pluginVersion,
@@ -453,6 +461,7 @@ class ConversationStore {
             partsJson: partsJson,
             liveText: Value(liveText),
             providerJson: Value(providerJson),
+            errorJson: Value(errorJson),
             installId: Value(installId),
             installGeneration: Value(installGeneration),
             pluginVersion: Value(pluginVersion),
@@ -539,8 +548,10 @@ class ConversationStore {
   }
 
   /// Moves an `allowed` call to `running` and, for a [write], only while the
-  /// chat is not read-only: the permission is read in the same transaction as
-  /// the move, so a switch to read-only that commits first always wins.
+  /// chat is not read-only and (in ask mode) the row carries an allowed confirm
+  /// part with an approval hash: the permission and parts are read in the same
+  /// transaction as the move, so a permission switch that commits first always
+  /// wins.
   Future<StartCall> startCall(int messageId, {required bool write}) async {
     final result = await _db.transaction(() async {
       final row = await (_db.select(
@@ -550,6 +561,10 @@ class ConversationStore {
       if (write) {
         final c = await conversation(row.conversationId);
         if (c?.permission == AiPermission.readOnly) return StartCall.readOnly;
+        if (c?.permission == AiPermission.ask &&
+            !_hasApprovalHash(decodeParts(row.partsJson))) {
+          return StartCall.notApproved;
+        }
       }
       final n = await _cas(
         messageId,
@@ -560,6 +575,15 @@ class ConversationStore {
     });
     if (result == StartCall.started) _notify();
     return result;
+  }
+
+  bool _hasApprovalHash(List<AiPart> parts) {
+    for (final p in parts) {
+      if (p is ConfirmPart) {
+        return p.status == ConfirmStatus.allowed && p.approvalHash != null;
+      }
+    }
+    return false;
   }
 
   Future<int> _cas(
@@ -577,7 +601,19 @@ class ConversationStore {
       from: from,
       companion: AiMessagesCompanion(
         state: const Value('error'),
-        errorJson: Value(const AiStoredError.local('too_large').toJsonText()),
+        partsJson: from == AiMessageState.streaming
+            ? Value(
+                encodeParts([
+                  ErrorPart(
+                    code: AiErrorCode.tooLarge.wire,
+                    kind: 'invalidResponse',
+                  ),
+                ]),
+              )
+            : const Value.absent(),
+        errorJson: Value(
+          AiStoredError.local(AiErrorCode.tooLarge.wire).toJsonText(),
+        ),
       ),
     );
     if (n > 0) _notify();
@@ -593,6 +629,7 @@ class ConversationStore {
     ConfirmStatus status, {
     String? reason,
     String? approvalHash,
+    List<int>? approvedTrackIds,
   }) async {
     if (status == ConfirmStatus.pending) {
       throw ArgumentError('pending is not an answer');
@@ -611,6 +648,9 @@ class ConversationStore {
                   reason: reason,
                   approvalHash: status == ConfirmStatus.allowed
                       ? approvalHash
+                      : null,
+                  approvedTrackIds: status == ConfirmStatus.allowed
+                      ? approvedTrackIds
                       : null,
                 )
               : p,
@@ -635,33 +675,120 @@ class ConversationStore {
   /// Ends a streaming round in one transaction: `streaming → complete` with
   /// [finalParts] and the provider [blob] (live text cleared), and one `tool`
   /// row per draft in [calls] (`pending` with a confirm part for ask-mode
-  /// writes, `allowed` for the rest). When the message is no longer
-  /// streaming nothing is written and the result is lost.
+  /// writes, `allowed` for runnable calls, or directly `skipped` / `error`
+  /// with its result and optional limit error when [ToolCardDraft.terminal]
+  /// is set). When the message is no longer streaming nothing is written and
+  /// the result is lost (even if parts are over the size cap).
   ///
-  /// A [blob] over its cap is replaced by [oversizeBlobMarker]; call
-  /// [endTurn] when the turn ends. Past the per-conversation blob cap the
-  /// oldest turns are flattened in the same transaction. Parts over the row
-  /// cap, or blobs that still do not fit, mark the message `error(too_large)`
-  /// and throw [AiStoreTooLarge] with nothing else written.
+  /// A [blob] over its cap is replaced by [oversizeBlobMarker]; when [calls]
+  /// is non-empty, the assistant row is stored directly as `error(too_large)`
+  /// with an `ErrorPart(too_large)` (surviving flattening) and every
+  /// non-terminal draft (and any preview-limit draft, since too-large wins
+  /// over the item limit) is inserted directly as `skipped` with
+  /// [tooLargeSkippedText] in the same transaction (pending drafts keep a
+  /// denied `too_large` confirm part), while non-limit terminal refusals keep
+  /// their own outcome. Call [endTurn] when the turn ends. When the blob fits
+  /// and a draft carries a preview limit, non-terminal siblings are inserted as
+  /// `skipped` with [limitSkippedText] in the same transaction. Past the
+  /// per-conversation blob cap the oldest turns are flattened in the same
+  /// transaction. Parts over the row cap, or blobs that still do not fit, mark
+  /// a still-streaming message `error(too_large)` with a standalone
+  /// `ErrorPart(too_large)` and throw [AiStoreTooLarge] with nothing else
+  /// written.
   Future<CompleteRoundResult> completeRound({
     required int messageId,
     required List<AiPart> finalParts,
     String? blob,
     List<ToolCardDraft> calls = const [],
   }) async {
-    final partsJson = encodeParts(finalParts);
-    final cards = [
-      for (final c in calls)
-        encodeParts([
-          c.call,
-          if (c.needsConfirm)
-            ConfirmPart(callId: c.call.id, status: ConfirmStatus.pending),
-        ]),
-    ];
     final tooLargeBlob = blob != null && utf8Size(blob) > limits.blobBytes;
+    final tooLargeCalls = tooLargeBlob && calls.isNotEmpty;
+    final partsJson = encodeParts([
+      ...finalParts,
+      if (tooLargeCalls)
+        ErrorPart(code: AiErrorCode.tooLarge.wire, kind: 'invalidResponse'),
+    ]);
+    final limitHit =
+        !tooLargeBlob && calls.any((c) => c.terminal?.limit == true);
+    final cards = <({String state, String partsJson, String? errorJson})>[];
+    for (final c in calls) {
+      final terminal = c.terminal;
+      if (terminal != null) {
+        if (c.needsConfirm ||
+            (terminal.state != AiMessageState.skipped &&
+                terminal.state != AiMessageState.error) ||
+            (terminal.limit && terminal.state != AiMessageState.error)) {
+          throw ArgumentError(
+            'illegal terminal tool draft state ${terminal.state.wire}',
+          );
+        }
+        if (tooLargeBlob && terminal.limit) {
+          cards.add((
+            state: AiMessageState.skipped.wire,
+            partsJson: encodeParts([
+              c.call,
+              errorResult(c.call, tooLargeSkippedText),
+            ]),
+            errorJson: null,
+          ));
+        } else {
+          cards.add((
+            state: terminal.state.wire,
+            partsJson: encodeParts([
+              c.call,
+              errorResult(c.call, terminal.text),
+              if (terminal.limit)
+                const ErrorPart(
+                  code: limitReachedCode,
+                  kind: 'invalidResponse',
+                ),
+            ]),
+            errorJson: terminal.limit
+                ? const AiStoredError.local(limitReachedCode).toJsonText()
+                : null,
+          ));
+        }
+      } else if (tooLargeBlob) {
+        cards.add((
+          state: AiMessageState.skipped.wire,
+          partsJson: encodeParts([
+            c.call,
+            if (c.needsConfirm)
+              ConfirmPart(
+                callId: c.call.id,
+                status: ConfirmStatus.denied,
+                reason: AiErrorCode.tooLarge.wire,
+              ),
+            errorResult(c.call, tooLargeSkippedText),
+          ]),
+          errorJson: null,
+        ));
+      } else if (limitHit) {
+        cards.add((
+          state: AiMessageState.skipped.wire,
+          partsJson: encodeParts([
+            c.call,
+            errorResult(c.call, limitSkippedText),
+          ]),
+          errorJson: null,
+        ));
+      } else {
+        cards.add((
+          state: c.needsConfirm ? 'pending' : 'allowed',
+          partsJson: encodeParts([
+            c.call,
+            if (c.needsConfirm)
+              ConfirmPart(callId: c.call.id, status: ConfirmStatus.pending),
+          ]),
+          errorJson: null,
+        ));
+      }
+    }
     try {
       _checkPartsSize(partsJson);
-      cards.forEach(_checkPartsSize);
+      for (final card in cards) {
+        _checkPartsSize(card.partsJson);
+      }
       final result = await _db.transaction(() async {
         final row = await (_db.select(
           _db.aiMessages,
@@ -670,21 +797,27 @@ class ConversationStore {
           messageId,
           from: AiMessageState.streaming,
           companion: AiMessagesCompanion(
-            state: const Value('complete'),
+            state: Value(tooLargeCalls ? 'error' : 'complete'),
             partsJson: Value(partsJson),
             liveText: const Value(null),
             providerJson: Value(tooLargeBlob ? oversizeBlobMarker : blob),
+            errorJson: tooLargeCalls
+                ? Value(
+                    AiStoredError.local(AiErrorCode.tooLarge.wire).toJsonText(),
+                  )
+                : const Value.absent(),
           ),
         );
         if (n == 0 || row == null) return const CompleteRoundResult.lost();
         final ids = <int>[];
-        for (var i = 0; i < calls.length; i++) {
+        for (final card in cards) {
           ids.add(
             await _insertRow(
               conversationId: row.conversationId,
               role: 'tool',
-              state: calls[i].needsConfirm ? 'pending' : 'allowed',
-              partsJson: cards[i],
+              state: card.state,
+              partsJson: card.partsJson,
+              errorJson: card.errorJson,
             ),
           );
         }
@@ -707,7 +840,9 @@ class ConversationStore {
       if (result.won) _notify();
       return result;
     } on AiStoreTooLarge {
-      await _markTooLarge(messageId, AiMessageState.streaming);
+      if (!await _markTooLarge(messageId, AiMessageState.streaming)) {
+        return const CompleteRoundResult.lost();
+      }
       rethrow;
     }
   }

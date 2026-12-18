@@ -1,6 +1,8 @@
 import '../../../plugins/domain/package/chat_spec.dart';
 import '../conversation/ai_message.dart';
+import '../output/chat_outcome.dart';
 import 'card_answers.dart';
+import 'card_results.dart';
 import 'chat_loop.dart';
 import 'loop_context.dart';
 import 'loop_state.dart';
@@ -15,6 +17,7 @@ class TurnInspector {
     required this.cards,
     required this.busy,
     required this.setState,
+    required this.setView,
     required this.report,
   });
 
@@ -25,6 +28,7 @@ class TurnInspector {
   /// Whether a flight runs (it owns the state then).
   final bool Function() busy;
   final void Function(TurnState state) setState;
+  final void Function(ChatOutcomeView? view) setView;
   final void Function(Object error, StackTrace stack) report;
 
   /// Sets the turn state from the store. Cards past 24 hours are marked
@@ -65,12 +69,20 @@ class TurnInspector {
     );
     final last = transcript.assistants.lastOrNull;
     if (!busy()) {
-      setState(switch (action) {
-        AwaitConfirms() => TurnState.awaitingConfirm,
-        _ when last != null && last.state == AiMessageState.error =>
-          TurnState.error,
-        _ => TurnState.idle,
-      });
+      if (action is Done && action.limitReached) {
+        setView(limitReachedView);
+        setState(TurnState.error);
+      } else if (action is Done && action.tooLarge) {
+        setView(tooLargeView);
+        setState(TurnState.error);
+      } else {
+        setState(switch (action) {
+          AwaitConfirms() => TurnState.awaitingConfirm,
+          _ when last != null && last.state == AiMessageState.error =>
+            TurnState.error,
+          _ => TurnState.idle,
+        });
+      }
     }
     return action;
   }

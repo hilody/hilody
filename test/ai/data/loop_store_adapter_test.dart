@@ -165,4 +165,57 @@ void main() {
       ConfirmStatus.allowed,
     );
   });
+
+  test('completeRound maps terminal CardDraft outcomes', () async {
+    await adapter.appendUser(chat, const [TextPart('hi')]);
+    final id = (await adapter.beginRound(
+      chat,
+      expectedRevision: 1,
+      binding: _binding,
+    ))!;
+    final commit = (await adapter.completeRound(
+      id,
+      parts: [call('c1'), call('c2')],
+      calls: [
+        CardDraft(
+          call: call('c1'),
+          terminal: (
+            state: AiMessageState.skipped,
+            text: 'not run: unknown tool',
+            limit: false,
+          ),
+        ),
+        CardDraft(
+          call: call('c2'),
+          terminal: (
+            state: AiMessageState.error,
+            text: 'limit reached',
+            limit: true,
+          ),
+        ),
+      ],
+    ))!;
+    final c1 = (await store.message(commit.cardIds[0]))!;
+    final c2 = (await store.message(commit.cardIds[1]))!;
+    expect(c1.message.state, AiMessageState.skipped);
+    expect(c1.error, isNull);
+    expect(c2.message.state, AiMessageState.error);
+    expect(c2.error, const AiStoredError.local('limit_reached'));
+    expect(
+      c2.message.parts.whereType<ErrorPart>().single.code,
+      'limit_reached',
+    );
+  });
+
+  test(
+    'startCall maps notApproved in ask mode without approval hash',
+    () async {
+      await addUser(store, chat);
+      final round = await toolRound(store, chat, callId: 'c1');
+      expect(
+        await adapter.startCall(round.card, write: true),
+        CallStart.notApproved,
+      );
+    },
+  );
 }

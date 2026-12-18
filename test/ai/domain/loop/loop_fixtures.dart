@@ -64,6 +64,7 @@ class FakeRunner implements ModelRoundRunner {
 
   /// The reason of every output the loop reported as refused.
   final List<String> rejected = [];
+  int cancels = 0;
   Completer<void> _cancelled = Completer<void>();
 
   int get runs => requests.length;
@@ -81,6 +82,7 @@ class FakeRunner implements ModelRoundRunner {
 
   @override
   void cancel() {
+    cancels++;
     if (!_cancelled.isCompleted) _cancelled.complete();
   }
 
@@ -173,9 +175,10 @@ class Rig {
     AiPermission permission = AiPermission.ask,
     List<AiTool>? tools,
     List<Step> script = const [],
+    ConversationStoreLimits limits = const ConversationStoreLimits(),
   }) async {
     final db = openDb();
-    final store = ConversationStore(db);
+    final store = ConversationStore(db, limits: limits);
     final conv = await store.create(
       title: 'Chat',
       permission: permission,
@@ -217,17 +220,20 @@ class Rig {
   FakeTool tool(String name) => env.registry.byName(name)! as FakeTool;
 
   /// A fresh driver on the same data, like the app after a restart.
-  LoopDriver newDriver({Duration toolTimeout = const Duration(seconds: 30)}) =>
-      LoopDriver(
-        conversationId: conv.id,
-        store: LoopStoreAdapter(store),
-        runner: runner,
-        env: env,
-        now: () => clock(),
-        toolTimeout: toolTimeout,
-        newBoundary: () => 'kfixedbound',
-        onInternalError: (e, s) => errors.add(e),
-      );
+  LoopDriver newDriver({
+    Duration toolTimeout = const Duration(seconds: 30),
+    Duration writeGrace = const Duration(seconds: 5),
+  }) => LoopDriver(
+    conversationId: conv.id,
+    store: LoopStoreAdapter(store),
+    runner: runner,
+    env: env,
+    now: () => clock(),
+    toolTimeout: toolTimeout,
+    writeGrace: writeGrace,
+    newBoundary: () => 'kfixedbound',
+    onInternalError: (e, s) => errors.add(e),
+  );
 
   Future<List<AiMessage>> rows() async => [
     for (final m in await store.messages(conv.id, limit: 1000)) m.message,

@@ -135,9 +135,37 @@ void main() {
         [for (final m in rows) m.message.role],
         [AiMessageRole.user, AiMessageRole.assistant, AiMessageRole.assistant],
       );
-      expect(rows[1].message.parts, [const TextPart('t-c')]);
+      expect(rows[1].message.state, AiMessageState.error);
+      expect(rows[1].message.parts, const [
+        TextPart('t-c'),
+        ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+      ]);
       expect(rows[2].message.parts, [const TextPart('final')]);
       expect(rows.every((m) => m.providerJson == null), isTrue);
+    });
+
+    test('calls-only oversized round keeps its too-large error row after flattening', () async {
+      final u = await addUser(store, chat);
+      final a = await addStreaming(store, chat);
+      await store.completeRound(
+        messageId: a,
+        finalParts: [call('c1')],
+        blob: 'b' * (256 * 1024 + 1),
+        calls: [ToolCardDraft(call: call('c1'), needsConfirm: false)],
+      );
+
+      expect(await store.endTurn(u), isTrue);
+      final rows = await all();
+      expect(
+        [for (final m in rows) m.message.role],
+        [AiMessageRole.user, AiMessageRole.assistant],
+      );
+      expect(rows[1].message.state, AiMessageState.error);
+      expect(rows[1].error, const AiStoredError.local('too_large'));
+      expect(rows[1].providerJson, isNull);
+      expect(rows[1].message.parts, const [
+        ErrorPart(code: 'too_large', kind: 'invalidResponse'),
+      ]);
     });
 
     test(
@@ -148,7 +176,7 @@ void main() {
           store,
           chat,
           callId: 'c',
-          blob: 'b' * (256 * 1024 + 1),
+          blob: '{"b":1}',
         );
         await store.transition(
           round.card,
@@ -174,6 +202,14 @@ void main() {
               ],
             ),
           ],
+        );
+        // The follow-up reply carries a blob over its cap so endTurn flattens
+        // the turn.
+        final reply = await addStreaming(store, chat);
+        await store.completeRound(
+          messageId: reply,
+          finalParts: const [TextPart('done')],
+          blob: 'b' * (256 * 1024 + 1),
         );
 
         Future<TurnItemUsage> usage() async => TurnItemUsage.fromParts([
