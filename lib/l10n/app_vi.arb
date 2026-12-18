@@ -887,6 +887,7 @@
   "libraryUnitGenres": "thể loại",
   "libraryUnitLanguages": "ngôn ngữ",
   "libraryUnitFolders": "thư mục",
+  "libraryUnitMusicFolders": "thư mục nhạc",
   "libraryPlayAll": "Phát",
   "libraryShuffle": "Phát ngẫu nhiên",
   "libraryPlayAlbum": "Phát cả album",
@@ -1155,6 +1156,9 @@
     }
   },
   "libraryFolderNoSubfolders": "Không có thư mục con",
+  "libraryFolderNoMatch": "Không có thư mục hay bài nào khớp trong thư mục này.",
+  "libraryFoldersNoMatch": "Không có thư mục nào khớp.",
+  "libraryFolderSearchAll": "Tìm trong mọi thư mục",
   "libraryMenuExcludeNamed": "Loại trừ “{name}” khỏi thư viện",
   "@libraryMenuExcludeNamed": {
     "placeholders": {

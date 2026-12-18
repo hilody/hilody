@@ -19,9 +19,10 @@ import 'folder_tile.dart';
 /// Moves the page to another level (a replace that keeps the entry level).
 typedef FolderNavigator = void Function(FolderLocation to);
 
-/// Sort of the songs listed inside a folder: by title, whatever the sort of
-/// the folders above them.
-final folderSongSort = SortOrder.by(SortCriterion.title);
+/// Sort of the songs listed inside a folder: by title, in the direction of the
+/// list's sort bar (whatever criterion the folders above them use).
+SortOrder folderSongSort(SortOrder bar) =>
+    SortOrder.by(SortCriterion.title, descending: bar.primary.descending);
 
 /// Rows of folders (and music folders) as a fixed-extent sliver with the
 /// row gutter; [target] makes it a list the fast scroller covers.
@@ -221,12 +222,14 @@ class FolderSongsHeader extends ConsumerWidget {
   const FolderSongsHeader({
     super.key,
     required this.scope,
+    required this.sort,
     required this.filter,
     required this.direct,
     this.pathLine,
   });
 
   final SongScope scope;
+  final SortOrder sort;
   final String filter;
 
   /// A level of the flat view: the title says subfolders are not included.
@@ -240,11 +243,10 @@ class FolderSongsHeader extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final count = ref
-        .watch(
-          songIdsProvider((scope: scope, sort: folderSongSort, filter: filter)),
-        )
+        .watch(songIdsProvider((scope: scope, sort: sort, filter: filter)))
         .value
         ?.length;
+    if (count == 0 && pathLine == null) return const SizedBox.shrink();
     final title = count == null
         ? ''
         : direct
@@ -262,8 +264,57 @@ class FolderSongsHeader extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
+          if (count != 0)
+            Text(title, style: Theme.of(context).textTheme.titleSmall),
         ],
+      ),
+    );
+  }
+}
+
+/// Empty filter state for a folder level, root list or flat list.
+class FolderNoMatch extends StatelessWidget {
+  const FolderNoMatch({super.key, required this.message, this.onSearchAll});
+
+  final String message;
+
+  /// Offered on a level or roots list to jump to the flat list keeping the
+  /// filter; null in the flat list itself.
+  final VoidCallback? onSearchAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final search = onSearchAll;
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          vertical: KSpace.x6,
+          horizontal: KSpace.x4,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+            if (search != null) ...[
+              const SizedBox(height: KSpace.x2),
+              TextButton.icon(
+                onPressed: search,
+                icon: const Icon(KIcons.search, size: KIconSize.sm),
+                label: Text(l10n.libraryFolderSearchAll),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

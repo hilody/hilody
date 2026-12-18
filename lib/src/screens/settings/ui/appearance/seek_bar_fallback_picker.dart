@@ -41,6 +41,7 @@ SeekFallbackChoice? seekFallbackChoiceOf(DrawnSeekStyle? drawn) =>
         SeekBarStyle.mirror => const BuiltinFallback(SeekBarFallback.flat),
       },
       DrawnPlugin(:final plugin) => PluginFallback(plugin.installId),
+      DrawnSkin(:final skin) => SkinFallback(skin.installId),
       null => null,
     };
 

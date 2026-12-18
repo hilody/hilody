@@ -137,6 +137,29 @@ trio). Readers always use stored columns and never recompute keys. Changing
   display-path subtree; folder identity is `(sourceId, folderKey)`.
   `compactFoldersProvider` (`library.compact_folders`, default `true`) merges
   single-subfolder chains in rows only (Back/header climb real folders).
+  - *Folder sort & play:* songs inside a folder level or a folder opened from
+    the flat list sort by title in the list bar's primary direction
+    (`folderSongSort`); folder Play (row ▶ via `playFolder`, menu via
+    `folderMenuSpec`) always plays title ascending.
+  - *Folder filter:* filtering a level stays within that level; while the
+    filter has text, the count reads `x / N folders · y / M songs` with
+    zero-total halves dropped (`folderFilterCounts`, `FolderFilterCount`
+    holding the last song count while a new filter loads), or `x / N music
+    folders` on "All folders" (`RootsPlace`) — shown in the bar on mobile and
+    under the filter field on desktop (`FoldersBarLeading`,
+    `folderCountSliver`); `FolderSongsHeader` hides its heading when zero songs
+    match. `FolderNoMatch` appears only when nothing matches at that place,
+    offering "Search all folders" on levels and `RootsPlace` (not in the flat
+    list) to switch to `FolderView.flat` (`switchFolderView`, persisted like
+    the view switch). Moving between levels clears the filter text while
+    keeping the field open (`LibraryListFrame.filterScope`); the view switch
+    and "Search all folders" keep it (`FolderRouteExtra.keepFilter`).
+  - *Mobile "Go to folder":* with one music folder, `folderSegments` /
+    `showGoToFolder` starts at the music folder itself rather than its storage
+    location (the location shows only in the header's small line at the root);
+    long-pressing `FolderHeaderRow` opens the sheet from any level including a
+    single music folder's root (listing that folder selected), while
+    `RootsPlace` ("All folders") has no jump sheet.
 - **Track search and lookup (`lib/src/library/data/search/`):**
   - `TrackSearchQuery` (`trackSearchProvider`): FTS5 `track_search` with
     `ftsPrefixQuery(searchForm(query))` + `visibleTrackWhere`, ranked by

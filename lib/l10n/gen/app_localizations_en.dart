@@ -1322,6 +1322,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryUnitFolders => 'folders';
 
   @override
+  String get libraryUnitMusicFolders => 'music folders';
+
+  @override
   String get libraryPlayAll => 'Play';
 
   @override
@@ -1780,6 +1783,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryFolderNoSubfolders => 'No subfolders';
+
+  @override
+  String get libraryFolderNoMatch =>
+      'No folders or songs in this folder match.';
+
+  @override
+  String get libraryFoldersNoMatch => 'No folders match.';
+
+  @override
+  String get libraryFolderSearchAll => 'Search all folders';
 
   @override
   String libraryMenuExcludeNamed(String name) {

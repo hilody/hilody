@@ -5,26 +5,35 @@ import 'folder_locations.dart';
 
 /// What a Folders page carries through the replaces that move between
 /// levels: [entry], the level the page was opened at (a replaced page is a new
-/// page and could not remember it), and [left], the folder a move up just left,
-/// which the level above tints. Null for a move that is not up (a row tap, a
-/// menu link, the view switch).
+/// page and could not remember it), [left], the folder a move up just left,
+/// which the level above tints (null for a move that is not up: a row tap, a
+/// menu link, the view switch), and [keepFilter], whether the replace keeps
+/// the filter text across the location change (view switches and "search all
+/// folders").
 class FolderRouteExtra {
-  const FolderRouteExtra({required this.entry, this.left});
+  const FolderRouteExtra({
+    required this.entry,
+    this.left,
+    this.keepFilter = false,
+  });
 
   final FolderLocation entry;
   final FolderLocation? left;
+  final bool keepFilter;
 }
 
 /// Moves the Folders page to [to] without adding a page: the page is replaced.
-/// Pass [left] only for a move up.
+/// Pass [left] only for a move up, and [keepFilter] when switching views so
+/// the filter text carries over.
 void moveToFolder(
   BuildContext context,
   FolderLocation to, {
   required FolderLocation entry,
   FolderLocation? left,
+  bool keepFilter = false,
 }) => context.replace(
   to.path,
-  extra: FolderRouteExtra(entry: entry, left: left),
+  extra: FolderRouteExtra(entry: entry, left: left, keepFilter: keepFilter),
 );
 
 /// Back on the Folders page goes up one folder before it leaves the tab.

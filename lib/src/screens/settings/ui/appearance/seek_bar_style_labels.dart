@@ -23,6 +23,7 @@ String seekBarDrawnTitle(AppLocalizations l10n, DrawnSeekStyle? drawn) =>
       null => '',
       DrawnBuiltin(:final style) => seekBarStyleTitle(l10n, style),
       DrawnPlugin(:final plugin) => plugin.name,
+      DrawnSkin(:final skin) => skin.name,
     };
 
 String seekBarStyleCaption(AppLocalizations l10n, SeekBarStyle style) =>

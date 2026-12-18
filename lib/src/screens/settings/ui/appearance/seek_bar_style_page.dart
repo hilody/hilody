@@ -79,6 +79,7 @@ class _SeekBarStylePageState extends ConsumerState<SeekBarStylePage>
         _customise(style);
       case DrawnPlugin(:final plugin):
         _customisePlugin(plugin);
+      case DrawnSkin():
       case null:
         break;
     }
