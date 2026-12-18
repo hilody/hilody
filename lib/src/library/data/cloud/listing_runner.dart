@@ -1,13 +1,15 @@
 import 'dart:convert';
-import 'dart:developer' as developer;
 
 import 'package:drift/drift.dart';
+import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../../database/track_relocate.dart';
 import '../../../foundation/async/cancel_token.dart';
+import '../../../foundation/path/posix_path.dart';
 import '../../../foundation/result.dart';
+import '../../../media/domain/library_keys.dart';
 import '../../../storage/data/webdav/webdav_provider.dart';
 import '../../../storage/domain/cloud/remote_entry.dart';
 import '../../../storage/domain/cloud/remote_scan_provider.dart';
@@ -27,6 +29,8 @@ import '../scan/scan_writer.dart';
 import '../scan/track_row_builder.dart';
 import 'cloud_accounts_query.dart';
 import 'scan_state_reader_impl.dart';
+
+final _log = Logger('library.cloud.listing_runner');
 
 typedef _Stored = ({
   int id,
@@ -323,10 +327,8 @@ class ListingRunner {
                 old.status == 'missing' &&
                 !scanned.contains(old.key))) {
           if (previousHolds[path] == old.id) {
-            developer.log(
+            _log.info(
               'Move unconfirmed after two scans. Inserting a new track.',
-              name: 'ListingRunner',
-              level: 800,
             );
             ready.add(entry);
             continue;
@@ -416,6 +418,16 @@ class ListingRunner {
             updates: {db.tracks},
           );
         }
+        final oldStem = fileStemOf(old.locator);
+        final newStem = fileStemOf(path);
+        if (oldStem != newStem) {
+          await _rebuildMovedNameFields(
+            old.id,
+            oldStem: oldStem,
+            newStem: newStem,
+            now: now,
+          );
+        }
         continue;
       }
       final built = buildSnapshotRow(
@@ -432,7 +444,10 @@ class ListingRunner {
       items.add(
         SnapshotWrite(
           BuiltTrack(
-            row: built.row.copyWith(tagsVersion: const Value(0)),
+            row: built.row.copyWith(
+              tagsVersion: const Value(0),
+              coverKey: const Value(null),
+            ),
             names: built.names,
           ),
         ),
@@ -440,5 +455,58 @@ class ListingRunner {
       if (items.length == writeBatchRows) await flush();
     }
     await flush();
+  }
+
+  Future<void> _rebuildMovedNameFields(
+    int trackId, {
+    required String oldStem,
+    required String newStem,
+    required int now,
+  }) async {
+    final row = await db
+        .customSelect(
+          'SELECT title, tags_version, scan_error FROM tracks WHERE id=?',
+          variables: [Variable(trackId)],
+        )
+        .getSingleOrNull();
+    if (row == null) return;
+    final title = row.read<String>('title');
+    final tagsVersion = row.read<int>('tags_version');
+    final scanError = row.readNullable<String>('scan_error');
+    final newNameKey = groupKey(newStem);
+    final rebuildTitle = tagsVersion == 0 || title == oldStem;
+    if (!rebuildTitle) {
+      await db.customUpdate(
+        'UPDATE tracks SET name_key=?, updated_at=? WHERE id=?',
+        variables: [Variable(newNameKey), Variable(now), Variable(trackId)],
+        updates: {db.tracks},
+      );
+      return;
+    }
+    final artistRows = await db
+        .customSelect(
+          'SELECT artist_name FROM track_artists WHERE track_id=? ORDER BY position',
+          variables: [Variable(trackId)],
+        )
+        .get();
+    final artists = [for (final r in artistRows) r.read<String>('artist_name')];
+    final nextTagsVersion = tagsVersion > 0 && scanError == null
+        ? 0
+        : tagsVersion;
+    await db.customUpdate(
+      'UPDATE tracks SET name_key=?, title=?, title_sort=?, title_search=?, '
+      'song_key=?, tags_version=?, updated_at=? WHERE id=?',
+      variables: [
+        Variable(newNameKey),
+        Variable(newStem),
+        Variable(sortForm(newStem)),
+        Variable(searchForm(newStem)),
+        Variable(songKey(title: newStem, artists: artists)),
+        Variable(nextTagsVersion),
+        Variable(now),
+        Variable(trackId),
+      ],
+      updates: {db.tracks},
+    );
   }
 }

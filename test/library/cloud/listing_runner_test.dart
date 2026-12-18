@@ -7,9 +7,12 @@ import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/cloud/scan_state_reader_impl.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/cloud/move_match.dart';
 import 'package:hilody/src/library/domain/cloud/paged_listing.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:logging/logging.dart';
 import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
 import 'package:hilody/src/storage/domain/cloud/scan_batch.dart';
 import 'package:hilody/src/storage/domain/cloud/scan_capabilities.dart';
@@ -393,7 +396,18 @@ void main() {
         0,
       );
       expect((await tracks()).single.locator, song.locator);
+      final logs = <LogRecord>[];
+      final sub = Logger.root.onRecord.listen(logs.add);
+      addTearDown(sub.cancel);
       expect(await ListingRunner(f.db, provider).run(uid, CancelToken()), 1);
+      expect(
+        logs.where(
+          (r) =>
+              r.level == Level.INFO &&
+              r.message.contains('Move unconfirmed after two scans'),
+        ),
+        hasLength(1),
+      );
       expect(
         {for (final t in await tracks()) t.locator: t.status},
         {song.locator: 'present', 'b/new.mp3': 'present'},
@@ -401,6 +415,83 @@ void main() {
       expect(await ListingRunner(f.db, provider).run(uid, CancelToken()), 0);
     },
   );
+  test('renaming a track at constant revision rebuilds name key and filename title while keeping tagged titles', () async {
+    for (final key in ['a', 'b']) {
+      await f.repo.addLibraryFolder(uid, key);
+    }
+    f.files['a'] = [
+      const RemoteEntry(
+        locator: 'a/untagged.mp3',
+        name: 'untagged',
+        fileId: '1',
+      ),
+      const RemoteEntry(locator: 'a/tagged.mp3', name: 'tagged', fileId: '2'),
+      const RemoteEntry(
+        locator: 'a/enriched_stem.mp3',
+        name: 'enriched_stem',
+        fileId: '3',
+      ),
+    ];
+    f.files['b'] = [];
+    await runner.run(uid, CancelToken());
+    final before = {for (final t in await tracks()) t.locator: t};
+    await f.db.customStatement(
+      'UPDATE tracks SET title=?, title_sort=?, title_search=?, tags_version=? WHERE id=?',
+      [
+        'Real Tag Title',
+        sortForm('Real Tag Title'),
+        searchForm('Real Tag Title'),
+        cloudTagsVersion,
+        before['a/tagged.mp3']!.id,
+      ],
+    );
+    await f.db.customStatement('UPDATE tracks SET tags_version=? WHERE id=?', [
+      cloudTagsVersion,
+      before['a/enriched_stem.mp3']!.id,
+    ]);
+
+    f.files['a'] = [];
+    f.files['b'] = [
+      const RemoteEntry(
+        locator: 'b/new_untagged.mp3',
+        name: 'new_untagged',
+        fileId: '1',
+      ),
+      const RemoteEntry(
+        locator: 'b/new_tagged.mp3',
+        name: 'new_tagged',
+        fileId: '2',
+      ),
+      const RemoteEntry(
+        locator: 'b/new_stem.mp3',
+        name: 'new_stem',
+        fileId: '3',
+      ),
+    ];
+    await runner.run(uid, CancelToken());
+
+    final after = {for (final t in await tracks()) t.id: t};
+    final untagged = after[before['a/untagged.mp3']!.id]!;
+    expect(untagged.locator, 'b/new_untagged.mp3');
+    expect(untagged.nameKey, groupKey('new_untagged'));
+    expect(untagged.title, 'new_untagged');
+    expect(untagged.titleSort, sortForm('new_untagged'));
+    expect(untagged.titleSearch, searchForm('new_untagged'));
+    expect(untagged.songKey, songKey(title: 'new_untagged', artists: const []));
+    expect(untagged.tagsVersion, 0);
+
+    final tagged = after[before['a/tagged.mp3']!.id]!;
+    expect(tagged.locator, 'b/new_tagged.mp3');
+    expect(tagged.nameKey, groupKey('new_tagged'));
+    expect(tagged.title, 'Real Tag Title');
+    expect(tagged.tagsVersion, cloudTagsVersion);
+
+    final enrichedStem = after[before['a/enriched_stem.mp3']!.id]!;
+    expect(enrichedStem.locator, 'b/new_stem.mp3');
+    expect(enrichedStem.nameKey, groupKey('new_stem'));
+    expect(enrichedStem.title, 'new_stem');
+    expect(enrichedStem.tagsVersion, 0);
+  });
   test(
     'reusing a moved path keeps playlist and history with the moved track',
     () async {

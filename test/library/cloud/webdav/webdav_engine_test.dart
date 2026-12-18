@@ -333,6 +333,43 @@ void main() {
     },
   );
 
+  test('embedded cover replacement and removal without a sidecar update cached artwork', () async {
+    String? embedded = 'embedded-v1';
+    EnrichRunner runner() => EnrichRunner.webDav(
+      fixture.db,
+      provider,
+      cache,
+      decode: (paths) async => {
+        for (final p in paths)
+          p: TagRead(
+            path: p,
+            fields: const TagFields(title: 'decoded'),
+          ),
+      },
+      extract: (path, {required sidecars}) async => embedded,
+    );
+
+    files['a/song.flac'] = 'v1';
+    await list();
+    await runner().run(uid, CancelToken());
+    expect((await rows()).single.coverKey, 'embedded-v1');
+    expect((await rows()).single.coverScanVersion, cloudCoverVersion);
+
+    embedded = 'embedded-v2';
+    files['a/song.flac'] = 'v2';
+    await list();
+    await runner().run(uid, CancelToken());
+    expect((await rows()).single.coverKey, 'embedded-v2');
+    expect((await rows()).single.coverScanVersion, cloudCoverVersion);
+
+    embedded = null;
+    files['a/song.flac'] = 'v3';
+    await list();
+    await runner().run(uid, CancelToken());
+    expect((await rows()).single.coverKey, isNull);
+    expect((await rows()).single.coverScanVersion, cloudCoverVersion);
+  });
+
   test(
     'full scan preserves stored range support after a sample server error',
     () async {
