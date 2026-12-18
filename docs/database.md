@@ -52,15 +52,19 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   in `lib/src/database/track_snapshot.dart` still catches `SqliteException`
   directly (known gap vs [code-standards.md](code-standards.md), audit 13-01).
 - **Migrations and schema guard:** `AppDatabase.migration` runs `onCreate`
-  for fresh files and `onUpgrade` step by step when opening older versions
-  (v1 → v2 creates `skins` and `skins_repo_entry`). After `onCreate` /
-  `onUpgrade`, `beforeOpen` runs `verifyDevSchema`
-  (`lib/src/database/schema_guard.dart`), comparing `dumpSchema` of a fresh
-  in-memory `_ReferenceAppDatabase` against the opened file (skipping in-memory
-  DBs and FTS5 shadow tables). Tables/indexes/triggers belonging only to
-  extension tables are allowed; extra indexes or triggers on public tables,
-  unmigrated drift, or a missing `play_stats_ctl` seed row fail with
-  `oldSchemaMessage`.
+  for fresh files, refuses downgrades (`from > to`) immediately with
+  `newerSchemaMessage` without modifying the file or triggering old-schema
+  recovery, and runs `onUpgrade` step by step for older versions (each step is
+  idempotent so an interrupted upgrade reopens cleanly; v1 → v2 creates `skins`
+  and `skins_repo_entry`). `beforeOpen` runs `verifyDevSchema`
+  (`lib/src/database/schema_guard.dart`) only when no migration ran
+  (`details.versionBefore == details.versionNow`), comparing `dumpSchema` of a
+  fresh in-memory `_ReferenceAppDatabase` against the opened file (skipping
+  in-memory DBs and FTS5 shadow tables). Every migration step's test must assert
+  `verifySchemaMatchesReference()` right after migrating. Tables/indexes/triggers
+  belonging only to extension tables are allowed; extra indexes or triggers on
+  public tables, unmigrated drift, or a missing `play_stats_ctl` seed row fail
+  with `oldSchemaMessage`.
 - **iOS recovery:** On iOS, `recoverOldDatabase` (`lib/hilody_ios_start.dart`)
   checks `isOldSchemaError` and calls `setDatabaseAside`
   (`old_database_file.dart`) to move `hilody.db-wal`, `hilody.db-shm`,

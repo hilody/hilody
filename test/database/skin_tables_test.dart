@@ -1,8 +1,9 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
-import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/database/old_database_file.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import 'support/test_db.dart';
@@ -112,87 +113,221 @@ void main() {
     late File file;
 
     setUp(() {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
       dir = Directory.systemTemp.createTempSync('hilody_mig_v2_');
       file = File('${dir.path}/hilody.db');
     });
     tearDown(() => dir.deleteSync(recursive: true));
 
+    /// Builds a populated v1 database from the frozen v1 schema fixture.
+    void seedFrozenV1(File target, {void Function(sqlite.Database)? mutate}) {
+      final schemaSql = File('test/database/fixtures/schema_v1.sql')
+          .readAsStringSync();
+      final raw = sqlite.sqlite3.open(target.path);
+      try {
+        configureConnection(raw);
+        raw
+          ..execute(schemaSql)
+          ..execute(
+            'INSERT INTO sources (uid, kind, name, added_at, updated_at) '
+            "VALUES ('src:1', 'local', 'Music', 1, 1)",
+          )
+          ..execute(
+            'INSERT INTO tracks (uid, source_id, locator, rel_path, title, '
+            'added_at, updated_at) '
+            "VALUES ('trk:1', 1, 'song.flac', 'song.flac', 'Song', 1, 1)",
+          )
+          ..execute(
+            'INSERT INTO play_log (uid, track_id, played_at, device_id, '
+            'updated_at) VALUES (\'pl:1\', 1, 100, \'dev-1\', 100)',
+          )
+          ..execute(
+            "INSERT INTO extension_schema (extension_id, version) "
+            "VALUES ('pro', 2)",
+          )
+          ..execute(
+            'INSERT INTO plugin_repos (url, name, added_at, address_class) '
+            "VALUES ('https://r.example.com/plugins.json', 'Hilody', 50, 'public')",
+          )
+          ..execute(
+            'INSERT INTO plugins (install_id, kind, name, version, '
+            'api_version, manifest_json, package_dir, package_sha256, origin, '
+            'consented_hosts_json, installed_at, updated_at) VALUES '
+            "(?, 'lyrics', 'Lyr', 1, 1, '{}', 'v1-1', ?, 'file', '[]', 10, 10)",
+            ['plugin-${'1' * 32}', 'b' * 64],
+          );
+        mutate?.call(raw);
+      } finally {
+        raw.close();
+      }
+    }
+
+    Future<void> expectV1DataIntact(AppDatabase upgraded) async {
+      final userVersion =
+          (await upgraded.customSelect('PRAGMA user_version').getSingle())
+              .read<int>('user_version');
+      expect(userVersion, 2);
+      expect(await upgraded.select(upgraded.sources).get(), hasLength(1));
+      expect(await upgraded.select(upgraded.tracks).get(), hasLength(1));
+      expect(
+        (await upgraded.select(upgraded.playStats).getSingle()).playCount,
+        1,
+      );
+      expect(
+        (await upgraded.select(upgraded.extensionSchema).getSingle()).version,
+        2,
+      );
+      expect(await upgraded.select(upgraded.pluginRepos).get(), hasLength(1));
+      expect(await upgraded.select(upgraded.plugins).get(), hasLength(1));
+    }
+
+    Future<String> skinsTableSql() async {
+      final ref = openTestDb();
+      try {
+        return (await ref
+                .customSelect(
+                  "SELECT sql FROM sqlite_master "
+                  "WHERE type = 'table' AND name = 'skins'",
+                )
+                .getSingle())
+            .read<String>('sql');
+      } finally {
+        await ref.close();
+      }
+    }
+
+    test('frozen v1 database with data upgrades to v2 without losing rows and '
+        'passes the schema guard check', () async {
+      seedFrozenV1(file);
+
+      final upgraded = AppDatabase.file(file);
+      await expectV1DataIntact(upgraded);
+      await upgraded.verifySchemaMatchesReference();
+
+      await _insertSkin(upgraded, {
+        'origin': 'repo',
+        'repo_url': 'https://r.example.com/skins.json',
+      });
+      final saved = await upgraded.select(upgraded.skins).getSingle();
+      expect(saved.installId, _skinId1);
+      expect(saved.id, 'neon');
+      expect(saved.size, 1234);
+      await upgraded.close();
+
+      // Reopen at v2 so the same-version schema guard runs automatically.
+      final reopened = AppDatabase.file(file);
+      addTearDown(reopened.close);
+      await expectV1DataIntact(reopened);
+      expect(await reopened.select(reopened.skins).get(), hasLength(1));
+    });
+
     test(
-      'real v1 database with data upgrades to v2 without losing rows',
+      'interrupted upgrade with skins table already created recovers cleanly',
       () async {
-        // Build a real database file with populated v1 tables, then rewind it
-        // to an authentic v1 state (no skins table, user_version = 1).
-        final seed = AppDatabase.file(file);
-        final source = await addSource(seed);
-        final track = await addTrack(seed, source, locator: 'song.flac');
-        await addPlay(seed, track, playedAt: 100);
-        await seed
-            .into(seed.extensionSchema)
-            .insert(
-              ExtensionSchemaCompanion.insert(extensionId: 'pro', version: 2),
-            );
-        await seed
-            .into(seed.pluginRepos)
-            .insert(
-              PluginReposCompanion.insert(
-                url: 'https://r.example.com/plugins.json',
-                name: 'Hilody',
-                addedAt: 50,
-                addressClass: 'public',
-              ),
-            );
-        await seed.customStatement(
-          'INSERT INTO plugins (install_id, kind, name, version, api_version, '
-          'manifest_json, package_dir, package_sha256, origin, '
-          'consented_hosts_json, installed_at, updated_at) VALUES '
-          "(?, 'lyrics', 'Lyr', 1, 1, '{}', 'v1-1', ?, 'file', '[]', 10, 10)",
-          ['plugin-${'1' * 32}', 'b' * 64],
+        final tableSql = await skinsTableSql();
+        seedFrozenV1(
+          file,
+          mutate: (raw) {
+            raw
+              ..execute(tableSql)
+              ..execute('PRAGMA user_version = 1');
+          },
         );
-        await seed.close();
 
-        final raw = sqlite.sqlite3.open(file.path);
-        try {
-          raw
-            ..execute('DROP INDEX skins_repo_entry')
-            ..execute('DROP TABLE skins')
-            ..execute('PRAGMA user_version = 1');
-        } finally {
-          raw.close();
-        }
-
-        // Open as v2: migration creates skins + index, schema guard passes.
         final upgraded = AppDatabase.file(file);
-        addTearDown(upgraded.close);
+        await expectV1DataIntact(upgraded);
+        await upgraded.verifySchemaMatchesReference();
+        await upgraded.close();
 
-        final userVersion =
-            (await upgraded.customSelect('PRAGMA user_version').getSingle())
-                .read<int>('user_version');
-        expect(userVersion, 2);
-
-        // Existing v1 data is intact.
-        expect(await upgraded.select(upgraded.sources).get(), hasLength(1));
-        expect(await upgraded.select(upgraded.tracks).get(), hasLength(1));
-        expect(
-          (await upgraded.select(upgraded.playStats).getSingle()).playCount,
-          1,
-        );
-        expect(
-          (await upgraded.select(upgraded.extensionSchema).getSingle()).version,
-          2,
-        );
-        expect(await upgraded.select(upgraded.pluginRepos).get(), hasLength(1));
-        expect(await upgraded.select(upgraded.plugins).get(), hasLength(1));
-
-        // New skins table works immediately after upgrade.
-        await _insertSkin(upgraded, {
-          'origin': 'repo',
-          'repo_url': 'https://r.example.com/skins.json',
-        });
-        final saved = await upgraded.select(upgraded.skins).getSingle();
-        expect(saved.installId, _skinId1);
-        expect(saved.id, 'neon');
-        expect(saved.size, 1234);
+        for (var i = 0; i < 2; i++) {
+          final reopened = AppDatabase.file(file);
+          await expectV1DataIntact(reopened);
+          await reopened.close();
+        }
       },
     );
+
+    test('interrupted upgrade with both skins table and index already created '
+        'recovers cleanly', () async {
+      final tableSql = await skinsTableSql();
+      seedFrozenV1(
+        file,
+        mutate: (raw) {
+          raw
+            ..execute(tableSql)
+            ..execute(
+              'CREATE UNIQUE INDEX skins_repo_entry ON skins (repo_url, id)',
+            )
+            ..execute('PRAGMA user_version = 1');
+        },
+      );
+
+      final upgraded = AppDatabase.file(file);
+      await expectV1DataIntact(upgraded);
+      await upgraded.verifySchemaMatchesReference();
+      await upgraded.close();
+
+      for (var i = 0; i < 2; i++) {
+        final reopened = AppDatabase.file(file);
+        await expectV1DataIntact(reopened);
+        await reopened.close();
+      }
+    });
+
+    test('downgrade from a newer schema version is refused without modifying '
+        'data or version', () async {
+      final seed = AppDatabase.file(file);
+      final source = await addSource(seed);
+      await addTrack(seed, source, locator: 'keep.flac');
+      await _insertSkin(seed);
+      await seed.close();
+
+      final stamp = sqlite.sqlite3.open(file.path);
+      try {
+        stamp
+          ..execute('CREATE TABLE future_v3 (id INTEGER PRIMARY KEY)')
+          ..execute('INSERT INTO future_v3 (id) VALUES (42)')
+          ..execute('PRAGMA user_version = 3');
+      } finally {
+        stamp.close();
+      }
+
+      final olderBuild = AppDatabase.file(file);
+      addTearDown(olderBuild.close);
+      await expectLater(
+        olderBuild.openedConnection(),
+        throwsA(
+          allOf(
+            predicate(isNewerSchemaError, 'isNewerSchemaError'),
+            predicate((Object e) => !isOldSchemaError(e), '!isOldSchemaError'),
+          ),
+        ),
+      );
+
+      final check = sqlite.sqlite3.open(file.path);
+      try {
+        expect(check.select('PRAGMA user_version').first['user_version'], 3);
+        expect(check.select('SELECT id FROM future_v3').first['id'], 42);
+        expect(check.select('SELECT COUNT(*) AS n FROM tracks').first['n'], 1);
+        expect(check.select('SELECT COUNT(*) AS n FROM skins').first['n'], 1);
+      } finally {
+        check.close();
+      }
+    });
+
+    test('schema guard skips opens where a migration ran', () async {
+      seedFrozenV1(
+        file,
+        mutate: (raw) {
+          // Introduce schema drift on a v1 index: a migration open must not
+          // trip the dev schema guard, whereas a same-version open would.
+          raw.execute('DROP INDEX tracks_language');
+        },
+      );
+
+      final upgraded = AppDatabase.file(file);
+      addTearDown(upgraded.close);
+      await expectV1DataIntact(upgraded);
+    });
   });
 }

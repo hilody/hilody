@@ -13,6 +13,10 @@ const String _prefix = 'old-';
 /// Only the text survives the trip from the database isolate.
 bool isOldSchemaError(Object error) => '$error'.contains(oldSchemaMessage);
 
+/// Whether opening the database failed because a newer Hilody build made the
+/// file (`user_version > schemaVersion`). Never triggers old-schema recovery.
+bool isNewerSchemaError(Object error) => '$error'.contains(newerSchemaMessage);
+
 /// Moves the database [file] with its `-wal` and `-shm` files, and the folders
 /// [companions] next to it, into a new folder `old-<time>`, so the next open
 /// makes a new database. Nothing is deleted. The database must be closed.

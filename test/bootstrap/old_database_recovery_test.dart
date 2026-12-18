@@ -10,6 +10,7 @@ import 'package:hilody/src/platform/data/json_settings_store.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/platform/domain/settings_store.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import '../support/test_app_paths.dart';
 
@@ -78,6 +79,73 @@ void main() {
     expect(oldFolders(), isEmpty);
     expect(file.existsSync(), isTrue);
   });
+
+  test(
+    'a database from a newer Hilody build bypasses recovery and stays intact',
+    () async {
+      final db = AppDatabase.file(file);
+      await db.openedConnection();
+      await db.close();
+
+      final raw = sqlite.sqlite3.open(file.path);
+      try {
+        raw
+          ..execute('CREATE TABLE future_v3 (id INTEGER PRIMARY KEY)')
+          ..execute('INSERT INTO future_v3 (id) VALUES (7)')
+          ..execute('PRAGMA user_version = 3');
+      } finally {
+        raw.close();
+      }
+
+      await expectLater(
+        start(recover: recoverOldDatabase),
+        throwsA(
+          allOf(
+            predicate(isNewerSchemaError, 'isNewerSchemaError'),
+            predicate((Object e) => !isOldSchemaError(e), '!isOldSchemaError'),
+          ),
+        ),
+      );
+      expect(oldFolders(), isEmpty);
+      expect(file.existsSync(), isTrue);
+
+      final check = sqlite.sqlite3.open(file.path);
+      try {
+        expect(check.select('PRAGMA user_version').first['user_version'], 3);
+        expect(check.select('SELECT id FROM future_v3').first['id'], 7);
+      } finally {
+        check.close();
+      }
+    },
+  );
+
+  test(
+    'a migrated database with minor schema drift is never moved aside',
+    () async {
+      final schemaSql = File('test/database/fixtures/schema_v1.sql')
+          .readAsStringSync();
+      final raw = sqlite.sqlite3.open(file.path);
+      try {
+        configureConnection(raw);
+        raw
+          ..execute(schemaSql)
+          ..execute('DROP INDEX tracks_language')
+          ..execute('PRAGMA user_version = 1');
+      } finally {
+        raw.close();
+      }
+
+      final result = await start(recover: recoverOldDatabase);
+      addTearDown(result.database.close);
+      expect(oldFolders(), isEmpty);
+      final version =
+          (await result.database
+                  .customSelect('PRAGMA user_version')
+                  .getSingle())
+              .read<int>('user_version');
+      expect(version, 2);
+    },
+  );
 
   test('files only the old database knows move with it', () async {
     await writeOldDatabase();

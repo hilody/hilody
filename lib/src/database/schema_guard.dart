@@ -3,6 +3,12 @@ import 'package:drift/drift.dart';
 /// Start of the message [verifyDevSchema] throws; callers recognise it by text.
 const String oldSchemaMessage = 'hilody.db schema does not match this build';
 
+/// Start of the message thrown when opening a database created by a newer
+/// Hilody build (`user_version > schemaVersion`). Must not match
+/// [oldSchemaMessage] so old-schema recovery never moves a newer database aside.
+const String newerSchemaMessage =
+    'database from a newer Hilody build cannot be opened by this version';
+
 /// One schema object: its normalized SQL and the table it belongs to.
 typedef SchemaObject = ({String sql, String table});
 

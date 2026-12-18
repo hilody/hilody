@@ -167,6 +167,37 @@ class AppDatabase extends $AppDatabase {
     );
   }
 
+  /// Verifies this database file's schema against a fresh reference database.
+  /// Called automatically by the schema guard when no migration ran, and
+  /// explicitly by migration tests right after each migration step.
+  @visibleForTesting
+  Future<void> verifySchemaMatchesReference() =>
+      verifyDevSchema(this, openReference: _ReferenceAppDatabase.new);
+
+  Future<void> _createIndexIfMissing(Migrator m, Index index) async {
+    final existing = await customSelect(
+      "SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?",
+      variables: [Variable.withString(index.entityName)],
+    ).getSingleOrNull();
+    if (existing == null) {
+      await m.createIndex(index);
+      return;
+    }
+    final actualSql = existing
+        .read<String?>('sql')
+        ?.replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final expectedSql = index.createStatementsByDialect[SqlDialect.sqlite]!
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (actualSql != expectedSql) {
+      throw StateError(
+        '$oldSchemaMessage: '
+        'index ${index.entityName} does not match expected shape',
+      );
+    }
+  }
+
   @override
   int get schemaVersion => 2;
 
@@ -174,9 +205,15 @@ class AppDatabase extends $AppDatabase {
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
+      if (from > to) {
+        throw StateError(
+          '$newerSchemaMessage '
+          '(database is v$from, this build supports up to v$to)',
+        );
+      }
       if (from < 2) {
         await m.createTable(skins);
-        await m.createIndex(skinsRepoEntry);
+        await _createIndexIfMissing(m, skinsRepoEntry);
       }
     },
     beforeOpen: (details) async {
@@ -187,10 +224,11 @@ class AppDatabase extends $AppDatabase {
       await customStatement('PRAGMA journal_size_limit = 8388608');
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA recursive_triggers = ON');
-      // Schema guard: runs after onCreate / onUpgrade to catch unmigrated
-      // drift or incompatible dev files whose tables/indexes/triggers do not
-      // match the current reference schema.
-      if (!_isReferenceDatabase) {
+      // Schema guard: runs only on opens where no migration ran (same-version
+      // reopen), so a completed migration never triggers old-schema recovery.
+      // Migration tests assert verifySchemaMatchesReference() explicitly.
+      if (!_isReferenceDatabase &&
+          details.versionBefore == details.versionNow) {
         await verifyDevSchema(this, openReference: _ReferenceAppDatabase.new);
       }
       // No transaction is in flight at open, so a set switch is stale
