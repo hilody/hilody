@@ -8,6 +8,7 @@ import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/cloud/scan_state_reader_impl.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
+import 'package:hilody/src/library/data/scan/track_gc_runner.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/cloud/move_match.dart';
 import 'package:hilody/src/library/domain/cloud/paged_listing.dart';
@@ -731,39 +732,138 @@ void main() {
       expect(await tracks(), isEmpty);
     });
   }
-  test(
-    'policy-excluded saved rows are separated before move matching and become remote',
-    () async {
-      await f.repo.addLibraryFolder(uid, 'a');
-      final source = await (f.db.select(
-        f.db.sources,
-      )..where((s) => s.uid.equals(uid))).getSingle();
-      final excludedId = await f.db.customInsert(
-        "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,revision,size_bytes,added_at,updated_at) "
-        "VALUES('excl-uid',?,'a/@Recycle/song.mp3','a/@Recycle/song.mp3','Old','present',1,1,'[\"1\",12,null,null]',12,1,1)",
-        variables: [Variable(source.id)],
-      );
-      f.files['a'] = [
-        const RemoteEntry(
-          locator: 'a/song.mp3',
-          name: 'song.mp3',
-          size: 12,
-          fileId: '1',
-        ),
-      ];
-      await runner.run(uid, CancelToken());
-      final byLocator = {for (final t in await tracks()) t.locator: t};
-      expect(byLocator.keys, unorderedEquals(['a/@Recycle/song.mp3', 'a/song.mp3']));
-      final retired = byLocator['a/@Recycle/song.mp3']!;
-      expect(retired.id, excludedId);
-      expect(retired.status, TrackStatus.remote);
-      expect(retired.inLibrary, 1);
-      expect(retired.lib, 1);
-      final fresh = byLocator['a/song.mp3']!;
-      expect(fresh.id, isNot(excludedId));
-      expect(fresh.status, TrackStatus.present);
-    },
-  );
+  test('policy-excluded saved rows are separated before move matching and become remote', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    final source = await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+    final excludedId = await f.db.customInsert(
+      "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,revision,size_bytes,added_at,updated_at) "
+      "VALUES('excl-uid',?,'a/@Recycle/song.mp3','a/@Recycle/song.mp3','Old','present',1,1,'[\"1\",12,null,null]',12,1,1)",
+      variables: [Variable(source.id)],
+    );
+    f.files['a'] = [
+      const RemoteEntry(
+        locator: 'a/song.mp3',
+        name: 'song.mp3',
+        size: 12,
+        fileId: '1',
+      ),
+    ];
+    await runner.run(uid, CancelToken());
+    final byLocator = {for (final t in await tracks()) t.locator: t};
+    expect(
+      byLocator.keys,
+      unorderedEquals(['a/@Recycle/song.mp3', 'a/song.mp3']),
+    );
+    final retired = byLocator['a/@Recycle/song.mp3']!;
+    expect(retired.id, excludedId);
+    expect(retired.status, TrackStatus.remote);
+    expect(retired.inLibrary, 1);
+    expect(retired.lib, 1);
+    final fresh = byLocator['a/song.mp3']!;
+    expect(fresh.id, isNot(excludedId));
+    expect(fresh.status, TrackStatus.present);
+  });
+  test('unchanged root retires legacy missing saved policy-excluded rows before GC', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    final source = await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+    final stored = ScanCursor(
+      caps: caps,
+      folders: {
+        'a': FolderCursor(rootEtag: 'same', gen: 1, fullAt: DateTime.utc(2026)),
+      },
+    );
+    await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
+      jsonEncode(stored.toJson()),
+    ]);
+    f.probes['a'] = const ScanProbe(caps: caps, rootEtag: 'same');
+
+    Future<int> seedMissing(String uidStr, String locator, int inLib) =>
+        f.db.customInsert(
+          "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,missing_since,added_at,updated_at) "
+          "VALUES(?,?,?,?,'Song','missing',?,0,5,1,1)",
+          variables: [
+            Variable(uidStr),
+            Variable(source.id),
+            Variable(locator),
+            Variable(locator),
+            Variable(inLib),
+          ],
+        );
+
+    final savedMp4 = await seedMissing('u-s-mp4', 'a/saved.mp4', 1);
+    final unsavedMp4 = await seedMissing('u-u-mp4', 'a/unsaved.mp4', 0);
+    final savedMp3 = await seedMissing('u-s-mp3', 'a/deleted.mp3', 1);
+
+    expect(await runner.run(uid, CancelToken()), 0);
+    final afterScan = {for (final t in await tracks()) t.id: t};
+    expect(afterScan[savedMp4]!.status, TrackStatus.remote);
+    expect(afterScan[savedMp4]!.missingSince, isNull);
+    expect(afterScan[savedMp4]!.inLibrary, 1);
+    expect(afterScan[unsavedMp4]!.status, TrackStatus.missing);
+    expect(afterScan[unsavedMp4]!.missingSince, 5);
+    expect(afterScan[savedMp3]!.status, TrackStatus.missing);
+    expect(afterScan[savedMp3]!.missingSince, 5);
+
+    await collectOrphanTracks(f.db, now: 5 + missingGraceMs + 1000);
+    final afterGc = {for (final t in await tracks()) t.id: t};
+    expect(afterGc.containsKey(savedMp4), isTrue);
+    expect(afterGc.containsKey(unsavedMp4), isFalse);
+    expect(afterGc.containsKey(savedMp3), isFalse);
+  });
+  test('runTrackGc repairs legacy missing saved policy-excluded rows under live roots before collecting', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    await f.repo.addLibraryFolder(uid, 'gone');
+    final source = await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+    // Mark 'gone' as absent in the cursor while 'a' is a live root.
+    await f.db.customStatement('UPDATE source_mounts SET scan_cursor=?', [
+      jsonEncode({
+        ...ScanCursor(
+          caps: caps,
+          folders: {
+            'a': FolderCursor(
+              rootEtag: 'same',
+              gen: 1,
+              fullAt: DateTime.utc(2026),
+            ),
+          },
+        ).toJson(),
+        'absent': ['gone'],
+      }),
+    ]);
+
+    Future<int> seedMissing(String uidStr, String locator, int inLib) =>
+        f.db.customInsert(
+          "INSERT INTO tracks(uid,source_id,locator,rel_path,title,status,in_library,lib,missing_since,added_at,updated_at) "
+          "VALUES(?,?,?,?,'Song','missing',?,0,5,1,1)",
+          variables: [
+            Variable(uidStr),
+            Variable(source.id),
+            Variable(locator),
+            Variable(locator),
+            Variable(inLib),
+          ],
+        );
+
+    final savedLive = await seedMissing('gc-s-live', 'a/saved.mp4', 1);
+    final unsavedLive = await seedMissing('gc-u-live', 'a/unsaved.mp4', 0);
+    final savedAbsent = await seedMissing('gc-s-abs', 'gone/saved.mp4', 1);
+    final savedMp3 = await seedMissing('gc-s-mp3', 'a/deleted.mp3', 1);
+
+    await runTrackGc(f.db, now: 5 + missingGraceMs + 1000);
+    final remaining = {for (final t in await tracks()) t.id: t};
+    expect(remaining.keys, [savedLive]);
+    expect(remaining[savedLive]!.status, TrackStatus.remote);
+    expect(remaining[savedLive]!.missingSince, isNull);
+    expect(remaining.containsKey(unsavedLive), isFalse);
+    expect(remaining.containsKey(savedAbsent), isFalse);
+    expect(remaining.containsKey(savedMp3), isFalse);
+  });
 }
 
 class Rejected extends FakeScanProvider {

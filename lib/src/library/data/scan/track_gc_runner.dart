@@ -1,6 +1,7 @@
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
+import '../cloud/listing_runner.dart';
 import '../history/history_writes.dart';
 import '../playlists/playlist_entry_writes.dart';
 
@@ -14,6 +15,7 @@ Future<int?> runTrackGc(AppDatabase db, {required int now}) async {
     // Removals nobody committed or undid must not pin their tracks forever.
     await purgeRemovedPlaylistEntries(db, before: now - removedEntryGraceMs);
     await purgeRemovedPlays(db, before: now - removedPlayGraceMs);
+    await repairLegacyMissingPolicyExcluded(db, now: now);
     final deleted = await collectOrphanTracks(db, now: now);
     if (deleted > 0) _log.info('track GC deleted $deleted rows');
     return deleted;

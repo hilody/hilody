@@ -19,6 +19,7 @@ import '../../data/cloud/cloud_address.dart';
 import '../../data/cloud/cloud_cover_redo.dart';
 import '../../data/cloud/cloud_credentials.dart';
 import '../../data/cloud/enrich_runner.dart';
+import '../../data/cloud/listing_runner.dart';
 import '../../data/cloud/subsonic/subsonic_cover_import.dart';
 import '../../domain/cloud/network_rules.dart';
 import '../../domain/cloud/sync_schedule.dart';
@@ -95,7 +96,9 @@ final cloudSyncProvider = Provider<CloudSyncController>((ref) {
     ),
     maintenance: () async {
       await duplicates.apply();
-      await collectOrphanTracks(db, now: DateTime.now().millisecondsSinceEpoch);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await repairLegacyMissingPolicyExcluded(db, now: now);
+      await collectOrphanTracks(db, now: now);
     },
   );
   var disposed = false;
