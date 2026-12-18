@@ -38,6 +38,28 @@ class SeekStyleFallbackStar extends StatelessWidget {
   }
 }
 
+/// Row-level alignment hint provided by `KPreviewCardGroup` so sibling cards in
+/// the same row match height when one card carries a one-line status.
+class SeekCardRowMetrics extends InheritedWidget {
+  const SeekCardRowMetrics({
+    super.key,
+    required this.reserveStatusLine,
+    required super.child,
+  });
+
+  final bool reserveStatusLine;
+
+  static bool reserveStatusLineOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<SeekCardRowMetrics>()
+          ?.reserveStatusLine ??
+      false;
+
+  @override
+  bool updateShouldNotify(SeekCardRowMetrics old) =>
+      old.reserveStatusLine != reserveStatusLine;
+}
+
 /// The ⚙ at the end of the chosen card's title line: a mark only, the whole
 /// card is the button.
 class SeekStyleOptionsMark extends StatelessWidget {

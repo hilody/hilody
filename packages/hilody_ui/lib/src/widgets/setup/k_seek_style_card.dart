@@ -40,6 +40,7 @@ class KSeekStyleCard extends StatefulWidget {
     required this.selected,
     required this.onTap,
     this.onLongPress,
+    this.status,
     this.caption,
     this.customisable = true,
     this.focusNode,
@@ -61,12 +62,20 @@ class KSeekStyleCard extends StatefulWidget {
          'style look',
        ),
        assert(
+         customisable || status == null,
+         'the plain look has no status line: it belongs to the seek style look',
+       ),
+       assert(
          customisable || onLongPress == null,
          'only customisable cards open customisation on long press',
        );
 
   final Widget preview;
   final String title;
+
+  /// Optional one-line semantic state under the title (e.g. "Đang hiện ở bài
+  /// này", "Có bản mới", "Không đọc được"); omitted when null.
+  final String? status;
   final String? caption;
   final bool selected;
 
@@ -155,6 +164,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
       hint: [
         if (selected && widget.selectedHint != null) widget.selectedHint!,
         if (widget.fallback) widget.fallbackLabel!,
+        if (widget.status != null) widget.status!,
         if (widget.caption != null) widget.caption!,
       ].join('. '),
       onTap: widget.onTap,
@@ -220,6 +230,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                         child: SeekStyleCardBody(
                           preview: widget.preview,
                           title: widget.title,
+                          status: widget.status,
                           caption: widget.caption,
                           customisable: widget.customisable,
                           selected: selected,

@@ -51,6 +51,9 @@ class InstalledSkinSeekStyle {
     this.spec,
     this.readAsset,
     this.unreadable,
+    this.previewLight,
+    this.previewDark,
+    this.hasUpdate = false,
   });
 
   final String installId;
@@ -70,13 +73,27 @@ class InstalledSkinSeekStyle {
   /// The parsed `seekbar` block; null when the manifest does not read.
   final pspec.SeekbarSpec? spec;
 
-  /// Reads referenced assets (`t.png`, `vinyl.json`) from this skin's package
-  /// folder; null when no package folder is available.
+  /// Reads referenced assets (`t.png`, `vinyl.json`) and preview images from
+  /// this skin's package folder; null when no package folder is available.
   final SkinAssetReader? readAsset;
 
   /// Set when the skin cannot be drawn: it stays the stored choice, the app
   /// falls back to Vạch (main) or Thanh phẳng (★) and reports why.
   final UnreadableReason? unreadable;
+
+  /// Relative asset path of `preview.seekbar.light` inside the package, or null.
+  final String? previewLight;
+
+  /// Relative asset path of `preview.seekbar.dark` inside the package, or null.
+  final String? previewDark;
+
+  /// Whether a newer version is available in the skin's repository (wired in
+  /// phase 6; defaults to false).
+  final bool hasUpdate;
+
+  /// Preview image asset path for the requested theme brightness, or null.
+  String? previewAssetFor({required bool dark}) =>
+      dark ? previewDark : previewLight;
 
   SkinDecodeStamp get decodeStamp =>
       SkinDecodeStamp(version: version, sha256: sha256, revision: revision);
@@ -110,6 +127,9 @@ class InstalledSkinSeekStyle {
           spec: spec,
           readAsset: readAsset,
           unreadable: reason,
+          previewLight: previewLight,
+          previewDark: previewDark,
+          hasUpdate: hasUpdate,
         );
 
   /// The reason this skin cannot be drawn, combining its package-level
@@ -142,6 +162,9 @@ class InstalledSkinSeekStyle {
       other.author == author &&
       other.description == description &&
       other.unreadable == unreadable &&
+      other.previewLight == previewLight &&
+      other.previewDark == previewDark &&
+      other.hasUpdate == hasUpdate &&
       (other.spec == null) == (spec == null);
 
   @override
@@ -154,6 +177,9 @@ class InstalledSkinSeekStyle {
     author,
     description,
     unreadable,
+    previewLight,
+    previewDark,
+    hasUpdate,
     spec == null,
   );
 }

@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KLottieThumb;
 import 'package:logging/logging.dart';
 
+import '../../plugins/domain/package/image_header.dart';
 import '../../plugins/domain/package/seekbar_assets.dart';
 import '../../plugins/domain/package/seekbar_spec.dart';
+import '../../plugins/domain/skins/skin_limits.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../data/seek_skin_loader.dart';
 import '../domain/plugin_seek_style.dart';
@@ -362,6 +364,43 @@ final seekSkinStyleProvider = FutureProvider.autoDispose
         ref.read(skinDecodeFailuresProvider.notifier).markFailed(style);
       }
       return skin;
+    }, retry: _noRetry);
+
+/// What identifies one skin preview image load: the installed skin and theme
+/// brightness.
+typedef SkinPreviewKey = ({InstalledSkinSeekStyle style, bool dark});
+
+/// Reads and header-validates the `preview.seekbar` image of an installed skin
+/// through [InstalledSkinSeekStyle.readAsset] (never draws the skin).
+///
+/// Refuses files over [maxSkinPreviewBytes] or failing [readImageHeader] (non-
+/// static, wrong extension, or side > 2048 px) before decoding, returning null so
+/// the card shows an empty tile while remaining usable. Never enters
+/// [skinDecodeFailuresProvider].
+final skinPreviewBytesProvider = FutureProvider.autoDispose
+    .family<Uint8List?, SkinPreviewKey>((ref, key) async {
+      final style = key.style;
+      final path = style.previewAssetFor(dark: key.dark);
+      final reader = style.readAsset;
+      if (path == null || path.isEmpty || reader == null) return null;
+      final timeBox = ref.read(seekSkinLoaderProvider).timeBox;
+      Uint8List? bytes;
+      try {
+        bytes = await Future.sync(() => reader(path)).timeout(timeBox);
+      } on Object catch (e) {
+        _log.warning('A skin preview read failed: ${e.runtimeType}');
+        return null;
+      }
+      if (bytes == null ||
+          bytes.isEmpty ||
+          bytes.length > maxSkinPreviewBytes) {
+        return null;
+      }
+      final fileName = path.split('/').last;
+      if (readImageHeader(fileName, bytes).problem != null) {
+        return null;
+      }
+      return bytes;
     }, retry: _noRetry);
 
 /// A package the user is about to install: its spec and checked assets

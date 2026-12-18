@@ -69,7 +69,7 @@ class SeekBarStyleSheet extends ConsumerWidget {
           style: style,
           skinBleed: seekSkinBleedCard,
         ),
-        caption: _description(l10n),
+        caption: seekBarStyleDescription(l10n, style),
         subline: l10n.settingsSeekBarSheetSubline,
         resetTooltip: l10n.settingsSeekBarResetTooltip(name),
         onReset: rows.isChanged
@@ -86,16 +86,6 @@ class SeekBarStyleSheet extends ConsumerWidget {
     // The toast (with Hoàn tác) must show over the sheet, bottom or side.
     return KSheetToastHost(child: frame);
   }
-
-  String _description(AppLocalizations l10n) => switch (style) {
-    SeekBarStyle.bars => l10n.settingsSeekBarDescBars,
-    SeekBarStyle.dots => l10n.settingsSeekBarDescDots,
-    SeekBarStyle.line => l10n.settingsSeekBarDescLine,
-    SeekBarStyle.mirror => l10n.settingsSeekBarDescMirror,
-    SeekBarStyle.squiggle => l10n.settingsSeekBarDescSquiggle,
-    SeekBarStyle.strands => l10n.settingsSeekBarDescStrands,
-    SeekBarStyle.flat => l10n.settingsSeekBarDescFlat,
-  };
 
   /// The ★ switch of a style that needs no waveform. It is on and locked for
   /// the style that holds ★ (there is always exactly one); turning it on in

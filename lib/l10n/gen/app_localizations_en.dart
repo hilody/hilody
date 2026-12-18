@@ -13317,4 +13317,121 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudRootFolder => 'Root folder';
+
+  @override
+  String get skinsStoreButton => 'Store';
+
+  @override
+  String get skinsAddCardLabel => 'Add';
+
+  @override
+  String get skinsAddCardSemantics => 'Add skins from the store';
+
+  @override
+  String get skinsStateShowingHere => 'Showing on this track';
+
+  @override
+  String get skinsStateHasUpdate => 'Update available';
+
+  @override
+  String get skinsStateUnreadable => 'Cannot be read';
+
+  @override
+  String skinsSeekBarUsing(String style) {
+    return 'Using $style.';
+  }
+
+  @override
+  String skinsSeekBarNoticeUnreadable(String skin) {
+    return '$skin cannot be read, so Bars is used. When the skin can be read again, the bar goes back to $skin.';
+  }
+
+  @override
+  String get skinsSeekBarFallbackPickerCaption =>
+      'While a track has no waveform, wave styles (Bars, Dots, Line, Mirror and skins built on them) are replaced by this style. The style you chose does not change.';
+
+  @override
+  String skinsSeekBarFallbackSub(String base) {
+    return 'Skin · based on $base';
+  }
+
+  @override
+  String skinsSeekBarSubline(String base) {
+    return 'Skin · based on $base';
+  }
+
+  @override
+  String skinsSeekBarSublineBy(String base, String author) {
+    return 'Skin · based on $base · $author';
+  }
+
+  @override
+  String skinsSeekBarResetTooltip(String style) {
+    return 'Reset $style to the skin\'s';
+  }
+
+  @override
+  String skinsSeekBarResetDone(String style) {
+    return '$style set to the skin\'s.';
+  }
+
+  @override
+  String get skinsSeekBarColourOwn => 'The skin\'s';
+
+  @override
+  String get skinsSeekBarColourOwnDesc =>
+      'Keeps the colours the skin sets. Changing the colour on the Seek bar page does not affect this style.';
+
+  @override
+  String get skinsSeekBarColourRoleOnly =>
+      'This skin sets no colours of its own, so it follows the Colour section of the Seek bar page.';
+
+  @override
+  String get skinsSeekBarRemove => 'Remove skin';
+
+  @override
+  String get skinsSeekBarLockedImage => 'Skin image';
+
+  @override
+  String get skinsSeekBarLockedLottie => 'Skin Lottie';
+
+  @override
+  String get skinsSeekBarLockedWaveEffect =>
+      'Always off with a skin: the effect belongs to the skin.';
+
+  @override
+  String get skinsSeekBarLockedFlatEffect =>
+      'Always off with a skin: the effect (thumb, particles, glow) belongs to the skin.';
+
+  @override
+  String get skinsSeekBarLockedImageReason =>
+      'The skin uses its own image thumb.';
+
+  @override
+  String get skinsSeekBarLockedLottieReason =>
+      'The skin uses its own Lottie thumb.';
+
+  @override
+  String get skinsSeekBarUnreadableTitle => 'The skin cannot be read.';
+
+  @override
+  String get skinsSeekBarUnreadableBroken =>
+      'skin.json or its assets cannot be read.';
+
+  @override
+  String get skinsSeekBarUnreadablePackageMissing =>
+      'The skin\'s package is no longer on this device. Install it again from the skin store.';
+
+  @override
+  String get skinsSeekBarUnreadableReinstall =>
+      'The skin\'s package is no longer on this device. Pick the package file again to install it.';
+
+  @override
+  String skinsSeekBarUnreadableHeld(String skin) {
+    return 'The seek bar is using Bars instead. Your choice of $skin is kept: when the skin can be read again, the bar goes back to it.';
+  }
+
+  @override
+  String get skinsSeekBarUnreadableNotUsable =>
+      'This skin cannot be used until it can be read again.';
 }

@@ -1,0 +1,91 @@
+{
+  "skinsStoreButton": "Cửa hàng",
+  "skinsAddCardLabel": "Thêm",
+  "skinsAddCardSemantics": "Thêm skin từ Cửa hàng",
+  "skinsStateShowingHere": "Đang hiện ở bài này",
+  "skinsStateHasUpdate": "Có bản mới",
+  "skinsStateUnreadable": "Không đọc được",
+  "skinsSeekBarUsing": "Đang dùng {style}.",
+  "@skinsSeekBarUsing": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarNoticeUnreadable": "{skin} không đọc được nên đang dùng Vạch. Khi skin đọc lại được, thanh tua tự quay về {skin}.",
+  "@skinsSeekBarNoticeUnreadable": {
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarFallbackPickerCaption": "Khi bài chưa có dạng sóng, kiểu sóng (Vạch, Chấm, Đường, Phản chiếu và skin dựa trên chúng) được thay bằng kiểu này. Kiểu đang chọn không đổi.",
+  "skinsSeekBarFallbackSub": "Skin · nền {base}",
+  "@skinsSeekBarFallbackSub": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarSubline": "Skin · nền {base}",
+  "@skinsSeekBarSubline": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarSublineBy": "Skin · nền {base} · {author}",
+  "@skinsSeekBarSublineBy": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarResetTooltip": "Đặt lại {style} về gốc của skin",
+  "@skinsSeekBarResetTooltip": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarResetDone": "Đã đặt {style} về gốc của skin.",
+  "@skinsSeekBarResetDone": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarColourOwn": "Của skin",
+  "skinsSeekBarColourOwnDesc": "Giữ màu skin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
+  "skinsSeekBarColourRoleOnly": "Skin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
+  "skinsSeekBarRemove": "Gỡ skin",
+  "skinsSeekBarLockedImage": "Ảnh của skin",
+  "skinsSeekBarLockedLottie": "Lottie của skin",
+  "skinsSeekBarLockedWaveEffect": "Luôn tắt với skin: hiệu ứng là của skin.",
+  "skinsSeekBarLockedFlatEffect": "Luôn tắt với skin: hiệu ứng (con trỏ, hạt, toả sáng) là của skin.",
+  "skinsSeekBarLockedImageReason": "Skin dùng con trỏ ảnh riêng.",
+  "skinsSeekBarLockedLottieReason": "Skin dùng con trỏ Lottie riêng.",
+  "skinsSeekBarUnreadableTitle": "Không đọc được skin.",
+  "skinsSeekBarUnreadableBroken": "skin.json hoặc ảnh của skin không đọc được.",
+  "skinsSeekBarUnreadablePackageMissing": "Gói của skin không còn trên máy. Cài lại từ Cửa hàng skin.",
+  "skinsSeekBarUnreadableReinstall": "Gói của skin không còn trên máy. Chọn lại tệp gói để cài.",
+  "skinsSeekBarUnreadableHeld": "Thanh tua đang dùng Vạch thay thế. Lựa chọn {skin} vẫn được giữ: khi skin đọc lại được, thanh tua tự quay về.",
+  "@skinsSeekBarUnreadableHeld": {
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarUnreadableNotUsable": "Skin này chưa dùng được cho tới khi đọc lại được."
+}

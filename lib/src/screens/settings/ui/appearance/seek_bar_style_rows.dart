@@ -23,6 +23,7 @@ class SeekStyleRows {
     required this.write,
   }) : plugin = null,
        installId = null,
+       skin = false,
        _changed = tuning
            .changedKeys(style.name, seekOriginOf(style.name) ?? const {})
            .toSet();
@@ -33,16 +34,21 @@ class SeekStyleRows {
     required String this.installId,
     required this.tuning,
     required this.write,
+    this.skin = false,
   }) : style = plugin.base,
-       _changed = plugin.changedKeys(tuning, installId).toSet();
+       _changed = plugin.changedKeys(tuning, installId, skin: skin).toSet();
 
   final AppLocalizations l10n;
 
-  /// The built-in style, or the base of the plugin.
+  /// The built-in style, or the base of the plugin / skin.
   final SeekBarStyle style;
   final SeekStyleTuning tuning;
   final PluginStyleOrigin? plugin;
   final String? installId;
+
+  /// True for an installed skin (`skin:<installId>`) so reads and locked-row
+  /// wording use skin terms instead of plugin terms.
+  final bool skin;
   final void Function(String key, Enum value) write;
 
   final Set<String> _changed;
@@ -51,15 +57,17 @@ class SeekStyleRows {
   bool get isChanged => _changed.isNotEmpty;
 
   WaveSeekOptions get _waveOptions =>
-      plugin?.waveOptions(tuning, installId!) ?? waveOptionsOf(tuning, style);
+      plugin?.waveOptions(tuning, installId!, skin: skin) ??
+      waveOptionsOf(tuning, style);
   SquiggleSeekOptions get _squiggleOptions =>
-      plugin?.squiggleOptions(tuning, installId!) ??
+      plugin?.squiggleOptions(tuning, installId!, skin: skin) ??
       squiggleOptionsOf(tuning, style);
   StrandsSeekOptions get _strandsOptions =>
-      plugin?.strandsOptions(tuning, installId!) ??
+      plugin?.strandsOptions(tuning, installId!, skin: skin) ??
       strandsOptionsOf(tuning, style);
   FlatSeekOptions get _flatOptions =>
-      plugin?.flatOptions(tuning, installId!) ?? flatOptionsOf(tuning, style);
+      plugin?.flatOptions(tuning, installId!, skin: skin) ??
+      flatOptionsOf(tuning, style);
 
   List<Widget> build() => switch (style) {
     SeekBarStyle.bars ||
@@ -204,16 +212,32 @@ class SeekStyleRows {
         locked: KLockedValue(
           label: switch (reason) {
             LockReason.pluginEffects => l10n.settingsSeekBarLockedOff,
-            LockReason.imageThumb => l10n.settingsSeekBarLockedImage,
-            LockReason.lottieThumb => l10n.settingsSeekBarLockedLottie,
+            LockReason.imageThumb =>
+              skin
+                  ? l10n.skinsSeekBarLockedImage
+                  : l10n.settingsSeekBarLockedImage,
+            LockReason.lottieThumb =>
+              skin
+                  ? l10n.skinsSeekBarLockedLottie
+                  : l10n.settingsSeekBarLockedLottie,
           },
           reason: switch (reason) {
             LockReason.pluginEffects =>
               key == 'feedback'
-                  ? l10n.settingsSeekBarLockedWaveEffect
-                  : l10n.settingsSeekBarLockedFlatEffect,
-            LockReason.imageThumb => l10n.settingsSeekBarLockedImageReason,
-            LockReason.lottieThumb => l10n.settingsSeekBarLockedLottieReason,
+                  ? (skin
+                        ? l10n.skinsSeekBarLockedWaveEffect
+                        : l10n.settingsSeekBarLockedWaveEffect)
+                  : (skin
+                        ? l10n.skinsSeekBarLockedFlatEffect
+                        : l10n.settingsSeekBarLockedFlatEffect),
+            LockReason.imageThumb =>
+              skin
+                  ? l10n.skinsSeekBarLockedImageReason
+                  : l10n.settingsSeekBarLockedImageReason,
+            LockReason.lottieThumb =>
+              skin
+                  ? l10n.skinsSeekBarLockedLottieReason
+                  : l10n.settingsSeekBarLockedLottieReason,
           },
         ),
       );
