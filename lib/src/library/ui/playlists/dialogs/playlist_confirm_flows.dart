@@ -141,14 +141,14 @@ Future<void> clearFavoritesFlow(
   MembershipImpact impact;
   try {
     impact = await membership.impactOf(remoteCandidates);
-  } on Object catch (error, stack) {
-    reportRemovalFailure(
-      error,
-      stack,
-      messenger,
-      l10n,
-      what: 'Clearing Favorites',
+  } on Object catch (e) {
+    _log.warning(
+      'Reading clear Favorites impact failed for ${remoteCandidates.length} '
+      'songs: ${e.runtimeType}',
     );
+    if (messenger.mounted) {
+      showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
+    }
     return;
   }
 
@@ -212,14 +212,14 @@ Future<void> clearFavoritesFlow(
         timestamp,
         confirmed: impact,
       );
-    } on Object catch (error, stack) {
-      reportRemovalFailure(
-        error,
-        stack,
-        messenger,
-        l10n,
-        what: 'Clearing Favorites',
+    } on Object catch (e) {
+      _log.warning(
+        'Removing ${remoteInLib.length} online songs while clearing Favorites '
+        'failed: ${e.runtimeType}',
       );
+      if (messenger.mounted) {
+        showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
+      }
       return;
     }
 
@@ -239,7 +239,7 @@ Future<void> clearFavoritesFlow(
               container,
               remainingUids,
             );
-          } on Object catch (error, stack) {
+          } on Object catch (e) {
             if (remoteReceipt.oldAddedAt.isNotEmpty) {
               try {
                 await membership.undoRemoteRemoval(remoteReceipt, readNow());
@@ -250,13 +250,14 @@ Future<void> clearFavoritesFlow(
                 );
               }
             }
-            reportRemovalFailure(
-              error,
-              stack,
-              messenger,
-              l10n,
-              what: 'Clearing Favorites',
+            if (e is PlaylistWriteFailure && e.cancelled) return;
+            _log.warning(
+              'Clearing ${remainingUids.length} remaining Favorites entries '
+              'failed: ${e.runtimeType}',
             );
+            if (messenger.mounted) {
+              showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
+            }
             return;
           }
         }
@@ -364,8 +365,13 @@ Future<void> _undoClearedFavorites({
                 .undoRemoval(localRemoval);
       if (revived == 0) ok = false;
     }
-  } on Object catch (error, stack) {
-    _log.warning('Undoing clear Favorites failed', error, stack);
+  } on Object catch (e) {
+    _log.warning(
+      'Undoing clear Favorites failed for '
+      '${remoteReceipt.oldAddedAt.length} online and '
+      '${localRemoval?.entryUids.length ?? 0} local entries: '
+      '${e.runtimeType}',
+    );
     ok = false;
   }
   if (!ok && messenger.mounted) {
