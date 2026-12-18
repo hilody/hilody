@@ -840,7 +840,10 @@ void main() {
           }),
         );
 
-        Future<int> seedPresent(String locator, {bool inLibrary = false}) async {
+        Future<int> seedPresent(
+          String locator, {
+          bool inLibrary = false,
+        }) async {
           final id = await addTrack(
             fixture.db,
             source.id,
@@ -857,7 +860,10 @@ void main() {
           return id;
         }
 
-        final savedLibId = await seedPresent('a/saved_lib.mp4', inLibrary: true);
+        final savedLibId = await seedPresent(
+          'a/saved_lib.mp4',
+          inLibrary: true,
+        );
         final favId = await seedPresent('a/fav.mp4');
         final playlistId = await seedPresent('a/@Recycle/playlist.mp3');
         final unsavedMp4Id = await seedPresent('a/unsaved.mp4');
@@ -872,9 +878,7 @@ void main() {
           [regularPlaylist, playlistId],
         );
 
-        final originalUids = {
-          for (final t in await rows()) t.id: t.uid,
-        };
+        final originalUids = {for (final t in await rows()) t.id: t.uid};
 
         await ListingRunner(fixture.db, modeProvider).run(uid, CancelToken());
 
@@ -905,7 +909,10 @@ void main() {
         expect(afterList['a/unsaved.mp4']!.id, unsavedMp4Id);
         expect(afterList['a/unsaved.mp4']!.status, TrackStatus.missing);
         expect(afterList['a/@Recycle/unsaved.mp3']!.id, unsavedRecycleId);
-        expect(afterList['a/@Recycle/unsaved.mp3']!.status, TrackStatus.missing);
+        expect(
+          afterList['a/@Recycle/unsaved.mp3']!.status,
+          TrackStatus.missing,
+        );
 
         final dayEight =
             DateTime.now().millisecondsSinceEpoch +
@@ -943,6 +950,115 @@ void main() {
       },
     );
   }
+
+  test('compilation folder extracts distinct per-track embedded art while reusing matching art and folder default', () async {
+    Uint8List flacWithPicture(int picLen, int fillByte, String mime) {
+      final data = Uint8List(150000)
+        ..setAll(0, [
+          ...'fLaC'.codeUnits,
+          134, // last block + PICTURE (type 6)
+          (picLen >> 16) & 0xFF,
+          (picLen >> 8) & 0xFF,
+          picLen & 0xFF,
+          0, 0, 0, 3, // front cover
+          0, 0, 0, mime.length, ...mime.codeUnits,
+        ])
+        ..fillRange(16 + mime.length, 8 + picLen, fillByte);
+      return data;
+    }
+
+    final plainFlac = Uint8List(150000)
+      ..setAll(0, [...'fLaC'.codeUnits, 128, 0, 0, 34]);
+    final blobs = <String, Uint8List>{
+      'a/t1.flac': flacWithPicture(60000, 0x11, 'image/jpeg'),
+      'a/t2.flac': flacWithPicture(80000, 0x22, 'image/png'),
+      'a/t3.flac': flacWithPicture(80000, 0x22, 'image/png'),
+      'a/t4.flac': flacWithPicture(60000, 0x33, 'image/png'),
+      'a/t5.flac': plainFlac,
+    };
+    final gapRequests = <String>[];
+    final compProvider = WebDavProvider(
+      await serve((req) async {
+        await req.drain<void>();
+        final key = req.uri.path.substring(5);
+        final depth = req.headers.value('depth');
+        final res = req.response;
+        if (depth != null) {
+          res.statusCode = 207;
+          final prefix = key.isEmpty ? '' : '$key/';
+          final xml = StringBuffer(item(prefix, etag: 'r1'));
+          if (depth != '0') {
+            if (key == '') {
+              xml.write(item('sample.flac'));
+            } else if (key == 'a') {
+              for (final e in blobs.entries) {
+                xml.write(
+                  item(
+                    e.key,
+                    etag: 'e-${e.key}',
+                    extra:
+                        '<getcontentlength>${e.value.length}</getcontentlength>',
+                  ),
+                );
+              }
+            }
+          }
+          res.write(multi(xml.toString()));
+        } else {
+          final header = req.headers.value('range')!;
+          final ends = header.substring(6).split('-').map(int.parse).toList();
+          if (ends.first > 0) gapRequests.add('$key:$header');
+          final blob = blobs[key] ?? plainFlac;
+          res.statusCode = 206;
+          res.headers.set(
+            'content-range',
+            'bytes ${ends.first}-${ends.last}/${blob.length}',
+          );
+          res.add(blob.sublist(ends.first, ends.last + 1));
+        }
+        await res.close();
+      }),
+    );
+
+    await ListingRunner(fixture.db, compProvider).run(uid, CancelToken());
+    var extractCalls = 0;
+    final runner = EnrichRunner.webDav(
+      fixture.db,
+      compProvider,
+      cache,
+      decode: (paths) async => {
+        for (final p in paths)
+          p: TagRead(
+            path: p,
+            fields: const TagFields(title: 'Track'),
+          ),
+      },
+      extract: (path, {required sidecars}) async {
+        extractCalls++;
+        final data = await File(path).readAsBytes();
+        final marker = data[40000];
+        return 'art-${marker.toRadixString(16)}';
+      },
+    );
+    expect(await runner.run(uid, CancelToken()), 5);
+
+    final byLocator = {for (final t in await rows()) t.locator: t};
+    expect(byLocator['a/t1.flac']!.coverKey, 'art-11');
+    expect(byLocator['a/t2.flac']!.coverKey, 'art-22');
+    expect(byLocator['a/t3.flac']!.coverKey, 'art-22');
+    // Same picture length as t1 (60000) but different MIME/bytes.
+    expect(byLocator['a/t4.flac']!.coverKey, 'art-33');
+    // No embedded art inherits the folder default cover.
+    expect(byLocator['a/t5.flac']!.coverKey, 'art-11');
+    // Only 3 distinct embedded pictures fetched and extracted (t1, t2, t4);
+    // t3 reused t2's signature and t5 inherited the folder default.
+    expect(extractCalls, 3);
+    expect(gapRequests, [
+      'a/t1.flac:bytes=32768-60007',
+      'a/t2.flac:bytes=32768-80007',
+      'a/t4.flac:bytes=32768-60007',
+    ]);
+  });
 }
 
 class _FakeCoverMaker implements CoverMaker {

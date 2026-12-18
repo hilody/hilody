@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
 
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../../foundation/result.dart';
@@ -92,7 +95,7 @@ final class RangeTagReader<T> {
     throw const SourceError(SourceErrorKind.protocol);
   }
 
-  Future<({File file, TagRange? picture})> _prepare(
+  Future<({File file, EmbeddedPicture? picture})> _prepare(
     RemoteEntry entry,
     RangeMirror mirror,
     CancelToken cancel,
@@ -106,21 +109,62 @@ final class RangeTagReader<T> {
       final range = step.next;
       if (range == null) {
         final file = await mirror.write(entry.locator, size, chunks);
-        final picture = step.picture;
-        if (picture == null) return (file: file, picture: null);
-        var offset = picture.start;
-        for (final c in chunks) {
-          if (c.start <= offset) offset = max(offset, c.start + c.bytes.length);
-        }
-        final remaining = picture.start + picture.length - offset;
-        return (
-          file: file,
-          picture: remaining > 0 ? (start: offset, length: remaining) : null,
-        );
+        return (file: file, picture: _embeddedPicture(step.pictures, chunks));
       }
       final bytes = await _read(entry, range, cancel);
       chunks.add((start: range.start, bytes: bytes));
     }
+  }
+
+  static const _signaturePrefixBytes = 4096;
+
+  static EmbeddedPicture? _embeddedPicture(
+    List<TagRange> pictures,
+    List<RangeChunk> chunks,
+  ) {
+    if (pictures.isEmpty) return null;
+    var totalLength = 0;
+    final gaps = <TagRange>[];
+    final sigData = BytesBuilder(copy: false);
+    for (final pic in pictures) {
+      totalLength += pic.length;
+      final picEnd = pic.start + pic.length;
+      var offset = pic.start;
+      for (final c in chunks) {
+        if (c.start <= offset) offset = max(offset, c.start + c.bytes.length);
+      }
+      final remaining = picEnd - offset;
+      if (remaining > 0) {
+        gaps.add((start: offset, length: remaining));
+      }
+      sigData.add(utf8.encode('${pic.length}:'));
+      final prefixEnd = min(
+        min(offset, picEnd),
+        pic.start + _signaturePrefixBytes,
+      );
+      var pos = pic.start;
+      while (pos < prefixEnd) {
+        RangeChunk? found;
+        for (final c in chunks) {
+          if (pos >= c.start && pos < c.start + c.bytes.length) {
+            found = c;
+            break;
+          }
+        }
+        if (found == null) break;
+        final takeEnd = min(prefixEnd, found.start + found.bytes.length);
+        sigData.add(
+          found.bytes.sublist(pos - found.start, takeEnd - found.start),
+        );
+        pos = takeEnd;
+      }
+      sigData.addByte(0);
+    }
+    return (
+      totalLength: totalLength,
+      gaps: List.unmodifiable(gaps),
+      signature: sha256.convert(sigData.takeBytes()).toString(),
+    );
   }
 
   Future<RangeTags<T>> read(

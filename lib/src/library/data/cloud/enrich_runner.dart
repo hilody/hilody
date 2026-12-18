@@ -8,7 +8,6 @@ import 'package:logging/logging.dart';
 import '../../../database/database.dart';
 import '../../../database/remote_library_folders.dart';
 import '../../../foundation/async/cancel_token.dart';
-import '../../../foundation/path/posix_path.dart';
 import '../../../foundation/result.dart';
 import '../../../media/domain/cover_colors.dart' as media;
 import '../../../storage/data/webdav/webdav_provider.dart';
@@ -501,7 +500,7 @@ class EnrichRunner {
           writes.add(SnapshotWrite(built));
         }
         if (now.coverScanVersion < cloudCoverVersion) {
-          artwork[track.id] = pass.keys[folderKeyOf(path)];
+          artwork[track.id] = pass.coverFor(path);
         }
         count++;
       }
