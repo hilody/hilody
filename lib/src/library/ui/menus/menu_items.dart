@@ -165,6 +165,8 @@ MenuItemSpec favoriteAllRow(
 
 /// The "Advanced" removal rows for local-only, mixed, or online-only tracks:
 ///
+/// - Neither (`kinds != null && local == 0 && remote == 0`): empty list (for
+///   example a selection of only remote songs outside the library).
 /// - Online-only (`local == 0 && remote > 0`): one live "Remove from library"
 ///   row with the online song count and no delete-files row.
 /// - Mixed (`local > 0 && remote > 0`): live "Remove from library" with the
@@ -184,6 +186,10 @@ List<MenuItemSpec> removeRows(
   final l10n = env.l10n;
   final local = kinds?.local ?? count;
   final remote = kinds?.remote ?? 0;
+
+  if (kinds != null && local == 0 && remote == 0) {
+    return const [];
+  }
 
   if (kinds != null && local == 0 && remote > 0 && ids.isNotEmpty) {
     return [

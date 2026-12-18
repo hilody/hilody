@@ -33,7 +33,8 @@ class SelectionMenuData {
 MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
   final l10n = env.l10n;
   final count = data.ids.length;
-  final advanced = [removeRows(env, count, kinds: data.kinds, ids: data.ids)];
+  final remove = removeRows(env, count, kinds: data.kinds, ids: data.ids);
+  final advanced = [if (remove.isNotEmpty) remove];
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.tile,

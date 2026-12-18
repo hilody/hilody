@@ -236,7 +236,7 @@ trio). Readers always use stored columns and never recompute keys. Changing
   uses a `TrackWindow` alive only while expanded.
 - **Menus and cross-module seams (`lib/src/library/ui/menus/`):** menus load a
   snapshot once on open (`menu_queries.dart`, `menu_loaders.dart`).
-  `openSongMenu` (`song_menu.dart`) is shared by library lists, Now Playing
+  `openSongMenu` (`open_menu.dart`) is shared by library lists, Now Playing
   (`openNowPlayingSongMenu`), and queue rows (`queue_row_menu.dart`).
   - Online song menu (`buildOnlineSongMenuSpec`, `online_song_menu_spec.dart`):
     four groups — go-to (`songAlbumRow` / `songArtistRow` from `link_rows.dart`

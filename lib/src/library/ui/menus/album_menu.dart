@@ -98,15 +98,14 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
   );
   final onlineOnly =
       data.kinds != null && data.kinds!.local == 0 && data.kinds!.remote > 0;
-  final advanced = [
-    removeRows(
-      env,
-      data.ids.length,
-      kinds: data.kinds,
-      ids: data.ids,
-      groupName: album.title,
-    ),
-  ];
+  final remove = removeRows(
+    env,
+    data.ids.length,
+    kinds: data.kinds,
+    ids: data.ids,
+    groupName: album.title,
+  );
+  final advanced = [if (remove.isNotEmpty) remove];
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.album,

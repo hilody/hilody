@@ -334,6 +334,26 @@ void main() {
         );
       },
     );
+
+    test('selectionMenuSpec of only remote songs outside the library omits Advanced file actions', () async {
+      final cloudOutId = TrackId(
+        await addLibraryTrack(
+          db,
+          source: cloudSrc,
+          locator: 'sub-out',
+          title: 'Cloud Outside Library',
+          status: TrackStatus.remote,
+        ),
+      );
+      container.read(librarySelectionProvider.notifier).selectAll([cloudOutId]);
+
+      final spec = await selectionMenuSpec(container, env());
+      expect(spec.advanced, isEmpty);
+      expect(hasRow(spec, MenuItemId.advanced), isFalse);
+      expect(hasRow(spec, MenuItemId.hide), isFalse);
+      expect(hasRow(spec, MenuItemId.delete), isFalse);
+      expect(hasRow(spec, MenuItemId.library), isFalse);
+    });
   });
 
   group('loadMenuEnv timeout cleanup and failure logging', () {
@@ -398,6 +418,54 @@ void main() {
           selectionMenuSpec(
             container,
             env(),
+          ).then<void>((_) {}, onError: (Object e) => caught = e),
+        );
+        await tester.pump();
+        expect(cancelled, isFalse);
+
+        await tester.pump(menuLoadLimit);
+
+        expect(caught, isA<TimeoutException>());
+        expect(cancelled, isTrue);
+      },
+    );
+
+    testWidgets(
+      'stalled favoriteTrackIdsProvider cancels its listener after menuLoadLimit in songMenuSpec',
+      (tester) async {
+        var cancelled = false;
+        final controller = StreamController<Set<TrackId>>();
+        addTearDown(controller.close);
+        final db = openTestDb();
+        addTearDown(db.close);
+        final localSrc = await addSource(db, name: 'Music');
+        final id = TrackId(
+          await addLibraryTrack(
+            db,
+            source: localSrc,
+            locator: 'song.flac',
+            title: 'Ocean Eyes',
+            artists: ['Billie Eilish'],
+          ),
+        );
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            favoriteTrackIdsProvider.overrideWith((ref) {
+              ref.onCancel(() => cancelled = true);
+              return controller.stream;
+            }),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        Object? caught;
+        unawaited(
+          songMenuSpec(
+            container,
+            env(),
+            trackInfo(id: id.value, title: 'Ocean Eyes'),
+            const MenuOrigin.list(),
           ).then<void>((_) {}, onError: (Object e) => caught = e),
         );
         await tester.pump();

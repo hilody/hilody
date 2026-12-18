@@ -106,6 +106,13 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
     ref: artist.key,
     label: artist.name,
   );
+  final remove = removeRows(
+    env,
+    data.ids.length,
+    kinds: data.kinds,
+    ids: data.ids,
+    groupName: artist.name,
+  );
   final advanced = [
     [
       soonRow(
@@ -115,13 +122,7 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
         subtitle: l10n.libraryMenuSplitArtistsNote,
       ),
     ],
-    removeRows(
-      env,
-      data.ids.length,
-      kinds: data.kinds,
-      ids: data.ids,
-      groupName: artist.name,
-    ),
+    if (remove.isNotEmpty) remove,
   ];
   return MenuSpec(
     header: MenuHeader(

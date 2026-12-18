@@ -189,9 +189,10 @@ typedef SongMenuAroundLyrics = ({
 });
 
 /// Adds the page's own rows to a song menu: [playlistGroup] as a group of its
-/// own right after the "Go to" group (the first of a local song), [aroundLyrics] in the group
-/// of the lyrics row (a group of its own right after "Go to" when the menu has
-/// no lyrics row), drops the heart row when [favoriteRow] is false, the "Select"
+/// own right after the first group ("Go to" for local and in-Library online
+/// songs, which covers every song in a playlist), [aroundLyrics] in the group
+/// of the lyrics row (a group of its own right after the first group when the
+/// menu has no lyrics row), drops the heart row when [favoriteRow] is false, the "Select"
 /// row when [selectRow] is false and the "Play next" / "Add to queue" footer
 /// when [queueButtons] is false. [leadingGroup] becomes the first group (before
 /// "Go to"), [selectReplacement] takes the place of the "Select" row (same
