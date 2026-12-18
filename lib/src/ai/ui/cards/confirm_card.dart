@@ -69,9 +69,11 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
             seq: message.seq,
           )),
         );
-    final preview = call == null
+    final previewAsync = call == null
         ? null
-        : ref.watch(chatConfirmPreviewProvider(confirmCallOf(call))).value;
+        : ref.watch(chatConfirmPreviewProvider(confirmCallOf(call)));
+    final preview = previewAsync?.value;
+    final previewLoading = previewAsync != null && previewAsync.isLoading;
 
     var request = CardRequest.of(call);
     if (preview != null) {
@@ -113,7 +115,7 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
               KActionCardAction(
                 label: l10n.aiChatCardAllow,
                 primary: true,
-                onPressed: _answering
+                onPressed: _answering || previewLoading
                     ? null
                     : () => unawaited(
                         _answer(

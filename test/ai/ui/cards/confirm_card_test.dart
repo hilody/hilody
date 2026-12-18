@@ -84,6 +84,87 @@ void main() {
     expect(setup.session.lastShownTrackIds, isNull);
   });
 
+  testWidgets(
+    'Allow is disabled while preview loads, enabled after it completes, and '
+    'sends the preview ids',
+    (tester) async {
+      final gate = Completer<ToolPreview?>();
+      final setup = await pumpCard(tester, _row(), previewFuture: gate.future);
+      final allow = find.text('Cho phép');
+      final deny = find.text('Từ chối');
+
+      // While preview is pending, Allow is disabled and Deny stays enabled.
+      expect(tester.getSemantics(allow), isSemantics(isEnabled: false));
+      expect(tester.getSemantics(deny), isSemantics(isEnabled: true));
+      await tester.tap(allow);
+      await tester.pump();
+      expect(_answers(setup), isEmpty);
+
+      // Once preview settles, Allow is enabled and sends the preview's ids.
+      gate.complete(_preview(2));
+      await settle(tester);
+      expect(tester.getSemantics(allow), isSemantics(isEnabled: true));
+      await tester.tap(allow);
+      await settle(tester);
+      expect(_answers(setup), ['allow t1-r1-1']);
+      expect(setup.session.lastShownTrackIds, [100, 101]);
+    },
+  );
+
+  testWidgets(
+    'Allow becomes enabled after a preview settles to null (failure/refusal)',
+    (tester) async {
+      final gate = Completer<ToolPreview?>();
+      final setup = await pumpCard(tester, _row(), previewFuture: gate.future);
+      final allow = find.text('Cho phép');
+      expect(tester.getSemantics(allow), isSemantics(isEnabled: false));
+
+      gate.complete(null);
+      await settle(tester);
+      expect(tester.getSemantics(allow), isSemantics(isEnabled: true));
+      await tester.tap(allow);
+      await settle(tester);
+      expect(_answers(setup), ['allow t1-r1-1']);
+      expect(setup.session.lastShownTrackIds, isNull);
+    },
+  );
+
+  testWidgets(
+    'folded card with 7 preview songs sends all 7 preview ids on Allow',
+    (tester) async {
+      final callWithExtra = writeCall('create_playlist', {
+        'name': 'Giống Lạc trôi',
+        'trackIds': [100, 101, 102, 103, 104, 105, 106, 107],
+      });
+      final row = toolRow(
+        2,
+        state: AiMessageState.pending,
+        parts: [
+          callWithExtra,
+          ConfirmPart(callId: callWithExtra.id, status: ConfirmStatus.pending),
+        ],
+      );
+      final setup = await pumpCard(tester, row, preview: _preview(7));
+      // Card is folded: 5 rows rendered and 2 behind "+2 bài".
+      expect(find.text('Bài 4'), findsOneWidget);
+      expect(find.text('Bài 5'), findsNothing);
+      expect(find.text('+2 bài'), findsOneWidget);
+
+      await tester.tap(find.text('Cho phép'));
+      await settle(tester);
+      expect(_answers(setup), ['allow t1-r1-1']);
+      expect(setup.session.lastShownTrackIds, [
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+      ]);
+    },
+  );
+
   testWidgets('both answers are disabled while one is on its way', (
     tester,
   ) async {
