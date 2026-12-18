@@ -284,8 +284,10 @@ abstract final class KIcons {
   /// Pin, filled: the item is pinned.
   static const IconData pinFilled = FluentIcons.pin_24_filled;
 
+  /// Self-hosted music server (Subsonic / Navidrome).
+  static const IconData musicServer = FluentIcons.database_24_regular;
+
   /// Cloud: a source that lives online.
-  static const IconData server = FluentIcons.server_24_regular;
   static const IconData cloudAdd = FluentIcons.cloud_add_24_regular;
   static const IconData cloud = FluentIcons.cloud_24_regular;
 

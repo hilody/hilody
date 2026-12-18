@@ -1,18 +1,47 @@
 import 'dart:async';
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../icons/k_icons.dart';
+import '../tokens/k_icon_size.dart';
+import '../tokens/k_layout.dart';
+import 'k_icon_button.dart';
+import 'k_icon_button_colors.dart';
+
+/// Persistent snack bars still waiting in a [ScaffoldMessenger]'s queue. A
+/// newer replacement hides the leaving bar on screen, not a queued persistent
+/// one behind it, which has no timeout and would block the newer bar forever.
+/// Marking queued persistent bars obsolete makes each remove itself once when
+/// built, without clearing the queue (so other toasts still complete).
+final _queuedPersistent = Expando<List<_WaitingPersistent>>();
+
+/// Marks every persistent snack bar currently waiting behind another toast on
+/// [messenger] as obsolete so the next replacement takes its place.
+void obsoleteQueuedPersistentSnackBars(ScaffoldMessengerState messenger) {
+  final waiting = _queuedPersistent[messenger];
+  if (waiting == null || waiting.isEmpty) return;
+  for (final bar in waiting) {
+    bar.obsolete = true;
+  }
+  waiting.clear();
+}
 
 /// Floating snack bar through the nearest [ScaffoldMessenger]; replaces the
 /// one on screen. The shell supplies the bottom inset so it clears the mini
-/// player or player bar. It always closes after [duration], also with an
-/// action (Material keeps an action snack bar until tapped unless
+/// player or player bar. By default it always closes after [duration], also
+/// with an action (Material keeps an action snack bar until tapped unless
 /// `persist: false`), so an "Undo" never outlives its undo window.
 ///
+/// With [persistent] true, the bar stays on screen with a close icon until the
+/// user taps its action, taps the close icon, swipes it away, or another snack
+/// bar replaces it.
+///
 /// [onClosedWithoutAction] runs when it closes for any reason but a tap on the
-/// action (timeout, swipe, replaced by another snack bar): an Undo toast
-/// commits its removal there. Use a messenger that outlives the page (capture
-/// it before an await, see [showAppSnackBarOn]): if the messenger is disposed
-/// before the snack bar closes, the callback never runs.
+/// action (timeout, swipe, close icon, replaced by another snack bar): an Undo
+/// toast commits its removal there. Use a messenger that outlives the page
+/// (capture it before an await, see [showAppSnackBarOn]): if the messenger is
+/// disposed before the snack bar closes, the callback never runs.
 void showAppSnackBar(
   BuildContext context,
   String message, {
@@ -20,6 +49,7 @@ void showAppSnackBar(
   VoidCallback? onAction,
   Duration duration = const Duration(seconds: 4),
   VoidCallback? onClosedWithoutAction,
+  bool persistent = false,
 }) {
   showAppSnackBarOn(
     ScaffoldMessenger.of(context),
@@ -28,6 +58,7 @@ void showAppSnackBar(
     onAction: onAction,
     duration: duration,
     onClosedWithoutAction: onClosedWithoutAction,
+    persistent: persistent,
   );
 }
 
@@ -36,7 +67,8 @@ void showAppSnackBar(
 ///
 /// [wrapContent] puts the message text inside another widget (a caller that
 /// needs to know when the toast is built). [hideCurrent] false leaves the toast
-/// on screen alone, for a caller that already removed its own.
+/// on screen alone, for a caller that already removed its own. [persistent]
+/// true keeps the bar open with a close icon until dismissed or replaced.
 ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
   ScaffoldMessengerState messenger,
   String message, {
@@ -46,12 +78,38 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
   VoidCallback? onClosedWithoutAction,
   Widget Function(Widget text)? wrapContent,
   bool hideCurrent = true,
+  bool persistent = false,
 }) {
   final hasAction = actionLabel != null && onAction != null;
+  obsoleteQueuedPersistentSnackBars(messenger);
   if (hideCurrent) messenger.hideCurrentSnackBar();
   final text = Text(message);
-  final shown = messenger.showSnackBar(
-    SnackBar(
+  final _WaitingPersistent? waiting;
+  final SnackBar snackBar;
+  if (persistent) {
+    final entry = _WaitingPersistent();
+    waiting = entry;
+    (_queuedPersistent[messenger] ??= []).add(entry);
+    snackBar = SnackBar(
+      content: _OnPersistentShown(
+        messenger: messenger,
+        waiting: entry,
+        child: _PersistentSnackBarContent(
+          content: wrapContent == null ? text : wrapContent(text),
+          actionLabel: hasAction ? actionLabel : null,
+          onAction: hasAction ? onAction : null,
+          messenger: messenger,
+        ),
+      ),
+      duration: duration,
+      persist: true,
+      behavior: SnackBarBehavior.floating,
+      // Start padding only: action and close button sit flush at the end.
+      padding: const EdgeInsetsDirectional.only(start: 16),
+    );
+  } else {
+    waiting = null;
+    snackBar = SnackBar(
       content: wrapContent == null ? text : wrapContent(text),
       duration: duration,
       persist: false,
@@ -59,8 +117,17 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
       action: hasAction
           ? SnackBarAction(label: actionLabel, onPressed: onAction)
           : null,
-    ),
-  );
+    );
+  }
+  final shown = messenger.showSnackBar(snackBar);
+  if (waiting case final entry?) {
+    unawaited(
+      shown.closed.then((_) {
+        entry.handled = true;
+        _queuedPersistent[messenger]?.remove(entry);
+      }),
+    );
+  }
   if (onClosedWithoutAction != null) {
     unawaited(
       shown.closed.then((reason) {
@@ -69,4 +136,161 @@ ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showAppSnackBarOn(
     );
   }
   return shown;
+}
+
+class _WaitingPersistent {
+  bool obsolete = false;
+  bool handled = false;
+}
+
+/// Removes an obsolete persistent bar once when it takes the screen, and skips
+/// building its content (so caller wrappers never see a skipped bar).
+class _OnPersistentShown extends StatefulWidget {
+  const _OnPersistentShown({
+    required this.messenger,
+    required this.waiting,
+    required this.child,
+  });
+
+  final ScaffoldMessengerState messenger;
+  final _WaitingPersistent waiting;
+  final Widget child;
+
+  @override
+  State<_OnPersistentShown> createState() => _OnPersistentShownState();
+}
+
+class _OnPersistentShownState extends State<_OnPersistentShown> {
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      final bar = widget.waiting;
+      if (bar.handled) return;
+      bar.handled = true;
+      _queuedPersistent[widget.messenger]?.remove(bar);
+      if (bar.obsolete && widget.messenger.mounted) {
+        widget.messenger.removeCurrentSnackBar();
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.waiting.obsolete ? const SizedBox.shrink() : widget.child;
+}
+
+/// Content of a persistent snack bar: message, optional action, and a Fluent
+/// close button ([KIcons.close]) matching Material's floating snack bar
+/// metrics and 48 / 40 dp tap target.
+class _PersistentSnackBarContent extends StatelessWidget {
+  const _PersistentSnackBarContent({
+    required this.content,
+    required this.actionLabel,
+    required this.onAction,
+    required this.messenger,
+  });
+
+  static const _barPadding = 16.0;
+  static const _actionMargin = 8.0;
+  static const _verticalPadding = 14.0;
+  static const _defaultThreshold = 0.25;
+
+  final Widget content;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final ScaffoldMessengerState messenger;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final snackBarTheme = SnackBarTheme.of(context);
+    final closeColor =
+        snackBarTheme.closeIconColor ?? theme.colorScheme.onInverseSurface;
+    final target = theme.materialTapTargetSize == MaterialTapTargetSize.padded
+        ? KLayout.minTarget
+        : KLayout.minTargetDesktop;
+    final closeButton = KIconButtonColors(
+      rest: closeColor,
+      hover: closeColor,
+      child: KIconButton(
+        icon: KIcons.close,
+        size: KIconSize.md,
+        color: closeColor,
+        tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+        padding: EdgeInsets.all((target - KIconSize.md) / 2),
+        onPressed: () =>
+            messenger.hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss),
+      ),
+    );
+    const vertical = EdgeInsets.symmetric(vertical: _verticalPadding);
+    if (actionLabel == null || onAction == null) {
+      return Row(
+        children: [
+          Expanded(
+            child: Padding(padding: vertical, child: content),
+          ),
+          closeButton,
+        ],
+      );
+    }
+    final actionButton = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: _actionMargin),
+      child: TextButtonTheme(
+        data: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: _barPadding),
+          ),
+        ),
+        child: SnackBarAction(label: actionLabel!, onPressed: onAction!),
+      ),
+    );
+    final threshold =
+        snackBarTheme.actionOverflowThreshold ?? _defaultThreshold;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final label = TextPainter(
+          text: TextSpan(text: actionLabel, style: theme.textTheme.labelLarge),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final actionAndIconWidth = label.width + _actionMargin + KIconSize.md;
+        label.dispose();
+        final barWidth = box.maxWidth + _barPadding;
+        final below = actionAndIconWidth / barWidth > threshold;
+        if (!below) {
+          return Row(
+            children: [
+              Expanded(
+                child: Padding(padding: vertical, child: content),
+              ),
+              actionButton,
+              closeButton,
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                top: _verticalPadding,
+                end: _barPadding,
+              ),
+              child: content,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: _verticalPadding),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [actionButton, closeButton],
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

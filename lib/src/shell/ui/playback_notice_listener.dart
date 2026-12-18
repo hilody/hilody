@@ -8,6 +8,8 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../playback/domain/now_playing.dart';
+import '../../playback/domain/play_intent.dart';
 import '../../playback/domain/playable.dart';
 import '../../playback/domain/playback_loading.dart';
 import '../../playback/domain/playback_notice.dart';
@@ -58,10 +60,15 @@ class PlaybackNoticeListenerState
     extends ConsumerState<PlaybackNoticeListener> {
   StreamSubscription<PlaybackNotice>? _subscription;
   StreamSubscription<PlaybackLoading>? _loadingSub;
+  StreamSubscription<NowPlaying>? _nowSub;
 
   /// The slow-source bar, from the moment it is queued until it closes or the
   /// load ends.
-  _SlowBar? _slowBar;
+  _TrackedBar? _slowBar;
+
+  /// A pausing notice bar, kept until dismissed, acted on, replaced, or
+  /// playback starts again.
+  _TrackedBar? _pauseBar;
 
   @override
   void initState() {
@@ -88,15 +95,34 @@ class PlaybackNoticeListenerState
         return;
       }
       if (notice is SourceSlow) {
+        _pauseBar = null;
         _showSlow(notice);
         return;
       }
+      if (noticeStaysUntilDismissed(notice)) {
+        _showPause(notice);
+        return;
+      }
+      _pauseBar = null;
       showPlaybackNotice(context, notice);
     });
     // The wait it tells about is over (sound came, pause, stop): hide it.
     _loadingSub = controller.loading.listen((l) {
       if (l.kind == LoadingKind.none) _closeSlow();
       _announcer.onLoading(l);
+    });
+    // Playback started again (Play, another song), the current entry moved
+    // (Next / Previous while paused), or the queue emptied: hide any pausing
+    // notice. Check live intent and live entry too: ReplayStream delivers one
+    // microtask behind notices, so a stale event from before the pause must
+    // not close the bar that just opened.
+    _nowSub = controller.nowPlaying.listen((now) {
+      final pause = _pauseBar;
+      if (pause == null) return;
+      final resumed = now.playing && controller.intent == PlayIntent.playing;
+      final liveEntry = controller.queueState.currentItem?.entryId;
+      final moved = now.entryId != pause.entryId && liveEntry != pause.entryId;
+      if (resumed || moved) _closePause();
     });
   }
 
@@ -125,7 +151,7 @@ class PlaybackNoticeListenerState
   }
 
   void _showSlow(SourceSlow notice) {
-    late final _SlowBar slow;
+    late final _TrackedBar slow;
     final controller = showAppSnackBarOn(
       ScaffoldMessenger.of(context),
       noticeText(AppLocalizations.of(context), notice),
@@ -138,7 +164,7 @@ class PlaybackNoticeListenerState
         },
       ),
     );
-    slow = _SlowBar(controller);
+    slow = _TrackedBar(controller);
     _slowBar = slow;
     unawaited(
       controller.closed.then((_) {
@@ -153,10 +179,43 @@ class PlaybackNoticeListenerState
     if (bar != null && mounted) bar.end();
   }
 
+  void _showPause(PlaybackNotice notice) {
+    final player = ref.read(playerControllerProvider);
+    final entryId = player.queueState.currentItem?.entryId;
+    late final _TrackedBar pause;
+    final controller = _showStandardNotice(
+      context,
+      notice,
+      canRetry: entryId == null
+          ? null
+          : () => player.queueState.currentItem?.entryId == entryId,
+      wrapContent: (text) => Builder(
+        builder: (_) {
+          pause.reachedScreen();
+          return text;
+        },
+      ),
+    );
+    pause = _TrackedBar(controller, entryId: entryId);
+    _pauseBar = pause;
+    unawaited(
+      controller.closed.then((_) {
+        if (identical(_pauseBar, pause)) _pauseBar = null;
+      }),
+    );
+  }
+
+  void _closePause() {
+    final bar = _pauseBar;
+    _pauseBar = null;
+    if (bar != null && mounted) bar.end();
+  }
+
   @override
   void dispose() {
     unawaited(_subscription?.cancel());
     unawaited(_loadingSub?.cancel());
+    unawaited(_nowSub?.cancel());
     super.dispose();
   }
 
@@ -210,18 +269,33 @@ void showPlaybackNotice(
     );
     return;
   }
+  _showStandardNotice(context, notice);
+}
+
+ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _showStandardNotice(
+  BuildContext context,
+  PlaybackNotice notice, {
+  bool Function()? canRetry,
+  Widget Function(Widget text)? wrapContent,
+}) {
+  final l10n = AppLocalizations.of(context);
   final action = noticeAction(notice);
   VoidCallback? onAction;
   String? label;
   switch (action) {
     case NoticeAction.retry:
       label = l10n.playbackNoticeRetry;
-      onAction = switch (notice) {
+      final retry = switch (notice) {
         TrackFailed(:final retry) => retry,
         PausedOffline(:final retry) => retry,
         PausedSourceBusy(:final retry) => retry,
         _ => null,
       };
+      onAction = retry == null || canRetry == null
+          ? retry
+          : () {
+              if (canRetry()) retry();
+            };
     case NoticeAction.openSettings:
       final router = GoRouter.maybeOf(context);
       if (notice is PausedNeedsConfig && router != null) {
@@ -243,11 +317,13 @@ void showPlaybackNotice(
     case null:
       break;
   }
-  showAppSnackBar(
-    context,
+  return showAppSnackBarOn(
+    ScaffoldMessenger.of(context),
     noticeText(l10n, notice),
     actionLabel: label,
     onAction: onAction,
+    wrapContent: wrapContent,
+    persistent: noticeStaysUntilDismissed(notice),
   );
 }
 
@@ -263,6 +339,14 @@ Future<void> _runUndo(Future<void> Function() undo) async {
 
 /// What the action button of a snack bar does.
 enum NoticeAction { retry, openSettings }
+
+/// Whether [notice] pauses playback and stays on screen with a close icon
+/// until tapped, dismissed, or playback starts again.
+bool noticeStaysUntilDismissed(PlaybackNotice notice) => switch (notice) {
+  PausedOffline() || PausedSourceBusy() || PausedNeedsConfig() => true,
+  TrackFailed(:final retry) when retry != null => true,
+  _ => false,
+};
 
 /// The action [notice] offers, or null (local notices have none).
 NoticeAction? noticeAction(PlaybackNotice notice) => switch (notice) {
@@ -354,34 +438,39 @@ String _failedText(AppLocalizations l10n, TrackFailed n) {
   };
 }
 
-/// The slow-source bar and whether it is on screen yet. A load that ends
-/// while the bar still waits behind another one closes it as it arrives.
-class _SlowBar {
-  _SlowBar(this._controller) {
+/// A snack bar tracked from queuing until it closes. If the state it tells
+/// about ends while the bar still waits behind another one, it closes as it
+/// arrives on screen.
+class _TrackedBar {
+  _TrackedBar(this._controller, {this.entryId}) {
     unawaited(_controller.closed.then((_) => _gone = true));
   }
 
   final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> _controller;
+  final int? entryId;
   bool _onScreen = false;
   bool _ended = false;
+  bool _closing = false;
   bool _gone = false;
 
   /// The bar is built: it is the one on screen now.
   void reachedScreen() {
     _onScreen = true;
-    if (_ended) _close();
+    if (_ended && !_closing) {
+      _closing = true;
+      // Closing is invalid while building; this frame will run the callback.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_gone) _controller.close();
+      });
+    }
   }
 
-  /// The load it tells about is over.
+  /// The state it tells about is over.
   void end() {
     _ended = true;
-    if (_onScreen) _close();
-  }
-
-  /// Closing is only valid for the bar on screen, and not while building.
-  void _close() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_gone) _controller.close();
-    });
+    if (_onScreen && !_gone && !_closing) {
+      _closing = true;
+      _controller.close();
+    }
   }
 }
