@@ -25,6 +25,7 @@ import 'package:material_ui/material_ui.dart'
     show Brightness, Icon, SnackBar, TextButton;
 
 import '../../plugins/fixtures/image_bytes.dart';
+import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
 import 'support/settings_host.dart';
@@ -49,17 +50,11 @@ Future<Uint8List> _pngOf(int width, int height) async {
 Future<Uint8List> _validPng() => _pngOf(2, 2);
 
 Future<ui.Image> _decodeImage(WidgetTester tester, Finder imageFinder) async {
-  for (var i = 0; i < 100; i++) {
-    final raw = tester.widget<RawImage>(
-      find.descendant(of: imageFinder, matching: find.byType(RawImage)),
-    );
-    if (raw.image != null) return raw.image!;
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump();
-  }
-  fail('Timed out waiting for RawImage.image to decode');
+  RawImage raw() => tester.widget<RawImage>(
+    find.descendant(of: imageFinder, matching: find.byType(RawImage)),
+  );
+  await pumpUntil(tester, () => raw().image != null, what: 'image decode');
+  return raw().image!;
 }
 
 class _FakeInstalledSkins extends InstalledSkinSeekStylesNotifier {
