@@ -10,8 +10,8 @@ import '../../domain/skins/skin_install_id.dart';
 import '../../domain/skins/skin_manifest.dart';
 import '../../domain/skins/skin_package.dart';
 import '../store/plugin_files.dart' show WriteFileBytes;
-import '../store/plugin_package_cache.dart' show isPlainFile;
 import '../store/plugin_store_rules.dart' show isPackageDirShape;
+import 'skin_storage_lock.dart';
 
 final _log = Logger('skin_files');
 
@@ -49,16 +49,71 @@ class SkinFiles {
     Directory dataDir, {
     int Function()? clock,
     WriteFileBytes? writeFile,
-  }) : root = Directory('${dataDir.path}/skins'),
+    SkinStorageLock? lock,
+  }) : _dataDir = dataDir,
+       root = Directory('${dataDir.path}/skins'),
        _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
-       _write = writeFile ?? _writeFlushed;
+       _write = writeFile ?? _writeFlushed,
+       _lock = lock ?? SkinStorageLock(dataDir);
 
+  final Directory _dataDir;
   final Directory root;
   final int Function() _clock;
   final WriteFileBytes _write;
+  final SkinStorageLock _lock;
+
+  /// Cross-process lock file under `<data>/skins/`.
+  File get lockFile => _lock.lockFile;
+
+  /// Runs [action] while holding the cross-process skin storage lock.
+  Future<T> withLock<T>(Future<T> Function() action) => _lock.withLock(action);
+
+  Directory _installDir(String installId) =>
+      Directory('${root.path}/$installId');
 
   Directory _dir(String installId, String packageDir) =>
       Directory('${root.path}/$installId/$packageDir');
+
+  bool _isRealDirSync(String path) =>
+      FileSystemEntity.typeSync(path, followLinks: false) ==
+      FileSystemEntityType.directory;
+
+  bool _isRealFileSync(String path) =>
+      FileSystemEntity.typeSync(path, followLinks: false) ==
+      FileSystemEntityType.file;
+
+  /// Verifies that every directory level under the trusted data root
+  /// (`skins/`, `<installId>/`, `<packageDir>/`) is a real directory.
+  bool _hasRealVersionAncestorsSync(String installId, String packageDir) =>
+      _isRealDirSync(root.path) &&
+      _isRealDirSync(_installDir(installId).path) &&
+      _isRealDirSync(_dir(installId, packageDir).path);
+
+  void _ensureRealDirSync(String path) {
+    final type = FileSystemEntity.typeSync(path, followLinks: false);
+    if (type == FileSystemEntityType.directory) return;
+    if (type == FileSystemEntityType.notFound) {
+      Directory(path).createSync(recursive: false);
+      if (!_isRealDirSync(path)) {
+        throw FileSystemException('Path is not a real directory', path);
+      }
+      return;
+    }
+    throw FileSystemException('Refused non-directory path', path);
+  }
+
+  void _ensureSafeRootSync() {
+    final dataType = FileSystemEntity.typeSync(
+      _dataDir.path,
+      followLinks: false,
+    );
+    if (dataType == FileSystemEntityType.notFound) {
+      _dataDir.createSync(recursive: true);
+    } else if (dataType != FileSystemEntityType.directory) {
+      throw FileSystemException('Data root is not a directory', _dataDir.path);
+    }
+    _ensureRealDirSync(root.path);
+  }
 
   /// Writes [package] into a new folder under [installId] and returns its
   /// `package_dir` name. On failure deletes what was written and rethrows.
@@ -81,29 +136,41 @@ class SkinFiles {
     if (!isPackageDirShape(name)) {
       throw ArgumentError.value(name, 'packageDir', 'bad folder name');
     }
-    while (await _dir(installId, name).exists()) {
+    _ensureSafeRootSync();
+    final installDir = _installDir(installId);
+    _ensureRealDirSync(installDir.path);
+
+    while (FileSystemEntity.typeSync(
+          _dir(installId, name).path,
+          followLinks: false,
+        ) !=
+        FileSystemEntityType.notFound) {
       name = 'v$version-${++stamp}';
     }
     final dir = _dir(installId, name);
     try {
-      await dir.create(recursive: true);
+      _ensureRealDirSync(dir.path);
       await _write(File('${dir.path}/skin.json'), package.manifestBytes);
       if (package.assets.isNotEmpty) {
-        await Directory('${dir.path}/assets').create();
+        _ensureRealDirSync('${dir.path}/assets');
         for (final entry in package.assets.entries) {
           await _write(File('${dir.path}/assets/${entry.key}'), entry.value);
         }
       }
       if (previews.isNotEmpty) {
         for (final entry in previews.entries) {
+          if (entry.key.startsWith('preview/')) {
+            _ensureRealDirSync('${dir.path}/preview');
+          }
           final target = File('${dir.path}/${entry.key}');
-          await target.parent.create(recursive: true);
           await _write(target, entry.value);
         }
       }
     } on Object {
-      await _delete(dir);
-      await _pruneParent(dir);
+      if (_hasRealVersionAncestorsSync(installId, name)) {
+        await _delete(dir);
+      }
+      await _pruneInstallParent(installId);
       rethrow;
     }
     return name;
@@ -117,7 +184,7 @@ class SkinFiles {
   }
 
   /// Reads asset [name] from `<skins>/<installId>/<packageDir>/assets/<name>`.
-  /// Refuses unexpected names, symlinks, and files past their cap.
+  /// Refuses unexpected names, symlinks at any level, and files past their cap.
   Future<Uint8List?> readAssetAt(
     String installId,
     String packageDir,
@@ -128,12 +195,12 @@ class SkinFiles {
         !assetFileName.hasMatch(name)) {
       return null;
     }
+    if (!_hasRealVersionAncestorsSync(installId, packageDir)) return null;
     final folder = '${_dir(installId, packageDir).path}/assets';
     final file = File('$folder/$name');
     try {
-      if (await FileSystemEntity.type(folder, followLinks: false) !=
-              FileSystemEntityType.directory ||
-          !await isPlainFile(file.path) ||
+      if (!_isRealDirSync(folder) ||
+          !_isRealFileSync(file.path) ||
           await file.length() > assetByteCap(name)) {
         return null;
       }
@@ -156,6 +223,8 @@ class SkinFiles {
   }) async {
     final dir = _folderOf(row);
     if (dir == null) return null;
+    final packageDir = row.packageDir!;
+    if (!_hasRealVersionAncestorsSync(row.installId, packageDir)) return null;
     final relPath = dark
         ? manifest.seekbarPreview.dark
         : manifest.seekbarPreview.light;
@@ -165,15 +234,11 @@ class SkinFiles {
       return null;
     }
     if (relPath.startsWith('preview/')) {
-      final previewDir = '${dir.path}/preview';
-      if (await FileSystemEntity.type(previewDir, followLinks: false) !=
-          FileSystemEntityType.directory) {
-        return null;
-      }
+      if (!_isRealDirSync('${dir.path}/preview')) return null;
     }
     final file = File('${dir.path}/$relPath');
     try {
-      if (!await isPlainFile(file.path) ||
+      if (!_isRealFileSync(file.path) ||
           await file.length() > maxSkinPreviewBytes) {
         return null;
       }
@@ -185,12 +250,14 @@ class SkinFiles {
     }
   }
 
-  /// Whether [row]'s package folder exists on disk with a plain `skin.json`.
+  /// Whether [row]'s package folder exists as real directories on disk with a
+  /// plain `skin.json`.
   Future<bool> exists(SkinRow row) async {
     final dir = _folderOf(row);
-    return dir != null &&
-        await dir.exists() &&
-        await isPlainFile('${dir.path}/skin.json');
+    if (dir == null) return false;
+    final packageDir = row.packageDir!;
+    return _hasRealVersionAncestorsSync(row.installId, packageDir) &&
+        _isRealFileSync('${dir.path}/skin.json');
   }
 
   Directory? _folderOf(SkinRow row) {
@@ -203,19 +270,25 @@ class SkinFiles {
     return _dir(row.installId, packageDir);
   }
 
-  /// Lists every well-named `<installId>/<packageDir>` folder under [root].
-  /// Never follows symlinks.
+  /// Lists every well-named `<installId>/<packageDir>` real directory under
+  /// [root]. Never follows symlinks at any level.
   Future<List<SkinFolder>> listFolders() async {
     final found = <SkinFolder>[];
-    if (!await root.exists()) return found;
+    if (!_isRealDirSync(root.path)) return found;
     try {
       await for (final skin in root.list(followLinks: false)) {
         final id = _nameOf(skin);
-        if (skin is! Directory || !isSkinInstallIdShape(id)) continue;
+        if (skin is! Directory ||
+            !_isRealDirSync(skin.path) ||
+            !isSkinInstallIdShape(id)) {
+          continue;
+        }
         try {
           await for (final version in skin.list(followLinks: false)) {
             final name = _nameOf(version);
-            if (version is Directory && isPackageDirShape(name)) {
+            if (version is Directory &&
+                _isRealDirSync(version.path) &&
+                isPackageDirShape(name)) {
               found.add(SkinFolder(id, name));
             }
           }
@@ -229,16 +302,49 @@ class SkinFiles {
     return found;
   }
 
-  /// Deletes `<skins>/<installId>/<packageDir>` and prunes empty parent.
+  /// Deletes `<skins>/<installId>/<packageDir>` when every directory level is
+  /// real (never following links), then prunes an empty install parent.
   Future<bool> deleteFolder(String installId, String packageDir) async {
     if (!isSkinInstallIdShape(installId) || !isPackageDirShape(packageDir)) {
       _log.warning('Refused to delete a skin folder with an unexpected name');
       return false;
     }
+    if (!_hasRealVersionAncestorsSync(installId, packageDir)) {
+      return false;
+    }
     final dir = _dir(installId, packageDir);
     final deleted = await _delete(dir);
-    await _pruneParent(dir);
+    await _pruneInstallParent(installId);
     return deleted;
+  }
+
+  /// Deletes verified-empty real `<installId>` directories under [root].
+  /// Must be called under [withLock]. Never follows symlinks.
+  Future<int> pruneEmptyInstallParents() async {
+    if (!_isRealDirSync(root.path)) return 0;
+    var pruned = 0;
+    try {
+      await for (final entity in root.list(followLinks: false)) {
+        final id = _nameOf(entity);
+        if (entity is! Directory ||
+            !_isRealDirSync(entity.path) ||
+            !isSkinInstallIdShape(id)) {
+          continue;
+        }
+        try {
+          if (await entity.list(followLinks: false).isEmpty &&
+              _isRealDirSync(entity.path)) {
+            await entity.delete();
+            pruned++;
+          }
+        } on FileSystemException {
+          // Harmless; the next sweep retries.
+        }
+      }
+    } on FileSystemException catch (error) {
+      _log.warning('Pruning empty skin parents stopped: ${error.runtimeType}');
+    }
+    return pruned;
   }
 
   Map<String, Uint8List> _previewFilesToWrite(
@@ -271,11 +377,11 @@ class SkinFiles {
     }
   }
 
-  Future<void> _pruneParent(Directory dir) async {
-    final parent = dir.parent;
+  Future<void> _pruneInstallParent(String installId) async {
+    if (!_isRealDirSync(root.path)) return;
+    final parent = _installDir(installId);
     try {
-      if (parent.path != root.path &&
-          await parent.exists() &&
+      if (_isRealDirSync(parent.path) &&
           await parent.list(followLinks: false).isEmpty) {
         await parent.delete();
       }

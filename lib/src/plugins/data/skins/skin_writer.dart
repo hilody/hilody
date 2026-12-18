@@ -20,12 +20,15 @@ class SkinWriter {
   final SkinRows _rows;
   final SkinFiles _files;
 
+  /// Runs [action] while holding the cross-process skin storage lock.
+  Future<T> withLock<T>(Future<T> Function() action) => _files.withLock(action);
+
   Future<SkinInstallResult> write({
     required String installId,
     required SkinPackage package,
     required SkinSource source,
     required InstallMode mode,
-  }) async {
+  }) => _files.withLock(() async {
     final String dir;
     try {
       dir = await _files.write(installId, package);
@@ -70,5 +73,5 @@ class SkinWriter {
       await _files.deleteFolder(installId, dir);
       return const SkinInstallRefused(InstallFailure.databaseFailed);
     }
-  }
+  });
 }

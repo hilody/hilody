@@ -1,15 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart';
 import 'package:hilody/src/plugins/data/skins/skin_files.dart';
 import 'package:hilody/src/plugins/data/skins/skin_rows.dart';
 import 'package:hilody/src/plugins/data/skins/skin_sweeper.dart';
 import 'package:hilody/src/plugins/data/skins/skin_writer.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/install_rules.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_id.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
@@ -65,6 +68,46 @@ SkinPackage _skinPkg({
     Ok(:final value) => value,
     Err(:final error) => fail('bad fixture: $error'),
   };
+}
+
+class _FailingSkinRows extends SkinRows {
+  _FailingSkinRows(super.db, {super.clock});
+
+  bool failInstall = false;
+  bool failSwitch = false;
+  Completer<void>? liveFoldersGate;
+  Completer<void>? liveFoldersEntered;
+
+  @override
+  Future<Set<String>> livePackageFolders() async {
+    final keep = await super.livePackageFolders();
+    if (liveFoldersEntered != null && !liveFoldersEntered!.isCompleted) {
+      liveFoldersEntered!.complete();
+    }
+    if (liveFoldersGate != null) {
+      await liveFoldersGate!.future;
+    }
+    return keep;
+  }
+
+  @override
+  Future<(SkinInstallWrite, SkinRow)> installOrRevive(
+    String installId,
+    SkinDraft draft,
+    SkinSource source,
+  ) {
+    if (failInstall) throw StateError('simulated install failure');
+    return super.installOrRevive(installId, draft, source);
+  }
+
+  @override
+  Future<({SkinRow old, SkinRow now})?> switchPackage(
+    String installId,
+    SkinDraft draft,
+  ) {
+    if (failSwitch) throw StateError('simulated switch failure');
+    return super.switchPackage(installId, draft);
+  }
 }
 
 void main() {
@@ -245,14 +288,393 @@ void main() {
     expect(byId[fileId], RestoreAction.pickFile);
   });
 
-  test('readAssetAt refuses symlinks', () async {
-    final id = repoSkinInstallId('https://r.example.com/s.json', 'sym');
-    final pkg = _skinPkg(id: 'sym');
-    final folder = await files.write(id, pkg);
-    final outside = File('${dir.path}/secret.png')
-      ..writeAsBytesSync(Uint8List.fromList([1, 2, 3]));
-    final link = Link('${dir.path}/skins/$id/$folder/assets/evil.png');
-    link.createSync(outside.path);
-    expect(await files.readAssetAt(id, folder, 'evil.png'), isNull);
+  test(
+    'readAssetAt refuses symlinks at leaf and every directory ancestor',
+    () async {
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'sym');
+      final pkg = _skinPkg(id: 'sym');
+      final folder = await files.write(id, pkg);
+      final outside = File('${dir.path}/secret.png')
+        ..writeAsBytesSync(Uint8List.fromList([1, 2, 3]));
+      final link = Link('${dir.path}/skins/$id/$folder/assets/evil.png');
+      link.createSync(outside.path);
+      expect(await files.readAssetAt(id, folder, 'evil.png'), isNull);
+    },
+  );
+
+  group('symlink boundary at every directory level', () {
+    test(
+      'refuses a linked skins root and preserves outside sentinel',
+      () async {
+        final outside = Directory('${dir.path}/outside_root')..createSync();
+        final id = repoSkinInstallId(
+          'https://r.example.com/s.json',
+          'rootlink',
+        );
+        final fakeVer = Directory('${outside.path}/$id/v1-100')
+          ..createSync(recursive: true);
+        final sentinel = File('${fakeVer.path}/sentinel.txt')
+          ..writeAsStringSync('keep');
+        File('${fakeVer.path}/skin.json').writeAsStringSync('{}');
+        Directory('${fakeVer.path}/assets').createSync();
+        File('${fakeVer.path}/assets/thumb.png')
+            .writeAsBytesSync(pngBytes(8, 8));
+        Link('${dir.path}/skins').createSync(outside.path);
+
+        final pkg = _skinPkg(id: 'rootlink');
+        await expectLater(
+          files.write(id, pkg),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(await files.listFolders(), isEmpty);
+        expect(await files.readAssetAt(id, 'v1-100', 'thumb.png'), isNull);
+        expect(await files.deleteFolder(id, 'v1-100'), isFalse);
+
+        final (_, row) = await rows.installOrRevive(
+          id,
+          SkinDraft.fromPackage(pkg, packageDir: 'v1-100'),
+          const SkinSource.repo(repoUrl: 'https://r.example.com/s.json'),
+        );
+        expect(await files.exists(row), isFalse);
+        expect(
+          await files.readSeekbarPreview(row, pkg.manifest, dark: false),
+          isNull,
+        );
+
+        final sweeper = SkinSweeper(rows, files);
+        expect(await sweeper.sweep(), 0);
+        expect(sentinel.existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'refuses a linked install-id directory and preserves outside sentinel',
+      () async {
+        final outside = Directory('${dir.path}/outside_install')..createSync();
+        final fakeVer = Directory('${outside.path}/v1-200')..createSync();
+        final sentinel = File('${fakeVer.path}/sentinel.txt')
+          ..writeAsStringSync('keep');
+        File('${fakeVer.path}/skin.json').writeAsStringSync('{}');
+        Directory('${fakeVer.path}/assets').createSync();
+        File('${fakeVer.path}/assets/thumb.png')
+            .writeAsBytesSync(pngBytes(8, 8));
+
+        final id = repoSkinInstallId('https://r.example.com/s.json', 'idlink');
+        Directory('${dir.path}/skins').createSync(recursive: true);
+        Link('${dir.path}/skins/$id').createSync(outside.path);
+
+        final pkg = _skinPkg(id: 'idlink');
+        await expectLater(
+          files.write(id, pkg),
+          throwsA(isA<FileSystemException>()),
+        );
+        expect(await files.listFolders(), isEmpty);
+        expect(await files.readAssetAt(id, 'v1-200', 'thumb.png'), isNull);
+        expect(await files.deleteFolder(id, 'v1-200'), isFalse);
+
+        final (_, row) = await rows.installOrRevive(
+          id,
+          SkinDraft.fromPackage(pkg, packageDir: 'v1-200'),
+          const SkinSource.repo(repoUrl: 'https://r.example.com/s.json'),
+        );
+        expect(await files.exists(row), isFalse);
+        expect(
+          await files.readSeekbarPreview(row, pkg.manifest, dark: false),
+          isNull,
+        );
+
+        final sweeper = SkinSweeper(rows, files);
+        expect(await sweeper.sweep(), 0);
+        expect(sentinel.existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'refuses a linked version directory and preserves outside sentinel',
+      () async {
+        final outside = Directory('${dir.path}/outside_ver')..createSync();
+        final sentinel = File('${outside.path}/sentinel.txt')
+          ..writeAsStringSync('keep');
+        File('${outside.path}/skin.json').writeAsStringSync('{}');
+        Directory('${outside.path}/assets').createSync();
+        File('${outside.path}/assets/thumb.png')
+            .writeAsBytesSync(pngBytes(8, 8));
+        Directory('${outside.path}/preview').createSync();
+        File('${outside.path}/preview/seekbar-light.webp')
+            .writeAsBytesSync(webpLossy(800, 320));
+
+        final id = repoSkinInstallId('https://r.example.com/s.json', 'verlink');
+        Directory('${dir.path}/skins/$id').createSync(recursive: true);
+        Link('${dir.path}/skins/$id/v1-300').createSync(outside.path);
+
+        final pkg = _skinPkg(id: 'verlink');
+        expect(await files.listFolders(), isEmpty);
+        expect(await files.readAssetAt(id, 'v1-300', 'thumb.png'), isNull);
+        expect(await files.deleteFolder(id, 'v1-300'), isFalse);
+
+        final (_, row) = await rows.installOrRevive(
+          id,
+          SkinDraft.fromPackage(pkg, packageDir: 'v1-300'),
+          const SkinSource.repo(repoUrl: 'https://r.example.com/s.json'),
+        );
+        expect(await files.exists(row), isFalse);
+        expect(
+          await files.readSeekbarPreview(row, pkg.manifest, dark: false),
+          isNull,
+        );
+
+        final sweeper = SkinSweeper(rows, files);
+        expect(await sweeper.sweep(), 0);
+        expect(sentinel.existsSync(), isTrue);
+      },
+    );
+  });
+
+  test('sweep prunes verified-empty install parents without touching non-skin or linked dirs', () async {
+    final emptyId = repoSkinInstallId('https://r.example.com/s.json', 'empty');
+    final emptyParent = Directory('${dir.path}/skins/$emptyId')
+      ..createSync(recursive: true);
+    final unrelated = Directory('${dir.path}/skins/keep-me')..createSync();
+
+    final outsideEmpty = Directory('${dir.path}/outside_empty')..createSync();
+    final linkedId = repoSkinInstallId('https://r.example.com/s.json', 'lnke');
+    Link('${dir.path}/skins/$linkedId').createSync(outsideEmpty.path);
+
+    final sweeper = SkinSweeper(rows, files);
+    await sweeper.sweep();
+
+    expect(emptyParent.existsSync(), isFalse);
+    expect(unrelated.existsSync(), isTrue);
+    expect(outsideEmpty.existsSync(), isTrue);
+  });
+
+  group('SkinWriter failure paths clean up newly written folders', () {
+    test(
+      'alreadyLive deletes the newly written folder and returns reviewStale',
+      () async {
+        final writer = SkinWriter(rows: rows, files: files);
+        final id = repoSkinInstallId('https://r.example.com/s.json', 'live');
+        const source = SkinSource.repo(repoUrl: 'https://r.example.com/s.json');
+
+        expect(
+          await writer.write(
+            installId: id,
+            package: _skinPkg(id: 'live', version: 1),
+            source: source,
+            mode: InstallMode.install,
+          ),
+          isA<SkinInstalled>(),
+        );
+        final liveDir = (await rows.liveById(id))!.packageDir!;
+
+        final second = await writer.write(
+          installId: id,
+          package: _skinPkg(id: 'live', version: 2),
+          source: source,
+          mode: InstallMode.install,
+        );
+        expect(
+          second,
+          isA<SkinInstallRefused>().having(
+            (r) => r.failure,
+            'failure',
+            InstallFailure.reviewStale,
+          ),
+        );
+        final remaining = await files.listFolders();
+        expect(remaining.map((f) => f.key), ['$id/$liveDir']);
+      },
+    );
+
+    test('switchPackage returning null deletes the new folder and returns pluginGone', () async {
+      final writer = SkinWriter(rows: rows, files: files);
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'gone');
+      const source = SkinSource.repo(repoUrl: 'https://r.example.com/s.json');
+
+      await writer.write(
+        installId: id,
+        package: _skinPkg(id: 'gone', version: 1),
+        source: source,
+        mode: InstallMode.install,
+      );
+      final (_, oldDir) = await rows.remove(id);
+      if (oldDir != null) await files.deleteFolder(id, oldDir);
+
+      final result = await writer.write(
+        installId: id,
+        package: _skinPkg(id: 'gone', version: 2),
+        source: source,
+        mode: InstallMode.update,
+      );
+      expect(
+        result,
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.pluginGone,
+        ),
+      );
+      expect(Directory('${dir.path}/skins/$id').existsSync(), isFalse);
+      expect(await files.listFolders(), isEmpty);
+    });
+
+    test('database exception on install deletes the new folder and returns databaseFailed', () async {
+      final failingRows = _FailingSkinRows(db, clock: () => ++now)
+        ..failInstall = true;
+      final writer = SkinWriter(rows: failingRows, files: files);
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'dbfail');
+
+      final result = await writer.write(
+        installId: id,
+        package: _skinPkg(id: 'dbfail', version: 1),
+        source: const SkinSource.repo(repoUrl: 'https://r.example.com/s.json'),
+        mode: InstallMode.install,
+      );
+      expect(
+        result,
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.databaseFailed,
+        ),
+      );
+      expect(Directory('${dir.path}/skins/$id').existsSync(), isFalse);
+      expect(await files.listFolders(), isEmpty);
+    });
+
+    test('database exception on update deletes the new folder while preserving the old folder', () async {
+      final failingRows = _FailingSkinRows(db, clock: () => ++now);
+      final writer = SkinWriter(rows: failingRows, files: files);
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'swfail');
+      const source = SkinSource.repo(repoUrl: 'https://r.example.com/s.json');
+
+      expect(
+        await writer.write(
+          installId: id,
+          package: _skinPkg(id: 'swfail', version: 1),
+          source: source,
+          mode: InstallMode.install,
+        ),
+        isA<SkinInstalled>(),
+      );
+      final oldDir = (await failingRows.liveById(id))!.packageDir!;
+
+      failingRows.failSwitch = true;
+      final result = await writer.write(
+        installId: id,
+        package: _skinPkg(id: 'swfail', version: 2),
+        source: source,
+        mode: InstallMode.update,
+      );
+      expect(
+        result,
+        isA<SkinInstallRefused>().having(
+          (r) => r.failure,
+          'failure',
+          InstallFailure.databaseFailed,
+        ),
+      );
+      final remaining = await files.listFolders();
+      expect(remaining.map((f) => f.key), ['$id/$oldDir']);
+      expect(Directory('${dir.path}/skins/$id/$oldDir').existsSync(), isTrue);
+      expect((await failingRows.liveById(id))!.version, 1);
+    });
+  });
+
+  group('cross-process storage lock', () {
+    test('serializes an independent sweeper and writer sharing the same skins root', () async {
+      final sweeperRows = _FailingSkinRows(db, clock: () => ++now)
+        ..liveFoldersEntered = Completer<void>()
+        ..liveFoldersGate = Completer<void>();
+      final sweeper = SkinSweeper(
+        sweeperRows,
+        SkinFiles(dir, clock: () => ++now),
+      );
+
+      final writerFiles = SkinFiles(dir, clock: () => ++now);
+      final writer = SkinWriter(rows: rows, files: writerFiles);
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'race');
+
+      // Sweeper snapshots empty live set and pauses while still holding lock.
+      final sweepFuture = sweeper.sweep();
+      await sweeperRows.liveFoldersEntered!.future;
+
+      // Independent writer tries to install; must wait for the sweep to finish
+      // instead of creating a folder while sweep holds a stale snapshot.
+      var writeDone = false;
+      final writeFuture = writer
+          .write(
+            installId: id,
+            package: _skinPkg(id: 'race', version: 1),
+            source: const SkinSource.repo(
+              repoUrl: 'https://r.example.com/s.json',
+            ),
+            mode: InstallMode.install,
+          )
+          .then((r) {
+            writeDone = true;
+            return r;
+          });
+
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(writeDone, isFalse);
+
+      sweeperRows.liveFoldersGate!.complete();
+      expect(await sweepFuture, 0);
+      expect(await writeFuture, isA<SkinInstalled>());
+
+      final liveDir = (await rows.liveById(id))!.packageDir!;
+      expect(Directory('${dir.path}/skins/$id/$liveDir').existsSync(), isTrue);
+    });
+
+    test('blocks until another OS process releases the file lock', () async {
+      final holderScript = File('${dir.path}/hold_lock.dart')
+        ..writeAsStringSync('''
+import 'dart:io';
+
+Future<void> main(List<String> args) async {
+  final file = File(args.first);
+  file.parent.createSync(recursive: true);
+  final raf = file.openSync(mode: FileMode.append);
+  raf.lockSync(FileLock.blockingExclusive);
+  stdout.writeln('LOCKED');
+  await stdout.flush();
+  await stdin.drain<void>();
+  raf.unlockSync();
+  raf.closeSync();
+}
+''');
+      final child = await Process.start('dart', [
+        holderScript.path,
+        files.lockFile.path,
+      ]);
+      addTearDown(() => child.kill());
+
+      final locked = Completer<void>();
+      child.stdout
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .listen((line) {
+            if (line.trim() == 'LOCKED' && !locked.isCompleted) {
+              locked.complete();
+            }
+          });
+      await locked.future.timeout(const Duration(seconds: 15));
+
+      final sweeper = SkinSweeper(rows, files);
+      var sweepDone = false;
+      final sweepFuture = sweeper.sweep().then((n) {
+        sweepDone = true;
+        return n;
+      });
+
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(sweepDone, isFalse);
+
+      await child.stdin.close();
+      expect(await child.exitCode, 0);
+      expect(await sweepFuture, 0);
+      expect(sweepDone, isTrue);
+    });
   });
 }

@@ -115,7 +115,7 @@ class SkinInstaller {
   Future<SkinInstallResult> _install(
     HeldSkinPackage held,
     SkinInstallOptions options,
-  ) async {
+  ) => _writer.withLock(() async {
     if (held.hasProblems) {
       return refusalOfSkinProblems(held.problems);
     }
@@ -146,7 +146,7 @@ class SkinInstaller {
     );
     if (result is SkinInstalled) _activity.clearFor(held.installId);
     return result;
-  }
+  });
 
   InstalledSkinInfo _installedOf(SkinRow row) => InstalledSkinInfo(
     version: row.version,

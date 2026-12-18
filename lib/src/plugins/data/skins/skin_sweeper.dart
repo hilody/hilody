@@ -33,41 +33,56 @@ class SkinSweeper {
   final SkinRows _rows;
   final SkinFiles _files;
 
-  /// Deletes every skin package folder not referenced by a live `skins` row.
-  /// Never throws; if live rows cannot be read, deletes nothing.
+  /// Deletes every skin package folder not referenced by a live `skins` row
+  /// and prunes verified-empty install parents under the cross-process lock.
+  /// Never throws; if live rows cannot be read or the lock cannot be acquired,
+  /// deletes nothing.
   Future<int> sweep() async {
-    final Set<String> keep;
     try {
-      keep = await _rows.livePackageFolders();
+      return await _files.withLock(() async {
+        final Set<String> keep;
+        try {
+          keep = await _rows.livePackageFolders();
+        } on Object catch (error) {
+          _log.warning('Skin sweep skipped: ${error.runtimeType}');
+          return 0;
+        }
+        var deleted = 0;
+        try {
+          for (final folder in await _files.listFolders()) {
+            if (keep.contains(folder.key)) continue;
+            if (await _files.deleteFolder(
+              folder.installId,
+              folder.packageDir,
+            )) {
+              deleted++;
+            }
+          }
+          await _files.pruneEmptyInstallParents();
+        } on Object catch (error) {
+          _log.warning('Skin folder sweep stopped: ${error.runtimeType}');
+        }
+        if (deleted > 0) _log.info('Skin sweep deleted $deleted folders');
+        return deleted;
+      });
     } on Object catch (error) {
-      _log.warning('Skin sweep skipped: ${error.runtimeType}');
+      _log.warning('Skin sweep could not lock storage: ${error.runtimeType}');
       return 0;
     }
-    var deleted = 0;
-    try {
-      for (final folder in await _files.listFolders()) {
-        if (keep.contains(folder.key)) continue;
-        if (await _files.deleteFolder(folder.installId, folder.packageDir)) {
-          deleted++;
-        }
-      }
-    } on Object catch (error) {
-      _log.warning('Skin folder sweep stopped: ${error.runtimeType}');
-    }
-    if (deleted > 0) _log.info('Skin sweep deleted $deleted folders');
-    return deleted;
   }
 
   /// Lists live skin rows whose folder is missing or lacks `skin.json`.
   /// Returns null on read error (a failed scan is not "nothing is missing").
   Future<List<SkinRestoreCandidate>?> findMissing() async {
     try {
-      final candidates = <SkinRestoreCandidate>[];
-      for (final row in await _rows.live()) {
-        if (await _files.exists(row)) continue;
-        candidates.add(SkinRestoreCandidate(row, skinRestoreActionOf(row)));
-      }
-      return candidates;
+      return await _files.withLock(() async {
+        final candidates = <SkinRestoreCandidate>[];
+        for (final row in await _rows.live()) {
+          if (await _files.exists(row)) continue;
+          candidates.add(SkinRestoreCandidate(row, skinRestoreActionOf(row)));
+        }
+        return candidates;
+      });
     } on Object catch (error) {
       _log.warning('Skin restore scan failed: ${error.runtimeType}');
       return null;

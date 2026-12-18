@@ -26,7 +26,7 @@ class SkinRemover {
 
   /// Never throws.
   Future<RemoveResult> remove(String installId) => _queue.run<RemoveResult>(
-    () async {
+    () => _files.withLock(() async {
       final (removal, dir) = await _rows.remove(installId);
       if (dir != null) await _files.deleteFolder(installId, dir);
       _activity.clearFor(installId);
@@ -35,7 +35,7 @@ class SkinRemover {
         SkinRemoval.alreadyRemoved => RemoveResult.alreadyRemoved,
         SkinRemoval.missing => RemoveResult.missing,
       };
-    },
+    }),
     key: 'skin-remove:$installId',
     onError: (error, _) {
       _log.warning('Skin remove failed: ${error.runtimeType}');
