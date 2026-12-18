@@ -39,7 +39,13 @@ EncodedCatalog encodeCatalogChecked(Catalog catalog) {
     'data': [for (final e in catalog.entries) _encodeEntry(e)],
   };
   if (catalog.skins.isEmpty) {
-    return EncodedCatalog(json: jsonEncode(base));
+    if (catalog.skinsDropReason != null) {
+      base[catalogSkinsDroppedKey] = catalog.skinsDropReason!.name;
+    }
+    return EncodedCatalog(
+      json: jsonEncode(base),
+      skinsDroppedReason: catalog.skinsDropReason,
+    );
   }
   final withSkins = jsonEncode({
     ...base,
@@ -54,7 +60,10 @@ EncodedCatalog encodeCatalogChecked(Catalog catalog) {
     'dropped ${catalog.skins.length} skin(s) to keep data within limit.',
   );
   return EncodedCatalog(
-    json: jsonEncode(base),
+    json: jsonEncode({
+      ...base,
+      catalogSkinsDroppedKey: CatalogSkinsDropReason.encodedTooLarge.name,
+    }),
     skinsDroppedReason: CatalogSkinsDropReason.encodedTooLarge,
   );
 }

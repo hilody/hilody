@@ -132,9 +132,11 @@ Uint8List? _readOnePreview(
   final entry = previewHeaders[relPath];
   if (entry == null) {
     warnings.add(
-      path: warnPath,
-      problem: 'file not in package',
-      replacement: 'empty preview',
+      SkinWarning(
+        path: warnPath,
+        problem: SkinWarningProblem.previewNotFound,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
     );
     return null;
   }
@@ -143,11 +145,18 @@ Uint8List? _readOnePreview(
     data = entry.inflate(maxSkinPreviewBytes);
   } on PackageProblemError catch (e) {
     warnings.add(
-      path: warnPath,
-      problem: e.problem is PackageTooLarge
-          ? 'exceeds 100 KiB'
-          : 'cannot be read',
-      replacement: 'empty preview',
+      e.problem is PackageTooLarge
+          ? SkinWarning(
+              path: warnPath,
+              problem: SkinWarningProblem.previewTooLarge,
+              limit: maxSkinPreviewBytes,
+              fallback: SkinWarningFallback.emptyPreview,
+            )
+          : SkinWarning(
+              path: warnPath,
+              problem: SkinWarningProblem.previewUnreadable,
+              fallback: SkinWarningFallback.emptyPreview,
+            ),
     );
     return null;
   }
@@ -155,27 +164,42 @@ Uint8List? _readOnePreview(
   final header = readImageHeader(fileName, data);
   if (header.problem != null) {
     final problem = switch (header.problem!) {
-      ImageProblem.format => 'not a PNG or WebP image',
-      ImageProblem.animated => 'animated image not allowed',
-      ImageProblem.extension => 'extension does not match image data',
-      ImageProblem.size =>
-        '${header.width}x${header.height} px exceeds $maxSkinPreviewSide px',
-      final other => other,
+      ImageProblem.format => SkinWarningProblem.previewInvalidFormat,
+      ImageProblem.animated => SkinWarningProblem.previewAnimated,
+      ImageProblem.extension => SkinWarningProblem.previewWrongExtension,
+      ImageProblem.size => SkinWarningProblem.previewDimensionsTooLarge,
+      _ => SkinWarningProblem.previewInvalidFormat,
     };
     warnings.add(
-      path: warnPath,
-      problem: problem,
-      replacement: 'empty preview',
+      SkinWarning(
+        path: warnPath,
+        problem: problem,
+        width: problem == SkinWarningProblem.previewDimensionsTooLarge
+            ? header.width
+            : null,
+        height: problem == SkinWarningProblem.previewDimensionsTooLarge
+            ? header.height
+            : null,
+        limit: problem == SkinWarningProblem.previewDimensionsTooLarge
+            ? maxSkinPreviewSide
+            : null,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
     );
     return null;
   }
   if (header.width != seekbarPreviewWidth ||
       header.height != seekbarPreviewHeight) {
     warnings.add(
-      path: warnPath,
-      problem:
-          '${header.width}x${header.height} px, expected ${seekbarPreviewWidth}x$seekbarPreviewHeight px',
-      replacement: 'center-cropped',
+      SkinWarning(
+        path: warnPath,
+        problem: SkinWarningProblem.previewUnexpectedDimensions,
+        width: header.width,
+        height: header.height,
+        expectedWidth: seekbarPreviewWidth,
+        expectedHeight: seekbarPreviewHeight,
+        fallback: SkinWarningFallback.centerCropped,
+      ),
     );
   }
   return data;

@@ -125,8 +125,7 @@ ParsedSkinManifest _read(String text) {
   final seekbar = readSeekbarSpec(
     seekbarRaw,
     strict: false,
-    onWarning: (path, problem, replacement) =>
-        warnings.add(path: path, problem: problem, replacement: replacement),
+    onWarning: warnings.add,
   );
 
   return ParsedSkinManifest(
@@ -166,19 +165,38 @@ String _readNonFatalText(
 }) {
   if (!root.containsKey(field)) {
     if (warnWhenMissingOrEmpty) {
-      warnings.add(path: field, problem: 'missing', replacement: 'empty');
+      warnings.add(
+        SkinWarning(
+          path: field,
+          problem: SkinWarningProblem.missing,
+          fallback: SkinWarningFallback.emptyText,
+        ),
+      );
     }
     return '';
   }
   final raw = root[field];
   if (raw is! String) {
-    warnings.add(path: field, problem: 'expected string', replacement: 'empty');
+    warnings.add(
+      SkinWarning(
+        path: field,
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.string,
+        fallback: SkinWarningFallback.emptyText,
+      ),
+    );
     return '';
   }
   final cleaned = cleanSkinParagraph(raw);
   if (cleaned.isEmpty) {
     if (warnWhenMissingOrEmpty) {
-      warnings.add(path: field, problem: 'empty', replacement: 'empty');
+      warnings.add(
+        SkinWarning(
+          path: field,
+          problem: SkinWarningProblem.empty,
+          fallback: SkinWarningFallback.emptyText,
+        ),
+      );
     }
     return '';
   }
@@ -196,9 +214,13 @@ String _capRunes(
   final head = String.fromCharCodes(cleaned.runes.take(maxRunes - 1))
       .trimRight();
   warnings.add(
-    path: field,
-    problem: 'length $length exceeds $maxRunes',
-    replacement: 'cut to $maxRunes',
+    SkinWarning(
+      path: field,
+      problem: SkinWarningProblem.truncated,
+      length: length,
+      limit: maxRunes,
+      fallback: SkinWarningFallback.truncated,
+    ),
   );
   return '$head…';
 }
@@ -209,26 +231,33 @@ SkinPreviewPaths _readSeekbarPreview(
 ) {
   if (!root.containsKey('preview')) {
     warnings.add(
-      path: 'preview.seekbar',
-      problem: 'missing',
-      replacement: 'empty preview',
+      const SkinWarning(
+        path: 'preview.seekbar',
+        problem: SkinWarningProblem.missing,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
     );
     return SkinPreviewPaths.empty;
   }
   final preview = asObject(root['preview']);
   if (preview == null) {
     warnings.add(
-      path: 'preview',
-      problem: 'expected object',
-      replacement: 'empty preview',
+      const SkinWarning(
+        path: 'preview',
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.object,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
     );
     return SkinPreviewPaths.empty;
   }
   if (!preview.containsKey('seekbar')) {
     warnings.add(
-      path: 'preview.seekbar',
-      problem: 'missing',
-      replacement: 'empty preview',
+      const SkinWarning(
+        path: 'preview.seekbar',
+        problem: SkinWarningProblem.missing,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
     );
     return SkinPreviewPaths.empty;
   }
@@ -236,9 +265,11 @@ SkinPreviewPaths _readSeekbarPreview(
   if (entry is String) {
     if (!_isValidPreviewPath(entry)) {
       warnings.add(
-        path: 'preview.seekbar',
-        problem: 'invalid path',
-        replacement: 'empty preview',
+        const SkinWarning(
+          path: 'preview.seekbar',
+          problem: SkinWarningProblem.invalidPath,
+          fallback: SkinWarningFallback.emptyPreview,
+        ),
       );
       return SkinPreviewPaths.empty;
     }
@@ -247,9 +278,12 @@ SkinPreviewPaths _readSeekbarPreview(
   final map = asObject(entry);
   if (map == null) {
     warnings.add(
-      path: 'preview.seekbar',
-      problem: 'expected path or {light, dark}',
-      replacement: 'empty preview',
+      const SkinWarning(
+        path: 'preview.seekbar',
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.previewSpec,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
     );
     return SkinPreviewPaths.empty;
   }
@@ -265,15 +299,34 @@ String? _readPreviewMode(
 ) {
   final path = 'preview.seekbar.$mode';
   if (!map.containsKey(mode)) {
-    warnings.add(path: path, problem: 'missing', replacement: 'empty preview');
+    warnings.add(
+      SkinWarning(
+        path: path,
+        problem: SkinWarningProblem.missing,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
     return null;
   }
   final value = map[mode];
-  if (value is! String || !_isValidPreviewPath(value)) {
+  if (value is! String) {
     warnings.add(
-      path: path,
-      problem: 'invalid path',
-      replacement: 'empty preview',
+      SkinWarning(
+        path: path,
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.string,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
+    );
+    return null;
+  }
+  if (!_isValidPreviewPath(value)) {
+    warnings.add(
+      SkinWarning(
+        path: path,
+        problem: SkinWarningProblem.invalidPath,
+        fallback: SkinWarningFallback.emptyPreview,
+      ),
     );
     return null;
   }

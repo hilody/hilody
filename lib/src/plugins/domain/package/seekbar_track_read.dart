@@ -1,3 +1,4 @@
+import '../skins/skin_warning.dart';
 import 'json_read.dart';
 import 'seekbar_field_read.dart';
 import 'seekbar_spec.dart';
@@ -29,8 +30,15 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
     return f.refuse(
       _path,
       defaultSeekbarTrack,
-      problem: value == null ? 'missing' : 'expected object',
-      replacement: 'flat',
+      warning: () => SkinWarning(
+        path: _path,
+        problem: value == null
+            ? SkinWarningProblem.missing
+            : SkinWarningProblem.wrongType,
+        expectedType: value == null ? null : SkinExpectedType.object,
+        fallback: SkinWarningFallback.value,
+        replacement: 'flat',
+      ),
     );
   }
   final kind = raw['kind'];
@@ -129,7 +137,19 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
   return f.refuse(
     '$_path.kind',
     defaultSeekbarTrack,
-    problem: kind is String ? 'unknown track kind' : 'expected string',
-    replacement: 'flat',
+    warning: () => kind is String
+        ? const SkinWarning(
+            path: '$_path.kind',
+            problem: SkinWarningProblem.unknownValue,
+            fallback: SkinWarningFallback.value,
+            replacement: 'flat',
+          )
+        : const SkinWarning(
+            path: '$_path.kind',
+            problem: SkinWarningProblem.wrongType,
+            expectedType: SkinExpectedType.string,
+            fallback: SkinWarningFallback.value,
+            replacement: 'flat',
+          ),
   );
 }

@@ -1,3 +1,4 @@
+import '../skins/skin_warning.dart';
 import 'json_read.dart';
 import 'package_problem.dart';
 import 'seekbar_field_read.dart';
@@ -26,7 +27,17 @@ SeekbarSpec readSeekbarSpec(
   final raw = asObject(value);
   if (raw == null) {
     if (strict) invalid('seekbar');
-    f.warn('seekbar', value == null ? 'missing' : 'expected object', 'flat');
+    f.warn(
+      SkinWarning(
+        path: 'seekbar',
+        problem: value == null
+            ? SkinWarningProblem.missing
+            : SkinWarningProblem.wrongType,
+        expectedType: value == null ? null : SkinExpectedType.object,
+        fallback: SkinWarningFallback.value,
+        replacement: 'flat',
+      ),
+    );
     return const SeekbarSpec(track: defaultSeekbarTrack);
   }
   f.noUnknownKeys(raw, _topKeys, 'seekbar');
@@ -77,23 +88,26 @@ T? _part<T>(
       return null;
     }
   }
-  final buffered = <(String, String, String)>[];
-  final child = SeekbarFields(
-    strict: false,
-    onWarning: (p, problem, replacement) =>
-        buffered.add((p, problem, replacement)),
-  );
+  final buffered = <SkinWarning>[];
+  final child = SeekbarFields(strict: false, onWarning: buffered.add);
   try {
     final result = read(raw[key], child);
-    for (final (p, problem, replacement) in buffered) {
-      f.warn(p, problem, replacement);
+    for (final warning in buffered) {
+      f.warn(warning);
     }
     return result;
   } on PackageProblemError catch (e) {
     final path = e.problem.detail.isNotEmpty
         ? e.problem.detail
         : 'seekbar.$key';
-    f.warn(path, 'invalid $key', '$key dropped');
+    f.warn(
+      SkinWarning(
+        path: path,
+        problem: SkinWarningProblem.droppedPart,
+        part: key,
+        fallback: SkinWarningFallback.dropped,
+      ),
+    );
     return null;
   }
 }
@@ -109,8 +123,12 @@ T? _part<T>(
     return f.refuse(
       'seekbar.colors',
       none,
-      problem: 'expected object',
-      replacement: 'theme colors',
+      warning: () => const SkinWarning(
+        path: 'seekbar.colors',
+        problem: SkinWarningProblem.wrongType,
+        expectedType: SkinExpectedType.object,
+        fallback: SkinWarningFallback.defaultValue,
+      ),
     );
   }
   f.noUnknownKeys(raw, const {'primary', 'secondary'}, 'seekbar.colors');

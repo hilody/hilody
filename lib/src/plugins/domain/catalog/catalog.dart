@@ -21,6 +21,13 @@ const maxCatalogEntries = 500;
 /// Most bytes a catalog file may have.
 const maxCatalogBytes = 1024 * 1024;
 
+/// JSON key stored alongside `data` when `skins` was dropped so the drop
+/// reason survives encode/decode.
+const catalogSkinsDroppedKey = 'skinsDropped';
+
+/// 64-character hex SHA-256 digest used by catalog plugin and skin entries.
+final catalogSha256Pattern = RegExp(r'^[0-9a-fA-F]{64}$');
+
 /// Why a catalog is refused as a whole.
 enum CatalogProblem {
   /// The body is over [maxCatalogBytes].

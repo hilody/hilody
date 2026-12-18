@@ -7,6 +7,9 @@ const supportedSkinSchema = 1;
 /// Highest skin version accepted (matches [maxPackageVersion]).
 const maxSkinVersion = maxPackageVersion;
 
+/// Byte cap of a skin zip package (1 MiB).
+const maxSkinPackageBytes = maxSeekbarPackageBytes;
+
 /// Byte cap of `skin.json` (256 KiB).
 const maxSkinManifestBytes = maxSeekbarJsonBytes;
 

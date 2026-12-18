@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog_parser.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 
 import '../fixtures/catalog_support.dart';
 
@@ -148,16 +149,22 @@ void main() {
       {'path': 'ftp://cdn.example.com/skin.zip'},
       {'sha256': 'nope'},
       {'size': 0},
+      {'size': maxSkinPackageBytes + 1},
     ];
     final catalog = okCatalog(
       _catalogWithSkins([
         for (var i = 0; i < bad.length; i++)
           _skinEntry({'id': 'bad$i', ...bad[i]}),
-        _skinEntry({'id': 'good', 'version': 1000000}),
+        _skinEntry({
+          'id': 'good',
+          'version': 1000000,
+          'size': maxSkinPackageBytes,
+        }),
       ]),
     );
     expect(catalog.skins.map((s) => s.id), ['good']);
     expect(catalog.skins.single.version, 1000000);
+    expect(catalog.skins.single.size, maxSkinPackageBytes);
     expect(catalog.droppedSkins, bad.length);
   });
 

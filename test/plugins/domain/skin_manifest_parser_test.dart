@@ -8,6 +8,7 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_manifest_parser.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_warning.dart';
 
 Map<String, Object?> _validSkin([Map<String, Object?>? over]) => {
   'schema': 1,
@@ -47,7 +48,7 @@ void main() {
   test('parses a valid skin.json with zero warnings', () {
     final parsed = _ok(_validSkin());
     expect(parsed.warnings.isEmpty, isTrue);
-    expect(parsed.warnings.lines, isEmpty);
+    expect(parsed.warnings.items, isEmpty);
     final m = parsed.manifest;
     expect(m.schema, 1);
     expect(m.id, 'neon');
@@ -126,7 +127,7 @@ void main() {
     expect(parsed.manifest.seekbarPreview.isSinglePath, isTrue);
   });
 
-  test('wrong values produce exact warning lines and replacements without '
+  test('wrong values produce structured warnings and replacements without '
       'echoing text values', () {
     const secretText = 'INJECTED_UNTRUSTED_TEXT_PAYLOAD';
     final parsed = _ok(
@@ -148,18 +149,42 @@ void main() {
     expect(parsed.manifest.seekbar.primary, isNull);
 
     expect(parsed.warnings.total, 4);
-    expect(parsed.warnings.lines, [
-      'seekbar.track.density: unknown value (using mid)',
-      'seekbar.colors.primary: invalid color (using default)',
-      'seekbar.baseline: out of range 0.2..0.9 (using 0.2)',
-      'seekbar.glow: out of range 0..16 (using 16)',
+    expect(parsed.warnings.items, const [
+      SkinWarning(
+        path: 'seekbar.track.density',
+        problem: SkinWarningProblem.unknownValue,
+        fallback: SkinWarningFallback.value,
+        replacement: 'mid',
+      ),
+      SkinWarning(
+        path: 'seekbar.colors.primary',
+        problem: SkinWarningProblem.invalidColor,
+        fallback: SkinWarningFallback.defaultValue,
+      ),
+      SkinWarning(
+        path: 'seekbar.baseline',
+        problem: SkinWarningProblem.outOfRange,
+        min: 0.2,
+        max: 0.9,
+        fallback: SkinWarningFallback.value,
+        replacement: 0.2,
+      ),
+      SkinWarning(
+        path: 'seekbar.glow',
+        problem: SkinWarningProblem.outOfRange,
+        min: 0.0,
+        max: 16.0,
+        fallback: SkinWarningFallback.value,
+        replacement: 16.0,
+      ),
     ]);
-    for (final line in parsed.warnings.lines) {
-      expect(line, isNot(contains(secretText)));
+    for (final warning in parsed.warnings.items) {
+      expect(warning.toString(), isNot(contains(secretText)));
     }
   });
 
-  test('21 wrong values cap at 20 warnings plus "and 1 more"', () {
+  test('21 wrong recolor values cap at 20 warnings plus overflow 1 without '
+      'echoing recolor keys', () {
     final badRecolor = {
       for (var i = 0; i < 21; i++) 'group_$i': 'not-a-color-$i',
     };
@@ -178,8 +203,45 @@ void main() {
     expect(parsed.warnings.items, hasLength(maxSkinWarnings));
     expect(parsed.warnings.overflow, 1);
     expect(parsed.warnings.total, 21);
-    expect(parsed.warnings.lines, hasLength(21));
-    expect(parsed.warnings.lines.last, 'and 1 more');
+    for (final warning in parsed.warnings.items) {
+      expect(
+        warning,
+        const SkinWarning(
+          path: 'seekbar.thumb.recolor',
+          problem: SkinWarningProblem.invalidColor,
+          fallback: SkinWarningFallback.defaultValue,
+        ),
+      );
+      expect(warning.path, isNot(contains('group_')));
+      expect(warning.toString(), isNot(contains('group_')));
+    }
+  });
+
+  test('oversized thumb size [64, 64] scales to 32x32 and emits warning', () {
+    final parsed = _ok(
+      _validSkin({
+        'seekbar': {
+          'track': {'kind': 'flat'},
+          'thumb': {
+            'image': 'assets/t.png',
+            'size': [64, 64],
+          },
+        },
+      }),
+    );
+    final thumb = parsed.manifest.seekbar.thumb as SpriteThumb;
+    expect(thumb.width, 32);
+    expect(thumb.height, 32);
+    expect(parsed.warnings.items, const [
+      SkinWarning(
+        path: 'seekbar.thumb.size',
+        problem: SkinWarningProblem.outOfRange,
+        min: 4.0,
+        max: 32.0,
+        fallback: SkinWarningFallback.value,
+        replacement: [32.0, 32.0],
+      ),
+    ]);
   });
 
   test('long description is normalized to one paragraph, cut to 200 runes '
@@ -194,10 +256,16 @@ void main() {
     expect(desc.contains('  '), isFalse);
     expect(parsed.warnings.total, 1);
     expect(
-      parsed.warnings.lines.single,
-      'description: length 262 exceeds 200 (using cut to 200)',
+      parsed.warnings.items.single,
+      const SkinWarning(
+        path: 'description',
+        problem: SkinWarningProblem.truncated,
+        length: 262,
+        limit: 200,
+        fallback: SkinWarningFallback.truncated,
+      ),
     );
-    expect(parsed.warnings.lines.single, isNot(contains('Line1')));
+    expect(parsed.warnings.items.single.toString(), isNot(contains('Line1')));
   });
 
   test(
@@ -215,8 +283,14 @@ void main() {
       expect(cut.manifest.name.runes.length, 40);
       expect(cut.manifest.name.endsWith('…'), isTrue);
       expect(
-        cut.warnings.lines.single,
-        'name: length 41 exceeds 40 (using cut to 40)',
+        cut.warnings.items.single,
+        const SkinWarning(
+          path: 'name',
+          problem: SkinWarningProblem.truncated,
+          length: 41,
+          limit: 40,
+          fallback: SkinWarningFallback.truncated,
+        ),
       );
     },
   );
@@ -280,8 +354,13 @@ void main() {
     expect(parsed.manifest.seekbar.thumb, isNull);
     expect(parsed.warnings.total, 1);
     expect(
-      parsed.warnings.lines.single,
-      'seekbar.thumb.image: invalid thumb (using thumb dropped)',
+      parsed.warnings.items.single,
+      const SkinWarning(
+        path: 'seekbar.thumb.image',
+        problem: SkinWarningProblem.droppedPart,
+        part: 'thumb',
+        fallback: SkinWarningFallback.dropped,
+      ),
     );
   });
 }

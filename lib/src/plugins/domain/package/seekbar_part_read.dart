@@ -1,3 +1,4 @@
+import '../skins/skin_warning.dart';
 import 'json_read.dart';
 import 'package_problem.dart';
 import 'seekbar_field_read.dart';
@@ -108,8 +109,13 @@ SeekbarThumb _lottie(
         : f.refuse(
             '$path.paused',
             0,
-            problem: 'expected non-negative integer or freeze',
-            replacement: '0',
+            warning: () => const SkinWarning(
+              path: '$path.paused',
+              problem: SkinWarningProblem.wrongType,
+              expectedType: SkinExpectedType.pausedFrame,
+              fallback: SkinWarningFallback.value,
+              replacement: 0,
+            ),
           );
   }
   return LottieThumb(
@@ -149,9 +155,14 @@ SeekbarEmitter readSeekbarEmitter(Object? value, SeekbarFields f) {
         .toDouble();
     if (clamped != rawDouble) {
       f.warn(
-        '$path.rate',
-        'out of range ${formatSeekbarNum(emitterRateRange.min)}..${formatSeekbarNum(emitterRateRange.max)}',
-        formatSeekbarNum(clamped),
+        SkinWarning(
+          path: '$path.rate',
+          problem: SkinWarningProblem.outOfRange,
+          min: emitterRateRange.min,
+          max: emitterRateRange.max,
+          fallback: SkinWarningFallback.value,
+          replacement: clamped,
+        ),
       );
     }
     rate = clamped;
@@ -241,9 +252,14 @@ List<double> _thumbSize(JsonObject raw, SeekbarFields f, String path) {
   final ch = h.clamp(min, max).toDouble();
   if (cw != origW || ch != origH) {
     f.warn(
-      '$path.$at',
-      'out of range ${formatSeekbarNum(min)}..${formatSeekbarNum(max)}',
-      '[${formatSeekbarNum(cw)}, ${formatSeekbarNum(ch)}]',
+      SkinWarning(
+        path: '$path.$at',
+        problem: SkinWarningProblem.outOfRange,
+        min: min,
+        max: max,
+        fallback: SkinWarningFallback.value,
+        replacement: List<double>.unmodifiable([cw, ch]),
+      ),
     );
   }
   return [cw, ch];

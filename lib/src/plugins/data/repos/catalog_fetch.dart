@@ -63,17 +63,7 @@ Future<Result<FetchedCatalog, CatalogFetchError>> fetchCatalog(
         fetched.finalUrl,
         isReferenceAllowed: isCatalogReferenceAllowed(fetched.kind),
       )) {
-        Ok(:final value) => () {
-          final encoded = encodeCatalogChecked(value);
-          return Ok<FetchedCatalog, CatalogFetchError>(
-            FetchedCatalog(
-              catalog: value,
-              stored: encoded.json,
-              kind: fetched.kind,
-              skinsDroppedReason: encoded.skinsDroppedReason,
-            ),
-          );
-        }(),
+        Ok(:final value) => _finishFetch(value, fetched.kind),
         Err(:final error) => Err(
           CatalogFetchError(
             error == CatalogProblem.tooLarge
@@ -83,6 +73,35 @@ Future<Result<FetchedCatalog, CatalogFetchError>> fetchCatalog(
         ),
       };
   }
+}
+
+Result<FetchedCatalog, CatalogFetchError> _finishFetch(
+  Catalog parsed,
+  AddressKind kind,
+) {
+  final encoded = encodeCatalogChecked(parsed);
+  final droppedByCodec =
+      encoded.skinsDroppedReason == CatalogSkinsDropReason.encodedTooLarge &&
+      parsed.skins.isNotEmpty;
+  final catalog = droppedByCodec
+      ? Catalog(
+          name: parsed.name,
+          author: parsed.author,
+          entries: parsed.entries,
+          dropped: parsed.dropped,
+          skins: const [],
+          droppedSkins: parsed.droppedSkins + parsed.skins.length,
+          skinsDropReason: CatalogSkinsDropReason.encodedTooLarge,
+        )
+      : parsed;
+  return Ok(
+    FetchedCatalog(
+      catalog: catalog,
+      stored: encoded.json,
+      kind: kind,
+      skinsDroppedReason: encoded.skinsDroppedReason,
+    ),
+  );
 }
 
 CatalogFetchError _asError(FetchFailure failure) => switch (failure.kind) {

@@ -1,21 +1,11 @@
+import '../skins/skin_warning.dart';
 import 'json_read.dart';
 import 'seekbar_limits.dart';
 import 'seekbar_spec.dart';
 
 /// Callback notified in lenient mode for every wrong value replaced, clamped
-/// or dropped. Implementations must not expect raw text values from the JSON.
-typedef SeekbarWarningCallback = void Function(
-  String path,
-  String problem,
-  String replacement,
-);
-
-/// Formats a numeric bound or replacement cleanly (`16` instead of `16.0`).
-String formatSeekbarNum(num value) {
-  final d = value.toDouble();
-  if (d == d.truncateToDouble()) return d.toInt().toString();
-  return d.toString();
-}
+/// or dropped. Warnings never echo raw string text from the JSON.
+typedef SeekbarWarningCallback = void Function(SkinWarning warning);
 
 /// Reads single values of the `seekbar` block.
 ///
@@ -31,8 +21,8 @@ class SeekbarFields {
   final SeekbarWarningCallback? onWarning;
 
   /// Records a lenient-mode warning when [onWarning] is set.
-  void warn(String path, String problem, String replacement) {
-    onWarning?.call(path, problem, replacement);
+  void warn(SkinWarning warning) {
+    onWarning?.call(warning);
   }
 
   /// Strict: refuse every key of [raw] not in [allowed]; the path names it.
@@ -47,11 +37,10 @@ class SeekbarFields {
   T refuse<T>(
     String path,
     T? fallback, {
-    String problem = 'invalid value',
-    String? replacement,
+    required SkinWarning Function() warning,
   }) {
     if (!strict && fallback != null) {
-      warn(path, problem, replacement ?? '$fallback');
+      if (onWarning != null) warn(warning());
       return fallback;
     }
     invalid(path);
@@ -78,8 +67,13 @@ class SeekbarFields {
       return refuse(
         path,
         fb,
-        problem: 'expected number',
-        replacement: fb == null ? null : formatSeekbarNum(fb),
+        warning: () => SkinWarning(
+          path: path,
+          problem: SkinWarningProblem.wrongType,
+          expectedType: SkinExpectedType.number,
+          fallback: SkinWarningFallback.value,
+          replacement: fb,
+        ),
       );
     }
     final n = v.toDouble();
@@ -87,9 +81,14 @@ class SeekbarFields {
     if (strict) invalid(path);
     final clamped = n.clamp(lo, hi).toDouble();
     warn(
-      path,
-      'out of range ${formatSeekbarNum(lo)}..${formatSeekbarNum(hi)}',
-      formatSeekbarNum(clamped),
+      SkinWarning(
+        path: path,
+        problem: SkinWarningProblem.outOfRange,
+        min: lo,
+        max: hi,
+        fallback: SkinWarningFallback.value,
+        replacement: clamped,
+      ),
     );
     return clamped;
   }
@@ -109,14 +108,28 @@ class SeekbarFields {
       return refuse(
         '$path.$key',
         fallback,
-        problem: 'expected integer',
-        replacement: '$fallback',
+        warning: () => SkinWarning(
+          path: '$path.$key',
+          problem: SkinWarningProblem.wrongType,
+          expectedType: SkinExpectedType.integer,
+          fallback: SkinWarningFallback.value,
+          replacement: fallback,
+        ),
       );
     }
     if (v >= lo && v <= hi) return v;
     if (strict) invalid('$path.$key');
     final clamped = v.clamp(lo, hi);
-    warn('$path.$key', 'out of range $lo..$hi', '$clamped');
+    warn(
+      SkinWarning(
+        path: '$path.$key',
+        problem: SkinWarningProblem.outOfRange,
+        min: lo,
+        max: hi,
+        fallback: SkinWarningFallback.value,
+        replacement: clamped,
+      ),
+    );
     return clamped;
   }
 
@@ -137,8 +150,20 @@ class SeekbarFields {
     return refuse(
       '$path.$key',
       fallback,
-      problem: v is String ? 'unknown value' : 'expected string',
-      replacement: fallback.name,
+      warning: () => v is String
+          ? SkinWarning(
+              path: '$path.$key',
+              problem: SkinWarningProblem.unknownValue,
+              fallback: SkinWarningFallback.value,
+              replacement: fallback.name,
+            )
+          : SkinWarning(
+              path: '$path.$key',
+              problem: SkinWarningProblem.wrongType,
+              expectedType: SkinExpectedType.string,
+              fallback: SkinWarningFallback.value,
+              replacement: fallback.name,
+            ),
     );
   }
 
@@ -154,10 +179,15 @@ class SeekbarFields {
       return refuse(
         path,
         fallback,
-        problem: 'expected [a, b] numbers',
-        replacement: fallback == null
-            ? null
-            : '[${formatSeekbarNum(fallback[0])}, ${formatSeekbarNum(fallback[1])}]',
+        warning: () => SkinWarning(
+          path: path,
+          problem: SkinWarningProblem.wrongType,
+          expectedType: SkinExpectedType.numberPair,
+          fallback: SkinWarningFallback.value,
+          replacement: fallback == null
+              ? null
+              : List<double>.unmodifiable(fallback),
+        ),
       );
     }
     final a = (v[0] as num).toDouble();
@@ -167,9 +197,14 @@ class SeekbarFields {
     final ca = a.clamp(lo, hi).toDouble();
     final cb = b.clamp(lo, hi).toDouble();
     warn(
-      path,
-      'out of range ${formatSeekbarNum(lo)}..${formatSeekbarNum(hi)}',
-      '[${formatSeekbarNum(ca)}, ${formatSeekbarNum(cb)}]',
+      SkinWarning(
+        path: path,
+        problem: SkinWarningProblem.outOfRange,
+        min: lo,
+        max: hi,
+        fallback: SkinWarningFallback.value,
+        replacement: List<double>.unmodifiable([ca, cb]),
+      ),
     );
     return [ca, cb];
   }
@@ -185,12 +220,16 @@ class SeekbarFields {
     final p = pair(v, path, lo: lo, hi: hi);
     if (p[0] <= p[1]) return p;
     if (strict) invalid(path);
+    final swapped = [p[1], p[0]];
     warn(
-      path,
-      'min greater than max',
-      '[${formatSeekbarNum(p[1])}, ${formatSeekbarNum(p[0])}]',
+      SkinWarning(
+        path: path,
+        problem: SkinWarningProblem.reversedRange,
+        fallback: SkinWarningFallback.value,
+        replacement: List<double>.unmodifiable(swapped),
+      ),
     );
-    return [p[1], p[0]];
+    return swapped;
   }
 
   /// A boolean under `raw[key]`; false when absent (or, lenient, wrong).
@@ -202,8 +241,13 @@ class SeekbarFields {
         : refuse(
             '$path.$key',
             false,
-            problem: 'expected boolean',
-            replacement: 'false',
+            warning: () => SkinWarning(
+              path: '$path.$key',
+              problem: SkinWarningProblem.wrongType,
+              expectedType: SkinExpectedType.boolean,
+              fallback: SkinWarningFallback.value,
+              replacement: false,
+            ),
           );
   }
 
@@ -219,7 +263,13 @@ class SeekbarFields {
       }
     }
     if (strict) invalid(path);
-    warn(warningPath ?? path, 'invalid color', 'default');
+    warn(
+      SkinWarning(
+        path: warningPath ?? path,
+        problem: SkinWarningProblem.invalidColor,
+        fallback: SkinWarningFallback.defaultValue,
+      ),
+    );
     return null;
   }
 

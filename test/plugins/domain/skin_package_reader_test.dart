@@ -6,10 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog_parser.dart';
 import 'package:hilody/src/plugins/domain/package/image_header.dart';
+import 'package:hilody/src/plugins/domain/package/package_limits.dart';
 import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_warning.dart';
 
 import '../fixtures/image_bytes.dart';
 import '../fixtures/zip_builders.dart';
@@ -82,9 +84,9 @@ void main() {
         final bytes = file.readAsBytesSync();
         final pkg = _ok(bytes);
         expect(
-          pkg.warnings.lines,
+          pkg.warnings.items,
           isEmpty,
-          reason: '${file.path} produced warnings: ${pkg.warnings.lines}',
+          reason: '${file.path} produced warnings: ${pkg.warnings.items}',
         );
         expect(pkg.seekbarPreview.hasEmptyTile, isFalse, reason: file.path);
         final entry = byId[pkg.manifest.id];
@@ -132,40 +134,92 @@ void main() {
       expect(pkg.seekbarPreview.light, wrongSize);
       expect(pkg.seekbarPreview.dark, wrongSize);
       expect(pkg.seekbarPreview.hasEmptyTile, isFalse);
-      expect(pkg.warnings.lines, [
-        'preview.seekbar: 400x200 px, expected 800x320 px (using center-cropped)',
+      expect(pkg.warnings.items, const [
+        SkinWarning(
+          path: 'preview.seekbar',
+          problem: SkinWarningProblem.previewUnexpectedDimensions,
+          width: 400,
+          height: 200,
+          expectedWidth: seekbarPreviewWidth,
+          expectedHeight: seekbarPreviewHeight,
+          fallback: SkinWarningFallback.centerCropped,
+        ),
       ]);
     });
 
     test('broken, missing, oversized (>100 KiB), or >2048 px previews do not '
         'block reading and set the empty-tile flag', () {
-      final cases = <String, Map<String, Object>>{
-        'corrupt bytes': {
-          'preview/seekbar-light.webp': 'not-an-image',
-          'preview/seekbar-dark.webp': previewOk,
-        },
-        'animated PNG': {
-          'preview/seekbar-light.webp': pngBytes(800, 320, animated: true),
-          'preview/seekbar-dark.webp': previewOk,
-        },
-        'over 100 KiB': {
-          'preview/seekbar-light.webp': _padded(
-            previewOk,
-            maxSkinPreviewBytes + 1,
-          ),
-          'preview/seekbar-dark.webp': previewOk,
-        },
-        'over 2048 px': {
-          'preview/seekbar-light.webp': webpLossy(2049, 320),
-          'preview/seekbar-dark.webp': previewOk,
-        },
-        'missing file': {'preview/seekbar-dark.webp': previewOk},
-      };
+      final cases =
+          <String, ({Map<String, Object> files, SkinWarning expected})>{
+            'corrupt bytes': (
+              files: {
+                'preview/seekbar-light.webp': 'not-an-image',
+                'preview/seekbar-dark.webp': previewOk,
+              },
+              expected: const SkinWarning(
+                path: 'preview.seekbar.light',
+                problem: SkinWarningProblem.previewInvalidFormat,
+                fallback: SkinWarningFallback.emptyPreview,
+              ),
+            ),
+            'animated PNG': (
+              files: {
+                'preview/seekbar-light.webp': pngBytes(
+                  800,
+                  320,
+                  animated: true,
+                ),
+                'preview/seekbar-dark.webp': previewOk,
+              },
+              expected: const SkinWarning(
+                path: 'preview.seekbar.light',
+                problem: SkinWarningProblem.previewAnimated,
+                fallback: SkinWarningFallback.emptyPreview,
+              ),
+            ),
+            'over 100 KiB': (
+              files: {
+                'preview/seekbar-light.webp': _padded(
+                  previewOk,
+                  maxSkinPreviewBytes + 1,
+                ),
+                'preview/seekbar-dark.webp': previewOk,
+              },
+              expected: const SkinWarning(
+                path: 'preview.seekbar.light',
+                problem: SkinWarningProblem.previewTooLarge,
+                limit: maxSkinPreviewBytes,
+                fallback: SkinWarningFallback.emptyPreview,
+              ),
+            ),
+            'over 2048 px': (
+              files: {
+                'preview/seekbar-light.webp': webpLossy(2049, 320),
+                'preview/seekbar-dark.webp': previewOk,
+              },
+              expected: const SkinWarning(
+                path: 'preview.seekbar.light',
+                problem: SkinWarningProblem.previewDimensionsTooLarge,
+                width: 2049,
+                height: 320,
+                limit: maxSkinPreviewSide,
+                fallback: SkinWarningFallback.emptyPreview,
+              ),
+            ),
+            'missing file': (
+              files: {'preview/seekbar-dark.webp': previewOk},
+              expected: const SkinWarning(
+                path: 'preview.seekbar.light',
+                problem: SkinWarningProblem.previewNotFound,
+                fallback: SkinWarningFallback.emptyPreview,
+              ),
+            ),
+          };
 
       for (final entry in cases.entries) {
         final zip = buildZip({
           'skin.json': jsonEncode(_skinJson()),
-          ...entry.value,
+          ...entry.value.files,
         });
         final pkg = _ok(zip);
         expect(pkg.seekbarPreview.light, isNull, reason: entry.key);
@@ -173,7 +227,7 @@ void main() {
         expect(pkg.seekbarPreview.darkEmptyTile, isFalse, reason: entry.key);
         expect(pkg.seekbarPreview.hasEmptyTile, isTrue, reason: entry.key);
         expect(pkg.seekbarPreview.isEmptyTile, isFalse, reason: entry.key);
-        expect(pkg.warnings.isNotEmpty, isTrue, reason: entry.key);
+        expect(pkg.warnings.items, [entry.value.expected], reason: entry.key);
       }
 
       // Both broken -> isEmptyTile is true.
@@ -276,6 +330,27 @@ void main() {
           'skin.json': Uint8List(maxSkinManifestBytes + 1),
         });
         expect(_refused(tooBigManifest), isA<PackageTooLarge>());
+
+        expect(
+          _refused(Uint8List(maxSeekbarPackageBytes + 1)),
+          isA<PackageTooLarge>(),
+        );
+
+        final overUnpacked = buildZip({
+          'skin.json': jsonEncode(_skinJson()),
+          'preview/seekbar-light.webp': previewOk,
+          'preview/seekbar-dark.webp': previewOk,
+          'assets/a.png': Uint8List(600 * 1024),
+          'assets/b.png': Uint8List(600 * 1024),
+        });
+        expect(overUnpacked.length, lessThanOrEqualTo(maxSeekbarPackageBytes));
+        expect(_refused(overUnpacked), isA<PackageTooLarge>());
+
+        final tooManyEntries = buildZip({
+          'skin.json': jsonEncode(_skinJson()),
+          for (var i = 0; i < maxZipEntries; i++) 'assets/e$i.png': thumbPng,
+        });
+        expect(_refused(tooManyEntries), isA<TooManyEntries>());
       },
     );
   });

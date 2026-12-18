@@ -1,12 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/data/repos/catalog_codec.dart';
+import 'package:hilody/src/plugins/data/repos/catalog_fetch.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog_parser.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
+
+import 'services_test_support.dart';
 
 void main() {
   final repoUrl = Uri.parse(
@@ -166,6 +170,72 @@ void main() {
       };
       expect(decoded.entries.map((e) => e.slug), ['keep-me']);
       expect(decoded.skins, isEmpty);
+      expect(decoded.skinsDropReason, CatalogSkinsDropReason.encodedTooLarge);
     },
   );
+
+  test('fetchCatalog drops skins in memory to match storage when encoded size '
+      'exceeds 1 MiB', () async {
+    final baseUrl = Uri.parse(
+      'https://cdn.example.com/${'p' * 650}/skins.json',
+    );
+    final wireJson = jsonEncode({
+      'metadata': {'name': 'Big Repo', 'author': 'hilody'},
+      'data': [
+        {
+          'slug': 'keep-me',
+          'type': 'lyrics',
+          'name': 'Keep Me',
+          'version': 1,
+          'apiVersion': 1,
+          'hosts': ['example.com'],
+          'path': 'keep.zip',
+        },
+      ],
+      'skins': [
+        for (var i = 0; i < 500; i++)
+          {
+            'id': 'skin-$i',
+            'name': 'Skin $i',
+            'version': 1,
+            'schema': 1,
+            'parts': ['seekbar'],
+            'path': 's$i.zip',
+            'preview': {
+              'seekbar': {'light': 'l$i.webp', 'dark': 'd$i.webp'},
+            },
+          },
+      ],
+    });
+    final wireBytes = Uint8List.fromList(utf8.encode(wireJson));
+    expect(wireBytes.length, lessThanOrEqualTo(maxCatalogBytes));
+
+    final fetcher = FakeFetcher(
+      (_) async => served(wireBytes, url: baseUrl, kind: AddressKind.public),
+    );
+    final fetched = switch (await fetchCatalog(fetcher, baseUrl)) {
+      Ok(:final value) => value,
+      Err(:final error) => fail('fetch failed: ${error.error}'),
+    };
+
+    expect(fetched.catalog.entries.map((e) => e.slug), ['keep-me']);
+    expect(fetched.catalog.skins, isEmpty);
+    expect(
+      fetched.catalog.skinsDropReason,
+      CatalogSkinsDropReason.encodedTooLarge,
+    );
+    expect(fetched.skinsDroppedReason, CatalogSkinsDropReason.encodedTooLarge);
+
+    final decoded = switch (decodeCatalog(
+      fetched.stored,
+      baseUrl,
+      fetched.kind,
+    )) {
+      Ok(:final value) => value,
+      Err(:final error) => fail('decode failed: $error'),
+    };
+    expect(decoded.entries.map((e) => e.slug), ['keep-me']);
+    expect(decoded.skins, isEmpty);
+    expect(decoded.skinsDropReason, CatalogSkinsDropReason.encodedTooLarge);
+  });
 }

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 
+import '../skins/skin_limits.dart' show skinPreviewPathPattern;
 import 'capped_output.dart';
 import 'icon_check.dart';
 import 'package_limits.dart';
@@ -11,12 +12,6 @@ import 'zip_entry_names.dart';
 
 // `src/<name>.js`, flat; the whole file name is restricted.
 final _scriptPath = RegExp(r'^src/([A-Za-z0-9_.-]+\.js)$');
-
-// Preview image inside a skin zip: `<name>.(png|webp)` at root or under
-// `preview/`, flat, restricted characters.
-final _skinPreviewPath = RegExp(
-  r'^(?:preview/)?[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\.(png|webp)$',
-);
 
 /// The header of an `assets/<name>` entry. Reading the zip does not inflate
 /// it: only [inflate] does, and only a seekbar package asks for that.
@@ -229,7 +224,7 @@ SkinZipContents readSkinZip(Uint8List bytes) {
     } else if (name.startsWith('assets/') &&
         assetFileName.hasMatch(name.substring(7))) {
       assetHeaders[name.substring(7)] = ZipAssetEntry._(name, header);
-    } else if (_skinPreviewPath.hasMatch(name) && !name.contains('..')) {
+    } else if (skinPreviewPathPattern.hasMatch(name) && !name.contains('..')) {
       previewHeaders[name] = ZipAssetEntry._(name, header);
     }
   }
