@@ -81,8 +81,9 @@ class ToolBatch {
   }
 
   /// Skips open [cards] (left behind after a failed skip in a halted, limited,
-  /// stopped or too-large turn). Re-reads each row from the store first; false
-  /// when a transition throws.
+  /// stopped or too-large turn, or during restart recovery). Re-reads each row
+  /// from the store first; false when a transition throws or does not move the
+  /// row.
   Future<bool> skipCards(
     List<AiMessage> cards, {
     required String text,
@@ -96,7 +97,13 @@ class ToolBatch {
               fresh.state != AiMessageState.pending)) {
         continue;
       }
-      if (!await _skip(fresh, text, reason: reason, from: fresh.state)) {
+      if (!await _skip(
+        fresh,
+        text,
+        reason: reason,
+        from: fresh.state,
+        requireTransition: true,
+      )) {
         return false;
       }
     }
@@ -128,26 +135,32 @@ class ToolBatch {
     String? reason,
     List<AiPart> extra = const [],
     AiMessageState from = AiMessageState.allowed,
+    bool requireTransition = false,
   }) async {
     final call = callOf(card);
-    if (call == null) return true;
+    // A row missing its call part cannot build skipped parts: quarantine it
+    // with a state-only move (parts unchanged) so it never stays open.
+    final parts = call == null
+        ? null
+        : [...skippedParts(card, call, text, reason: reason), ...extra];
     return _guard(
       () => ctx.store.transition(
         card.id,
         from: from,
         to: AiMessageState.skipped,
-        parts: [
-          ...skippedParts(card, call, text, reason: reason),
-          ...extra,
-        ],
+        parts: parts,
       ),
+      requireResult: requireTransition,
     );
   }
 
-  Future<bool> _guard(Future<Object?> Function() body) async {
+  Future<bool> _guard(
+    Future<bool> Function() body, {
+    bool requireResult = false,
+  }) async {
     try {
-      await body();
-      return true;
+      final moved = await body();
+      return requireResult ? moved : true;
     } on Object catch (e, s) {
       ctx.report(e, s);
       return false;
@@ -230,7 +243,7 @@ class ToolBatch {
           : BatchEnd.failed;
     }
 
-    if (tool!.risk == ToolRisk.write && ctx.detachedWrites > 0) {
+    if (tool!.risk == ToolRisk.write && ctx.hasDetachedWrites) {
       return await _skip(card, writeStillRunningText)
           ? BatchEnd.halt
           : BatchEnd.failed;

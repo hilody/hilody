@@ -351,6 +351,7 @@ class ChatSessionController extends Notifier<ChatSessionState> {
         _log.warning('startup sweep failed: ${e.runtimeType}', e, s);
       }
     }
+    final needsRecovery = !_recoveredConversations.contains(id);
     final driver = LoopDriver(
       conversationId: id,
       store: LoopStoreAdapter(ref.read(aiConversationStoreProvider)),
@@ -360,17 +361,15 @@ class ChatSessionController extends Notifier<ChatSessionState> {
         onStatus: (s) => ref.read(chatStreamStatusProvider.notifier).set(s),
       ),
       env: _env,
+      recoveryPending: needsRecovery,
+      onRecovered: () {
+        if (ref.mounted) _recoveredConversations.add(id);
+      },
       onInternalError: (e, s) =>
           _log.warning('chat loop failure: ${e.runtimeType}', e, s),
     );
-    if (!_recoveredConversations.contains(id)) {
-      try {
-        if (await driver.recoverAfterRestart()) {
-          _recoveredConversations.add(id);
-        }
-      } on Object catch (e, s) {
-        _log.warning('startup recovery failed: ${e.runtimeType}', e, s);
-      }
+    if (needsRecovery) {
+      await driver.recoverAfterRestart();
     }
     if (!ref.mounted) {
       await driver.dispose();
@@ -382,7 +381,11 @@ class ChatSessionController extends Notifier<ChatSessionState> {
       _lastLive = e;
       if (!_live.isClosed) _live.add(e);
     });
-    state = ChatSessionState(conversationId: id);
+    state = ChatSessionState(
+      conversationId: id,
+      turnState: driver.turnState,
+      lastView: driver.lastView,
+    );
     await driver.inspect();
   }
 

@@ -7,6 +7,9 @@ import '../input/chat_input_builder.dart';
 import '../settings/tool_groups.dart';
 import '../tools/ai_tool_registry.dart';
 import '../tools/tool_env.dart';
+import 'detached_writes.dart';
+
+export 'detached_writes.dart';
 
 bool _allGroupsOn(AiToolGroup group) => true;
 
@@ -63,6 +66,9 @@ abstract interface class LoopEnvironment {
 
   /// The ports tools use (the driver adds the turn's item usage).
   ToolEnv get toolEnv;
+
+  /// App-scoped tracker of timed-out write futures still pending past grace.
+  DetachedWriteTracker get detachedWrites;
 
   Future<LoopSettings> settings();
 

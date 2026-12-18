@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import '../conversation/ai_conversation.dart';
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
@@ -70,26 +68,15 @@ class LoopContext {
   /// The user asked to stop the turn.
   bool stopRequested = false;
 
-  /// Timed-out write futures of this driver still pending past the grace
-  /// window. While > 0, new writes are skipped instead of running alongside
-  /// the detached write.
-  int detachedWrites = 0;
+  /// Whether any timed-out write future in this app run is still pending past
+  /// its grace window. While true, new writes are skipped instead of running
+  /// alongside the detached write.
+  bool get hasDetachedWrites => env.detachedWrites.hasPending;
 
   /// Tracks a timed-out write [pending] past the grace window until it settles,
   /// reporting any late error.
   void trackDetachedWrite(Future<Object?> pending) {
-    detachedWrites++;
-    unawaited(
-      pending.then<void>(
-        (_) {
-          if (detachedWrites > 0) detachedWrites--;
-        },
-        onError: (Object error, StackTrace stack) {
-          if (detachedWrites > 0) detachedWrites--;
-          report(error, stack);
-        },
-      ),
-    );
+    env.detachedWrites.track(pending, onError: report);
   }
 
   /// Reads the conversation; null when it is gone.

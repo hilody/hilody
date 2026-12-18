@@ -145,13 +145,17 @@ refuse them.
     also sets `internalErrorView` and goes through `_finish(TurnState.error)`).
     **Fail-closed barrier:** any tool row of the round left `unknown` or `error`
     without a `ToolResultPart` (healed from `running`, swept after a crash, or
-    marked `error(too_large)` when result parts exceeded the row cap) blocks all
+    marked `error(too_large)` when result parts exceeded the row cap), or
+    already `skipped` with `reason == 'interrupted'` / `interruptedSkippedText`
+    (for instance after a partly completed restart recovery), blocks all
     remaining `allowed` siblings: `haltedRoundSkip` skips them with
     `interruptedSkippedText` (`reason: 'interrupted'`) instead of running them,
-    and `_missingResultText` maps `running` rows (like `unknown`) to the
-    unknown-result wording. For flights started by `send`, `allow`, or `deny`,
+    and `_missingResultText` maps result-less `running` and `error` rows (like
+    `unknown`) to unknown-result wording (never "did not run" or "The tool
+    failed"). For flights started by `send`, `allow`, or `deny`,
     that barrier skip halts the turn (`haltTurn: true`); for flights started by
-    `retry()`, it uses `haltTurn: false` so the loop closes the remaining cards
+    `retry()`, it uses `haltTurn: false` (preserved across a wake in the same
+    pump until the first model attempt) so the loop closes the remaining cards
     as interrupted and asks the model again with what happened. On a later retry
     in a halted, limited, stopped, or too-large round, open `allowed` / `pending`
     rows are still skipped first (`SkipCards` and re-check in `ToolBatch._runOne`)
@@ -184,11 +188,16 @@ refuse them.
     the turn ends as a limit, like any limit (`BatchEnd.limit`). When a Stop
     came before the timeout, a cancelled write keeps the stop wording. A hung
     `execute()` past the grace cannot be killed in Dart — only kept from
-    running anything after it in the turn; **detached-write guard:** the driver
-    counts detached timed-out write futures (`LoopContext.detachedWrites`) until
-    each settles (cleared on `dispose`), and while `> 0`, `ToolBatch._runOne`
-    skips any new write with `writeStillRunningText` and halts while reads still
-    run. The wait for the tool itself is bounded by `toolTimeout + writeGrace`
+    running anything after it in the turn; **detached-write guard:** an
+    app-scoped `DetachedWriteTracker` (`aiDetachedWritesProvider`, passed via
+    `LoopEnvironment.detachedWrites`) tracks detached timed-out write futures
+    across every conversation and driver disposal until each settles (value or
+    error); driver `dispose()` drops only subscriptions and stops the active
+    flight. While any detached write is unsettled, reads before a guarded write
+    still run, and when a write reaches `ToolBatch._runOne` it is skipped with
+    `writeStillRunningText` and halts the batch (`BatchEnd.halt`), so every
+    later card in that batch — later reads included — is skipped with
+    `writeStillRunningText`. The wait for the tool itself is bounded by `toolTimeout + writeGrace`
     (35 s); `stop()` / `dispose()` / `runExclusive` also wait for the store
     writes around it and, in ask mode, for a write's preview, which have no
     deadline of their own.
@@ -287,10 +296,19 @@ refuse them.
     `cutOffByClose`), and stray `running` tool calls become `unknown`. Provider
     blobs stay; nothing calls the model. An `unknown` write is **never**
     automatically re-executed because side effects may already have committed.
-  - **Restart recovery for unstarted allowed cards:** once per app run per
-    conversation (`ChatSessionController._recoveredConversations`), before the
-    driver is exposed for any armed action, `LoopDriver.recoverAfterRestart()`
-    skips any `allowed` cards of the latest turn that never started (with
-    `interruptedSkippedText` and `reason: 'interrupted'`, or the round's
-    existing limit/too-large/halt skip wording if already set). `pending` cards
-    stay unchanged so the user can approve or let them expire normally.
+  - **Restart recovery for unstarted allowed cards (D5 / D6):** once per app run
+    per conversation (`ChatSessionController._recoveredConversations`), before
+    the driver is exposed for any armed action, `LoopDriver.recoverAfterRestart()`
+    checks the latest round: when it has at least one unstarted `allowed` (or
+    `running`) card or an interrupted barrier from a partial recovery, **all**
+    open cards of that round (`allowed` and `pending`) are skipped as
+    interrupted (`interruptedSkippedText`, `reason: 'interrupted'`, or the
+    round's existing limit/too-large/halt skip wording if already set); a row
+    missing its `ToolCallPart` is quarantined via a state-only move to
+    `skipped`. A round with only `pending` cards stays untouched so the user can
+    approve or let them expire normally. Recovery succeeds only when every
+    transition succeeds and a fresh snapshot confirms no targeted row remains
+    open; on failure, `LoopDriver` keeps recovery pending and ends in
+    `TurnState.error` (`internalErrorView`), gating every armed operation
+    (`retry`, `allow`, `deny`, `send`) to re-run recovery first inside its own
+    flight so no old call can ever execute.

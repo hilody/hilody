@@ -151,14 +151,22 @@ class FakeEnv implements LoopEnvironment {
   final AiToolRegistry registry;
   @override
   ToolEnv toolEnv = fakeEnv();
+  @override
+  final DetachedWriteTracker detachedWrites = DetachedWriteTracker();
   LoopSettings current = const LoopSettings();
   LoopPlugin? installed = pluginOf();
 
   /// Runs when the loop asks for the plugin (between reading and writing).
   Future<void> Function()? onPlugin;
 
+  /// Runs when the loop reads settings (between snapshot and decision).
+  Future<void> Function()? onSettings;
+
   @override
-  Future<LoopSettings> settings() async => current;
+  Future<LoopSettings> settings() async {
+    await onSettings?.call();
+    return current;
+  }
 
   @override
   Future<LoopPlugin?> plugin(AiConversation conversation) async {
@@ -221,17 +229,23 @@ class Rig {
 
   /// A fresh driver on the same data, like the app after a restart.
   LoopDriver newDriver({
+    int? conversationId,
+    LoopStore? store,
     Duration toolTimeout = const Duration(seconds: 30),
     Duration writeGrace = const Duration(seconds: 5),
+    bool recoveryPending = false,
+    void Function()? onRecovered,
   }) => LoopDriver(
-    conversationId: conv.id,
-    store: LoopStoreAdapter(store),
+    conversationId: conversationId ?? conv.id,
+    store: store ?? LoopStoreAdapter(this.store),
     runner: runner,
     env: env,
     now: () => clock(),
     toolTimeout: toolTimeout,
     writeGrace: writeGrace,
     newBoundary: () => 'kfixedbound',
+    recoveryPending: recoveryPending,
+    onRecovered: onRecovered,
     onInternalError: (e, s) => errors.add(e),
   );
 

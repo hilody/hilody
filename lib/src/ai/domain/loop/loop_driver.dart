@@ -43,6 +43,8 @@ class LoopDriver {
     Duration liveFlushInterval = const Duration(seconds: 1),
     String Function()? newBoundary,
     this.onInternalError,
+    this._recoveryPending = false,
+    this._onRecovered,
     this.loop = const ChatLoop(),
   }) : _store = store,
        _env = env,
@@ -81,6 +83,7 @@ class LoopDriver {
   final LoopStore _store;
   final LoopEnvironment _env;
   final ModelRoundRunner _runner;
+  final void Function()? _onRecovered;
 
   /// Called with every failure the driver caught instead of throwing.
   final void Function(Object error, StackTrace stack)? onInternalError;
@@ -97,6 +100,7 @@ class LoopDriver {
 
   final _gate = FlightGate();
   bool _disposed = false;
+  bool _recoveryPending;
 
   /// The stop comes from the user's Stop (not a switch, open or dispose).
   bool _userStop = false;
@@ -127,6 +131,13 @@ class LoopDriver {
     if (flight == null) return const DriverBusy();
     final int id;
     try {
+      if (_recoveryPending && !await _recoverInFlight()) {
+        _lastView = internalErrorView;
+        _setState(TurnState.error);
+        _gate.clearUserStop();
+        _release(flight);
+        return const DriverFailed();
+      }
       await _cards.skipOpen(newMessageText, ConfirmStatus.deniedByNewMessage);
       id = await _store.appendUser(conversationId, parts);
     } on Object catch (e, s) {
@@ -145,12 +156,24 @@ class LoopDriver {
     if (_disposed) return const DriverClosed();
     final flight = _reserve();
     if (flight == null) return const DriverBusy();
-    try {
-      await _healStrayStreaming();
-    } on Object catch (e, s) {
-      _report(e, s);
-    }
-    unawaited(_fly(flight, body: () => _pump(fromRetry: true)));
+    unawaited(
+      _fly(
+        flight,
+        body: () async {
+          if (_recoveryPending && !await _recoverInFlight()) {
+            _lastView = internalErrorView;
+            await _finish(TurnState.error);
+            return;
+          }
+          try {
+            await _healStrayStreaming();
+          } on Object catch (e, s) {
+            _report(e, s);
+          }
+          await _pump(fromRetry: true);
+        },
+      ),
+    );
     return DriverStarted(flight.future);
   }
 
@@ -159,6 +182,7 @@ class LoopDriver {
   /// tool does not run if they differ at execution) and, when [shownTrackIds]
   /// is passed from a previewed card, restricts writes to those songs.
   Future<CardAnswer> allow(String callId, {List<int>? shownTrackIds}) async {
+    if (!await _ensureRecoveredForAnswer()) return CardAnswer.notPending;
     final found = await _cards.pendingCard(callId);
     if (found == null) return CardAnswer.notPending;
     final (snap, card, call) = found;
@@ -193,6 +217,7 @@ class LoopDriver {
 
   /// The user declines the pending call [callId]; the model is told.
   Future<CardAnswer> deny(String callId) async {
+    if (!await _ensureRecoveredForAnswer()) return CardAnswer.notPending;
     final found = await _cards.pendingCard(callId);
     if (found == null) return CardAnswer.notPending;
     final (_, card, call) = found;
@@ -301,51 +326,146 @@ class LoopDriver {
     await inspect();
   }
 
-  /// Skips any `allowed` cards left unstarted in the latest turn from an
-  /// earlier app run as interrupted. Pending cards stay unchanged. Call once
-  /// per conversation per app run before its first armed action.
+  /// Skips open cards of the latest round when restart recovery finds an
+  /// unstarted `allowed` card (D5 + D6) or an interrupted barrier from a
+  /// partial recovery. A round with only `pending` cards stays untouched. Call
+  /// once per conversation per app run before its first armed action; on
+  /// failure, recovery stays pending and the driver ends in error with
+  /// [internalErrorView] so no armed action can run old calls.
   Future<bool> recoverAfterRestart() async {
     if (_disposed) return false;
     final flight = _reserve();
     if (flight == null) return false;
+    var ok = false;
+    await _fly(
+      flight,
+      body: () async {
+        ok = await _recoverInFlight();
+        if (!ok) {
+          _lastView = internalErrorView;
+          await _finish(TurnState.error);
+        }
+      },
+    );
+    return ok;
+  }
+
+  Future<bool> _ensureRecoveredForAnswer() async {
+    while (_recoveryPending) {
+      if (_disposed) return false;
+      final flight = _reserve();
+      if (flight == null) {
+        await _gate.current?.future;
+        if (!_recoveryPending) return !_disposed;
+        continue;
+      }
+      var ok = false;
+      await _fly(
+        flight,
+        body: () async {
+          ok = await _recoverInFlight();
+          if (!ok) {
+            _lastView = internalErrorView;
+            await _finish(TurnState.error);
+          }
+        },
+      );
+      if (!ok) return false;
+      await inspect();
+    }
+    return !_disposed;
+  }
+
+  Future<bool> _recoverInFlight() async {
     try {
       final snap = await _ctx.snapshot();
       final transcript = snap?.transcript;
-      if (snap == null || transcript == null) return true;
-      final allowed = [
-        for (final r in transcript.rows)
-          if (r.role == AiMessageRole.tool && r.state == AiMessageState.allowed)
-            r,
-      ];
-      if (allowed.isEmpty) return true;
-      final String text;
-      final String? reason;
-      if (transcript.hitLimit) {
-        text = limitSkippedText;
-        reason = null;
-      } else if (transcript.hitTooLarge) {
-        text = tooLargeSkippedText;
-        reason = AiErrorCode.tooLarge.wire;
-      } else {
-        final last = transcript.assistants.lastOrNull;
-        final cards = last == null ? transcript.rows : transcript.cardsOf(last);
-        final halt = haltedRoundSkip(cards);
-        text = halt?.text ?? interruptedSkippedText;
-        reason = halt != null ? halt.reason : 'interrupted';
+      if (snap == null || transcript == null) {
+        _recoveryPending = false;
+        _onRecovered?.call();
+        return true;
       }
-      return await _tools.skipCards(allowed, text: text, reason: reason);
+      final targets = _recoveryTargets(transcript);
+      if (targets.isNotEmpty) {
+        final String text;
+        final String? reason;
+        if (transcript.hitLimit) {
+          text = limitSkippedText;
+          reason = null;
+        } else if (transcript.hitTooLarge) {
+          text = tooLargeSkippedText;
+          reason = AiErrorCode.tooLarge.wire;
+        } else {
+          final last = transcript.assistants.lastOrNull;
+          final cards = last == null
+              ? transcript.rows
+              : transcript.cardsOf(last);
+          final halt = haltedRoundSkip(cards);
+          text = halt?.text ?? interruptedSkippedText;
+          reason = halt != null ? halt.reason : 'interrupted';
+        }
+        if (!await _tools.skipCards(targets, text: text, reason: reason)) {
+          _recoveryPending = true;
+          return false;
+        }
+      }
+      final after = await _ctx.snapshot();
+      final afterTranscript = after?.transcript;
+      if (afterTranscript != null &&
+          _recoveryTargets(afterTranscript).isNotEmpty) {
+        _recoveryPending = true;
+        return false;
+      }
+      _recoveryPending = false;
+      _onRecovered?.call();
+      return true;
     } on Object catch (e, s) {
       _report(e, s);
+      _recoveryPending = true;
       return false;
-    } finally {
-      _release(flight);
     }
+  }
+
+  List<AiMessage> _recoveryTargets(LoopTranscript transcript) {
+    if (transcript.hitLimit || transcript.hitTooLarge) {
+      return [
+        for (final r in transcript.rows)
+          if (r.role == AiMessageRole.tool &&
+              (r.state == AiMessageState.allowed ||
+                  r.state == AiMessageState.pending))
+            r,
+      ];
+    }
+    final last = transcript.assistants.lastOrNull;
+    final cards = last == null ? transcript.rows : transcript.cardsOf(last);
+    final open = [
+      for (final c in cards)
+        if (c.role == AiMessageRole.tool &&
+            (c.state == AiMessageState.allowed ||
+                c.state == AiMessageState.pending))
+          c,
+    ];
+    if (open.isEmpty) return const [];
+    final hasAllowedOrRunning = cards.any(
+      (c) =>
+          c.role == AiMessageRole.tool &&
+          (c.state == AiMessageState.allowed ||
+              c.state == AiMessageState.running),
+    );
+    if (hasAllowedOrRunning) return open;
+    final halt = haltedRoundSkip(cards);
+    if (halt != null && halt.reason == 'interrupted') return open;
+    return const [];
   }
 
   /// Reads the stored turn and sets [turnState] without running anything
   /// (call it when a conversation opens). Cards past 24 hours are marked
-  /// expired. Returns what a tap could do next; null while a turn runs.
-  Future<LoopAction?> inspect() => _inspector.inspect();
+  /// expired. Returns what a tap could do next; null while a turn runs or
+  /// restart recovery is still pending.
+  Future<LoopAction?> inspect() {
+    if (_recoveryPending) return Future.value(null);
+    return _inspector.inspect();
+  }
 
   /// Writes the streamed text so far (the app goes to the background).
   Future<void> flushLive() => _round.flushLive();
@@ -358,7 +478,6 @@ class LoopDriver {
     if (_disposed) return;
     _disposed = true;
     await _stopActive();
-    _ctx.detachedWrites = 0;
     await _states.close();
     await _live.close();
   }
@@ -412,6 +531,11 @@ class LoopDriver {
   }
 
   Future<void> _pump({bool fromRetry = false}) async {
+    if (_recoveryPending && !await _recoverInFlight()) {
+      _lastView = internalErrorView;
+      await _finish(TurnState.error);
+      return;
+    }
     var continueInterrupted = fromRetry;
     while (true) {
       final snap = await _ctx.snapshot();
@@ -482,9 +606,10 @@ class LoopDriver {
           await _cards.expire(snap, cardIds);
         case AwaitConfirms():
           // An answer that came in meanwhile is picked up here (the flight
-          // is released in the same step); a stop is handled at the top.
+          // is released in the same step); a stop is handled at the top. Keep
+          // continueInterrupted across a wake in the same retry pump until the
+          // first model attempt.
           if (_ctx.stopRequested || _gate.takeWake()) {
-            continueInterrupted = false;
             continue;
           }
           _setState(TurnState.awaitingConfirm);

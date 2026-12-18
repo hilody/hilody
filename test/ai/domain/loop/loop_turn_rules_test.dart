@@ -10,6 +10,7 @@ import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/parts_codec.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
+import 'package:hilody/src/ai/domain/input/history_turns.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/loop_driver.dart';
 import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
@@ -117,6 +118,25 @@ class _FailTransitionStore extends LoopStoreAdapter {
       parts: parts,
       error: error,
     );
+  }
+}
+
+class _PauseLatestTurnStore extends LoopStoreAdapter {
+  _PauseLatestTurnStore(super.store, {required this.pauseOnCall});
+
+  final int pauseOnCall;
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  int _calls = 0;
+
+  @override
+  Future<List<HistoryRow>> latestTurn(int conversationId) async {
+    _calls++;
+    if (_calls == pauseOnCall) {
+      if (!entered.isCompleted) entered.complete();
+      await release.future;
+    }
+    return super.latestTurn(conversationId);
   }
 }
 
@@ -1696,196 +1716,362 @@ void main() {
       );
     }
 
-    test('CX-1c: failing running->done after grace OK skips sibling as '
-        'interrupted on retry and asks model', () async {
-      final pending = Completer<ToolOutcome>();
-      bool Function()? cancelled;
-      final sibling = _write('write_b');
-      rig = await Rig.create(
-        permission: AiPermission.auto,
-        tools: [
-          _LateErrorWriteTool(pending, onStart: (c) => cancelled = c),
-          sibling,
-        ],
-        script: [
-          replies('', calls: [toolCall('late_write'), toolCall('write_b')]),
-          replies('recovered'),
-        ],
-      );
-      final failStore = _FailTransitionStore(
-        rig.store,
-        failFrom: AiMessageState.running,
-        failTo: AiMessageState.done,
-      );
-      await rig.driver.dispose();
-      rig.driver = LoopDriver(
-        conversationId: rig.conv.id,
-        store: failStore,
-        runner: rig.runner,
-        env: rig.env,
-        now: () => rig.clock(),
-        toolTimeout: const Duration(milliseconds: 50),
-        writeGrace: const Duration(seconds: 2),
-        newBoundary: () => 'kfixedbound',
-        onInternalError: (e, s) => rig.errors.add(e),
-      );
+    for (final sweepFirst in [false, true]) {
+      test('CX-1c: failing running->done after grace OK skips sibling as '
+          'interrupted on retry and asks model (sweep=$sweepFirst)', () async {
+        final pending = Completer<ToolOutcome>();
+        bool Function()? cancelled;
+        final sibling = _write('write_b');
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [
+            _LateErrorWriteTool(pending, onStart: (c) => cancelled = c),
+            sibling,
+          ],
+          script: [
+            replies('', calls: [toolCall('late_write'), toolCall('write_b')]),
+            replies('recovered'),
+          ],
+        );
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.running,
+          failTo: AiMessageState.done,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          toolTimeout: const Duration(milliseconds: 50),
+          writeGrace: const Duration(seconds: 2),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
 
-      final started = await rig.driver.send([const TextPart('go')]);
-      await until(() => cancelled != null && cancelled!(), what: 'timeout');
-      pending.complete(const ToolOutcome.ok('{}'));
-      await (started as DriverStarted).done;
+        final started = await rig.driver.send([const TextPart('go')]);
+        await until(() => cancelled != null && cancelled!(), what: 'timeout');
+        pending.complete(const ToolOutcome.ok('{}'));
+        await (started as DriverStarted).done;
 
-      expect(failStore.thrown, 1);
-      expect(cardStates(await rig.cards()), [
-        'late_write:running',
-        'write_b:allowed',
-      ]);
+        expect(failStore.thrown, 1);
+        expect(cardStates(await rig.cards()), [
+          'late_write:running',
+          'write_b:allowed',
+        ]);
 
-      final second = rig.newDriver();
-      await ((await second.retry()) as DriverStarted).done;
+        if (sweepFirst) {
+          expect((await rig.store.sweepAfterCrash()).unknown, 1);
+        }
 
-      expect(sibling.runs, isEmpty);
-      final after = await rig.cards();
-      expect(cardStates(after), ['late_write:unknown', 'write_b:skipped']);
-      expect(resultText(after[1]), interruptedSkippedText);
-      expect(rig.runner.runs, 2);
-      await second.dispose();
-    });
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
 
-    test('CX-1d: failing running->done after Stop skips sibling as interrupted '
-        'on retry and asks model', () async {
-      final startedGate = Completer<void>();
-      final finishGate = Completer<void>();
-      final sibling = _write('write_b');
-      rig = await Rig.create(
-        permission: AiPermission.auto,
-        tools: [
-          _write(
-            'write_a',
-            onRun: (_, _) async {
-              startedGate.complete();
-              await finishGate.future;
-              return const ToolOutcome.ok('{}');
-            },
+        expect(sibling.runs, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), ['late_write:unknown', 'write_b:skipped']);
+        expect(resultText(after[1]), interruptedSkippedText);
+        expect(rig.runner.runs, 2);
+        await second.dispose();
+      });
+
+      test('CX-1d: failing running->done after Stop skips sibling as '
+          'interrupted on retry and asks model (sweep=$sweepFirst)', () async {
+        final startedGate = Completer<void>();
+        final finishGate = Completer<void>();
+        final sibling = _write('write_b');
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [
+            _write(
+              'write_a',
+              onRun: (_, _) async {
+                startedGate.complete();
+                await finishGate.future;
+                return const ToolOutcome.ok('{}');
+              },
+            ),
+            sibling,
+          ],
+          script: [
+            replies('', calls: [toolCall('write_a'), toolCall('write_b')]),
+            replies('recovered'),
+          ],
+        );
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.running,
+          failTo: AiMessageState.done,
+          alsoFailSkip: true,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        final started = await rig.driver.send([const TextPart('go')]);
+        await startedGate.future;
+        final stopping = rig.driver.stop();
+        finishGate.complete();
+        await stopping;
+        await (started as DriverStarted).done;
+
+        expect(cardStates(await rig.cards()), [
+          'write_a:running',
+          'write_b:allowed',
+        ]);
+
+        if (sweepFirst) {
+          expect((await rig.store.sweepAfterCrash()).unknown, 1);
+        }
+
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
+
+        expect(sibling.runs, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), ['write_a:unknown', 'write_b:skipped']);
+        expect(resultText(after[1]), interruptedSkippedText);
+        expect(rig.runner.runs, 2);
+        await second.dispose();
+      });
+
+      test('CX-1 barrier triggered via allow() on a pending card after a '
+          'failing result transition skips with reason interrupted and halts '
+          'without a model call (sweep=$sweepFirst)', () async {
+        final sibling = _write('write_b');
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          tools: [_write('write_a'), sibling],
+          script: [
+            replies('', calls: [toolCall('write_a')]),
+            replies('never'),
+          ],
+        );
+        final failStore = _FailTransitionStore(
+          rig.store,
+          failFrom: AiMessageState.running,
+          failTo: AiMessageState.done,
+        );
+        await rig.driver.dispose();
+        rig.driver = LoopDriver(
+          conversationId: rig.conv.id,
+          store: failStore,
+          runner: rig.runner,
+          env: rig.env,
+          now: () => rig.clock(),
+          newBoundary: () => 'kfixedbound',
+          onInternalError: (e, s) => rig.errors.add(e),
+        );
+
+        await rig.send('go');
+        expect(failStore.thrown, 1);
+        expect(cardStates(await rig.cards()), ['write_a:running']);
+
+        // Add a pending sibling card to the same round so allow() exercises
+        // the barrier path against the failing-store-produced row.
+        final pendingCall = ToolCallPart.parsed(
+          id: 't1-r1-1',
+          name: 'write_b',
+          args: const {},
+        );
+        await rig.store.append(
+          NewAiMessage(
+            conversationId: rig.conv.id,
+            role: AiMessageRole.tool,
+            state: AiMessageState.pending,
+            parts: [
+              pendingCall,
+              ConfirmPart(
+                callId: pendingCall.id,
+                status: ConfirmStatus.pending,
+              ),
+            ],
           ),
-          sibling,
-        ],
-        script: [
-          replies('', calls: [toolCall('write_a'), toolCall('write_b')]),
-          replies('recovered'),
-        ],
-      );
-      final failStore = _FailTransitionStore(
-        rig.store,
-        failFrom: AiMessageState.running,
-        failTo: AiMessageState.done,
-        alsoFailSkip: true,
-      );
-      await rig.driver.dispose();
-      rig.driver = LoopDriver(
-        conversationId: rig.conv.id,
-        store: failStore,
-        runner: rig.runner,
-        env: rig.env,
-        now: () => rig.clock(),
-        newBoundary: () => 'kfixedbound',
-        onInternalError: (e, s) => rig.errors.add(e),
-      );
+        );
+        if (sweepFirst) {
+          expect((await rig.store.sweepAfterCrash()).unknown, 1);
+        }
 
-      final started = await rig.driver.send([const TextPart('go')]);
-      await startedGate.future;
-      final stopping = rig.driver.stop();
-      finishGate.complete();
-      await stopping;
-      await (started as DriverStarted).done;
+        final second = rig.newDriver();
+        expect(await second.allow(pendingCall.id), CardAnswer.accepted);
+        await second.inFlight;
 
-      expect(cardStates(await rig.cards()), [
-        'write_a:running',
-        'write_b:allowed',
-      ]);
+        expect(sibling.runs, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), ['write_a:unknown', 'write_b:skipped']);
+        expect(resultText(after[1]), interruptedSkippedText);
+        expect(confirmOf(after[1])?.reason, 'interrupted');
+        expect(rig.runner.runs, 1);
+        expect(second.turnState, TurnState.idle);
+        await second.dispose();
+      });
 
-      final second = rig.newDriver();
-      await ((await second.retry()) as DriverStarted).done;
+      test('CX-1f: real oversize result transition from running leaves error '
+          'without result and retry skips sibling as interrupted '
+          '(sweep=$sweepFirst)', () async {
+        final sibling = _write('write_b');
+        rig = await Rig.create(
+          permission: AiPermission.auto,
+          limits: const ConversationStoreLimits(partsJsonBytes: 512),
+          tools: [
+            FakeTool(
+              'read_a',
+              onRun: (_, _) async => ToolOutcome.ok('x' * 800),
+            ),
+            sibling,
+          ],
+          script: [
+            replies('', calls: [toolCall('read_a'), toolCall('write_b')]),
+            replies('recovered'),
+          ],
+        );
 
-      expect(sibling.runs, isEmpty);
-      final after = await rig.cards();
-      expect(cardStates(after), ['write_a:unknown', 'write_b:skipped']);
-      expect(resultText(after[1]), interruptedSkippedText);
-      expect(rig.runner.runs, 2);
-      await second.dispose();
-    });
+        await rig.send('go');
 
-    test('CX-1 barrier triggered via allow() on another pending card skips '
-        'with reason interrupted and halts without a model call', () async {
-      rig = await Rig.create(
-        permission: AiPermission.ask,
-        script: [replies('never')],
-      );
-      final cards = await rig.seedRound(['write_a', 'write_b'], confirm: true);
-      // Simulate write_a having been approved, started, and healed to
-      // result-less unknown while write_b stayed pending.
-      await rig.store.resolveConfirm(
-        cards[0].id,
-        ConfirmStatus.allowed,
-        approvalHash: callHash(callOf(cards[0])!),
-      );
-      await rig.store.transition(
-        cards[0].id,
-        from: AiMessageState.allowed,
-        to: AiMessageState.running,
-      );
-      await rig.store.transition(
-        cards[0].id,
-        from: AiMessageState.running,
-        to: AiMessageState.unknown,
-      );
+        expect(rig.driver.turnState, TurnState.error);
+        expect(sibling.runs, isEmpty);
+        final before = await rig.cards();
+        expect(cardStates(before), ['read_a:error', 'write_b:allowed']);
+        expect(resultTextOf(before[0]), isNull);
 
-      final callB = callOf(cards[1])!;
-      expect(await rig.driver.allow(callB.id), CardAnswer.accepted);
-      await rig.driver.inFlight;
+        if (sweepFirst) {
+          expect((await rig.store.sweepAfterCrash()).unknown, 0);
+        }
 
-      expect(rig.tool('write_b').runs, isEmpty);
-      final after = await rig.cards();
-      expect(cardStates(after), ['write_a:unknown', 'write_b:skipped']);
-      expect(resultText(after[1]), interruptedSkippedText);
-      expect(confirmOf(after[1])?.reason, 'interrupted');
-      expect(rig.runner.runs, 0);
-      expect(rig.driver.turnState, TurnState.idle);
-    });
+        final second = rig.newDriver();
+        await ((await second.retry()) as DriverStarted).done;
 
-    test('CX-1f: real oversize result transition from running leaves error '
-        'without result and retry skips sibling as interrupted', () async {
-      final sibling = _write('write_b');
-      rig = await Rig.create(
-        permission: AiPermission.auto,
-        limits: const ConversationStoreLimits(partsJsonBytes: 512),
-        tools: [
-          FakeTool('read_a', onRun: (_, _) async => ToolOutcome.ok('x' * 800)),
-          sibling,
-        ],
-        script: [
-          replies('', calls: [toolCall('read_a'), toolCall('write_b')]),
-          replies('recovered'),
-        ],
-      );
+        expect(sibling.runs, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), ['read_a:error', 'write_b:skipped']);
+        expect(resultText(after[1]), interruptedSkippedText);
+        expect(rig.runner.runs, 2);
+        final input = rig.runner.requests.last.input.toString();
+        expect(input, contains('The result is unknown'));
+        expect(input, isNot(contains('The tool failed')));
+        await second.dispose();
+      });
+    }
 
-      await rig.send('go');
+    group('F4 Retry trigger preserved across a wake (CX1-3)', () {
+      Future<ToolCallPart> seedMixedInterrupted() async {
+        final cards = await rig.seedRound([
+          'write_a',
+          'write_b',
+        ], confirm: true);
+        await rig.store.resolveConfirm(
+          cards[0].id,
+          ConfirmStatus.allowed,
+          approvalHash: callHash(callOf(cards[0])!),
+        );
+        await rig.store.transition(
+          cards[0].id,
+          from: AiMessageState.allowed,
+          to: AiMessageState.running,
+        );
+        await rig.store.transition(
+          cards[0].id,
+          from: AiMessageState.running,
+          to: AiMessageState.unknown,
+        );
+        return callOf(cards[1])!;
+      }
 
-      expect(rig.driver.turnState, TurnState.error);
-      expect(sibling.runs, isEmpty);
-      final before = await rig.cards();
-      expect(cardStates(before), ['read_a:error', 'write_b:allowed']);
-      expect(resultTextOf(before[0]), isNull);
+      test('Allow during Retry after snapshot (wake on AwaitConfirms) keeps '
+          'retry trigger: zero sibling runs, one model request', () async {
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          script: [replies('recovered')],
+        );
+        final callB = await seedMixedInterrupted();
 
-      final second = rig.newDriver();
-      await ((await second.retry()) as DriverStarted).done;
+        final settingsEntered = Completer<void>();
+        final releaseSettings = Completer<void>();
+        var pausedOnce = false;
+        rig.env.onSettings = () async {
+          if (!pausedOnce) {
+            pausedOnce = true;
+            settingsEntered.complete();
+            await releaseSettings.future;
+          }
+        };
 
-      expect(sibling.runs, isEmpty);
-      final after = await rig.cards();
-      expect(cardStates(after), ['read_a:error', 'write_b:skipped']);
-      expect(resultText(after[1]), interruptedSkippedText);
-      expect(rig.runner.runs, 2);
-      await second.dispose();
+        final retrying = await rig.driver.retry();
+        await settingsEntered.future;
+        // Retry owns the gate with a stale snapshot of write_b:pending;
+        // allow() commits approval and records a wake on the same flight.
+        expect(await rig.driver.allow(callB.id), CardAnswer.accepted);
+        releaseSettings.complete();
+        await (retrying as DriverStarted).done;
+
+        expect(rig.tool('write_b').runs, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), ['write_a:unknown', 'write_b:skipped']);
+        expect(confirmOf(after[1])?.reason, 'interrupted');
+        expect(rig.runner.runs, 1);
+        expect(rig.driver.turnState, TurnState.idle);
+      });
+
+      test('Allow during Retry before pump snapshot keeps retry trigger: zero '
+          'sibling runs, one model request', () async {
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          script: [replies('recovered')],
+        );
+        final callB = await seedMixedInterrupted();
+
+        // Pause on latestTurn #1 (_healStrayStreaming) so Retry owns the
+        // gate and allow() commits before _pump's first snapshot.
+        final pauseStore = _PauseLatestTurnStore(rig.store, pauseOnCall: 1);
+        final driver = rig.newDriver(store: pauseStore);
+
+        final retrying = await driver.retry();
+        await pauseStore.entered.future;
+        expect(await driver.allow(callB.id), CardAnswer.accepted);
+        pauseStore.release.complete();
+        await (retrying as DriverStarted).done;
+
+        expect(rig.tool('write_b').runs, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), ['write_a:unknown', 'write_b:skipped']);
+        expect(confirmOf(after[1])?.reason, 'interrupted');
+        expect(rig.runner.runs, 1);
+        expect(driver.turnState, TurnState.idle);
+        await driver.dispose();
+      });
+
+      test('separate Allow after Retry parks and releases gate starts with '
+          'default trigger: zero sibling runs, zero model requests', () async {
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          script: [replies('never')],
+        );
+        final callB = await seedMixedInterrupted();
+
+        final retrying = await rig.driver.retry();
+        await (retrying as DriverStarted).done;
+        expect(rig.driver.turnState, TurnState.awaitingConfirm);
+        expect(rig.runner.runs, 0);
+
+        expect(await rig.driver.allow(callB.id), CardAnswer.accepted);
+        await rig.driver.inFlight;
+
+        expect(rig.tool('write_b').runs, isEmpty);
+        final after = await rig.cards();
+        expect(cardStates(after), ['write_a:unknown', 'write_b:skipped']);
+        expect(confirmOf(after[1])?.reason, 'interrupted');
+        expect(rig.runner.runs, 0);
+        expect(rig.driver.turnState, TurnState.idle);
+      });
     });
 
     test(

@@ -90,9 +90,12 @@ String? resultTextOf(AiMessage card) {
     }
   }
   for (final c in cards) {
-    if ((c.state == AiMessageState.unknown ||
-            c.state == AiMessageState.error) &&
-        resultTextOf(c) == null) {
+    if (((c.state == AiMessageState.unknown ||
+                c.state == AiMessageState.error) &&
+            resultTextOf(c) == null) ||
+        (c.state == AiMessageState.skipped &&
+            (confirmOf(c)?.reason == 'interrupted' ||
+                resultTextOf(c) == interruptedSkippedText))) {
       return (text: interruptedSkippedText, reason: 'interrupted');
     }
   }

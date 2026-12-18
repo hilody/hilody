@@ -15,6 +15,7 @@ import '../../plugins/state/plugin_page_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../data/chat_turn_runner.dart' show ChatStreamStatus;
 import '../data/chip_scope_adapter.dart';
+import '../domain/loop/detached_writes.dart';
 import '../domain/output/chat_readiness.dart';
 import '../domain/tools/ai_tool_registry.dart';
 import '../domain/tools/read_tools.dart';
@@ -24,6 +25,12 @@ import '../domain/variables/chip_resolver.dart';
 /// The tools the assistant knows: the read tools and the write tools.
 final aiToolRegistryProvider = Provider<AiToolRegistry>(
   (ref) => AiToolRegistry([readToolProvider, writeToolProvider]),
+);
+
+/// App-run tracker of timed-out write futures still pending past their grace
+/// window. Shared across every conversation and driver of this app run.
+final aiDetachedWritesProvider = Provider<DetachedWriteTracker>(
+  (ref) => DetachedWriteTracker(),
 );
 
 /// The text the player shows as the source of a queue the assistant started

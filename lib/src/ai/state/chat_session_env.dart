@@ -37,6 +37,10 @@ class SessionEnvironment implements LoopEnvironment {
   ToolEnv get toolEnv => sessionToolEnv(_ref);
 
   @override
+  DetachedWriteTracker get detachedWrites =>
+      _ref.read(aiDetachedWritesProvider);
+
+  @override
   Future<LoopSettings> settings() async {
     final enabled = {
       for (final g in AiToolGroup.values) g: _ref.read(aiToolGroupProvider(g)),

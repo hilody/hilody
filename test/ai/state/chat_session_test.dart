@@ -9,6 +9,7 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/driver_results.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/loop/may_execute.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/state/ai_settings_providers.dart';
@@ -17,6 +18,7 @@ import 'package:hilody/src/ai/domain/tools/tool_env.dart' show TrackRow;
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_flush.dart';
+import 'package:hilody/src/ai/state/chat_providers.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/state/play/play_requests.dart';
@@ -83,6 +85,65 @@ class SwapQueueTool extends AiTool {
           ),
         ),
       );
+}
+
+class _ProbeTool extends AiTool {
+  _ProbeTool(this.name, {this.risk = ToolRisk.read});
+
+  @override
+  final String name;
+  @override
+  final ToolRisk risk;
+  int runs = 0;
+
+  @override
+  String get description => 'probe $name';
+  @override
+  AiToolGroup get group => risk == ToolRisk.write
+      ? AiToolGroup.queueEdit
+      : AiToolGroup.librarySearch;
+  @override
+  Map<String, Object?> get parameters => const {
+    'type': 'object',
+    'properties': <String, Object?>{},
+  };
+
+  @override
+  Future<ToolOutcome> call(Map<String, Object?> args, env) async {
+    runs++;
+    return const ToolOutcome.ok('{"ok":true}');
+  }
+}
+
+class _FlakySkipConversationStore extends ConversationStore {
+  _FlakySkipConversationStore(super.db, {required this.failSkipAt});
+
+  final int failSkipAt;
+  bool healthy = false;
+  int skipsSeen = 0;
+
+  @override
+  Future<bool> transition(
+    int messageId, {
+    required AiMessageState from,
+    required AiMessageState to,
+    List<AiPart>? parts,
+    AiStoredError? error,
+  }) async {
+    if (!healthy && to == AiMessageState.skipped) {
+      final index = skipsSeen++;
+      if (index >= failSkipAt) {
+        throw StateError('injected session skip failure #$index');
+      }
+    }
+    return super.transition(
+      messageId,
+      from: from,
+      to: to,
+      parts: parts,
+      error: error,
+    );
+  }
 }
 
 void main() {
@@ -559,6 +620,225 @@ void main() {
       expect(afterReopen.state, AiMessageState.allowed);
     },
   );
+
+  for (final failSkipAt in [0, 1]) {
+    test('session open fail-closed on skip #$failSkipAt keeps recovery pending '
+        'for Retry and Allow without switching conversations', () async {
+      late _FlakySkipConversationStore flakyStore;
+      final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+      t = await ChatHarness.create(
+        tools: [writeProbe],
+        makeStore: (db) => flakyStore = _FlakySkipConversationStore(
+          db,
+          failSkipAt: failSkipAt,
+        ),
+      );
+      final gen = (await t.h.rows.liveById(t.installId))!.installedAt;
+
+      // Auto conversation with 2 unstarted allowed calls.
+      final autoConv = await t.store.create(
+        title: 'Auto fail',
+        permission: AiPermission.auto,
+        installId: t.installId,
+        installGeneration: gen,
+        model: 'gemini-2.5-flash',
+      );
+      await addUser(t.store, autoConv.id, 'go');
+      final a1 = await addStreaming(t.store, autoConv.id, install: t.installId);
+      final ac1 = ToolCallPart.parsed(
+        id: 't1-r1-0',
+        name: 'write_probe',
+        args: const {},
+      );
+      final ac2 = ToolCallPart.parsed(
+        id: 't1-r1-1',
+        name: 'write_probe',
+        args: const {},
+      );
+      await t.store.completeRound(
+        messageId: a1,
+        finalParts: [const TextPart('x'), ac1, ac2],
+        blob: '{"b":1}',
+        calls: [
+          ToolCardDraft(call: ac1, needsConfirm: false),
+          ToolCardDraft(call: ac2, needsConfirm: false),
+        ],
+      );
+
+      expect(await t.session.open(autoConv.id), isTrue);
+      expect(t.session.state.turnState, TurnState.error);
+      expect(t.session.state.lastView, internalErrorView);
+
+      // Retry once healthy without switching conversations: 0 old runs, 1 model call.
+      flakyStore.healthy = true;
+      t.engine.rounds.add(ScriptedRound.reply('recovered'));
+      await ((await t.session.retry()) as DriverStarted).done;
+      expect(writeProbe.runs, 0);
+      expect(t.engine.streamRequests, hasLength(1));
+
+      // Mixed [allowed, pending] conversation failing at open -> Allow once healthy.
+      flakyStore
+        ..healthy = false
+        ..skipsSeen = 0;
+      final mixedConv = await t.store.create(
+        title: 'Mixed fail',
+        permission: AiPermission.ask,
+        installId: t.installId,
+        installGeneration: gen,
+        model: 'gemini-2.5-flash',
+      );
+      await addUser(t.store, mixedConv.id, 'go');
+      final a2 = await addStreaming(
+        t.store,
+        mixedConv.id,
+        install: t.installId,
+      );
+      final mc1 = ToolCallPart.parsed(
+        id: 't2-r1-0',
+        name: 'write_probe',
+        args: const {},
+      );
+      final mc2 = ToolCallPart.parsed(
+        id: 't2-r1-1',
+        name: 'write_probe',
+        args: const {},
+      );
+      final committed = await t.store.completeRound(
+        messageId: a2,
+        finalParts: [const TextPart('x'), mc1, mc2],
+        blob: '{"b":1}',
+        calls: [
+          ToolCardDraft(call: mc1, needsConfirm: true),
+          ToolCardDraft(call: mc2, needsConfirm: true),
+        ],
+      );
+      await t.store.resolveConfirm(
+        committed.cardIds[0],
+        ConfirmStatus.allowed,
+        approvalHash: callHash(mc1),
+      );
+
+      expect(await t.session.open(mixedConv.id), isTrue);
+      expect(t.session.state.turnState, TurnState.error);
+      expect(t.session.state.lastView, internalErrorView);
+
+      flakyStore.healthy = true;
+      expect(await t.session.allow(mc2.id), CardAnswer.notPending);
+      expect(writeProbe.runs, 0);
+      expect(t.engine.streamRequests, hasLength(1));
+      final mixedRows = (await transcript())
+          .where((m) => m.role == AiMessageRole.tool)
+          .toList();
+      expect(mixedRows.map((m) => m.state), [
+        AiMessageState.skipped,
+        AiMessageState.skipped,
+      ]);
+      expect(resultTextOf(mixedRows[0]), interruptedSkippedText);
+      expect(resultTextOf(mixedRows[1]), interruptedSkippedText);
+    });
+  }
+
+  test('session detached-write guard survives A -> B -> A conversation switches '
+      'and releases on late success and late error', () async {
+    final readBefore = _ProbeTool('read_before');
+    final readAfter = _ProbeTool('read_after');
+    final writeProbe = _ProbeTool('write_probe', risk: ToolRisk.write);
+    t = await ChatHarness.create(tools: [readBefore, readAfter, writeProbe]);
+    final gen = (await t.h.rows.liveById(t.installId))!.installedAt;
+    final convA = await t.store.create(
+      title: 'A',
+      permission: AiPermission.auto,
+      installId: t.installId,
+      installGeneration: gen,
+      model: 'gemini-2.5-flash',
+    );
+    final convB = await t.store.create(
+      title: 'B',
+      permission: AiPermission.auto,
+      installId: t.installId,
+      installGeneration: gen,
+      model: 'gemini-2.5-flash',
+    );
+    final tracker = t.container.read(aiDetachedWritesProvider);
+
+    // Register a pending detached write while on A, then switch to B.
+    expect(await t.session.open(convA.id), isTrue);
+    final held1 = Completer<void>();
+    tracker.track(held1.future);
+
+    expect(await t.session.open(convB.id), isTrue);
+    t.engine.rounds.add(
+      ScriptedRound.calls([
+        {'name': 'read_before', 'args': const <String, Object?>{}},
+        {'name': 'write_probe', 'args': const <String, Object?>{}},
+        {'name': 'read_after', 'args': const <String, Object?>{}},
+      ]),
+    );
+    await t.sendAndWait('in B');
+    expect(readBefore.runs, 1);
+    expect(writeProbe.runs, 0);
+    expect(readAfter.runs, 0);
+    final bTools = (await transcript())
+        .where((m) => m.role == AiMessageRole.tool)
+        .toList();
+    expect(bTools.map((m) => m.state), [
+      AiMessageState.done,
+      AiMessageState.skipped,
+      AiMessageState.skipped,
+    ]);
+    expect(resultTextOf(bTools[1]), writeStillRunningText);
+    expect(resultTextOf(bTools[2]), writeStillRunningText);
+
+    // Return to A: write still refused while held1 is pending.
+    expect(await t.session.open(convA.id), isTrue);
+    t.engine.rounds.add(
+      ScriptedRound.calls([
+        {'name': 'write_probe', 'args': const <String, Object?>{}},
+      ]),
+    );
+    await t.sendAndWait('in A while held');
+    expect(writeProbe.runs, 0);
+
+    // Late success releases the guard; new write in A succeeds.
+    held1.complete();
+    await pumpEventQueue();
+    t.engine.rounds
+      ..add(
+        ScriptedRound.calls([
+          {'name': 'write_probe', 'args': const <String, Object?>{}},
+        ]),
+      )
+      ..add(ScriptedRound.reply('ok'));
+    await t.sendAndWait('in A after ok');
+    expect(writeProbe.runs, 1);
+
+    // Second detached write tracked, switch to B, then late error releases it.
+    final held2 = Completer<void>();
+    final reported = <Object>[];
+    tracker.track(held2.future, onError: (e, _) => reported.add(e));
+    expect(await t.session.open(convB.id), isTrue);
+    t.engine.rounds.add(
+      ScriptedRound.calls([
+        {'name': 'write_probe', 'args': const <String, Object?>{}},
+      ]),
+    );
+    await t.sendAndWait('in B while held2');
+    expect(writeProbe.runs, 1);
+
+    held2.completeError(StateError('late err'));
+    await pumpEventQueue();
+    expect(reported, hasLength(1));
+
+    t.engine.rounds
+      ..add(
+        ScriptedRound.calls([
+          {'name': 'write_probe', 'args': const <String, Object?>{}},
+        ]),
+      )
+      ..add(ScriptedRound.reply('ok'));
+    await t.sendAndWait('in B after err');
+    expect(writeProbe.runs, 2);
+  });
 
   test(
     'a version change keeps blobs; the next send flattens older turns',
