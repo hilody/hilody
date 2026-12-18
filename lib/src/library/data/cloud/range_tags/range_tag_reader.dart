@@ -32,6 +32,7 @@ enum RangeTagFailure implements Exception {
   malformed,
   unknownSize,
   noRange,
+  notFound,
   source,
 }
 
@@ -187,7 +188,9 @@ final class RangeTagReader<T> {
         final batch = entries.skip(i).take(batchSize);
         var serverFailures = 0;
         void recordFailure(String path, SourceError error) {
-          failures[path] = RangeTagFailure.source;
+          failures[path] = error.kind == SourceErrorKind.notFound
+              ? RangeTagFailure.notFound
+              : RangeTagFailure.source;
           if (_serverError(error)) {
             serverFailures++;
             // A whole batch failed. Use the controller's source backoff.

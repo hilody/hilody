@@ -60,20 +60,37 @@ final class FolderCoverPass {
     final sig = picture?.signature;
 
     if (hasFolder) {
-      if (picture == null || sig == _folderSignatures[folder]) return;
+      if (picture == null) {
+        if (_folderSignatures[folder] != null) {
+          final sidecarKey = await _extractSidecar(source, track, file, cancel);
+          if (sidecarKey != null) {
+            trackKeys[track.locator] = sidecarKey;
+          }
+        }
+        return;
+      }
+      if (sig == _folderSignatures[folder]) return;
       final known = _bySignature[folder];
       if (known != null && known.containsKey(sig)) {
         trackKeys[track.locator] = known[sig];
         return;
       }
       if (picture.totalLength <= 0 || picture.totalLength > limit) {
+        if (_folderSignatures[folder] != null) {
+          final sidecarKey = await _extractSidecar(source, track, file, cancel);
+          if (sidecarKey != null) {
+            trackKeys[track.locator] = sidecarKey;
+          }
+        }
         return;
       }
       final key = await _extractEmbedded(file, picture, read, cancel);
       final resolved =
           key ??
-          keys[folder] ??
-          await _extractSidecar(source, track, file, cancel);
+          (_folderSignatures[folder] != null
+              ? await _extractSidecar(source, track, file, cancel) ??
+                    keys[folder]
+              : keys[folder]);
       (_bySignature[folder] ??= {})[sig!] = resolved;
       trackKeys[track.locator] = resolved;
       return;

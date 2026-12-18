@@ -485,7 +485,10 @@ void main() {
       expect(result.tags.length, 13);
       expect(result.tags.keys, containsAll(['A/first.wav', 'A/11.wav']));
       expect(result.failures, {
-        for (final k in failed) 'A/$k': RangeTagFailure.source,
+        for (final k in failed)
+          'A/$k': k == 'status404.wav'
+              ? RangeTagFailure.notFound
+              : RangeTagFailure.source,
       });
       await expectLater(
         reader.read([
