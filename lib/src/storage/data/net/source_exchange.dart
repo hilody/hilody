@@ -15,15 +15,26 @@ bool followsRedirect(HttpClientResponse response) =>
     _redirectStatuses.contains(response.statusCode) &&
     (response.headers[HttpHeaders.locationHeader]?.isNotEmpty ?? false);
 
-/// A redirect may stay only on the same origin (same scheme, host and
-/// effective port). Anything else — including `http` to `https` — is another
-/// origin and is refused so credentials and request bodies never cross origins.
+/// A redirect may stay on the same origin (same scheme, host and effective
+/// port) or upgrade `http` to `https` on the same host when the port stays the
+/// same or changes from default 80 to default 443. Any other target —
+/// including another host, an `https` to `http` downgrade, or any other port
+/// change — is refused so credentials and request bodies follow only allowed
+/// redirects.
 bool isSafeRedirect(Uri from, Uri to) {
   if (to.userInfo.isNotEmpty || to.host.isEmpty) return false;
+  if (!from.isScheme('http') && !from.isScheme('https')) return false;
   if (!to.isScheme('http') && !to.isScheme('https')) return false;
-  if (from.scheme.toLowerCase() != to.scheme.toLowerCase()) return false;
   if (from.host.toLowerCase() != to.host.toLowerCase()) return false;
-  return _port(from) == _port(to);
+  final fromPort = _port(from);
+  final toPort = _port(to);
+  if (from.scheme.toLowerCase() == to.scheme.toLowerCase()) {
+    return fromPort == toPort;
+  }
+  if (from.isScheme('http') && to.isScheme('https')) {
+    return fromPort == toPort || (fromPort == 80 && toPort == 443);
+  }
+  return false;
 }
 
 int _port(Uri url) =>

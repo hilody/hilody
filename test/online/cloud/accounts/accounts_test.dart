@@ -1129,6 +1129,82 @@ void main() {
   }
 
   testWidgets(
+    'prefilled add still clears password on origin change after edit and Backspace',
+    (t) async {
+      final uid = await f.add();
+      await f.repo.addLibraryFolder(uid, 'Albums');
+      await start(t, target: uid, kind: 'webdav');
+      await enter(t, 0, 'https://host/new');
+      await tap(t, 'Kiểm tra và lưu');
+      await tap(t, 'Thêm thành tài khoản mới');
+      expect(value(t, 2), 'secret');
+
+      final initial = value(t, 2);
+      await enter(t, 2, '${initial}x');
+      await enter(t, 2, value(t, 2).substring(0, value(t, 2).length - 1));
+      expect(value(t, 2), 'secret');
+
+      final beforeConnects = f.connects;
+      await enter(t, 0, 'http://other.example/new');
+      expect(value(t, 2), isEmpty);
+      expect(
+        find.text('Nhập lại mật khẩu khi đổi địa chỉ server'),
+        findsOneWidget,
+      );
+      expect(
+        t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+      await tap(t, 'Kiểm tra và thêm');
+      expect(f.connects, beforeConnects);
+
+      await enter(t, 2, 'secret');
+      await tap(t, 'Kiểm tra và thêm');
+      expect(f.connects, beforeConnects);
+      expect(value(t, 2), isEmpty);
+      expect(
+        find.text('Nhập lại mật khẩu khi đổi địa chỉ server'),
+        findsOneWidget,
+      );
+
+      await enter(t, 2, 'fresh-secret');
+      await t.pumpAndSettle();
+      expect(
+        find.text('Nhập lại mật khẩu khi đổi địa chỉ server'),
+        findsNothing,
+      );
+      await tap(t, 'Kiểm tra và thêm');
+      expect(f.connects, beforeConnects + 1);
+      expect(f.auth['password'], 'fresh-secret');
+      expect(find.text('Chọn thư mục nhạc'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'prefilled add clears partially edited password on leaving original origin',
+    (t) async {
+      final uid = await f.add();
+      await f.repo.addLibraryFolder(uid, 'Albums');
+      await start(t, target: uid, kind: 'webdav');
+      await enter(t, 0, 'https://host/new');
+      await tap(t, 'Kiểm tra và lưu');
+      await tap(t, 'Thêm thành tài khoản mới');
+      expect(value(t, 2), 'secret');
+
+      await enter(t, 2, '${value(t, 2)}x');
+      final beforeConnects = f.connects;
+      await enter(t, 0, 'http://other.example/new');
+      expect(value(t, 2), isEmpty);
+      expect(
+        find.text('Nhập lại mật khẩu khi đổi địa chỉ server'),
+        findsOneWidget,
+      );
+      await tap(t, 'Kiểm tra và thêm');
+      expect(f.connects, beforeConnects);
+    },
+  );
+
+  testWidgets(
     'prefilled add preserves masked password across a same-origin path change',
     (t) async {
       final uid = await f.add();

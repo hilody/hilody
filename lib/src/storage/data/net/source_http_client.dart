@@ -38,9 +38,10 @@ typedef ConnectionFactory = Future<ConnectionTask<Socket>> Function(
 /// no longer proves who is at the other end.
 ///
 /// The caller adds authentication headers. Redirects are followed by hand
-/// only within the same origin (same scheme, host and effective port); any
-/// other target ends in `redirectRefused` and headers or bodies go nowhere
-/// else.
+/// within the same origin (same scheme, host and effective port) or on an
+/// `http` to `https` upgrade for the same host when the port stays the same or
+/// changes from default 80 to default 443; any other target ends in
+/// `redirectRefused` and credentials or bodies go nowhere else.
 /// Nothing here writes a URL, host, path, query or header into an error or
 /// a log.
 class SourceHttpClient {

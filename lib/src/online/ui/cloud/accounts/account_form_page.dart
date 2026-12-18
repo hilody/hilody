@@ -97,7 +97,8 @@ class _FormState extends ConsumerState<_AccountForm> {
       needPassword = false,
       committing = false,
       cancelling = false,
-      _prefillPassword = false;
+      _onPrefillOrigin = false;
+  String? _prefillSecret;
   SourceAddress? _prefillOrigin;
   CancelToken? checking;
   ({SourceErrorKind? kind})? failure;
@@ -113,6 +114,11 @@ class _FormState extends ConsumerState<_AccountForm> {
     final saved = parseServer(root);
     return saved != null && !sameCloudOrigin(saved, url);
   }
+
+  bool _samePrefillOrigin(SourceAddress? url) =>
+      url != null &&
+      _prefillOrigin != null &&
+      sameCloudOrigin(_prefillOrigin!, url);
 
   bool get enabled {
     final a = widget.account;
@@ -134,8 +140,9 @@ class _FormState extends ConsumerState<_AccountForm> {
     user.text = a?.account ?? p?.username ?? '';
     password.text = p?.password ?? '';
     if (a == null && (p?.password?.isNotEmpty ?? false)) {
-      _prefillPassword = true;
-      _prefillOrigin = parseServer(p!.address);
+      _prefillSecret = p!.password;
+      _prefillOrigin = parseServer(p.address);
+      _onPrefillOrigin = true;
     }
     customName = a != null;
     name.text = a?.name ?? parseServer(address.text)?.host ?? '';
@@ -171,33 +178,35 @@ class _FormState extends ConsumerState<_AccountForm> {
       );
     }
   });
-  void _passwordChanged(String value) {
-    _prefillPassword = false;
-    setState(() {
-      failure = null;
-      needPassword = false;
-      if (different != null) {
-        different = AccountPrefill(
-          widget.kind.name,
-          different!.address,
-          user.text.trim(),
-          password.text.isEmpty ? different!.password : password.text,
-        );
-      }
-    });
-  }
+  void _passwordChanged(String value) => setState(() {
+    failure = null;
+    needPassword = false;
+    if (different != null) {
+      different = AccountPrefill(
+        widget.kind.name,
+        different!.address,
+        user.text.trim(),
+        password.text.isEmpty ? different!.password : password.text,
+      );
+    }
+  });
 
   void _addressChanged(String value) => setState(() {
     failure = null;
     invalid = false;
     different = null;
     final next = parseServer(value);
-    if (_prefillPassword &&
-        next != null &&
-        (_prefillOrigin == null || !sameCloudOrigin(_prefillOrigin!, next))) {
-      password.clear();
-      _prefillPassword = false;
-      needPassword = true;
+    if (_prefillSecret != null) {
+      if (next != null) {
+        if (!_samePrefillOrigin(next) &&
+            (_onPrefillOrigin || password.text == _prefillSecret)) {
+          password.clear();
+          _onPrefillOrigin = false;
+          needPassword = true;
+        } else if (_samePrefillOrigin(next)) {
+          _onPrefillOrigin = true;
+        }
+      }
     } else if (editing) {
       needPassword = false;
     }
@@ -246,11 +255,12 @@ class _FormState extends ConsumerState<_AccountForm> {
       return;
     }
     if (a == null &&
-        _prefillPassword &&
-        (_prefillOrigin == null || !sameCloudOrigin(_prefillOrigin!, url))) {
+        _prefillSecret != null &&
+        !_samePrefillOrigin(url) &&
+        (_onPrefillOrigin || submittedPassword == _prefillSecret)) {
       password.clear();
       setState(() {
-        _prefillPassword = false;
+        _onPrefillOrigin = false;
         needPassword = true;
       });
       _reveal();

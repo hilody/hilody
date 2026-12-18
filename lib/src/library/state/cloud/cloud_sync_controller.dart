@@ -162,6 +162,11 @@ class CloudSyncController implements AccountSync {
     }
   }
 
+  bool _isBusy(SyncPhase phase) =>
+      phase == SyncPhase.checking ||
+      phase == SyncPhase.listing ||
+      phase == SyncPhase.enriching;
+
   @override
   Future<T> exclusive<T>(String uid, Future<T> Function() change) {
     final s = _session(uid);
@@ -169,9 +174,16 @@ class CloudSyncController implements AccountSync {
     s.running?.cancel();
     return s.queue.run(() async {
       try {
-        return await change();
-      } finally {
+        final result = await change();
         await _reconcile(uid, s);
+        return result;
+      } catch (_) {
+        if (_isBusy(s.status.phase)) {
+          try {
+            await _reconcile(uid, s);
+          } catch (_) {}
+        }
+        rethrow;
       }
     });
   }
