@@ -234,6 +234,19 @@ void main() {
       expect(handler.mediaItem.value, isNull);
     });
 
+    test(
+      'clearing the item clears handler metadata and drops later seeks',
+      () async {
+        await controls.update(_item, state());
+        expect(handler.mediaItem.value, isNotNull);
+        await controls.update(null, state(playing: false, started: false));
+        expect(handler.mediaItem.value, isNull);
+        await handler.seek(const Duration(seconds: 10));
+        await pumpEventQueue();
+        expect(seen.whereType<SetPosition>(), isEmpty);
+      },
+    );
+
     test('an identical update publishes nothing', () async {
       await controls.update(_item, state());
       var emitted = 0;
@@ -516,6 +529,23 @@ void main() {
       await pumpEventQueue();
       expect((seen.single as Pause).immediate, isTrue);
     });
+
+    test(
+      'becoming noisy during an interruption cancels the pending resume',
+      () async {
+        await controls.update(_item, state());
+        session.interruption.add(begin());
+        await pumpEventQueue();
+        expect(seen.single, isA<Pause>());
+        await controls.update(_item, state(playing: false));
+        session.noisy.add(null);
+        await pumpEventQueue();
+        session.interruption.add(end());
+        await pumpEventQueue();
+        expect(seen, isNot(contains(isA<Play>())));
+        expect(seen.whereType<Pause>(), hasLength(2));
+      },
+    );
   });
 
   test('start is a no-op and update never needs it', () async {

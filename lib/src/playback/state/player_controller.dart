@@ -1062,8 +1062,15 @@ class PlayerController implements PlaybackCommands {
     if (_restoreVolumePending) {
       await _restoreVolumeUnlessDirty();
     } else {
-      await _engine?.setVolume(_outVolume);
+      await _engine?.setVolume(_outVolume).catchError(_volumeFailed);
     }
+  }
+
+  void _volumeFailed(Object error, StackTrace stack) {
+    _log.warning('set volume failed: ${error.runtimeType}', null, stack);
+    if (_disposed) return;
+    _restoreVolumePending = true;
+    _dirty = true;
   }
 
   /// Switches between the system level and the app's own level (only where

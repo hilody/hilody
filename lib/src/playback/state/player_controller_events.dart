@@ -270,7 +270,11 @@ extension _Events on PlayerController {
     if (i == null) {
       // Paused at the end: a song added later waits, paused. The engine is
       // told, so a late hand-over does not start playing by itself.
-      await _engine?.pause();
+      try {
+        await _engine?.pause();
+      } on Object catch (e, st) {
+        _log.warning('pause at queue end failed: ${e.runtimeType}', null, st);
+      }
       _finishQueue();
       return;
     }

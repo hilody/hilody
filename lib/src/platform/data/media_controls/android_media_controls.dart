@@ -30,7 +30,10 @@ class AndroidMediaControls implements MediaControls {
   }) {
     _subs.add(_session.interruptions.listen(_onInterruption));
     _subs.add(
-      _session.becomingNoisy.listen((_) => _post(const Pause(immediate: true))),
+      _session.becomingNoisy.listen((_) {
+        _resumeAfterInterruption = false;
+        _post(const Pause(immediate: true));
+      }),
     );
   }
 
@@ -86,7 +89,9 @@ class AndroidMediaControls implements MediaControls {
     _item = item;
     _state = state;
     _position = state.position;
-    if (itemChanged && item != null) _handler.mediaItem.add(_mediaItem(item));
+    if (itemChanged) {
+      _handler.mediaItem.add(item == null ? null : _mediaItem(item));
+    }
     if (itemChanged || stateChanged) _publish(state);
   }
 

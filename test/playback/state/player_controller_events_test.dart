@@ -163,6 +163,18 @@ void main() {
     expect(p.entryId, entryAt(0));
   });
 
+  test('a failed pause still publishes the end of the queue', () async {
+    await h.play(start: 5);
+    await h.settle();
+    h.engine.pauseError = StateError('pause failed');
+    h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 10)));
+    h.engine.emit(EngineEnded(h.loadedToken));
+    await h.settle();
+    expect(h.notices.whereType<QueueEnd>(), hasLength(1));
+    expect((await h.c.queueView.first).stopped, isTrue);
+    expect(h.c.intent, PlayIntent.paused);
+  });
+
   test(
     'end of the last entry with repeat off pauses and keeps the entry',
     () async {

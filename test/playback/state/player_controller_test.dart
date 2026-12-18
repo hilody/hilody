@@ -350,6 +350,30 @@ void main() {
       });
     });
 
+    test('a failed initial volume is retried after loading', () async {
+      await h.c.setVolume(40);
+      h.engine.volumeFailures = 1;
+      await h.play();
+      await h.settle();
+      expect(
+        h.engine.commands,
+        containsAllInOrder(['volume:40', 'load', 'volume:40']),
+      );
+    });
+
+    test('a failed volume change retries on the next reconcile', () async {
+      await h.play();
+      await h.settle();
+      h.engine.volumeFailures = 2;
+      await h.c.setVolume(40);
+      await h.settle();
+      expect(h.engine.volumeFailures, 0);
+      h.engine.commands.clear();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(seconds: 10)));
+      await h.settle();
+      expect(h.engine.commands, contains('volume:40'));
+    });
+
     test('volume is clamped, stored and sent', () async {
       await h.play();
       await h.settle();

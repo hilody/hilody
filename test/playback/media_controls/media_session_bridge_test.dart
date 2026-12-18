@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:audio_session/audio_session.dart';
 import 'package:dbus/dbus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/platform/data/media_controls/android_audio_session_port.dart';
+import 'package:hilody/src/platform/data/media_controls/android_media_controls.dart';
+import 'package:hilody/src/platform/data/media_controls/android_media_handler.dart';
 import 'package:hilody/src/platform/data/media_controls/mpris/mpris_object.dart';
 import 'package:hilody/src/playback/data/db_song_speed_store.dart';
 import 'package:hilody/src/media/domain/cover_files.dart';
@@ -810,6 +814,69 @@ void main() {
       controls.commandCtrl.add(const Pause());
       await pumpEventQueue();
     });
+
+    test(
+      'non-immediate Pause cancels pending resume; immediate Pause does not',
+      () async {
+        await make();
+        await h.play();
+        await settleAll();
+        controls.commandCtrl.add(const Pause(immediate: true));
+        await settleAll();
+        expect(controls.cancelledResumes, 0);
+        await h.c.play();
+        await settleAll();
+        controls.commandCtrl.add(const Pause());
+        await settleAll();
+        expect(controls.cancelledResumes, 1);
+      },
+    );
+
+    test('user pause during an Android interruption cancels the resume at interruption end', () async {
+      await make();
+      final handler = AndroidMediaHandler();
+      final session = _FakeAudioSession();
+      final recording = _RecordingControls(handler, session);
+      final androidBridge = MediaSessionBridge(
+        controls: recording,
+        infoOf: (id) async => (await loadTrackInfos(h.db, [id])).firstOrNull,
+        artPathOf: (_) => null,
+        window: Duration.zero,
+      );
+      addTearDown(() async {
+        androidBridge.dispose();
+        await recording.dispose();
+        await session.close();
+      });
+      androidBridge.attach(h.c);
+
+      await h.play();
+      await h.settle();
+      await androidBridge.flush();
+
+      session.interruption.add(
+        AudioInterruptionEvent(true, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      await androidBridge.flush();
+      expect(h.c.intent, PlayIntent.paused);
+
+      await handler.pause();
+      await pumpEventQueue();
+      await h.settle();
+      await androidBridge.flush();
+
+      session.interruption.add(
+        AudioInterruptionEvent(false, AudioInterruptionType.pause),
+      );
+      await pumpEventQueue();
+      await h.settle();
+      await androidBridge.flush();
+
+      expect(recording.commandsSeen, isNot(contains(isA<Play>())));
+      expect(h.c.intent, PlayIntent.paused);
+    });
   });
 
   group('focus gate', () {
@@ -1133,4 +1200,35 @@ class _Handle implements RemoteCoverLoad {
     _owner.lru.unhold(_owner.item);
     _owner.held = false;
   }
+}
+
+class _FakeAudioSession implements AudioSessionPort {
+  final interruption = StreamController<AudioInterruptionEvent>.broadcast();
+  final noisy = StreamController<void>.broadcast();
+
+  @override
+  Future<bool> setActive(bool active) async => true;
+
+  @override
+  Stream<AudioInterruptionEvent> get interruptions => interruption.stream;
+
+  @override
+  Stream<void> get becomingNoisy => noisy.stream;
+
+  Future<void> close() async {
+    await interruption.close();
+    await noisy.close();
+  }
+}
+
+class _RecordingControls extends AndroidMediaControls {
+  _RecordingControls(super.handler, super.session);
+
+  final commandsSeen = <MediaCommand>[];
+
+  @override
+  Stream<MediaCommand> get commands => super.commands.map((command) {
+    commandsSeen.add(command);
+    return command;
+  });
 }

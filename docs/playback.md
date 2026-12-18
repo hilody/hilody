@@ -190,10 +190,14 @@ stale events and repeat-one loops.
 - **Loading:** `opening` locks seeks (`seekable == false`); `stalled` allows
   seeks. `shown` waits 0.5 s; `SourceSlow` emits once per remote load at 10 s.
   Pausing a published remote load bumps generation, halts keeping audio focus,
-  forces reload on Play, and keeps any open listen attached.
+  forces reload on Play, and keeps any open listen attached. Stop or queue
+  end releases that focus. Stop followed by Play reloads from zero even
+  when both commands arrive in the same burst.
 - **Repeat:** `RepeatMode` (`off`/`all`/`one`/`allShuffled`) + counted repeat
   `0..99`. Never uses `loop-file`; loops hand current as `next` with a new
-  handoff. `cycleRepeat` steps `off -> all -> one -> off` (revision-guarded
+  handoff. Each counted loop uses one play even when the engine reloads
+  the entry without a gapless handoff. `cycleRepeat` steps
+  `off -> all -> one -> off` (revision-guarded
   undo from `allShuffled`/count). `previousPressed` obeys
   `playback.previous_button`; swipes call `previous()`.
 - **Contracts:** a command completes after persistence, never after the
@@ -235,7 +239,9 @@ stale events and repeat-one loops.
   Starts **paused and frozen** (never writes settings or skips unplayable rows
   until load or user action; remote current makes 0 engine loads until Play).
 - **Position saves (`position_saver.dart`):** immediate on pause/seek/track
-  change/stop, and every 15 s of playing progress (tick-driven).
+  change/stop, and every 15 s of playing progress (tick-driven). Removing
+  the current entry saves zero immediately. Undo restores the saved position
+  when it restores that entry as current.
 - **Listens (`listen_accumulator.dart`, `listen_recorder.dart`):** one per full
   `EngineToken`. Counts forward speed-aware song time when duration > 30 s and
   heard >= earlier of `afterMs` and `percent` (`playback.listen_rule`). Writes
@@ -278,7 +284,9 @@ stale events and repeat-one loops.
   loading, Android sends `ready`, `playing: true`, **speed 0**
   (`stillClockWhileLoading: true`) to freeze the clock without hiding Pause
   (never `buffering`; never speed 0 on iOS). Noisy/interruption events emit
-  `Pause(immediate: true)`; `CommandBuffer` holds pre-attach commands 10 s.
+  `Pause(immediate: true)`. A user pause or unplugging headphones during a
+  call cancels automatic resume when the call ends. `CommandBuffer` holds
+  pre-attach commands 10 s.
 
 ## Settings keys
 

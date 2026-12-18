@@ -401,6 +401,7 @@ class MediaSessionBridge implements PlaybackFocus {
       case Play():
         run = controller.play();
       case Pause(:final immediate):
+        if (!immediate) cancelPendingResume();
         run = controller.pause(immediate: immediate);
       case PlayPause():
         run = controller.playPause();

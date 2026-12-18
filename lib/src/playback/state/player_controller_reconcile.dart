@@ -12,7 +12,7 @@ extension _Reconcile on PlayerController {
       // for a later, unrelated pause.
       _fadeOutAsked = false;
     } on Object catch (e, st) {
-      _log.warning('reconcile failed: $e', e, st);
+      _log.warning('reconcile failed: ${e.runtimeType}', null, st);
       // A pause that failed is tried again by the next reconcile, which then
       // restores the volume; until then the engine stays silent.
       if (_restoreVolumePending) _dirty = true;
@@ -116,7 +116,7 @@ extension _Reconcile on PlayerController {
       );
       _subs.add(engine.sounding.listen(_setSounding));
     });
-    unawaited(engine.setVolume(_outVolume));
+    unawaited(engine.setVolume(_outVolume).catchError(_volumeFailed));
     // Right after the volume: the engine runs its calls in order, so this
     // lands before the first load.
     unawaited(_sendSpeed());
