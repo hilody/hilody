@@ -31,7 +31,8 @@ import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart'
     show KDestructiveButton, KPreviewSplitLayout;
 import 'package:integration_test/integration_test.dart';
-import 'package:material_ui/material_ui.dart' show FilledButton, TextField;
+import 'package:material_ui/material_ui.dart'
+    show FilledButton, TextField, Tooltip;
 
 import 'support/harness.dart';
 import 'support/skin_selfcheck_support.dart';
@@ -568,7 +569,12 @@ void main() {
       );
       final removeAction = find.descendant(
         of: fireflyCard.first,
-        matching: find.byTooltip(storeL10n.skinsCardRemoveTooltip(fireflyName)),
+        // find.byTooltip matches Flutter's own Tooltip, not material_ui's.
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Tooltip &&
+              w.message == storeL10n.skinsCardRemoveTooltip(fireflyName),
+        ),
       );
       // The grid rebuilds while the search filter settles; wait for the card
       // to stay put before scrolling and tapping.
