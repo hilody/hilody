@@ -17,6 +17,7 @@ import '../../../state/playlists/playlist_page_controller.dart';
 import '../../../state/playlists/playlist_prefs_providers.dart';
 import '../../../state/playlists/playlist_providers.dart';
 import '../../library_locations.dart';
+import '../../membership/membership_texts.dart' show unfavoriteCheckSubtitle;
 import '../../playlist_common/playlist_labels.dart';
 import '../playlist_removal_toasts.dart';
 
@@ -178,14 +179,18 @@ Future<void> clearFavoritesFlow(
     final inPlaylists = remoteInLib
         .where((id) => impact.playlistsByTrack[id]?.isNotEmpty ?? false)
         .length;
+    final savedHeld = remoteInLib.intersection(impact.savedHeld).length;
     final answer = await confirmWithCheck(
       rootContext,
       title: l10n.playlistClearFavoritesTitle,
       message: l10n.playlistClearFavoritesBody(uids.length),
       checkLabel: l10n.libraryUnfavoriteAlsoRemoveMany(remoteInLib.length),
-      checkSubtitle: inPlaylists > 0
-          ? l10n.libraryRemoveLossManyPlaylist(inPlaylists)
-          : null,
+      checkSubtitle: unfavoriteCheckSubtitle(
+        l10n,
+        single: false,
+        inPlaylists: inPlaylists,
+        savedHeld: savedHeld,
+      ),
       confirmLabel: l10n.playlistClearFavoritesConfirm,
       confirmLabelChecked: l10n.playlistClearFavoritesConfirm,
       destructive: true,

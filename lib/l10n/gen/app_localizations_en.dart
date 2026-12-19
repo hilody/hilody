@@ -2993,6 +2993,88 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryAddedToLibrary => 'Added to library';
 
   @override
+  String libraryAddedManyToLibrary(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added $countString songs to library',
+      one: 'Added 1 song to library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryAddedSomeToLibrary(int added, int already) {
+    final intl.NumberFormat addedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String addedString = addedNumberFormat.format(added);
+    final intl.NumberFormat alreadyNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String alreadyString = alreadyNumberFormat.format(already);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'Added $addedString songs ($alreadyString already in library)',
+      one: 'Added 1 song ($alreadyString already in library)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryAddedPagedToLibrary(int count, String name) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Added $countString songs from “$name” to library',
+      one: 'Added 1 song from “$name” to library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryAddedCappedToLibrary(String name, int cap) {
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    return 'Added the first $capString songs from “$name” to library (up to $capString songs at a time).';
+  }
+
+  @override
+  String libraryAddedCappedUnnamedToLibrary(int count, int cap) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Added $countString songs to library (up to $capString songs at a time).',
+      one: 'Added 1 song to library (up to $capString songs at a time).',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryUnsaveStayNote =>
+      'Songs you favorited, added to playlists, or added individually will stay.';
+
+  @override
   String get libraryAddToLibraryFailed => 'Could not add to library';
 
   @override
@@ -13130,6 +13212,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineAddToQueue => 'Queue';
 
   @override
+  String get onlineAddToLibrary => 'Library';
+
+  @override
+  String get onlineAddToLibrarySavedHint =>
+      'Saved · tap to remove from library';
+
+  @override
   String get onlineAddToPlaylist => 'Your playlist…';
 
   @override
@@ -13231,6 +13320,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlineSaveNothing => 'Nothing was saved';
+
+  @override
+  String onlineAddToLibraryBody(String name, String source) {
+    return 'Hilody loads every page of “$name” on $source before adding to library.';
+  }
+
+  @override
+  String onlineAddToLibraryCap(int total, int cap) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    return 'The playlist has $totalString songs: Hilody adds the first $capString.';
+  }
+
+  @override
+  String onlineAddToLibraryRateLimited(String source) {
+    return 'Could not load everything: $source reported too many requests (429). Nothing was added.';
+  }
+
+  @override
+  String onlineAddToLibraryFailed(String source) {
+    return 'Could not load everything: $source did not answer. Nothing was added.';
+  }
+
+  @override
+  String get onlineAddToLibraryCancelled => 'Cancelled. Nothing was added.';
+
+  @override
+  String get onlineAddToLibraryNothing => 'Nothing was added';
 
   @override
   String get onlineSaveUndone => 'Deleted the playlist you just saved';

@@ -1186,6 +1186,66 @@
     }
   },
   "libraryAddedToLibrary": "Added to library",
+  "libraryAddedManyToLibrary": "{count, plural, =1{Added 1 song to library} other{Added {count} songs to library}}",
+  "@libraryAddedManyToLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedSomeToLibrary": "{added, plural, =1{Added 1 song ({already} already in library)} other{Added {added} songs ({already} already in library)}}",
+  "@libraryAddedSomeToLibrary": {
+    "placeholders": {
+      "added": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "already": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedPagedToLibrary": "{count, plural, =1{Added 1 song from “{name}” to library} other{Added {count} songs from “{name}” to library}}",
+  "@libraryAddedPagedToLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryAddedCappedToLibrary": "Added the first {cap} songs from “{name}” to library (up to {cap} songs at a time).",
+  "@libraryAddedCappedToLibrary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedCappedUnnamedToLibrary": "{count, plural, =1{Added 1 song to library (up to {cap} songs at a time).} other{Added {count} songs to library (up to {cap} songs at a time).}}",
+  "@libraryAddedCappedUnnamedToLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnsaveStayNote": "Songs you favorited, added to playlists, or added individually will stay.",
   "libraryAddToLibraryFailed": "Could not add to library",
   "libraryRemovedOne": "Removed “{title}” from library",
   "@libraryRemovedOne": {

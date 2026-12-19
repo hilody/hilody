@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_detail.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/domain/paging/card_page_merge.dart'
+    show maxPagedPages;
 import 'package:hilody/src/online/state/actions/save_all_loader.dart';
 
 import '../browse/browse_test_support.dart' show browseScripts, settle;
@@ -21,6 +24,7 @@ void main() {
     List<String> held = const ['a'],
     String? next = 'p2',
     Set<String> seen = const {},
+    int pages = 1,
   }) {
     final l = SaveAllLoader(
       client: client,
@@ -29,6 +33,7 @@ void main() {
       cards: [for (final id in held) song(id)],
       next: next,
       seenNext: seen,
+      pages: pages,
       isCurrent: () => current,
     );
     addTearDown(l.dispose);
@@ -48,6 +53,7 @@ void main() {
     client.details.last.answer(detailOk(tracks: ['d']));
     await done;
     expect(ids(l.state.value), ['a', 'b', 'c', 'd']);
+    expect((l.state.value as SaveDone).stoppedEarly, isFalse);
   });
 
   test('a snapshot with no next is done at once', () async {
@@ -69,13 +75,25 @@ void main() {
     expect(client.details, hasLength(1), reason: 'paging stopped at the cap');
   });
 
-  test('a repeated token stops paging and counts as complete', () async {
+  test('a repeated token stops paging and marks stoppedEarly', () async {
     final l = loader(seen: {'p2'});
     final done = l.start();
     await settle();
     client.details.last.answer(detailOk(tracks: ['b'], next: 'p2'));
     await done;
     expect(ids(l.state.value), ['a', 'b']);
+    expect((l.state.value as SaveDone).stoppedEarly, isTrue);
+  });
+
+  test('hitting maxPagedPages stops paging and marks stoppedEarly', () async {
+    final l = loader(pages: maxPagedPages - 1);
+    final done = l.start();
+    await settle();
+    client.details.last.answer(detailOk(tracks: ['b'], next: 'p51'));
+    await done;
+    expect(ids(l.state.value), ['a', 'b']);
+    expect((l.state.value as SaveDone).stoppedEarly, isTrue);
+    expect((l.state.value as SaveDone).truncated, isFalse);
   });
 
   test('cancel mid-page ends the run and publishes no result', () async {
@@ -160,9 +178,29 @@ void main() {
     final done = l.start();
     await settle();
     client.details.last.answer(
-      detailOk(tracks: ['b']), // tracks only by construction
+      const OnlineOk(
+        DetailRead(
+          OnlineDetail(
+            tracks: [
+              OnlineCard(kind: OnlineCardKind.track, id: 'b', title: 'Track B'),
+              OnlineCard(
+                kind: OnlineCardKind.album,
+                id: 'alb-x',
+                title: 'Album X',
+              ),
+              OnlineCard(
+                kind: OnlineCardKind.artist,
+                id: 'art-y',
+                title: 'Artist Y',
+              ),
+              OnlineCard(kind: OnlineCardKind.track, id: 'c', title: 'Track C'),
+            ],
+          ),
+        ),
+      ),
     );
     await done;
+    expect(ids(l.state.value), ['a', 'b', 'c']);
     expect(
       (l.state.value as SaveDone).cards.every(
         (c) => c.kind == OnlineCardKind.track,

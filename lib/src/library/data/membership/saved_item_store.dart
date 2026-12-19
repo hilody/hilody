@@ -7,7 +7,7 @@ class SavedItemStore implements SavedItems {
   final AppDatabase _db;
 
   @override
-  Future<int> unsaveImpact(SavedRef ref) async {
+  Future<UnsaveImpact> unsaveImpact(SavedRef ref) async {
     requireSavedItemKind(ref.kind);
     return _db.transaction(() => unsaveImpactQuery(_db, ref));
   }

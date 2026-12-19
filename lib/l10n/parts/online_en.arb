@@ -383,6 +383,8 @@
     }
   },
   "onlineAddToQueue": "Queue",
+  "onlineAddToLibrary": "Library",
+  "onlineAddToLibrarySavedHint": "Saved · tap to remove from library",
   "onlineAddToPlaylist": "Your playlist…",
   "onlineSaveAsNewPlaylist": "Save as new playlist",
   "onlineSaveAsPlaylist": "Save as playlist",
@@ -478,6 +480,48 @@
   "onlineSaveClose": "Close",
   "onlineSaveCancelled": "Cancelled. Nothing was saved.",
   "onlineSaveNothing": "Nothing was saved",
+  "onlineAddToLibraryBody": "Hilody loads every page of “{name}” on {source} before adding to library.",
+  "@onlineAddToLibraryBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryCap": "The playlist has {total} songs: Hilody adds the first {cap}.",
+  "@onlineAddToLibraryCap": {
+    "placeholders": {
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineAddToLibraryRateLimited": "Could not load everything: {source} reported too many requests (429). Nothing was added.",
+  "@onlineAddToLibraryRateLimited": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryFailed": "Could not load everything: {source} did not answer. Nothing was added.",
+  "@onlineAddToLibraryFailed": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryCancelled": "Cancelled. Nothing was added.",
+  "onlineAddToLibraryNothing": "Nothing was added",
   "onlineSaveUndone": "Deleted the playlist you just saved",
   "onlineSavedCapped": "Saved the first {cap} songs as playlist “{name}” (up to {cap} songs per save).",
   "@onlineSavedCapped": {

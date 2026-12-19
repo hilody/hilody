@@ -3875,6 +3875,42 @@ abstract class AppLocalizations {
   /// **'Added to library'**
   String get libraryAddedToLibrary;
 
+  /// No description provided for @libraryAddedManyToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 song to library} other{Added {count} songs to library}}'**
+  String libraryAddedManyToLibrary(int count);
+
+  /// No description provided for @libraryAddedSomeToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'{added, plural, =1{Added 1 song ({already} already in library)} other{Added {added} songs ({already} already in library)}}'**
+  String libraryAddedSomeToLibrary(int added, int already);
+
+  /// No description provided for @libraryAddedPagedToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 song from “{name}” to library} other{Added {count} songs from “{name}” to library}}'**
+  String libraryAddedPagedToLibrary(int count, String name);
+
+  /// No description provided for @libraryAddedCappedToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Added the first {cap} songs from “{name}” to library (up to {cap} songs at a time).'**
+  String libraryAddedCappedToLibrary(String name, int cap);
+
+  /// No description provided for @libraryAddedCappedUnnamedToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 song to library (up to {cap} songs at a time).} other{Added {count} songs to library (up to {cap} songs at a time).}}'**
+  String libraryAddedCappedUnnamedToLibrary(int count, int cap);
+
+  /// No description provided for @libraryUnsaveStayNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs you favorited, added to playlists, or added individually will stay.'**
+  String get libraryUnsaveStayNote;
+
   /// No description provided for @libraryAddToLibraryFailed.
   ///
   /// In en, this message translates to:
@@ -17988,6 +18024,18 @@ abstract class AppLocalizations {
   /// **'Queue'**
   String get onlineAddToQueue;
 
+  /// No description provided for @onlineAddToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get onlineAddToLibrary;
+
+  /// No description provided for @onlineAddToLibrarySavedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved · tap to remove from library'**
+  String get onlineAddToLibrarySavedHint;
+
   /// No description provided for @onlineAddToPlaylist.
   ///
   /// In en, this message translates to:
@@ -18101,6 +18149,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing was saved'**
   String get onlineSaveNothing;
+
+  /// No description provided for @onlineAddToLibraryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody loads every page of “{name}” on {source} before adding to library.'**
+  String onlineAddToLibraryBody(String name, String source);
+
+  /// No description provided for @onlineAddToLibraryCap.
+  ///
+  /// In en, this message translates to:
+  /// **'The playlist has {total} songs: Hilody adds the first {cap}.'**
+  String onlineAddToLibraryCap(int total, int cap);
+
+  /// No description provided for @onlineAddToLibraryRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load everything: {source} reported too many requests (429). Nothing was added.'**
+  String onlineAddToLibraryRateLimited(String source);
+
+  /// No description provided for @onlineAddToLibraryFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load everything: {source} did not answer. Nothing was added.'**
+  String onlineAddToLibraryFailed(String source);
+
+  /// No description provided for @onlineAddToLibraryCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled. Nothing was added.'**
+  String get onlineAddToLibraryCancelled;
+
+  /// No description provided for @onlineAddToLibraryNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was added'**
+  String get onlineAddToLibraryNothing;
 
   /// No description provided for @onlineSaveUndone.
   ///

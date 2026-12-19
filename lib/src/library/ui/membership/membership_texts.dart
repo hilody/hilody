@@ -1,4 +1,5 @@
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/membership/saved_items.dart' show SavedItemSave;
 
 /// Text of the confirmation dialog when removing online songs from the library.
 class RemoveDialogText {
@@ -238,14 +239,37 @@ class UnfavoriteDialogText {
   final bool destructiveWhenChecked;
 }
 
+/// Subtitle of the "Also remove from library" check row in un-favorite and
+/// clear-Favorites confirmation dialogs.
+///
+/// Merges the saved-item clause into the playlist loss sentence when both are
+/// non-zero (never emitting two separate "also" sentences), or uses the
+/// standalone saved-item sentence when only saved albums/playlists are held.
+String? unfavoriteCheckSubtitle(
+  AppLocalizations l10n, {
+  required bool single,
+  required int inPlaylists,
+  int savedHeld = 0,
+}) =>
+    _removeLossSentence(
+      l10n,
+      single: single,
+      favorites: 0,
+      inPlaylists: inPlaylists,
+      savedHeld: savedHeld,
+    ) ??
+    _removeSavedSentence(l10n, single: single, savedHeld: savedHeld);
+
 /// Builds the un-heart confirmation dialog text for [total] songs, of which
-/// [remoteCount] are online songs in the library and [inPlaylists] of those
-/// belong to at least one writable playlist.
+/// [remoteCount] are online songs in the library, [inPlaylists] belong to at
+/// least one writable playlist, and [savedHeld] belong to a live saved album
+/// or playlist.
 UnfavoriteDialogText unfavoriteDialogText(
   AppLocalizations l10n, {
   required int total,
   required int remoteCount,
   required int inPlaylists,
+  int savedHeld = 0,
   String? singleTitle,
 }) {
   final single = total == 1 && singleTitle != null;
@@ -258,11 +282,12 @@ UnfavoriteDialogText unfavoriteDialogText(
   final checkLabel = single
       ? l10n.libraryUnfavoriteAlsoRemoveOne
       : l10n.libraryUnfavoriteAlsoRemoveMany(remoteCount);
-  final checkSubtitle = inPlaylists <= 0
-      ? null
-      : single
-      ? l10n.libraryRemoveLossOnePlaylist
-      : l10n.libraryRemoveLossManyPlaylist(inPlaylists);
+  final checkSubtitle = unfavoriteCheckSubtitle(
+    l10n,
+    single: single,
+    inPlaylists: inPlaylists,
+    savedHeld: savedHeld,
+  );
   final confirmLabel = single
       ? l10n.libraryFavoriteRemove
       : l10n.libraryRemoveConfirmMany(total);
@@ -293,3 +318,59 @@ String unfavoritedAndRemovedToastText(
 }) => count == 1 && singleTitle != null
     ? l10n.libraryUnfavoritedAndRemovedOne(singleTitle)
     : l10n.libraryUnfavoritedAndRemovedMany(count);
+
+/// Text of the confirmation dialog when un-saving a remote album or playlist
+/// that would remove [count] unheld songs from the library.
+class UnsaveDialogText {
+  const UnsaveDialogText({
+    required this.title,
+    required this.body,
+    required this.details,
+    required this.confirmLabel,
+  });
+
+  final String title;
+  final String body;
+  final String? details;
+  final String confirmLabel;
+}
+
+/// Builds the confirmation dialog text for un-saving [name] when [count]
+/// unheld songs will leave the library.
+UnsaveDialogText unsaveDialogText(
+  AppLocalizations l10n, {
+  required int count,
+  required String name,
+  bool showStayNote = true,
+}) => UnsaveDialogText(
+  title: l10n.libraryRemoveTitleMany(count),
+  body: l10n.libraryRemoveBodyGroup(count, name),
+  details: showStayNote ? l10n.libraryUnsaveStayNote : null,
+  confirmLabel: l10n.libraryRemoveConfirmMany(count),
+);
+
+/// Plain toast shown after saving an online album or playlist to the library.
+String saveItemToastText(
+  AppLocalizations l10n,
+  SavedItemSave result, {
+  String? name,
+  bool paged = false,
+  int cap = 1000,
+}) {
+  if (result.capped) {
+    if (name != null) return l10n.libraryAddedCappedToLibrary(name, cap);
+    final total = result.added + result.already;
+    return l10n.libraryAddedCappedUnnamedToLibrary(
+      total > 0 ? total : cap,
+      cap,
+    );
+  }
+  if (result.added <= 0) return l10n.libraryAddedToLibrary;
+  if (result.already > 0) {
+    return l10n.libraryAddedSomeToLibrary(result.added, result.already);
+  }
+  if (paged && name != null) {
+    return l10n.libraryAddedPagedToLibrary(result.added, name);
+  }
+  return l10n.libraryAddedManyToLibrary(result.added);
+}

@@ -9,6 +9,10 @@ import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart'
     show purgeRemovedPlaylistEntries, removedEntryGraceMs;
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/data/membership/saved_item_writes.dart'
+    show saveItemWrite;
+import 'package:hilody/src/library/domain/membership/saved_items.dart'
+    show SavedItemSnapshot;
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/playlists/playlist_page_controller.dart';
@@ -966,6 +970,97 @@ void main() {
         ))!;
         expect(afterDismiss, isEmpty);
         await t.runAsync(() => expectLibraryMembershipInvariant(h.fixture.db));
+      },
+    );
+
+    uiTest(
+      'online songs held by a saved album show the saved clause standalone and merged',
+      (t) async {
+        final h = await PlaylistUiHarness.pump(t);
+        final l10n = h.l10n(t);
+        late TrackId remoteId;
+        late int remoteSrc;
+        await t.runAsync(() async {
+          remoteSrc = await addSource(
+            h.fixture.db,
+            kind: SourceKind.plugin,
+            name: 'Audius',
+            root: 'audius',
+          );
+          remoteId = TrackId(
+            await addTrack(
+              h.fixture.db,
+              remoteSrc,
+              locator: 'clr-saved-1',
+              title: 'Blinding Lights',
+              status: TrackStatus.remote,
+            ),
+          );
+          final sourceUid =
+              (await h.fixture.db
+                      .customSelect(
+                        'SELECT uid FROM sources WHERE id = ?',
+                        variables: [Variable.withInt(remoteSrc)],
+                      )
+                      .getSingle())
+                  .read<String>('uid');
+          await saveItemWrite(
+            h.fixture.db,
+            sourceId: remoteSrc,
+            sourceUid: sourceUid,
+            kind: SavedItemKind.album,
+            remoteId: 'alb-clr',
+            snapshot: const SavedItemSnapshot(
+              title: 'After Hours',
+              artistLine: 'The Weeknd',
+              trackCount: 1,
+              capped: false,
+            ),
+            ids: [remoteId],
+            complete: true,
+            capped: false,
+            now: 1000,
+            createIfMissing: true,
+          );
+          await h.fixture.repo.addToPlaylists(
+            tracks: [remoteId],
+            playlistUids: [PlaylistUids.favorites],
+          );
+        });
+        final detail = (await t.runAsync(
+          () => h.fixture.repo.loadPlaylist(PlaylistUids.favorites),
+        ))!;
+
+        // 1) Saved album only (no playlist): standalone saved sentence.
+        unawaited(h.launch(t, (c) => clearFavoritesFlow(c, detail)));
+        await t.pumpAndSettle();
+        expect(find.text(l10n.libraryRemoveSavedMany(1)), findsOneWidget);
+        await t.tap(find.text(l10n.playlistCancel));
+        await t.pumpAndSettle();
+
+        // 2) Saved album + user playlist: merged sentence.
+        await t.runAsync(() async {
+          final pl = await addPlaylist(
+            h.fixture.db,
+            uid: 'pl-clr-saved',
+            name: 'Chill',
+          );
+          await addEntry(
+            h.fixture.db,
+            pl,
+            remoteId.value,
+            sortKey: 'a0',
+            uid: 'e-cs-1',
+          );
+        });
+        unawaited(h.launch(t, (c) => clearFavoritesFlow(c, detail)));
+        await t.pumpAndSettle();
+        expect(
+          find.text(l10n.libraryRemoveLossAndSavedMany('playlist', 0, 1, 1)),
+          findsOneWidget,
+        );
+        await t.tap(find.text(l10n.playlistCancel));
+        await t.pumpAndSettle();
       },
     );
   });

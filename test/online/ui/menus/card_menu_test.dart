@@ -6,22 +6,54 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/browse/album_artist_queries.dart'
+    show albumSummaries, artistSummaries;
+import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/data/home/home_reads.dart' show readAddedIds;
+import 'package:hilody/src/library/data/membership/saved_item_store.dart';
+import 'package:hilody/src/library/data/membership/saved_item_writes.dart'
+    show saveItemWrite;
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/song_scope.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/domain/membership/saved_items.dart'
+    show SavedItemSnapshot;
 import 'package:hilody/src/library/state/play/play_requests.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_detail.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/library/ui/menus/more_button.dart';
+import 'package:hilody/src/online/state/actions/online_copy_link.dart';
+import 'package:hilody/src/online/state/online_browse_providers.dart';
+import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:hilody/src/online/ui/rows/online_favorite_button.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
-import 'package:material_ui/material_ui.dart' show Scaffold;
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart'
+    show pluginSourceAccount;
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart' show buildHilodyTheme;
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
 
+import '../../../database/support/test_db.dart';
+import '../../../library/browse/support/library_fixture.dart';
+import '../../../library/ui/membership/membership_invariant.dart';
+import '../../../plugins/data/store_test_support.dart' show testInstallId;
 import '../../state/browse/browse_fixtures.dart' show browseKey;
-import '../../state/browse/browse_test_support.dart' show settle;
-import '../../state/detail/detail_support.dart' show detailOk;
-import '../online_ui_support.dart' show sourceId;
+import '../../state/browse/browse_test_support.dart' show settle, testScripts;
+import '../../state/detail/detail_support.dart' show FakeDetailBrowse, detailOk;
+import '../../tracks/tracks_test_support.dart'
+    show configOf, installStreaming, storageOf;
+import '../online_ui_support.dart' show audius, sourceId;
 import '../../../support/fake_playback_commands.dart';
 import 'menu_support.dart';
 
@@ -79,6 +111,11 @@ void main() {
     await _openMenu(tester, _album);
     expect(find.text(_en.onlineSaveAsPlaylist), findsOneWidget);
     expect(find.text(_en.onlineSaveHint), findsOneWidget);
+    expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(_en.libraryMenuAddToLibrary)).dy,
+      lessThan(tester.getTopLeft(find.text(_en.onlineSaveAsPlaylist)).dy),
+    );
     expect(rig.client.details, isEmpty, reason: 'nothing runs until chosen');
     expect(rig.writer.written, isEmpty);
 
@@ -86,6 +123,8 @@ void main() {
     await other.pump(tester, _tile(_artist));
     await _openMenu(tester, _artist);
     expect(find.text(_en.onlineSaveAsPlaylist), findsNothing);
+    expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+    expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
   });
 
   testWidgets('the menu header shows no subtitle when the card has no artist', (
@@ -340,5 +379,298 @@ void main() {
     expect(find.byType(OnlineFavoriteButton), findsNothing);
     await _openMenu(tester, _album);
     expect(find.text(_en.libraryShuffle), findsOneWidget);
+  });
+
+  group('Thêm / Bỏ khỏi thư viện (saved albums)', () {
+    testWidgets('saved album shows Remove from library; tapping un-saves', (
+      tester,
+    ) async {
+      final rig = MenuRig();
+      rig.savedItems.saved.add((SavedItemKind.album, _album.id));
+      await rig.pump(tester, _tile(_album));
+      await _openMenu(tester, _album);
+      expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
+      expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+      expect(rig.client.details, isEmpty);
+
+      await tester.tap(find.text(_en.libraryMenuRemoveFromLibrary));
+      await tester.pumpAndSettle();
+      expect(rig.savedItems.unsaved, hasLength(1));
+      expect(rig.savedItems.unsaved.single.remoteId, _album.id);
+      expect(rig.savedItems.unsaved.single.kind, SavedItemKind.album);
+      expect(find.text(_en.libraryRemovedOne(_album.title)), findsOneWidget);
+    });
+
+    testWidgets('read failure falls back to Add to library', (tester) async {
+      final rig = MenuRig();
+      rig.savedItems.readFailure = StateError('db busy');
+      await rig.pump(tester, _tile(_album));
+      await _openMenu(tester, _album);
+      expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+      expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
+    });
+
+    testWidgets(
+      'album whose every row is tombstoned shows Add to library (real SavedItemStore)',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final pluginRow = audius();
+        final srcUid = sourceUidForRemote(
+          SourceKind.plugin,
+          pluginSourceAccount(pluginRow),
+          sourceId,
+        );
+        final srcId = await addSource(
+          db,
+          kind: SourceKind.plugin,
+          name: 'Audius',
+          root: sourceId,
+        );
+        final t1 = TrackId(
+          await addLibraryTrack(
+            db,
+            source: srcId,
+            locator: 's1',
+            title: 'Blinding Lights',
+            status: TrackStatus.remote,
+          ),
+        );
+        await saveItemWrite(
+          db,
+          sourceId: srcId,
+          sourceUid: srcUid,
+          kind: SavedItemKind.album,
+          remoteId: _album.id,
+          snapshot: const SavedItemSnapshot(
+            title: 'After Hours',
+            artistLine: 'The Weeknd',
+            trackCount: 1,
+            capped: false,
+          ),
+          ids: [t1],
+          complete: true,
+          capped: false,
+          now: 1000,
+          createIfMissing: true,
+        );
+        // Tombstone every saved_item_tracks row -> item reads as not saved.
+        await db.customStatement(
+          'UPDATE saved_item_tracks SET deleted_at = 2000',
+        );
+        await db.customStatement(
+          'UPDATE tracks SET in_library = 0 WHERE id = ?',
+          [t1.value],
+        );
+
+        final rig = MenuRig(customSavedItems: SavedItemStore(db));
+        await rig.pump(tester, _tile(_album));
+        await _openMenu(tester, _album);
+        expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+        expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'tapping Add to library fetches once and saves; second tap while in flight does nothing',
+      (tester) async {
+        final rig = MenuRig();
+        await rig.pump(tester, _tile(_album));
+        await _openMenu(tester, _album);
+        await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+        await tester.pumpAndSettle();
+        await tester.runAsync(settle);
+        expect(rig.client.details, hasLength(1));
+
+        // Open menu again and tap Add while first fetch is still pending.
+        await _openMenu(tester, _album);
+        await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+        await tester.pumpAndSettle();
+        await tester.runAsync(settle);
+        expect(
+          rig.client.details,
+          hasLength(1),
+          reason: 'in-flight guard blocks second fetch',
+        );
+
+        rig.client.details.single.answer(detailOk(tracks: ['a', 'b']));
+        await tester.runAsync(settle);
+        await tester.pumpAndSettle();
+
+        expect(rig.writer.savedItems, hasLength(1));
+        final call = rig.writer.savedItems.single;
+        expect(call.kind, SavedItemKind.album);
+        expect(call.remoteId, _album.id);
+        expect(call.ids, ['a', 'b']);
+        expect(call.complete, isTrue);
+        expect(call.capped, isFalse);
+        expect(find.text(_en.libraryAddedManyToLibrary(2)), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'real DB integration: saving an album card puts songs into Bài hát, Album, Nghệ sĩ, and Mới thêm',
+      (tester) async {
+        late AppDatabase db;
+        late PluginRows rows;
+        late String installId;
+        late OnlineTrackWriter writer;
+        await tester.runAsync(() async {
+          db = openTestDb();
+          rows = PluginRows(db, clock: () => 1000);
+          installId = testInstallId();
+          await installStreaming(rows, installId: installId);
+          writer = OnlineTrackWriter(
+            db,
+            rows,
+            configOf(db, rows),
+            storageOf(db),
+            now: () => 5000,
+          );
+        });
+        addTearDown(db.close);
+
+        tester.view.physicalSize = const Size(412, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final client = FakeDetailBrowse();
+        final container = ProviderContainer(
+          retry: (_, _) => null,
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            pluginRowsProvider.overrideWithValue(rows),
+            onlineTrackWriterProvider.overrideWithValue(writer),
+            onlineBrowseClientProvider.overrideWithValue(client),
+            onlineSourceScriptsProvider(installId)
+                .overrideWith((ref) => ref.watch(testScripts)),
+            onlineCapabilitiesProvider(installId).overrideWithValue(
+              const OnlineCapabilities(album: true, artist: true),
+            ),
+            copyableLinkProvider.overrideWith((ref, key) async => true),
+            playbackCommandsProvider.overrideWithValue(FakePlaybackCommands()),
+            nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 180,
+                    height: 260,
+                    child: OnlineCardTile(
+                      card: _album,
+                      listKey: SearchListKey((
+                        installId: installId,
+                        query: 'q',
+                      )),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          await tester.runAsync(
+            () => songIds(
+              db,
+              const AllSongs(),
+              SortOrder.by(SortCriterion.title),
+              '',
+            ),
+          ),
+          isEmpty,
+        );
+        expect(await tester.runAsync(() => albumSummaries(db)), isEmpty);
+        expect(await tester.runAsync(() => artistSummaries(db)), isEmpty);
+        expect(
+          await tester.runAsync(() => readAddedIds(db, limit: 20)),
+          isEmpty,
+        );
+
+        await _openMenu(tester, _album);
+        await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+        await tester.pumpAndSettle();
+        await tester.runAsync(settle);
+
+        client.details.single.answer(
+          const OnlineOk(
+            DetailRead(
+              OnlineDetail(
+                header: DetailHeader(
+                  title: 'After Hours',
+                  artists: [CardRef(id: 'ar-1', name: 'The Weeknd')],
+                  year: 2020,
+                  trackCount: 2,
+                ),
+                tracks: [
+                  OnlineCard(
+                    kind: OnlineCardKind.track,
+                    id: 'tr-1',
+                    title: 'Blinding Lights',
+                    artist: 'The Weeknd',
+                    artists: [CardRef(id: 'ar-1', name: 'The Weeknd')],
+                    album: CardRef(id: 'after-hours', name: 'After Hours'),
+                    duration: Duration(minutes: 3, seconds: 20),
+                  ),
+                  OnlineCard(
+                    kind: OnlineCardKind.track,
+                    id: 'tr-2',
+                    title: 'Save Your Tears',
+                    artist: 'The Weeknd',
+                    artists: [CardRef(id: 'ar-1', name: 'The Weeknd')],
+                    album: CardRef(id: 'after-hours', name: 'After Hours'),
+                    duration: Duration(minutes: 3, seconds: 35),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.runAsync(settle);
+        await tester.pumpAndSettle();
+
+        expect(find.text(_en.libraryAddedManyToLibrary(2)), findsOneWidget);
+
+        // Verify Bài hát, Album, Nghệ sĩ, Mới thêm on the real database.
+        final songs = (await tester.runAsync(
+          () => songIds(
+            db,
+            const AllSongs(),
+            SortOrder.by(SortCriterion.title),
+            '',
+          ),
+        ))!;
+        expect(songs, hasLength(2));
+        final albums = (await tester.runAsync(() => albumSummaries(db)))!;
+        expect(albums.map((a) => a.title), ['After Hours']);
+        final artists = (await tester.runAsync(() => artistSummaries(db)))!;
+        expect(artists.map((a) => a.name), ['The Weeknd']);
+        final added = (await tester.runAsync(
+          () => readAddedIds(db, limit: 20),
+        ))!;
+        expect(added, unorderedEquals(songs));
+
+        await tester.runAsync(() async {
+          await expectLibraryMembershipInvariant(db);
+          await expectSavedItemInvariant(db);
+        });
+
+        // Re-opening the card menu now shows Remove from library.
+        await _openMenu(tester, _album);
+        expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
+      },
+    );
   });
 }

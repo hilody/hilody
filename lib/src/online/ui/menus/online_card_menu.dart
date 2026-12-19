@@ -16,6 +16,7 @@ class OnlineCardMenuActions {
     required this.shuffle,
     required this.copyLink,
     required this.openLink,
+    this.library,
     this.save,
   });
 
@@ -23,6 +24,10 @@ class OnlineCardMenuActions {
   final Future<void> Function(BuildContext context) shuffle;
   final Future<void> Function(BuildContext context) copyLink;
   final Future<void> Function(BuildContext context) openLink;
+
+  /// Saves the album or playlist to the library or un-saves it; null for
+  /// artist cards or cards without a page.
+  final Future<void> Function(BuildContext context)? library;
 
   /// Saves the album or playlist as a playlist; null for a card that cannot
   /// be.
@@ -41,7 +46,9 @@ MenuSpec buildOnlineCardMenu({
   required bool canCopyLink,
   required OnlineCardMenuActions actions,
   bool hasPage = true,
+  bool saved = false,
 }) {
+  final library = actions.library;
   final save = actions.save;
   return MenuSpec(
     header: MenuHeader(
@@ -71,15 +78,25 @@ MenuSpec buildOnlineCardMenu({
             action: MenuAction.run(actions.shuffle),
           ),
         ],
-      if (hasPage && save != null)
+      if (hasPage && (library != null || save != null))
         [
-          MenuItemSpec(
-            MenuItemId.playlistSaveAs,
-            icon: KIcons.playlistAdd,
-            title: l10n.onlineSaveAsPlaylist,
-            subtitle: l10n.onlineSaveHint,
-            action: MenuAction.run(save),
-          ),
+          if (library != null)
+            MenuItemSpec(
+              MenuItemId.library,
+              icon: saved ? KIcons.removeFromLibrary : KIcons.addToLibrary,
+              title: saved
+                  ? l10n.libraryMenuRemoveFromLibrary
+                  : l10n.libraryMenuAddToLibrary,
+              action: MenuAction.run(library),
+            ),
+          if (save != null)
+            MenuItemSpec(
+              MenuItemId.playlistSaveAs,
+              icon: KIcons.playlistAdd,
+              title: l10n.onlineSaveAsPlaylist,
+              subtitle: l10n.onlineSaveHint,
+              action: MenuAction.run(save),
+            ),
         ],
       if (canCopyLink)
         webLinkRows(

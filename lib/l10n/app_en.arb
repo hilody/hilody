@@ -1988,6 +1988,66 @@
     }
   },
   "libraryAddedToLibrary": "Added to library",
+  "libraryAddedManyToLibrary": "{count, plural, =1{Added 1 song to library} other{Added {count} songs to library}}",
+  "@libraryAddedManyToLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedSomeToLibrary": "{added, plural, =1{Added 1 song ({already} already in library)} other{Added {added} songs ({already} already in library)}}",
+  "@libraryAddedSomeToLibrary": {
+    "placeholders": {
+      "added": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "already": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedPagedToLibrary": "{count, plural, =1{Added 1 song from “{name}” to library} other{Added {count} songs from “{name}” to library}}",
+  "@libraryAddedPagedToLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryAddedCappedToLibrary": "Added the first {cap} songs from “{name}” to library (up to {cap} songs at a time).",
+  "@libraryAddedCappedToLibrary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedCappedUnnamedToLibrary": "{count, plural, =1{Added 1 song to library (up to {cap} songs at a time).} other{Added {count} songs to library (up to {cap} songs at a time).}}",
+  "@libraryAddedCappedUnnamedToLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnsaveStayNote": "Songs you favorited, added to playlists, or added individually will stay.",
   "libraryAddToLibraryFailed": "Could not add to library",
   "libraryRemovedOne": "Removed “{title}” from library",
   "@libraryRemovedOne": {
@@ -10011,6 +10071,8 @@
     }
   },
   "onlineAddToQueue": "Queue",
+  "onlineAddToLibrary": "Library",
+  "onlineAddToLibrarySavedHint": "Saved · tap to remove from library",
   "onlineAddToPlaylist": "Your playlist…",
   "onlineSaveAsNewPlaylist": "Save as new playlist",
   "onlineSaveAsPlaylist": "Save as playlist",
@@ -10106,6 +10168,48 @@
   "onlineSaveClose": "Close",
   "onlineSaveCancelled": "Cancelled. Nothing was saved.",
   "onlineSaveNothing": "Nothing was saved",
+  "onlineAddToLibraryBody": "Hilody loads every page of “{name}” on {source} before adding to library.",
+  "@onlineAddToLibraryBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryCap": "The playlist has {total} songs: Hilody adds the first {cap}.",
+  "@onlineAddToLibraryCap": {
+    "placeholders": {
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineAddToLibraryRateLimited": "Could not load everything: {source} reported too many requests (429). Nothing was added.",
+  "@onlineAddToLibraryRateLimited": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryFailed": "Could not load everything: {source} did not answer. Nothing was added.",
+  "@onlineAddToLibraryFailed": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryCancelled": "Cancelled. Nothing was added.",
+  "onlineAddToLibraryNothing": "Nothing was added",
   "onlineSaveUndone": "Deleted the playlist you just saved",
   "onlineSavedCapped": "Saved the first {cap} songs as playlist “{name}” (up to {cap} songs per save).",
   "@onlineSavedCapped": {
