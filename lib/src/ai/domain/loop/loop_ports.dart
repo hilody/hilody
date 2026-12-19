@@ -178,6 +178,10 @@ abstract interface class LoopStore {
   /// write-before-read ordering to drop answers it is about to skip).
   Future<List<AiMessage>> openCards(int conversationId);
 
+  /// All stored `SentPart`s of the conversation in `seq` order, without
+  /// reading provider blobs.
+  Future<List<SentPart>> sentParts(int conversationId);
+
   /// `allowed -> running` in one step. A write is refused while the chat is
   /// read-only, or in ask mode without a stored approval hash; the permission
   /// is read in the same step.
@@ -227,6 +231,11 @@ abstract interface class LoopStore {
     List<AiPart>? parts,
     LoopError? error,
   });
+
+  /// Appends [part] to a `running` tool row (replacing any existing [SentPart]
+  /// with the same `callId`), compare-and-set on `state = running`; false when
+  /// the row is no longer running. Throws [LoopStoreTooLarge].
+  Future<bool> putRunningPart(int messageId, AiPart part);
 
   /// `pending -> allowed` (the confirm part takes the status, the
   /// [approvalHash] of the call the user saw, and optionally the

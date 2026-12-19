@@ -1,3 +1,5 @@
+import 'package:collection/collection.dart';
+
 import '../conversation/parts.dart';
 import '../conversation/track_ref_snapshot.dart';
 import '../settings/tool_groups.dart';
@@ -15,17 +17,17 @@ enum ToolRisk { read, write, external }
 /// tools). An error is sent with `isError: true` and this plain text; the
 /// chat plugin adds any `Error: ` prefix its provider needs, never the app.
 class ToolOutcome {
-  const ToolOutcome.ok(this.text, {this.done})
+  const ToolOutcome.ok(this.text, {this.done, this.sent})
     : isError = false,
       limitReached = false;
-  const ToolOutcome.error(this.text)
+  const ToolOutcome.error(this.text, {this.sent})
     : isError = true,
       limitReached = false,
       done = null;
 
   /// The call was refused because the turn's item limit is used up (the loop
   /// shows the limit card instead of a plain error).
-  const ToolOutcome.limit(this.text)
+  const ToolOutcome.limit(this.text, {this.sent})
     : isError = true,
       limitReached = true,
       done = null;
@@ -37,6 +39,72 @@ class ToolOutcome {
   /// What a write changed, built from the API's return values; the loop adds
   /// the call id and stores it as a `DonePart`. Null for reads.
   final ToolDone? done;
+
+  /// What a source tool sent to a plugin; the loop adds the call id and stores
+  /// it as a `SentPart`. Null for non-source tools.
+  final ToolSent? sent;
+}
+
+/// What a source tool sent to a plugin (a [SentPart] without its call id).
+class ToolSent {
+  const ToolSent({
+    required this.state,
+    this.installId,
+    this.source,
+    this.hosts = const [],
+    this.runs = const [],
+    this.handles = const {},
+    this.rateLimited = false,
+  });
+
+  /// Refusal or validation failure before any plugin script ran.
+  const ToolSent.nothing({this.installId, this.source})
+    : state = SentState.nothing,
+      hosts = const [],
+      runs = const [],
+      handles = const {},
+      rateLimited = false;
+
+  final SentState state;
+  final String? installId;
+  final String? source;
+  final List<String> hosts;
+  final List<SentRun> runs;
+  final Map<String, SentHandle> handles;
+  final bool rateLimited;
+
+  SentPart toPart(String callId) => SentPart(
+    callId: callId,
+    state: state,
+    installId: installId,
+    source: source,
+    hosts: hosts,
+    runs: runs,
+    handles: handles,
+    rateLimited: rateLimited,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ToolSent &&
+      other.state == state &&
+      other.installId == installId &&
+      other.source == source &&
+      other.rateLimited == rateLimited &&
+      const DeepCollectionEquality().equals(other.hosts, hosts) &&
+      const DeepCollectionEquality().equals(other.runs, runs) &&
+      const DeepCollectionEquality().equals(other.handles, handles);
+
+  @override
+  int get hashCode => Object.hash(
+    state,
+    installId,
+    source,
+    rateLimited,
+    const DeepCollectionEquality().hash(hosts),
+    const DeepCollectionEquality().hash(runs),
+    const DeepCollectionEquality().hash(handles),
+  );
 }
 
 /// The effect of one write tool call (a [DonePart] without its call id).
@@ -108,20 +176,20 @@ abstract class AiTool {
   Future<ToolPreview?> describe(Map<String, Object?> args, ToolEnv env) async =>
       null;
 
-  /// Validates [args], then runs. A schema failure or a thrown error becomes
-  /// an error outcome; nothing escapes to the loop.
+  /// Validates [args], then runs. A schema failure becomes an error outcome;
+  /// exceptions from [call] propagate to the loop so it can report them with
+  /// their stack trace.
   Future<ToolOutcome> run(Map<String, Object?> args, ToolEnv env) async {
     final problem = validateAgainstSchema(parameters, args);
     if (problem != null) {
-      return ToolOutcome.error('invalid arguments: $problem');
+      return ToolOutcome.error(
+        'invalid arguments: $problem',
+        sent: group == AiToolGroup.onlineSources
+            ? const ToolSent.nothing()
+            : null,
+      );
     }
-    try {
-      return await call(args, env);
-    } on Object catch (e) {
-      // The message of an arbitrary exception may carry paths or SQL; the
-      // model only needs to know that it failed.
-      return ToolOutcome.error('tool failed (${e.runtimeType})');
-    }
+    return call(args, env);
   }
 
   /// The `tools[]` entry of the chat contract.

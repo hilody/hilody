@@ -249,4 +249,34 @@ void main() {
     );
     expect((await store.message(userId!))!.message.role, AiMessageRole.user);
   });
+
+  test('putRunningPart delegates and translates AiStoreTooLarge to LoopStoreTooLarge', () async {
+    await addUser(store, chat, 'hi');
+    final round = await toolRound(store, chat, callId: 'c1');
+    await store.transition(
+      round.card,
+      from: AiMessageState.allowed,
+      to: AiMessageState.running,
+    );
+    const ok = SentPart(callId: 'c1', state: SentState.started);
+    expect(await adapter.putRunningPart(round.card, ok), isTrue);
+    expect(await adapter.sentParts(chat), [ok]);
+
+    await expectLater(
+      adapter.putRunningPart(
+        round.card,
+        SentPart(
+          callId: 'c1',
+          state: SentState.started,
+          runs: [
+            SentRun(
+              script: 'search',
+              fields: [SentField(label: 'query', value: 'x' * 5000)],
+            ),
+          ],
+        ),
+      ),
+      throwsA(isA<LoopStoreTooLarge>()),
+    );
+  });
 }

@@ -547,6 +547,47 @@ class ConversationStore {
     return n > 0;
   }
 
+  /// Appends [part] to a `running` message row (replacing any existing
+  /// [SentPart] with the same `callId`), compare-and-set on `state = running`.
+  /// Returns false and writes nothing when the row is no longer running (it
+  /// can never resurrect or edit a finished row). Parts over the row cap mark
+  /// a still-running row `error(too_large)` and throw [AiStoreTooLarge].
+  Future<bool> putRunningPart(int messageId, AiPart part) async {
+    try {
+      final won = await _db.transaction(() async {
+        final row = await (_db.select(
+          _db.aiMessages,
+        )..where((m) => m.id.equals(messageId))).getSingleOrNull();
+        if (row == null || row.state != 'running') return false;
+        final List<AiPart> existing;
+        try {
+          existing = decodeParts(row.partsJson);
+        } on AiPartsException {
+          return false;
+        }
+        final parts = <AiPart>[
+          for (final p in existing)
+            if (!(part is SentPart && p is SentPart && p.callId == part.callId))
+              p,
+          part,
+        ];
+        final partsJson = encodeParts(parts);
+        _checkPartsSize(partsJson);
+        final n = await _cas(
+          messageId,
+          from: AiMessageState.running,
+          companion: AiMessagesCompanion(partsJson: Value(partsJson)),
+        );
+        return n > 0;
+      });
+      if (won) _notify();
+      return won;
+    } on AiStoreTooLarge {
+      await _markTooLarge(messageId, AiMessageState.running);
+      rethrow;
+    }
+  }
+
   /// Moves an `allowed` call to `running` and, for a [write], only while the
   /// chat is not read-only and (in ask mode) the row carries an allowed confirm
   /// part with an approval hash: the permission and parts are read in the same

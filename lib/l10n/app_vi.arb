@@ -9013,6 +9013,8 @@
   "aiSetToolListeningStatsDesc": "Lịch sử, phát nhiều nhất",
   "aiSetToolPlaylists": "Danh sách playlist",
   "aiSetToolPlaylistsDesc": "Tên, số bài và các bài trong playlist",
+  "aiSetToolOnlineSources": "Nguồn nhạc online",
+  "aiSetToolOnlineSourcesDesc": "Tìm và duyệt bài hát trên plugin nguồn nhạc đã cài",
   "aiSetToolPlayControl": "Điều khiển phát",
   "aiSetToolPlayControlDesc": "Phát bài",
   "aiSetToolQueueEdit": "Sửa hàng đợi",

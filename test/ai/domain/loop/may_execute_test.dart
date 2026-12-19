@@ -163,9 +163,44 @@ void main() {
     });
 
     test('external tools never run', () {
+      for (final p in AiPermission.values) {
+        expect(
+          _gate(
+            tool: FakeTool('ext', risk: ToolRisk.external),
+            permission: p,
+            hash: callHash(_call),
+          ),
+          _refusedWith(ExecRefusal.external),
+          reason: p.name,
+        );
+      }
+    });
+
+    test('onlineSources read tool allowed in readOnly, ask without hash, and auto; refused when group is off', () {
+      final sourceRead = FakeTool(
+        'search_source',
+        risk: ToolRisk.read,
+        group: AiToolGroup.onlineSources,
+      );
       expect(
-        _gate(tool: FakeTool('ext', risk: ToolRisk.external)),
-        _refusedWith(ExecRefusal.external),
+        _gate(tool: sourceRead, permission: AiPermission.readOnly),
+        isA<ExecAllowed>(),
+      );
+      expect(
+        _gate(tool: sourceRead, permission: AiPermission.ask),
+        isA<ExecAllowed>(),
+      );
+      expect(
+        _gate(tool: sourceRead, permission: AiPermission.auto),
+        isA<ExecAllowed>(),
+      );
+      expect(
+        _gate(
+          tool: sourceRead,
+          permission: AiPermission.auto,
+          groups: (g) => g != AiToolGroup.onlineSources,
+        ),
+        _refusedWith(ExecRefusal.groupOff),
       );
     });
 

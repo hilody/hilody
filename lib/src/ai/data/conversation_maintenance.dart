@@ -96,6 +96,7 @@ Future<void> _flattenTool(AppDatabase db, AiMessageRow r) async {
       for (final p in decodeParts(r.partsJson))
         if (p is! ToolCallPart &&
             p is! ToolResultPart &&
+            p is! SentPart &&
             !(p is ErrorPart &&
                 (p.code == batchHaltedCode || p.code == batchStoppedCode)))
           p,

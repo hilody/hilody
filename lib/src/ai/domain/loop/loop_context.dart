@@ -3,6 +3,7 @@ import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../input/history_turns.dart';
 import '../tools/item_caps.dart';
+import '../tools/tool_env.dart';
 import 'loop_ports.dart';
 import 'loop_state.dart';
 
@@ -99,6 +100,11 @@ class LoopContext {
         ? TurnItemUsage.none
         : TurnItemUsage.fromParts(snap.turnParts);
   }
+
+  /// App-issued source handles collected from every stored `SentPart` of this
+  /// conversation.
+  Future<SourceRefs> sourceRefs() async =>
+      SourceRefs.fromParts(await store.sentParts(conversationId));
 
   /// The stored message of [cardId] in the latest turn, if any.
   AiMessage? cardById(LoopSnapshot snap, int cardId) {

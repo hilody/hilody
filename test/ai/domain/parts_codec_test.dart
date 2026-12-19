@@ -65,6 +65,38 @@ final _allParts = <AiPart>[
       previousIndex: 1,
     ),
   ),
+  const SentPart(callId: 't1-r1-3', state: SentState.nothing),
+  const SentPart(
+    callId: 't1-r1-4',
+    state: SentState.started,
+    installId: 'src.yt',
+    source: 'YouTube',
+    runs: [
+      SentRun(
+        script: 'search',
+        fields: [SentField(label: 'query', value: 'shape of you')],
+      ),
+    ],
+  ),
+  const SentPart(
+    callId: 't1-r1-5',
+    state: SentState.finished,
+    installId: 'src.yt',
+    source: 'YouTube',
+    hosts: ['youtube.com', 'music.youtube.com'],
+    runs: [
+      SentRun(
+        script: 'search',
+        fields: [SentField(label: 'query', value: 'shape of you')],
+      ),
+      SentRun(script: 'home'),
+    ],
+    handles: {
+      'a12.0': SentHandle(kind: 'album', value: 'MPREb_123', title: 'Divide'),
+      'n12': SentHandle(kind: 'next', value: 'tok_xyz'),
+    },
+    rateLimited: true,
+  ),
   const ErrorPart(code: 'server', kind: 'server'),
   ErrorPart(
     code: 'rate_limit',
@@ -150,6 +182,82 @@ void main() {
           '{"v":1,"parts":[{"t":"confirm","callId":"c1","status":"allowed",'
           '"approvedTrackIds":["bad"]}]}';
       expect(decodeParts(damaged).single, isA<UnknownPart>());
+    });
+
+    test('SentPart round-trips all states, handles, equality, and falls back to UnknownPart on bad wire', () {
+      const a = SentPart(
+        callId: 'c1',
+        state: SentState.finished,
+        installId: 'src.yt',
+        source: 'YouTube',
+        hosts: ['youtube.com'],
+        runs: [
+          SentRun(
+            script: 'search',
+            fields: [SentField(label: 'query', value: 'abc')],
+          ),
+        ],
+        handles: {
+          'a1.0': SentHandle(kind: 'album', value: 'id1', title: 'Album'),
+          'n1': SentHandle(kind: 'next', value: 'tok'),
+        },
+        rateLimited: true,
+      );
+      final b = decodeParts(encodeParts([a])).single as SentPart;
+      expect(b, a);
+      expect(b.hashCode, a.hashCode);
+
+      const diffHost = SentPart(
+        callId: 'c1',
+        state: SentState.finished,
+        installId: 'src.yt',
+        source: 'YouTube',
+        hosts: ['other.example'],
+        runs: [
+          SentRun(
+            script: 'search',
+            fields: [SentField(label: 'query', value: 'abc')],
+          ),
+        ],
+        handles: {
+          'a1.0': SentHandle(kind: 'album', value: 'id1', title: 'Album'),
+          'n1': SentHandle(kind: 'next', value: 'tok'),
+        },
+        rateLimited: true,
+      );
+      expect(diffHost, isNot(a));
+
+      const diffHandle = SentPart(
+        callId: 'c1',
+        state: SentState.finished,
+        installId: 'src.yt',
+        source: 'YouTube',
+        hosts: ['youtube.com'],
+        runs: [
+          SentRun(
+            script: 'search',
+            fields: [SentField(label: 'query', value: 'abc')],
+          ),
+        ],
+        handles: {
+          'a1.0': SentHandle(kind: 'album', value: 'id2', title: 'Album'),
+          'n1': SentHandle(kind: 'next', value: 'tok'),
+        },
+        rateLimited: true,
+      );
+      expect(diffHandle, isNot(a));
+
+      const damaged =
+          '{"v":1,"parts":['
+          '{"t":"sent","callId":"c1","state":"future"},'
+          '{"t":"sent","callId":"c1","state":"finished","hosts":[1]},'
+          '{"t":"sent","callId":"c1","state":"finished","runs":[{"script":5}]},'
+          '{"t":"sent","callId":"c1","state":"finished","handles":{"a":{"kind":"album"}}},'
+          '{"t":"sent","callId":"c1","state":"finished","rateLimited":"yes"}'
+          ']}';
+      final bad = decodeParts(damaged);
+      expect(bad, hasLength(5));
+      expect(bad, everyElement(isA<UnknownPart>()));
     });
 
     test('the text carries the format version', () {

@@ -24,7 +24,7 @@ storage     -> media, platform
 library     -> playback, storage, media, database, extension, platform
 lyrics      -> library, playback, plugins
 online      -> library, playback, plugins
-ai          -> lyrics, library, playback, plugins
+ai          -> lyrics, library, online, playback, plugins
 screens     -> ai, fonts, lyrics, online, library, playback, plugins, storage, extension, platform
 shell       -> screens
 router      -> shell, screens

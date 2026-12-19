@@ -11052,6 +11052,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiSetToolPlaylistsDesc => 'Tên, số bài và các bài trong playlist';
 
   @override
+  String get aiSetToolOnlineSources => 'Nguồn nhạc online';
+
+  @override
+  String get aiSetToolOnlineSourcesDesc =>
+      'Tìm và duyệt bài hát trên plugin nguồn nhạc đã cài';
+
+  @override
   String get aiSetToolPlayControl => 'Điều khiển phát';
 
   @override

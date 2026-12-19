@@ -32,7 +32,10 @@ class AiToolsSection extends ConsumerWidget {
       hintTitle: title,
       children: [
         _GroupLabel(l10n.aiSetToolsGroupRead),
-        for (final g in AiToolGroup.values.where((g) => !g.isWrite))
+        // shortcut: hidden until the P5 row ships
+        for (final g in AiToolGroup.values.where(
+          (g) => !g.isWrite && g != AiToolGroup.onlineSources,
+        ))
           _ToolRow(
             group: g,
             locked: g == AiToolGroup.listeningStats && !historyOn,
@@ -165,6 +168,11 @@ _ToolTexts _texts(AppLocalizations l10n, AiToolGroup group) {
       icon: KIcons.playlists,
       title: l10n.aiSetToolPlaylists,
       desc: l10n.aiSetToolPlaylistsDesc,
+    ),
+    AiToolGroup.onlineSources => (
+      icon: KIcons.online,
+      title: l10n.aiSetToolOnlineSources,
+      desc: l10n.aiSetToolOnlineSourcesDesc,
     ),
     AiToolGroup.playControl => (
       icon: KIcons.playCircle,

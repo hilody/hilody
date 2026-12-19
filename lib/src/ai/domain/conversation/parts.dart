@@ -272,6 +272,128 @@ class DonePart extends AiPart {
   int get hashCode => Object.hash(callId, added.length, removed.length);
 }
 
+/// Whether a source tool call sent anything to a plugin.
+enum SentState { nothing, started, finished }
+
+/// One `(label, value)` input pair received by a music-source script runner.
+class SentField {
+  const SentField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SentField && other.label == label && other.value == value;
+
+  @override
+  int get hashCode => Object.hash(label, value);
+}
+
+/// One script run and the ordered input fields the runner received.
+class SentRun {
+  const SentRun({required this.script, this.fields = const []});
+
+  final String script;
+  final List<SentField> fields;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SentRun &&
+      other.script == script &&
+      const DeepCollectionEquality().equals(other.fields, fields);
+
+  @override
+  int get hashCode =>
+      Object.hash(script, const DeepCollectionEquality().hash(fields));
+}
+
+/// One app-issued handle stored on a [SentPart] (hidden from the model).
+class SentHandle {
+  const SentHandle({required this.kind, required this.value, this.title});
+
+  /// What the handle points at (`album`, `playlist`, `artist`, `genre`, `tab`,
+  /// `next`, ...).
+  final String kind;
+
+  /// The opaque plugin value (id, script input, or next-page token).
+  final String value;
+
+  /// Display title of the target item for the card, if any.
+  final String? title;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SentHandle &&
+      other.kind == kind &&
+      other.value == value &&
+      other.title == title;
+
+  @override
+  int get hashCode => Object.hash(kind, value, title);
+}
+
+/// What one source tool call sent to a music-source plugin and the handles it
+/// issued. Never sent to the model.
+class SentPart extends AiPart {
+  const SentPart({
+    required this.callId,
+    required this.state,
+    this.installId,
+    this.source,
+    this.hosts = const [],
+    this.runs = const [],
+    this.handles = const {},
+    this.rateLimited = false,
+  });
+
+  final String callId;
+  final SentState state;
+
+  /// Install id of the source plugin, or null when refused before resolving.
+  final String? installId;
+
+  /// Display name of the source at call time, if known.
+  final String? source;
+
+  /// Hosts contacted during the run; empty when none or not yet known.
+  final List<String> hosts;
+
+  /// Ordered script runs and the input fields the runner received.
+  final List<SentRun> runs;
+
+  /// App-issued handles (`ref`, `next`) mapped to their target metadata.
+  /// Hidden from the model.
+  final Map<String, SentHandle> handles;
+
+  /// Whether the source hit a rate limit or pause during this call.
+  final bool rateLimited;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SentPart &&
+      other.callId == callId &&
+      other.state == state &&
+      other.installId == installId &&
+      other.source == source &&
+      other.rateLimited == rateLimited &&
+      const DeepCollectionEquality().equals(other.hosts, hosts) &&
+      const DeepCollectionEquality().equals(other.runs, runs) &&
+      const DeepCollectionEquality().equals(other.handles, handles);
+
+  @override
+  int get hashCode => Object.hash(
+    callId,
+    state,
+    installId,
+    source,
+    rateLimited,
+    const DeepCollectionEquality().hash(hosts),
+    const DeepCollectionEquality().hash(runs),
+    const DeepCollectionEquality().hash(handles),
+  );
+}
+
 /// A turn that ended in an error. Holds the contract's code and kind only,
 /// never provider text.
 class ErrorPart extends AiPart {

@@ -9101,6 +9101,8 @@
   "aiSetToolListeningStatsDesc": "History, most played",
   "aiSetToolPlaylists": "Playlist list",
   "aiSetToolPlaylistsDesc": "Names, song counts and the songs in each playlist",
+  "aiSetToolOnlineSources": "Online music sources",
+  "aiSetToolOnlineSourcesDesc": "Search and browse songs from installed music source plugins",
   "aiSetToolPlayControl": "Playback control",
   "aiSetToolPlayControlDesc": "Play a song",
   "aiSetToolQueueEdit": "Edit queue",

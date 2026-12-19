@@ -5,6 +5,7 @@ import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/input/byte_budget.dart';
 import 'package:hilody/src/ai/domain/input/chat_input_builder.dart';
+import 'package:hilody/src/ai/domain/input/history_turns.dart';
 import 'package:hilody/src/ai/domain/input/tool_selection.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
@@ -197,6 +198,67 @@ void main() {
       ),
       isEmpty,
     );
+  });
+
+  test('onlineSources read offered in readOnly; external never offered', () {
+    final registry = AiToolRegistry([
+      const BuiltinToolProvider([
+        FakeTool('search_source', group: AiToolGroup.onlineSources),
+        FakeTool('ext_tool', risk: ToolRisk.external),
+      ]),
+    ]);
+    List<String> names(AiPermission p, {bool online = true}) => [
+      for (final t in offeredTools(
+        registry,
+        permission: p,
+        groupEnabled: (g) => online || g != AiToolGroup.onlineSources,
+        modelSupportsTools: true,
+      ))
+        t.name,
+    ];
+    expect(names(AiPermission.readOnly), ['search_source']);
+    expect(names(AiPermission.ask), ['search_source']);
+    expect(names(AiPermission.auto), ['search_source']);
+    expect(names(AiPermission.auto, online: false), isEmpty);
+  });
+
+  test('SentPart and its handles never reach the model request', () {
+    const sent = SentPart(
+      callId: 't1-r1-0',
+      state: SentState.finished,
+      installId: 'src.yt',
+      source: 'YouTube',
+      hosts: ['music.youtube.com'],
+      runs: [
+        SentRun(
+          script: 'search',
+          fields: [SentField(label: 'query', value: 'secret-field-val')],
+        ),
+      ],
+      handles: {
+        'a1.0': SentHandle(
+          kind: 'album',
+          value: 'raw-plugin-secret-id',
+          title: 'Hidden Album',
+        ),
+      },
+    );
+    expect(wireParts(const [sent]), isEmpty);
+
+    final history = [
+      user('find'),
+      row(AiMessageRole.assistant, [callPart('t1-r1-0')], blob: '{"sig":"1"}'),
+      row(AiMessageRole.tool, [
+        callPart('t1-r1-0'),
+        resultPart('t1-r1-0', '{"items":[]}'),
+        sent,
+      ]),
+    ];
+    final encoded = jsonEncode(built(build(history)));
+    expect(encoded, isNot(contains('raw-plugin-secret-id')));
+    expect(encoded, isNot(contains('secret-field-val')));
+    expect(encoded, isNot(contains('music.youtube.com')));
+    expect(encoded, isNot(contains('Hidden Album')));
   });
 
   test('final round sends same tools with toolChoice none', () {

@@ -34,6 +34,20 @@ class LoopStoreAdapter implements LoopStore {
   ];
 
   @override
+  Future<List<SentPart>> sentParts(int conversationId) async {
+    final rows = await store.messages(
+      conversationId,
+      limit: _allRows,
+      blobs: false,
+    );
+    return [
+      for (final r in rows)
+        if (r.message.role == AiMessageRole.tool)
+          ...r.message.parts.whereType<SentPart>(),
+    ];
+  }
+
+  @override
   Future<CallStart> startCall(int messageId, {required bool write}) async =>
       switch (await store.startCall(messageId, write: write)) {
         StartCall.started => CallStart.started,
@@ -141,6 +155,15 @@ class LoopStoreAdapter implements LoopStore {
         parts: parts,
         error: _stored(error),
       );
+    } on AiStoreTooLarge catch (e) {
+      throw LoopStoreTooLarge(e.what);
+    }
+  }
+
+  @override
+  Future<bool> putRunningPart(int messageId, AiPart part) async {
+    try {
+      return await store.putRunningPart(messageId, part);
     } on AiStoreTooLarge catch (e) {
       throw LoopStoreTooLarge(e.what);
     }

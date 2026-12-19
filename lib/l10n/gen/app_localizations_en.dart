@@ -12006,6 +12006,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Names, song counts and the songs in each playlist';
 
   @override
+  String get aiSetToolOnlineSources => 'Online music sources';
+
+  @override
+  String get aiSetToolOnlineSourcesDesc =>
+      'Search and browse songs from installed music source plugins';
+
+  @override
   String get aiSetToolPlayControl => 'Playback control';
 
   @override

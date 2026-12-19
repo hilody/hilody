@@ -112,6 +112,35 @@ Map<String, Object?> partToJson(AiPart part) => switch (part) {
         if (q.previousIndex != null) 'previousIndex': q.previousIndex,
       },
   },
+  SentPart() => {
+    't': 'sent',
+    'callId': part.callId,
+    'state': part.state.name,
+    if (part.installId != null) 'installId': part.installId,
+    if (part.source != null) 'source': part.source,
+    if (part.hosts.isNotEmpty) 'hosts': part.hosts,
+    if (part.runs.isNotEmpty)
+      'runs': [
+        for (final r in part.runs)
+          {
+            'script': r.script,
+            if (r.fields.isNotEmpty)
+              'fields': [
+                for (final f in r.fields) {'label': f.label, 'value': f.value},
+              ],
+          },
+      ],
+    if (part.handles.isNotEmpty)
+      'handles': {
+        for (final e in part.handles.entries)
+          e.key: {
+            'kind': e.value.kind,
+            'value': e.value.value,
+            if (e.value.title != null) 'title': e.value.title,
+          },
+      },
+    if (part.rateLimited) 'rateLimited': true,
+  },
   ErrorPart() => {
     't': 'error',
     'code': part.code,
@@ -211,6 +240,21 @@ AiPart? _known(Map<String, Object?> j) {
         absent: _ints(j['absent']),
         replacedQueue: _replaced(j['replacedQueue']),
       );
+    case 'sent':
+      final state = _byName(SentState.values, j['state']);
+      if (state == null) return null;
+      final rateLimited = j['rateLimited'];
+      if (rateLimited != null && rateLimited is! bool) return null;
+      return SentPart(
+        callId: _str(j, 'callId'),
+        state: state,
+        installId: _optStr(j, 'installId'),
+        source: _optStr(j, 'source'),
+        hosts: _strings(j['hosts']),
+        runs: _sentRuns(j['runs']),
+        handles: _sentHandles(j['handles']),
+        rateLimited: rateLimited == true,
+      );
     case 'error':
       final at = j['retryAt'];
       if (at != null && at is! int) return null;
@@ -289,4 +333,60 @@ ReplacedQueueSnapshot? _replaced(Object? raw) {
     shuffled: raw['shuffled'] == true,
     previousIndex: index as int?,
   );
+}
+
+List<String> _strings(Object? raw) {
+  if (raw == null) return const [];
+  if (raw is! List<Object?>) throw const FormatException('not a list');
+  return [
+    for (final e in raw)
+      if (e is String) e else throw const FormatException('not a string'),
+  ];
+}
+
+List<SentRun> _sentRuns(Object? raw) {
+  if (raw == null) return const [];
+  if (raw is! List<Object?>) throw const FormatException('not a list');
+  return [
+    for (final item in raw)
+      if (item is Map<String, Object?>)
+        SentRun(
+          script: _str(item, 'script'),
+          fields: _sentFields(item['fields']),
+        )
+      else
+        throw const FormatException('run is not an object'),
+  ];
+}
+
+List<SentField> _sentFields(Object? raw) {
+  if (raw == null) return const [];
+  if (raw is! List<Object?>) throw const FormatException('not a list');
+  return [
+    for (final item in raw)
+      if (item is Map<String, Object?>)
+        SentField(label: _str(item, 'label'), value: _str(item, 'value'))
+      else
+        throw const FormatException('field is not an object'),
+  ];
+}
+
+Map<String, SentHandle> _sentHandles(Object? raw) {
+  if (raw == null) return const {};
+  if (raw is! Map<String, Object?>) {
+    throw const FormatException('not an object');
+  }
+  final out = <String, SentHandle>{};
+  for (final e in raw.entries) {
+    final v = e.value;
+    if (v is! Map<String, Object?>) {
+      throw const FormatException('handle is not an object');
+    }
+    out[e.key] = SentHandle(
+      kind: _str(v, 'kind'),
+      value: _str(v, 'value'),
+      title: _optStr(v, 'title'),
+    );
+  }
+  return out;
 }

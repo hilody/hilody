@@ -1,4 +1,5 @@
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/domain/tools/item_caps.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env_write.dart';
@@ -271,6 +272,8 @@ ToolEnv fakeEnv({
   FakePlaybackWrite? playbackWrite,
   FakePlaylistsWrite? playlistsWrite,
   TurnItemUsage usage = TurnItemUsage.none,
+  Future<void> Function(ToolSent sent)? recordSent,
+  SourceRefs sourceRefs = SourceRefs.empty,
 }) => ToolEnv(
   library: library ?? FakeLibrary(),
   playback: playback ?? FakePlayback(),
@@ -281,4 +284,6 @@ ToolEnv fakeEnv({
   playlistsWrite: playlistsWrite ?? FakePlaylistsWrite(),
   playContextLabel: 'Trợ lý AI',
   turnUsage: () async => usage,
+  recordSent: recordSent ?? (_) async {},
+  sourceRefs: () async => sourceRefs,
 );

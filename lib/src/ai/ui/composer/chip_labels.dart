@@ -48,5 +48,6 @@ String toolGroupName(AppLocalizations l10n, AiToolGroup group) =>
       AiToolGroup.playlists => l10n.aiChatGroupPlaylists,
       AiToolGroup.lyrics => l10n.aiChatGroupLyrics,
       AiToolGroup.queue => l10n.aiChatGroupQueue,
+      AiToolGroup.onlineSources => l10n.aiSetToolOnlineSources,
       _ => l10n.aiChatGroupTrackInfo,
     };

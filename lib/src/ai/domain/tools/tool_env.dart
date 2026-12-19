@@ -9,6 +9,8 @@
 /// songs count, the others stay "not found").
 library;
 
+import '../conversation/parts.dart';
+import 'ai_tool.dart';
 import 'item_caps.dart';
 import 'tool_env_write.dart';
 
@@ -244,6 +246,43 @@ abstract interface class PlaylistsPort {
   Future<({String name, List<PlaylistEntryRow> entries})?> entries(int id);
 }
 
+/// App-issued source handles collected from every stored `SentPart` of the
+/// conversation. A handle resolves only for the same install that issued it.
+class SourceRefs {
+  const SourceRefs([this._byInstall = const {}]);
+
+  static const empty = SourceRefs();
+
+  /// Collects handles from all [SentPart]s in [parts] in message order (a
+  /// newer entry for the same `(installId, handle)` wins). Parts without an
+  /// `installId` or without handles are ignored.
+  factory SourceRefs.fromParts(Iterable<AiPart> parts) {
+    final map = <String, Map<String, SentHandle>>{};
+    for (final p in parts) {
+      if (p is! SentPart) continue;
+      final id = p.installId;
+      if (id == null || p.handles.isEmpty) continue;
+      map.putIfAbsent(id, () => <String, SentHandle>{}).addAll(p.handles);
+    }
+    return SourceRefs({
+      for (final e in map.entries) e.key: Map.unmodifiable(e.value),
+    });
+  }
+
+  final Map<String, Map<String, SentHandle>> _byInstall;
+
+  /// The handle issued by [installId], or null when unknown or issued by
+  /// another install.
+  SentHandle? resolve(String installId, String handle) =>
+      _byInstall[installId]?[handle];
+
+  /// All handles issued by [installId].
+  Map<String, SentHandle> ofInstall(String installId) =>
+      _byInstall[installId] ?? const {};
+
+  bool get isEmpty => _byInstall.isEmpty;
+}
+
 /// The set of ports one tool run may use.
 class ToolEnv {
   const ToolEnv({
@@ -258,6 +297,8 @@ class ToolEnv {
     this.turnUsage = _noUsage,
     this.cancelled = _notCancelled,
     this.approvedTrackIds,
+    this.recordSent = _noRecordSent,
+    this.sourceRefs = _noSourceRefs,
   });
 
   final LibraryPort library;
@@ -286,11 +327,22 @@ class ToolEnv {
   /// preview). Write tools act only on items whose song id is in this set.
   final Set<int>? approvedTrackIds;
 
+  /// Persists the start sent record on the running tool row before a source
+  /// plugin script runs (so crashes, timeouts and exceptions never hide what
+  /// was sent). Default is a no-op.
+  final Future<void> Function(ToolSent sent) recordSent;
+
+  /// Conversation-wide handle lookup built from every stored `SentPart` of
+  /// the conversation. Default is empty.
+  final Future<SourceRefs> Function() sourceRefs;
+
   ToolEnv copyWith({
     String? playContextLabel,
     Future<TurnItemUsage> Function()? turnUsage,
     bool Function()? cancelled,
     Set<int>? approvedTrackIds,
+    Future<void> Function(ToolSent sent)? recordSent,
+    Future<SourceRefs> Function()? sourceRefs,
   }) => ToolEnv(
     library: library,
     playback: playback,
@@ -303,9 +355,15 @@ class ToolEnv {
     turnUsage: turnUsage ?? this.turnUsage,
     cancelled: cancelled ?? this.cancelled,
     approvedTrackIds: approvedTrackIds ?? this.approvedTrackIds,
+    recordSent: recordSent ?? this.recordSent,
+    sourceRefs: sourceRefs ?? this.sourceRefs,
   );
 }
 
 Future<TurnItemUsage> _noUsage() async => TurnItemUsage.none;
 
 bool _notCancelled() => false;
+
+Future<void> _noRecordSent(ToolSent _) async {}
+
+Future<SourceRefs> _noSourceRefs() async => SourceRefs.empty;

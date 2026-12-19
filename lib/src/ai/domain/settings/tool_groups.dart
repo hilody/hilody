@@ -13,6 +13,7 @@ enum AiToolGroup {
   trackInfo('track_info', isWrite: false),
   listeningStats('listening_stats', isWrite: false),
   playlists('playlists', isWrite: false),
+  onlineSources('online_sources', isWrite: false),
   // Writes.
   playControl('play_control', isWrite: true),
   queueEdit('queue_edit', isWrite: true),

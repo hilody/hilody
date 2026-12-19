@@ -42,7 +42,7 @@ default); every `encode` throws `ArgumentError` on limit violations.
 |---|---|---|
 | `ai.default_permission` | `ask` | `readOnly`, `ask`, `auto` (`AiPermission`) for new chats |
 | `ai.instructions` | `''` | Standing user instructions, <= `instructionsMaxChars` (`2000` code points) |
-| `ai.tools.<group>` | `true` | 11 per-group privacy switches (`AiToolGroup`) |
+| `ai.tools.<group>` | `true` | 12 per-group privacy switches (`AiToolGroup`, incl. `online_sources`, hidden in UI until Phase 5) |
 | `ai.var_bypass` | `false` | Allows prompt variables to read from a disabled tool group |
 | `ai.auto_ask` | `true` | Shows confirmation dialog before enabling `auto` permission |
 | `ai.last_plugin` | `null` | Last-used `ai-chat` plugin `installId` |
@@ -52,9 +52,13 @@ default); every `encode` throws `ArgumentError` on limit violations.
 
 `aiToolRegistryProvider` (`lib/src/ai/state/chat_providers.dart`) registers
 **15 built-in tools** via `AiToolRegistry([readToolProvider, writeToolProvider])`
-across 11 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`).
+across 12 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`;
+`online_sources` has no registered tools and its Settings row is hidden until later phases).
 A disabled group hides its tools from the model and causes `mayExecute` to
-refuse them.
+refuse them. `AiTool.run` validates arguments against the schema (returning an
+error outcome on schema failures without crash reporting) and lets unexpected
+exceptions from `call` propagate to `ToolBatch` so `ctx.report(e, s)` receives
+the error and stack trace while storing `'tool failed'`.
 
 | Risk | Tools (15 total) | `AiToolGroup` (`ai.tools.<key>`) |
 |---|---|---|
@@ -65,6 +69,7 @@ refuse them.
 | Read | `get_track_info` | `track_info` |
 | Read | `get_listening_stats` | `listening_stats` |
 | Read | `list_playlists`, `get_playlist_tracks` | `playlists` |
+| Read | *(reserved for source tools)* | `online_sources` |
 | Write (6) | `play_tracks` | `play_control` |
 | Write | `queue_tracks`, `remove_from_queue` | `queue_edit` |
 | Write | `create_playlist` (`playlistNameMax = 100`) | `playlist_create` |
@@ -93,10 +98,24 @@ refuse them.
   - `songRowIdColumn` (`tool_rows.dart`) maps the 7 song-returning read tools to
     their track-ID column (only those tools populate `ChatKnownTracks` for
     `[[t:ID]]` rendering).
-  - Per-turn write caps (`item_caps.dart`): `maxAddedItemsPerTurn = 200`,
-    `maxRemovedItemsPerTurn = 50`. `TurnItemUsage.fromParts` counts persisted
-    `DonePart` rows across the current turn so retries or restarts never reset
+  - Per-turn write and source caps (`item_caps.dart`): `maxAddedItemsPerTurn = 200`,
+    `maxRemovedItemsPerTurn = 50`, `maxSourceRunsPerTurn = 8`,
+    `maxSourceRunsPerSource = 4`. `TurnItemUsage.fromParts` counts persisted
+    `DonePart` and non-empty `SentPart` rows across the current turn (and
+    collects rate-limited source install ids) so retries or restarts never reset
     the budget.
+  - **Sent record & handle lookup (`parts.dart`, `parts_codec.dart`, `tool_env.dart`, `tool_batch.dart`, `loop_context.dart`):**
+    Source tools report what they sent via `ToolSent` (persisted as `SentPart`,
+    never sent to the model: `history_turns._wirePart` drops it). Before a
+    plugin script starts, `ToolEnv.recordSent` writes a `SentState.started`
+    `SentPart` onto the `running` tool row via `ConversationStore.putRunningPart`
+    (CAS on `state = 'running'`, replacing any prior `SentPart` for the same
+    `callId`, subject to `partsJsonBytes` like `transition`), so timeouts,
+    thrown calls, and restarts (`healRunning` / `sweepAfterCrash` to `unknown`)
+    keep the start record. Final `ToolOutcome.sent` replaces it on `done` /
+    `error`, and refusals on `online_sources` calls record `SentState.nothing`.
+    `ToolEnv.sourceRefs()` reads `SentPart.handles` across all turns of the
+    same conversation (without loading provider blobs), scoped by `installId`.
 
 ## Prompt input, variables, and untrusted-data fencing
 
@@ -351,9 +370,10 @@ refuse them.
   - `changes` stream coalesces notifications once per microtask (never firing on
     `live_text` flushes).
 - **Turn flattening & crash recovery (`conversation_maintenance.dart`, `chat_session.dart`, `loop_driver.dart`):**
-  - `flattenTurnIn` strips tool call/result parts, `provider_json`, and internal
+  - `flattenTurnIn` strips tool call/result parts, `SentPart`, `provider_json`, and internal
     barrier markers (`ErrorPart(batchHaltedCode)` / `ErrorPart(batchStoppedCode)`)
-    together (never leaving an orphan call without its provider blob; a tool row
+    together (never leaving an orphan call without its provider blob or a blank
+    card holding only a `SentPart`; a tool row
     left empty is deleted) while retaining `DonePart`, `ConfirmPart`, and
     `limitReachedCode` `ErrorPart` so UI cards and `TurnItemUsage` caps survive.
     Refuses to flatten a turn with any live state (`streaming`, `pending`,

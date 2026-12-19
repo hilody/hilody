@@ -16200,6 +16200,18 @@ abstract class AppLocalizations {
   /// **'Names, song counts and the songs in each playlist'**
   String get aiSetToolPlaylistsDesc;
 
+  /// No description provided for @aiSetToolOnlineSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Online music sources'**
+  String get aiSetToolOnlineSources;
+
+  /// No description provided for @aiSetToolOnlineSourcesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Search and browse songs from installed music source plugins'**
+  String get aiSetToolOnlineSourcesDesc;
+
   /// No description provided for @aiSetToolPlayControl.
   ///
   /// In en, this message translates to:

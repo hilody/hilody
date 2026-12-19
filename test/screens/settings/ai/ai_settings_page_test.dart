@@ -342,9 +342,12 @@ void main() {
         AiToolGroup.playlistCreate: 'Create playlist',
         AiToolGroup.playlistEdit: 'Edit playlist',
       };
-      expect(titles.keys, containsAll(AiToolGroup.values));
+      final visible = AiToolGroup.values
+          .where((g) => g != AiToolGroup.onlineSources)
+          .toList();
+      expect(titles.keys, containsAll(visible));
       var written = <String>{};
-      for (final g in AiToolGroup.values) {
+      for (final g in visible) {
         expect(byToggledState(titles[g]!), findsOneWidget);
         await tester.tap(find.text(titles[g]!));
         await tester.pumpAndSettle();
@@ -352,7 +355,7 @@ void main() {
         expect(byToggledState(titles[g]!, on: false), findsOneWidget);
         written.add(g.fullKey);
         // Only the keys tapped so far exist.
-        for (final other in AiToolGroup.values) {
+        for (final other in visible) {
           expect(
             h.store.read(other.fullKey) != null,
             written.contains(other.fullKey),
@@ -361,6 +364,13 @@ void main() {
         }
       }
       handle.dispose();
+    });
+
+    testWidgets('onlineSources row stays hidden until P5', (tester) async {
+      await openAiSettings(tester);
+      expect(find.text('Online music sources'), findsNothing);
+      await openAiSettings(tester, locale: const Locale('vi'));
+      expect(find.text('Nguồn nhạc online'), findsNothing);
     });
 
     testWidgets('read and write groups are headed', (tester) async {

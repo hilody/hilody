@@ -176,16 +176,17 @@ List<AiPart> skippedParts(
   ];
 }
 
-/// The parts of a finished call: call, its confirm part, the result and, for
-/// a write, what it changed.
+/// The parts of a finished call: call, its confirm part, the result and, when
+/// present, what a write changed ([done]) or what a source call sent ([sent]).
 List<AiPart> finishedParts(
   AiMessage card,
   ToolCallPart call,
   ToolResultPart result, {
   DonePart? done,
+  SentPart? sent,
 }) {
   final confirm = confirmOf(card);
-  return [call, ?confirm, result, ?done];
+  return [call, ?confirm, result, ?done, ?sent];
 }
 
 /// Snake-case form of a card name, for stored codes (`pluginUpdated` ->
