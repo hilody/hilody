@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/library/data/cloud/browse/account_browse_runner.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_session_cache.dart';
 import 'package:hilody/src/library/data/cloud/browse/library_browse_service.dart';
@@ -171,5 +172,71 @@ void main() {
         const BrowseFailure(SourceError(SourceErrorKind.cancelled));
     await controller.refreshInBackground();
     expect(warnings, isEmpty);
+  });
+
+  test('refreshInBackground with a stale token does not cancel an active pull-to-refresh build', () async {
+    final pullGate = Completer<BrowseResult<String>>();
+    CancelToken? pullToken;
+    var calls = 0;
+
+    final provider =
+        AsyncNotifierProvider.autoDispose<
+          CloudDetailController<String>,
+          BrowseResult<String>?
+        >(
+          () => CloudDetailController<String>(
+            (kind: 'subsonic', id: 'pl-race-unit'),
+            (
+              service,
+              uid,
+              id, {
+              refresh = false,
+              revalidate = false,
+              required cancel,
+            }) async {
+              calls++;
+              if (calls == 1) return const BrowseItems('cached');
+              if (!revalidate) {
+                pullToken = cancel;
+                return pullGate.future;
+              }
+              return const BrowseItems('spurious-bg');
+            },
+            (_, _, _) {},
+            (_, _, _) => true,
+            (_, _, _) => true,
+          ),
+        );
+
+    final service = _dummyService();
+    addTearDown(service.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        viewedCloudAccountUidProvider('subsonic').overrideWithValue('sub-1'),
+        libraryBrowseServiceProvider('subsonic').overrideWithValue(service),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(provider, (_, _) {});
+    addTearDown(sub.close);
+
+    await container.read(provider.future);
+    final controller = container.read(provider.notifier);
+    final staleToken = controller.backgroundRefreshToken;
+    expect(staleToken, isNotNull);
+
+    final refreshFuture = controller.refresh();
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, 2);
+    expect(pullToken, isNotNull);
+
+    // Delayed background refresh carrying the pre-pull token must be ignored.
+    await controller.refreshInBackground(expectedToken: staleToken);
+    expect(pullToken!.isCancelled, isFalse);
+    expect(calls, 2);
+
+    pullGate.complete(const BrowseItems('fresh-pull'));
+    await refreshFuture;
+    expect(container.read(provider).value, const BrowseItems('fresh-pull'));
   });
 }
