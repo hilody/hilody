@@ -1,4 +1,4 @@
-// The `seekbar` block of a seekbar plugin's `plugin.json`, as plain values.
+// The `seekbar` block of a skin's `skin.json`, as plain values.
 // Read by `readSeekbarSpec` (strict at install, lenient at load).
 
 enum WaveKind { bars, dots, line, mirror }
@@ -7,13 +7,20 @@ enum WaveDensity { loose, mid, dense }
 
 enum WaveColor { solid, grad, height }
 
-enum WaveRest { dim, outline, hide }
+enum WaveRest {
+  dim,
+  outline,
+  hidden;
 
-enum SquigAmplitude { low, mid, high }
+  /// Wire name in `skin.json` (`hide` for [hidden]; app settings store `name`).
+  String get skinWire => this == hidden ? 'hide' : name;
+}
 
-enum SquigWavelength { short, mid, long }
+enum SquiggleAmplitude { low, mid, high }
 
-enum SquigMotion { drift, music, still }
+enum SquiggleWavelength { short, mid, long }
+
+enum SquiggleMotion { drift, music, still }
 
 enum FlatThickness { thin, mid, thick }
 
@@ -22,10 +29,10 @@ enum FlatColor { solid, grad }
 enum StrandsColor { solid, grad, perStrand }
 
 /// How a flat track's line is drawn: one line, round dots or rounded dashes.
-enum TrackStroke { solid, dots, dashes }
+enum FlatStroke { solid, dots, dashes }
 
-/// The marker at the head of a squiggle or flat track.
-enum TrackThumb { bar, dot, none }
+/// The marker at the head of a squiggle, strands or flat track.
+enum SeekThumb { bar, dot, none }
 
 /// Theme colour a skin may name; resolved against the app scheme at draw
 /// time.
@@ -72,34 +79,34 @@ final class WaveTrack extends SeekbarTrack {
 /// `squig`.
 final class SquigTrack extends SeekbarTrack {
   const SquigTrack({
-    this.amplitude = SquigAmplitude.mid,
-    this.wavelength = SquigWavelength.mid,
-    this.motion = SquigMotion.drift,
-    this.thumb = TrackThumb.bar,
+    this.amplitude = SquiggleAmplitude.mid,
+    this.wavelength = SquiggleWavelength.mid,
+    this.motion = SquiggleMotion.drift,
+    this.thumb = SeekThumb.bar,
   });
 
-  final SquigAmplitude amplitude;
-  final SquigWavelength wavelength;
-  final SquigMotion motion;
-  final TrackThumb thumb;
+  final SquiggleAmplitude amplitude;
+  final SquiggleWavelength wavelength;
+  final SquiggleMotion motion;
+  final SeekThumb thumb;
 }
 
 /// `strands`.
 final class StrandsTrack extends SeekbarTrack {
   const StrandsTrack({
     this.count = 4,
-    this.amplitude = SquigAmplitude.mid,
-    this.motion = SquigMotion.music,
-    this.thumb = TrackThumb.bar,
+    this.amplitude = SquiggleAmplitude.mid,
+    this.motion = SquiggleMotion.music,
+    this.thumb = SeekThumb.bar,
     this.pinch = false,
     this.color = StrandsColor.solid,
   });
 
   /// Number of interwoven strands: 2, 3, or 4.
   final int count;
-  final SquigAmplitude amplitude;
-  final SquigMotion motion;
-  final TrackThumb thumb;
+  final SquiggleAmplitude amplitude;
+  final SquiggleMotion motion;
+  final SeekThumb thumb;
   final bool pinch;
   final StrandsColor color;
 }
@@ -108,15 +115,15 @@ final class StrandsTrack extends SeekbarTrack {
 final class FlatTrack extends SeekbarTrack {
   const FlatTrack({
     this.thickness = FlatThickness.mid,
-    this.thumb = TrackThumb.bar,
+    this.thumb = SeekThumb.bar,
     this.color = FlatColor.solid,
-    this.stroke = TrackStroke.solid,
+    this.stroke = FlatStroke.solid,
   });
 
   final FlatThickness thickness;
-  final TrackThumb thumb;
+  final SeekThumb thumb;
   final FlatColor color;
-  final TrackStroke stroke;
+  final FlatStroke stroke;
 }
 
 /// Image or Lottie drawn at the head of the track.

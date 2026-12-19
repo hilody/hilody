@@ -70,6 +70,60 @@ cut-rule tests (`integration_test/online_proxy_refresh_test.dart`,
 `integration_test/online_hls_test.dart`) exercise the real engine against local
 HTTPS fixtures (`integration_test/support/online_refresh_*`).
 
+### Skin selfcheck fixtures (`skinzips/`)
+
+Skin selfchecks (`skin_store_selfcheck_test.dart`,
+`seek_skin_random_selfcheck_test.dart`, `seek_lottie_selfcheck_test.dart`,
+`seek_skin_settings_selfcheck_test.dart`) read fixture skin zips from
+`test/plugins/fixtures/skins/zips/` (built in `hilody-skins` with
+`python3 tools/build.py`):
+
+- **Linux:** pass `SKIN_ZIPS=<path/to/test/plugins/fixtures/skins/zips>` in the
+  environment (or run from repo root where that relative folder exists). Pass
+  `SKIN_OFFLINE=1` (or place a file `skinzips/OFFLINE`) for
+  `skin_store_selfcheck_test.dart` when running without external internet
+  access.
+- **Android phone:** run `pm clear` and push `skinzips/` **before** `it-run.sh`,
+  and invoke `it-run.sh` **without** `--clear` (`--clear` runs `pm clear`,
+  which wipes `/sdcard/Android/data/io.github.hilody.hilody/files/skinzips/`).
+  Run from `hilody-community/` so both the fixture path and `../.claude/scripts/`
+  resolve:
+
+```bash
+adb -s <serial> shell pm clear io.github.hilody.hilody
+adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_AUDIO
+adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_IMAGES
+adb -s <serial> shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips
+adb -s <serial> push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
+# Optional: select offline mode for skin_store_selfcheck_test.dart on Android:
+# adb -s <serial> shell touch /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/OFFLINE
+# Outside 20:00–24:00 (for selfchecks that start playback: random, Lottie):
+# save current media volume, mute before running, restore afterwards:
+# adb -s <serial> shell cmd media_session volume --stream 3 --get
+# adb -s <serial> shell cmd media_session volume --stream 3 --set 0
+ART=$(../.claude/scripts/it-prepare.sh <ref> android <test_file.dart>)
+../.claude/scripts/it-run.sh "$ART"
+# Restore saved media volume afterwards:
+# adb -s <serial> shell cmd media_session volume --stream 3 --set <saved>
+```
+
+- **Online vs offline mode (`skin_store_selfcheck_test.dart`):** online mode
+  requires an empty repository list (fails loudly with a setup message
+  otherwise) so the empty Repositories suggestion row is always exercised.
+  Offline mode is enabled by `SKIN_OFFLINE=1` (Linux) or the Android-readable
+  `skinzips/OFFLINE` marker file, and skips the network add of
+  `hilodySkinsRepoUrl` while exercising pushed-zip installation and the local
+  loopback update repository.
+- **Phone sound rule (outside 20:00–24:00 local time):**
+  `seek_skin_random_selfcheck_test.dart` and `seek_lottie_selfcheck_test.dart`
+  call `playTracks`. Each selfcheck turns off the app setting "Tạm dừng khi âm
+  lượng về 0" (`pauseAtSilenceProvider`) itself after the harness seeds settings
+  and before any playback, and restores it in verified cleanup. Outside
+  20:00–24:00, read and save the current media volume with
+  `adb -s <serial> shell cmd media_session volume --stream 3 --get`, set media
+  volume to 0 (`adb -s <serial> shell cmd media_session volume --stream 3 --set 0`)
+  before running `it-run.sh`, and restore it afterwards (`--set <saved>`).
+
 ## Limits
 
 - No native dialogs or pickers: setup uses the first-run default folder and

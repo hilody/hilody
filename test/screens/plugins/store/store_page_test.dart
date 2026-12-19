@@ -285,38 +285,30 @@ void main() {
         tester.widget<KFilterField>(find.byType(KFilterField)).controller.text,
         '#translate ',
       );
-      expect(h.container.read(storeFilterProvider).kinds, defaultStoreKinds);
+      expect(h.container.read(storeFilterProvider).kinds, isEmpty);
       final badge = tester.widget<KIconButton>(byIconButton('Filter'));
       expect(badge.badgeDot, isFalse);
       expect(badge.selected, isFalse);
     });
 
-    testWidgets('?kind=seekbar lists the uninstalled seek bar plugins only', (
+    testWidgets('?kind=seekbar is ignored like any unknown kind', (
       tester,
     ) async {
       final fixture = StoreFixture(
-        items: [
-          itemOf('l', StoreItemState.notInstalled, name: 'Lyr'),
-          itemOf(
-            's',
-            StoreItemState.notInstalled,
-            name: 'Neon',
-            kind: PluginKind.seekbar,
-          ),
-        ],
-        repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 2)],
+        items: [itemOf('l', StoreItemState.notInstalled, name: 'Lyr')],
+        repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1)],
       );
-      await pumpPlugins(
+      final h = await pumpPlugins(
         tester,
         fixture,
         location: PluginPaths.storeForKind('seekbar'),
       );
-      expect(find.text('Neon'), findsOneWidget);
-      expect(find.text('Lyr'), findsNothing);
+      expect(find.text('Lyr'), findsOneWidget);
       expect(
         tester.widget<KFilterField>(find.byType(KFilterField)).controller.text,
-        '#seekbar ',
+        isEmpty,
       );
+      expect(h.container.read(storeFilterProvider).isEmpty, isTrue);
       expect(
         tester.widget<KIconButton>(byIconButton('Filter')).badgeDot,
         isFalse,
@@ -434,7 +426,7 @@ void main() {
         await tester.pump();
         expect(find.text('Lyric one'), findsNothing);
         expect(find.text('Stream one'), findsOneWidget);
-        expect(h.container.read(storeFilterProvider).kinds, defaultStoreKinds);
+        expect(h.container.read(storeFilterProvider).kinds, isEmpty);
         expect(
           h.container.read(storeFilterProvider).differsFromDefault,
           isFalse,

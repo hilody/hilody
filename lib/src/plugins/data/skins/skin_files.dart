@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -14,6 +15,161 @@ import '../store/plugin_store_rules.dart' show isPackageDirShape;
 import 'skin_storage_lock.dart';
 
 final _log = Logger('skin_files');
+
+/// Default time bound for reading one file from a skin package directory.
+const Duration defaultSkinFileReadTimeout = Duration(seconds: 2);
+
+/// Minimal read-only file handle used by [_readBoundedFile], injected in tests
+/// to control open/read/close timing deterministically.
+abstract interface class SkinReadHandle {
+  Future<Uint8List> read(int count);
+  Future<void> close();
+}
+
+/// File length + open operations used by [SkinFiles] bounded reads.
+abstract interface class SkinFileReader {
+  Future<int> length(File file);
+  Future<SkinReadHandle> open(File file);
+}
+
+class _IoSkinReadHandle implements SkinReadHandle {
+  _IoSkinReadHandle(this._raf);
+
+  final RandomAccessFile _raf;
+
+  @override
+  Future<Uint8List> read(int count) => _raf.read(count);
+
+  @override
+  Future<void> close() => _raf.close();
+}
+
+class _IoSkinFileReader implements SkinFileReader {
+  const _IoSkinFileReader();
+
+  @override
+  Future<int> length(File file) => file.length();
+
+  @override
+  Future<SkinReadHandle> open(File file) async =>
+      _IoSkinReadHandle(await file.open(mode: FileMode.read));
+}
+
+Future<void> _closeHandle(SkinReadHandle handle) async {
+  try {
+    await handle.close();
+  } on Object catch (error, stackTrace) {
+    _log.warning(
+      'Closing skin file handle failed: ${error.runtimeType}',
+      error,
+      stackTrace,
+    );
+  }
+}
+
+/// Reads at most [maxBytes] from [file] under one shared [timeout] covering
+/// length, open, and read.
+///
+/// Cleanup is attached to the underlying open/read futures: if a timeout fires
+/// while an operation is still pending, the handle is closed once that pending
+/// operation settles (never while I/O is in flight), and close failures are
+/// logged rather than swallowed.
+Future<Uint8List?> _readBoundedFile(
+  File file,
+  int maxBytes, {
+  required Duration timeout,
+  required SkinFileReader reader,
+  required int Function() clock,
+}) async {
+  final startMs = clock();
+  Duration remaining() {
+    final elapsedMs = clock() - startMs;
+    final left = elapsedMs <= 0
+        ? timeout
+        : timeout - Duration(milliseconds: elapsedMs);
+    if (left <= Duration.zero) {
+      throw TimeoutException('Skin file read timed out', timeout);
+    }
+    return left;
+  }
+
+  final lengthBudget = remaining();
+  final lengthFuture = reader.length(file);
+  final int length;
+  try {
+    length = await lengthFuture.timeout(lengthBudget);
+  } on TimeoutException {
+    unawaited(
+      lengthFuture.then<void>(
+        (_) {},
+        onError: (Object error, StackTrace stackTrace) {
+          _log.warning(
+            'Late skin file length failed after timeout: ${error.runtimeType}',
+            error,
+            stackTrace,
+          );
+        },
+      ),
+    );
+    rethrow;
+  }
+  if (length > maxBytes) return null;
+
+  final openBudget = remaining();
+  final openFuture = reader.open(file);
+  final SkinReadHandle handle;
+  try {
+    handle = await openFuture.timeout(openBudget);
+  } on TimeoutException {
+    unawaited(
+      openFuture.then<void>(
+        (lateHandle) => _closeHandle(lateHandle),
+        onError: (Object error, StackTrace stackTrace) {
+          _log.warning(
+            'Late skin file open failed after timeout: ${error.runtimeType}',
+            error,
+            stackTrace,
+          );
+        },
+      ),
+    );
+    rethrow;
+  }
+
+  var readTimedOut = false;
+  try {
+    final readBudget = remaining();
+    final readFuture = handle.read(maxBytes + 1);
+    final Uint8List bytes;
+    try {
+      bytes = await readFuture.timeout(readBudget);
+    } on TimeoutException {
+      readTimedOut = true;
+      unawaited(
+        readFuture
+            .then<void>(
+              (_) {},
+              onError: (Object error, StackTrace stackTrace) {
+                _log.warning(
+                  'Late skin file read failed after timeout: '
+                  '${error.runtimeType}',
+                  error,
+                  stackTrace,
+                );
+              },
+            )
+            .whenComplete(() => _closeHandle(handle)),
+      );
+      rethrow;
+    }
+    if (bytes.length > maxBytes) return null;
+    return bytes;
+  } finally {
+    if (!readTimedOut) {
+      await _closeHandle(handle);
+    }
+  }
+}
 
 Future<void> _writeFlushed(File file, List<int> bytes) async {
   final handle = await file.open(mode: FileMode.write);
@@ -50,17 +206,20 @@ class SkinFiles {
     int Function()? clock,
     WriteFileBytes? writeFile,
     SkinStorageLock? lock,
+    SkinFileReader? fileReader,
   }) : _dataDir = dataDir,
        root = Directory('${dataDir.path}/skins'),
        _clock = clock ?? (() => DateTime.now().millisecondsSinceEpoch),
        _write = writeFile ?? _writeFlushed,
-       _lock = lock ?? SkinStorageLock(dataDir);
+       _lock = lock ?? SkinStorageLock(dataDir),
+       _fileReader = fileReader ?? const _IoSkinFileReader();
 
   final Directory _dataDir;
   final Directory root;
   final int Function() _clock;
   final WriteFileBytes _write;
   final SkinStorageLock _lock;
+  final SkinFileReader _fileReader;
 
   /// Cross-process lock file under `<data>/skins/`.
   File get lockFile => _lock.lockFile;
@@ -185,11 +344,13 @@ class SkinFiles {
 
   /// Reads asset [name] from `<skins>/<installId>/<packageDir>/assets/<name>`.
   /// Refuses unexpected names, symlinks at any level, and files past their cap.
+  /// Bounds the read by [timeout] (rethrows [TimeoutException] on expiry).
   Future<Uint8List?> readAssetAt(
     String installId,
     String packageDir,
-    String name,
-  ) async {
+    String name, {
+    Duration timeout = defaultSkinFileReadTimeout,
+  }) async {
     if (!isSkinInstallIdShape(installId) ||
         !isPackageDirShape(packageDir) ||
         !assetFileName.hasMatch(name)) {
@@ -198,16 +359,61 @@ class SkinFiles {
     if (!_hasRealVersionAncestorsSync(installId, packageDir)) return null;
     final folder = '${_dir(installId, packageDir).path}/assets';
     final file = File('$folder/$name');
+    final cap = assetByteCap(name);
     try {
-      if (!_isRealDirSync(folder) ||
-          !_isRealFileSync(file.path) ||
-          await file.length() > assetByteCap(name)) {
+      if (!_isRealDirSync(folder) || !_isRealFileSync(file.path)) {
         return null;
       }
-      return await file.readAsBytes();
+      return await _readBoundedFile(
+        file,
+        cap,
+        timeout: timeout,
+        reader: _fileReader,
+        clock: _clock,
+      );
     } on FileSystemException catch (e) {
       _log.fine(
         'Skin asset not read: ${e.osError?.errorCode ?? e.runtimeType}',
+      );
+      return null;
+    }
+  }
+
+  /// Reads preview image [relPath] from `<skins>/<installId>/<packageDir>/<relPath>`.
+  /// Refuses unexpected or escaping paths, symlinks at any level, and files
+  /// over [maxSkinPreviewBytes]. Bounds the read by [timeout].
+  Future<Uint8List?> readPreviewAt(
+    String installId,
+    String packageDir,
+    String relPath, {
+    Duration timeout = defaultSkinFileReadTimeout,
+  }) async {
+    if (!isSkinInstallIdShape(installId) ||
+        !isPackageDirShape(packageDir) ||
+        !skinPreviewPathPattern.hasMatch(relPath) ||
+        relPath.contains('..')) {
+      return null;
+    }
+    if (!_hasRealVersionAncestorsSync(installId, packageDir)) return null;
+    final dir = _dir(installId, packageDir);
+    if (relPath.startsWith('preview/')) {
+      if (!_isRealDirSync('${dir.path}/preview')) return null;
+    }
+    final file = File('${dir.path}/$relPath');
+    try {
+      if (!_isRealFileSync(file.path)) {
+        return null;
+      }
+      return await _readBoundedFile(
+        file,
+        maxSkinPreviewBytes,
+        timeout: timeout,
+        reader: _fileReader,
+        clock: _clock,
+      );
+    } on FileSystemException catch (e) {
+      _log.fine(
+        'Skin preview not read: ${e.osError?.errorCode ?? e.runtimeType}',
       );
       return null;
     }
@@ -220,34 +426,30 @@ class SkinFiles {
     SkinRow row,
     SkinManifest manifest, {
     required bool dark,
+    Duration timeout = defaultSkinFileReadTimeout,
   }) async {
-    final dir = _folderOf(row);
-    if (dir == null) return null;
-    final packageDir = row.packageDir!;
-    if (!_hasRealVersionAncestorsSync(row.installId, packageDir)) return null;
+    final packageDir = row.packageDir;
+    if (packageDir == null) return null;
     final relPath = dark
         ? manifest.seekbarPreview.dark
         : manifest.seekbarPreview.light;
-    if (relPath == null ||
-        !skinPreviewPathPattern.hasMatch(relPath) ||
-        relPath.contains('..')) {
-      return null;
-    }
-    if (relPath.startsWith('preview/')) {
-      if (!_isRealDirSync('${dir.path}/preview')) return null;
-    }
-    final file = File('${dir.path}/$relPath');
+    if (relPath == null) return null;
+    final Uint8List? bytes;
     try {
-      if (!_isRealFileSync(file.path) ||
-          await file.length() > maxSkinPreviewBytes) {
-        return null;
-      }
-      final bytes = await file.readAsBytes();
-      if (readPreviewImageHeader(bytes).problem != null) return null;
-      return bytes;
-    } on FileSystemException {
+      bytes = await readPreviewAt(
+        row.installId,
+        packageDir,
+        relPath,
+        timeout: timeout,
+      );
+    } on TimeoutException {
+      _log.warning('Skin preview read timed out');
       return null;
     }
+    if (bytes == null || readPreviewImageHeader(bytes).problem != null) {
+      return null;
+    }
+    return bytes;
   }
 
   /// Whether [row]'s package folder exists as real directories on disk with a

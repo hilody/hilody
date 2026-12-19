@@ -22,7 +22,6 @@ String seekBarDrawnTitle(AppLocalizations l10n, DrawnSeekStyle? drawn) =>
     switch (drawn) {
       null => '',
       DrawnBuiltin(:final style) => seekBarStyleTitle(l10n, style),
-      DrawnPlugin(:final plugin) => plugin.name,
       DrawnSkin(:final skin) => skin.name,
     };
 

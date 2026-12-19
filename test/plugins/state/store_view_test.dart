@@ -221,113 +221,99 @@ void main() {
     expect(_names((await _view(c)).installed), ['Zeta file']);
   });
 
-  group('seek bar plugins in the default store', () {
+  group('D6: default All kinds and unknown kinds', () {
     StoreFixture fixture() => StoreFixture(
       items: [
         itemOf('l', StoreItemState.notInstalled, name: 'Lyr'),
         itemOf(
-          'sa',
-          StoreItemState.installed,
-          name: 'Have style',
-          kind: PluginKind.seekbar,
-        ),
-        itemOf(
-          'sb',
+          't',
           StoreItemState.notInstalled,
-          name: 'New style',
-          kind: PluginKind.seekbar,
+          name: 'Trans',
+          kind: PluginKind.translate,
         ),
         itemOf(
-          'sc',
+          'at',
+          StoreItemState.notInstalled,
+          name: 'AiTrans',
+          kind: PluginKind.aiTranslate,
+        ),
+        itemOf(
+          's',
+          StoreItemState.notInstalled,
+          name: 'Stream',
+          kind: PluginKind.streaming,
+        ),
+        itemOf(
+          'ac',
+          StoreItemState.notInstalled,
+          name: 'AiChat',
+          kind: PluginKind.aiChat,
+        ),
+        itemOf(
+          'u',
           StoreItemState.needsNewerApp,
-          name: 'Lottie style',
-          kind: PluginKind.seekbar,
+          name: 'Unknown kind',
+          kind: null,
         ),
       ],
-      live: [liveRow('id-sa', name: 'Have style', kind: 'seekbar')],
-      repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 4)],
+      repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 6)],
     );
 
-    test('hides the uninstalled ones, lists the installed one', () async {
+    test('default empty kinds means All and shows every known kind', () async {
+      // Every PluginKind value must be represented so hiding any kind under
+      // Tất cả turns this test red.
+      expect(PluginKind.values, hasLength(5));
       final c = _container(fixture());
+      final filter = c.read(storeFilterProvider);
+      expect(filter.kinds, isEmpty);
+      expect(filter.isEmpty, isTrue);
       final view = await _view(c);
-      expect(_names(view.installed), ['Have style']);
-      expect(_names(view.notInstalled), ['Lyr']);
-      expect(
-        view.needsNewerAppCount,
-        1,
-        reason: 'the default hides only the row, the footer still counts it',
-      );
-      expect(c.read(storeFilterProvider).isEmpty, isTrue);
+      expect(_names(view.notInstalled), [
+        'AiChat',
+        'AiTrans',
+        'Lyr',
+        'Stream',
+        'Trans',
+      ]);
+      expect(view.needsNewerAppCount, 1);
     });
 
-    test('the Thanh tua chip lists them all', () async {
+    test('selecting one kind narrows to that kind only', () async {
       final c = _container(fixture());
       c
           .read(storeFilterProvider.notifier)
-          .set(
-            const StoreFilter(
-              kinds: {...defaultStoreKinds, PluginKind.seekbar},
-            ),
-          );
+          .set(const StoreFilter(kinds: {PluginKind.translate}));
       final view = await _view(c);
-      expect(_names(view.installed), ['Have style']);
-      expect(_names(view.notInstalled), ['Lyr', 'New style']);
-      expect(view.needsNewerAppCount, 1, reason: 'the Lottie entry');
+      expect(_names(view.notInstalled), ['Trans']);
+      expect(view.needsNewerAppCount, 0);
     });
 
-    test('#seekbar and #seek list only them, chips untouched', () async {
-      final c = _container(fixture());
-      for (final query in ['#seekbar ', '#seek', '#SEEK ']) {
-        c.read(storeFilterProvider.notifier).set(StoreFilter(query: query));
-        final view = await _view(c);
-        expect(_names(view.installed), ['Have style'], reason: query);
-        expect(_names(view.notInstalled), ['New style'], reason: query);
-        expect(view.needsNewerAppCount, 1, reason: query);
-      }
-    });
-
-    test(
-      'an installed style stays listed while deselected functional kinds hide',
-      () async {
-        final c = _container(fixture());
-        c
-            .read(storeFilterProvider.notifier)
-            .set(const StoreFilter(kinds: {PluginKind.translate}));
-        expect(
-          (await _view(c)).noMatch,
-          isFalse,
-          reason: 'the installed style',
-        );
-        c.read(storeFilterProvider.notifier).set(const StoreFilter(kinds: {}));
-        final view = await _view(c);
-        expect(_names(view.installed), ['Have style']);
-        expect(view.notInstalled, isEmpty);
-      },
-    );
-
-    test('clear returns to the default, not to nothing selected', () async {
+    test('clear returns to empty kinds (All)', () async {
       final c = _container(fixture());
       final notifier = c.read(storeFilterProvider.notifier);
-      notifier.set(const StoreFilter(query: '#seekbar', kinds: {}));
+      notifier.set(
+        const StoreFilter(query: '#lyric', kinds: {PluginKind.translate}),
+      );
       notifier.clear();
       final filter = c.read(storeFilterProvider);
-      expect(filter.kinds, defaultStoreKinds);
+      expect(filter.kinds, isEmpty);
       expect(filter.isEmpty, isTrue);
-      expect(_names((await _view(c)).notInstalled), ['Lyr']);
+      expect(_names((await _view(c)).notInstalled), [
+        'AiChat',
+        'AiTrans',
+        'Lyr',
+        'Stream',
+        'Trans',
+      ]);
     });
 
-    test('a seek bar plugin from a file follows the same rule', () async {
-      final c = _container(
-        StoreFixture(
-          items: [itemOf('l', StoreItemState.notInstalled, name: 'Lyr')],
-          live: [
-            liveRow('f1', name: 'File style', kind: 'seekbar', origin: 'file'),
-          ],
-          repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1)],
-        ),
-      );
-      expect(_names((await _view(c)).installed), ['File style']);
+    test('#seekbar is treated as plain text and matches nothing', () async {
+      final c = _container(fixture());
+      c
+          .read(storeFilterProvider.notifier)
+          .set(const StoreFilter(query: '#seekbar'));
+      final view = await _view(c);
+      expect(view.notInstalled, isEmpty);
     });
   });
 
@@ -448,10 +434,10 @@ void main() {
     });
 
     test('installed kind (not catalog kind) drives storeKindVisible', () async {
-      final seekbarRow = liveRow(
+      final installedRow = liveRow(
         'id-retyped',
-        name: 'Installed Style',
-        kind: 'seekbar',
+        name: 'Installed Stream',
+        kind: 'streaming',
       );
       final c = _container(
         StoreFixture(
@@ -465,18 +451,23 @@ void main() {
               ),
               installId: 'id-retyped',
               state: StoreItemState.installed,
-              installed: seekbarRow,
+              installed: installedRow,
             ),
           ],
-          live: [seekbarRow],
+          live: [installedRow],
           repos: const [RepoView(id: 1, name: 'Kho', url: 'u', pluginCount: 1)],
         ),
       );
-      // Deselecting all functional kinds keeps an installed cosmetic plugin
-      // visible because its installed kind is seekbar, not catalog lyrics.
-      c.read(storeFilterProvider.notifier).set(const StoreFilter(kinds: {}));
-      final view = await _view(c);
-      expect(_names(view.installed), ['Installed Style']);
+      // Filtering by streaming shows the row because its installed kind is
+      // streaming, not the catalog's lyrics kind.
+      c
+          .read(storeFilterProvider.notifier)
+          .set(const StoreFilter(kinds: {PluginKind.streaming}));
+      expect(_names((await _view(c)).installed), ['Installed Stream']);
+      c
+          .read(storeFilterProvider.notifier)
+          .set(const StoreFilter(kinds: {PluginKind.lyrics}));
+      expect((await _view(c)).installed, isEmpty);
     });
   });
 }

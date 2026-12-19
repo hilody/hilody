@@ -9,7 +9,7 @@ export '../skins/catalog_skin_entry.dart';
 /// Format features of a package this app can handle, as a catalog entry's
 /// `features` names them. An entry naming another one is listed as needing a
 /// newer app.
-const supportedPluginFeatures = <String>{'seekbar.lottie'};
+const supportedPluginFeatures = <String>{};
 
 /// Most feature names one entry may list, and the longest name.
 const maxEntryFeatures = 8;
@@ -93,8 +93,7 @@ class CatalogEntry {
   /// Size of the zip in bytes (1 to [maxPackageBytes]), when given.
   final int? size;
 
-  /// Format features the package needs (`seekbar.lottie`); see
-  /// [supportedPluginFeatures].
+  /// Format features the package needs; see [supportedPluginFeatures].
   final List<String> features;
 
   /// The store lists the entry under "Cần Hilody mới hơn" and offers no

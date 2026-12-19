@@ -483,37 +483,6 @@ void main() {
         expect(find.textContaining('Saved lyrics of'), findsNothing);
       });
 
-      testWidgets(
-        'a seek bar plugin lists its package only and keeps nothing',
-        (tester) async {
-          final ops = FakeInstallOps()
-            ..preview = const RemovePreview(
-              installId: 'id-demo',
-              name: 'Neon',
-              author: 'someone',
-              version: 2,
-              kind: PluginKind.seekbar,
-            );
-          await pumpFlowHost(
-            tester,
-            ops: ops,
-            size: size,
-            onTap: (c) => removePluginFlow(c, ops, 'id-demo'),
-          );
-          expect(find.text('Remove Neon?'), findsOneWidget);
-          expect(find.text('Will be removed'), findsOneWidget);
-          expect(
-            find.text('The plugin’s package (declaration and images)'),
-            findsOneWidget,
-          );
-          expect(find.text('The plugin’s code'), findsNothing);
-          expect(find.text('The plugin’s settings'), findsNothing);
-          expect(find.textContaining('Own storage'), findsNothing);
-          expect(find.text('The plugin’s log'), findsNothing);
-          expect(find.text('Kept'), findsNothing);
-        },
-      );
-
       testWidgets('Cancel removes nothing', (tester) async {
         final ops = FakeInstallOps();
         var before = 0;

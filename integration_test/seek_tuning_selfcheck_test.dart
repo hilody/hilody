@@ -892,10 +892,12 @@ void main() {
       await app.pumpUntil(
         () => container.read(nowPlayingProvider).value?.trackId == id,
         what: 'the fixture track to be playing',
+        listen: [nowPlayingProvider],
       );
       await app.pumpUntil(
         () => container.read(playbackPositionProvider).value?.duration != null,
         what: 'the duration of the fixture track',
+        listen: [playbackPositionProvider],
       );
       await player.pause();
       debugPrint(

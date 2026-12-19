@@ -2,53 +2,47 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
-import '../../../../playback/domain/plugin_style_origin.dart';
 import '../../../../playback/domain/seek_bar_options.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/domain/seek_style_tuning.dart';
+import '../../../../playback/domain/skin_style_origin.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 
 /// The parameter rows of one built-in style, each a [KSegmentedRow] over the
 /// stored tuning; [write] changes one key. Resetting is the sheet header's one
 /// ↺, never a row's.
 ///
-/// [SeekStyleRows.plugin] builds the rows of a plugin style instead: its
-/// origin is what the plugin declares and a row the plugin fixes is a locked
-/// row with its reason.
+/// [SeekStyleRows.skin] builds the rows of a skin style instead: its origin is
+/// what the skin declares and a row the skin fixes is a locked row with its
+/// reason.
 class SeekStyleRows {
   SeekStyleRows({
     required this.l10n,
     required this.style,
     required this.tuning,
     required this.write,
-  }) : plugin = null,
+  }) : skinOrigin = null,
        installId = null,
-       skin = false,
        _changed = tuning
            .changedKeys(style.name, seekOriginOf(style.name) ?? const {})
            .toSet();
 
-  SeekStyleRows.plugin({
+  SeekStyleRows.skin({
     required this.l10n,
-    required PluginStyleOrigin this.plugin,
+    required SkinStyleOrigin this.skinOrigin,
     required String this.installId,
     required this.tuning,
     required this.write,
-    this.skin = false,
-  }) : style = plugin.base,
-       _changed = plugin.changedKeys(tuning, installId, skin: skin).toSet();
+  }) : style = skinOrigin.base,
+       _changed = skinOrigin.changedKeys(tuning, installId).toSet();
 
   final AppLocalizations l10n;
 
-  /// The built-in style, or the base of the plugin / skin.
+  /// The built-in style, or the base of the skin.
   final SeekBarStyle style;
   final SeekStyleTuning tuning;
-  final PluginStyleOrigin? plugin;
+  final SkinStyleOrigin? skinOrigin;
   final String? installId;
-
-  /// True for an installed skin (`skin:<installId>`) so reads and locked-row
-  /// wording use skin terms instead of plugin terms.
-  final bool skin;
   final void Function(String key, Enum value) write;
 
   final Set<String> _changed;
@@ -57,16 +51,16 @@ class SeekStyleRows {
   bool get isChanged => _changed.isNotEmpty;
 
   WaveSeekOptions get _waveOptions =>
-      plugin?.waveOptions(tuning, installId!, skin: skin) ??
+      skinOrigin?.waveOptions(tuning, installId!) ??
       waveOptionsOf(tuning, style);
   SquiggleSeekOptions get _squiggleOptions =>
-      plugin?.squiggleOptions(tuning, installId!, skin: skin) ??
+      skinOrigin?.squiggleOptions(tuning, installId!) ??
       squiggleOptionsOf(tuning, style);
   StrandsSeekOptions get _strandsOptions =>
-      plugin?.strandsOptions(tuning, installId!, skin: skin) ??
+      skinOrigin?.strandsOptions(tuning, installId!) ??
       strandsOptionsOf(tuning, style);
   FlatSeekOptions get _flatOptions =>
-      plugin?.flatOptions(tuning, installId!, skin: skin) ??
+      skinOrigin?.flatOptions(tuning, installId!) ??
       flatOptionsOf(tuning, style);
 
   List<Widget> build() => switch (style) {
@@ -199,7 +193,7 @@ class SeekStyleRows {
     Map<T, String> labels, {
     String? description,
   }) {
-    final reason = plugin?.reasons[key];
+    final reason = skinOrigin?.reasons[key];
     if (reason != null) {
       return KSegmentedRow<T>(
         title: title,
@@ -211,33 +205,17 @@ class SeekStyleRows {
         ],
         locked: KLockedValue(
           label: switch (reason) {
-            LockReason.pluginEffects => l10n.settingsSeekBarLockedOff,
-            LockReason.imageThumb =>
-              skin
-                  ? l10n.skinsSeekBarLockedImage
-                  : l10n.settingsSeekBarLockedImage,
-            LockReason.lottieThumb =>
-              skin
-                  ? l10n.skinsSeekBarLockedLottie
-                  : l10n.settingsSeekBarLockedLottie,
+            LockReason.skinEffects => l10n.settingsSeekBarLockedOff,
+            LockReason.imageThumb => l10n.skinsSeekBarLockedImage,
+            LockReason.lottieThumb => l10n.skinsSeekBarLockedLottie,
           },
           reason: switch (reason) {
-            LockReason.pluginEffects =>
+            LockReason.skinEffects =>
               key == 'feedback'
-                  ? (skin
-                        ? l10n.skinsSeekBarLockedWaveEffect
-                        : l10n.settingsSeekBarLockedWaveEffect)
-                  : (skin
-                        ? l10n.skinsSeekBarLockedFlatEffect
-                        : l10n.settingsSeekBarLockedFlatEffect),
-            LockReason.imageThumb =>
-              skin
-                  ? l10n.skinsSeekBarLockedImageReason
-                  : l10n.settingsSeekBarLockedImageReason,
-            LockReason.lottieThumb =>
-              skin
-                  ? l10n.skinsSeekBarLockedLottieReason
-                  : l10n.settingsSeekBarLockedLottieReason,
+                  ? l10n.skinsSeekBarLockedWaveEffect
+                  : l10n.skinsSeekBarLockedFlatEffect,
+            LockReason.imageThumb => l10n.skinsSeekBarLockedImageReason,
+            LockReason.lottieThumb => l10n.skinsSeekBarLockedLottieReason,
           },
         ),
       );

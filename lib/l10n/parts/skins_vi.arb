@@ -644,6 +644,7 @@
     }
   },
   "skinsRemoveBody": "Skin bị xoá khỏi máy.",
+  "skinsRemoveRandomOff": "Đổi ngẫu nhiên sẽ tự tắt vì còn dưới 2 skin đọc được.",
   "skinsRemoveConfirm": "Gỡ",
   "skinsRemoved": "Đã gỡ {name}.",
   "@skinsRemoved": {

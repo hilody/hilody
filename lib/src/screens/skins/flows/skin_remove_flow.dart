@@ -1,15 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../playback/domain/seek_bar_style.dart';
+import '../../../playback/domain/seek_skin_random.dart';
 import '../../../playback/domain/seek_style_choice.dart';
+import '../../../playback/state/installed_skin_seek_styles_provider.dart';
 import '../../../playback/state/seek_bar_style_provider.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
-
-final _log = Logger('skin_remove');
+import '../../settings/ui/appearance/seek_bar_removal_reset.dart';
 
 /// Skins whose removal flow is currently active, per container (prevents
 /// stacking two dialogs for the same skin).
@@ -19,8 +18,8 @@ final _running = Expando<Set<String>>('removeSkinFlow');
 /// setting if it still names [installId] (the resolver also falls back), and
 /// shows a SnackBar. Returns true when the skin was removed.
 ///
-/// The random-off rule lives in phase 4b; this flow handles only the single
-/// style choice and ★ fallback.
+/// The random-off rule runs automatically in `seekRandomStateProvider` when
+/// removing a skin leaves fewer than two readable skins.
 Future<bool> removeSkinFlow(
   BuildContext context,
   SkinOps ops, {
@@ -51,10 +50,16 @@ Future<bool> _removeFlow(
   final fallbackBefore =
       container.read(seekFallbackChoiceProvider) == SkinFallback(installId);
 
+  final previewNote = seekRemovalNote(
+    l10n,
+    chosen: chosenBefore,
+    fallback: fallbackBefore,
+  );
+  final randomWillTurnOff = _wouldTurnOffRandomOnRemoval(container, installId);
   final bodyParts = [
     l10n.skinsRemoveBody,
-    if (chosenBefore) l10n.pluginsRemoveSeekBars,
-    if (fallbackBefore) l10n.pluginsRemoveSeekStar,
+    ?previewNote,
+    if (randomWillTurnOff) l10n.skinsRemoveRandomOff,
   ];
   final confirmed = await confirmAction(
     context,
@@ -75,7 +80,12 @@ Future<bool> _removeFlow(
     return false;
   }
 
-  final note = await _resetIfStillSelected(container, l10n, installId);
+  final reset = await resetSeekBarAfterRemoval(container, installId: installId);
+  final note = seekRemovalNote(
+    l10n,
+    chosen: reset.chosen,
+    fallback: reset.fallback,
+  );
   showAppSnackBarOn(
     messenger,
     note == null ? l10n.skinsRemoved(name) : l10n.skinsRemovedNote(name, note),
@@ -83,51 +93,20 @@ Future<bool> _removeFlow(
   return true;
 }
 
-/// Re-reads the settings right before each write so a change made while the
-/// confirmation dialog was open is never clobbered.
-Future<String?> _resetIfStillSelected(
+bool _wouldTurnOffRandomOnRemoval(
   ProviderContainer container,
-  AppLocalizations l10n,
   String installId,
-) async {
-  Future<bool> attempt(String what, Future<void> Function() write) async {
-    try {
-      await write();
-      return true;
-    } on Object catch (error) {
-      _log.warning('Could not reset $what after skin removal: $error');
-      return false;
-    }
-  }
-
-  var resetChosen = false;
-  var resetFallback = false;
-  if (container.read(seekStyleChoiceProvider) == SkinSeekStyle(installId)) {
-    resetChosen = await attempt(
-      'seek bar style',
-      () => container
-          .read(seekStyleChoiceProvider.notifier)
-          .set(const BuiltinSeekStyle(SeekBarStyle.bars)),
-    );
-  }
-  if (container.read(seekFallbackChoiceProvider) == SkinFallback(installId)) {
-    resetFallback = await attempt(
-      'seek bar fallback',
-      () => container
-          .read(seekFallbackChoiceProvider.notifier)
-          .set(const BuiltinFallback(SeekBarFallback.flat)),
-    );
-  }
-  await attempt(
-    'skin tuning',
-    () => container
-        .read(seekStyleTuningProvider.notifier)
-        .update((t) => t.withoutStyle('$seekSkinPrefix$installId')),
-  );
-
-  final notes = [
-    if (resetChosen) l10n.pluginsRemoveSeekBars,
-    if (resetFallback) l10n.pluginsRemoveSeekStar,
-  ];
-  return notes.isEmpty ? null : notes.join(' ');
+) {
+  if (!container.read(seekSkinRandomProvider)) return false;
+  final installedAsync = container.read(installedSkinSeekStylesProvider);
+  if (!installedAsync.hasValue || installedAsync.hasError) return false;
+  final installed = installedAsync.requireValue;
+  final failures = container
+      .read(skinDecodeFailuresProvider)
+      .reconciled(installed.byId);
+  final remaining = readableRandomSkins(
+    installed,
+    failures,
+  ).where((s) => s.installId != installId).length;
+  return remaining < minReadableSkinsForRandom;
 }

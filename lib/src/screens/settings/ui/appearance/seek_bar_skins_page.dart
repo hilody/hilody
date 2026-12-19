@@ -25,16 +25,16 @@ import 'seek_bar_previews.dart';
 import 'seek_bar_skin_actions.dart';
 import 'seek_bar_skin_fallback_picker.dart';
 import 'seek_bar_skin_preview_tile.dart';
+import 'seek_bar_skin_retry.dart';
 import 'seek_bar_skin_sheet.dart';
 import 'seek_bar_style_labels.dart';
 import 'seek_bar_style_sheet.dart';
 
 final _log = Logger('seek_bar_skins_page');
 
-/// Skins-backed Seek bar sub-page of Appearance (hidden until phase 6 swaps
-/// routes): live preview, one unified grid of built-ins followed by all
-/// installed skins (no cap), description of the style in use, ★ fallback row,
-/// and the shared Colour section.
+/// Skins-backed Seek bar sub-page of Appearance: live preview, one unified
+/// grid of built-ins followed by all installed skins (no cap), description of
+/// the style in use, ★ fallback row, and the shared Colour section.
 class SeekBarSkinsPage extends ConsumerStatefulWidget {
   const SeekBarSkinsPage({super.key});
 
@@ -81,7 +81,6 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
         _customise(style);
       case DrawnSkin(:final skin):
         _customiseSkin(skin);
-      case DrawnPlugin():
       case null:
         break;
     }
@@ -110,7 +109,6 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final name = switch (next) {
       BuiltinSeekStyle(:final style) => seekBarStyleTitle(l10n, style),
       SkinSeekStyle(:final installId) => skinsById[installId]?.name ?? '',
-      PluginSeekStyle() => '',
     };
     if (name.isEmpty) return;
     _showReplacingChoiceSnackBar(
@@ -265,7 +263,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
   ) => switch (resolved.shownMain) {
     DrawnBuiltin(:final style) => seekBarStyleDescription(l10n, style),
     DrawnSkin(:final skin) => skin.description,
-    DrawnPlugin() || null => '',
+    null => '',
   };
 
   Widget _grid(
@@ -293,7 +291,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final selectedChoice = switch (shown) {
       DrawnBuiltin(:final style) => BuiltinSeekStyle(style),
       DrawnSkin(:final skin) => SkinSeekStyle(skin.installId),
-      DrawnPlugin() || null => null,
+      null => null,
     };
     final star = resolved.shownFallback;
 
@@ -345,7 +343,12 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
           for (final raw in skins)
             _skinOption(
               l10n: l10n,
+              raw: raw,
               skin: raw.applyingFailures(failures),
+              canRetryDecode:
+                  raw.unreadable == null &&
+                  raw.spec != null &&
+                  failures.isFailed(raw),
               star: star,
               randomActive: randomActive,
               showingOnTrack: randomActive && raw.installId == randomCurrentId,
@@ -357,7 +360,9 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
 
   KPreviewOption<SeekStyleChoice?> _skinOption({
     required AppLocalizations l10n,
+    required InstalledSkinSeekStyle raw,
     required InstalledSkinSeekStyle skin,
+    required bool canRetryDecode,
     required DrawnSeekStyle? star,
     required bool randomActive,
     required bool showingOnTrack,
@@ -383,6 +388,8 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       title: skin.name,
       status: status,
       unreadable: unreadable,
+      retryLabel: canRetryDecode ? l10n.pluginsRetry : null,
+      onRetry: canRetryDecode ? () => retrySkinDecode(context, raw) : null,
       fallback: starred,
       fallbackLabel: l10n.settingsSeekBarFallbackMark,
       selectedHint: l10n.settingsSeekBarCardSelectedHint(skin.name),
@@ -420,9 +427,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
 
   Widget _fallbackRow(AppLocalizations l10n, ResolvedSeekStyles resolved) {
     final name = seekBarDrawnTitle(l10n, resolved.shownFallback);
-    final brokenName =
-        resolved.unreadableSkinFallback?.name ??
-        resolved.unreadableFallback?.name;
+    final brokenName = resolved.unreadableSkinFallback?.name;
     return SetupValueRow(
       title: Text(l10n.settingsSeekBarFallbackRowTitle),
       value: Text(

@@ -1,8 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-/// Store and removal actions for the seek bar skins page; wired by the skin
-/// store and install flows in phase 6 (tests supply fakes).
+import '../../../../playback/state/installed_skin_seek_styles_provider.dart';
+import '../../../../plugins/state/skins/skin_ops.dart';
+import '../../../../plugins/state/skins/skin_views_provider.dart';
+import '../../../skins/flows/skin_remove_flow.dart';
+import '../../../skins/skin_paths.dart';
+
+/// Store and removal actions for the seek bar skins page (tests may supply
+/// fakes by overriding [seekBarSkinActionsProvider]).
 class SeekBarSkinActions {
   const SeekBarSkinActions({this.onOpenStore, this.onRemoveSkin});
 
@@ -14,8 +23,35 @@ class SeekBarSkinActions {
   final void Function(BuildContext context, String installId)? onRemoveSkin;
 }
 
-/// Actions used by `SeekBarSkinsPage`; left unwired until phase 6 connects the
-/// skin store and install layer.
+/// Actions used by `SeekBarSkinsPage`: opens `SkinPaths.store` (pre-filtered
+/// to seek bar skins) and runs `removeSkinFlow`.
 final seekBarSkinActionsProvider = Provider<SeekBarSkinActions>(
-  (_) => const SeekBarSkinActions(),
+  _wiredSeekBarSkinActions,
+);
+
+SeekBarSkinActions _wiredSeekBarSkinActions(Ref ref) => SeekBarSkinActions(
+  onOpenStore: (context) => unawaited(context.push(SkinPaths.store)),
+  onRemoveSkin: (context, installId) {
+    final name =
+        ref
+            .read(installedSkinSeekStylesProvider)
+            .value
+            ?.byId[installId]
+            ?.name ??
+        ref
+            .read(installedSkinsProvider)
+            .value
+            ?.where((v) => v.installId == installId)
+            .firstOrNull
+            ?.name ??
+        installId;
+    unawaited(
+      removeSkinFlow(
+        context,
+        ref.read(skinOpsProvider),
+        installId: installId,
+        name: name,
+      ),
+    );
+  },
 );

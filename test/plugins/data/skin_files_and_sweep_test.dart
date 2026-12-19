@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/result.dart';
@@ -678,4 +679,235 @@ Future<void> main(List<String> args) async {
       expect(sweepDone, isTrue);
     });
   });
+
+  group('bounded read timeout and handle cleanup', () {
+    test('delayed open completing after timeout closes late handle once with no unhandled error', () async {
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'lateop');
+      final pkg = _skinPkg(id: 'lateop');
+      final folder = await files.write(id, pkg);
+
+      final openGate = Completer<SkinReadHandle>();
+      final handle = _ControlledHandle();
+      final reader = _ControlledFileReader(
+        onLength: (_) async => 8,
+        onOpen: (_) => openGate.future,
+      );
+      final bounded = SkinFiles(dir, clock: () => now, fileReader: reader);
+
+      await expectLater(
+        bounded.readAssetAt(
+          id,
+          folder,
+          'thumb.png',
+          timeout: const Duration(milliseconds: 10),
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(handle.closeCount, 0);
+
+      openGate.complete(handle);
+      await pumpEventQueue();
+      expect(handle.closeCount, 1);
+    });
+
+    test('delayed read completing after timeout waits to close until read settles and closes once', () async {
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'laterd');
+      final pkg = _skinPkg(id: 'laterd');
+      final folder = await files.write(id, pkg);
+
+      final readGate = Completer<Uint8List>();
+      final handle = _ControlledHandle(onRead: (_) => readGate.future);
+      final reader = _ControlledFileReader(
+        onLength: (_) async => 8,
+        onOpen: (_) async => handle,
+      );
+      final bounded = SkinFiles(dir, clock: () => now, fileReader: reader);
+
+      await expectLater(
+        bounded.readAssetAt(
+          id,
+          folder,
+          'thumb.png',
+          timeout: const Duration(milliseconds: 10),
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      // Must NOT call close while read is still pending.
+      expect(handle.closeWhilePending, isFalse);
+      expect(handle.closeCount, 0);
+
+      readGate.complete(Uint8List.fromList([1, 2, 3]));
+      await pumpEventQueue();
+      expect(handle.closeWhilePending, isFalse);
+      expect(handle.closeCount, 1);
+    });
+
+    test('delayed read failing after timeout still closes handle once and logs error', () async {
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'lateer');
+      final pkg = _skinPkg(id: 'lateer');
+      final folder = await files.write(id, pkg);
+
+      final logs = <LogRecord>[];
+      final logSub = Logger('skin_files').onRecord.listen(logs.add);
+      addTearDown(logSub.cancel);
+
+      final readGate = Completer<Uint8List>();
+      final handle = _ControlledHandle(
+        onRead: (_) => readGate.future,
+        closeError: const FileSystemException('close failed'),
+      );
+      final reader = _ControlledFileReader(
+        onLength: (_) async => 8,
+        onOpen: (_) async => handle,
+      );
+      final bounded = SkinFiles(dir, clock: () => now, fileReader: reader);
+
+      await expectLater(
+        bounded.readAssetAt(
+          id,
+          folder,
+          'thumb.png',
+          timeout: const Duration(milliseconds: 10),
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+
+      readGate.completeError(const FileSystemException('late read failure'));
+      await pumpEventQueue();
+      expect(handle.closeWhilePending, isFalse);
+      expect(handle.closeCount, 1);
+      expect(
+        logs.any((r) => r.message.contains('Late skin file read failed')),
+        isTrue,
+      );
+      expect(
+        logs.any((r) => r.message.contains('Closing skin file handle failed')),
+        isTrue,
+      );
+    });
+
+    test('one shared deadline covers length + open + read and closes handle when budget expires before read', () async {
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'budget');
+      final pkg = _skinPkg(id: 'budget');
+      final folder = await files.write(id, pkg);
+
+      var fakeNow = 1000;
+      var readCalled = false;
+      final handle = _ControlledHandle(
+        onRead: (_) async {
+          readCalled = true;
+          return Uint8List.fromList([1]);
+        },
+      );
+      final reader = _ControlledFileReader(
+        onLength: (_) async {
+          fakeNow += 1200;
+          return 8;
+        },
+        onOpen: (_) async {
+          fakeNow += 900;
+          return handle;
+        },
+      );
+      final bounded = SkinFiles(dir, clock: () => fakeNow, fileReader: reader);
+
+      await expectLater(
+        bounded.readAssetAt(
+          id,
+          folder,
+          'thumb.png',
+          timeout: const Duration(seconds: 2),
+        ),
+        throwsA(isA<TimeoutException>()),
+      );
+      expect(readCalled, isFalse);
+      expect(handle.closeCount, 1);
+    });
+
+    test('readSeekbarPreview logs timeout and returns null', () async {
+      final id = repoSkinInstallId('https://r.example.com/s.json', 'prevto');
+      final pkg = _skinPkg(id: 'prevto');
+      final folder = await files.write(id, pkg);
+      final (_, row) = await rows.installOrRevive(
+        id,
+        SkinDraft.fromPackage(pkg, packageDir: folder),
+        const SkinSource.repo(repoUrl: 'https://r.example.com/s.json'),
+      );
+
+      final logs = <LogRecord>[];
+      final logSub = Logger('skin_files').onRecord.listen(logs.add);
+      addTearDown(logSub.cancel);
+
+      final openGate = Completer<SkinReadHandle>();
+      final lateHandle = _ControlledHandle();
+      final reader = _ControlledFileReader(
+        onLength: (_) async => 8,
+        onOpen: (_) => openGate.future,
+      );
+      final bounded = SkinFiles(dir, clock: () => now, fileReader: reader);
+
+      final bytes = await bounded.readSeekbarPreview(
+        row,
+        pkg.manifest,
+        dark: false,
+        timeout: const Duration(milliseconds: 10),
+      );
+      expect(bytes, isNull);
+      expect(
+        logs.any((r) => r.message.contains('Skin preview read timed out')),
+        isTrue,
+      );
+
+      openGate.complete(lateHandle);
+      await pumpEventQueue();
+      expect(lateHandle.closeCount, 1);
+    });
+  });
+}
+
+class _ControlledHandle implements SkinReadHandle {
+  _ControlledHandle({this.onRead, this.closeError});
+
+  final Future<Uint8List> Function(int count)? onRead;
+  final Object? closeError;
+
+  bool _pendingRead = false;
+  bool closeWhilePending = false;
+  int closeCount = 0;
+
+  @override
+  Future<Uint8List> read(int count) async {
+    _pendingRead = true;
+    try {
+      if (onRead != null) return await onRead!(count);
+      return Uint8List(0);
+    } finally {
+      _pendingRead = false;
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    closeCount++;
+    if (_pendingRead) {
+      closeWhilePending = true;
+      throw const FileSystemException(
+        'An async operation is currently pending',
+      );
+    }
+    if (closeError != null) throw closeError!;
+  }
+}
+
+class _ControlledFileReader implements SkinFileReader {
+  _ControlledFileReader({required this.onLength, required this.onOpen});
+
+  final Future<int> Function(File file) onLength;
+  final Future<SkinReadHandle> Function(File file) onOpen;
+
+  @override
+  Future<int> length(File file) => onLength(file);
+
+  @override
+  Future<SkinReadHandle> open(File file) => onOpen(file);
 }

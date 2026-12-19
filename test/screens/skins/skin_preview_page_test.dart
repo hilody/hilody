@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/domain/skin_seek_style.dart';
+import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
@@ -18,10 +22,18 @@ import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_panel.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
+import 'package:hilody/src/screens/skins/skin_paths.dart';
+import 'package:hilody/src/screens/skins/store/skin_store_card.dart';
+import 'package:hilody/src/shell/state/nav_history.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart' show FilledButton;
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart'
+    show FilledButton, Navigator, TextButton;
 
+import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
 import 'support/skin_store_fixtures.dart';
@@ -815,4 +827,933 @@ void main() {
       },
     );
   });
+
+  group('random-off interactions and runtime-style source (phase 6a)', () {
+    testWidgets(
+      'Use turns random mode off with SnackBar + Undo that restores both style and random',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final store = MemorySettingsStore();
+        await store.write(seekSkinRandomSetting.key, true);
+        // Start with the previewed skin (`neon`) already stored as the manual
+        // choice so dropping the `!randomActive` guard on `inUse` turns red.
+        await store.write(
+          seekStyleChoiceSetting.key,
+          SkinSeekStyle(neon.installId).wire,
+        );
+        await store.write(
+          seekSkinBeforeRandomSetting.key,
+          SkinSeekStyle(neon.installId).wire,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl],
+        );
+        final harness = await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          store: store,
+          reduceMotion: true,
+        );
+
+        expect(harness.container.read(seekSkinRandomProvider), isTrue);
+        final useBtn = find.widgetWithText(FilledButton, 'Use');
+        expect(useBtn, findsOneWidget);
+
+        await tester.tap(useBtn);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(harness.container.read(seekSkinRandomProvider), isFalse);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          SkinSeekStyle(neon.installId),
+        );
+        expect(
+          find.text('Using Neon. Random skin turned off.'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        expect(harness.container.read(seekSkinRandomProvider), isTrue);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          SkinSeekStyle(neon.installId),
+        );
+      },
+    );
+
+    testWidgets(
+      'Install and use turns random mode off and Undo restores random',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final aurora = skinStoreItemOf(
+          3,
+          id: 'aurora',
+          name: 'Aurora',
+          state: SkinStoreItemState.notInstalled,
+        );
+        final held = sampleHeldSkin(
+          token: 'held-aurora',
+          installId: aurora.installId,
+          package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+        );
+        final store = MemorySettingsStore();
+        await store.write(seekSkinRandomSetting.key, true);
+        await store.write(
+          seekStyleChoiceSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.flat).wire,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl, aurora],
+        );
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held);
+        fixture.skinOps.onInstall = (_) async =>
+            SkinInstalled(aurora.installId, InstallOutcome.installed);
+
+        final harness = await pumpSkinPreview(
+          tester,
+          fixture,
+          target: CatalogSkinPreviewTarget(aurora),
+          store: store,
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(harness.container.read(seekSkinRandomProvider), isFalse);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          SkinSeekStyle(aurora.installId),
+        );
+        expect(
+          find.text('Using Aurora. Random skin turned off.'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+
+        expect(harness.container.read(seekSkinRandomProvider), isTrue);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          const BuiltinSeekStyle(SeekBarStyle.flat),
+        );
+      },
+    );
+
+    testWidgets(
+      'installed skin preview reads installedSkinSeekStylesProvider only (no hand-built fallback from InstalledSkinView)',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          2,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon],
+          overrideRuntimeSkins: false,
+        );
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          reduceMotion: true,
+          extraOverrides: [
+            // Override installedSkinSeekStylesProvider to empty while
+            // installedSkinsProvider still has Neon -> must NOT hand-build.
+            installedSkinSeekStylesProvider.overrideWith(
+              _EmptyRuntimeSkins.new,
+            ),
+          ],
+        );
+
+        expect(find.text('The skin cannot be read.'), findsOneWidget);
+        final useBtn = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Use'),
+        );
+        expect(useBtn.onPressed, isNull);
+      },
+    );
+
+    testWidgets(
+      'delayed Install and use lets Back pop immediately and still chooses skin (random off) on completion',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final aurora = skinStoreItemOf(
+          3,
+          id: 'aurora',
+          name: 'Aurora',
+          state: SkinStoreItemState.notInstalled,
+        );
+        final store = MemorySettingsStore();
+        await store.write(seekSkinRandomSetting.key, true);
+        await store.write(
+          seekStyleChoiceSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.flat).wire,
+        );
+        await store.write(
+          seekSkinBeforeRandomSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.flat).wire,
+        );
+        final held = sampleHeldSkin(
+          token: 'tok-delayed-pop',
+          installId: aurora.installId,
+          package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+        );
+        final installGate = Completer<SkinInstallResult>();
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl, aurora],
+        );
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held);
+        fixture.skinOps.onInstall = (_) => installGate.future;
+
+        final harness = await pumpSkinPreview(
+          tester,
+          fixture,
+          target: CatalogSkinPreviewTarget(aurora),
+          store: store,
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        // Start delayed install.
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pump();
+
+        // Header Back stays enabled and leaves immediately while install is in flight.
+        final backBtn = tester.widget<KIconButton>(byIconButton('Back'));
+        expect(backBtn.onPressed, isNotNull);
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SkinPreviewPage), findsNothing);
+        expect(fixture.skinOps.discardedTokens, isNot(contains(held.token)));
+
+        // Still not chosen before install finishes.
+        expect(harness.container.read(seekSkinRandomProvider), isTrue);
+
+        // Complete install after page is gone -> app-scoped commit applies skin & turns random off.
+        installGate.complete(
+          SkinInstalled(aurora.installId, InstallOutcome.installed),
+        );
+        await pumpUntil(
+          tester,
+          () =>
+              !harness.container.read(seekSkinRandomProvider) &&
+              harness.container.read(seekStyleChoiceProvider) ==
+                  SkinSeekStyle(aurora.installId),
+          what: 'app-scoped install-and-use chose skin after router pop',
+        );
+        expect(harness.container.read(seekSkinRandomProvider), isFalse);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          SkinSeekStyle(aurora.installId),
+        );
+      },
+    );
+
+    testWidgets(
+      'delayed Install and use completes after desktop NavHistory.back() restores the store route',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final aurora = skinStoreItemOf(
+          3,
+          id: 'aurora',
+          name: 'Aurora',
+          state: SkinStoreItemState.notInstalled,
+        );
+        final store = MemorySettingsStore();
+        await store.write(seekSkinRandomSetting.key, true);
+        await store.write(
+          seekStyleChoiceSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.flat).wire,
+        );
+        final held = sampleHeldSkin(
+          token: 'tok-nav-history',
+          installId: aurora.installId,
+          package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+        );
+        final installGate = Completer<SkinInstallResult>();
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl, aurora],
+        );
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held);
+        fixture.skinOps.onInstall = (_) => installGate.future;
+
+        final harness = await pumpSkinStore(
+          tester,
+          fixture,
+          store: store,
+          reduceMotion: true,
+        );
+        final history = NavHistory(harness.router);
+        addTearDown(history.dispose);
+
+        unawaited(
+          harness.router.push(
+            SkinPaths.preview,
+            extra: CatalogSkinPreviewTarget(aurora),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(SkinPreviewPage), findsOneWidget);
+        expect(history.canGoBack, isTrue);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pump();
+
+        // Simulate desktop top-bar Back / Alt+Left (NavHistory.back -> router.restore).
+        history.back();
+        await tester.pumpAndSettle();
+        expect(find.byType(SkinPreviewPage), findsNothing);
+
+        installGate.complete(
+          SkinInstalled(aurora.installId, InstallOutcome.installed),
+        );
+        await pumpUntil(
+          tester,
+          () =>
+              !harness.container.read(seekSkinRandomProvider) &&
+              harness.container.read(seekStyleChoiceProvider) ==
+                  SkinSeekStyle(aurora.installId),
+          what: 'app-scoped install-and-use chose skin after NavHistory.back()',
+        );
+        expect(harness.container.read(seekSkinRandomProvider), isFalse);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          SkinSeekStyle(aurora.installId),
+        );
+      },
+    );
+
+    testWidgets(
+      'picking another style or toggling random during a delayed install prevents the late install from overriding that choice',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final aurora = skinStoreItemOf(
+          3,
+          id: 'aurora',
+          name: 'Aurora',
+          state: SkinStoreItemState.notInstalled,
+        );
+        final store = MemorySettingsStore();
+        await store.write(seekSkinRandomSetting.key, false);
+        await store.write(
+          seekStyleChoiceSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.bars).wire,
+        );
+        final held1 = sampleHeldSkin(
+          token: 'tok-superseded-style',
+          installId: aurora.installId,
+          package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+        );
+        final gate1 = Completer<SkinInstallResult>();
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl, aurora],
+        );
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held1);
+        fixture.skinOps.onInstall = (_) => gate1.future;
+
+        final harness = await pumpSkinPreview(
+          tester,
+          fixture,
+          target: CatalogSkinPreviewTarget(aurora),
+          store: store,
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pump();
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+
+        // User picks another style before install finishes.
+        harness.container
+            .read(seekRandomStateProvider.notifier)
+            .chooseStyle(const BuiltinSeekStyle(SeekBarStyle.dots));
+        await tester.pump();
+
+        gate1.complete(
+          SkinInstalled(aurora.installId, InstallOutcome.installed),
+        );
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          const BuiltinSeekStyle(SeekBarStyle.dots),
+        );
+        expect(harness.container.read(seekSkinRandomProvider), isFalse);
+
+        // Second case: user toggles random ON during another delayed install ->
+        // random stays ON when that install finishes.
+        final held2 = sampleHeldSkin(
+          token: 'tok-superseded-random',
+          installId: aurora.installId,
+          package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+        );
+        final gate2 = Completer<SkinInstallResult>();
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held2);
+        fixture.skinOps.onInstall = (_) => gate2.future;
+
+        unawaited(
+          harness.router.push(
+            SkinPaths.preview,
+            extra: CatalogSkinPreviewTarget(aurora),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pump();
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+
+        await harness.container
+            .read(seekRandomStateProvider.notifier)
+            .setEnabled(true);
+        await tester.pump();
+
+        gate2.complete(
+          SkinInstalled(aurora.installId, InstallOutcome.installed),
+        );
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+
+        expect(harness.container.read(seekSkinRandomProvider), isTrue);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          const BuiltinSeekStyle(SeekBarStyle.dots),
+        );
+      },
+    );
+
+    testWidgets('hung Install and use never blocks Back (Navigator.maybePop)', (
+      tester,
+    ) async {
+      final aurora = skinStoreItemOf(
+        3,
+        id: 'aurora',
+        name: 'Aurora',
+        state: SkinStoreItemState.notInstalled,
+      );
+      final held = sampleHeldSkin(
+        token: 'tok-hung',
+        installId: aurora.installId,
+        package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+      );
+      final neverSettlingInstall = Completer<SkinInstallResult>();
+      final fixture = SkinStoreFixture(
+        repos: const [_hilodyRepo],
+        items: [aurora],
+      );
+      fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held);
+      fixture.skinOps.onInstall = (_) => neverSettlingInstall.future;
+
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: CatalogSkinPreviewTarget(aurora),
+        reduceMotion: true,
+      );
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+      await tester.pump();
+
+      // Navigator.maybePop leaves immediately even while install hangs forever.
+      expect(
+        await Navigator.of(tester.element(find.byType(SkinPreviewPage)))
+            .maybePop(),
+        isTrue,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SkinPreviewPage), findsNothing);
+    });
+
+    testWidgets('hung Update never blocks Back (Escape)', (tester) async {
+      final updatable = skinStoreItemOf(
+        4,
+        id: 'neon',
+        name: 'Neon',
+        version: 2,
+        installedVersion: 1,
+        state: SkinStoreItemState.updateAvailable,
+      );
+      final neverSettlingUpdate = Completer<SkinInstallResult>();
+      final updateFixture = SkinStoreFixture(
+        repos: const [_hilodyRepo],
+        items: [updatable],
+      );
+      updateFixture.skinOps.onUpdate = (_) => neverSettlingUpdate.future;
+
+      await pumpSkinPreview(
+        tester,
+        updateFixture,
+        target: InstalledSkinPreviewTarget(updatable.installId),
+        reduceMotion: true,
+      );
+      await tester.pump();
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Update to v2'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(SkinPreviewPage), findsNothing);
+    });
+
+    testWidgets(
+      'unexpected thrown error and refusal from Install and use both clear busy state cleanly',
+      (tester) async {
+        final aurora = skinStoreItemOf(
+          3,
+          id: 'aurora',
+          name: 'Aurora',
+          state: SkinStoreItemState.notInstalled,
+        );
+        var prepCount = 0;
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [aurora],
+        );
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(
+          sampleHeldSkin(
+            token: 'tok-err-${++prepCount}',
+            installId: aurora.installId,
+            package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+          ),
+        );
+        final logs = <LogRecord>[];
+        final logSub = Logger('skin_install_and_use').onRecord.listen((r) {
+          if (r.loggerName == 'skin_install_and_use') logs.add(r);
+        });
+        addTearDown(logSub.cancel);
+
+        // First tap: ops.install throws unexpectedly -> logged, problem dialog
+        // shown, busy state cleared (button re-enabled after dismissing dialog).
+        fixture.skinOps.onInstall = (_) =>
+            Future.error(StateError('lock boom'));
+
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: CatalogSkinPreviewTarget(aurora),
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pumpAndSettle();
+        expect(
+          logs.any((r) => r.message.contains('Installing seek bar skin threw')),
+          isTrue,
+        );
+        expect(find.text('Close'), findsOneWidget);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+
+        final btnAfterThrow = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Install and use'),
+        );
+        expect(btnAfterThrow.onPressed, isNotNull);
+
+        // Second tap: re-prepares fresh token and returns a refusal -> clears busy cleanly.
+        fixture.skinOps.onInstall = (_) async =>
+            const SkinInstallRefused(InstallFailure.diskFailed);
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pumpAndSettle();
+        expect(prepCount, 2);
+        expect(find.text('Close'), findsOneWidget);
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+
+        final btnAfterRefusal = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Install and use'),
+        );
+        expect(btnAfterRefusal.onPressed, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'store and preview agree on In use when skin A is selected and random mode is on',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final store = MemorySettingsStore();
+        await store.write(
+          seekStyleChoiceSetting.key,
+          SkinSeekStyle(neon.installId).wire,
+        );
+        await store.write(
+          seekSkinBeforeRandomSetting.key,
+          SkinSeekStyle(neon.installId).wire,
+        );
+        await store.write(seekSkinRandomSetting.key, true);
+
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl],
+        );
+        await pumpSkinStore(tester, fixture, store: store, reduceMotion: true);
+        await tester.pumpAndSettle();
+
+        // Store: while random is active, neither A (stored) nor B shows In use.
+        final neonStoreCard = tester.widget<SkinStoreCard>(
+          find.byWidgetPredicate(
+            (w) => w is SkinStoreCard && w.item.installId == neon.installId,
+          ),
+        );
+        final vinylStoreCard = tester.widget<SkinStoreCard>(
+          find.byWidgetPredicate(
+            (w) => w is SkinStoreCard && w.item.installId == vinyl.installId,
+          ),
+        );
+        expect(neonStoreCard.inUse, isFalse);
+        expect(vinylStoreCard.inUse, isFalse);
+        expect(find.text('In use'), findsNothing);
+
+        // Preview of A agrees: offers Use button instead of In use.
+        await tester.tap(find.text('Neon'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(SkinPreviewPage), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Use'), findsOneWidget);
+        expect(find.text('In use'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'removal confirmation warns that random mode will turn off when <2 readable skins remain (cancel and confirm)',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final store = MemorySettingsStore();
+        await store.write(seekSkinRandomSetting.key, true);
+        await store.write(
+          seekStyleChoiceSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.bars).wire,
+        );
+        await store.write(
+          seekSkinBeforeRandomSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.bars).wire,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl],
+        );
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          store: store,
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        // Tap remove -> dialog includes the random-off warning.
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove Neon?'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'Random skin will turn off with fewer than 2 readable skins left.',
+          ),
+          findsOneWidget,
+        );
+
+        // Cancel -> nothing removed, stays on preview.
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.pumpAndSettle();
+        expect(fixture.skinOps.removedIds, isEmpty);
+        expect(find.byType(SkinPreviewPage), findsOneWidget);
+
+        // Tap remove again and confirm -> skin is removed.
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(
+            'Random skin will turn off with fewer than 2 readable skins left.',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+        await tester.pumpAndSettle();
+        expect(fixture.skinOps.removedIds, [neon.installId]);
+      },
+    );
+
+    testWidgets(
+      'removal confirmation omits random-off warning when at least 2 readable skins remain',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final aurora = skinStoreItemOf(
+          3,
+          id: 'aurora',
+          name: 'Aurora',
+          state: SkinStoreItemState.installed,
+        );
+        final store = MemorySettingsStore();
+        await store.write(seekSkinRandomSetting.key, true);
+        final fixture3 = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl, aurora],
+        );
+        await pumpSkinPreview(
+          tester,
+          fixture3,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          store: store,
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        // 3 skins installed, random ON -> removing 1 leaves 2 readable skins,
+        // so NO random-off warning appears.
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove Neon?'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'Random skin will turn off with fewer than 2 readable skins left.',
+          ),
+          findsNothing,
+        );
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'removal confirmation omits random-off warning when random is off',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final storeOff = MemorySettingsStore();
+        await storeOff.write(seekSkinRandomSetting.key, false);
+        final fixture2 = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl],
+        );
+        await pumpSkinPreview(
+          tester,
+          fixture2,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          store: storeOff,
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove Neon?'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'Random skin will turn off with fewer than 2 readable skins left.',
+          ),
+          findsNothing,
+        );
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
+  group('landscape phone layout', () {
+    testWidgets(
+      '915x412 Xem thử splits side-by-side so seek bar stage, title, artist, and controls stay fully visible without panel overlap',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Aurora',
+          state: SkinStoreItemState.installed,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon],
+        );
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          size: const Size(915, 412),
+          reduceMotion: true,
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+
+        final stageFinder = find.byType(SkinPreviewStageArea);
+        final panelFinder = find.byType(SkinPreviewPanel);
+        final seekBarFinder = find.byType(KSeekBleedFrame);
+        final titleFinder = find.text('Shape of You');
+        final artistFinder = find.text('Ed Sheeran');
+        final playFinder = find.byTooltip('Play');
+
+        expect(stageFinder, findsOneWidget);
+        expect(panelFinder, findsOneWidget);
+        expect(seekBarFinder, findsOneWidget);
+        expect(titleFinder, findsOneWidget);
+        expect(artistFinder, findsOneWidget);
+        expect(playFinder, findsOneWidget);
+
+        final stageRect = tester.getRect(stageFinder);
+        final panelRect = tester.getRect(panelFinder);
+        final seekBarRect = tester.getRect(seekBarFinder);
+        final titleRect = tester.getRect(titleFinder);
+        final artistRect = tester.getRect(artistFinder);
+        final playRect = tester.getRect(playFinder);
+
+        // Side-by-side split: stage on left, panel on right, zero overlap.
+        expect(stageRect.right, lessThanOrEqualTo(panelRect.left + 1));
+        expect(stageRect.overlaps(panelRect), isFalse);
+        expect(
+          stageRect.height,
+          greaterThanOrEqualTo(KPreviewSplitLayout.defaultMinStageHeight),
+        );
+
+        // Seek bar, track title, artist, and controls all sit completely inside
+        // the stage bounds and never overlap the panel.
+        for (final (label, rect) in [
+          ('seek bar', seekBarRect),
+          ('title', titleRect),
+          ('artist', artistRect),
+          ('play button', playRect),
+        ]) {
+          expect(
+            rect.top,
+            greaterThanOrEqualTo(stageRect.top - 0.5),
+            reason: '$label top ($rect) must stay inside stage ($stageRect)',
+          );
+          expect(
+            rect.bottom,
+            lessThanOrEqualTo(stageRect.bottom + 0.5),
+            reason: '$label bottom ($rect) must stay inside stage ($stageRect)',
+          );
+          expect(
+            rect.overlaps(panelRect),
+            isFalse,
+            reason: '$label ($rect) must not overlap panel ($panelRect)',
+          );
+        }
+        expect(seekBarRect.height, greaterThanOrEqualTo(seekBandHeight - 0.5));
+      },
+    );
+  });
+}
+
+class _EmptyRuntimeSkins extends InstalledSkinSeekStylesNotifier {
+  @override
+  AsyncValue<InstalledSkinSeekStyles> build() =>
+      AsyncData(InstalledSkinSeekStyles.empty);
 }

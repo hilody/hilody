@@ -210,7 +210,6 @@ void main() {
 
     void expectUnchanged(Uint8List zip) {
       final package = readOk(zip);
-      expect(package.assets, isEmpty);
       expect(package.scripts, lyrics.scripts);
       expect(package.manifestBytes, lyrics.manifestBytes);
     }

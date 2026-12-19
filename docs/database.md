@@ -11,7 +11,7 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 ## Connection, WAL, and schema guard
 
 - **Single file and bundled SQLite:** `AppDatabase` (`lib/src/database/app_database.dart`)
-  owns `hilody.db` and `schemaVersion` (currently `3`; every schema change
+  owns `hilody.db` and `schemaVersion` (currently `4`; every schema change
   bumps `schemaVersion` and adds an `onUpgrade` migration step). The app relies
   on the bundled `sqlite3` package (>= 3.44 required for aggregate `ORDER BY`
   such as `json_group_array(... ORDER BY ...)` in playlist and saved-queue SQL;
@@ -60,7 +60,10 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   recovery, and runs `onUpgrade` in one transaction for older versions
   (`from < currentSchemaVersion`; idempotent so an interrupted upgrade reopens
   cleanly: `< 2` creates `skins` and `skins_repo_entry`, `< 3` creates
-  `saved_item_tracks` and `saved_item_tracks_track`). A read-only
+  `saved_item_tracks` and `saved_item_tracks_track`, `< 4` deletes `plugins`
+  rows with `kind = 'seekbar'` plus their `plugin_data` rows and, after the DB
+  commit, deletes their validated package directories best-effort via
+  `seekbar_plugin_cleanup.dart`). A read-only
   `preflightBaseline` compares the file with the supported baseline and refuses
   case-insensitive name collisions with the objects it creates; known additive
   gaps (missing indexes) are repaired and the new tables/indexes created inside
@@ -77,6 +80,14 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   belonging only to extension tables are allowed; extra indexes or triggers on
   public tables, unmigrated drift, or a missing `play_stats_ctl` seed row fail
   with `oldSchemaMessage`.
+- **Refused-database startup screen:** When bootstrap fails with
+  `isNewerSchemaError`, `isOldSchemaError`, or `isIncompatibleMigrationError`
+  (`refusedDatabaseReasonOf` in `old_database_file.dart`), `runHilody` shows
+  `HilodyRefusedDbApp` (`lib/hilody_refused_db_app.dart`) instead of
+  `HilodyErrorApp`: plain guidance to update Hilody or reset via a destructive
+  confirm dialog that calls `deleteRefusedDatabaseFiles` (deleting only
+  `hilody.db` and its `-wal`/`-shm`/`-journal` sidecars with
+  `followLinks: false`) and restarts startup, plus copyable technical details.
 - **iOS recovery:** On iOS, `recoverOldDatabase` (`lib/hilody_ios_start.dart`)
   checks `isOldSchemaError` and calls `setDatabaseAside`
   (`old_database_file.dart`) to move `hilody.db-wal`, `hilody.db-shm`,

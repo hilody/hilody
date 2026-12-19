@@ -63,7 +63,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 
 | Need | Use (`packages/hilody_ui`) |
 |---|---|
-| Page shell and header | `KPage`, `PageHeader`, `KDetailPage`, `KDetailTitle` |
+| Page shell and header | `KPage`, `KPage.slivers`, `PageHeader`, `KDetailPage`, `KDetailTitle` |
 | Plain icon button / overflow menu | `KIconButton`, `KMoreButton`, `KToggleIconButton` |
 | Switch or switch row | `KSwitch`, `KSwitchRow` |
 | Single or multi choice row / picker | `SelectionRow`, `SelectionRow.media`, `KCheckMark`, `showSelectionPicker`, `showMultiSelectionPicker` |
@@ -80,6 +80,8 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Covers and plugin images | `KCover`, `KCoverMosaic`, `KImageTile` |
 | Info/metadata blocks and overlays | `KInfoGroup`, `KInfoRow`, `showKOverlayPage` |
 | Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker` |
+| Catalog stores (plugins, skins) | `KStoreSection`, `buildKStoreSectionSlivers`, `KStoreGrid`, `KStoreFilterBody`, `showKStoreFilter`, `KStoreRefreshingRow`, `KStoreEmpty`, `KStoreNoMatch`, `KCardSlice` (composed by `StoreFrame` in `lib/src/screens/store_frame/`) |
+| Split live-preview page (Xem thử skin) | `KPreviewSplitLayout`, `KShrinkingCover` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showCountdownSnackBar` |
 | Section help icon in Settings | `KHelpIcon` (`KIcons.help`) |
 
@@ -122,7 +124,7 @@ Never use radio buttons. Choose the control by what the user picks:
 
 > ## Fallback mark ★ (user 2026-11-25, changed 2026-12-03: passive mark, set elsewhere)
 >
-> - A second, independent flag: which eligible value stands in when the chosen one cannot be used (Thanh tua: the style shown while a song has no waveform; eligible = styles that need no waveform: Lượn, Thanh phẳng, plugin styles built on them).
+> - A second, independent flag: which eligible value stands in when the chosen one cannot be used (Thanh tua: the style shown while a song has no waveform; eligible = styles that need no waveform: Lượn, Thanh phẳng, skins built on them).
 > - **On preview cards it is only a mark:** a small Fluent `star` (filled, `primary`) before the name on the title line of the one card that has it. Not a button, no outline stars on other cards, nothing to tap on the card. Never over the preview picture.
 > - **Set it elsewhere:** a row "Dùng ★ {value} ›" under the card grid opens a single-choice picker of the eligible values (icon rows: tinted background, no ✓); the eligible value's own settings sheet has a switch "Kiểu dự phòng ★" (locked on for the value that holds ★, since exactly one must have it).
 > - **Exactly one** value has ★ (a default is set, e.g. Thanh phẳng). Moving ★ **never changes the chosen card** (and choosing a card never moves ★).

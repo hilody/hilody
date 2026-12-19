@@ -33,6 +33,41 @@ class SkinSweeper {
   final SkinRows _rows;
   final SkinFiles _files;
 
+  /// Deletes every skin package folder in [files] not listed in [keep] and
+  /// prunes verified-empty install parents under the cross-process lock.
+  /// Never throws.
+  ///
+  /// Shared by startup [sweep] (passing live DB folders) and refused-database
+  /// reset (passing an empty keep set after deleting the database).
+  static Future<int> sweepUnreferenced(
+    SkinFiles files, {
+    Set<String> keep = const {},
+  }) async {
+    try {
+      return await files.withLock(() => _sweepLocked(files, keep));
+    } on Object catch (error) {
+      _log.warning('Skin sweep could not lock storage: ${error.runtimeType}');
+      return 0;
+    }
+  }
+
+  static Future<int> _sweepLocked(SkinFiles files, Set<String> keep) async {
+    var deleted = 0;
+    try {
+      for (final folder in await files.listFolders()) {
+        if (keep.contains(folder.key)) continue;
+        if (await files.deleteFolder(folder.installId, folder.packageDir)) {
+          deleted++;
+        }
+      }
+      await files.pruneEmptyInstallParents();
+    } on Object catch (error) {
+      _log.warning('Skin folder sweep stopped: ${error.runtimeType}');
+    }
+    if (deleted > 0) _log.info('Skin sweep deleted $deleted folders');
+    return deleted;
+  }
+
   /// Deletes every skin package folder not referenced by a live `skins` row
   /// and prunes verified-empty install parents under the cross-process lock.
   /// Never throws; if live rows cannot be read or the lock cannot be acquired,
@@ -47,23 +82,7 @@ class SkinSweeper {
           _log.warning('Skin sweep skipped: ${error.runtimeType}');
           return 0;
         }
-        var deleted = 0;
-        try {
-          for (final folder in await _files.listFolders()) {
-            if (keep.contains(folder.key)) continue;
-            if (await _files.deleteFolder(
-              folder.installId,
-              folder.packageDir,
-            )) {
-              deleted++;
-            }
-          }
-          await _files.pruneEmptyInstallParents();
-        } on Object catch (error) {
-          _log.warning('Skin folder sweep stopped: ${error.runtimeType}');
-        }
-        if (deleted > 0) _log.info('Skin sweep deleted $deleted folders');
-        return deleted;
+        return _sweepLocked(_files, keep);
       });
     } on Object catch (error) {
       _log.warning('Skin sweep could not lock storage: ${error.runtimeType}');

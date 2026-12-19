@@ -15,6 +15,7 @@ Future<void> openLyricsScreen(WidgetTester tester, RunningApp app) async {
   await app.pumpUntil(
     () => app.container.read(playingLyricsProvider).lyrics is LyricsShown,
     what: 'the lyrics of the playing song, to open the lyrics screen from',
+    listen: [playingLyricsProvider],
   );
   final lyrics = find
       .byWidgetPredicate((w) => w is NowPlayingLyricLine || w is LyricsCard)

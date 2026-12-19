@@ -48,6 +48,8 @@ class KSeekStyleCard extends StatefulWidget {
     this.fallbackLabel,
     this.selectedHint,
     this.unreadable = false,
+    this.retryLabel,
+    this.onRetry,
   }) : assert(
          !fallback || fallbackLabel != null,
          'a ★ needs the words a screen reader says for it',
@@ -68,6 +70,10 @@ class KSeekStyleCard extends StatefulWidget {
        assert(
          customisable || onLongPress == null,
          'only customisable cards open customisation on long press',
+       ),
+       assert(
+         onRetry == null || (unreadable && retryLabel != null),
+         'retry action belongs to an unreadable card and needs a label',
        );
 
   final Widget preview;
@@ -109,6 +115,11 @@ class KSeekStyleCard extends StatefulWidget {
   /// the `error` colour. The card stays a button; the caller decides what a
   /// tap does.
   final bool unreadable;
+
+  /// Optional retry action shown on an unreadable card (e.g. a skin that
+  /// timed out decoding during the session).
+  final String? retryLabel;
+  final VoidCallback? onRetry;
 
   @override
   State<KSeekStyleCard> createState() => _KSeekStyleCardState();
@@ -237,6 +248,8 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                           selected: selected,
                           fallback: widget.fallback,
                           unreadable: widget.unreadable,
+                          retryLabel: widget.retryLabel,
+                          onRetry: widget.onRetry,
                         ),
                       ),
                     ),

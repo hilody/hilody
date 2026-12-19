@@ -152,17 +152,7 @@ bool storeItemMatches(
   List<String>? installedHosts,
 }) {
   final entry = item.entry;
-  // An entry that needs a newer app has no row, only the footer count: the
-  // default hiding of cosmetic kinds does not apply to it (explicit Loại
-  // chips and `#tag` still do).
-  final installed =
-      item.state == StoreItemState.installed ||
-      item.state == StoreItemState.updateAvailable;
-  if (!storeKindVisible(
-    kind: item.displayKind,
-    installed: installed || item.state == StoreItemState.needsNewerApp,
-    filter: filter,
-  )) {
+  if (!storeKindVisible(kind: item.displayKind, filter: filter)) {
     return false;
   }
   final search = parseStoreSearch(filter.query);

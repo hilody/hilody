@@ -183,6 +183,7 @@
   "pluginsLoadReasonStorage": "không lưu được",
   "pluginsFilterTitle": "Lọc",
   "pluginsFilterGroupKind": "Loại plugin",
+  "pluginsFilterKindAll": "Tất cả",
   "pluginsFilterGroupState": "Trạng thái",
   "pluginsFilterGroupLanguage": "Ngôn ngữ",
   "pluginsFilterGroupAuthor": "Tác giả",
@@ -1238,10 +1239,7 @@
   "pluginsRemoveKeepCovers": "Ảnh bìa đã tải của các bài đó",
   "pluginsRemoveKeep": "Vẫn giữ",
   "pluginsPageConnectionRow": "Yêu cầu cùng lúc, giãn cách",
-  "pluginsKindSeekbar": "Thanh tua",
-  "pluginsKindNounSeekbar": "Plugin thanh tua",
-  "pluginsKindHelpSeekbar": "Đổi cách vẽ thanh tua ở Now Playing và màn lời.",
-  "pluginsReasonSeekbarCode": "{detail}: plugin thanh tua không được có mã",
+  "pluginsReasonSeekbarCode": "{detail}: skin không được có mã",
   "@pluginsReasonSeekbarCode": {
     "placeholders": {
       "detail": {
@@ -1358,197 +1356,8 @@
       }
     }
   },
-  "pluginsReasonAssetNote": "Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa {max} px; cả gói tối đa 1 MB.",
-  "@pluginsReasonAssetNote": {
-    "placeholders": {
-      "max": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgNoData": "Không gửi dữ liệu đi đâu.",
-  "pluginsPkgProgressSeekbar": "{done} / {total} KB · kiểm plugin.json, tên tệp, ảnh",
-  "@pluginsPkgProgressSeekbar": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgProgressUnknownSeekbar": "{done} KB · kiểm plugin.json, tên tệp, ảnh",
-  "@pluginsPkgProgressUnknownSeekbar": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgCheckingSeekbar": "Kiểm plugin.json, tên tệp, ảnh",
-  "pluginsPkgFactsHint": "Hilody tự tính từ gói; AI không sửa được.",
-  "pluginsPkgFactsHintTooltip": "Giải thích về dữ kiện tĩnh",
-  "pluginsSkFactCode": "Mã",
-  "pluginsSkFactBase": "Nền",
-  "pluginsSkFactLicense": "Giấy phép",
-  "pluginsSkFilesWithImages": "plugin.json + {images}",
-  "@pluginsSkFilesWithImages": {
-    "placeholders": {
-      "images": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkImagesPng": "{count} ảnh PNG",
-  "@pluginsSkImagesPng": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsSkImagesWebp": "{count} ảnh WebP",
-  "@pluginsSkImagesWebp": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsSkImagesLottie": "1 hoạt ảnh Lottie",
-  "pluginsSkPackageSize": "{files} · {size}",
-  "@pluginsSkPackageSize": {
-    "placeholders": {
-      "files": {
-        "type": "String"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkPackageNoCode": "{files} · không có mã",
-  "@pluginsSkPackageNoCode": {
-    "placeholders": {
-      "files": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkCodeNone": "Không có tệp mã: Hilody tự vẽ theo khai báo, trong dải thanh tua",
-  "pluginsSkBaseStar": "{base} · dùng được làm ★",
-  "@pluginsSkBaseStar": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkUseTitle": "Dùng ở Cài đặt › Thanh tua",
-  "pluginsSkUseChosen": "Đang dùng",
-  "pluginsSkUseFallback": "★ khi bài chưa có dạng sóng",
-  "pluginsSkUseBoth": "Đang dùng · ★ khi bài chưa có dạng sóng",
-  "pluginsSkUseNone": "Chưa dùng",
-  "pluginsPageTypeValueSeekbar": "{kind} · nền {base} · API plugin {api}",
-  "@pluginsPageTypeValueSeekbar": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "base": {
-        "type": "String"
-      },
-      "api": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsRemovePackage": "Gói của plugin (khai báo và ảnh)",
   "pluginsRemoveSeekBars": "Thanh tua về Vạch.",
   "pluginsRemoveSeekStar": "★ về Thanh phẳng.",
-  "pluginsRemovedNote": "Đã gỡ “{name}”. {note}",
-  "@pluginsRemovedNote": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "note": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPkgUseNow": "Dùng ngay",
-  "pluginsSkUsed": "Thanh tua: {name}",
-  "@pluginsSkUsed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkPreview": "Xem trước",
-  "pluginsSkFactHost": "Host khai trong manifest",
-  "pluginsSkFactHostSub": "Không có: gói không kết nối mạng",
-  "pluginsSkValueNone": "Không có",
-  "pluginsSkFactImage": "Ảnh",
-  "pluginsSkFactAnimation": "Hoạt ảnh",
-  "pluginsSkFactImageSub": "PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ {max} px",
-  "@pluginsSkFactImageSub": {
-    "placeholders": {
-      "max": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsSkFactAnimationSub": "1 Lottie JSON, không tải gì thêm",
-  "pluginsSkValuePass": "Đạt",
-  "pluginsSkFactSize": "Kích thước",
-  "pluginsSkBaseCanStar": "Dùng được làm ★ khi bài chưa có dạng sóng",
-  "pluginsSkBaseNoStar": "Kiểu sóng: không làm ★ được",
-  "pluginsSkShaPending": "Nội dung được kiểm tra là gói sắp cài (sha256 {sha}), không phải repo.",
-  "@pluginsSkShaPending": {
-    "placeholders": {
-      "sha": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkShaInstalled": "Nội dung được kiểm tra là gói đang cài (sha256 {sha}), không phải repo.",
-  "@pluginsSkShaInstalled": {
-    "placeholders": {
-      "sha": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkFactsDialogSub": "{name} · bản {version} · gói đang cài",
-  "@pluginsSkFactsDialogSub": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "version": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsSkFactsSummary": "{package} · không có cờ",
-  "@pluginsSkFactsSummary": {
-    "placeholders": {
-      "package": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkUseFailed": "Không chọn được {name}",
-  "@pluginsSkUseFailed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsDataSavedLyricsMisses": "Chưa có · {count} bài không có lời",
   "@pluginsDataSavedLyricsMisses": {
     "placeholders": {

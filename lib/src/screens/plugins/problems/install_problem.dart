@@ -57,10 +57,6 @@ InstallProblem problemOfPackage(
     subject: subject,
     apiVersion: int.tryParse(detail),
   ),
-  UnsupportedFeature() => InstallProblem(
-    kind: InstallProblemKind.newerApp,
-    subject: subject,
-  ),
   UnsupportedKind() => InstallProblem(
     kind: InstallProblemKind.newerApp,
     subject: subject,

@@ -16,7 +16,6 @@ class RemovePluginDetails extends StatelessWidget {
     this.storageKb = 0,
     this.savedLyrics = 0,
     this.keepsLyrics = false,
-    this.seekNote,
   });
 
   final RemovePreview preview;
@@ -30,9 +29,6 @@ class RemovePluginDetails extends StatelessWidget {
   /// A music source with a `lyrics` script: its saved and pinned lyrics stay,
   /// which the "Vẫn giữ" box says in one more line.
   final bool keepsLyrics;
-
-  /// Seek bar plugin in use: "Thanh tua về Vạch." and / or "★ về Thanh phẳng.".
-  final String? seekNote;
 
   @override
   Widget build(BuildContext context) {
@@ -48,17 +44,13 @@ class RemovePluginDetails extends StatelessWidget {
         ReasonBox(
           error: true,
           title: l10n.pluginsRemoveWillDelete,
-          // A seek bar plugin is its package only: no settings, storage or log.
-          lines: preview.kind == PluginKind.seekbar
-              ? [l10n.pluginsRemovePackage]
-              : [
-                  l10n.pluginsRemoveCode,
-                  l10n.pluginsRemoveSettings,
-                  l10n.pluginsRemoveStorage(storageKb),
-                  l10n.pluginsRemoveLog,
-                ],
+          lines: [
+            l10n.pluginsRemoveCode,
+            l10n.pluginsRemoveSettings,
+            l10n.pluginsRemoveStorage(storageKb),
+            l10n.pluginsRemoveLog,
+          ],
         ),
-        if (seekNote != null) Text(seekNote!),
         if (preview.kind == PluginKind.lyrics)
           ReasonBox(
             error: false,

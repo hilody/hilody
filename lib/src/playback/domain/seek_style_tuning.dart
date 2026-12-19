@@ -28,13 +28,14 @@ final Map<String, List<String>> _flatKeys = {
   'effect': _names(FlatEffect.values),
 };
 
-/// A plugin style keeps its values under `plugin:<installId>`. Which keys
-/// apply depends on the base of the plugin, which the tuning does not know, so
-/// the entry may hold the keys of every group (they never clash: `thumb` has
-/// one value set) plus the plugin-only `colour`. Readers and writers pass the
-/// group of the plugin's base; keys of another group are ignored on read and
-/// dropped on the next write.
-final Map<String, List<String>> _pluginKeys = {
+/// A skin style keeps its values under `skin:<installId>`. Which keys apply
+/// depends on the base of the skin, which the tuning does not know, so the
+/// entry may hold the keys of every group (they never clash: `thumb` has one
+/// value set) plus the skin-only `colour`. Readers and writers pass the group
+/// of the skin's base; keys of another group are ignored on read and dropped
+/// on the next write. Retired `plugin:<installId>` entries are ignored on read
+/// and dropped on the next write.
+final Map<String, List<String>> _skinKeys = {
   ..._waveKeys,
   ..._squiggleKeys,
   ..._strandsKeys,
@@ -44,18 +45,13 @@ final Map<String, List<String>> _pluginKeys = {
 
 List<String> _names(List<Enum> values) => [for (final v in values) v.name];
 
-/// Whether [id] names a plugin style (`plugin:<installId>`, id shape checked).
-bool isPluginTuningId(String id) => seekPluginIdOf(id) != null;
-
 /// Whether [id] names a skin style (`skin:<installId>`, id shape checked).
 bool isSkinTuningId(String id) => seekSkinIdOf(id) != null;
-
-bool _isCustomTuningId(String id) => isPluginTuningId(id) || isSkinTuningId(id);
 
 /// The option keys (with their valid value names) of the style [id], or null
 /// when [id] is no style this build knows.
 Map<String, List<String>>? seekOptionKeysOf(String id) {
-  if (_isCustomTuningId(id)) return _pluginKeys;
+  if (isSkinTuningId(id)) return _skinKeys;
   for (final s in SeekBarStyle.values) {
     if (s.name != id) continue;
     return switch (s) {
@@ -72,10 +68,10 @@ Map<String, List<String>>? seekOptionKeysOf(String id) {
 }
 
 /// The values a built-in style starts from (app defaults), as value names, or
-/// null for an unknown id. A plugin style has no app default: its origin is
-/// `pluginOrigin(spec).values`, passed by the caller.
+/// null for an unknown id. A skin style has no app default: its origin is
+/// `skinOrigin(spec).values`, passed by the caller.
 Map<String, String>? seekOriginOf(String id) {
-  if (_isCustomTuningId(id)) return null;
+  if (isSkinTuningId(id)) return null;
   for (final s in SeekBarStyle.values) {
     if (s.name != id) continue;
     final json = switch (s) {
@@ -145,7 +141,7 @@ class SeekStyleTuning {
 
   /// [id] with [key] set to [value] (a value equal to the origin removes the
   /// key). Unknown id, key or value changes nothing but still drops stale
-  /// parts of that entry. A plugin id needs its [origin]; its [locked] keys
+  /// parts of that entry. A skin id needs its [origin]; its [locked] keys
   /// are never stored.
   SeekStyleTuning withValue(
     String id,
@@ -220,7 +216,7 @@ class SeekStyleTuning {
   ) {
     final keys = seekOptionKeysOf(id);
     if (keys == null || entry == null) return null;
-    final custom = _isCustomTuningId(id);
+    final custom = isSkinTuningId(id);
     final kept = <String, String>{
       for (final e in entry.entries)
         if ((keys[e.key]?.contains(e.value) ?? false) &&
@@ -244,7 +240,7 @@ class SeekStyleTuning {
   ) {
     final stored = _styles[id];
     if (stored == null) return origin;
-    if (!_isCustomTuningId(id) && !identical(seekOptionKeysOf(id), keys)) {
+    if (!isSkinTuningId(id) && !identical(seekOptionKeysOf(id), keys)) {
       return origin;
     }
     return {
@@ -254,11 +250,11 @@ class SeekStyleTuning {
     };
   }
 
-  /// The stored `colour` of a plugin or skin style [id] (`plugin` | `mine`);
+  /// The stored `colour` of a skin style [id] (`plugin` | `mine`);
   /// null when the user set none. Only meaningful for a style with own colours:
   /// callers pass [ownColours] so the value is dropped for the others.
   String? colourOf(String id, {required bool ownColours}) {
-    if (!ownColours || !_isCustomTuningId(id)) return null;
+    if (!ownColours || !isSkinTuningId(id)) return null;
     final entry = _styles[id];
     return entry == null ? null : entry['colour'];
   }

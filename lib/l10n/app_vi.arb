@@ -31,6 +31,19 @@
     }
   },
   "appSidebarSleepNoTrack": "Hẹn giờ ngủ, chưa có bài đang phát",
+  "appDbRefusedNewerTitle": "Dữ liệu thuộc phiên bản Hilody mới hơn",
+  "appDbRefusedIncompatibleTitle": "Dữ liệu không tương thích với phiên bản Hilody này",
+  "appDbRefusedNewerBody": "Cơ sở dữ liệu này được tạo bởi phiên bản Hilody mới hơn nên phiên bản này không thể mở. Hãy cập nhật Hilody lên bản mới nhất để giữ nguyên dữ liệu, hoặc xoá cơ sở dữ liệu hiện tại để bắt đầu lại.",
+  "appDbRefusedIncompatibleBody": "Cơ sở dữ liệu này không tương thích với phiên bản Hilody này nên không thể mở an toàn. Hãy cập nhật Hilody lên phiên bản phù hợp, hoặc xoá cơ sở dữ liệu hiện tại để bắt đầu lại.",
+  "appDbRefusedDeleteAction": "Xoá dữ liệu và bắt đầu lại",
+  "appDbRefusedConfirmTitle": "Xoá dữ liệu và bắt đầu lại?",
+  "appDbRefusedConfirmBody": "Thao tác này sẽ xoá dữ liệu thư viện đã quét, playlist, lịch sử, cài đặt lưu trong cơ sở dữ liệu, cùng toàn bộ plugin và skin đã cài của Hilody, rồi khởi động lại. Các tệp nhạc trên thiết bị sẽ không bị ảnh hưởng.",
+  "appDbRefusedConfirmButton": "Xoá và bắt đầu lại",
+  "appDbRefusedCancelButton": "Huỷ",
+  "appDbRefusedDeleteFailed": "Không thể xoá các tệp cơ sở dữ liệu. Hãy thử lại hoặc kiểm tra quyền truy cập tệp.",
+  "appDbRefusedTechTitle": "Chi tiết kỹ thuật",
+  "appDbRefusedCopyButton": "Sao chép",
+  "appDbRefusedCopied": "Đã sao chép chi tiết kỹ thuật.",
   "scanSetupWelcomeTitle": "Chào mừng đến Hilody",
   "scanSetupWelcomeSubtitle": "Thiết lập vài thứ cơ bản. Đổi lại được trong Cài đặt bất cứ lúc nào.",
   "scanSetupPermissionsTitle": "Quyền truy cập",
@@ -3145,7 +3158,6 @@
       }
     }
   },
-  "settingsSeekBarStoreTooltip": "Tìm kiểu thanh tua trong Kho plugin",
   "settingsSeekBarFallbackRowTitle": "Khi bài chưa có dạng sóng",
   "settingsSeekBarFallbackRowValue": "Dùng ★ {style}",
   "@settingsSeekBarFallbackRowValue": {
@@ -3156,7 +3168,6 @@
     }
   },
   "settingsSeekBarFallbackPickerTitle": "Kiểu dự phòng ★",
-  "settingsSeekBarFallbackPickerCaption": "Khi bài chưa có dạng sóng, kiểu sóng (Vạch, Chấm, Đường, Phản chiếu và plugin dựa trên chúng) được thay bằng kiểu này. Kiểu đang chọn không đổi.",
   "settingsSeekBarFallbackNoWave": "Không cần dạng sóng",
   "settingsSeekBarCustomiseTitle": "Tuỳ chỉnh · {style}",
   "@settingsSeekBarCustomiseTitle": {
@@ -3183,24 +3194,8 @@
       }
     }
   },
-  "settingsSeekBarResetPluginTooltip": "Đặt lại {style} về gốc plugin",
-  "@settingsSeekBarResetPluginTooltip": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarResetDone": "Đã đặt {style} về mặc định.",
   "@settingsSeekBarResetDone": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarResetPluginDone": "Đã đặt {style} về gốc plugin.",
-  "@settingsSeekBarResetPluginDone": {
     "placeholders": {
       "style": {
         "type": "String"
@@ -3245,7 +3240,7 @@
     }
   },
   "settingsSeekBarColourTitle": "Màu",
-  "settingsSeekBarColourHint": "Dùng chung cho mọi kiểu, trừ kiểu plugin đang giữ màu riêng.",
+  "settingsSeekBarColourHint": "Dùng chung cho mọi kiểu, trừ skin đang giữ màu riêng.",
   "settingsSeekBarColourReset": "Đặt lại màu: Màu app · Một màu",
   "settingsSeekBarColourResetDone": "Đã đặt lại màu.",
   "settingsSeekBarColourUndo": "Hoàn tác",
@@ -3740,37 +3735,6 @@
   "settingsLibraryLanguageTagDesc": "Bài không có tag vào “Chưa rõ”",
   "settingsLibraryLanguageDetected": "Chỉ tự nhận diện",
   "settingsLibraryLanguageDetectedDesc": "Bỏ qua tag ngôn ngữ của tệp",
-  "settingsSeekBarGroupBuiltin": "Có sẵn",
-  "settingsSeekBarGroupPlugin": "Từ plugin",
-  "settingsSeekBarPluginEmpty": "Chưa có kiểu thanh tua nào từ plugin.",
-  "settingsSeekBarOpenStore": "Mở Kho plugin",
-  "settingsSeekBarAllPlugins": "Tất cả kiểu từ plugin ({count})",
-  "@settingsSeekBarAllPlugins": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsSeekBarAllPluginsTitle": "Kiểu từ plugin ({count})",
-  "@settingsSeekBarAllPluginsTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsSeekBarAllPluginsCaption": "Chạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh.",
-  "settingsSeekBarUnreadableCaption": "Không đọc được",
-  "settingsSeekBarUnreadableWaiting": "Không đọc được · đang chờ",
-  "settingsSeekBarNoticeUnreadable": "{plugin} không đọc được nên đang dùng Vạch. Khi plugin đọc lại được, thanh tua tự quay về {plugin}.",
-  "@settingsSeekBarNoticeUnreadable": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarFallbackRowValueBroken": "Dùng ★ {style} ({plugin} không đọc được)",
   "@settingsSeekBarFallbackRowValueBroken": {
     "placeholders": {
@@ -3782,60 +3746,10 @@
       }
     }
   },
-  "settingsSeekBarFallbackPluginSub": "Plugin · nền {base}",
-  "@settingsSeekBarFallbackPluginSub": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarSublinePlugin": "Kiểu từ plugin · nền {base}",
-  "@settingsSeekBarSublinePlugin": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarSublinePluginBy": "Kiểu từ plugin · nền {base} · {author}",
-  "@settingsSeekBarSublinePluginBy": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      },
-      "author": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarSheetColourRow": "Màu",
-  "settingsSeekBarColourOwn": "Của plugin",
   "settingsSeekBarColourMine": "Màu của tôi",
-  "settingsSeekBarColourOwnDesc": "Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
   "settingsSeekBarColourMineDesc": "Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.",
-  "settingsSeekBarColourRoleOnly": "Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
-  "settingsSeekBarRemovePlugin": "Gỡ plugin",
   "settingsSeekBarLockedOff": "Tắt",
-  "settingsSeekBarLockedImage": "Ảnh của plugin",
-  "settingsSeekBarLockedLottie": "Lottie của plugin",
-  "settingsSeekBarLockedWaveEffect": "Luôn tắt với kiểu từ plugin: hiệu ứng là của plugin.",
-  "settingsSeekBarLockedFlatEffect": "Luôn tắt với kiểu từ plugin: hiệu ứng (con trỏ, hạt, toả sáng) là của plugin.",
-  "settingsSeekBarLockedImageReason": "Plugin dùng con trỏ ảnh riêng.",
-  "settingsSeekBarLockedLottieReason": "Plugin dùng con trỏ Lottie riêng.",
-  "settingsSeekBarUnreadableTitle": "Không đọc được plugin.",
-  "settingsSeekBarUnreadableBroken": "plugin.json không đọc được.",
-  "settingsSeekBarUnreadablePackageMissing": "Gói của plugin không còn trên máy. Cài lại từ Kho plugin.",
-  "settingsSeekBarUnreadableReinstall": "Gói của plugin không còn trên máy. Chọn lại tệp gói để cài.",
-  "settingsSeekBarUnreadableHeld": "Thanh tua đang dùng Vạch thay thế. Lựa chọn {plugin} vẫn được giữ: khi plugin đọc lại được, thanh tua tự quay về.",
-  "@settingsSeekBarUnreadableHeld": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarUnreadableNotUsable": "Kiểu này chưa dùng được cho tới khi plugin đọc lại được.",
   "settingsLibraryExcludedRescanning": "Đã loại trừ “{name}” · đang quét lại",
   "@settingsLibraryExcludedRescanning": {
     "placeholders": {
@@ -6275,6 +6189,7 @@
   "pluginsLoadReasonStorage": "không lưu được",
   "pluginsFilterTitle": "Lọc",
   "pluginsFilterGroupKind": "Loại plugin",
+  "pluginsFilterKindAll": "Tất cả",
   "pluginsFilterGroupState": "Trạng thái",
   "pluginsFilterGroupLanguage": "Ngôn ngữ",
   "pluginsFilterGroupAuthor": "Tác giả",
@@ -7330,10 +7245,7 @@
   "pluginsRemoveKeepCovers": "Ảnh bìa đã tải của các bài đó",
   "pluginsRemoveKeep": "Vẫn giữ",
   "pluginsPageConnectionRow": "Yêu cầu cùng lúc, giãn cách",
-  "pluginsKindSeekbar": "Thanh tua",
-  "pluginsKindNounSeekbar": "Plugin thanh tua",
-  "pluginsKindHelpSeekbar": "Đổi cách vẽ thanh tua ở Now Playing và màn lời.",
-  "pluginsReasonSeekbarCode": "{detail}: plugin thanh tua không được có mã",
+  "pluginsReasonSeekbarCode": "{detail}: skin không được có mã",
   "@pluginsReasonSeekbarCode": {
     "placeholders": {
       "detail": {
@@ -7450,197 +7362,8 @@
       }
     }
   },
-  "pluginsReasonAssetNote": "Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa {max} px; cả gói tối đa 1 MB.",
-  "@pluginsReasonAssetNote": {
-    "placeholders": {
-      "max": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgNoData": "Không gửi dữ liệu đi đâu.",
-  "pluginsPkgProgressSeekbar": "{done} / {total} KB · kiểm plugin.json, tên tệp, ảnh",
-  "@pluginsPkgProgressSeekbar": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgProgressUnknownSeekbar": "{done} KB · kiểm plugin.json, tên tệp, ảnh",
-  "@pluginsPkgProgressUnknownSeekbar": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgCheckingSeekbar": "Kiểm plugin.json, tên tệp, ảnh",
-  "pluginsPkgFactsHint": "Hilody tự tính từ gói; AI không sửa được.",
-  "pluginsPkgFactsHintTooltip": "Giải thích về dữ kiện tĩnh",
-  "pluginsSkFactCode": "Mã",
-  "pluginsSkFactBase": "Nền",
-  "pluginsSkFactLicense": "Giấy phép",
-  "pluginsSkFilesWithImages": "plugin.json + {images}",
-  "@pluginsSkFilesWithImages": {
-    "placeholders": {
-      "images": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkImagesPng": "{count} ảnh PNG",
-  "@pluginsSkImagesPng": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsSkImagesWebp": "{count} ảnh WebP",
-  "@pluginsSkImagesWebp": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsSkImagesLottie": "1 hoạt ảnh Lottie",
-  "pluginsSkPackageSize": "{files} · {size}",
-  "@pluginsSkPackageSize": {
-    "placeholders": {
-      "files": {
-        "type": "String"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkPackageNoCode": "{files} · không có mã",
-  "@pluginsSkPackageNoCode": {
-    "placeholders": {
-      "files": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkCodeNone": "Không có tệp mã: Hilody tự vẽ theo khai báo, trong dải thanh tua",
-  "pluginsSkBaseStar": "{base} · dùng được làm ★",
-  "@pluginsSkBaseStar": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkUseTitle": "Dùng ở Cài đặt › Thanh tua",
-  "pluginsSkUseChosen": "Đang dùng",
-  "pluginsSkUseFallback": "★ khi bài chưa có dạng sóng",
-  "pluginsSkUseBoth": "Đang dùng · ★ khi bài chưa có dạng sóng",
-  "pluginsSkUseNone": "Chưa dùng",
-  "pluginsPageTypeValueSeekbar": "{kind} · nền {base} · API plugin {api}",
-  "@pluginsPageTypeValueSeekbar": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "base": {
-        "type": "String"
-      },
-      "api": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsRemovePackage": "Gói của plugin (khai báo và ảnh)",
   "pluginsRemoveSeekBars": "Thanh tua về Vạch.",
   "pluginsRemoveSeekStar": "★ về Thanh phẳng.",
-  "pluginsRemovedNote": "Đã gỡ “{name}”. {note}",
-  "@pluginsRemovedNote": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "note": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsPkgUseNow": "Dùng ngay",
-  "pluginsSkUsed": "Thanh tua: {name}",
-  "@pluginsSkUsed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkPreview": "Xem trước",
-  "pluginsSkFactHost": "Host khai trong manifest",
-  "pluginsSkFactHostSub": "Không có: gói không kết nối mạng",
-  "pluginsSkValueNone": "Không có",
-  "pluginsSkFactImage": "Ảnh",
-  "pluginsSkFactAnimation": "Hoạt ảnh",
-  "pluginsSkFactImageSub": "PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ {max} px",
-  "@pluginsSkFactImageSub": {
-    "placeholders": {
-      "max": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsSkFactAnimationSub": "1 Lottie JSON, không tải gì thêm",
-  "pluginsSkValuePass": "Đạt",
-  "pluginsSkFactSize": "Kích thước",
-  "pluginsSkBaseCanStar": "Dùng được làm ★ khi bài chưa có dạng sóng",
-  "pluginsSkBaseNoStar": "Kiểu sóng: không làm ★ được",
-  "pluginsSkShaPending": "Nội dung được kiểm tra là gói sắp cài (sha256 {sha}), không phải repo.",
-  "@pluginsSkShaPending": {
-    "placeholders": {
-      "sha": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkShaInstalled": "Nội dung được kiểm tra là gói đang cài (sha256 {sha}), không phải repo.",
-  "@pluginsSkShaInstalled": {
-    "placeholders": {
-      "sha": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkFactsDialogSub": "{name} · bản {version} · gói đang cài",
-  "@pluginsSkFactsDialogSub": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "version": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsSkFactsSummary": "{package} · không có cờ",
-  "@pluginsSkFactsSummary": {
-    "placeholders": {
-      "package": {
-        "type": "String"
-      }
-    }
-  },
-  "pluginsSkUseFailed": "Không chọn được {name}",
-  "@pluginsSkUseFailed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "pluginsDataSavedLyricsMisses": "Chưa có · {count} bài không có lời",
   "@pluginsDataSavedLyricsMisses": {
     "placeholders": {
@@ -11114,6 +10837,7 @@
     }
   },
   "skinsRemoveBody": "Skin bị xoá khỏi máy.",
+  "skinsRemoveRandomOff": "Đổi ngẫu nhiên sẽ tự tắt vì còn dưới 2 skin đọc được.",
   "skinsRemoveConfirm": "Gỡ",
   "skinsRemoved": "Đã gỡ {name}.",
   "@skinsRemoved": {

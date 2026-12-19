@@ -8,7 +8,7 @@ import '../../../../playback/domain/seek_style_choice.dart';
 import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
-import 'seek_bar_fallback_picker.dart' show seekFallbackOf;
+import 'seek_bar_skin_fallback_picker.dart' show seekFallbackOf;
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_style_labels.dart';
@@ -73,12 +73,7 @@ class SeekBarStyleSheet extends ConsumerWidget {
         subline: l10n.settingsSeekBarSheetSubline,
         resetTooltip: l10n.settingsSeekBarResetTooltip(name),
         onReset: rows.isChanged
-            ? () => resetSeekStyle(
-                context,
-                tuningId: style.name,
-                name: name,
-                plugin: false,
-              )
+            ? () => resetSeekStyle(context, tuningId: style.name, name: name)
             : null,
         children: [...rows.build(), ?_fallbackSwitch(context, ref, l10n, name)],
       ),

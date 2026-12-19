@@ -491,7 +491,7 @@ void main() {
               as WaveTrack;
       expect(
         (wave.kind, wave.density, wave.color, wave.rest),
-        (WaveKind.mirror, WaveDensity.dense, WaveColor.height, WaveRest.hide),
+        (WaveKind.mirror, WaveDensity.dense, WaveColor.height, WaveRest.hidden),
       );
       final squig =
           strictOk(
@@ -509,10 +509,10 @@ void main() {
       expect(
         (squig.amplitude, squig.wavelength, squig.motion, squig.thumb),
         (
-          SquigAmplitude.high,
-          SquigWavelength.long,
-          SquigMotion.music,
-          TrackThumb.dot,
+          SquiggleAmplitude.high,
+          SquiggleWavelength.long,
+          SquiggleMotion.music,
+          SeekThumb.dot,
         ),
       );
       final flat =
@@ -529,7 +529,7 @@ void main() {
               as FlatTrack;
       expect(
         (flat.thickness, flat.thumb, flat.color),
-        (FlatThickness.thick, TrackThumb.none, FlatColor.grad),
+        (FlatThickness.thick, SeekThumb.none, FlatColor.grad),
       );
     });
   });
@@ -579,11 +579,11 @@ void main() {
         block((b) => b['track'] = {'kind': 'flat', 'stroke': stroke});
 
     test('reads each value; absent is solid', () {
-      for (final v in TrackStroke.values) {
+      for (final v in FlatStroke.values) {
         final track = strictOk(flat(v.name)).track as FlatTrack;
         expect(track.stroke, v);
       }
-      expect((strictOk(block()).track as FlatTrack).stroke, TrackStroke.solid);
+      expect((strictOk(block()).track as FlatTrack).stroke, FlatStroke.solid);
     });
 
     test('strict names an unknown value or a wrong type', () {
@@ -616,7 +616,7 @@ void main() {
     test('lenient falls back to solid', () {
       final track =
           readSeekbarSpec(flat('wavy'), strict: false).track as FlatTrack;
-      expect(track.stroke, TrackStroke.solid);
+      expect(track.stroke, FlatStroke.solid);
     });
   });
 }

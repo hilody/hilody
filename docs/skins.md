@@ -1,0 +1,197 @@
+# Skins
+
+Read when working on declarative visual skins (`lib/src/plugins/{domain,data,state}/skins/`,
+`lib/src/screens/skins/`, `lib/src/plugins/domain/package/seekbar_*.dart`,
+`lottie_rules.dart`, `image_header.dart`). Skins live under the `plugins` module
+so they reuse repository sync, SSRF-safe fetching, zip safety, and the shared
+`StoreFrame` UI, while carrying no JavaScript. See [seek-bar.md](seek-bar.md)
+for Now Playing rendering, random mode, and settings UI; [plugins.md](plugins.md)
+for repository/fetch rules and `StoreFrame`; [database.md](database.md) for the
+`skins` table; [design-system.md](design-system.md) for `KPreviewSplitLayout`
+and `KStore*`.
+
+## Package format (`skin.json`)
+
+A skin package is a `.zip` archive with a top-level `skin.json` (one wrapper
+folder allowed; `__MACOSX/` and `.DS_Store` ignored during extraction while
+still counting toward entry/size caps). Any `.js` file anywhere in the archive
+is refused with `CodeNotAllowed`.
+
+### Caps and asset rules (`skin_limits.dart`, `package_limits.dart`, `seekbar_assets.dart`, `zip_reader.dart`)
+
+- **Archive caps:** zip `<= 1 MiB` (`maxSkinPackageBytes`), total declared and
+  inflated unpacked bytes `<= 1 MiB` (`maxSeekbarUnpackedBytes`), max 50 zip
+  entries (`maxZipEntries`), `skin.json` `<= 256 KiB` (`maxSkinManifestBytes`).
+  Same zip bomb, traversal, duplicate-name, and symlink defenses as plugin zips
+  (`readSkinZip`, run in `Isolate.run`).
+- **Lazy asset inflate:** `readSkinZip` inflates only `skin.json`; `assets/`
+  and preview images stay as `ZipAssetEntry` headers until needed so unused
+  files are never inflated and corrupt previews drop without blocking install.
+- **Seekbar assets:** flat under `assets/<name>.(png|webp|json)` where `<name>`
+  matches `[A-Za-z0-9_.-]{1,64}`. Referenced assets are required (`MissingAsset`)
+  and verified before install (`checkSeekbarAssets`):
+  - Images (`image_header.dart`): `<= 512 KiB`, `1..2048` px per side, header
+    format must match extension, static PNG/WebP only (no APNG `acTL`, no
+    animated WebP `VP8X` animation flag). Sprite strip width must be divisible
+    by `frames` (`InvalidAsset(..., 'frames')`).
+  - Lottie (`lottie_rules.dart`): `<= 256 KiB`, strict render-time whitelist
+    checked at **both** install and load (`checkLottieFull`): max depth 32, max
+    20 000 JSON nodes, `fr` `1..60`, `0 < op - ip <= 300`, `w`/`h` `1..1024`,
+    `ddd` 0/absent, empty/absent `assets`/`fonts`/`chars`, 1–20 layers of type
+    `3` (null) or `4` (shape) only, unique int `ind`, acyclic `parent`, no
+    mattes (`tt`/`td`), no effects (`ef`), no expressions (`x`), no
+    `slots`/`sid`, no dashed strokes (`d` on `st`/`gs`), allowed shapes `gr`,
+    `sh`, `rc`, `el`, `sr` (<= 64 points), `fl`, `st`, `gf`/`gs` (1–16 stops),
+    `tr`, `tm`, strict key whitelist, finite numbers `|n| <= 1e5`, easing
+    handles `x` in `0..1` and `y` in `-1..2` (max 64 distinct curves), max 8
+    `recolor` group names (`1..64` UTF-16 units existing as `gr` `nm`), and
+    `paused` frame `< op - ip`. `checkLottieFull` returns canonical re-encoded
+    JSON bytes that the renderer parses instead of raw file bytes.
+- **Preview images (`preview.seekbar`):** single path or `{light, dark}` under
+  `preview/` or archive root (`skinPreviewPathPattern`), `<= 100 KiB`
+  (`maxSkinPreviewBytes`), `<= 2048` px/side (`maxSkinPreviewSide`), static
+  PNG/WebP. Expected dimensions are `800 × 320` (5:2). Wrong dimensions warn and
+  center-crop; missing/corrupt/oversized/animated previews warn and fall back to
+  an empty tile without blocking the skin (`SkinWarning`, capped at
+  `maxSkinWarnings`).
+
+### `skin.json` fields (`skin_manifest_parser.dart`, `seekbar_spec_read.dart`)
+
+| Field | Rule |
+|---|---|
+| `schema` | Required int `1` (`supportedSkinSchema`; `> 1` -> `NeedsNewerApp`) |
+| `id` | Required slug matching `^[a-z0-9][a-z0-9_-]{0,63}$` |
+| `version` | Required int `1..2147483647` |
+| `name` | Required cleaned string `1..40` Unicode code points |
+| `author` | Optional cleaned string `<= 40` code points |
+| `license` | Required cleaned string `1..64` code points |
+| `description` | Optional cleaned string `<= 200` code points |
+| `preview` | Optional `{seekbar: "<path>" | {light, dark}}` |
+| `seekbar` | Required seekbar spec block |
+
+`seekbar` block keys: `track` (required), `colors` (`{primary?, secondary?}`,
+theme role `primary`/`secondary`/`tertiary`/`onSurface`/`onSurfaceVariant` or
+`#rrggbb`), `baseline` (`0.2..0.9`, default `0.5`), `glow` (`0..16`, default
+`0`), `thumb`, `emitter`:
+
+- `track.kind`:
+  - `bars` | `dots` | `line` | `mirror`: `density` (`loose`|`mid`|`dense`),
+    `color` (`solid`|`grad`|`height`), `rest` (`dim`|`outline`|`hide`).
+  - `squig`: `amplitude` (`low`|`mid`|`high`), `wavelength`
+    (`short`|`mid`|`long`), `motion` (`drift`|`music`|`still`), `thumb`
+    (`bar`|`dot`|`none`).
+  - `strands`: `count` (`2..4`), `amplitude`, `motion`, `thumb`, `pinch`
+    (bool), `color` (`solid`|`grad`|`perStrand`).
+  - `flat`: `thickness` (`thin`|`mid`|`thick`), `thumb`, `color`
+    (`solid`|`grad`), `stroke` (`solid`|`dots`|`dashes`).
+- `thumb`: `size: [w, h]` (`4..32` dp), `anchor: [x, y]` (`0..1`), plus either
+  sprite (`image`, `frames` `1..64`, `fps` `1..30`, `tint?`, `paused`) or Lottie
+  (`lottie`, `recolor?`, `paused` int or `"freeze"`).
+- `emitter`: `image`, `size` (`w` `4..64`, `h` `4..72` dp), `rate` (`> 0..20`
+  /s), `life` (`[min, max]` in `(0, 3.0]` s), `velocity` (`x`/`y` in
+  `-200..200` px/s), `tint?`, `spin` (`-720..720` deg/s), `fade` (bool).
+
+Install parsing of `skin.json` uses lenient warning collection for unknown
+optional fields while strictly enforcing required structure, asset integrity,
+and thumb/emitter caps. Stored `skin.json` text is preserved verbatim in `skins`.
+
+## Catalog `skins` array
+
+Repositories share one catalog JSON (`plugin_repos.catalog_json`) that may carry
+`data` (plugins) and/or `skins` (`catalog_skin_entry.dart`,
+`catalog_skin_parser.dart`). The official skins repository is
+`hilodySkinsRepoUrl` (`lib/src/plugins/state/skins/skin_ops.dart`), suggested on
+the empty Skin Store and empty Repositories page (`HilodySkinSuggestionRow`).
+
+Each `skins[]` entry declares `id`, `version`, `schema`, `name`, `author`,
+`description`, `parts` (1–8 names matching `skinPartNamePattern`; currently
+`supportedSkinParts = {'seekbar'}`), relative `path`, `size`, `sha256`, and
+optional `preview`. Entries with an unsupported `schema` or no supported part
+remain as `needsNewerApp` (counted in the store footer, not installable). On
+download, `SkinHeldPackages` verifies `id`, `version`, `schema`, `parts`,
+`size`, and `sha256` against the catalog entry before preview or install
+(`SkinCatalogDiffers`).
+
+## Install IDs and settings refs
+
+- **Install IDs (`skin_install_id.dart`):** always `skin-` + 32 lower-case hex
+  chars (`isSkinInstallIdShape`):
+  - From repository: `repoSkinInstallId(canonicalRepoUrl, skinId)`.
+  - From local `.zip` file: `fileSkinInstallId(name, author)`.
+- **Settings references (`seek_style_choice.dart`, `seek_style_tuning.dart`):**
+  stored as `skin:<installId>` in `playback.seek_bar_style`,
+  `playback.seek_bar_fallback`, `playback.seek_skin_before_random`, and as map
+  keys in `playback.seek_bar_tuning`. Retired `plugin:<id>` values fail decode,
+  fall back to defaults on read without mutating settings, and clear on first
+  write.
+
+## Storage, reading rules, and decode failures (`SKINDEC`)
+
+Code: `lib/src/plugins/data/skins/` and
+`lib/src/plugins/state/skins/installed_skin_seek_source.dart`.
+
+- **Storage layout (`SkinFiles`):** packages live at
+  `<dataDir>/skins/<installId>/v<version>-<epochMs>/` alongside the `skins`
+  Drift table (`removed_at` tombstones, `updated_at` monotonic, serialized on
+  `PluginWriteQueue`). `SkinSweeper` removes orphan folders under `skins/`.
+  Android cloud backup excludes `data/skins`; device-to-device transfer includes
+  it (see [ARCHITECTURE.md](../ARCHITECTURE.md#device-id-and-android-backup-exclusions)).
+- **Safe reading invariants (`SkinFiles`, `InstalledSeekbarSkinsSourceNotifier`):**
+  - Every `installId` and `packageDir` is shape-checked (`isSkinInstallIdShape`,
+    `isPackageDirShape`) before touching the filesystem.
+  - Asset and preview reads are confined to `assets/<name>` and valid preview
+    relative paths (rejecting `..`, backslashes, absolute paths, and nested
+    asset folders).
+  - Every directory/file hop checks `FileSystemEntity.type(..., followLinks: false)`
+    and refuses symlinks on `skins/`, `<installId>/`, `<packageDir>/`,
+    `assets/`, preview folders, and target files.
+  - Each file read enforces its byte cap (`assetByteCap` / `maxSkinPreviewBytes`)
+    and a **single shared 2 s deadline** (`defaultSkinFileReadTimeout`) covering
+    `length`, `open`, and `read`; handles whose open/read settles after timeout
+    are closed once settled (never closed while I/O is pending) and logged.
+  - `InstalledSeekbarSkinsSourceNotifier` retains its last good value on
+    installed-skins stream errors and logs once per distinct error until recovery.
+- **Install-time & runtime decode (`SKINDEC`, `SkinAssetDecoder`, `seek_skin_providers.dart`):**
+  - Before a skin is held for install or updated, `SkinAssetDecoder` decodes
+    every referenced sprite/Lottie asset so corrupt images or invalid Lottie
+    files fail before install (`SkinDecodeFailed`).
+  - At runtime, `seekSkinStyleProvider` decodes at most 2 skins concurrently
+    (`SeekSkinQueue`), capped at `3x` display scale (`maxSkinDecodeScale`),
+    with a 2 s `skinDecodeTimeBox` and one automatic timeout retry.
+  - Failures remaining after retry are recorded in `skinDecodeFailuresProvider`
+    keyed by `(installId, version, sha256, revision)`. Failed skins fall back to
+    `bars` (or `flat` for ★) without rewriting stored settings.
+  - Users can retry a failed skin via **Thử lại** (`seek_bar_skin_retry.dart`),
+    which clears the failure stamp and re-decodes; unexpected decode exceptions
+    are logged and re-recorded only if the skin stamp has not changed or been
+    superseded.
+
+## Store, Xem thử, updates, and removal
+
+UI lives in `lib/src/screens/skins/` (`SkinPaths`: `/settings/skins`,
+`/settings/skins/preview`, `/settings/skins/repositories`):
+
+- **Store (`SkinStorePage`):** built on the shared `StoreFrame`
+  (`lib/src/screens/store_frame/`) with responsive preview-card grids grouped
+  into Updates, Installed, and Not Installed. Preview tiles render static
+  `preview.seekbar` images (`skinPreviewImageProvider`); never live-render cards.
+- **Xem thử (`SkinPreviewPage`):** split live preview (`KPreviewSplitLayout`)
+  driven by an isolated `SeekPreviewClock` (never touches `PlayerController`),
+  with light/dark and waveform/no-waveform toggles, warning sheet
+  (`SkinWarningsSheet`), and actions:
+  - **Cài và dùng** runs through app-lifetime `skinInstallAndUseProvider` so
+    navigating Back is never blocked; on completion it selects the skin (and
+    turns random off) unless `SeekRandomStateNotifier.changeVersion` advanced in
+    the meantime.
+  - **Dùng** selects an installed skin and turns random off if active.
+  - Store and Xem thử share `manuallySelectedSeekSkinIdProvider` so "Đang dùng"
+    always agrees (and is false while random mode is active).
+- **Updates (`SkinUpdater`, `SkinUpdateAll`):** re-download, validate against
+  catalog, decode (`SKINDEC`), write new `v<version>-<ms>/`, switch row in DB,
+  then delete old folder.
+- **Removal (`removeSkinFlow`):** asks confirmation (warning explicitly when
+  random mode is on and removing this skin leaves `< 2` readable skins), removes
+  row + folder via `SkinRemover`, and resets `playback.seek_bar_style` /
+  `playback.seek_bar_fallback` via `resetSeekBarAfterRemoval` if they pointed at
+  the removed skin. `seekRandomStateProvider` automatically turns random off
+  when `< 2` readable skins remain.

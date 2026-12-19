@@ -14,9 +14,11 @@ import 'package:media_kit/media_kit.dart';
 import 'hilody_bootstrap.dart';
 import 'hilody_error_app.dart';
 import 'hilody_ios_start.dart';
+import 'hilody_refused_db_app.dart';
 import 'src/ai/ai_extension.dart';
 import 'src/ai/ui/chat_host.dart';
 import 'src/database/app_database.dart';
+import 'src/database/old_database_file.dart';
 import 'src/database/state/database_providers.dart';
 import 'src/extension/hilody_extension.dart';
 import 'src/extension/state/extension_providers.dart';
@@ -57,13 +59,26 @@ import 'src/platform/data/local_files/documents_audio_catalog.dart';
 import 'src/platform/state/storage_volumes_provider.dart';
 import 'src/platform/data/media_store/media_store_channel_client.dart';
 import 'src/platform/data/native_library.dart';
+import 'src/platform/domain/app_paths.dart';
+import 'src/platform/domain/setting.dart';
+import 'src/platform/domain/settings_store.dart';
 import 'src/platform/state/device_id_provider.dart';
 import 'src/platform/state/edge_to_edge_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
 import 'src/playback/data/routed_remote_playback.dart';
+import 'src/playback/domain/skin_seek_style.dart';
 import 'src/playback/state/cloud_account_resolver.dart';
+import 'src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'src/playback/state/playback_data_providers.dart';
+import 'src/playback/state/seek_skin_random_provider.dart';
+import 'src/plugins/data/install/sweep_and_restore.dart';
+import 'src/plugins/data/logs/plugin_run_log.dart';
+import 'src/plugins/data/skins/skin_files.dart';
+import 'src/plugins/data/skins/skin_sweeper.dart';
+import 'src/plugins/data/store/plugin_files.dart';
+import 'src/plugins/domain/skins/skin_store_models.dart';
+import 'src/plugins/state/skins/installed_skin_seek_source.dart';
 import 'src/plugins/state/source_lyrics_port_provider.dart';
 import 'src/router/state/router_provider.dart';
 import 'src/router/ui/hilody_app.dart';
@@ -193,6 +208,71 @@ final remoteCoverColorsOverride = remoteCoverColorsSourceProvider.overrideWith(
   (ref) => ref.read(onlineRemoteCoverColorsProvider),
 );
 
+InstalledSkinSeekStyles _toInstalledSkinSeekStyles(
+  List<InstalledSeekbarSkinRecord> records,
+) => InstalledSkinSeekStyles([
+  for (final r in records)
+    InstalledSkinSeekStyle(
+      installId: r.installId,
+      name: r.name,
+      version: r.version,
+      sha256: r.sha256,
+      revision: r.revision,
+      author: r.author,
+      description: r.description,
+      spec: r.spec,
+      readAsset: r.readAsset,
+      readPreview: r.readPreview,
+      unreadable: switch (r.unreadableReason) {
+        SkinUnreadableReason.broken => UnreadableReason.broken,
+        SkinUnreadableReason.packageMissing => UnreadableReason.packageMissing,
+        SkinUnreadableReason.reinstallFromFile =>
+          UnreadableReason.reinstallFromFile,
+        null => null,
+      },
+      previewLight: r.previewLight,
+      previewDark: r.previewDark,
+      hasUpdate: r.hasUpdate,
+    ),
+]);
+
+/// Maps installed skin store [views] into playback [InstalledSkinSeekStyles]
+/// using the skin-store validator and bounded readers in
+/// `plugins/state/skins/installed_skin_seek_source.dart`.
+InstalledSkinSeekStyles buildInstalledSkinSeekStyles(
+  Iterable<InstalledSkinView> views, {
+  required Set<String> updateIds,
+  required SkinFiles files,
+  Duration readTimeout = defaultSkinFileReadTimeout,
+}) => _toInstalledSkinSeekStyles(
+  buildInstalledSeekbarSkinRecords(
+    views,
+    updateIds: updateIds,
+    files: files,
+    readTimeout: readTimeout,
+  ),
+);
+
+class _InstalledSkinSeekStylesAdapter extends InstalledSkinSeekStylesNotifier {
+  List<InstalledSeekbarSkinRecord>? _lastRecords;
+  InstalledSkinSeekStyles? _lastStyles;
+
+  @override
+  AsyncValue<InstalledSkinSeekStyles> build() =>
+      ref.watch(installedSeekbarSkinsSourceProvider).whenData((records) {
+        if (identical(records, _lastRecords) && _lastStyles != null) {
+          return _lastStyles!;
+        }
+        _lastRecords = records;
+        return _lastStyles = _toInstalledSkinSeekStyles(records);
+      });
+}
+
+/// Composition-root override wiring [installedSkinSeekStylesProvider] to the
+/// live skin store in `plugins/state/skins/`.
+final installedSkinSeekStylesOverride = installedSkinSeekStylesProvider
+    .overrideWith(_InstalledSkinSeekStylesAdapter.new);
+
 /// Builds the root [ProviderScope] widget mounted by [runHilody].
 ///
 /// Exposed so bootstrap tests exercise the real composition-root override list
@@ -241,6 +321,7 @@ Widget buildHilodyRoot({
       ),
       remoteCoversOverride,
       remoteCoverColorsOverride,
+      installedSkinSeekStylesOverride,
       ...overrides,
     ],
     child: Consumer(
@@ -248,6 +329,9 @@ Widget buildHilodyRoot({
         // Start the schedule even when no account page is opened.
         ref.watch(cloudSyncProvider);
         ref.watch(cloudPlayTouchBootstrapProvider);
+        // Keep random seek bar skin reconciliation alive from startup so
+        // removing a skin from the store turns random off when <2 remain.
+        ref.listen(seekRandomStateProvider, (_, _) {});
         return child!;
       },
       child: child,
@@ -255,31 +339,100 @@ Widget buildHilodyRoot({
   );
 }
 
+/// Resets a refused database and cleans installed plugin/skin package folders
+/// and plugin run logs under [paths.dataDir] using the existing storage roots
+/// and sweeper helpers.
+///
+/// The refused database files are preflighted and deleted first so a preflight
+/// or permission failure leaves installed packages untouched. If the process is
+/// interrupted between database deletion and package cleanup, the next start
+/// either sees the still-refused DB or opens a fresh DB whose startup sweepers
+/// remove any remaining unreferenced package directories and logs.
+Future<void> resetRefusedDatabaseData(AppPaths paths) async {
+  final dbFile = File('${paths.dataDir.path}/$databaseFileName');
+  await deleteRefusedDatabaseFiles(dbFile);
+  await PluginSweeper.sweepUnreferenced(
+    PluginFiles(paths.dataDir),
+    PluginRunLog.forDataDir(paths.dataDir),
+  );
+  await SkinSweeper.sweepUnreferenced(SkinFiles(paths.dataDir));
+}
+
+/// Builds the startup error app for [error]: [HilodyRefusedDbApp] when the
+/// schema guard or migration preflight refused the database and [paths] are
+/// known, else [HilodyErrorApp].
+Widget buildStartupErrorApp({
+  required Object error,
+  required AppPaths? paths,
+  required SettingsStore? settings,
+  required Future<void> Function() onRestart,
+}) {
+  final refusedReason = refusedDatabaseReasonOf(error);
+  if (refusedReason != null && paths != null) {
+    final savedLang = settings == null
+        ? null
+        : readSetting(settings, savedAppLanguageSetting);
+    final locale = savedLang == null ? null : Locale(savedLang.name);
+    return HilodyRefusedDbApp(
+      reason: refusedReason,
+      technicalDetail: '$error',
+      locale: locale,
+      onDeleteAndRestart: () async {
+        await resetRefusedDatabaseData(paths);
+        await onRestart();
+      },
+    );
+  }
+  return HilodyErrorApp(error: error);
+}
+
+bool _loggingInitialized = false;
+bool _mediaKitInitialized = false;
+
 /// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
 /// [extensions] are registered after the built-in ones. [overrides] are extra
 /// provider overrides, added to the app's own; overriding a provider that is
 /// already overridden here is an error, so tests override inner providers such
-/// as `onlineRemotePlaybackProvider`. A startup failure is logged and shown by
-/// a minimal error app instead of leaving a blank window.
+/// as `onlineRemotePlaybackProvider`. A refused database opens
+/// [HilodyRefusedDbApp] (allowing the user to delete the refused database and
+/// installed plugin/skin packages and restart); any other startup failure is
+/// logged and shown by [HilodyErrorApp].
 Future<void> runHilody({
   List<HilodyExtension> extensions = const [],
   List<Override> overrides = const [],
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
-  setupLogging();
+  if (!_loggingInitialized) {
+    _loggingInitialized = true;
+    setupLogging();
+  }
+  await _launchHilody(extensions: extensions, overrides: overrides);
+}
 
+Future<void> _launchHilody({
+  required List<HilodyExtension> extensions,
+  required List<Override> overrides,
+}) async {
+  AppPaths? resolvedPaths;
+  SettingsStore? resolvedSettings;
   final BootstrapResult started;
   final String? documents;
   try {
     // The only place media_kit is initialised; modules never call it.
-    MediaKit.ensureInitialized();
+    if (!_mediaKitInitialized) {
+      MediaKit.ensureInitialized();
+      _mediaKitInitialized = true;
+    }
     documents = Platform.isIOS ? await iosDocumentsPath() : null;
     started = await bootstrap(
       extensions: [...builtInExtensions, ...extensions],
       loadNative: loadNativeLibrary,
-      createPaths: () => createAppPaths(documents: documents),
-      openSettings: (paths) =>
-          JsonSettingsStore.open(File('${paths.configDir.path}/settings.json')),
+      createPaths: () async =>
+          resolvedPaths = await createAppPaths(documents: documents),
+      openSettings: (paths) async =>
+          resolvedSettings = await JsonSettingsStore.open(
+            File('${paths.configDir.path}/settings.json'),
+          ),
       loadDeviceId: (paths) =>
           FileDeviceId(File('${paths.dataDir.path}/device_id')).load(),
       openDatabase: (paths) =>
@@ -296,7 +449,15 @@ Future<void> runHilody({
     );
   } on Object catch (e, st) {
     Logger('startup').severe('Startup failed', e, st);
-    runApp(HilodyErrorApp(error: e));
+    runApp(
+      buildStartupErrorApp(
+        error: e,
+        paths: resolvedPaths,
+        settings: resolvedSettings,
+        onRestart: () =>
+            _launchHilody(extensions: extensions, overrides: overrides),
+      ),
+    );
     return;
   }
 

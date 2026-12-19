@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -85,9 +84,7 @@ class PluginServices {
 /// The run log files of every plugin, `<data>/plugin-logs`. One writer for
 /// the process: its queue and delete markers are per instance.
 final pluginRunLogProvider = Provider<PluginRunLog>(
-  (ref) => PluginRunLog(
-    Directory('${ref.read(appPathsProvider).dataDir.path}/plugin-logs'),
-  ),
+  (ref) => PluginRunLog.forDataDir(ref.read(appPathsProvider).dataDir),
 );
 
 // The inputs are read once, not watched: they live as long as the process.

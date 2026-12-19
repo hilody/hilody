@@ -22,6 +22,61 @@ bool isNewerSchemaError(Object error) => '$error'.contains(newerSchemaMessage);
 bool isIncompatibleMigrationError(Object error) =>
     '$error'.contains(incompatibleMigrationBaselineMessage);
 
+/// Classification of a database refused by the schema guard or migration
+/// preflight.
+enum RefusedDatabaseReason { newerVersion, olderOrIncompatible }
+
+/// Returns why opening the database was refused, or null when [error] is some
+/// other startup failure.
+RefusedDatabaseReason? refusedDatabaseReasonOf(Object error) {
+  if (isNewerSchemaError(error)) return RefusedDatabaseReason.newerVersion;
+  if (isOldSchemaError(error) || isIncompatibleMigrationError(error)) {
+    return RefusedDatabaseReason.olderOrIncompatible;
+  }
+  return null;
+}
+
+const List<String> _refusedDatabaseSuffixes = ['-wal', '-shm', '-journal', ''];
+
+/// Deletes only the refused SQLite database [file] and its journal sidecars
+/// (`-wal`, `-shm`, `-journal`) in the same directory. Never follows symlinks
+/// and never touches directories or other files.
+///
+/// Preflights all four entries before deleting anything: if any entry exists
+/// with an unexpected filesystem type (such as a symlink or directory), throws
+/// [FileSystemException] without following links or deleting any of the four
+/// entries.
+///
+/// Sidecars are deleted before the main database file so an interrupted delete
+/// never leaves a stale WAL beside a newly created database.
+Future<void> deleteRefusedDatabaseFiles(File file) async {
+  final dir = file.parent;
+  final name = p.basename(file.path);
+  final toDelete = <File>[];
+  for (final suffix in _refusedDatabaseSuffixes) {
+    final path = p.join(dir.path, '$name$suffix');
+    final type = FileSystemEntity.typeSync(path, followLinks: false);
+    switch (type) {
+      case FileSystemEntityType.notFound:
+        continue;
+      case FileSystemEntityType.file:
+        toDelete.add(File(path));
+      case FileSystemEntityType.directory:
+      case FileSystemEntityType.link:
+      case FileSystemEntityType.pipe:
+      case FileSystemEntityType.unixDomainSock:
+        throw FileSystemException(
+          'Refused to delete unexpected $type at database path',
+          path,
+        );
+    }
+  }
+  for (final target in toDelete) {
+    await target.delete();
+  }
+  _log.warning('refused database files deleted by user request');
+}
+
 /// Moves the database [file] with its `-wal` and `-shm` files, and the folders
 /// [companions] next to it, into a new folder `old-<time>`, so the next open
 /// makes a new database. Nothing is deleted. The database must be closed.

@@ -72,6 +72,50 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appSidebarSleepNoTrack => 'Hẹn giờ ngủ, chưa có bài đang phát';
 
   @override
+  String get appDbRefusedNewerTitle => 'Dữ liệu thuộc phiên bản Hilody mới hơn';
+
+  @override
+  String get appDbRefusedIncompatibleTitle =>
+      'Dữ liệu không tương thích với phiên bản Hilody này';
+
+  @override
+  String get appDbRefusedNewerBody =>
+      'Cơ sở dữ liệu này được tạo bởi phiên bản Hilody mới hơn nên phiên bản này không thể mở. Hãy cập nhật Hilody lên bản mới nhất để giữ nguyên dữ liệu, hoặc xoá cơ sở dữ liệu hiện tại để bắt đầu lại.';
+
+  @override
+  String get appDbRefusedIncompatibleBody =>
+      'Cơ sở dữ liệu này không tương thích với phiên bản Hilody này nên không thể mở an toàn. Hãy cập nhật Hilody lên phiên bản phù hợp, hoặc xoá cơ sở dữ liệu hiện tại để bắt đầu lại.';
+
+  @override
+  String get appDbRefusedDeleteAction => 'Xoá dữ liệu và bắt đầu lại';
+
+  @override
+  String get appDbRefusedConfirmTitle => 'Xoá dữ liệu và bắt đầu lại?';
+
+  @override
+  String get appDbRefusedConfirmBody =>
+      'Thao tác này sẽ xoá dữ liệu thư viện đã quét, playlist, lịch sử, cài đặt lưu trong cơ sở dữ liệu, cùng toàn bộ plugin và skin đã cài của Hilody, rồi khởi động lại. Các tệp nhạc trên thiết bị sẽ không bị ảnh hưởng.';
+
+  @override
+  String get appDbRefusedConfirmButton => 'Xoá và bắt đầu lại';
+
+  @override
+  String get appDbRefusedCancelButton => 'Huỷ';
+
+  @override
+  String get appDbRefusedDeleteFailed =>
+      'Không thể xoá các tệp cơ sở dữ liệu. Hãy thử lại hoặc kiểm tra quyền truy cập tệp.';
+
+  @override
+  String get appDbRefusedTechTitle => 'Chi tiết kỹ thuật';
+
+  @override
+  String get appDbRefusedCopyButton => 'Sao chép';
+
+  @override
+  String get appDbRefusedCopied => 'Đã sao chép chi tiết kỹ thuật.';
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override
@@ -4214,10 +4258,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get settingsSeekBarStoreTooltip =>
-      'Tìm kiểu thanh tua trong Kho plugin';
-
-  @override
   String get settingsSeekBarFallbackRowTitle => 'Khi bài chưa có dạng sóng';
 
   @override
@@ -4227,10 +4267,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarFallbackPickerTitle => 'Kiểu dự phòng ★';
-
-  @override
-  String get settingsSeekBarFallbackPickerCaption =>
-      'Khi bài chưa có dạng sóng, kiểu sóng (Vạch, Chấm, Đường, Phản chiếu và plugin dựa trên chúng) được thay bằng kiểu này. Kiểu đang chọn không đổi.';
 
   @override
   String get settingsSeekBarFallbackNoWave => 'Không cần dạng sóng';
@@ -4278,18 +4314,8 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String settingsSeekBarResetPluginTooltip(String style) {
-    return 'Đặt lại $style về gốc plugin';
-  }
-
-  @override
   String settingsSeekBarResetDone(String style) {
     return 'Đã đặt $style về mặc định.';
-  }
-
-  @override
-  String settingsSeekBarResetPluginDone(String style) {
-    return 'Đã đặt $style về gốc plugin.';
   }
 
   @override
@@ -4345,7 +4371,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarColourHint =>
-      'Dùng chung cho mọi kiểu, trừ kiểu plugin đang giữ màu riêng.';
+      'Dùng chung cho mọi kiểu, trừ skin đang giữ màu riêng.';
 
   @override
   String get settingsSeekBarColourReset => 'Đặt lại màu: Màu app · Một màu';
@@ -5183,134 +5209,22 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bỏ qua tag ngôn ngữ của tệp';
 
   @override
-  String get settingsSeekBarGroupBuiltin => 'Có sẵn';
-
-  @override
-  String get settingsSeekBarGroupPlugin => 'Từ plugin';
-
-  @override
-  String get settingsSeekBarPluginEmpty =>
-      'Chưa có kiểu thanh tua nào từ plugin.';
-
-  @override
-  String get settingsSeekBarOpenStore => 'Mở Kho plugin';
-
-  @override
-  String settingsSeekBarAllPlugins(int count) {
-    return 'Tất cả kiểu từ plugin ($count)';
-  }
-
-  @override
-  String settingsSeekBarAllPluginsTitle(int count) {
-    return 'Kiểu từ plugin ($count)';
-  }
-
-  @override
-  String get settingsSeekBarAllPluginsCaption =>
-      'Chạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh.';
-
-  @override
-  String get settingsSeekBarUnreadableCaption => 'Không đọc được';
-
-  @override
-  String get settingsSeekBarUnreadableWaiting => 'Không đọc được · đang chờ';
-
-  @override
-  String settingsSeekBarNoticeUnreadable(String plugin) {
-    return '$plugin không đọc được nên đang dùng Vạch. Khi plugin đọc lại được, thanh tua tự quay về $plugin.';
-  }
-
-  @override
   String settingsSeekBarFallbackRowValueBroken(String style, String plugin) {
     return 'Dùng ★ $style ($plugin không đọc được)';
-  }
-
-  @override
-  String settingsSeekBarFallbackPluginSub(String base) {
-    return 'Plugin · nền $base';
-  }
-
-  @override
-  String settingsSeekBarSublinePlugin(String base) {
-    return 'Kiểu từ plugin · nền $base';
-  }
-
-  @override
-  String settingsSeekBarSublinePluginBy(String base, String author) {
-    return 'Kiểu từ plugin · nền $base · $author';
   }
 
   @override
   String get settingsSeekBarSheetColourRow => 'Màu';
 
   @override
-  String get settingsSeekBarColourOwn => 'Của plugin';
-
-  @override
   String get settingsSeekBarColourMine => 'Màu của tôi';
-
-  @override
-  String get settingsSeekBarColourOwnDesc =>
-      'Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.';
 
   @override
   String get settingsSeekBarColourMineDesc =>
       'Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.';
 
   @override
-  String get settingsSeekBarColourRoleOnly =>
-      'Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.';
-
-  @override
-  String get settingsSeekBarRemovePlugin => 'Gỡ plugin';
-
-  @override
   String get settingsSeekBarLockedOff => 'Tắt';
-
-  @override
-  String get settingsSeekBarLockedImage => 'Ảnh của plugin';
-
-  @override
-  String get settingsSeekBarLockedLottie => 'Lottie của plugin';
-
-  @override
-  String get settingsSeekBarLockedWaveEffect =>
-      'Luôn tắt với kiểu từ plugin: hiệu ứng là của plugin.';
-
-  @override
-  String get settingsSeekBarLockedFlatEffect =>
-      'Luôn tắt với kiểu từ plugin: hiệu ứng (con trỏ, hạt, toả sáng) là của plugin.';
-
-  @override
-  String get settingsSeekBarLockedImageReason =>
-      'Plugin dùng con trỏ ảnh riêng.';
-
-  @override
-  String get settingsSeekBarLockedLottieReason =>
-      'Plugin dùng con trỏ Lottie riêng.';
-
-  @override
-  String get settingsSeekBarUnreadableTitle => 'Không đọc được plugin.';
-
-  @override
-  String get settingsSeekBarUnreadableBroken => 'plugin.json không đọc được.';
-
-  @override
-  String get settingsSeekBarUnreadablePackageMissing =>
-      'Gói của plugin không còn trên máy. Cài lại từ Kho plugin.';
-
-  @override
-  String get settingsSeekBarUnreadableReinstall =>
-      'Gói của plugin không còn trên máy. Chọn lại tệp gói để cài.';
-
-  @override
-  String settingsSeekBarUnreadableHeld(String plugin) {
-    return 'Thanh tua đang dùng Vạch thay thế. Lựa chọn $plugin vẫn được giữ: khi plugin đọc lại được, thanh tua tự quay về.';
-  }
-
-  @override
-  String get settingsSeekBarUnreadableNotUsable =>
-      'Kiểu này chưa dùng được cho tới khi plugin đọc lại được.';
 
   @override
   String settingsLibraryExcludedRescanning(String name) {
@@ -8523,6 +8437,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsFilterGroupKind => 'Loại plugin';
 
   @override
+  String get pluginsFilterKindAll => 'Tất cả';
+
+  @override
   String get pluginsFilterGroupState => 'Trạng thái';
 
   @override
@@ -9727,18 +9644,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPageConnectionRow => 'Yêu cầu cùng lúc, giãn cách';
 
   @override
-  String get pluginsKindSeekbar => 'Thanh tua';
-
-  @override
-  String get pluginsKindNounSeekbar => 'Plugin thanh tua';
-
-  @override
-  String get pluginsKindHelpSeekbar =>
-      'Đổi cách vẽ thanh tua ở Now Playing và màn lời.';
-
-  @override
   String pluginsReasonSeekbarCode(String detail) {
-    return '$detail: plugin thanh tua không được có mã';
+    return '$detail: skin không được có mã';
   }
 
   @override
@@ -9832,183 +9739,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String pluginsReasonAssetNote(int max) {
-    return 'Ảnh của plugin thanh tua: PNG hoặc WebP, không động, mỗi ảnh tối đa 512 KB, mỗi cạnh tối đa $max px; cả gói tối đa 1 MB.';
-  }
-
-  @override
-  String get pluginsPkgNoData => 'Không gửi dữ liệu đi đâu.';
-
-  @override
-  String pluginsPkgProgressSeekbar(int done, int total) {
-    return '$done / $total KB · kiểm plugin.json, tên tệp, ảnh';
-  }
-
-  @override
-  String pluginsPkgProgressUnknownSeekbar(int done) {
-    return '$done KB · kiểm plugin.json, tên tệp, ảnh';
-  }
-
-  @override
-  String get pluginsPkgCheckingSeekbar => 'Kiểm plugin.json, tên tệp, ảnh';
-
-  @override
-  String get pluginsPkgFactsHint => 'Hilody tự tính từ gói; AI không sửa được.';
-
-  @override
-  String get pluginsPkgFactsHintTooltip => 'Giải thích về dữ kiện tĩnh';
-
-  @override
-  String get pluginsSkFactCode => 'Mã';
-
-  @override
-  String get pluginsSkFactBase => 'Nền';
-
-  @override
-  String get pluginsSkFactLicense => 'Giấy phép';
-
-  @override
-  String pluginsSkFilesWithImages(String images) {
-    return 'plugin.json + $images';
-  }
-
-  @override
-  String pluginsSkImagesPng(int count) {
-    return '$count ảnh PNG';
-  }
-
-  @override
-  String pluginsSkImagesWebp(int count) {
-    return '$count ảnh WebP';
-  }
-
-  @override
-  String get pluginsSkImagesLottie => '1 hoạt ảnh Lottie';
-
-  @override
-  String pluginsSkPackageSize(String files, String size) {
-    return '$files · $size';
-  }
-
-  @override
-  String pluginsSkPackageNoCode(String files) {
-    return '$files · không có mã';
-  }
-
-  @override
-  String get pluginsSkCodeNone =>
-      'Không có tệp mã: Hilody tự vẽ theo khai báo, trong dải thanh tua';
-
-  @override
-  String pluginsSkBaseStar(String base) {
-    return '$base · dùng được làm ★';
-  }
-
-  @override
-  String get pluginsSkUseTitle => 'Dùng ở Cài đặt › Thanh tua';
-
-  @override
-  String get pluginsSkUseChosen => 'Đang dùng';
-
-  @override
-  String get pluginsSkUseFallback => '★ khi bài chưa có dạng sóng';
-
-  @override
-  String get pluginsSkUseBoth => 'Đang dùng · ★ khi bài chưa có dạng sóng';
-
-  @override
-  String get pluginsSkUseNone => 'Chưa dùng';
-
-  @override
-  String pluginsPageTypeValueSeekbar(String kind, String base, int api) {
-    return '$kind · nền $base · API plugin $api';
-  }
-
-  @override
-  String get pluginsRemovePackage => 'Gói của plugin (khai báo và ảnh)';
-
-  @override
   String get pluginsRemoveSeekBars => 'Thanh tua về Vạch.';
 
   @override
   String get pluginsRemoveSeekStar => '★ về Thanh phẳng.';
-
-  @override
-  String pluginsRemovedNote(String name, String note) {
-    return 'Đã gỡ “$name”. $note';
-  }
-
-  @override
-  String get pluginsPkgUseNow => 'Dùng ngay';
-
-  @override
-  String pluginsSkUsed(String name) {
-    return 'Thanh tua: $name';
-  }
-
-  @override
-  String get pluginsSkPreview => 'Xem trước';
-
-  @override
-  String get pluginsSkFactHost => 'Host khai trong manifest';
-
-  @override
-  String get pluginsSkFactHostSub => 'Không có: gói không kết nối mạng';
-
-  @override
-  String get pluginsSkValueNone => 'Không có';
-
-  @override
-  String get pluginsSkFactImage => 'Ảnh';
-
-  @override
-  String get pluginsSkFactAnimation => 'Hoạt ảnh';
-
-  @override
-  String pluginsSkFactImageSub(int max) {
-    return 'PNG / WebP, không động · mỗi ảnh ≤ 512 KB, mỗi cạnh ≤ $max px';
-  }
-
-  @override
-  String get pluginsSkFactAnimationSub => '1 Lottie JSON, không tải gì thêm';
-
-  @override
-  String get pluginsSkValuePass => 'Đạt';
-
-  @override
-  String get pluginsSkFactSize => 'Kích thước';
-
-  @override
-  String get pluginsSkBaseCanStar =>
-      'Dùng được làm ★ khi bài chưa có dạng sóng';
-
-  @override
-  String get pluginsSkBaseNoStar => 'Kiểu sóng: không làm ★ được';
-
-  @override
-  String pluginsSkShaPending(String sha) {
-    return 'Nội dung được kiểm tra là gói sắp cài (sha256 $sha), không phải repo.';
-  }
-
-  @override
-  String pluginsSkShaInstalled(String sha) {
-    return 'Nội dung được kiểm tra là gói đang cài (sha256 $sha), không phải repo.';
-  }
-
-  @override
-  String pluginsSkFactsDialogSub(String name, int version) {
-    return '$name · bản $version · gói đang cài';
-  }
-
-  @override
-  String pluginsSkFactsSummary(String package) {
-    return '$package · không có cờ';
-  }
-
-  @override
-  String pluginsSkUseFailed(String name) {
-    return 'Không chọn được $name';
-  }
 
   @override
   String pluginsDataSavedLyricsMisses(int count) {
@@ -13638,6 +13372,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get skinsRemoveBody => 'Skin bị xoá khỏi máy.';
+
+  @override
+  String get skinsRemoveRandomOff =>
+      'Đổi ngẫu nhiên sẽ tự tắt vì còn dưới 2 skin đọc được.';
 
   @override
   String get skinsRemoveConfirm => 'Gỡ';

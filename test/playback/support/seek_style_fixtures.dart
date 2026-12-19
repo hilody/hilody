@@ -6,74 +6,84 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
-import 'package:hilody/src/plugins/domain/install/install_id.dart';
-import 'package:hilody/src/plugins/domain/package/manifest_parser.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/domain/seek_style_tuning.dart';
-import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:hilody/src/playback/domain/skin_seek_style.dart';
+import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
 import 'package:hilody/src/playback/state/seek_skin_providers.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_install_id.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_package_reader.dart';
 
 import 'fake_skin_codec.dart';
 
-const _manifests = 'test/plugins/fixtures/seekbar/manifests';
+const _skinZips = 'test/plugins/fixtures/skins/zips';
 
-/// Slugs of every sample seek bar plugin of the plugins repository.
+/// Slugs of every sample seek bar skin of the skins repository.
 List<String> sampleSlugs() =>
-    Directory(_manifests)
+    Directory(_skinZips)
         .listSync()
         .whereType<File>()
-        .map((f) => f.uri.pathSegments.last.replaceAll('.json', ''))
+        .where((f) => f.path.endsWith('.zip'))
+        .map((f) => f.uri.pathSegments.last.replaceAll('.zip', ''))
         .toList()
       ..sort();
 
-/// The install id the sample [slug] gets in tests.
+/// The install id the sample skin [slug] gets in tests.
 String sampleId(String slug) =>
-    repoInstallId('https://repo.example.com/plugins.json', slug);
+    repoSkinInstallId('https://repo.example.com/skins.json', slug);
 
-/// The sample [slug] as the app lists it. Read leniently, like a stored
-/// manifest (a sample may name a feature install refuses).
-InstalledSeekStyle sampleStyle(
+/// The sample skin [slug] as the app lists it, read from its fixture zip.
+InstalledSkinSeekStyle sampleStyle(
   String slug, {
   UnreadableReason? unreadable,
   int revision = 1,
 }) {
-  final text = File('$_manifests/$slug.json').readAsStringSync();
-  final manifest = switch (parseManifest(text, lenientSeekbar: true)) {
+  final bytes = File('$_skinZips/$slug.zip').readAsBytesSync();
+  final pkg = switch (readSkinPackage(bytes)) {
     Ok(:final value) => value,
-    Err(:final error) => fail('sample $slug refused: $error'),
+    Err(:final error) => fail('sample skin $slug refused: $error'),
   };
-  return InstalledSeekStyle(
+  final manifest = pkg.manifest;
+  return InstalledSkinSeekStyle(
     installId: sampleId(slug),
-    packageDir: 'v1-1',
     name: manifest.name,
+    version: manifest.version,
+    sha256: pkg.sha256,
     revision: revision,
+    author: manifest.author.isEmpty ? null : manifest.author,
+    description: manifest.description,
     spec: manifest.seekbar,
+    readAsset: (name) async => pkg.assets[name],
+    readPreview: (path) async => path == manifest.seekbarPreview.dark
+        ? pkg.seekbarPreview.dark
+        : pkg.seekbarPreview.light,
     unreadable: unreadable,
+    previewLight: manifest.seekbarPreview.light,
+    previewDark: manifest.seekbarPreview.dark,
   );
 }
 
-/// The installed plugin list the test controls: replace [emit] to simulate an
-/// install, a removal or the list going back to loading.
-class FakeInstalledSeekStyles extends InstalledSeekStylesNotifier {
-  FakeInstalledSeekStyles(Iterable<InstalledSeekStyle>? styles)
+/// The installed skin list the test controls: call [emit] to simulate an
+/// install, a removal or a list update.
+class FakeInstalledSeekStyles extends InstalledSkinSeekStylesNotifier {
+  FakeInstalledSeekStyles(Iterable<InstalledSkinSeekStyle>? styles)
     : _initial = styles == null
           ? const AsyncLoading()
-          : AsyncData(InstalledSeekStyles(styles));
+          : AsyncData(InstalledSkinSeekStyles(styles));
 
-  final AsyncValue<InstalledSeekStyles> _initial;
+  final AsyncValue<InstalledSkinSeekStyles> _initial;
 
   @override
-  AsyncValue<InstalledSeekStyles> build() => _initial;
+  AsyncValue<InstalledSkinSeekStyles> build() => _initial;
 
-  void emit(Iterable<InstalledSeekStyle> styles) =>
-      state = AsyncData(InstalledSeekStyles(styles));
+  void emit(Iterable<InstalledSkinSeekStyle> styles) =>
+      state = AsyncData(InstalledSkinSeekStyles(styles));
 
   Override get asOverride =>
-      installedSeekStylesProvider.overrideWith(() => this);
+      installedSkinSeekStylesProvider.overrideWith(() => this);
 }
 
 /// Replaces the skin decoder with images made once by the test; records which
@@ -87,8 +97,8 @@ class SkinSpy {
 
   final ui.Image thumb;
   final ui.Image emitter;
-  final built = <SeekSkinKey>[];
-  final disposed = <SeekSkinKey>[];
+  final built = <SeekSkinStyleKey>[];
+  final disposed = <SeekSkinStyleKey>[];
 
   /// Style install ids of the keys currently alive.
   List<String> get live => [
@@ -96,7 +106,7 @@ class SkinSpy {
       if (!disposed.contains(k)) k.style.installId,
   ];
 
-  Override get override => seekSkinProvider.overrideWith((ref, key) async {
+  Override get override => seekSkinStyleProvider.overrideWith((ref, key) async {
     built.add(key);
     ref.onDispose(() => disposed.add(key));
     final spec = key.style.spec!;
@@ -124,18 +134,18 @@ Override startsAt<T>(
   T initial,
 ) => provider.overrideWith(() => _Starts<T>(setting, initial));
 
-/// Starts the style choice at the plugin [slug].
+/// Starts the style choice at the skin [slug].
 Override mainStyleIs(String slug) => startsAt(
   seekStyleChoiceProvider,
   seekStyleChoiceSetting,
-  PluginSeekStyle(sampleId(slug)),
+  SkinSeekStyle(sampleId(slug)),
 );
 
-/// Starts the ★ choice at the plugin [slug].
+/// Starts the ★ choice at the skin [slug].
 Override starIs(String slug) => startsAt(
   seekFallbackChoiceProvider,
   seekFallbackChoiceSetting,
-  PluginFallback(sampleId(slug)),
+  SkinFallback(sampleId(slug)),
 );
 
 class _StartsTuning extends SeekStyleTuningNotifier {
@@ -155,7 +165,7 @@ Override tuningOf(String id, Map<String, String> values) {
   return seekStyleTuningProvider.overrideWith(() => _StartsTuning(tuning));
 }
 
-/// A skin decode that never ends: the plugin's skin stays at its base.
-final Override seekSkinNever = seekSkinProvider.overrideWith(
+/// A skin decode that never ends: the skin stays at its base.
+final Override seekSkinNever = seekSkinStyleProvider.overrideWith(
   (ref, key) => Completer<DecodedSkin>().future,
 );

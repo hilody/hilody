@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/package/plugin_kind.dart';
@@ -37,26 +36,11 @@ enum StoreStateChip {
   bool matches(StoreItemState state) => states.contains(state);
 }
 
-/// Kinds that only restyle the app (seekbar styles; covers later). The store
-/// lists them under Chưa cài only when asked for.
-const cosmeticPluginKinds = {PluginKind.seekbar};
-
-/// The kinds Lọc › Loại has selected before the user touches it: every
-/// functional kind (every kind but [cosmeticPluginKinds]).
-const defaultStoreKinds = {
-  PluginKind.lyrics,
-  PluginKind.translate,
-  PluginKind.aiTranslate,
-  PluginKind.streaming,
-  PluginKind.aiChat,
-};
-
-/// The search text and filters of the store list. [kinds] starts as
-/// [defaultStoreKinds]; the other sets mean "all" while empty.
+/// The search text and filters of the store list. An empty set means "all".
 class StoreFilter {
   const StoreFilter({
     this.query = '',
-    this.kinds = defaultStoreKinds,
+    this.kinds = const {},
     this.states = const {},
     this.languages = const {},
     this.authors = const {},
@@ -75,7 +59,7 @@ class StoreFilter {
   /// Nothing differs from the filter the store opens with.
   bool get isEmpty =>
       query.trim().isEmpty &&
-      setEquals(kinds, defaultStoreKinds) &&
+      kinds.isEmpty &&
       states.isEmpty &&
       languages.isEmpty &&
       authors.isEmpty &&
@@ -105,7 +89,7 @@ class StoreFilterNotifier extends Notifier<StoreFilter> {
   /// Replaces the whole filter (a route opens the store with its search text).
   void set(StoreFilter filter) => state = filter;
 
-  /// Back to the filter the store opens with (default Loại chips, no search).
+  /// Back to the filter the store opens with (Tất cả kinds, no search).
   void clear() => state = const StoreFilter();
 }
 
@@ -113,24 +97,18 @@ final storeFilterProvider = NotifierProvider<StoreFilterNotifier, StoreFilter>(
   StoreFilterNotifier.new,
 );
 
-/// Whether the store lists an entry of [kind] under [filter]. A functional
-/// kind is listed while its chip is selected. A cosmetic kind is also listed
-/// when a `#tag` names it or when [installed] (only its uninstalled plugins
-/// are hidden by default). A `#tag` then narrows to the kinds it names. A
-/// plugin of a kind this app does not know ([kind] null) shows while the
-/// Loại chips are untouched and no tag is typed.
+/// Whether the store lists an entry of [kind] under [filter]. Empty `kinds`
+/// means "Tất cả" (every kind). A `#tag` narrows to the kinds it names. A
+/// plugin of a kind this app does not know ([kind] null) shows only while
+/// "Tất cả" is selected and no tag is typed.
 bool storeKindVisible({
   required PluginKind? kind,
-  required bool installed,
   required StoreFilter filter,
 }) {
   final tags = parseStoreSearch(filter.query).kinds;
   if (kind == null) {
-    return tags.isEmpty && setEquals(filter.kinds, defaultStoreKinds);
+    return tags.isEmpty && filter.kinds.isEmpty;
   }
-  final asked = tags.contains(kind);
-  final listed =
-      filter.kinds.contains(kind) ||
-      (cosmeticPluginKinds.contains(kind) && (asked || installed));
-  return listed && (tags.isEmpty || asked);
+  final kindOk = filter.kinds.isEmpty || filter.kinds.contains(kind);
+  return kindOk && (tags.isEmpty || tags.contains(kind));
 }

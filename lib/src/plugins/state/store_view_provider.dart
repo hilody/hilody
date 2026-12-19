@@ -122,7 +122,7 @@ bool _extraMatches({
   required StoreFilter filter,
 }) {
   final kind = row.pluginKind;
-  if (!storeKindVisible(kind: kind, installed: true, filter: filter)) {
+  if (!storeKindVisible(kind: kind, filter: filter)) {
     return false;
   }
   if (filter.states.isNotEmpty &&

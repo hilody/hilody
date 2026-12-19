@@ -723,15 +723,25 @@ void main() {
       await app.pumpUntil(
         () => container.read(nowPlayingProvider).value?.trackId == id,
         what: 'the fixture track to be playing',
+        listen: [nowPlayingProvider],
       );
       await player.pause();
-      await app.pumpUntil(
-        () => container.read(playbackPositionProvider).value?.duration != null,
-        what: 'the duration of the fixture track',
-      );
-      await player.seek(
-        container.read(playbackPositionProvider).value!.duration! ~/ 4,
-      );
+      final posSub = container.listen(playbackPositionProvider, (_, _) {});
+      final Duration fixtureDuration;
+      try {
+        await app.pumpUntil(
+          () =>
+              container.read(playbackPositionProvider).value?.duration != null,
+          what: 'the duration of the fixture track',
+        );
+        fixtureDuration = container
+            .read(playbackPositionProvider)
+            .value!
+            .duration!;
+      } finally {
+        posSub.close();
+      }
+      await player.seek(fixtureDuration ~/ 4);
       await settle();
       debugPrint(
         '$_p note: no fixture track lacks a waveform, so the ★ fallback track '

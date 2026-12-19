@@ -28,5 +28,18 @@
       }
     }
   },
-  "appSidebarSleepNoTrack": "Hẹn giờ ngủ, chưa có bài đang phát"
+  "appSidebarSleepNoTrack": "Hẹn giờ ngủ, chưa có bài đang phát",
+  "appDbRefusedNewerTitle": "Dữ liệu thuộc phiên bản Hilody mới hơn",
+  "appDbRefusedIncompatibleTitle": "Dữ liệu không tương thích với phiên bản Hilody này",
+  "appDbRefusedNewerBody": "Cơ sở dữ liệu này được tạo bởi phiên bản Hilody mới hơn nên phiên bản này không thể mở. Hãy cập nhật Hilody lên bản mới nhất để giữ nguyên dữ liệu, hoặc xoá cơ sở dữ liệu hiện tại để bắt đầu lại.",
+  "appDbRefusedIncompatibleBody": "Cơ sở dữ liệu này không tương thích với phiên bản Hilody này nên không thể mở an toàn. Hãy cập nhật Hilody lên phiên bản phù hợp, hoặc xoá cơ sở dữ liệu hiện tại để bắt đầu lại.",
+  "appDbRefusedDeleteAction": "Xoá dữ liệu và bắt đầu lại",
+  "appDbRefusedConfirmTitle": "Xoá dữ liệu và bắt đầu lại?",
+  "appDbRefusedConfirmBody": "Thao tác này sẽ xoá dữ liệu thư viện đã quét, playlist, lịch sử, cài đặt lưu trong cơ sở dữ liệu, cùng toàn bộ plugin và skin đã cài của Hilody, rồi khởi động lại. Các tệp nhạc trên thiết bị sẽ không bị ảnh hưởng.",
+  "appDbRefusedConfirmButton": "Xoá và bắt đầu lại",
+  "appDbRefusedCancelButton": "Huỷ",
+  "appDbRefusedDeleteFailed": "Không thể xoá các tệp cơ sở dữ liệu. Hãy thử lại hoặc kiểm tra quyền truy cập tệp.",
+  "appDbRefusedTechTitle": "Chi tiết kỹ thuật",
+  "appDbRefusedCopyButton": "Sao chép",
+  "appDbRefusedCopied": "Đã sao chép chi tiết kỹ thuật."
 }

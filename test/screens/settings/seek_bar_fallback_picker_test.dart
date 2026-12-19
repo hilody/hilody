@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_fallback_picker.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_fallback_picker.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_previews.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -84,6 +84,29 @@ void main() {
       });
     });
   }
+
+  testWidgets('choosing the already-stored ★ value writes nothing', (
+    tester,
+  ) async {
+    final h = await pumpSettings(
+      tester,
+      location: SettingsPaths.seekBar,
+      reduceMotion: true,
+      size: const Size(400, 1400),
+    );
+    await tester.ensureVisible(find.text(_row));
+    await tester.tap(find.text(_row));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(SelectionRow),
+        matching: find.text('Flat bar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Fallback style ★'), findsNothing);
+    expect(h.store.read('playback.seek_bar_fallback'), isNull);
+  });
 
   test('only styles that need no waveform can be the fallback', () {
     expect(

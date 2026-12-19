@@ -10,6 +10,9 @@ import 'log_lines.dart';
 
 final _log = Logger('plugin_run_log');
 
+/// Folder name under `<data>` holding per-plugin run logs.
+const String pluginLogsDirName = 'plugin-logs';
+
 /// Largest size of `<installId>.jsonl` before it moves to `.jsonl.1`, so a
 /// plugin's logs stay under twice this.
 const runLogMaxBytes = 512 * 1024;
@@ -32,6 +35,19 @@ class PluginRunLog {
     this.maxAge = runLogMaxAge,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
+
+  /// Run logs rooted at `<dataDir>/plugin-logs`.
+  PluginRunLog.forDataDir(
+    Directory dataDir, {
+    int maxBytes = runLogMaxBytes,
+    Duration maxAge = runLogMaxAge,
+    DateTime Function()? clock,
+  }) : this(
+         Directory('${dataDir.path}/$pluginLogsDirName'),
+         maxBytes: maxBytes,
+         maxAge: maxAge,
+         clock: clock,
+       );
 
   final Directory directory;
   final int maxBytes;

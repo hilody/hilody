@@ -9,7 +9,6 @@ import 'package:hilody/src/plugins/domain/install/held_package.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
-import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
 
 import '../support/install_fixtures.dart';
@@ -53,33 +52,6 @@ void main() {
         expect(find.text('Static facts'), findsOneWidget);
         expect(find.text('Ask AI about this plugin'), findsOneWidget);
         expect(ops.installed, isEmpty, reason: 'nothing before Install');
-      });
-
-      testWidgets('an update of a seekbar plugin shows the seekbar progress', (
-        tester,
-      ) async {
-        final ops = FakeInstallOps();
-        final gate = Completer<Prepared>();
-        ops.onPrepare = () => gate.future;
-        await pumpFlowHost(
-          tester,
-          ops: ops,
-          size: size,
-          settle: false,
-          onTap: (c) => reviewPluginUpdate(
-            c,
-            ops,
-            installId: 'id-demo',
-            name: 'Demo',
-            kind: PluginKind.seekbar,
-          ),
-        );
-        expect(
-          find.text('Checking plugin.json, file names, images'),
-          findsOneWidget,
-        );
-        gate.complete(Ok(heldOf()));
-        await tester.pumpAndSettle();
       });
 
       testWidgets('Install writes the held package and says so', (

@@ -1,19 +1,18 @@
-import 'plugin_seek_style.dart';
-import 'plugin_style_origin.dart';
 import 'seek_bar_options.dart';
 import 'seek_bar_style.dart';
 import 'seek_style_resolver.dart';
 import 'seek_style_tuning.dart';
 import 'skin_seek_style.dart';
+import 'skin_style_origin.dart';
 
-/// Where the colours of a plugin style come from (the three rows of the
-/// colour rule): the plugin's own `#hex` colours, the page's colours because
-/// the user chose "Màu của tôi", or the page's colours because the plugin has
-/// none of its own. A built-in style is always [page].
+/// Where the colours of a skin style come from (the three rows of the colour
+/// rule): the skin's own `#hex` colours ([plugin]), the page's colours because
+/// the user chose "Màu của tôi" ([mine]), or the page's colours because the
+/// skin has none of its own ([page]). A built-in style is always [page].
 enum SeekColourSource { plugin, mine, page }
 
 /// One style as it is drawn: the resolved [drawn] style with the options of
-/// its base (a plugin's origin, the user's changes and the locks applied) and
+/// its base (a skin's origin, the user's changes and the locks applied) and
 /// where its colours come from.
 ///
 /// Only the options of [base] are meaningful; the other two stay at their
@@ -40,16 +39,10 @@ class SeekStyleDraw {
   final FlatSeekOptions flat;
   final SeekColourSource source;
 
-  /// The plugin being drawn, or null for a built-in or skin style.
-  InstalledSeekStyle? get plugin => switch (drawn) {
-    DrawnPlugin(:final plugin) => plugin,
-    DrawnBuiltin() || DrawnSkin() => null,
-  };
-
-  /// The skin being drawn, or null for a built-in or plugin style.
+  /// The skin being drawn, or null for a built-in style.
   InstalledSkinSeekStyle? get skin => switch (drawn) {
     DrawnSkin(:final skin) => skin,
-    DrawnBuiltin() || DrawnPlugin() => null,
+    DrawnBuiltin() => null,
   };
 
   /// Whether the bar draws the track's waveform (a decoder has to run).
@@ -91,11 +84,11 @@ SeekStyleDraw seekStyleDrawOf(DrawnSeekStyle drawn, SeekStyleTuning tuning) {
             ? tuning.flatOptions(style.name)
             : FlatSeekOptions.defaults,
       );
-    case DrawnPlugin(:final plugin):
-      final spec = plugin.spec!;
-      final origin = pluginOrigin(spec);
+    case DrawnSkin(:final skin):
+      final spec = skin.spec!;
+      final origin = skinOrigin(spec);
       final base = origin.base;
-      final id = plugin.installId;
+      final id = skin.installId;
       return SeekStyleDraw(
         drawn: drawn,
         base: base,
@@ -114,32 +107,6 @@ SeekStyleDraw seekStyleDrawOf(DrawnSeekStyle drawn, SeekStyleTuning tuning) {
         source: !origin.ownColours
             ? SeekColourSource.page
             : origin.usesMyColour(tuning, id)
-            ? SeekColourSource.mine
-            : SeekColourSource.plugin,
-      );
-    case DrawnSkin(:final skin):
-      final spec = skin.spec!;
-      final origin = pluginOrigin(spec);
-      final base = origin.base;
-      final id = skin.installId;
-      return SeekStyleDraw(
-        drawn: drawn,
-        base: base,
-        wave: waveSeekBarStyles.contains(base)
-            ? origin.waveOptions(tuning, id, skin: true)
-            : WaveSeekOptions.defaults,
-        squiggle: base == SeekBarStyle.squiggle
-            ? origin.squiggleOptions(tuning, id, skin: true)
-            : SquiggleSeekOptions.defaults,
-        strands: base == SeekBarStyle.strands
-            ? origin.strandsOptions(tuning, id, skin: true)
-            : StrandsSeekOptions.defaults,
-        flat: base == SeekBarStyle.flat
-            ? origin.flatOptions(tuning, id, skin: true)
-            : FlatSeekOptions.defaults,
-        source: !origin.ownColours
-            ? SeekColourSource.page
-            : origin.usesMyColour(tuning, id, skin: true)
             ? SeekColourSource.mine
             : SeekColourSource.plugin,
       );

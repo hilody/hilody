@@ -32,7 +32,7 @@ the map below).
 | [docs/design-system.md](design-system.md) | `packages/hilody_ui` tokens, widgets, selection rows, hints | done |
 | [docs/platform.md](platform.md) | `lib/src/platform/` interfaces and Android/iOS/Linux bridges | done |
 | [docs/playback.md](playback.md) | `playback/` engine, queue, media controls, fades, speed | done |
-| [docs/seek-bar.md](seek-bar.md) | Waveform and plugin seek bar rendering and controls | done |
+| [docs/seek-bar.md](seek-bar.md) | Waveforms, built-in seek bar styles, random skins, and controls | done |
 | [docs/stream-proxy.md](stream-proxy.md) | `playback/data/stream_proxy/` and `online/data/proxy/` | done |
 | [docs/shell-and-navigation.md](shell-and-navigation.md) | `shell/`, `router/`, Now Playing, Home, First run, Search, Settings | done |
 | [docs/library.md](library.md) | Library browse, keys, visibility, menus, history, Home reads | done |
@@ -41,6 +41,7 @@ the map below).
 | [docs/online-sources.md](online-sources.md) | `lib/src/online/` streaming sources, run queues, remote covers | done |
 | [docs/cloud.md](cloud.md) | User-source HTTP, Subsonic, WebDAV, cloud sync, cloud browse | done |
 | [docs/plugins.md](plugins.md) | `lib/src/plugins/` package security, catalog, install, runner, store | done |
+| [docs/skins.md](skins.md) | Declarative seek bar skins: `skin.json`, catalog, reading rules, store | done |
 | [docs/plugin-runtime.md](plugin-runtime.md) | `rust/crates/hilody_plugin_runtime/` and plugin FFI | done |
 | [docs/plugin-host-api.md](plugin-host-api.md) | Plugin author JS host API and per-kind script contracts | done |
 | [docs/database.md](database.md) | Drift tables, triggers, FTS5, GC, schema rules | done |

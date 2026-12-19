@@ -1,16 +1,27 @@
 import '../../platform/domain/setting.dart';
+import '../../plugins/domain/package/seekbar_spec.dart'
+    show
+        FlatStroke,
+        FlatThickness,
+        SeekThumb,
+        SquiggleAmplitude,
+        SquiggleMotion,
+        SquiggleWavelength,
+        WaveDensity,
+        WaveRest;
 
-enum WaveDensity { loose, mid, dense }
-
-enum WaveRest { dim, outline, hidden }
+export '../../plugins/domain/package/seekbar_spec.dart'
+    show
+        FlatStroke,
+        FlatThickness,
+        SeekThumb,
+        SquiggleAmplitude,
+        SquiggleMotion,
+        SquiggleWavelength,
+        WaveDensity,
+        WaveRest;
 
 enum WaveFeedback { jelly, lens, off }
-
-enum SquiggleAmplitude { low, mid, high }
-
-enum SquiggleWavelength { short, mid, long }
-
-enum SquiggleMotion { drift, music, still }
 
 enum StrandsCount {
   two(2),
@@ -22,14 +33,7 @@ enum StrandsCount {
   final int value;
 }
 
-enum SeekThumb { bar, dot, none }
-
-enum FlatThickness { thin, mid, thick }
-
 enum FlatEffect { off, shine, comet, sparks }
-
-/// How the flat bar's track is drawn: one line, round dots or rounded dashes.
-enum FlatStroke { solid, dots, dashes }
 
 /// One field of an options map: the value of [map] under [key] when it names
 /// a member of [values], else [fallback]. A bad field never affects the

@@ -85,25 +85,62 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
   int _changeVersion = 0;
   bool _mutatingSettings = false;
 
+  /// Monotonic counter incremented on every user or system change to the
+  /// stored seek bar style or random-per-song flag. Callers running an async
+  /// operation (such as app-scoped "Install and use") snapshot this before
+  /// awaiting and skip applying their choice if it changed in the meantime.
+  int get changeVersion => _changeVersion;
+  ProviderSubscription<AsyncValue<InstalledSkinSeekStyles>>? _installedSub;
+  ProviderSubscription<SkinDecodeFailures>? _failuresSub;
+  ProviderSubscription<SeekRandomQueuePair>? _queueSub;
+
+  void _attachActiveSubscriptions() {
+    if (_installedSub != null) return;
+    _installedSub = ref.listen(
+      installedSkinSeekStylesProvider,
+      _onInstalledChanged,
+    );
+    _failuresSub = ref.listen(
+      skinDecodeFailuresProvider,
+      (_, _) => _reconcile(),
+    );
+    _queueSub = ref.listen(
+      seekRandomQueuePairProvider,
+      (_, next) => _onQueueChanged(next),
+    );
+    final installedAsync = _installedSub!.read();
+    if (installedAsync.hasValue && !installedAsync.hasError) {
+      _knownInstalledIds = installedAsync.requireValue.byId.keys.toSet();
+    }
+  }
+
+  void _detachActiveSubscriptions() {
+    _installedSub?.close();
+    _installedSub = null;
+    _failuresSub?.close();
+    _failuresSub = null;
+    _queueSub?.close();
+    _queueSub = null;
+    _knownInstalledIds = null;
+  }
+
   @override
   SeekRandomState build() {
+    ref.onDispose(_detachActiveSubscriptions);
     ref.listen(seekSkinRandomProvider, _onRandomFlagChanged);
     ref.listen(seekStyleChoiceProvider, (_, _) {
       if (!_mutatingSettings) _changeVersion++;
     });
-    ref.listen(installedSkinSeekStylesProvider, _onInstalledChanged);
-    ref.listen(skinDecodeFailuresProvider, (_, _) => _reconcile());
-    ref.listen(seekRandomQueuePairProvider, (_, next) => _onQueueChanged(next));
 
-    final installedAsync = ref.read(installedSkinSeekStylesProvider);
-    if (installedAsync.hasValue && !installedAsync.hasError) {
-      _knownInstalledIds = installedAsync.requireValue.byId.keys.toSet();
+    if (!ref.read(seekSkinRandomProvider)) {
+      return SeekRandomState.off;
     }
+    _attachActiveSubscriptions();
     return _initialState(
-      enabled: ref.read(seekSkinRandomProvider),
-      installedAsync: installedAsync,
-      failures: ref.read(skinDecodeFailuresProvider),
-      pair: ref.read(seekRandomQueuePairProvider),
+      enabled: true,
+      installedAsync: _installedSub!.read(),
+      failures: _failuresSub!.read(),
+      pair: _queueSub!.read(),
     );
   }
 
@@ -226,15 +263,20 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
   /// user and restore both style and switch on Undo.
   SeekStyleSelectionResult chooseStyle(SeekStyleChoice next) {
     final wasRandomStored = ref.read(seekSkinRandomProvider);
-    final installedAsync = ref.read(installedSkinSeekStylesProvider);
-    final readableCount = installedAsync.hasValue && !installedAsync.hasError
-        ? readableRandomSkins(
-            installedAsync.requireValue,
-            ref
-                .read(skinDecodeFailuresProvider)
-                .reconciled(installedAsync.requireValue.byId),
-          ).length
-        : minReadableSkinsForRandom;
+    final int readableCount;
+    if (wasRandomStored) {
+      final installedAsync = ref.read(installedSkinSeekStylesProvider);
+      readableCount = installedAsync.hasValue && !installedAsync.hasError
+          ? readableRandomSkins(
+              installedAsync.requireValue,
+              ref
+                  .read(skinDecodeFailuresProvider)
+                  .reconciled(installedAsync.requireValue.byId),
+            ).length
+          : minReadableSkinsForRandom;
+    } else {
+      readableCount = 0;
+    }
     final turnedOffRandom =
         wasRandomStored && readableCount >= minReadableSkinsForRandom;
     final previousChoice = ref.read(seekStyleChoiceProvider);
@@ -343,24 +385,24 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
     _pendingNext = null;
     _pendingEntryId = null;
     if (!next) {
+      _detachActiveSubscriptions();
       state = SeekRandomState.off;
       return;
     }
-    final installedAsync = ref.read(installedSkinSeekStylesProvider);
+    _attachActiveSubscriptions();
+    final installedAsync = _installedSub!.read();
     if (!installedAsync.hasValue || installedAsync.hasError) {
       state = SeekRandomState.off;
       return;
     }
     final installed = installedAsync.requireValue;
-    final failures = ref
-        .read(skinDecodeFailuresProvider)
-        .reconciled(installed.byId);
+    final failures = _failuresSub!.read().reconciled(installed.byId);
     final readable = readableRandomSkins(installed, failures);
     if (readable.length < minReadableSkinsForRandom) {
       state = SeekRandomState.off;
       return;
     }
-    final pair = ref.read(seekRandomQueuePairProvider);
+    final pair = _queueSub!.read();
     final pickFn = ref.read(seekSkinRandomPickProvider);
     final snap = _undoSnapshot;
     _undoSnapshot = null;
@@ -808,15 +850,32 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
 
 /// The randomly chosen skin to show for the current queue entry, or null when
 /// random-per-song is off (or behaving as off with fewer than two readable
-/// skins). Exposed for phase 6 to connect to Now Playing.
+/// skins).
 final seekRandomStyleProvider = Provider<InstalledSkinSeekStyle?>(
   (ref) => ref.watch(seekRandomStateProvider.select((s) => s.current)),
 );
 
-/// Resolved seek bar styles taking random-per-song into account (used by the
-/// hidden `/settings/appearance/seek-bar-skins` page now, and ready for phase
-/// 6 to connect to Now Playing; [resolvedSeekStyleProvider] stays untouched
-/// under D10).
+/// The install id of the manually selected seek bar skin currently in use, or
+/// null when a built-in style is chosen or random-per-song is active.
+///
+/// Shared by the skin store and Xem thử so both agree on "Đang dùng".
+final manuallySelectedSeekSkinIdProvider = Provider<String?>((ref) {
+  final randomActive = ref.watch(
+    seekRandomStateProvider.select((s) => s.active),
+  );
+  if (randomActive) return null;
+  return switch (ref.watch(seekStyleChoiceProvider)) {
+    SkinSeekStyle(:final installId) => installId,
+    _ => null,
+  };
+});
+
+/// Whether [installId] is the manually selected seek bar skin currently in use.
+bool isManuallySelectedSeekSkin(String? selectedInstallId, String installId) =>
+    selectedInstallId != null && selectedInstallId == installId;
+
+/// Resolved seek bar styles taking random-per-song into account (used by
+/// `SeekBarSkinsPage` and Now Playing).
 ///
 /// - When random is off: matches [resolvedSeekStyleProvider].
 /// - When random is on and installed skins are loading: main is pending (null)
@@ -836,7 +895,6 @@ final seekRandomResolvedStyleProvider = Provider<ResolvedSeekStyles>((ref) {
       fallback: base.fallback,
       shownMain: DrawnSkin(randomSkin),
       shownFallback: base.shownFallback,
-      unreadableFallback: base.unreadableFallback,
       unreadableSkinFallback: base.unreadableSkinFallback,
     );
   }
@@ -847,7 +905,6 @@ final seekRandomResolvedStyleProvider = Provider<ResolvedSeekStyles>((ref) {
       fallback: base.fallback,
       shownMain: null,
       shownFallback: base.shownFallback,
-      unreadableFallback: base.unreadableFallback,
       unreadableSkinFallback: base.unreadableSkinFallback,
     );
   }
@@ -862,22 +919,15 @@ final seekRandomResolvedStyleProvider = Provider<ResolvedSeekStyles>((ref) {
     skinsById,
   );
   if (effectiveChoice == base.main) return base;
-  final installedPlugins = ref.watch(installedSeekStylesProvider);
   return resolveSeekStyle(
     effectiveChoice,
     ref.watch(seekFallbackChoiceProvider),
-    installedPlugins.hasError
-        ? const {}
-        : installedPlugins.hasValue
-        ? installedPlugins.requireValue.byId
-        : null,
     installedSkins: skinsById,
     skinDecodeFailures: ref.watch(skinDecodeFailuresProvider),
   );
 });
 
-/// Drawn main style with random-per-song applied (for the hidden skins page
-/// now and phase 6 later).
+/// Drawn main style with random-per-song applied.
 final seekRandomMainDrawProvider = Provider<SeekStyleDraw?>((ref) {
   final shown = ref.watch(
     seekRandomResolvedStyleProvider.select((r) => r.shownMain),

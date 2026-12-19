@@ -3,24 +3,25 @@ import '../common/plugin_labels.dart';
 
 /// Reads and edits the filter values the Lọc sheet shows, one chip at a time.
 extension StoreFilterToggles on StoreFilter {
-  bool hasKind(StoreKindGroup group) => kinds.any(group.kinds.contains);
+  /// True when the "Tất cả" kind chip is selected (no specific kind chosen).
+  bool get allKindsSelected => kinds.isEmpty;
 
-  /// A kind chip that is not as the store opens it (functional kinds on,
-  /// cosmetic kinds off).
-  bool _kindDiffers(StoreKindGroup group) => hasKind(group) == group.isCosmetic;
+  bool hasKind(StoreKindGroup group) => kinds.any(group.kinds.contains);
 
   bool hasState(StoreStateChip chip) => states.contains(chip);
 
   /// Whether the filter differs from the default one: the badge dot and the
   /// Reset button.
-  bool get differsFromDefault => _differingValues > 0;
+  bool get differsFromDefault =>
+      kinds.isNotEmpty ||
+      states.isNotEmpty ||
+      languages.isNotEmpty ||
+      authors.isNotEmpty ||
+      repoIds.isNotEmpty;
 
-  int get _differingValues =>
-      StoreKindGroup.values.where(_kindDiffers).length +
-      StoreStateChip.values.where(hasState).length +
-      languages.length +
-      authors.length +
-      repoIds.length;
+  /// Selects "Tất cả", clearing any individual kind selections.
+  StoreFilter selectAllKinds() =>
+      kinds.isEmpty ? this : copyWith(kinds: const {});
 
   StoreFilter toggleKind(StoreKindGroup group) => copyWith(
     kinds: hasKind(group)

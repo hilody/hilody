@@ -121,7 +121,6 @@ class SeekBarColourSection extends ConsumerWidget {
     final base = l10n.settingsSeekBarFillHeightDesc;
     final style = switch (drawn) {
       DrawnBuiltin(:final style) => style,
-      DrawnPlugin(:final plugin) => plugin.base,
       DrawnSkin(:final skin) => skin.base,
       null => null,
     };
@@ -143,7 +142,6 @@ class SeekBarColourSection extends ConsumerWidget {
     final main = resolved.shownMain;
     final style = switch (main) {
       DrawnBuiltin(:final style) => style,
-      DrawnPlugin(:final plugin) => plugin.base,
       DrawnSkin(:final skin) => skin.base,
       null => null,
     };

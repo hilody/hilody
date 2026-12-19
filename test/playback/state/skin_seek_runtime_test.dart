@@ -7,7 +7,6 @@ import 'dart:ui' as ui;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/data/seek_skin_loader.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_paint.dart';
 import 'package:hilody/src/playback/domain/seek_style_draw.dart';
@@ -29,7 +28,6 @@ import '../../plugins/fixtures/image_bytes.dart';
 import '../../support/async_settle.dart';
 import '../../support/memory_settings_store.dart';
 import '../support/fake_skin_codec.dart';
-import '../support/seek_style_fixtures.dart';
 
 String _skinId(int n) => 'skin-${n.toRadixString(16).padLeft(32, '0')}';
 
@@ -191,9 +189,6 @@ void main() {
     return ProviderContainer(
       overrides: [
         settingsStoreProvider.overrideWithValue(store),
-        installedSeekStylesProvider.overrideWith(
-          () => FakeInstalledSeekStyles(const []),
-        ),
         if (skins != null)
           installedSkinSeekStylesProvider.overrideWith(() => skins),
         if (loader != null) seekSkinLoaderProvider.overrideWithValue(loader),

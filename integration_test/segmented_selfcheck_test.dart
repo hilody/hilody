@@ -8,6 +8,10 @@ import 'package:flutter/widgets.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
 import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_custom_view.dart';
 import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_modal.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
@@ -28,9 +32,9 @@ import 'support/harness.dart';
 /// Screenshots go to `$SHOT_DIR` (Android: files dir `seg-shots`) as
 /// `seg-<platform>-<state>.png`; logs carry the prefix `SEG-CHECK`.
 ///
-/// ```
-/// .claude/scripts/it-prepare.sh <ref> <linux|android> segmented_selfcheck_test.dart
-/// SHOT_DIR=<dir> .claude/scripts/it-run.sh <artifact dir>
+/// ```bash
+/// ART=$(../.claude/scripts/it-prepare.sh <ref> <linux|android> segmented_selfcheck_test.dart)
+/// SHOT_DIR=<dir> ../.claude/scripts/it-run.sh "$ART"
 /// ```
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -169,7 +173,17 @@ void main() {
     }
 
     final originalScale = container.read(appTextScaleProvider);
+    final originalStyle = container.read(seekStyleChoiceProvider);
+    final originalRandom = container.read(seekSkinRandomProvider);
+    final originalBeforeRandom = container.read(seekSkinBeforeRandomProvider);
+    Object? primaryError;
     try {
+      // Ensure a built-in style is selected so tapping the selected card opens
+      // SeekBarStyleSheet (not a skin sheet).
+      await container.read(seekRandomStateProvider.notifier).setEnabled(false);
+      await container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(const BuiltinSeekStyle(SeekBarStyle.bars));
       for (final percent in [100, 200]) {
         final tag = '$percent';
         final is200 = percent == 200;
@@ -232,15 +246,60 @@ void main() {
           await closeFrom(sheet);
         });
       }
+    } on Object catch (e) {
+      primaryError = e;
+      rethrow;
     } finally {
-      try {
-        tester.platformDispatcher.clearTextScaleFactorTestValue();
-        await container.read(appTextScaleProvider.notifier).set(originalScale);
-        await settle();
-        debugPrint('SEG-CHECK restored text scale $originalScale');
-      } on Object catch (e) {
-        debugPrint('SEG-CHECK restore text scale failed: $e');
+      final errors = <String>[];
+      final restoreSteps = <({String name, Future<void> Function() run})>[
+        (
+          name: 'clearTextScaleFactorTestValue',
+          run: () async =>
+              tester.platformDispatcher.clearTextScaleFactorTestValue(),
+        ),
+        (
+          name: 'appTextScaleProvider',
+          run: () =>
+              container.read(appTextScaleProvider.notifier).set(originalScale),
+        ),
+        (
+          name: 'seekSkinRandomProvider',
+          run: () => container
+              .read(seekSkinRandomProvider.notifier)
+              .set(originalRandom),
+        ),
+        (
+          name: 'seekSkinBeforeRandomProvider',
+          run: () => container
+              .read(seekSkinBeforeRandomProvider.notifier)
+              .set(originalBeforeRandom),
+        ),
+        (
+          name: 'seekStyleChoiceProvider',
+          run: () => container
+              .read(seekStyleChoiceProvider.notifier)
+              .set(originalStyle),
+        ),
+        (name: 'settle', run: settle),
+      ];
+      for (final step in restoreSteps) {
+        try {
+          await step.run();
+        } on Object catch (e) {
+          errors.add('${step.name}: $e');
+        }
       }
+      if (errors.isNotEmpty) {
+        final primaryNote = primaryError == null
+            ? ''
+            : ' (primary test failure: $primaryError)';
+        final summary =
+            'SEG-CHECK restore FAILED (${errors.length}): '
+            '${errors.join('; ')}$primaryNote';
+        debugPrint(summary);
+        throw TestFailure(summary);
+      }
+      debugPrint('SEG-CHECK restored text scale $originalScale');
     }
   }, timeout: const Timeout(Duration(minutes: 6)));
 }

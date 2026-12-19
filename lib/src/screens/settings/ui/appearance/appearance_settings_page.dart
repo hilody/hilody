@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../fonts/state/font_selector.dart';
-import '../../../../playback/state/installed_seek_styles_provider.dart';
+import '../../../../playback/state/seek_skin_random_provider.dart';
 import '../../../first_run/ui/library_tabs_section.dart';
 import '../../../first_run/ui/setup_mode.dart';
 import '../../settings_routes.dart';
@@ -64,7 +64,7 @@ class _AppearanceSettingsPageState
     final motion = ref.watch(appMotionProvider);
     final textScale = ref.watch(appTextScaleProvider);
     final seekStyle = ref.watch(
-      resolvedSeekStyleProvider.select((r) => r.shownMain),
+      seekRandomResolvedStyleProvider.select((r) => r.shownMain),
     );
     final font = ref.watch(activeFontProvider);
     final desktop = FormFactor.of(context) == FormFactor.desktop;

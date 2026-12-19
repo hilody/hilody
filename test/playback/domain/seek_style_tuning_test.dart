@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/playback/domain/plugin_style_origin.dart';
 import 'package:hilody/src/playback/domain/seek_bar_options.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_tuning.dart';
+import 'package:hilody/src/playback/domain/skin_style_origin.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart' as spec;
@@ -225,10 +225,41 @@ void main() {
       await notifier.update((t) => t.withValue('bars', 'density', 'dense'));
       expect(seen.single.density, WaveDensity.dense);
     });
+    test('retired plugin:<id> tuning entries are ignored on read and dropped on first write', () async {
+      const retiredPlugin = 'plugin:plugin-0123456789abcdef0123456789abcdef';
+      await store.write('playback.seek_bar_tuning', {
+        retiredPlugin: {'stroke': 'dots', 'colour': 'mine'},
+        'bars': {'density': 'loose'},
+      });
+
+      final read = container.read(seekStyleTuningProvider);
+      expect(read.toJson(), {
+        'bars': {'density': 'loose'},
+      });
+      expect(read.entryOf(retiredPlugin), isNull);
+      expect(read.flatOptions(retiredPlugin), FlatSeekOptions.defaults);
+      // Reading does not rewrite the store yet.
+      expect(
+        (store.read('playback.seek_bar_tuning')! as Map).containsKey(
+          retiredPlugin,
+        ),
+        isTrue,
+      );
+
+      // First write cleans up the stale plugin:<id> tuning entry.
+      await container
+          .read(seekStyleTuningProvider.notifier)
+          .update((t) => t.withValue('flat', 'stroke', 'dots'));
+      expect(store.read('playback.seek_bar_tuning'), {
+        'bars': {'density': 'loose'},
+        'flat': {'stroke': 'dots'},
+      });
+    });
   });
 
-  group('plugin styles', () {
-    const id = 'plugin:plugin-0123456789abcdef0123456789abcdef';
+  group('skin styles tuning rules', () {
+    const id = 'skin:skin-0123456789abcdef0123456789abcdef';
+    const retiredPluginId = 'plugin:plugin-0123456789abcdef0123456789abcdef';
     const flatOrigin = {
       'thickness': 'thin',
       'stroke': 'solid',
@@ -238,15 +269,19 @@ void main() {
     };
     const waveOrigin = {'density': 'mid', 'rest': 'dim', 'feedback': 'off'};
 
-    test('ids are shape checked on load', () {
-      final t = SeekStyleTuning.fromJson({
-        id: {'density': 'dense'},
-        'plugin:x': {'density': 'dense'},
-        'plugin:plugin-zz': {'density': 'dense'},
-        'plugin:': {'density': 'dense'},
-      });
-      expect(t.toJson().keys, [id]);
-    });
+    test(
+      'ids are shape checked on load and retired plugin:<id> is ignored',
+      () {
+        final t = SeekStyleTuning.fromJson({
+          id: {'density': 'dense'},
+          retiredPluginId: {'density': 'dense'},
+          'skin:x': {'density': 'dense'},
+          'skin:skin-zz': {'density': 'dense'},
+          'skin:': {'density': 'dense'},
+        });
+        expect(t.toJson().keys, [id]);
+      },
+    );
 
     test('the entry may hold any group key and colour; bad values go', () {
       final t = SeekStyleTuning.fromJson({
@@ -438,59 +473,39 @@ void main() {
       });
     });
 
-    test(
-      'writes, overlays, locks and colour work through PluginStyleOrigin',
-      () {
-        final origin = pluginOrigin(
-          const spec.SeekbarSpec(
-            track: spec.FlatTrack(),
-            primary: spec.SkinRgbColor(0x112233),
-          ),
-        );
-        expect(PluginStyleOrigin.tuningId(installId, skin: true), id);
-        final tuned = origin
-            .withValue(_empty, installId, 'stroke', 'dots', skin: true)
-            .withValue(
-              id,
-              'effect',
-              'comet',
-              origin: origin.values,
-              locked: origin.locked,
-            );
-        final withColour = origin.withValue(
-          tuned,
-          installId,
-          'colour',
-          'mine',
-          skin: true,
-        );
-        expect(withColour.toJson(), {
-          id: {'stroke': 'dots', 'colour': 'mine'},
-        });
-        expect(
-          origin.flatOptions(withColour, installId, skin: true),
-          const FlatSeekOptions(
-            stroke: FlatStroke.dots,
-            effect: FlatEffect.off,
-          ),
-        );
-        expect(origin.usesMyColour(withColour, installId, skin: true), isTrue);
-        expect(origin.changedKeys(withColour, installId, skin: true), [
-          'colour',
-          'stroke',
-        ]);
-        // Plugin key with same hex suffix stays isolated.
-        expect(withColour.flatOptions(pluginId), FlatSeekOptions.defaults);
-        expect(
-          origin
-              .withoutKey(withColour, installId, 'colour', skin: true)
-              .toJson(),
-          {
-            id: {'stroke': 'dots'},
-          },
-        );
-        expect(withColour.colourOf(id, ownColours: false), isNull);
-      },
-    );
+    test('writes, overlays, locks and colour work through SkinStyleOrigin', () {
+      final origin = skinOrigin(
+        const spec.SeekbarSpec(
+          track: spec.FlatTrack(),
+          primary: spec.SkinRgbColor(0x112233),
+        ),
+      );
+      expect(SkinStyleOrigin.tuningId(installId), id);
+      final tuned = origin
+          .withValue(_empty, installId, 'stroke', 'dots')
+          .withValue(
+            id,
+            'effect',
+            'comet',
+            origin: origin.values,
+            locked: origin.locked,
+          );
+      final withColour = origin.withValue(tuned, installId, 'colour', 'mine');
+      expect(withColour.toJson(), {
+        id: {'stroke': 'dots', 'colour': 'mine'},
+      });
+      expect(
+        origin.flatOptions(withColour, installId),
+        const FlatSeekOptions(stroke: FlatStroke.dots, effect: FlatEffect.off),
+      );
+      expect(origin.usesMyColour(withColour, installId), isTrue);
+      expect(origin.changedKeys(withColour, installId), ['colour', 'stroke']);
+      // Retired plugin key with same hex suffix is ignored.
+      expect(withColour.flatOptions(pluginId), FlatSeekOptions.defaults);
+      expect(origin.withoutKey(withColour, installId, 'colour').toJson(), {
+        id: {'stroke': 'dots'},
+      });
+      expect(withColour.colourOf(id, ownColours: false), isNull);
+    });
   });
 }

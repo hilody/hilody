@@ -15,20 +15,11 @@ enum ThemeChoice {
 
 enum AppLanguage { vi, en }
 
-T _byName<T extends Enum>(List<T> values, Object? json) {
-  if (json is String) {
-    for (final v in values) {
-      if (v.name == json) return v;
-    }
-  }
-  throw FormatException('unknown value: $json');
-}
-
 /// Settings key `app.theme`, default [ThemeChoice.system].
 final Setting<ThemeChoice> themeChoiceSetting = Setting(
   'app.theme',
   ThemeChoice.system,
-  decode: (j) => _byName(ThemeChoice.values, j),
+  decode: (j) => enumByName(ThemeChoice.values, j),
   encode: (v) => v.name,
 );
 
@@ -57,7 +48,7 @@ Setting<AppLanguage> _languageSetting(List<String> deviceLanguageCodes) =>
     Setting(
       'app.language',
       defaultLanguageFor(deviceLanguageCodes),
-      decode: (j) => _byName(AppLanguage.values, j),
+      decode: (j) => enumByName(AppLanguage.values, j),
       encode: (v) => v.name,
     );
 
@@ -65,6 +56,16 @@ final themeChoiceProvider =
     NotifierProvider<SettingNotifier<ThemeChoice>, ThemeChoice>(
       () => SettingNotifier(themeChoiceSetting),
     );
+
+/// Settings key `app.language` without a device-locale default: null when not
+/// explicitly saved, so startup fallback screens can honour a user-picked
+/// language and otherwise defer to the platform locale.
+final Setting<AppLanguage?> savedAppLanguageSetting = Setting(
+  'app.language',
+  null,
+  decode: (j) => j == null ? null : enumByName(AppLanguage.values, j),
+  encode: (v) => v?.name,
+);
 
 /// Settings key `app.language`; default from the device locale.
 final appLanguageProvider =

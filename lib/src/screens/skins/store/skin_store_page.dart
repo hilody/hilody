@@ -5,8 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../playback/domain/seek_style_choice.dart';
-import '../../../playback/state/seek_bar_style_provider.dart';
+import '../../../playback/state/seek_skin_random_provider.dart';
 import '../../../plugins/domain/skins/skin_store_models.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
 import '../../../plugins/state/skins/skin_services_provider.dart';
@@ -59,7 +58,7 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
     final filter = ref.watch(skinStoreFilterProvider);
     final bannerRepos = ref.watch(skinStoreBannerReposProvider);
     final actions = ref.watch(skinStoreActionsProvider);
-    final choice = ref.watch(seekStyleChoiceProvider);
+    final selectedSkinId = ref.watch(manuallySelectedSeekSkinIdProvider);
     final activity =
         ref.watch(skinActivityProvider).value ?? const SkinActivitySnapshot();
 
@@ -78,7 +77,7 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
 
     return StoreFrame(
       title: l10n.skinsStoreTitle,
-      parentPath: SettingsPaths.seekBarSkins,
+      parentPath: SettingsPaths.seekBar,
       maxWidth: double.infinity,
       searchController: _search,
       searchHint: l10n.skinsSearchHint,
@@ -140,7 +139,7 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
               context: context,
               l10n: l10n,
               data: data,
-              choice: choice,
+              selectedSkinId: selectedSkinId,
               activity: activity,
               actions: actions,
               footerExtent: footerExtent,
@@ -185,7 +184,7 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
     required BuildContext context,
     required AppLocalizations l10n,
     required SkinStoreView data,
-    required SeekStyleChoice choice,
+    required String? selectedSkinId,
     required SkinActivitySnapshot activity,
     required SkinStoreActions actions,
     required double footerExtent,
@@ -203,7 +202,10 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
       itemKey: (i) => ValueKey(items[i].installId),
       itemBuilder: (context, i) {
         final item = items[i];
-        final inUse = choice == SkinSeekStyle(item.installId);
+        final inUse = isManuallySelectedSeekSkin(
+          selectedSkinId,
+          item.installId,
+        );
         final updating = activity.updating.contains(item.installId);
         return SkinStoreCard(
           item: item,

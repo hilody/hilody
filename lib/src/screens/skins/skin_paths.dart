@@ -1,5 +1,4 @@
-/// Locations of the hidden skin store and preview pages under Settings (D10:
-/// wired with entry points in phase 6).
+/// Locations of the skin store, preview, and repositories pages under Settings.
 abstract final class SkinPaths {
   static const store = '/settings/skins';
   static const preview = '/settings/skins/preview';

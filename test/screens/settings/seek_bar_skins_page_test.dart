@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
@@ -6,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/domain/waveform.dart';
@@ -14,24 +15,31 @@ import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.da
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_providers.dart';
 import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_limits.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_actions.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_preview_tile.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_retry.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skins_page.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_style_page.dart';
+import 'package:hilody/src/screens/skins/skin_paths.dart';
+import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
-    show Brightness, Icon, SnackBar, TextButton;
+    show Brightness, FilledButton, Icon, SnackBar, TextButton;
 
+import '../../playback/support/fake_skin_codec.dart';
 import '../../plugins/fixtures/image_bytes.dart';
 import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
+import '../skins/support/skin_store_fixtures.dart';
 import 'support/settings_host.dart';
 
 String _skinId(int n) => 'skin-${n.toRadixString(16).padLeft(32, '0')}';
@@ -164,7 +172,7 @@ void main() {
         var storeOpened = 0;
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
@@ -235,7 +243,7 @@ void main() {
         final fake = _FakeInstalledSkins(const AsyncLoading());
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -287,7 +295,7 @@ void main() {
     testWidgets('mobile uses 2-column grid', (tester) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBarSkins,
+        location: SettingsPaths.seekBar,
         size: const Size(400, 1400),
         reduceMotion: true,
         scaffold: true,
@@ -307,7 +315,7 @@ void main() {
     testWidgets('desktop uses 3-column grid inside 760 width', (tester) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBarSkins,
+        location: SettingsPaths.seekBar,
         size: const Size(1400, 1000),
         reduceMotion: true,
         scaffold: true,
@@ -331,7 +339,7 @@ void main() {
     testWidgets('200% text scale stacks cards in 1 column', (tester) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBarSkins,
+        location: SettingsPaths.seekBar,
         size: const Size(400, 1600),
         textScale: 2,
         reduceMotion: true,
@@ -385,7 +393,7 @@ void main() {
 
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(1400, 1600),
           reduceMotion: true,
           scaffold: true,
@@ -479,7 +487,7 @@ void main() {
         );
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -536,7 +544,7 @@ void main() {
         String? removedId;
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -589,7 +597,7 @@ void main() {
 
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -667,7 +675,7 @@ void main() {
 
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -767,7 +775,7 @@ void main() {
         // Light theme requests light.png.
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(1400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -835,7 +843,7 @@ void main() {
       );
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBarSkins,
+        location: SettingsPaths.seekBar,
         size: const Size(1400, 1400),
         reduceMotion: true,
         scaffold: true,
@@ -868,7 +876,7 @@ void main() {
 
           await pumpSettings(
             tester,
-            location: SettingsPaths.seekBarSkins,
+            location: SettingsPaths.seekBar,
             size: pageSize,
             reduceMotion: true,
             scaffold: true,
@@ -975,7 +983,7 @@ void main() {
         );
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -1028,7 +1036,7 @@ void main() {
       (tester) async {
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1200),
           reduceMotion: true,
           scaffold: true,
@@ -1059,7 +1067,7 @@ void main() {
       (tester) async {
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(1400, 1000),
           reduceMotion: true,
           scaffold: true,
@@ -1106,7 +1114,7 @@ void main() {
     ) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBarSkins,
+        location: SettingsPaths.seekBar,
         size: size,
         reduceMotion: true,
         scaffold: true,
@@ -1182,7 +1190,7 @@ void main() {
 
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
@@ -1258,7 +1266,7 @@ void main() {
 
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
@@ -1385,7 +1393,7 @@ void main() {
 
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           locale: const Locale('vi'),
           size: const Size(400, 1800),
           reduceMotion: true,
@@ -1433,7 +1441,7 @@ void main() {
 
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
@@ -1479,7 +1487,7 @@ void main() {
 
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
@@ -1517,9 +1525,9 @@ void main() {
     );
   });
 
-  group('hidden route D10 parity', () {
+  group('phase 6a wiring: entry route, actions, and decode-failure Retry', () {
     testWidgets(
-      'Appearance settings still opens /settings/appearance/seek-bar (live page unchanged)',
+      'Appearance settings opens SeekBarSkinsPage at SettingsPaths.seekBar',
       (tester) async {
         final h = await pumpSettings(
           tester,
@@ -1534,8 +1542,691 @@ void main() {
           h.router.routerDelegate.currentConfiguration.last.matchedLocation,
           SettingsPaths.seekBar,
         );
-        expect(find.byType(SeekBarStylePage), findsOneWidget);
-        expect(find.byType(SeekBarSkinsPage), findsNothing);
+        expect(find.byType(SeekBarSkinsPage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'default seekBarSkinActionsProvider opens SkinStorePage from Store and + Add',
+      (tester) async {
+        final emptyFixture = SkinStoreFixture();
+        final hEmpty = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1400),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: emptyFixture.overrides(),
+        );
+
+        // "+ Add" opens SkinStorePage at SkinPaths.store.
+        await tester.ensureVisible(find.text('Add'));
+        await tester.tap(find.text('Add'));
+        await tester.pumpAndSettle();
+        expect(
+          hEmpty
+              .router
+              .routerDelegate
+              .currentConfiguration
+              .last
+              .matchedLocation,
+          SkinPaths.store,
+        );
+        expect(find.byType(SkinStorePage), findsOneWidget);
+
+        // Back returns to SeekBarSkinsPage; "Store" text button opens store too.
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SeekBarSkinsPage), findsOneWidget);
+        await tester.tap(find.widgetWithText(TextButton, 'Store'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SkinStorePage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'default seekBarSkinActionsProvider invokes removeSkinFlow from skin sheet',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final withSkin = SkinStoreFixture(items: [neon]);
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1400),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: withSkin.overrides(),
+        );
+        await tester.ensureVisible(_cardByTitle('Neon'));
+        await tester.longPress(_cardByTitle('Neon'));
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove Neon?'), findsOneWidget);
+        await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+        await tester.pumpAndSettle();
+        expect(withSkin.skinOps.removedIds, [neon.installId]);
+      },
+    );
+
+    testWidgets(
+      'Retry on a decode-failed skin card clears skinDecodeFailuresProvider and re-reads assets',
+      (tester) async {
+        final valid = (await tester.runAsync(_validPng))!;
+        final codec = FakeCodecFactory();
+        var shouldFail = true;
+        var assetReads = 0;
+        const spriteSpec = SeekbarSpec(
+          track: FlatTrack(),
+          thumb: SpriteThumb(
+            image: 'assets/t.png',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+          ),
+        );
+        final flaky = InstalledSkinSeekStyle(
+          installId: _skinId(1),
+          name: 'Flaky',
+          version: 1,
+          sha256: 'sha-1',
+          revision: 1,
+          spec: spriteSpec,
+          previewLight: 'seekbar-light.png',
+          previewDark: 'seekbar-dark.png',
+          readAsset: (name) async {
+            assetReads++;
+            if (shouldFail) return null;
+            return valid;
+          },
+          readPreview: (_) async => valid,
+        );
+        final pkgBroken = _skin(
+          2,
+          name: 'MissingPkg',
+          unreadable: UnreadableReason.packageMissing,
+        );
+
+        final store = MemorySettingsStore();
+        await store.write(
+          seekStyleChoiceSetting.key,
+          SkinSeekStyle(flaky.installId).wire,
+        );
+
+        final h = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          store: store,
+          overrides: [
+            _FakeInstalledSkins(
+              AsyncData(InstalledSkinSeekStyles([flaky, pkgBroken])),
+            ).asOverride,
+            seekSkinLoaderProvider.overrideWithValue(codec.loader()),
+          ],
+        );
+
+        // Initial decode of the chosen Flaky skin fails and marks it unreadable.
+        await pumpUntil(
+          tester,
+          () => h.container.read(skinDecodeFailuresProvider).isFailed(flaky),
+          what: 'flaky skin marked failed in skinDecodeFailuresProvider',
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<KSeekStyleCard>(_cardByTitle('Flaky')).unreadable,
+          isTrue,
+        );
+        expect(
+          find.descendant(
+            of: _cardByTitle('Flaky'),
+            matching: find.widgetWithText(TextButton, 'Retry'),
+          ),
+          findsOneWidget,
+        );
+        // Package-missing card does NOT offer decode Retry.
+        expect(
+          find.descendant(
+            of: _cardByTitle('MissingPkg'),
+            matching: find.widgetWithText(TextButton, 'Retry'),
+          ),
+          findsNothing,
+        );
+
+        // Tapping Retry while still broken re-reads and returns to unreadable.
+        final readsBefore = assetReads;
+        final retryBtn = find.descendant(
+          of: _cardByTitle('Flaky'),
+          matching: find.widgetWithText(TextButton, 'Retry'),
+        );
+        await tester.ensureVisible(retryBtn);
+        await tester.tap(retryBtn);
+        await pumpUntil(
+          tester,
+          () =>
+              assetReads > readsBefore &&
+              h.container.read(skinDecodeFailuresProvider).isFailed(flaky),
+          what: 'retry re-read and re-marked still-broken skin',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<KSeekStyleCard>(_cardByTitle('Flaky')).unreadable,
+          isTrue,
+        );
+
+        // Now fix the asset and tap Retry -> failure clears, re-reads, and card
+        // becomes readable and selected again.
+        shouldFail = false;
+        final readsBeforeRecover = assetReads;
+        await tester.tap(retryBtn);
+        await pumpUntil(
+          tester,
+          () =>
+              assetReads > readsBeforeRecover &&
+              !h.container.read(skinDecodeFailuresProvider).isFailed(flaky),
+          what: 'retry cleared failure and decoded recovered skin',
+        );
+        await tester.pumpAndSettle();
+        expect(
+          h.container.read(skinDecodeFailuresProvider).isFailed(flaky),
+          isFalse,
+        );
+        expect(
+          tester.widget<KSeekStyleCard>(_cardByTitle('Flaky')).unreadable,
+          isFalse,
+        );
+        expect(
+          tester.widget<KSeekStyleCard>(_cardByTitle('Flaky')).selected,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'retrying one of two failed skins only re-reads its assets and preserves the other failure',
+      (tester) async {
+        final valid = (await tester.runAsync(_validPng))!;
+        final codec = FakeCodecFactory();
+        var readsA = 0;
+        var readsB = 0;
+        const spriteSpec = SeekbarSpec(
+          track: FlatTrack(),
+          thumb: SpriteThumb(
+            image: 'assets/t.png',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+          ),
+        );
+        final flakyA = InstalledSkinSeekStyle(
+          installId: _skinId(1),
+          name: 'FlakyA',
+          version: 1,
+          sha256: 'sha-a',
+          revision: 1,
+          spec: spriteSpec,
+          previewLight: 'seekbar-light.png',
+          previewDark: 'seekbar-dark.png',
+          readAsset: (_) async {
+            readsA++;
+            return valid;
+          },
+          readPreview: (_) async => valid,
+        );
+        final flakyB = InstalledSkinSeekStyle(
+          installId: _skinId(2),
+          name: 'FlakyB',
+          version: 1,
+          sha256: 'sha-b',
+          revision: 1,
+          spec: spriteSpec,
+          previewLight: 'seekbar-light.png',
+          previewDark: 'seekbar-dark.png',
+          readAsset: (_) async {
+            readsB++;
+            return null;
+          },
+          readPreview: (_) async => valid,
+        );
+
+        final h = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            _FakeInstalledSkins(
+              AsyncData(InstalledSkinSeekStyles([flakyA, flakyB])),
+            ).asOverride,
+            seekSkinLoaderProvider.overrideWithValue(codec.loader()),
+          ],
+        );
+
+        // Seed both unselected skins as failed.
+        h.container.read(skinDecodeFailuresProvider.notifier)
+          ..markFailed(flakyA)
+          ..markFailed(flakyB);
+        await tester.pumpAndSettle();
+
+        expect(readsA, 0);
+        expect(readsB, 0);
+        expect(
+          tester.widget<KSeekStyleCard>(_cardByTitle('FlakyA')).unreadable,
+          isTrue,
+        );
+        expect(
+          tester.widget<KSeekStyleCard>(_cardByTitle('FlakyB')).unreadable,
+          isTrue,
+        );
+
+        final retryA = find.descendant(
+          of: _cardByTitle('FlakyA'),
+          matching: find.widgetWithText(TextButton, 'Retry'),
+        );
+        await tester.ensureVisible(retryA);
+        await tester.tap(retryA);
+        await pumpUntil(
+          tester,
+          () =>
+              readsA > 0 &&
+              !h.container.read(skinDecodeFailuresProvider).isFailed(flakyA),
+          what: 'FlakyA re-read and recovered on retry',
+        );
+        await tester.pumpAndSettle();
+
+        expect(readsA, 1);
+        expect(readsB, 0);
+        expect(
+          h.container.read(skinDecodeFailuresProvider).isFailed(flakyA),
+          isFalse,
+        );
+        expect(
+          h.container.read(skinDecodeFailuresProvider).isFailed(flakyB),
+          isTrue,
+        );
+        expect(
+          tester.widget<KSeekStyleCard>(_cardByTitle('FlakyA')).unreadable,
+          isFalse,
+        );
+        expect(
+          tester.widget<KSeekStyleCard>(_cardByTitle('FlakyB')).unreadable,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'unexpected decode exception during Retry is logged and recorded for the still-current stamp',
+      (tester) async {
+        final valid = (await tester.runAsync(_validPng))!;
+        const spriteSpec = SeekbarSpec(
+          track: FlatTrack(),
+          thumb: SpriteThumb(
+            image: 'assets/t.png',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+          ),
+        );
+        final skin = InstalledSkinSeekStyle(
+          installId: _skinId(1),
+          name: 'Crasher',
+          version: 1,
+          sha256: 'sha-crash',
+          revision: 1,
+          spec: spriteSpec,
+          previewLight: 'seekbar-light.png',
+          previewDark: 'seekbar-dark.png',
+          readAsset: (_) async => valid,
+          readPreview: (_) async => valid,
+        );
+        final logs = <LogRecord>[];
+        final logSub = Logger('seek_bar_skin_retry').onRecord.listen((r) {
+          if (r.loggerName == 'seek_bar_skin_retry') logs.add(r);
+        });
+        addTearDown(logSub.cancel);
+
+        var decodeCalls = 0;
+
+        final h = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([skin])))
+                .asOverride,
+            seekSkinStyleProvider.overrideWith((ref, key) async {
+              decodeCalls++;
+              throw StateError('unexpected codec crash');
+            }),
+          ],
+        );
+
+        h.container.read(skinDecodeFailuresProvider.notifier).markFailed(skin);
+        await tester.pumpAndSettle();
+
+        final retryBtn = find.descendant(
+          of: _cardByTitle('Crasher'),
+          matching: find.widgetWithText(TextButton, 'Retry'),
+        );
+        await tester.ensureVisible(retryBtn);
+        await tester.tap(retryBtn);
+        await pumpUntil(
+          tester,
+          () =>
+              decodeCalls == 1 &&
+              h.container.read(skinDecodeFailuresProvider).isFailed(skin),
+          what: 'thrown decode error recorded as failure on retry',
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          logs.any((r) => r.message.contains('Retrying skin decode failed')),
+          isTrue,
+        );
+        expect(
+          tester.widget<KSeekStyleCard>(_cardByTitle('Crasher')).unreadable,
+          isTrue,
+        );
+      },
+    );
+
+    testWidgets(
+      'superseded retry decode exception is ignored when skin stamp updates before failure',
+      (tester) async {
+        final valid = (await tester.runAsync(_validPng))!;
+        const spriteSpec = SeekbarSpec(
+          track: FlatTrack(),
+          thumb: SpriteThumb(
+            image: 'assets/t.png',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+          ),
+        );
+        final skin = InstalledSkinSeekStyle(
+          installId: _skinId(1),
+          name: 'Crasher',
+          version: 1,
+          sha256: 'sha-crash',
+          revision: 1,
+          spec: spriteSpec,
+          previewLight: 'seekbar-light.png',
+          previewDark: 'seekbar-dark.png',
+          readAsset: (_) async => valid,
+          readPreview: (_) async => valid,
+        );
+        final updated = InstalledSkinSeekStyle(
+          installId: skin.installId,
+          name: 'Crasher',
+          version: 2,
+          sha256: 'sha-v2',
+          revision: 2,
+          spec: spriteSpec,
+          previewLight: 'seekbar-light.png',
+          previewDark: 'seekbar-dark.png',
+          readAsset: (_) async => valid,
+          readPreview: (_) async => valid,
+        );
+        final pending = Completer<DecodedSkin>();
+        final fakeSkins = _FakeInstalledSkins(
+          AsyncData(InstalledSkinSeekStyles([skin])),
+        );
+        final logs = <LogRecord>[];
+        final logSub = Logger('seek_bar_skin_retry').onRecord.listen((r) {
+          if (r.loggerName == 'seek_bar_skin_retry') logs.add(r);
+        });
+        addTearDown(logSub.cancel);
+        final h = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            fakeSkins.asOverride,
+            seekSkinStyleProvider.overrideWith((ref, key) => pending.future),
+          ],
+        );
+
+        h.container.read(skinDecodeFailuresProvider.notifier).markFailed(skin);
+        await tester.pumpAndSettle();
+
+        final retryBtn = find.descendant(
+          of: _cardByTitle('Crasher'),
+          matching: find.widgetWithText(TextButton, 'Retry'),
+        );
+        await tester.ensureVisible(retryBtn);
+        await tester.tap(retryBtn);
+        await tester.pump();
+
+        // Update installed skin stamp before old retry future rejects.
+        fakeSkins.emit([updated]);
+        await tester.pump();
+        pending.completeError(StateError('late crash for old stamp'));
+        await tester.runAsync(pumpEventQueue);
+        await tester.pumpAndSettle();
+
+        expect(
+          h.container.read(skinDecodeFailuresProvider).isFailed(updated),
+          isFalse,
+        );
+        expect(h.container.read(skinDecodeFailuresProvider).isEmpty, isTrue);
+        expect(
+          logs,
+          isEmpty,
+          reason: 'stale retry error must not log after stamp changed',
+        );
+      },
+    );
+
+    testWidgets(
+      'overlapping same-stamp retry ignores late error from the superseded first attempt',
+      (tester) async {
+        final valid = (await tester.runAsync(_validPng))!;
+        const spriteSpec = SeekbarSpec(
+          track: FlatTrack(),
+          thumb: SpriteThumb(
+            image: 'assets/t.png',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+          ),
+        );
+        final skin = InstalledSkinSeekStyle(
+          installId: _skinId(1),
+          name: 'Overlap',
+          version: 1,
+          sha256: 'sha-overlap',
+          revision: 1,
+          spec: spriteSpec,
+          previewLight: 'seekbar-light.png',
+          previewDark: 'seekbar-dark.png',
+          readAsset: (_) async => valid,
+          readPreview: (_) async => valid,
+        );
+        final firstAttempt = Completer<DecodedSkin>();
+        final secondAttempt = Completer<DecodedSkin>();
+        var decodeCalls = 0;
+        final logs = <LogRecord>[];
+        final logSub = Logger('seek_bar_skin_retry').onRecord.listen((r) {
+          if (r.loggerName == 'seek_bar_skin_retry') logs.add(r);
+        });
+        addTearDown(logSub.cancel);
+
+        final h = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([skin])))
+                .asOverride,
+            seekSkinStyleProvider.overrideWith((ref, key) {
+              decodeCalls++;
+              return decodeCalls == 1
+                  ? firstAttempt.future
+                  : secondAttempt.future;
+            }),
+          ],
+        );
+
+        h.container.read(skinDecodeFailuresProvider.notifier).markFailed(skin);
+        await tester.pumpAndSettle();
+
+        // Trigger first retry via button, then start a second same-stamp retry
+        // before the first completes.
+        final retryBtn = find.descendant(
+          of: _cardByTitle('Overlap'),
+          matching: find.widgetWithText(TextButton, 'Retry'),
+        );
+        await tester.ensureVisible(retryBtn);
+        await tester.tap(retryBtn);
+        await tester.pump();
+        expect(decodeCalls, 1);
+
+        retrySkinDecode(tester.element(_cardByTitle('Overlap')), skin);
+        await tester.pump();
+        expect(decodeCalls, 2);
+
+        // First (superseded) attempt errors out -> must be ignored completely.
+        firstAttempt.completeError(StateError('late first attempt crash'));
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+
+        expect(h.container.read(skinDecodeFailuresProvider).isEmpty, isTrue);
+        expect(logs, isEmpty);
+
+        // Second attempt resolves cleanly.
+        secondAttempt.complete(DecodedSkin());
+        await tester.runAsync(pumpEventQueue);
+        await tester.pumpAndSettle();
+        expect(h.container.read(skinDecodeFailuresProvider).isEmpty, isTrue);
+        expect(logs, isEmpty);
+      },
+    );
+  });
+
+  group('built-in styles, ★ fallback, and no-waveform preview parity', () {
+    testWidgets(
+      'choosing each built-in card writes playback.seek_bar_style and header back returns to Appearance',
+      (tester) async {
+        const names = {
+          'bars': 'Bars',
+          'dots': 'Dots',
+          'line': 'Line',
+          'mirror': 'Mirror',
+          'squiggle': 'Squiggle',
+          'strands': 'Strands',
+          'flat': 'Flat bar',
+        };
+        final h = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+        );
+        final order = [...names.entries.skip(1), names.entries.first];
+        for (final MapEntry(key: stored, value: label) in order) {
+          await tester.ensureVisible(_cardByTitle(label));
+          await tester.pumpAndSettle();
+          await tester.tap(_cardByTitle(label));
+          await tester.pumpAndSettle();
+          expect(h.store.read('playback.seek_bar_style'), stored);
+          expect(_selectedCard(label), findsOneWidget);
+        }
+
+        await tester.ensureVisible(find.byType(PageHeader));
+        await tester.pumpAndSettle();
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+        expect(
+          h.router.routerDelegate.currentConfiguration.last.matchedLocation,
+          SettingsPaths.appearance,
+        );
+      },
+    );
+
+    testWidgets(
+      '★ defaults to Flat bar, moves to another built-in without changing main style, and Xem trước falls back to ★ when track has no waveform',
+      (tester) async {
+        SeekBarStyle drawn(WidgetTester tester) {
+          final bar = tester.widget<SeekDemoBar>(
+            find
+                .descendant(
+                  of: find.byType(SeekPreviewCard),
+                  matching: find.byType(SeekDemoBar),
+                )
+                .first,
+          );
+          return bar.style ?? bar.draw!.base;
+        }
+
+        final h = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1600),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            playerCreatedProvider.overrideWithValue(true),
+            nowPlayingProvider.overrideWith(
+              (ref) => Stream.value(const NowPlaying(entryId: 7)),
+            ),
+            waveformProvider.overrideWith(
+              (ref) => Stream.value(
+                const WaveformView(entryId: 7, status: WaveformStatus.none),
+              ),
+            ),
+          ],
+        );
+
+        // Bars is chosen (needs waveform), track has no waveform -> preview
+        // draws ★ Flat bar and shows notice while footer names Bars.
+        expect(drawn(tester), SeekBarStyle.flat);
+        expect(find.text('Use ★ Flat bar'), findsOneWidget);
+        expect(find.text('In use: Bars'), findsOneWidget);
+        expect(
+          find.text(
+            'This track has no waveform yet, so the fallback style ★ Flat bar '
+            'is shown. Bars will show on a track with a waveform.',
+          ),
+          findsOneWidget,
+        );
+
+        // Move ★ to Squiggle -> preview updates to Squiggle, main stays Bars.
+        await tester.ensureVisible(find.text('While a track has no waveform'));
+        await tester.tap(find.text('While a track has no waveform'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(SelectionRow),
+            matching: find.text('Squiggle'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(h.store.read('playback.seek_bar_fallback'), 'squiggle');
+        expect(h.store.read('playback.seek_bar_style'), isNull);
+        expect(find.text('Use ★ Squiggle'), findsOneWidget);
+        expect(drawn(tester), SeekBarStyle.squiggle);
       },
     );
   });

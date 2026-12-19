@@ -57,7 +57,6 @@ String packageProblemText(AppLocalizations l10n, PackageProblem problem) {
           : l10n.pluginsReasonInvalidManifest(detail),
     UnknownConfigFormat() => l10n.pluginsReasonUnknownFormat(detail),
     NeedsNewerApp() => l10n.pluginsReasonNeedsNewerApp,
-    UnsupportedFeature() => l10n.pluginsReasonNeedsNewerApp,
     UnsupportedKind() => l10n.pluginsReasonUnsupportedKind,
     InvalidHost() => l10n.pluginsReasonBadHost(detail),
     InvalidWildcardHost() => l10n.pluginsReasonBadWildcard(detail),
@@ -120,14 +119,6 @@ String _assetSizeText(
     maxSeekbarImageSide,
   );
 }
-
-/// Whether an image of a seek bar package is among the reasons (the box then
-/// adds its note on what images are allowed).
-bool hasImageReason(InstallProblem problem) => problem.reasons.any(
-  (r) =>
-      r is PackageReason &&
-      (r.problem is InvalidAsset || r.problem is MissingAsset),
-);
 
 /// Whether a host line is among the reasons (the box then adds its note that
 /// only public names are allowed).
