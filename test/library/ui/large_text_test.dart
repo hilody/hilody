@@ -160,7 +160,7 @@ void main() {
     );
     expect(find.byType(LibraryEmptyState), findsOneWidget);
     expect(tester.takeException(), isNull);
-    final button = find.text('Choose music folders');
+    final button = find.text('Add music folders');
     expect(button, findsOneWidget);
     // The button is below the fold until the state is scrolled.
     expect(tester.getBottomLeft(button).dy, greaterThan(320));

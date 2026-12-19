@@ -34,6 +34,13 @@ Future<ScanOutcome> runScanPass(
     hooks.onStatus(
       const ScanRunning(phase: ScanPhase.listing, done: 0, total: 0),
     );
+    final folders = await liveScanFolders(d.db);
+    if (folders.isEmpty) {
+      await _applyDuplicateHiding(d, hooks);
+      if (hooks.shouldStop()) return out..stopped = true;
+      out.counts = await countsForFinished(d.db);
+      return out;
+    }
     final perms = await d.permissions.status();
     if (perms.audioBlocked) {
       return out..failureKind = 'permission';
@@ -43,7 +50,7 @@ Future<ScanOutcome> runScanPass(
     var doneBefore = 0;
     var totalBefore = 0;
     try {
-      for (final folder in await liveScanFolders(d.db)) {
+      for (final folder in folders) {
         if (hooks.shouldStop()) break;
         if (session.stuck.contains(folder.root)) {
           _log.warning('${folder.root}: skipped, a native call is still stuck');

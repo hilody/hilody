@@ -117,6 +117,19 @@ void main() {
     expect(await db.select(db.tracks).get(), isEmpty);
   });
 
+  test('with no local folders, denied audio permission does not fail with permission', () async {
+    final out = await run(
+      MapCatalog(const {}),
+      permissions: const MediaPermissionState(
+        audio: MediaPermissionStatus.denied,
+        images: MediaPermissionStatus.denied,
+      ),
+    );
+    expect(out.failureKind, isNull);
+    expect(out.counts?.tracks, 0);
+    expect(reader.readCount, 0);
+  });
+
   test(
     'without the images permission covers are made without sidecars',
     () async {

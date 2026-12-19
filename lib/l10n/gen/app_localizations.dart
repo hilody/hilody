@@ -2331,7 +2331,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryChooseFolders.
   ///
   /// In en, this message translates to:
-  /// **'Choose music folders'**
+  /// **'Add music folders'**
   String get libraryChooseFolders;
 
   /// No description provided for @libraryPlayFailed.

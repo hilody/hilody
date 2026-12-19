@@ -6,7 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../library_settings_links.dart';
 
 /// Shown instead of every list when the library holds no visible track.
-/// "Chọn thư mục nhạc" opens Settings › Library at the music folders.
+/// "Thêm thư mục nhạc" opens Settings › Library at the music folders.
 class LibraryEmptyState extends ConsumerWidget {
   const LibraryEmptyState({super.key});
 

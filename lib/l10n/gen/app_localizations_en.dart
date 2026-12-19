@@ -1583,7 +1583,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryEmptyMessage => 'No songs in the chosen folders.';
 
   @override
-  String get libraryChooseFolders => 'Choose music folders';
+  String get libraryChooseFolders => 'Add music folders';
 
   @override
   String get libraryPlayFailed => 'Could not start playback';

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/scan_status.dart';
+import '../../state/music_folders_providers.dart';
 import '../../state/scan_providers.dart';
 
 /// Thin line under the sub-tabs while a scan runs: what it is doing and, once
@@ -18,6 +19,9 @@ class ScanBanner extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     if (status is ScanFailed && status.kind == 'permission') {
+      final hasLocalFolders =
+          ref.watch(musicFoldersProvider).value?.isNotEmpty ?? false;
+      if (!hasLocalFolders) return const SizedBox.shrink();
       return _PermissionBanner(l10n: l10n);
     }
     if (status is! ScanRunning) return const SizedBox.shrink();

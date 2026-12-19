@@ -68,26 +68,22 @@ Future<(GoRouter, ProviderContainer)> _pump(
 }
 
 void main() {
-  testWidgets(
-    '"Choose music folders" opens Settings › Library, focus folders',
-    (tester) async {
-      final (router, container) = await _pump(
-        tester,
-        const LibraryEmptyState(),
-      );
-      final button = tester.widget<FilledButton>(
-        find.widgetWithText(FilledButton, 'Choose music folders'),
-      );
-      expect(button.onPressed, isNotNull);
-      await tester.tap(find.text('Choose music folders'));
-      await tester.pumpAndSettle();
-      expect(find.text('library settings'), findsOneWidget);
-      expect(
-        router.routerDelegate.currentConfiguration.uri.toString(),
-        librarySettingsFoldersLocation,
-      );
-    },
-  );
+  testWidgets('"Add music folders" opens Settings › Library, focus folders', (
+    tester,
+  ) async {
+    final (router, container) = await _pump(tester, const LibraryEmptyState());
+    final button = tester.widget<FilledButton>(
+      find.widgetWithText(FilledButton, 'Add music folders'),
+    );
+    expect(button.onPressed, isNotNull);
+    await tester.tap(find.text('Add music folders'));
+    await tester.pumpAndSettle();
+    expect(find.text('library settings'), findsOneWidget);
+    expect(
+      router.routerDelegate.currentConfiguration.uri.toString(),
+      librarySettingsFoldersLocation,
+    );
+  });
 
   testWidgets('the empty-library scan card offers "Change folders"', (
     tester,
