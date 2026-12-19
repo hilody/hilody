@@ -620,6 +620,20 @@
       }
     }
   },
+  "playbackNoticeFailedGoneMany": "Bỏ qua “{title}” và {others} bài nữa: không còn trên {source}",
+  "@playbackNoticeFailedGoneMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "playbackNoticeFailedCode": "Không phát được “{title}” ({code})",
   "@playbackNoticeFailedCode": {
     "placeholders": {

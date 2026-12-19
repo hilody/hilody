@@ -143,9 +143,11 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
     (watching all five tables), selecting `sources.uid AS source_uid` and
     producing `LyricsFacts` (including `SourceItem` for live `plugin` +
     `remote` tracks, and `CloudLyricsItem` in `cloudItem` for live `subsonic` /
-    `webdav` tracks with `status` `present` or `remote` — WebDAV only when
-    `track_details.lrc_locator` is non-empty so missing sidecars incur no
-    network request). Audio path and playability come exclusively from
+    `webdav` tracks with `status` `present` or `remote` — scanned `present`
+    WebDAV rows only when `track_details.lrc_locator` is non-empty so missing
+    sidecars incur no network request, while unscanned browsed `remote` WebDAV
+    rows fall back to the sibling `<stem>.lrc` path when `lrc_locator` is not
+    yet recorded). Audio path and playability come exclusively from
     `PlayableResolver`.
   - `lyrics_choice_store.dart` / `lyricsChoiceCommandsProvider` expose
     `setOff`, `setFile`, `clear`, and `toggle` on `track_lyrics_choices`.

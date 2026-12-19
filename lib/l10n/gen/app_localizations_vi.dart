@@ -957,6 +957,15 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeFailedGoneMany(
+    String title,
+    String others,
+    String source,
+  ) {
+    return 'Bỏ qua “$title” và $others bài nữa: không còn trên $source';
+  }
+
+  @override
   String playbackNoticeFailedCode(String title, String code) {
     return 'Không phát được “$title” ($code)';
   }

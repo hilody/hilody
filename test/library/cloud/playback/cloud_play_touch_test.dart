@@ -20,12 +20,16 @@ import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/player_ready.dart';
+import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/storage/data/net/host_limiter.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_auth.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
@@ -212,12 +216,16 @@ void main() {
     expect(touched, ['src:sub-1', 'src:dav-1']);
     expect(refreshed, [subTrack1, subTrack2]);
 
-    // After 1 minute, replaying subTrack1 in a new entry touches again but does NOT re-refresh.
+    // After 1 minute (past both touchThrottle and refreshThrottle), replaying
+    // subTrack1 in a new entry touches and refreshes again.
     clock = DateTime.utc(2026, 12, 17, 12, 1, 1);
     touch.onOpenedPlaying((entryId: 5, trackId: TrackId(subTrack1), loadId: 5));
-    await until(() => touched.length == 3, what: 'replay touch after minute');
+    await until(
+      () => touched.length == 3 && refreshed.length == 3,
+      what: 'replay touch and refresh after throttle',
+    );
     expect(touched, ['src:sub-1', 'src:dav-1', 'src:sub-1']);
-    expect(refreshed, [subTrack1, subTrack2]);
+    expect(refreshed, [subTrack1, subTrack2, subTrack1]);
   });
 
   test('play-touch waits for engine load (ignores focus denial and failed/delayed opens) and touches consecutive copies', () async {
@@ -290,7 +298,8 @@ void main() {
     expect(refreshed, isEmpty);
 
     // 3. Consecutive copies of the same track: first EngineLoaded touches & refreshes;
-    //    second copy >60s later touches again while keeping the per-track refresh throttle.
+    //    within the refresh throttle a replay does not refetch, while after the
+    //    throttle (>30 s) a new play refetches again.
     await h.c.playTracks([subTrack, subTrack], context: ctx);
     await h.settle();
     await pumpEventQueue();
@@ -308,6 +317,14 @@ void main() {
     expect(touched, ['src:sub-ctrl']);
     expect(refreshed, [subTrack.value]);
 
+    // Rapid replay within 30 s stays throttled.
+    clock = clock.add(const Duration(seconds: 10));
+    touch.onOpenedPlaying((entryId: 99, trackId: subTrack, loadId: 99));
+    await pumpEventQueue();
+    expect(refreshed, [subTrack.value]);
+
+    // Advancing past both touchThrottle (60 s) and refreshThrottle (30 s)
+    // triggers both touch and a fresh metadata refresh on the next play.
     clock = clock.add(const Duration(seconds: 61));
     h.engine.emit(EngineAdvanced(secondMedia.token));
     await h.settle();
@@ -318,11 +335,11 @@ void main() {
     h.engine.emit(EngineLoaded(secondMedia.token, const Duration(minutes: 3)));
     await h.settle();
     await until(
-      () => touched.length == 2,
-      what: 'second consecutive copy touched',
+      () => touched.length == 2 && refreshed.length == 2,
+      what: 'second consecutive copy touched and refreshed after throttle',
     );
     expect(touched, ['src:sub-ctrl', 'src:sub-ctrl']);
-    expect(refreshed, [subTrack.value]);
+    expect(refreshed, [subTrack.value, subTrack.value]);
   });
 
   test('needsLogin Subsonic account skips refresh without consuming session throttle', () async {
@@ -837,6 +854,170 @@ void main() {
       expect(line, isNot(contains('http://')));
       expect(line, isNot(contains('https://')));
     }
+  });
+
+  test('replaying a Subsonic Library track after the refresh throttle refetches getSong and updates edited title', () async {
+    var serverTitle = 'Moon';
+    var getSongCalls = 0;
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((req) async {
+      if (req.uri.path.endsWith('/rest/getSong.view')) {
+        getSongCalls++;
+        req.response
+          ..statusCode = 200
+          ..headers.set('content-type', 'application/json')
+          ..write(
+            jsonEncode({
+              'subsonic-response': {
+                'status': 'ok',
+                'version': '1.16.1',
+                'song': {
+                  'id': 'moon-1',
+                  'title': serverTitle,
+                  'artist': 'Fixture',
+                  'album': 'Moon',
+                  'duration': 378,
+                },
+              },
+            }),
+          );
+        await req.response.close();
+        return;
+      }
+      req.response.statusCode = 404;
+      await req.response.close();
+    });
+
+    final db = openTestDb();
+    addTearDown(db.close);
+    final hostUrl = 'http://127.0.0.1:${server.port}';
+    final subSource = await _insertSource(
+      db,
+      uid: 'src:sub-replay',
+      kind: SourceKind.subsonic,
+      name: 'Navidrome',
+      root: hostUrl,
+      account: 'alice',
+    );
+    final trackId = await _insertTrack(
+      db,
+      sourceId: subSource,
+      uid: 'trk:moon-1',
+      locator: 'moon-1',
+      title: 'Moon',
+    );
+    await (db.update(db.tracks)..where((t) => t.id.equals(trackId))).write(
+      const TracksCompanion(inLibrary: Value(1)),
+    );
+
+    final http = SourceHttpClient(limiter: HostLimiter());
+    addTearDown(http.close);
+    final address =
+        (SourceAddress.parse(hostUrl) as Ok<SourceAddress, Object>).value;
+    final subClient = SubsonicClient.login(http, address, 'alice', 'pass');
+    final refresher = SubsonicSongRefresh(
+      db,
+      clientFor: (uid) => uid == 'src:sub-replay' ? subClient : null,
+      reportAuthFailed: (_) async {},
+      covers: SubsonicCoverImport(db, Directory.systemTemp.path),
+    );
+
+    var clock = DateTime.utc(2026, 12, 19, 20, 0, 0);
+    final touch = CloudPlayTouch(
+      db: db,
+      touchAccount: (_) async {},
+      refreshSubsonic: (id) => refresher.refresh(id),
+      isAccountReady: (_) => true,
+      now: () => clock,
+    );
+    addTearDown(touch.dispose);
+
+    // First play fetches getSong once.
+    touch.onOpenedPlaying((entryId: 1, trackId: TrackId(trackId), loadId: 1));
+    await until(() => getSongCalls == 1, what: 'initial getSong');
+
+    // Server edits title; rapid replay within 30 s is throttled.
+    serverTitle = 'Moon (edited)';
+    clock = clock.add(const Duration(seconds: 15));
+    touch.onOpenedPlaying((entryId: 2, trackId: TrackId(trackId), loadId: 2));
+    await pumpEventQueue();
+    expect(getSongCalls, 1);
+
+    // Replaying after the 30 s throttle refetches getSong and updates the row.
+    clock = clock.add(const Duration(seconds: 20));
+    touch.onOpenedPlaying((entryId: 3, trackId: TrackId(trackId), loadId: 3));
+    await until(() => getSongCalls == 2, what: 'second getSong after throttle');
+    await until(
+      () async =>
+          (await (db.select(
+            db.tracks,
+          )..where((t) => t.id.equals(trackId))).getSingle()).title ==
+          'Moon (edited)',
+      what: 'edited title persisted',
+    );
+    expect(getSongCalls, 2);
+  });
+
+  test('cloudPlayTouchBootstrapProvider attaches to openedPlayingProvider once player is created', () async {
+    late TrackId subTrack;
+    final h = await Harness.create(
+      tracks: 0,
+      remote: _StaticCloudPort(),
+      prepare: (h) async {
+        final subId = await _insertSource(
+          h.db,
+          uid: 'src:sub-boot',
+          kind: SourceKind.subsonic,
+          name: 'Navidrome',
+          root: 'https://nav.example/',
+          account: 'alice',
+        );
+        subTrack = TrackId(
+          await _insertTrack(
+            h.db,
+            sourceId: subId,
+            uid: 'trk:sub-boot-1',
+            locator: 'song-boot-1',
+            title: 'Boot Song',
+          ),
+        );
+      },
+    );
+    addTearDown(h.close);
+
+    final refreshed = <int>[];
+    final touch = CloudPlayTouch(
+      db: h.db,
+      touchAccount: (_) async {},
+      refreshSubsonic: (id) async => refreshed.add(id),
+      isAccountReady: (_) => true,
+    );
+    addTearDown(touch.dispose);
+
+    final container = ProviderContainer(
+      overrides: [
+        playerControllerProvider.overrideWithValue(h.c),
+        cloudPlayTouchProvider.overrideWithValue(touch),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final sub = container.listen(cloudPlayTouchBootstrapProvider, (_, _) {});
+    addTearDown(sub.close);
+    expect(container.read(playerCreatedProvider), isFalse);
+
+    await container.read(playerPhaseProvider.notifier).attach(h.c);
+    expect(container.read(playerCreatedProvider), isTrue);
+
+    await h.c.playTracks([subTrack], context: ctx);
+    await h.settle();
+    h.engine.emit(
+      EngineLoaded(h.engine.loads.last.token, const Duration(minutes: 3)),
+    );
+    await h.settle();
+    await until(() => refreshed.length == 1, what: 'bootstrap refresh');
+    expect(refreshed, [subTrack.value]);
   });
 }
 

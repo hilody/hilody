@@ -66,6 +66,10 @@ final class CloudSongItem {
     this.revision,
     this.serverTags,
     this.sizeBytes,
+    this.lrcLocator,
+    this.lrcRevision,
+    this.coverLocator,
+    this.coverRevision,
   });
 
   final String accountUid;
@@ -74,6 +78,10 @@ final class CloudSongItem {
   final String? revision;
   final CloudSongTags? serverTags;
   final int? sizeBytes;
+  final String? lrcLocator;
+  final String? lrcRevision;
+  final String? coverLocator;
+  final String? coverRevision;
 
   /// Returns a snapshot whose nested tag lists cannot be mutated by the caller.
   CloudSongItem frozen() {
@@ -85,6 +93,10 @@ final class CloudSongItem {
       relPath: relPath,
       revision: revision,
       sizeBytes: sizeBytes,
+      lrcLocator: lrcLocator,
+      lrcRevision: lrcRevision,
+      coverLocator: coverLocator,
+      coverRevision: coverRevision,
       serverTags: tags.frozen(),
     );
   }

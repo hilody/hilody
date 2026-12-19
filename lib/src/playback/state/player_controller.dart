@@ -297,6 +297,7 @@ class PlayerController implements PlaybackCommands {
   /// Tracks whose measured length was handed to [_durations] in this session.
   final Set<TrackId> _durationOffered = {};
   int _failuresInRow = 0;
+  ({String title, String? sourceName, int count})? _firstGone;
   final Set<int> _bad = {};
   int? _savedCurrent;
   List<int> _savedRun = const [];
@@ -835,6 +836,7 @@ class PlayerController implements PlaybackCommands {
     _rewind();
     _duration = null;
     _failuresInRow = 0;
+    _firstGone = null;
     _bad.clear();
     _atEnd = false;
     _forceReload = true;
@@ -903,6 +905,7 @@ class PlayerController implements PlaybackCommands {
     } else {
       _thaw();
       _failuresInRow = 0;
+      _firstGone = null;
       _bad.clear();
     }
     // A user play (Retry included) starts the count of cuts over.
@@ -1040,6 +1043,7 @@ class PlayerController implements PlaybackCommands {
     _saveNow();
     if (user) {
       _failuresInRow = 0;
+      _firstGone = null;
       _cutsInRow = null;
       _bad.clear();
       _liftUserBlocks();

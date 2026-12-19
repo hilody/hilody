@@ -11,6 +11,7 @@ import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart' as media;
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/domain/net/source_http_types.dart';
@@ -374,6 +375,51 @@ void main() {
         importer: _Importer(error: StateError('bug')),
       ).load(source, 'art-1', server.client, CancelToken()),
       throwsStateError,
+    );
+  });
+
+  test(
+    'unchanged revision still imports missing artwork when cover_key is null',
+    () async {
+      song['coverArt'] = 'art-same';
+      final failingRefresh = SubsonicSongRefresh(
+        db,
+        clientFor: (uid) => uid == 'account' ? client : null,
+        reportAuthFailed: (_) async {},
+        covers: SubsonicCoverImport(
+          db,
+          'unused',
+          importer: _Importer(error: const FileSystemException('transient')),
+        ),
+      );
+      await failingRefresh.refresh(id);
+      expect((await track(id)).coverKey, isNull);
+      expect((await track(id)).revision, isNotNull);
+
+      await refresh.refresh(id);
+      expect((await track(id)).coverKey, 'new-key');
+    },
+  );
+
+  test('refresh runs library album grouping pass for old and new albums when album changes', () async {
+    final passedKeys = <Set<String>>[];
+    final groupingRefresh = SubsonicSongRefresh(
+      db,
+      clientFor: (uid) => uid == 'account' ? client : null,
+      reportAuthFailed: (_) async {},
+      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+      runLibraryPasses: (keys) async => passedKeys.add(keys),
+    );
+
+    song['album'] = 'First Album';
+    await groupingRefresh.refresh(id);
+    expect(passedKeys.last, contains(groupKey('First Album')));
+
+    song['album'] = 'Second Album';
+    await groupingRefresh.refresh(id);
+    expect(
+      passedKeys.last,
+      containsAll([groupKey('First Album'), groupKey('Second Album')]),
     );
   });
 }

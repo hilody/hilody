@@ -40,6 +40,7 @@ import '../../menus/online_save_flow.dart'
     show guardOnlineLibrarySave, guardOnlinePlaylistSave;
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
+import 'cloud_cover.dart';
 import 'cloud_play.dart';
 import 'cloud_saved_actions.dart';
 
@@ -125,11 +126,29 @@ Future<void> openCloudSongMenu(
       albumArtist: tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull,
     ),
   );
+  final coverRef = tags?.coverRef?.trim();
+  final hasRemoteCover =
+      localCoverKey == null && coverRef != null && coverRef.isNotEmpty;
+  final albumArtistName =
+      tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull;
   final spec = MenuSpec(
     header: songMenuHeader(
       l10n,
       title: title,
       art: TrackArt.local(coverKey: localCoverKey, seed: song.locator),
+      leadingBuilder: hasRemoteCover
+          ? (_, side) => CloudCover(
+              kind: kind,
+              accountUid: accountUid,
+              coverRef: coverRef,
+              placeholderSeed: song.locator,
+              dimension: side,
+              radius: BorderRadius.circular(12),
+              trackLocators: [song.locator],
+              albumTitle: albumName,
+              albumArtist: albumArtistName,
+            )
+          : null,
       artist: artistName,
       remote: true,
       sourceName: accountName,
@@ -392,6 +411,11 @@ Future<void> openCloudCardMenu(
       },
     );
 
+    final trimmedCoverRef = coverRef?.trim();
+    final hasRemoteCover =
+        localCoverKey == null &&
+        trimmedCoverRef != null &&
+        trimmedCoverRef.isNotEmpty;
     final spec = MenuSpec(
       header: MenuHeader(
         image: isPlaylist ? MenuImage.playlist : MenuImage.album,
@@ -399,6 +423,19 @@ Future<void> openCloudCardMenu(
         subtitle: subtitle,
         note: accountName,
         art: TrackArt.local(coverKey: localCoverKey, seed: id),
+        leadingBuilder: hasRemoteCover
+            ? (_, side) => CloudCover(
+                kind: kind,
+                accountUid: accountUid,
+                coverRef: trimmedCoverRef,
+                placeholderSeed: id,
+                dimension: side,
+                radius: BorderRadius.circular(12),
+                placeholderIcon: isPlaylist ? KIcons.playlists : null,
+                albumTitle: isPlaylist ? null : title,
+                albumArtist: isPlaylist ? null : albumArtist,
+              )
+            : null,
       ),
       groups: [
         [

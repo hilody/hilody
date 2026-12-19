@@ -200,9 +200,30 @@ extension _Reconcile on PlayerController {
       _forceReload = true;
     }
     if (firstSkipped != null) {
-      final title = await _titles.titleOf(firstSkipped);
-      if (_abandoned) return;
-      _notice(TrackSkipped(title, firstReason!, skipped));
+      final priorGone = _firstGone;
+      if (priorGone != null &&
+          priorGone.sourceName != null &&
+          firstReason == UnplayableReason.missing) {
+        final total = priorGone.count + skipped;
+        _firstGone = (
+          title: priorGone.title,
+          sourceName: priorGone.sourceName,
+          count: total,
+        );
+        _notice(
+          TrackFailed(
+            priorGone.title,
+            sourceName: priorGone.sourceName,
+            cause: RemoteFailureCause.gone,
+            code: 'gone',
+            count: total,
+          ),
+        );
+      } else {
+        final title = await _titles.titleOf(firstSkipped);
+        if (_abandoned) return;
+        _notice(TrackSkipped(title, firstReason!, skipped));
+      }
     }
     if (playable is! LocalFile && playable is! RemoteStream) {
       if (_loaded != null || _focusKept) await _halt();

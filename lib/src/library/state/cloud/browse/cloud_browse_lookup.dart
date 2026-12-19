@@ -9,6 +9,7 @@ import '../../../../database/state/database_providers.dart';
 import '../../../../platform/state/network_cost_provider.dart';
 import '../../../../platform/state/platform_providers.dart';
 import '../../../../storage/data/subsonic/subsonic_provider.dart';
+import '../../../../storage/data/webdav/webdav_provider.dart';
 import '../../../../storage/domain/cloud/browse/folder_cloud_browse.dart';
 import '../../../../storage/domain/cloud/browse/library_cloud_browse.dart';
 import '../../../data/cloud/browse/account_browse_runner.dart';
@@ -19,6 +20,7 @@ import '../../../data/cloud/browse/folder_browse_service.dart';
 import '../../../data/cloud/browse/library_browse_service.dart';
 import '../../../data/cloud/cloud_accounts_query.dart';
 import '../../../data/cloud/subsonic/subsonic_cover_import.dart';
+import '../../../data/cloud/webdav/webdav_browse_cover_import.dart';
 import '../../scan/album_grouping_settings.dart';
 import '../../scan/read_rules_settings.dart';
 import '../cloud_account_prefs_provider.dart';
@@ -388,14 +390,13 @@ final folderBrowseServiceProvider =
     });
 
 /// Single [BrowseTrackWriter] wired to the app database, read rules, album
-/// grouping runner and background Subsonic cover import.
+/// grouping runner and background cloud cover import.
 final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final albumGrouping = ref.watch(albumGroupingRunnerProvider);
-  final covers = SubsonicCoverImport(
-    db,
-    ref.watch(appPathsProvider).cacheDir.path,
-  );
+  final cachePath = ref.watch(appPathsProvider).cacheDir.path;
+  final covers = SubsonicCoverImport(db, cachePath);
+  final webDavCovers = WebDavBrowseCoverImport(db, cachePath);
   final storageLookup = OneShotStorageLookup(ref);
   return BrowseTrackWriter(
     db,
@@ -403,6 +404,11 @@ final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
     clientFor: (uid) async {
       final storage = await storageLookup.resolve(uid);
       return storage is SubsonicProvider ? storage.client : null;
+    },
+    webDavCovers: webDavCovers,
+    webDavProviderFor: (uid) async {
+      final storage = await storageLookup.resolve(uid);
+      return storage is WebDavProvider ? storage : null;
     },
     readRules: () => ref.read(currentReadRulesProvider),
     runLibraryPasses: (keys) => albumGrouping.run(baseTitleKeys: keys),

@@ -11,10 +11,12 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/lyrics/cloud_lyrics_impl.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_lyrics.dart';
+import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
 import 'package:hilody/src/lyrics/data/lyrics_facts_query.dart';
 import 'package:hilody/src/lyrics/data/online/pin_store.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
@@ -366,6 +368,9 @@ void main() {
       final davPresentWithLrc = TrackId(
         await addTrack(db, davId, locator: 'a/song.flac'),
       );
+      final davPresentNoLrc = TrackId(
+        await addTrack(db, davId, locator: 'a/plain.flac'),
+      );
       final davRemoteWithLrc = TrackId(
         await addTrack(
           db,
@@ -431,8 +436,16 @@ void main() {
         ),
       );
       expect(
-        (await watchLyricsFacts(db, davRemoteNoLrc).first)!.cloudItem,
+        (await watchLyricsFacts(db, davPresentNoLrc).first)!.cloudItem,
         isNull,
+      );
+      expect(
+        (await watchLyricsFacts(db, davRemoteNoLrc).first)!.cloudItem,
+        CloudLyricsItem(
+          sourceUid: davUid,
+          kind: SourceKind.webdav,
+          locator: 'c/browsed.lrc',
+        ),
       );
       expect(
         (await watchLyricsFacts(db, davMissingWithLrc).first)!.cloudItem,
@@ -464,7 +477,7 @@ void main() {
       return container.read(trackLyricsProvider(id));
     }
 
-    test('shows synced/plain cloud lyrics as file lyrics, skips WebDAV remote without lrc_locator, and lets pin win', () async {
+    test('shows synced/plain cloud lyrics as file lyrics, derives remote WebDAV sidecar lrc lazily, skips scanned present WebDAV without lrc_locator, and lets pin win', () async {
       final subId = await addSource(
         db,
         kind: SourceKind.subsonic,
@@ -488,12 +501,28 @@ void main() {
           status: TrackStatus.remote,
         ),
       );
-      final davRemoteBare = TrackId(
+      final davRemoteDerived = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'Gapless/Thờ Ơ (part 1).flac',
+          status: TrackStatus.remote,
+        ),
+      );
+      final davPresentBare = TrackId(
         await addTrack(
           db,
           davId,
           locator: 'y/nolrc.flac',
-          status: TrackStatus.remote,
+          status: TrackStatus.present,
+        ),
+      );
+      final davPresentLrc = TrackId(
+        await addTrack(
+          db,
+          davId,
+          locator: 'y/withlrc.flac',
+          status: TrackStatus.present,
         ),
       );
       await db
@@ -502,6 +531,14 @@ void main() {
             TrackDetailsCompanion.insert(
               trackId: Value(davRemoteLrc.value),
               lrcLocator: const Value('x/song.lrc'),
+            ),
+          );
+      await db
+          .into(db.trackDetails)
+          .insert(
+            TrackDetailsCompanion.insert(
+              trackId: Value(davPresentLrc.value),
+              lrcLocator: const Value('y/withlrc.lrc'),
             ),
           );
 
@@ -514,6 +551,12 @@ void main() {
           }
           if (locator == 'x/song.lrc') {
             return const Ok('Plain sidecar line');
+          }
+          if (locator == 'Gapless/Thờ Ơ (part 1).lrc') {
+            return const Ok('[00:05.00]test line');
+          }
+          if (locator == 'y/withlrc.lrc') {
+            return const Ok('[00:03.00]library sidecar line');
           }
           return const Ok(null);
         }),
@@ -549,12 +592,51 @@ void main() {
       expect(davShown.origin, LyricsOrigin.lrc);
       expect(davShown.lines.single.text, 'Plain sidecar line');
 
-      // 3. WebDAV remote row without lrc_locator makes ZERO requests.
-      final bareState = await settled(container, davRemoteBare);
-      expect(bareState, isNot(isA<LyricsShown>()));
-      expect(fetchedLocators, ['s-1', 'x/song.lrc']);
+      // 3. WebDAV remote row outside Library without stored lrc_locator derives sibling .lrc lazily.
+      final derivedState = await settled(container, davRemoteDerived);
+      expect(derivedState, isA<LyricsShown>());
+      final derivedShown = (derivedState as LyricsShown).lyrics;
+      expect(derivedShown.synced, isTrue);
+      expect(derivedShown.origin, LyricsOrigin.lrc);
+      expect(derivedShown.lines.last.text, 'test line');
 
-      // 4. Pinned online copy wins over cloud file lyrics.
+      // 4. WebDAV scanned Library row with lrc_locator resolves sidecar lyrics,
+      //    while a scanned Library row without lrc_locator makes ZERO requests.
+      final libState = await settled(container, davPresentLrc);
+      expect(libState, isA<LyricsShown>());
+      expect(
+        (libState as LyricsShown).lyrics.lines.last.text,
+        'library sidecar line',
+      );
+
+      final bareState = await settled(container, davPresentBare);
+      expect(bareState, isNot(isA<LyricsShown>()));
+      expect(fetchedLocators, [
+        's-1',
+        'x/song.lrc',
+        'Gapless/Thờ Ơ (part 1).lrc',
+        'y/withlrc.lrc',
+      ]);
+
+      // 5. Browsed WebDAV song ensured via BrowseTrackWriter persists lrcLocator and fetches it lazily on play.
+      final davUid = (await (db.select(
+        db.sources,
+      )..where((s) => s.id.equals(davId))).getSingle()).uid;
+      await addMount(db, davId, root: 'https://dav.local');
+      final ensuredIds = await BrowseTrackWriter(db).ensureTrack(davUid, [
+        CloudSongItem(
+          accountUid: davUid,
+          locator: 'Music/Gapless/Thờ Ơ (part 1).flac',
+          relPath: 'Music/Gapless/Thờ Ơ (part 1).flac',
+          lrcLocator: 'Gapless/Thờ Ơ (part 1).lrc',
+          lrcRevision: 'rev-lrc',
+        ),
+      ]);
+      final browsedState = await settled(container, ensuredIds.single);
+      expect(browsedState, isA<LyricsShown>());
+      expect((browsedState as LyricsShown).lyrics.lines.last.text, 'test line');
+
+      // 6. Pinned online copy wins over cloud file lyrics.
       await PinStore(db).put(
         subTrack,
         providerId: 'plugin-lrclib',

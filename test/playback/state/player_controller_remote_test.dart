@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
@@ -289,6 +290,65 @@ void main() {
 
       await _settle(h);
       expect(h.engine.remoteLoads, loads, reason: 'no load after the pause');
+    });
+
+    test('consecutive gone skips from one source keep the first skipped song title and count', () async {
+      final port = FakeRemotePlayback();
+      final h = await _make(port, remote: 3);
+      port.failures[h.remoteUri(0)] = _failure(
+        RemoteFailureKind.track,
+        cause: RemoteFailureCause.gone,
+      );
+      port.failures[h.remoteUri(1)] = _failure(
+        RemoteFailureKind.track,
+        cause: RemoteFailureCause.gone,
+      );
+      await h.play();
+      await _settle(h);
+
+      // First gone track fails -> emits TrackFailed(title: Shape of You, count: 1).
+      h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+      await _settle(h);
+      // Second gone track fails -> combines with the first so the toast still
+      // names Shape of You with count: 2 rather than overwriting it.
+      h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+      await _settle(h);
+
+      final failed = h.notices.whereType<TrackFailed>().toList();
+      expect(failed, hasLength(2));
+      expect(failed.first.title, 'Shape of You');
+      expect(failed.first.cause, RemoteFailureCause.gone);
+      expect(failed.first.count, 1);
+      expect(failed.last.title, 'Shape of You');
+      expect(failed.last.cause, RemoteFailureCause.gone);
+      expect(failed.last.count, 2);
+      expect(h.c.queueState.current, 2);
+    });
+
+    test('gone failure followed by an already-gone missing track keeps the first gone title', () async {
+      final port = FakeRemotePlayback();
+      final h = await _make(port, remote: 3);
+      port.failures[h.remoteUri(0)] = _failure(
+        RemoteFailureKind.track,
+        cause: RemoteFailureCause.gone,
+      );
+      // Track 1 is already marked missing (e.g. cloud_gone in DB).
+      await h.db.customStatement(
+        'UPDATE tracks SET status = ?, missing_since = 1000 WHERE id = ?',
+        [TrackStatus.missing, h.tracks[1].value],
+      );
+
+      await h.play();
+      await _settle(h);
+      h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+      await _settle(h);
+
+      expect(h.notices.whereType<TrackSkipped>(), isEmpty);
+      final failed = h.notices.whereType<TrackFailed>().toList();
+      expect(failed.last.title, 'Shape of You');
+      expect(failed.last.cause, RemoteFailureCause.gone);
+      expect(failed.last.count, 2);
+      expect(h.c.queueState.current, 2);
     });
 
     test('a load that opens in between resets the count', () async {

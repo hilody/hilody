@@ -18,6 +18,7 @@ import '../../data/cloud/playback/cloud_remote_playback.dart';
 import '../../data/cloud/subsonic/subsonic_cover_import.dart';
 import '../../data/cloud/subsonic/subsonic_song_refresh.dart';
 import '../../domain/scan/read_rules.dart';
+import '../scan/album_grouping_settings.dart';
 import '../scan/read_rules_settings.dart';
 import 'cloud_account_prefs_provider.dart';
 import 'cloud_accounts_providers.dart';
@@ -72,8 +73,8 @@ final cloudSubsonicSongRefreshProvider = Provider<void Function(TrackId)?>(
 );
 
 /// Updates account recency once a cloud track is actually opened and playing,
-/// and schedules non-blocking per-session Subsonic metadata refreshes on
-/// opened playback or Song Info open.
+/// and schedules non-blocking deduplicated, throttled Subsonic metadata
+/// refreshes on opened playback or Song Info open.
 class CloudPlayTouch {
   CloudPlayTouch({
     required this.db,
@@ -83,6 +84,8 @@ class CloudPlayTouch {
     this.onError,
     DateTime Function()? now,
     this.touchThrottle = const Duration(minutes: 1),
+    this.refreshThrottle = const Duration(seconds: 30),
+    this.maxTrackedRefreshes = 512,
   }) : _now = now ?? DateTime.now;
 
   final AppDatabase db;
@@ -92,9 +95,12 @@ class CloudPlayTouch {
   final void Function(Object error, StackTrace stackTrace)? onError;
   final DateTime Function() _now;
   final Duration touchThrottle;
+  final Duration refreshThrottle;
+  final int maxTrackedRefreshes;
 
   final _lastTouched = <String, DateTime>{};
-  final _refreshedTracks = <int>{};
+  final _lastRefreshed = <int, DateTime>{};
+  final _inFlightTracks = <int>{};
   final _checkingTracks = <int>{};
   (int, int)? _lastPlayKey;
   bool _disposed = false;
@@ -135,15 +141,35 @@ class CloudPlayTouch {
     }
   }
 
-  /// Schedules a single fire-and-forget Subsonic metadata refresh per track
-  /// per session when the track belongs to a live, signed-in Subsonic account.
+  bool _isRefreshThrottled(int trackId, DateTime current) {
+    final previous = _lastRefreshed[trackId];
+    return previous != null && current.difference(previous) < refreshThrottle;
+  }
+
+  void _recordRefresh(int trackId, DateTime current) {
+    if (maxTrackedRefreshes <= 0) return;
+    _lastRefreshed.remove(trackId);
+    while (_lastRefreshed.length >= maxTrackedRefreshes) {
+      _lastRefreshed.remove(_lastRefreshed.keys.first);
+    }
+    _lastRefreshed[trackId] = current;
+  }
+
+  /// Schedules a fire-and-forget Subsonic metadata refresh when the track
+  /// belongs to a live, signed-in Subsonic account, deduplicating in-flight
+  /// calls and throttling rapid replays per track via [refreshThrottle].
   void refreshSubsonicSong(TrackId id, {String? uid}) {
     if (_disposed) return;
     final rawId = id.value;
-    if (_refreshedTracks.contains(rawId)) return;
+    final current = _now();
+    if (_inFlightTracks.contains(rawId) ||
+        _isRefreshThrottled(rawId, current)) {
+      return;
+    }
     if (uid != null) {
       if (!isAccountReady(uid)) return;
-      _refreshedTracks.add(rawId);
+      _inFlightTracks.add(rawId);
+      _recordRefresh(rawId, current);
       unawaited(_runRefresh(rawId));
       return;
     }
@@ -154,13 +180,16 @@ class CloudPlayTouch {
   Future<void> _resolveAndRefresh(int trackId) async {
     try {
       final source = await _sourceOf(trackId);
+      final current = _now();
       if (_disposed ||
           source == null ||
           source.kind != SourceKind.subsonic ||
-          !isAccountReady(source.uid)) {
+          !isAccountReady(source.uid) ||
+          _isRefreshThrottled(trackId, current) ||
+          !_inFlightTracks.add(trackId)) {
         return;
       }
-      if (!_refreshedTracks.add(trackId)) return;
+      _recordRefresh(trackId, current);
     } on Object catch (e, st) {
       _log.fine('subsonic refresh lookup failed (${e.runtimeType})');
       if (!_disposed) onError?.call(e, st);
@@ -168,7 +197,10 @@ class CloudPlayTouch {
     } finally {
       _checkingTracks.remove(trackId);
     }
-    if (_disposed) return;
+    if (_disposed) {
+      _inFlightTracks.remove(trackId);
+      return;
+    }
     await _runRefresh(trackId);
   }
 
@@ -189,8 +221,8 @@ class CloudPlayTouch {
   }
 
   Future<void> _runRefresh(int trackId) async {
-    if (_disposed) return;
     try {
+      if (_disposed) return;
       await refreshSubsonic(trackId);
     } on SourceError catch (e, st) {
       _log.fine('subsonic song refresh failed (${e.kind.name})');
@@ -198,6 +230,8 @@ class CloudPlayTouch {
     } on Object catch (e, st) {
       _log.fine('subsonic song refresh failed (${e.runtimeType})');
       if (!_disposed) onError?.call(e, st);
+    } finally {
+      _inFlightTracks.remove(trackId);
     }
   }
 
@@ -219,6 +253,7 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final sessions = ref.watch(cloudAccountSessionsProvider);
   final sync = ref.watch(cloudSyncProvider);
+  final albumGrouping = ref.watch(albumGroupingRunnerProvider);
   final covers = SubsonicCoverImport(
     db,
     ref.watch(appPathsProvider).cacheDir.path,
@@ -230,6 +265,7 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
     covers: covers,
     readRules: () =>
         ref.mounted ? ref.read(currentReadRulesProvider) : LibraryReadRules(),
+    runLibraryPasses: (keys) => albumGrouping.run(baseTitleKeys: keys),
   );
   final touch = CloudPlayTouch(
     db: db,

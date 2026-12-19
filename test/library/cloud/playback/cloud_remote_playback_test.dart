@@ -1685,4 +1685,89 @@ void main() {
       expect(stream.uri.pathSegments[3], '98765');
     },
   );
+
+  test('Subsonic stream error 70 marks track cloud_gone in DB while keeping it in Library', () async {
+    final sub = await addCloudAccount(
+      kind: SourceKind.subsonic,
+      name: 'Navidrome',
+      user: 'sub-gone',
+    );
+    final dav = await addCloudAccount(
+      kind: SourceKind.webdav,
+      name: 'WebDAV',
+      user: 'dav-404',
+    );
+    final subTrack = TrackId(
+      await addTrack(
+        db,
+        sub.id,
+        locator: 'old-song-id',
+        status: TrackStatus.remote,
+      ),
+    );
+    await (db.update(db.tracks)..where((t) => t.id.equals(subTrack.value)))
+        .write(const TracksCompanion(inLibrary: Value(1)));
+    final davTrack = TrackId(
+      await addTrack(
+        db,
+        dav.id,
+        locator: 'missing.flac',
+        status: TrackStatus.remote,
+      ),
+    );
+
+    var subCalls = 0;
+    providers['subsonic:sub-gone'] = _FakeCloudProvider((_, _, _, _) async {
+      subCalls++;
+      return const Err(SourceError(SourceErrorKind.notFound, statusCode: 70));
+    });
+    providers['webdav:dav-404'] = _FakeCloudProvider(
+      (_, _, _, _) async =>
+          const Err(SourceError(SourceErrorKind.notFound, statusCode: 404)),
+    );
+
+    final resolved = await resolver.resolve([subTrack, davTrack]);
+    final subStream = resolved[subTrack]! as RemoteStream;
+    final davStream = resolved[davTrack]! as RemoteStream;
+
+    final abandoned = Completer<void>();
+    addTearDown(() {
+      if (!abandoned.isCompleted) abandoned.complete();
+    });
+
+    // Subsonic error 70 returns OpenFailed, records RemoteFailureCause.gone,
+    // and persists scan_error = 'cloud_gone' while keeping in_library = 1.
+    expect(
+      await cloud.openOptionsFor(subStream.uri, abandoned: abandoned.future),
+      isNull,
+    );
+    final subFailure = await cloud.failureOf(subStream.uri);
+    expect(subFailure?.kind, RemoteFailureKind.track);
+    expect(subFailure?.cause, RemoteFailureCause.gone);
+    expect(subCalls, 1);
+
+    final subRow = await (db.select(
+      db.tracks,
+    )..where((t) => t.id.equals(subTrack.value))).getSingle();
+    expect(subRow.scanError, 'cloud_gone');
+    expect(subRow.inLibrary, 1);
+    expect(subRow.status, TrackStatus.remote);
+
+    // Next resolve treats it as Unplayable(missing) without hitting server.
+    expect(
+      (await resolver.resolve([subTrack]))[subTrack],
+      const Unplayable(UnplayableReason.missing),
+    );
+    expect(subCalls, 1);
+
+    // WebDAV 404 does not mark the track as Subsonic cloud_gone.
+    expect(
+      await cloud.openOptionsFor(davStream.uri, abandoned: abandoned.future),
+      isNull,
+    );
+    final davRow = await (db.select(
+      db.tracks,
+    )..where((t) => t.id.equals(davTrack.value))).getSingle();
+    expect(davRow.scanError, isNull);
+  });
 }

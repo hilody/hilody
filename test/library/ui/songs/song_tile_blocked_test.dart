@@ -168,6 +168,34 @@ void main() {
     expect(host.playback.calls, isEmpty);
   });
 
+  testWidgets(
+    'a gone cloud row is dimmed in error colour and tapping shows toast without playing',
+    (t) async {
+      final song = localSong();
+      final host = await _pump(
+        t,
+        [song],
+        availability: CloudAvailability.gone,
+        reAdd: (_) {},
+      );
+      final card = _cardOf(t, song.title);
+      expect(card.dimmed, isTrue);
+      expect(card.broken, isTrue);
+      expect(card.line3, 'Không còn trên NAS');
+
+      await t.tap(find.text(song.title).first);
+      await t.pump();
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text('Không còn trên NAS'),
+        ),
+        findsOneWidget,
+      );
+      expect(host.playback.calls, isEmpty);
+    },
+  );
+
   testWidgets('deleted cloud account offers re-add instead of playing', (
     t,
   ) async {

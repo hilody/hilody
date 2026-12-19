@@ -133,6 +133,20 @@ void main() {
       );
       expect(noticeText(vi, gone), 'Bỏ qua “Song”: không còn trên Audius');
       expect(noticeText(en, gone), 'Skipped “Song”: no longer on Audius');
+      const goneMany = TrackFailed(
+        '1 Phút',
+        sourceName: 'Navidrome',
+        cause: RemoteFailureCause.gone,
+        count: 2,
+      );
+      expect(
+        noticeText(vi, goneMany),
+        'Bỏ qua “1 Phút” và 1 bài nữa: không còn trên Navidrome',
+      );
+      expect(
+        noticeText(en, goneMany),
+        'Skipped “1 Phút” and 1 more: no longer on Navidrome',
+      );
       const other = TrackFailed(
         'Song',
         cause: RemoteFailureCause.other,

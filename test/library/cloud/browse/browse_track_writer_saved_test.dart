@@ -9,6 +9,7 @@ import 'package:hilody/src/library/data/membership/membership_writes.dart';
 import 'package:hilody/src/library/data/membership/saved_item_store.dart';
 import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
 import 'package:hilody/src/library/domain/membership/saved_items.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
 
@@ -757,6 +758,156 @@ void main() {
       await db.customStatement('DROP TRIGGER abort_release_in_library');
       await expectLibraryMembershipInvariant(db);
       await expectSavedItemInvariant(db);
+    });
+
+    test('refreshSavedItem relinks a uniquely matched cloud_gone Subsonic track on the same account preserving id, favorites and playlists', () async {
+      final orig = _song(
+        accountUid,
+        'old-nav-id',
+        title: '1 Phút',
+        artist: 'Andiez',
+        album: '1 Phút',
+      );
+      await writer.saveItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-relink',
+        snapshot: _albumSnap,
+        songs: [orig],
+        complete: true,
+        capped: false,
+      );
+      final original = (await tracksByLocator())['old-nav-id']!;
+      final origId = TrackId(original.id);
+
+      await FavoritesRepository(db).setFavorite([origId], true);
+      final plUid = await PlaylistRepository(
+        db,
+        now: () => clock + 10,
+      ).createPlaylist(name: 'E2E Mine', tracks: [origId]);
+
+      // Server moved the file out -> stream/refresh marked the old row cloud_gone.
+      await (db.update(db.tracks)..where((t) => t.id.equals(original.id)))
+          .write(const TracksCompanion(scanError: Value('cloud_gone')));
+
+      // File restored on the same server under a new Subsonic id.
+      final restored = _song(
+        accountUid,
+        'new-nav-id',
+        title: '1 Phút',
+        artist: 'Andiez',
+        album: '1 Phút',
+      );
+      clock += 100;
+      await writer.refreshSavedItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-relink',
+        snapshot: _albumSnap,
+        songs: [restored],
+        complete: true,
+        capped: false,
+      );
+
+      final rows = await db.select(db.tracks).get();
+      expect(rows, hasLength(1));
+      final relinked = rows.single;
+      expect(relinked.id, original.id);
+      expect(relinked.uid, original.uid);
+      expect(relinked.locator, 'new-nav-id');
+      expect(relinked.scanError, isNull);
+      expect(relinked.inLibrary, 1);
+
+      final favDetail = await PlaylistRepository(db)
+          .loadPlaylist(PlaylistUids.favorites);
+      expect(favDetail!.entries.map((e) => e.info.id), [origId]);
+      final plDetail = await PlaylistRepository(db).loadPlaylist(plUid);
+      expect(plDetail!.entries.map((e) => e.info.id), [origId]);
+      await expectLibraryMembershipInvariant(db);
+      await expectSavedItemInvariant(db);
+    });
+
+    test('cloud_gone relinking never merges across accounts and skips ambiguous matches', () async {
+      final otherSourceId = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        uid: 'sub-other',
+        name: 'Gonic',
+        root: 'http://192.168.1.10:4747',
+      );
+      await addMount(db, otherSourceId, root: 'http://192.168.1.10:4747');
+
+      // Insert a cloud_gone track on sub-other with identical metadata.
+      final otherIds = await writer.ensureTrack('sub-other', [
+        _song(
+          'sub-other',
+          'other-old',
+          title: 'Bare',
+          artist: 'Fixture',
+          album: 'Bare',
+        ),
+      ]);
+      await (db.update(db.tracks)
+            ..where((t) => t.id.equals(otherIds.single.value)))
+          .write(const TracksCompanion(scanError: Value('cloud_gone')));
+
+      // Ensuring on accountUid must NOT touch sub-other's row.
+      final created = await writer.ensureTrack(accountUid, [
+        _song(
+          accountUid,
+          'acc1-new',
+          title: 'Bare',
+          artist: 'Fixture',
+          album: 'Bare',
+        ),
+      ]);
+      expect(created.single, isNot(otherIds.single));
+      final otherRow = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(otherIds.single.value))).getSingle();
+      expect(otherRow.locator, 'other-old');
+      expect(otherRow.scanError, 'cloud_gone');
+
+      // Two cloud_gone rows with identical metadata on accountUid -> ambiguous, do not relink.
+      final dup1 = await writer.ensureTrack(accountUid, [
+        _song(
+          accountUid,
+          'amb-1',
+          title: 'Moon',
+          artist: 'Fixture',
+          album: 'Moon',
+        ),
+      ]);
+      final dup2 = await writer.ensureTrack(accountUid, [
+        _song(
+          accountUid,
+          'amb-2',
+          title: 'Moon',
+          artist: 'Fixture',
+          album: 'Moon',
+        ),
+      ]);
+      for (final id in [dup1.single, dup2.single]) {
+        await (db.update(db.tracks)..where((t) => t.id.equals(id.value))).write(
+          const TracksCompanion(scanError: Value('cloud_gone')),
+        );
+      }
+
+      final fresh = await writer.ensureTrack(accountUid, [
+        _song(
+          accountUid,
+          'amb-new',
+          title: 'Moon',
+          artist: 'Fixture',
+          album: 'Moon',
+        ),
+      ]);
+      expect(fresh.single, isNot(dup1.single));
+      expect(fresh.single, isNot(dup2.single));
+      final rows = await tracksByLocator();
+      expect(rows['amb-1']!.scanError, 'cloud_gone');
+      expect(rows['amb-2']!.scanError, 'cloud_gone');
+      expect(rows['amb-new']!.scanError, isNull);
     });
   });
 }

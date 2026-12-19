@@ -459,4 +459,76 @@ void main() {
       }
     }
   });
+
+  test(
+    'attaches matching sibling lrc and sidecar cover from Depth-1 listing',
+    () async {
+      final browse = WebDavFolderBrowse(
+        WebDavProvider(
+          await serve((req) async {
+            req.response.statusCode = 207;
+            req.response.write(
+              multi(
+                item('Gapless/') +
+                    item(
+                      'Gapless/Th%E1%BB%9D%20%C6%A0%20(part%201).flac',
+                      etag: 'e-flac',
+                      extra: '<getcontentlength>4096</getcontentlength>',
+                    ) +
+                    item(
+                      'Gapless/Th%E1%BB%9D%20%C6%A0%20(part%201).lrc',
+                      etag: 'e-lrc',
+                      extra: '<getcontentlength>128</getcontentlength>',
+                    ) +
+                    item(
+                      'Gapless/cover.jpg',
+                      etag: 'e-cov',
+                      extra: '<getcontentlength>2048</getcontentlength>',
+                    ) +
+                    item(
+                      'Gapless/Track2.mp3',
+                      etag: 'e-mp3',
+                      extra: '<getcontentlength>1024</getcontentlength>',
+                    ) +
+                    item(
+                      'Gapless/Track2.png',
+                      etag: 'e-t2png',
+                      extra: '<getcontentlength>512</getcontentlength>',
+                    ) +
+                    item(
+                      'Gapless/Oversized.mp3',
+                      etag: 'e-ov',
+                      extra: '<getcontentlength>1024</getcontentlength>',
+                    ) +
+                    item(
+                      'Gapless/Oversized.jpg',
+                      etag: 'e-big',
+                      extra: '<getcontentlength>40000000</getcontentlength>',
+                    ),
+              ),
+            );
+            await req.response.close();
+          }),
+        ),
+        accountUid: 'dav-1',
+      );
+
+      final page = _ok(await browse.level('Gapless', cancel: cancel));
+      final byLocator = {for (final f in page.files) f.locator: f};
+
+      final part1 = byLocator['Gapless/Thờ Ơ (part 1).flac']!;
+      expect(part1.lrcLocator, 'Gapless/Thờ Ơ (part 1).lrc');
+      expect(part1.lrcRevision, isNotNull);
+      expect(part1.coverLocator, 'Gapless/cover.jpg');
+      expect(part1.coverRevision, isNotNull);
+
+      final track2 = byLocator['Gapless/Track2.mp3']!;
+      expect(track2.lrcLocator, isNull);
+      expect(track2.coverLocator, 'Gapless/Track2.png');
+
+      // Oversized per-track image (>32 MiB) is skipped, falling back to folder cover.jpg.
+      final oversized = byLocator['Gapless/Oversized.mp3']!;
+      expect(oversized.coverLocator, 'Gapless/cover.jpg');
+    },
+  );
 }

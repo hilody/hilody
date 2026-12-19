@@ -41,12 +41,14 @@ class TrackFailed extends PlaybackNotice {
     this.sourceName,
     this.cause,
     this.code,
+    this.count = 1,
     this.retry,
   });
   final String title;
   final String? sourceName;
   final RemoteFailureCause? cause;
   final String? code;
+  final int count;
   final void Function()? retry;
 }
 

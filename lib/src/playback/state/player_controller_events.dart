@@ -13,6 +13,7 @@ extension _Events on PlayerController {
         _storeRemoteDuration(token, duration);
         _loadedOk = true;
         _failuresInRow = 0;
+        _firstGone = null;
         _trackFails = null;
         _reresolveEntry = null;
         // The restored file opened: the saved session is real.
@@ -254,7 +255,38 @@ extension _Events on PlayerController {
     final item = _queue.items.where((i) => i.entryId == token.entryId);
     final title = item.isEmpty ? '' : await _titles.titleOf(item.first.trackId);
     if (_abandoned) return;
-    _notice(notice(title));
+    final built = notice(title);
+    final TrackFailed emitted;
+    if (built.cause == RemoteFailureCause.gone && built.sourceName != null) {
+      final prev = _firstGone;
+      if (prev != null && prev.sourceName == built.sourceName) {
+        final total = prev.count + 1;
+        _firstGone = (
+          title: prev.title,
+          sourceName: prev.sourceName,
+          count: total,
+        );
+        emitted = TrackFailed(
+          prev.title,
+          sourceName: prev.sourceName,
+          cause: built.cause,
+          code: built.code,
+          count: total,
+          retry: built.retry,
+        );
+      } else {
+        _firstGone = (
+          title: built.title,
+          sourceName: built.sourceName,
+          count: 1,
+        );
+        emitted = built;
+      }
+    } else {
+      _firstGone = null;
+      emitted = built;
+    }
+    _notice(emitted);
     _failuresInRow++;
     _bad.add(token.entryId);
     if (_failuresInRow >= _queue.length) {
