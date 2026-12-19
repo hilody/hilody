@@ -89,7 +89,7 @@ Future<bool?> chooseAction(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: KSpace.x3,
-                children: [if (message != null) Text(message), ?details],
+                children: [if (message != null) KHeartText(message), ?details],
               ),
         actions: [
           TextButton(
@@ -107,6 +107,43 @@ Future<bool?> chooseAction(
       );
     },
   );
+}
+
+/// Text that draws each ♥ in it as the filled heart in the primary colour,
+/// the same heart and colour as the favourite toggle on a song.
+class KHeartText extends StatelessWidget {
+  const KHeartText(this.text, {super.key});
+
+  final String text;
+
+  static const heart = '♥';
+
+  @override
+  Widget build(BuildContext context) {
+    if (!text.contains(heart)) return Text(text);
+    final style = DefaultTextStyle.of(context).style;
+    final icon = Icon(
+      KIcons.heartFilled,
+      size: style.fontSize ?? 14,
+      color: Theme.of(context).colorScheme.primary,
+    );
+    final parts = text.split(heart);
+    return Semantics(
+      label: text,
+      excludeSemantics: true,
+      child: Text.rich(
+        TextSpan(
+          children: [
+            for (var i = 0; i < parts.length; i++) ...[
+              if (i > 0)
+                WidgetSpan(alignment: PlaceholderAlignment.middle, child: icon),
+              TextSpan(text: parts[i]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// Full-screen dialog on the root navigator, for forms on the mobile shell.

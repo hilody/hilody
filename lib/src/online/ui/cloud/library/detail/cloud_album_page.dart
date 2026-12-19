@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../l10n/gen/app_localizations.dart';
+import '../../../../../library/domain/cloud/browse/browse_result.dart';
 import '../../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../../library/ui/browse/library_labels.dart';
@@ -20,8 +22,11 @@ import '../../cloud_routes.dart';
 import '../cloud_cover.dart';
 import '../cloud_menus.dart';
 import '../cloud_play.dart';
+import '../cloud_saved_actions.dart';
 import '../cloud_song_row.dart';
 import 'cloud_detail_hero.dart';
+
+final _log = Logger('cloud.album_page');
 
 /// Detail page for a cloud library album.
 class CloudAlbumPage extends StatelessWidget {
@@ -58,7 +63,7 @@ class CloudAlbumPage extends StatelessWidget {
   }
 }
 
-class _CloudAlbumBody extends ConsumerWidget {
+class _CloudAlbumBody extends ConsumerStatefulWidget {
   const _CloudAlbumBody({
     required this.kind,
     required this.account,
@@ -72,12 +77,42 @@ class _CloudAlbumBody extends ConsumerWidget {
   final CloudAlbumCard? cardHint;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CloudAlbumBody> createState() => _CloudAlbumBodyState();
+}
+
+class _CloudAlbumBodyState extends ConsumerState<_CloudAlbumBody> {
+  final _refresher = CloudSavedDetailRefresher();
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final kind = widget.kind;
+    final account = widget.account;
+    final albumId = widget.albumId;
     final accountUid = account.uid;
     final accountName = account.name;
+    _refresher.trackVisit(kind, accountUid, albumId);
     final provider = cloudAlbumDetailProvider((kind: kind.name, id: albumId));
     final asyncDetail = ref.watch(provider);
+    if (asyncDetail.value case BrowseItems<CloudAlbumDetail>(:final value)) {
+      _refresher.maybeRefresh(
+        context,
+        isMounted: () => mounted,
+        detail: value,
+        kind: kind,
+        accountUid: accountUid,
+        remoteId: albumId,
+        responseAccountUid: value.album.accountUid,
+        responseId: value.album.id,
+        isPlaylist: false,
+        title: value.album.title,
+        artistLine: value.album.artist?.trim() ?? '',
+        year: value.album.year,
+        declaredSongCount: value.album.songCount,
+        songs: value.songs,
+        log: _log,
+      );
+    }
     Future<void> refresh() => ref.read(provider.notifier).refresh();
     final listKey = 'cloud:album:$accountUid:$albumId';
 
@@ -87,7 +122,7 @@ class _CloudAlbumBody extends ConsumerWidget {
         kind: kind,
         accountUid: accountUid,
         accountName: accountName,
-        nameHint: cardHint?.title,
+        nameHint: widget.cardHint?.title,
         kindLabel: l10n.onlineKindAlbum,
         circle: false,
         numbered: true,
@@ -183,9 +218,14 @@ class _CloudAlbumBody extends ConsumerWidget {
                       : () => unawaited(
                           openCloudAddToMenu(
                             context,
+                            kind: kind,
                             accountUid: accountUid,
                             accountName: accountName,
+                            remoteId: album.id == albumId ? albumId : null,
                             title: album.title,
+                            artistLine: album.artist,
+                            year: album.year,
+                            songCount: album.songCount,
                             isPlaylist: false,
                             songs: songs,
                           ),

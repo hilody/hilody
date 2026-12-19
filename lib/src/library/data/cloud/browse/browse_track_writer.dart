@@ -3,7 +3,8 @@ import 'dart:async' show FutureOr, unawaited;
 import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
 import 'package:logging/logging.dart';
 
-import '../../../../database/database.dart';
+import '../../../../database/database.dart' hide SavedItems;
+import '../../../../database/playlist_entry_sql.dart';
 import '../../../../database/remote_library_folders.dart';
 import '../../../../database/track_snapshot_batch.dart';
 import '../../../../foundation/async/cancel_token.dart';
@@ -11,9 +12,12 @@ import '../../../../media/domain/track_id.dart';
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../domain/membership/library_membership.dart';
+import '../../../domain/membership/saved_items.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/tag_read.dart';
 import '../../membership/membership_writes.dart';
+import '../../membership/saved_item_writes.dart';
+import '../../playlists/playlist_repository.dart';
 import '../../scan/track_row_builder.dart';
 import '../cloud_accounts_query.dart';
 import '../subsonic/subsonic_cover_import.dart';
@@ -38,14 +42,30 @@ typedef _ExistingRow = ({
 typedef _EnsureOutcome = ({
   List<TrackId> ids,
   int sourceId,
+  String sourceUid,
   String sourceKind,
   bool wroteNames,
   Set<String> affectedAlbumBaseTitles,
 });
 
+/// Receipt returned by [BrowseTrackWriter.saveAsNewPlaylist] so Undo can
+/// delete the playlist and release only the remote tracks this save newly
+/// added to the Library.
+class SavedBrowsePlaylist {
+  const SavedBrowsePlaylist({
+    required this.playlistUid,
+    required this.trackCount,
+    this.addedToLibrary = const [],
+  });
+
+  final String playlistUid;
+  final int trackCount;
+  final List<TrackId> addedToLibrary;
+}
+
 /// Turns browsed cloud song items into `tracks` rows and adds them to the
 /// library without duplicating existing rows or altering their tags.
-final class BrowseTrackWriter {
+class BrowseTrackWriter {
   BrowseTrackWriter(
     this._db, {
     this.covers,
@@ -113,6 +133,162 @@ final class BrowseTrackWriter {
     }
     return added;
   }
+
+  /// Ensures rows for [songs] (1 to [maxBrowseLibraryAdd]; repeated locators
+  /// count once, first wins) and saves the remote album or playlist in one
+  /// transaction via [saveItemWrite].
+  ///
+  /// Kept on the class so test fakes can override it.
+  Future<SavedItemSave> saveItem(
+    String accountUid, {
+    required String kind,
+    required String remoteId,
+    required SavedItemSnapshot snapshot,
+    required List<CloudSongItem> songs,
+    required bool complete,
+    required bool capped,
+  }) async {
+    requireSavedItemKind(kind);
+    final frozen = _snapshotItems(songs);
+    _validateItems(accountUid, frozen);
+    final unique = _dedupeItems(frozen);
+    _checkCount(unique, maxBrowseLibraryAdd);
+    final stamp = _now();
+    late _EnsureOutcome outcome;
+    final saved = await _db.transaction(() async {
+      outcome = await _ensureInTx(accountUid, unique, stamp);
+      return (await saveItemWrite(
+        _db,
+        sourceId: outcome.sourceId,
+        sourceUid: outcome.sourceUid,
+        kind: kind,
+        remoteId: remoteId,
+        snapshot: snapshot,
+        ids: outcome.ids,
+        complete: complete,
+        capped: capped,
+        now: stamp,
+        createIfMissing: true,
+      ))!;
+    });
+    _notifyAfterCommit(outcome);
+    await _resolveAlbums(outcome.affectedAlbumBaseTitles);
+    if (outcome.sourceKind == SourceKind.subsonic) {
+      _importCovers(outcome.sourceId, accountUid, unique);
+    }
+    return saved;
+  }
+
+  /// Refreshes an already-saved remote album or playlist in one transaction.
+  /// Returns `null` without writing track rows or importing covers when the
+  /// item is not currently saved or [songs] is empty.
+  ///
+  /// Kept on the class so test fakes can override it.
+  Future<SavedItemSave?> refreshSavedItem(
+    String accountUid, {
+    required String kind,
+    required String remoteId,
+    required SavedItemSnapshot snapshot,
+    required List<CloudSongItem> songs,
+    required bool complete,
+    required bool capped,
+  }) async {
+    requireSavedItemKind(kind);
+    final frozen = _snapshotItems(songs);
+    if (frozen.isEmpty) return null;
+    _validateItems(accountUid, frozen);
+    final unique = _dedupeItems(frozen);
+    _checkCount(unique, maxBrowseLibraryAdd);
+    final ref = (sourceUid: accountUid, kind: kind, remoteId: remoteId);
+    if (!await isSavedQuery(_db, ref)) return null;
+    final stamp = _now();
+    _EnsureOutcome? outcome;
+    final saved = await _db.transaction(() async {
+      if (!await isSavedQuery(_db, ref)) return null;
+      final ensured = await _ensureInTx(accountUid, unique, stamp);
+      final result = await saveItemWrite(
+        _db,
+        sourceId: ensured.sourceId,
+        sourceUid: ensured.sourceUid,
+        kind: kind,
+        remoteId: remoteId,
+        snapshot: snapshot,
+        ids: ensured.ids,
+        complete: complete,
+        capped: capped,
+        now: stamp,
+        createIfMissing: false,
+      );
+      if (result != null) outcome = ensured;
+      return result;
+    });
+    if (saved == null || outcome == null) return null;
+    final committed = outcome!;
+    _notifyAfterCommit(committed);
+    await _resolveAlbums(committed.affectedAlbumBaseTitles);
+    if (committed.sourceKind == SourceKind.subsonic) {
+      _importCovers(committed.sourceId, accountUid, unique);
+    }
+    return saved;
+  }
+
+  /// Ensures rows for [songs] (1 to [maxBrowseLibraryAdd]; repeated locators
+  /// count once, first wins) and creates a new playlist [name] holding them in
+  /// one transaction, returning the newly library-added track ids for Undo.
+  Future<SavedBrowsePlaylist> saveAsNewPlaylist(
+    String accountUid, {
+    required String name,
+    required List<CloudSongItem> songs,
+  }) async {
+    final frozen = _snapshotItems(songs);
+    _validateItems(accountUid, frozen);
+    final unique = _dedupeItems(frozen);
+    _checkCount(unique, maxBrowseLibraryAdd);
+    final stamp = _now();
+    late _EnsureOutcome outcome;
+    final saved = await _db.transaction(() async {
+      outcome = await _ensureInTx(accountUid, unique, stamp);
+      final notInLibrary = await _db
+          .customSelect(
+            "SELECT id FROM tracks WHERE status = 'remote' AND in_library = 0 "
+            'AND id IN $jsonEach',
+            variables: [jsonList(outcome.ids.map((id) => id.value))],
+          )
+          .get();
+      final addedToLibrary = [
+        for (final row in notInLibrary) TrackId(row.read<int>('id')),
+      ];
+      final uid = await PlaylistRepository(
+        _db,
+        now: () => stamp,
+      ).createPlaylist(name: name, tracks: outcome.ids);
+      return SavedBrowsePlaylist(
+        playlistUid: uid,
+        trackCount: outcome.ids.length,
+        addedToLibrary: addedToLibrary,
+      );
+    });
+    _notifyAfterCommit(outcome);
+    await _resolveAlbums(outcome.affectedAlbumBaseTitles);
+    if (outcome.sourceKind == SourceKind.subsonic) {
+      _importCovers(outcome.sourceId, accountUid, unique);
+    }
+    return saved;
+  }
+
+  /// Deletes [playlistUid] and removes the songs in [addedToLibrary] that no
+  /// other live writable playlist or saved item holds, in one transaction.
+  /// Returns `false` (leaving all tracks untouched) when the playlist is
+  /// already gone.
+  Future<bool> undoSaveAsNewPlaylist(
+    String playlistUid,
+    Iterable<TrackId> addedToLibrary,
+  ) => _db.transaction(() async {
+    final deleted = await PlaylistRepository(_db).deletePlaylist(playlistUid);
+    if (!deleted) return false;
+    await releaseUnheldWrite(_db, addedToLibrary, _now());
+    return true;
+  });
 
   Future<void> _resolveAlbums(Set<String> baseTitleKeys) async {
     if (baseTitleKeys.isEmpty) return;
@@ -241,6 +417,7 @@ final class BrowseTrackWriter {
     return (
       ids: [for (final item in items) TrackId(idByLocator[item.locator]!)],
       sourceId: source.id,
+      sourceUid: source.uid,
       sourceKind: source.kind,
       wroteNames: nameEntries.isNotEmpty,
       affectedAlbumBaseTitles: affectedAlbumBaseTitles,
@@ -539,6 +716,14 @@ final class BrowseTrackWriter {
 
 List<CloudSongItem> _snapshotItems(List<CloudSongItem> items) =>
     List<CloudSongItem>.unmodifiable([for (final item in items) item.frozen()]);
+
+List<CloudSongItem> _dedupeItems(List<CloudSongItem> items) {
+  final seen = <String>{};
+  return [
+    for (final item in items)
+      if (seen.add(item.locator)) item,
+  ];
+}
 
 bool _inLiveFolder(String locator, List<({String from, String to})?> ranges) {
   for (final range in ranges) {

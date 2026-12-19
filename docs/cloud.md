@@ -307,7 +307,16 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   membership, resolves affected album grouping via `albumGroupingRunnerProvider`
   wired onto `browseTrackWriterProvider` (logging operational pass failures
   without failing the committed add), and imports Subsonic covers async (10 s
-  `OneShotStorageLookup`).
+  `OneShotStorageLookup`). `saveItem` and `refreshSavedItem` share the same
+  transaction, deduplication, grouping, and cover-import path via
+  `saveItemWrite` (`refreshSavedItem` pre-checks and re-checks `isSavedQuery`
+  before ensuring tracks so unsaved or tombstoned items write nothing).
+  `saveAsNewPlaylist` ensures tracks, records newly library-added remote track
+  IDs (`SavedBrowsePlaylist.addedToLibrary`), and creates the playlist in one
+  transaction; `undoSaveAsNewPlaylist` deletes the playlist and calls
+  `releaseUnheldWrite` in one transaction, returning `false` without releasing
+  tracks if the playlist is already gone. Methods remain on the non-final class
+  so test fakes can override them.
 
 ## Online cloud UI, routes, Settings, and First run
 
@@ -343,14 +352,34 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   `RemoteCoverColors`, sharing `cloudDetailHeroCardPx`), `CloudDetailHero`,
   `CloudArtistTopSongsPage` (`›` when > 5), `loadCloudArtistSongs` (cap
   `maxPagedRows`), `CloudCover` (local hints -> `cloudBrowseCoverProvider`).
-  `playCloudSongs`, `CloudFavoriteButton`, queueing, and saving playlists (deduped,
-  cap `maxPagedRows`) call `browseTrackWriterProvider.ensureTrack`. On Subsonic
-  song menus (`openCloudSongMenu`), group 1 adds an Add / Remove from library
-  row (`MenuItemId.library`) driven by `OnlineLibraryLocators.read`
-  (`cloudLibraryLocatorsProvider` in `cloud_play.dart`): adding calls
-  `browseTrackWriterProvider.addToLibrary` with a plain toast, removing runs
-  `removeFromLibraryAndSay`. Both `CloudFavoriteButton` and `openCloudSongMenu`
-  route favorites through `favoriteAndSay` and `unfavoriteAndSay` (clearing
+  `playCloudSongs`, `CloudFavoriteButton`, and queueing call
+  `browseTrackWriterProvider.ensureTrack`. Saving a playlist (`_saveAsNewPlaylist`,
+  deduped, cap `maxPagedRows`, guarded per item via `guardOnlinePlaylistSave`)
+  uses `browseTrackWriterProvider.saveAsNewPlaylist`,
+  and its Undo action runs `undoSaveAsNewPlaylist` to delete the playlist and
+  release newly added unheld songs in one transaction (reporting failure when
+  the playlist is already gone). On Subsonic song menus (`openCloudSongMenu`),
+  group 1 adds an Add / Remove from library row (`MenuItemId.library`) driven by
+  `OnlineLibraryLocators.read` (`cloudLibraryLocatorsProvider` in
+  `cloud_play.dart`): adding calls `browseTrackWriterProvider.addToLibrary` with
+  a plain toast, removing runs `removeFromLibraryAndSay`. On Subsonic album and
+  playlist card menus (`openCloudCardMenu`) and detail "Add to…" menus
+  (`openCloudAddToMenu`), `cloud_saved_actions.dart` reads saved state via
+  `savedItemsProvider.savedRemoteIds` (`menuLoadLimit` timeout; errors or
+  timeouts omit the row and log type only): unsaved saves via
+  `browseTrackWriterProvider.saveItem` + `saveItemAndSay` (deduped, cap
+  `maxPagedRows`, shared per-collection in-flight guard `guardOnlineLibrarySave`,
+  rejecting mismatched response IDs); saved
+  un-saves via `unsaveItemAndSay` (artist pages omit the row; saved items of
+  tombstoned accounts are not reachable from cloud menus and can be un-saved by
+  UID through `SavedItemStore` when another path reaches them). Saved Subsonic
+  `CloudAlbumPage` and `CloudPlaylistPage` refresh on open via
+  `CloudSavedDetailRefresher` and `refreshCloudSavedCollection` (at most twice
+  per visit, skipped for unsaved items or mismatched response IDs, treating a
+  response as complete only when uncapped and received entry count matches
+  `songCount`, errors logged by type only); a saved album whose Subsonic ID
+  changed after server re-tagging keeps its songs in v1. Both `CloudFavoriteButton` and `openCloudSongMenu` route favorites
+  through `favoriteAndSay` and `unfavoriteAndSay` (clearing
   `CloudFavoriteButton`'s optimistic state if the un-favorite dialog is
   cancelled).
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes()`):**

@@ -184,7 +184,7 @@ void main() {
       // Verify exact confirmation dialog wording.
       expect(find.text('Bỏ “Albums” khỏi Thư viện?'), findsOneWidget);
       expect(
-        find.text(
+        find.bySemanticsLabel(
           'Bài trong thư mục này rời thư viện. Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện. Lịch sử giữ tên bài.',
         ),
         findsOneWidget,

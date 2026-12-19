@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../l10n/gen/app_localizations.dart';
+import '../../../../../library/domain/cloud/browse/browse_result.dart';
 import '../../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../../library/ui/browse/library_list_scaffold.dart';
@@ -17,8 +19,11 @@ import '../../cloud_kinds.dart';
 import '../cloud_cover.dart';
 import '../cloud_menus.dart';
 import '../cloud_play.dart';
+import '../cloud_saved_actions.dart';
 import '../cloud_song_row.dart';
 import 'cloud_detail_hero.dart';
+
+final _log = Logger('cloud.playlist_page');
 
 /// Detail page for a cloud library playlist.
 class CloudPlaylistPage extends StatelessWidget {
@@ -55,7 +60,7 @@ class CloudPlaylistPage extends StatelessWidget {
   }
 }
 
-class _CloudPlaylistBody extends ConsumerWidget {
+class _CloudPlaylistBody extends ConsumerStatefulWidget {
   const _CloudPlaylistBody({
     required this.kind,
     required this.account,
@@ -69,15 +74,44 @@ class _CloudPlaylistBody extends ConsumerWidget {
   final CloudPlaylistCard? cardHint;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CloudPlaylistBody> createState() => _CloudPlaylistBodyState();
+}
+
+class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
+  final _refresher = CloudSavedDetailRefresher();
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final kind = widget.kind;
+    final account = widget.account;
+    final playlistId = widget.playlistId;
     final accountUid = account.uid;
     final accountName = account.name;
+    _refresher.trackVisit(kind, accountUid, playlistId);
     final provider = cloudPlaylistDetailProvider((
       kind: kind.name,
       id: playlistId,
     ));
     final asyncDetail = ref.watch(provider);
+    if (asyncDetail.value case BrowseItems<CloudPlaylistDetail>(:final value)) {
+      _refresher.maybeRefresh(
+        context,
+        isMounted: () => mounted,
+        detail: value,
+        kind: kind,
+        accountUid: accountUid,
+        remoteId: playlistId,
+        responseAccountUid: value.playlist.accountUid,
+        responseId: value.playlist.id,
+        isPlaylist: true,
+        title: value.playlist.name,
+        artistLine: '',
+        declaredSongCount: value.playlist.songCount,
+        songs: value.songs,
+        log: _log,
+      );
+    }
     Future<void> refresh() => ref.read(provider.notifier).refresh();
     final listKey = 'cloud:playlist:$accountUid:$playlistId';
 
@@ -87,7 +121,7 @@ class _CloudPlaylistBody extends ConsumerWidget {
         kind: kind,
         accountUid: accountUid,
         accountName: accountName,
-        nameHint: cardHint?.name,
+        nameHint: widget.cardHint?.name,
         kindLabel: l10n.onlineKindPlaylist,
         circle: false,
         numbered: true,
@@ -151,9 +185,14 @@ class _CloudPlaylistBody extends ConsumerWidget {
                       : () => unawaited(
                           openCloudAddToMenu(
                             context,
+                            kind: kind,
                             accountUid: accountUid,
                             accountName: accountName,
+                            remoteId: playlist.id == playlistId
+                                ? playlistId
+                                : null,
                             title: playlist.name,
+                            songCount: playlist.songCount,
                             isPlaylist: true,
                             songs: songs,
                           ),

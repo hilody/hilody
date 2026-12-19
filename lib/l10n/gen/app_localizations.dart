@@ -18675,7 +18675,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudServerBusyFolderMessage.
   ///
   /// In en, this message translates to:
-  /// **'The server is scanning its library. Hilody will try again in 5 minutes.'**
+  /// **'The server is scanning its library.'**
   String get cloudServerBusyFolderMessage;
 
   /// No description provided for @cloudTabNewest.

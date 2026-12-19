@@ -197,7 +197,7 @@
     }
   },
   "cloudServerBusyLibraryMessage": "Server đang quét thư viện của nó. Bài mới thêm trên server có thể chưa hiện.",
-  "cloudServerBusyFolderMessage": "Server đang quét thư viện của nó. Hilody thử lại sau 5 phút.",
+  "cloudServerBusyFolderMessage": "Server đang quét thư viện của nó.",
   "cloudTabNewest": "Mới thêm",
   "cloudEmptyAlbums": "Chưa có album nào trên {account}.",
   "@cloudEmptyAlbums": {

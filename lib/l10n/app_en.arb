@@ -10213,7 +10213,7 @@
     }
   },
   "cloudServerBusyLibraryMessage": "The server is scanning its library. Newly added songs may not appear yet.",
-  "cloudServerBusyFolderMessage": "The server is scanning its library. Hilody will try again in 5 minutes.",
+  "cloudServerBusyFolderMessage": "The server is scanning its library.",
   "cloudTabNewest": "Recently added",
   "cloudEmptyAlbums": "No albums on {account} yet.",
   "@cloudEmptyAlbums": {
