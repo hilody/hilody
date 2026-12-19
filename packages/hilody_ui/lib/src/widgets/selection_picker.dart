@@ -9,10 +9,12 @@ import '../tokens/k_layout.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'anchored_panel_layout.dart';
+import 'k_busy_modal_scope.dart';
 import 'k_gap.dart';
 import 'k_icon_button.dart';
 import 'k_icon_button_scope.dart';
 import 'k_inset_shape.dart';
+import 'k_modal_close_once.dart';
 import 'k_row_edges.dart';
 import 'picker_frame.dart';
 import 'k_side_sheet.dart';
@@ -257,7 +259,8 @@ class _PickerBody<T> extends StatefulWidget {
   State<_PickerBody<T>> createState() => _PickerBodyState<T>();
 }
 
-class _PickerBodyState<T> extends State<_PickerBody<T>> {
+class _PickerBodyState<T> extends State<_PickerBody<T>>
+    with KModalCloseOnce<_PickerBody<T>> {
   /// Blocks a second tap while [_PickerBody.confirm] is pending.
   bool _busy = false;
 
@@ -354,7 +357,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
       _busy = false;
       _error = result.error;
     });
-    if (result.close) Navigator.of(context).pop();
+    if (result.close) requestModalClose();
   }
 
   Future<void> _pick(T value) async {
@@ -380,12 +383,13 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
       if (mounted) setState(() => _busy = false);
       if (!ok || !mounted) return;
     }
-    if (mounted) Navigator.of(context).pop(value);
+    if (mounted) requestModalClose(value);
   }
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final modalBusy = _busy || KBusyModalScope.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -411,7 +415,9 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
                     icon: KIcons.close,
                     tooltip: widget.closeTooltip!,
                     padding: const EdgeInsets.all(KSpace.x2),
-                    onPressed: () => Navigator.of(context).maybePop(),
+                    onPressed: modalBusy
+                        ? null
+                        : () => Navigator.of(context).maybePop(),
                   ),
               ],
             ),
@@ -484,6 +490,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
     title: o.title,
     subtitle: o.subtitle,
     leading: o.leading,
+    hint: o.hint,
     enabled: o.enabled && !_busy,
     selected: o.value == (widget.footer ? _pending : _selected),
     onTap: widget.footer
@@ -609,10 +616,11 @@ class _PickerBodyState<T> extends State<_PickerBody<T>> {
 
   Widget _footer(BuildContext context) {
     final pending = _pending;
+    final modalBusy = _busy || KBusyModalScope.of(context);
     return PickerFooter(
       buttons: [
         TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(),
+          onPressed: modalBusy ? null : () => requestModalClose(),
           child: Text(widget.cancelLabel!),
         ),
         FilledButton(

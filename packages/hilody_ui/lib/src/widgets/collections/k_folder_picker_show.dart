@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
 import '../../tokens/k_layout.dart';
+import '../k_busy_modal_scope.dart';
+import '../k_modal_close_once.dart';
 import '../k_modal_surface.dart';
 import 'k_folder_picker.dart';
 import 'k_folder_picker_source.dart';
@@ -91,7 +93,7 @@ class _Frame extends StatefulWidget {
   State<_Frame> createState() => _FrameState();
 }
 
-class _FrameState extends State<_Frame> {
+class _FrameState extends State<_Frame> with KModalCloseOnce<_Frame> {
   bool _busy = false;
 
   void _choose(KFolderLevel level) {
@@ -100,19 +102,23 @@ class _FrameState extends State<_Frame> {
     widget.pending.write = _write(level);
   }
 
+  void _dismiss() {
+    if (!KBusyModalScope.of(context)) requestModalClose();
+  }
+
   Future<String?> _write(KFolderLevel level) async {
     try {
       final close = await widget.onChosen?.call(context, level) ?? true;
       if (!close) return null;
       final id = level.id ?? '';
-      if (mounted) Navigator.of(context).pop(id);
+      if (mounted) requestModalClose(id);
       return id;
     } on Object catch (error, stack) {
       // Nobody listens to this future before the sheet closes, so the error
       // would reach the zone as unhandled: close the sheet and let the
       // function that opened it throw it, the one place that can.
       widget.pending.error = (error, stack);
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) requestModalClose();
       return null;
     } finally {
       _busy = false;
@@ -121,7 +127,7 @@ class _FrameState extends State<_Frame> {
 
   @override
   Widget build(BuildContext context) =>
-      widget.builder(context, _choose, () => Navigator.of(context).pop());
+      widget.builder(context, _choose, _dismiss);
 }
 
 /// Opens the picker in [showKFolderPickerFrame]. Returns the id of the folder
