@@ -79,13 +79,39 @@ Skin selfchecks (`skin_store_selfcheck_test.dart`,
 `python3 tools/build.py`):
 
 - **Linux:** pass `SKIN_ZIPS=<path/to/test/plugins/fixtures/skins/zips>` in the
-  environment (or run from repo root where that relative folder exists).
-- **Android:** push the zips to the app's external files directory before
-  running:
-  `adb push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/`.
-- Set `SKIN_OFFLINE=1` for `skin_store_selfcheck_test.dart` when running without
-  external internet access (skips the network add of `hilodySkinsRepoUrl` and
-  exercises pushed-zip installation + the local loopback update repo).
+  environment (or run from repo root where that relative folder exists). Pass
+  `SKIN_OFFLINE=1` (or place a file `skinzips/OFFLINE`) for
+  `skin_store_selfcheck_test.dart` when running without external internet
+  access.
+- **Android phone:** run `pm clear` and push `skinzips/` **before** `it-run.sh`,
+  and invoke `it-run.sh` **without** `--clear` (`--clear` runs `pm clear`,
+  which wipes `/sdcard/Android/data/io.github.hilody.hilody/files/skinzips/`):
+
+```bash
+adb -s 12f5c1bf0505 shell pm clear io.github.hilody.hilody
+adb -s 12f5c1bf0505 shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_AUDIO
+adb -s 12f5c1bf0505 shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_IMAGES
+adb -s 12f5c1bf0505 shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips
+adb -s 12f5c1bf0505 push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
+# Optional: select offline mode for skin_store_selfcheck_test.dart on Android:
+# adb -s 12f5c1bf0505 shell touch /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/OFFLINE
+ART=$(.claude/scripts/it-prepare.sh <ref> android <test_file.dart>)
+.claude/scripts/it-run.sh "$ART"
+```
+
+- **Online vs offline mode (`skin_store_selfcheck_test.dart`):** online mode
+  requires an empty repository list (fails loudly with a setup message
+  otherwise) so the empty Repositories suggestion row is always exercised.
+  Offline mode is enabled by `SKIN_OFFLINE=1` (Linux) or the Android-readable
+  `skinzips/OFFLINE` marker file, and skips the network add of
+  `hilodySkinsRepoUrl` while exercising pushed-zip installation and the local
+  loopback update repository.
+- **Phone sound rule (outside 20:00–24:00 local time):**
+  `seek_skin_random_selfcheck_test.dart` and `seek_lottie_selfcheck_test.dart`
+  call `playTracks`. Outside 20:00–24:00, set media volume to 0
+  (`adb -s 12f5c1bf0505 shell cmd media_session volume --stream 3 --set 0`) and
+  turn off the app setting "Tạm dừng khi âm lượng về 0" before running, then
+  restore both afterwards.
 
 ## Limits
 

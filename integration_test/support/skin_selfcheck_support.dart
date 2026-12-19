@@ -11,11 +11,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/skins/skin_store_providers.dart';
+import 'package:hilody/src/plugins/state/store_ops.dart';
 import 'package:path_provider/path_provider.dart'
     show getExternalStorageDirectory;
+
+/// File name inside `skinzips/` that selects offline mode on Android (and
+/// Linux when present), complementing the Linux `SKIN_OFFLINE=1` env var.
+const String skinOfflineMarkerName = 'OFFLINE';
+
+/// Resolves whether a skin selfcheck should run in offline mode: true when
+/// `SKIN_OFFLINE=1` is set in [environment] (defaults to `Platform.environment`)
+/// or a marker file named [skinOfflineMarkerName] exists inside [zipDir].
+bool resolveSkinOfflineMode(
+  Directory zipDir, {
+  Map<String, String>? environment,
+}) {
+  final env = environment ?? Platform.environment;
+  if (env['SKIN_OFFLINE'] == '1') return true;
+  return File('${zipDir.path}/$skinOfflineMarkerName').existsSync();
+}
+
+/// Signature of a real-time condition poller (`RunningApp.pumpUntil`).
+typedef SelfcheckPumpUntil = Future<void> Function(
+  bool Function() condition, {
+  required String what,
+});
 
 /// Reads a skin zip from a plain file path (and optionally returns a queued
 /// path from [openDocument]), standing in for the system file picker dialog.
@@ -69,7 +93,8 @@ class SkinSelfcheckFilePicker implements DocumentPicker {
 
 /// Locates the directory holding fixture skin zips (`<slug>.zip`):
 /// - Linux: `$SKIN_ZIPS`, or `test/plugins/fixtures/skins/zips` when present.
-/// - Android: `<externalFilesDir>/skinzips` (pushed via `adb push`).
+/// - Android: `<externalFilesDir>/skinzips` (pushed via `adb push` after
+///   `pm clear` and run without `--clear`).
 ///
 /// Fails loudly with [TestFailure] when the directory or any of [requiredSlugs]
 /// is missing so a selfcheck can never silently skip its subject.
@@ -83,7 +108,8 @@ Future<Directory> resolveSkinZipDir(
     if (base == null) {
       throw TestFailure(
         'getExternalStorageDirectory() returned null; push skin zips to '
-        '/sdcard/Android/data/io.github.hilody.hilody/files/skinzips/',
+        '/sdcard/Android/data/io.github.hilody.hilody/files/skinzips/ '
+        'after `pm clear` and run it-run.sh without --clear.',
       );
     }
     dir = Directory('${base.path}/skinzips');
@@ -99,8 +125,11 @@ Future<Directory> resolveSkinZipDir(
     throw TestFailure(
       'Skin zip directory not found at ${dir.path}. '
       'Linux: pass SKIN_ZIPS=<hilody-community/test/plugins/fixtures/skins/zips>. '
-      'Android: adb push test/plugins/fixtures/skins/zips/. '
-      '/sdcard/Android/data/io.github.hilody.hilody/files/skinzips/',
+      'Android: run `pm clear io.github.hilody.hilody`, then '
+      '`adb shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips` '
+      'and `adb push test/plugins/fixtures/skins/zips/. '
+      '/sdcard/Android/data/io.github.hilody.hilody/files/skinzips/`, '
+      'then run it-run.sh WITHOUT --clear.',
     );
   }
   final missing = <String>[
@@ -278,7 +307,8 @@ Future<String> installSkinZipOrFail(
     ops.discard(held.token);
     throw TestFailure(
       'Profile already has skin ${held.installId} ($fileName). '
-      'Run on a clean profile (--clear on Android, fresh XDG on Linux).',
+      'Run on a clean profile (Android: pm clear before pushing skinzips/ '
+      'and run it-run.sh without --clear; Linux: fresh XDG).',
     );
   }
   final result = await ops.install(held.token);
@@ -295,50 +325,194 @@ Future<String> installSkinZipOrFail(
   }
 }
 
-/// Captures a screenshot and deterministically disposes the `ui.Image` once
-/// encoded (Audit 16-13). Screenshot I/O errors are logged and never mask test
-/// assertions.
+/// Removes [installId] via `skinOpsProvider.remove`, failing if the operation
+/// returns [RemoveResult.failed] or the row does not disappear from
+/// `installedSkinRowsProvider`. Drops [installId] from [installedByRun] ONLY
+/// after confirmed disappearance so failed removals stay tracked for cleanup.
+Future<void> removeSkinOrFail(
+  ProviderContainer container,
+  String installId, {
+  required Set<String> installedByRun,
+  required SelfcheckPumpUntil pumpUntil,
+}) async {
+  final result = await container.read(skinOpsProvider).remove(installId);
+  if (result == RemoveResult.failed) {
+    throw TestFailure('skinOps.remove($installId) returned $result');
+  }
+  await pumpUntil(() {
+    final rows = container.read(installedSkinRowsProvider).value;
+    return rows != null && rows.every((r) => r.installId != installId);
+  }, what: 'skin row $installId disappeared after remove ($result)');
+  installedByRun.remove(installId);
+}
+
+/// Attempts every cleanup step (restoring settings, removing every skin in
+/// [installedByRun], removing every repository in [addedRepoIds]), verifying
+/// [RemoveResult] and [RepoRemoveResult] and confirming each row disappears.
+///
+/// Failed IDs stay in [installedByRun] / [addedRepoIds], every remaining
+/// cleanup item is still attempted, and a [TestFailure] is thrown at the end
+/// if any step failed.
+Future<void> cleanupSkinSelfcheck({
+  required ProviderContainer container,
+  required SelfcheckPumpUntil pumpUntil,
+  required String prefix,
+  required Set<String> installedByRun,
+  Set<int>? addedRepoIds,
+  List<Future<void> Function()> restoreSteps = const [],
+  Object? primaryError,
+}) async {
+  final errors = <String>[];
+
+  for (final step in restoreSteps) {
+    try {
+      await step();
+    } on Object catch (e) {
+      errors.add('restore step failed: $e');
+    }
+  }
+
+  for (final id in installedByRun.toList()) {
+    try {
+      final result = await container.read(skinOpsProvider).remove(id);
+      if (result == RemoveResult.failed) {
+        errors.add('skin $id remove returned $result');
+        continue;
+      }
+      await pumpUntil(() {
+        final rows = container.read(installedSkinRowsProvider).value;
+        return rows != null && rows.every((r) => r.installId != id);
+      }, what: 'cleanup skin $id row disappeared');
+      installedByRun.remove(id);
+    } on Object catch (e) {
+      errors.add('skin $id cleanup failed: $e');
+    }
+  }
+
+  if (addedRepoIds != null) {
+    for (final repoId in addedRepoIds.toList()) {
+      try {
+        final result = await container.read(storeOpsProvider).remove(repoId);
+        if (result == RepoRemoveResult.failed) {
+          errors.add('repo $repoId remove returned $result');
+          continue;
+        }
+        await pumpUntil(() {
+          final repos = container.read(repoViewsProvider).value;
+          return repos != null && repos.every((r) => r.id != repoId);
+        }, what: 'cleanup repo $repoId row disappeared');
+        addedRepoIds.remove(repoId);
+      } on Object catch (e) {
+        errors.add('repo $repoId cleanup failed: $e');
+      }
+    }
+  }
+
+  if (errors.isNotEmpty) {
+    final primaryNote = primaryError == null
+        ? ''
+        : ' (primary test failure: $primaryError)';
+    final summary =
+        '$prefix cleanup FAILED (${errors.length}): ${errors.join('; ')} '
+        '[remaining skins=$installedByRun, '
+        'remaining repos=${addedRepoIds ?? const <int>{}}]$primaryNote';
+    debugPrint(summary);
+    throw TestFailure(summary);
+  }
+  debugPrint('$prefix cleanup done');
+}
+
+/// Captures a screenshot, deterministically disposes the `ui.Image` once
+/// encoded (Audit 16-13), and fails loudly with [TestFailure] if encoding or
+/// writing the PNG fails so missing evidence can never pass silently.
 Future<void> captureSelfcheckShot(
   WidgetTester tester, {
   required String prefix,
   required String androidDirName,
   required String fileName,
+  String? shotRootOverride,
 }) async {
-  try {
-    final view = tester.binding.renderViews.first;
-    final layer = view.debugLayer! as OffsetLayer;
-    final data = await tester.runAsync(() async {
-      final image = await layer.toImage(
-        Offset.zero & (view.size * tester.view.devicePixelRatio),
-      );
-      try {
-        debugPrint(
-          '$prefix shot $fileName size ${image.width}x${image.height}',
-        );
-        return await image.toByteData(format: ui.ImageByteFormat.png);
-      } finally {
-        image.dispose();
-      }
-    });
-    final png = data!.buffer.asUint8List();
-    if (Platform.isAndroid) {
-      final base = await tester.runAsync(getExternalStorageDirectory);
-      if (base == null) {
-        debugPrint('$prefix screenshot $fileName FAILED: no files dir');
-        return;
-      }
-      final dir = Directory('${base.path}/$androidDirName')
-        ..createSync(recursive: true);
-      final file = File('${dir.path}/$fileName.png')..writeAsBytesSync(png);
-      debugPrint('$prefix shot $fileName ${file.path}');
-      return;
+  final view = tester.binding.renderViews.first;
+  final layer = view.debugLayer;
+  if (layer is! OffsetLayer) {
+    throw TestFailure(
+      '$prefix screenshot $fileName FAILED: debugLayer is $layer',
+    );
+  }
+  final data = await tester.runAsync(() async {
+    final image = await layer.toImage(
+      Offset.zero & (view.size * tester.view.devicePixelRatio),
+    );
+    try {
+      debugPrint('$prefix shot $fileName size ${image.width}x${image.height}');
+      return await image.toByteData(format: ui.ImageByteFormat.png);
+    } finally {
+      image.dispose();
     }
+  });
+  if (data == null) {
+    throw TestFailure(
+      '$prefix screenshot $fileName FAILED: PNG encoding returned null',
+    );
+  }
+  final png = data.buffer.asUint8List();
+  if (png.isEmpty) {
+    throw TestFailure(
+      '$prefix screenshot $fileName FAILED: encoded PNG is empty',
+    );
+  }
+  final File target;
+  if (shotRootOverride != null) {
+    final dir = Directory(shotRootOverride);
+    try {
+      dir.createSync(recursive: true);
+    } on Object catch (e) {
+      throw TestFailure(
+        '$prefix screenshot $fileName FAILED creating ${dir.path}: $e',
+      );
+    }
+    target = File('${dir.path}/$fileName.png');
+  } else if (Platform.isAndroid) {
+    final base = await tester.runAsync(getExternalStorageDirectory);
+    if (base == null) {
+      throw TestFailure(
+        '$prefix screenshot $fileName FAILED: getExternalStorageDirectory() returned null',
+      );
+    }
+    final dir = Directory('${base.path}/$androidDirName');
+    try {
+      dir.createSync(recursive: true);
+    } on Object catch (e) {
+      throw TestFailure(
+        '$prefix screenshot $fileName FAILED creating ${dir.path}: $e',
+      );
+    }
+    target = File('${dir.path}/$fileName.png');
+  } else {
     final shotRoot = Platform.environment['SHOT_DIR'];
     final dir = Directory(
       shotRoot == null || shotRoot.isEmpty ? '/tmp/hilody-it-shots' : shotRoot,
-    )..createSync(recursive: true);
-    File('${dir.path}/$fileName.png').writeAsBytesSync(png);
-  } on Object catch (e) {
-    debugPrint('$prefix screenshot $fileName FAILED: $e');
+    );
+    try {
+      dir.createSync(recursive: true);
+    } on Object catch (e) {
+      throw TestFailure(
+        '$prefix screenshot $fileName FAILED creating ${dir.path}: $e',
+      );
+    }
+    target = File('${dir.path}/$fileName.png');
   }
+  try {
+    target.writeAsBytesSync(png);
+  } on Object catch (e) {
+    throw TestFailure(
+      '$prefix screenshot $fileName FAILED writing ${target.path}: $e',
+    );
+  }
+  if (!target.existsSync() || target.lengthSync() == 0) {
+    throw TestFailure(
+      '$prefix screenshot $fileName FAILED: ${target.path} missing or empty after write',
+    );
+  }
+  debugPrint('$prefix shot $fileName ${target.path}');
 }

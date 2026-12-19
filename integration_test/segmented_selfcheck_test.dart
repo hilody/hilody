@@ -175,6 +175,7 @@ void main() {
     final originalScale = container.read(appTextScaleProvider);
     final originalStyle = container.read(seekStyleChoiceProvider);
     final originalRandom = container.read(seekSkinRandomProvider);
+    final originalBeforeRandom = container.read(seekSkinBeforeRandomProvider);
     try {
       // Ensure a built-in style is selected so tapping the selected card opens
       // SeekBarStyleSheet (not a skin sheet).
@@ -251,6 +252,9 @@ void main() {
         await container
             .read(seekSkinRandomProvider.notifier)
             .set(originalRandom);
+        await container
+            .read(seekSkinBeforeRandomProvider.notifier)
+            .set(originalBeforeRandom);
         await container
             .read(seekStyleChoiceProvider.notifier)
             .set(originalStyle);
