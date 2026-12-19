@@ -1,16 +1,19 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
+import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import 'k_modal_surface.dart';
 
-/// Modal container: bottom sheet below [KBreakpoints.compactSheet], centred
-/// dialog with the same content from there up.
+/// Modal container: bottom sheet on [FormFactor.mobile], centred dialog card on
+/// [FormFactor.desktop].
 ///
 /// The sheet has rounded top corners, a grip, a scrim, closes on Back
-/// (including predictive back) and on dragging down. [fixedHeight] makes it
-/// [maxHeightFraction] of the screen instead of fitting its content.
-/// [maxWidth] bounds the dialog card (defaults to [KLayout.sheet]).
+/// (including predictive back) and on dragging down. [fixedHeight] and
+/// [maxHeightFraction] apply to the bottom sheet only ([fixedHeight] makes it
+/// fill [maxHeightFraction] of the live window height instead of fitting its
+/// content). On desktop, [maxWidth] bounds the dialog card (defaults to
+/// [KLayout.sheet]) and [desktopMaxHeight] caps its height when given.
 /// Rows inside follow the surface: [KRowEdges.fullBleed] in the sheet,
 /// [KRowEdges.inset] in the dialog (see [KRowEdgesScope]).
 /// [useRootNavigator] (default true) shows it above every nested navigator, so
@@ -18,30 +21,27 @@ import 'k_modal_surface.dart';
 /// bar). Pass false only to keep a modal on a tab, with a written reason.
 ///
 /// Esc closes the modal and is consumed by it. [returnFocus] gets focus after
-/// the route closes, only while it is still attached to the tree.
-/// [alwaysBottom] keeps the bottom sheet on wide windows too (the mobile shell
-/// is up to 1200 dp wide) instead of switching to a dialog from 600 dp.
+/// the route closes, only while it is still attached to the tree. While [busy]
+/// is true, Back, scrim taps, Esc and bottom-sheet drag are blocked.
 Future<T?> showKSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool draggable = true,
   double maxHeightFraction = 0.85,
   double maxWidth = KLayout.sheet,
+  double? desktopMaxHeight,
   bool fixedHeight = false,
   bool useRootNavigator = true,
-  bool alwaysBottom = false,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
 }) {
-  final width = MediaQuery.sizeOf(context).width;
-  if (width >= KBreakpoints.compactSheet && !alwaysBottom) {
+  if (FormFactor.of(context) == FormFactor.desktop) {
     return kShowDialogCard<T>(
       context,
       builder: builder,
       useRootNavigator: useRootNavigator,
       maxWidth: maxWidth,
-      maxHeightFraction: maxHeightFraction,
-      fixedHeight: fixedHeight,
+      maxHeight: desktopMaxHeight,
       returnFocus: returnFocus,
       busy: busy,
     );

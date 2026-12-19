@@ -98,12 +98,20 @@ void main() {
       expect(rowFinder, findsWidgets);
     });
 
-    testWidgets('rows are 56 dp in a sheet and 48 dp in a dialog', (t) async {
+    testWidgets('rows are 56 dp in a sheet and 48 dp in a desktop dialog', (
+      t,
+    ) async {
       await openSheet(t, SyncSource());
+      expect(find.byType(BottomSheet), findsOneWidget);
       expect(t.getSize(rowFinder.at(1)).height, 56);
       Navigator.of(t.element(find.byType(KFolderPickerBody))).pop();
       await t.pumpAndSettle();
       await openSheet(t, SyncSource(), size: const Size(800, 900));
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(t.getSize(rowFinder.at(1)).height, 56);
+      Navigator.of(t.element(find.byType(KFolderPickerBody))).pop();
+      await t.pumpAndSettle();
+      await openSheet(t, SyncSource(), size: const Size(1300, 900));
       expect(find.byType(Dialog), findsOneWidget);
       expect(t.getSize(rowFinder.at(1)).height, 48);
     });

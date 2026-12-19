@@ -203,6 +203,7 @@ Future<T?> showSelectionPicker<T>(
     centred: presentation == SelectionPickerPresentation.dialog,
     dropdown: presentation == SelectionPickerPresentation.anchored,
     panelIntrinsicWidth: true,
+    returnFocus: returnFocus,
     panelConstraints: const BoxConstraints(
       minWidth: KLayout.anchoredPickerMinWidth,
       maxWidth: KLayout.anchoredPickerMaxWidth,

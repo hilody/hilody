@@ -138,8 +138,9 @@ void main() {
       final result = await openSheet(
         t,
         SyncSource(),
-        size: const Size(900, 800),
+        size: const Size(1300, 800),
       );
+      expect(find.byType(Dialog), findsOneWidget);
       await t.tap(tapRow('Music'));
       await t.pumpAndSettle();
       await t.tapAt(const Offset(10, 10));

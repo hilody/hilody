@@ -168,6 +168,7 @@ class _SkinWarningsRowState extends State<SkinWarningsRow> {
         anchor: rect,
         stayBelow: true,
         insetRows: false,
+        returnFocus: _focusNode,
         builder: (_) => SizedBox(
           width: rect.width.clamp(_desktopPanelMinWidth, _desktopPanelMaxWidth),
           child: ConstrainedBox(
@@ -181,16 +182,18 @@ class _SkinWarningsRowState extends State<SkinWarningsRow> {
           ),
         ),
       );
-      if (mounted && _focusNode.canRequestFocus) _focusNode.requestFocus();
       return;
     }
     await showKSheet<void>(
       context,
       maxHeightFraction: 0.82,
-      alwaysBottom: true,
+      maxWidth: _desktopPanelMaxWidth,
+      desktopMaxHeight: KLayout.dropdownMaxHeight,
       returnFocus: _focusNode,
-      builder: (_) =>
-          _SkinWarningsContent(warnings: widget.warnings, inSheet: true),
+      builder: (context) => _SkinWarningsContent(
+        warnings: widget.warnings,
+        inSheet: kHostIsSheet(context),
+      ),
     );
   }
 

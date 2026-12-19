@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/k_modal_surface.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/host.dart';
@@ -26,7 +27,6 @@ void main() {
             _openButton(
               (c) => showKSheet<void>(
                 c,
-                alwaysBottom: true,
                 fixedHeight: true,
                 maxHeightFraction: 0.85,
                 builder: (_) => const SizedBox.expand(key: Key('body')),
@@ -103,12 +103,13 @@ void main() {
     testWidgets(
       'dialog card recalculates height across 600 -> 900 -> 300 without errors',
       (tester) async {
-        useWindow(tester, const Size(700, 600));
+        useWindow(tester, const Size(1300, 600));
         await tester.pumpWidget(
           scaledHost(
             _openButton(
-              (c) => showKSheet<void>(
+              (c) => kShowDialogCard<void>(
                 c,
+                maxWidth: KLayout.sheet,
                 fixedHeight: true,
                 maxHeightFraction: 0.85,
                 builder: (_) => const SizedBox(
@@ -130,12 +131,12 @@ void main() {
             .first;
         expect(tester.getSize(card()).height, closeTo(600 * 0.85, 0.5));
 
-        _resize(tester, const Size(700, 900));
+        _resize(tester, const Size(1300, 900));
         await tester.pumpAndSettle();
         expect(tester.getSize(card()).height, closeTo(900 * 0.85, 0.5));
         expect(tester.takeException(), isNull);
 
-        _resize(tester, const Size(700, 300));
+        _resize(tester, const Size(1300, 300));
         await tester.pumpAndSettle();
         expect(
           tester.getSize(card()).height,
@@ -163,7 +164,6 @@ void main() {
           _openButton(
             (c) => showKSheet<void>(
               c,
-              alwaysBottom: true,
               builder: (_) => const SizedBox(height: 120, child: Text('wide')),
             ),
           ),
@@ -184,7 +184,6 @@ void main() {
           _openButton(
             (c) => showKSheet<void>(
               c,
-              alwaysBottom: true,
               builder: (_) =>
                   const SizedBox(height: 120, child: Text('narrow')),
             ),
@@ -233,11 +232,8 @@ void main() {
         await tester.pumpWidget(
           scaledHost(
             _openButton(
-              (c) => showKSheet<void>(
-                c,
-                alwaysBottom: true,
-                builder: (_) => const SizedBox.shrink(),
-              ),
+              (c) =>
+                  showKSheet<void>(c, builder: (_) => const SizedBox.shrink()),
             ),
           ),
         );

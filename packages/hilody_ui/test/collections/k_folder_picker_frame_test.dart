@@ -237,7 +237,7 @@ void main() {
   });
 
   group('frame sizes', () {
-    testWidgets('a dialog from 600 dp stops at 80 % of the window', (t) async {
+    testWidgets('a desktop dialog stops at 80 % of the window', (t) async {
       final long = KFolderLevel(
         id: 'long',
         title: 'Long',
@@ -246,12 +246,13 @@ void main() {
       final result = await openSheet(
         t,
         FnSource((_) => long),
-        size: const Size(900, 700),
+        size: const Size(1300, 700),
       );
+      expect(find.byType(Dialog), findsOneWidget);
       final height = t.getSize(_body).height;
       expect(height, lessThanOrEqualTo(700 * 0.8));
       expect(height, greaterThan(700 * 0.6));
-      expect(t.getSize(_body).width, lessThan(900));
+      expect(t.getSize(_body).width, lessThan(1300));
       await t.tap(find.text('Cancel'));
       await t.pumpAndSettle();
       expect(await result, isNull);

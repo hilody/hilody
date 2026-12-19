@@ -100,18 +100,25 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
-  testWidgets('showKSheet dialog form (wide window) is on the root navigator', (
-    tester,
-  ) async {
-    await expectRootThenBack(
-      tester,
-      (c) {
+  testWidgets('showKSheet dialog form (desktop window) is on the root '
+      'navigator', (tester) async {
+    useWindow(tester, const Size(1300, 800));
+    final tab = _Tab();
+    await tester.pumpWidget(
+      tab.build((c) {
         showKSheet<void>(c, builder: (_) => const Text('content'));
         return const SizedBox();
-      },
-      'content',
-      size: const Size(900, 800),
+      }),
     );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(_onRoot(tester, find.text('content')), isTrue);
+    expect(tab.nestedKey.currentState!.canPop(), isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('content'), findsNothing);
   });
 
   testWidgets('selection picker sheet is on the root navigator', (

@@ -199,12 +199,22 @@ void main() {
     expect(find.byType(SelectionRow), findsNothing);
   });
 
-  testWidgets('from 600 dp it is a dialog', (tester) async {
+  testWidgets('wide mobile stays a sheet; desktop is a dialog', (tester) async {
     useWindow(tester, const Size(900, 800));
     await tester.pumpWidget(host(_opener((_) {})));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    useWindow(tester, const Size(1300, 800));
+    await tester.pumpWidget(host(_opener((_) {})));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
   });
 
   group('select all', () {

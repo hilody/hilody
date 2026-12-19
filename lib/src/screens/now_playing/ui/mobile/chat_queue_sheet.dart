@@ -12,7 +12,6 @@ Future<void> showChatQueueSheet(BuildContext context) => showKSheet<void>(
   context,
   fixedHeight: true,
   maxHeightFraction: 1,
-  alwaysBottom: true,
   builder: (context) {
     final route = ModalRoute.of(context)!;
     final router = GoRouter.maybeOf(context);

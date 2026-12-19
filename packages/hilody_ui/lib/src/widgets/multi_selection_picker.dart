@@ -1,13 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import 'anchored_panel_layout.dart';
-import 'k_anchored_panel.dart';
-import 'k_modal_surface.dart';
-import 'k_sheet.dart';
+import 'k_row_edges.dart';
 import 'multi_selection_body.dart';
 import 'multi_selection_model.dart' show MultiSelectionFilter;
+import 'picker_frame.dart';
 import 'selection_picker.dart';
 
 export 'multi_selection_body.dart' show MultiSelectionAction;
@@ -67,61 +65,41 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
   GlobalKey? anchor,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
 }) {
-  Widget body({required bool sheet, bool dense = false}) =>
-      MultiSelectionBody<T>(
-        title: title,
-        subtitle: subtitle,
-        options: options,
-        pinned: pinned,
-        initial: initial,
-        leadingAction: leadingAction,
-        filter: filter,
-        footerNote: footerNote,
-        selectAllLabel: selectAllLabel,
-        selectedCountLabel: selectedCountLabel,
-        minSelected: minSelected,
-        minSelectedNote: minSelectedNote,
-        onChanged: onChanged,
-        cancelLabel: cancelLabel,
-        confirmLabel: confirmLabel,
-        confirm: confirm,
-        confirmTimeout: confirmTimeout,
-        canConfirm: canConfirm,
-        // A live list is short: the sheet fits it instead of filling 85 %.
-        fillHeight: sheet && onChanged == null,
-        footerBorder: true,
-        dense: dense,
-      );
-
-  if (FormFactor.of(context) == FormFactor.mobile) {
-    return showKSheet<Set<T>>(
-      context,
-      fixedHeight: onChanged == null,
-      builder: (_) => body(sheet: true),
-    );
-  }
-  final rect = AnchoredPanelLayout.rectOf(anchor);
-  if (rect != null) {
-    // Desktop with an anchor: a panel under the row, like the single picker.
-    return showKAnchoredPanel<Set<T>>(
-      context,
-      anchor: rect,
-      align: anchorAlign,
-      insetRows: false,
-      builder: (_) => ConstrainedBox(
-        // A fixed width: the rows live in a lazy list, which cannot report an
-        // intrinsic width.
-        constraints: const BoxConstraints.tightFor(
-          width: KLayout.anchoredPickerMaxWidth,
-        ).enforce(const BoxConstraints(maxHeight: _dialogMaxHeight)),
-        child: body(sheet: false, dense: true),
-      ),
-    );
-  }
-  return kShowDialogCard<Set<T>>(
+  return showPickerFrame<Set<T>>(
     context,
-    builder: (_) => body(sheet: false),
-    maxWidth: KLayout.dialog,
-    maxHeight: _dialogMaxHeight,
+    anchor: anchor,
+    anchorAlign: anchorAlign,
+    dialogMaxWidth: KLayout.dialog,
+    dialogMaxHeight: _dialogMaxHeight,
+    sheetFixedHeight: onChanged == null,
+    // Fixed width: the rows live in a lazy list, which cannot report an
+    // intrinsic width.
+    panelConstraints: const BoxConstraints.tightFor(
+      width: KLayout.anchoredPickerMaxWidth,
+    ).enforce(const BoxConstraints(maxHeight: _dialogMaxHeight)),
+    body: (ctx, {bool compact = false}) => MultiSelectionBody<T>(
+      title: title,
+      subtitle: subtitle,
+      options: options,
+      pinned: pinned,
+      initial: initial,
+      leadingAction: leadingAction,
+      filter: filter,
+      footerNote: footerNote,
+      selectAllLabel: selectAllLabel,
+      selectedCountLabel: selectedCountLabel,
+      minSelected: minSelected,
+      minSelectedNote: minSelectedNote,
+      onChanged: onChanged,
+      cancelLabel: cancelLabel,
+      confirmLabel: confirmLabel,
+      confirm: confirm,
+      confirmTimeout: confirmTimeout,
+      canConfirm: canConfirm,
+      // A live list is short: the sheet fits it instead of filling 85 %.
+      fillHeight: kHostIsSheet(ctx) && onChanged == null,
+      footerBorder: true,
+      dense: compact,
+    ),
   );
 }
