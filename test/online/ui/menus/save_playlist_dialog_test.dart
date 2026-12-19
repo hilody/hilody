@@ -50,6 +50,7 @@ class _Rig {
     WidgetTester tester, {
     SaveSnapshot? snapshot,
     double width = 412,
+    double textScale = 1.0,
   }) async {
     await rig.pump(
       tester,
@@ -66,6 +67,7 @@ class _Rig {
         ),
       ),
       width: width,
+      textScale: textScale,
       extra: [onlineSavePlaylistProvider.overrideWithValue(saver)],
     );
     await tester.tap(find.text('open'));
@@ -338,14 +340,19 @@ void main() {
 
   testWidgets('the error layout fits 320 dp at 200 % text', (tester) async {
     final r = _Rig();
-    await r.pump(tester, width: 320);
+    await r.pump(tester, width: 320, textScale: 2.0);
     r.rig.client.details.single.answer(
       const OnlineFailed(OnlineFailure(OnlineFailureKind.rateLimited)),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
-    expect(find.text(_en.onlineRetry), findsOneWidget);
+    final closeBtn = find.text(_en.onlineSaveClose);
+    final retryBtn = find.text(_en.onlineRetry);
+    expect(closeBtn, findsOneWidget);
+    expect(retryBtn, findsOneWidget);
+    expect(closeBtn.hitTestable(), findsOneWidget);
+    expect(retryBtn.hitTestable(), findsOneWidget);
   });
 
   testWidgets('a plugin that is locked while loading fails the save', (
@@ -428,5 +435,115 @@ void main() {
       expect(find.text(_en.playlistSaveFailed), findsOneWidget);
       expect(r.saver.saved, isEmpty);
     });
+  });
+
+  group('saveToLibrary paged dialog', () {
+    Future<_Rig> openLib(
+      WidgetTester tester, {
+      SaveSnapshot? snapshot,
+      double width = 412,
+      double textScale = 1.0,
+    }) async {
+      final r = _Rig();
+      await r.rig.pump(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => unawaited(
+              saveToLibrary(
+                ProviderScope.containerOf(context, listen: false),
+                Navigator.of(context, rootNavigator: true).context,
+                snapshot ?? _snapshot(),
+              ),
+            ),
+            child: const Text('open-lib'),
+          ),
+        ),
+        width: width,
+        textScale: textScale,
+      );
+      await tester.tap(find.text('open-lib'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      return r;
+    }
+
+    testWidgets(
+      'shows Add to library title, body, cap line, and saves uncapped',
+      (tester) async {
+        final r = await openLib(tester, snapshot: _snapshot(total: 2400));
+        expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+        expect(
+          find.text(_en.onlineAddToLibraryBody('After Hours', 'Audius')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(_en.onlineAddToLibraryCap(2400, 1000)),
+          findsOneWidget,
+        );
+
+        await _answerPage(tester, r, ['a', 'b']);
+        await tester.pumpAndSettle();
+        expect(r.rig.writer.savedItems.single.ids, ['t0', 'a', 'b']);
+        expect(r.rig.writer.savedItems.single.complete, isTrue);
+        expect(r.rig.writer.savedItems.single.capped, isFalse);
+        expect(
+          find.text(_en.libraryAddedPagedToLibrary(3, 'After Hours')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'hitting 1000 cap saves with capped=true, complete=false, and capped toast',
+      (tester) async {
+        final r = await openLib(tester, snapshot: _snapshot(total: 1500));
+        await _answerPage(tester, r, [
+          for (var i = 1; i <= 1100; i++) 't$i',
+        ], next: 'p3');
+        await tester.pumpAndSettle();
+        final call = r.rig.writer.savedItems.single;
+        expect(call.ids, hasLength(1000));
+        expect(call.capped, isTrue);
+        expect(call.complete, isFalse);
+        expect(
+          find.text(_en.libraryAddedCappedToLibrary('After Hours', 1000)),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('Cancel writes nothing and shows library cancelled toast', (
+      tester,
+    ) async {
+      final r = await openLib(tester);
+      await tester.tap(find.text(_en.onlineSaveCancel));
+      await tester.pumpAndSettle();
+      expect(r.rig.writer.savedItems, isEmpty);
+      expect(find.text(_en.onlineAddToLibraryCancelled), findsOneWidget);
+    });
+
+    testWidgets(
+      'failure shows library error text, fits 320 dp at 200 % text, Close shows nothing added',
+      (tester) async {
+        final r = await openLib(tester, width: 320, textScale: 2.0);
+        r.rig.client.details.single.answer(
+          const OnlineFailed(OnlineFailure(OnlineFailureKind.rateLimited)),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text(_en.onlineAddToLibraryRateLimited('Audius')),
+          findsOneWidget,
+        );
+        expect(find.text(_en.onlineSaveClose).hitTestable(), findsOneWidget);
+        expect(find.text(_en.onlineRetry).hitTestable(), findsOneWidget);
+        await tester.tap(find.text(_en.onlineSaveClose));
+        await tester.pumpAndSettle();
+        expect(r.rig.writer.savedItems, isEmpty);
+        expect(find.text(_en.onlineAddToLibraryNothing), findsOneWidget);
+      },
+    );
   });
 }

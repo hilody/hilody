@@ -21,6 +21,10 @@ import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/info/open_song_info.dart';
 import 'package:hilody/src/library/ui/info/song_info_actions.dart';
+import 'package:hilody/src/library/data/membership/saved_item_writes.dart'
+    show saveItemWrite;
+import 'package:hilody/src/library/domain/membership/saved_items.dart'
+    show SavedItemSnapshot;
 import 'package:hilody/src/library/ui/membership/favorite_flows.dart';
 import 'package:hilody/src/library/ui/membership/membership_texts.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
@@ -1481,6 +1485,114 @@ void main() {
         expect(await _favoriteIds(db), contains(r1));
         expect(await _visibleIds(db), contains(r1));
         await expectLibraryMembershipInvariant(db);
+      },
+    );
+
+    testWidgets(
+      'unfavoriteAndSay and confirmAndRemoveRemoteFavorite show saved-album clause',
+      (tester) async {
+        final remoteSourceUid =
+            (await db
+                    .customSelect(
+                      'SELECT uid FROM sources WHERE id = ?',
+                      variables: [Variable.withInt(remoteSrc)],
+                    )
+                    .getSingle())
+                .read<String>('uid');
+        await saveItemWrite(
+          db,
+          sourceId: remoteSrc,
+          sourceUid: remoteSourceUid,
+          kind: SavedItemKind.album,
+          remoteId: 'alb-ah',
+          snapshot: const SavedItemSnapshot(
+            title: 'After Hours',
+            artistLine: 'The Weeknd',
+            trackCount: 2,
+            capped: false,
+          ),
+          ids: [r1, r2],
+          complete: true,
+          capped: false,
+          now: 2000,
+          createIfMissing: true,
+        );
+        await container.read(favoritesControllerProvider).setFavorite([
+          r1,
+          r2,
+        ], true);
+
+        final ctx = await _pumpHost(
+          tester,
+          container,
+          locale: const Locale('vi'),
+        );
+
+        // 1) Single song in saved album only (no playlist): standalone saved sentence, NOT destructive.
+        final f1 = unfavoriteAndSay(ctx, [r1], singleTitle: 'Blinding Lights');
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Bài cũng rời album / playlist đã lưu và không tự thêm lại.',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byType(SelectionRow));
+        await tester.pumpAndSettle();
+        expect(find.byType(KDestructiveButton), findsNothing);
+        await tester.tap(find.text('Huỷ'));
+        await tester.pumpAndSettle();
+        expect(await f1, isFalse);
+
+        // 2) Add r1 to a playlist: merged sentence (never two "Bài cũng…"), destructive when checked.
+        final pl = await addPlaylist(db, uid: 'pl-saved', name: 'Chill');
+        await addEntry(db, pl, r1.value, sortKey: 'a0', uid: 'e-s-1');
+
+        final f2 = unfavoriteAndSay(ctx, [r1], singleTitle: 'Blinding Lights');
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Bài cũng bị bỏ khỏi playlist, nhưng vẫn còn trong Lịch sử, và rời album / playlist đã lưu (không tự thêm lại).',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.byType(SelectionRow));
+        await tester.pumpAndSettle();
+        expect(find.byType(KDestructiveButton), findsOneWidget);
+        await tester.tap(find.text('Huỷ'));
+        await tester.pumpAndSettle();
+        expect(await f2, isFalse);
+
+        // 3) Bulk unfavorite with r1 (playlist + saved) and r2 (saved only): merged many sentence.
+        final f3 = unfavoriteAndSay(ctx, [r1, r2]);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            '1 bài cũng bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử, và 2 bài rời album / playlist đã lưu (không tự thêm lại).',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Huỷ'));
+        await tester.pumpAndSettle();
+        expect(await f3, isFalse);
+
+        // 4) Favorites page single removal (confirmAndRemoveRemoteFavorite) also shows merged sentence.
+        final f4 = confirmAndRemoveRemoteFavorite(
+          ctx,
+          r1,
+          title: 'Blinding Lights',
+          container: container,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Bài cũng bị bỏ khỏi playlist, nhưng vẫn còn trong Lịch sử, và rời album / playlist đã lưu (không tự thêm lại).',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Huỷ'));
+        await tester.pumpAndSettle();
+        expect(await f4, RemoteUnfavoriteOutcome.cancelled);
       },
     );
   });

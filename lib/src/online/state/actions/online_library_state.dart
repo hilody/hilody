@@ -1,15 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../database/row_uids.dart';
 import '../../../database/state/database_providers.dart';
 import '../../../database/tables.dart';
+import '../../../library/domain/membership/saved_items.dart' show SavedRef;
+import '../../../library/state/membership/membership_providers.dart';
 import '../../../plugins/data/store/plugin_row_types.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../data/lookup/online_library_locators.dart';
 import '../../domain/contract/online_card.dart';
+
+final _log = Logger('online.library_state');
 
 /// One-shot lookup of which song locators of a remote source are in the
 /// library.
@@ -77,4 +82,84 @@ Future<bool> onlineCardInLibrary(
     [card.id],
   );
   return locators.contains(card.id);
+}
+
+/// Maps a saveable online collection [kind] to its `saved_items.kind` value,
+/// or `null` for non-saveable kinds (tracks, artists, etc.).
+String? savedItemKindOf(OnlineCardKind kind) => switch (kind) {
+  OnlineCardKind.album => SavedItemKind.album,
+  OnlineCardKind.playlist => SavedItemKind.playlistRemote,
+  _ => null,
+};
+
+/// Formats the display artist/owner line stored in `SavedItemSnapshot`.
+String savedArtistLine(
+  OnlineCardKind kind, {
+  List<CardRef> artists = const [],
+  String? subtitle,
+  String? fallback,
+}) {
+  if (artists.isNotEmpty) return artists.map((a) => a.name).join(', ');
+  if (kind == OnlineCardKind.playlist) return fallback?.trim() ?? '';
+  final sub = subtitle?.trim();
+  if (sub != null && sub.isNotEmpty) return sub;
+  return fallback?.trim() ?? '';
+}
+
+/// Reads the canonical [SavedRef] and current saved state of an online album or
+/// playlist from local storage (never calls the plugin).
+Future<({SavedRef? ref, bool saved})> onlineSavedStateOf(
+  ProviderContainer container,
+  String installId,
+  OnlineCardKind kind,
+  String remoteId, {
+  Duration? timeout,
+}) async {
+  final savedKind = savedItemKindOf(kind);
+  if (savedKind == null) return (ref: null, saved: false);
+  final row = await _readInstalledPlugin(
+    container,
+    installId,
+    timeout: timeout,
+  );
+  if (row == null || row.kind != PluginKind.streaming.wire) {
+    return (ref: null, saved: false);
+  }
+  final ref = (
+    sourceUid: pluginSourceUid(row, installId),
+    kind: savedKind,
+    remoteId: remoteId,
+  );
+  final future = container.read(savedItemsProvider).savedRemoteIds(
+    ref.sourceUid,
+    ref.kind,
+    [ref.remoteId],
+  );
+  final savedIds = timeout == null
+      ? await future
+      : await future.timeout(timeout);
+  return (ref: ref, saved: savedIds.contains(ref.remoteId));
+}
+
+/// Same as [onlineSavedStateOf], falling back to unsaved on timeout or error
+/// (logging the exception type only) so menus still open immediately.
+Future<({SavedRef? ref, bool saved})> readOnlineSavedStateOrUnsaved(
+  ProviderContainer container,
+  String installId,
+  OnlineCardKind kind,
+  String remoteId, {
+  required Duration timeout,
+}) async {
+  try {
+    return await onlineSavedStateOf(
+      container,
+      installId,
+      kind,
+      remoteId,
+      timeout: timeout,
+    ).timeout(timeout);
+  } on Object catch (e) {
+    _log.warning('saved state check failed: ${e.runtimeType}');
+    return (ref: null, saved: false);
+  }
 }

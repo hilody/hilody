@@ -8,14 +8,19 @@ import 'package:material_ui/material_ui.dart'
     show ScaffoldMessenger, ScaffoldMessengerState;
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/domain/membership/saved_items.dart'
+    show SavedItemSnapshot;
+import '../../../library/ui/membership/saved_item_flows.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/source_scripts.dart';
 import '../../domain/paging/card_page_merge.dart' show maxPagedRows;
+import '../../state/actions/online_library_state.dart' show savedItemKindOf;
 import '../../state/actions/online_save_playlist.dart';
 import '../../state/actions/save_install_guard.dart';
 import '../../state/actions/save_all_loader.dart';
 import '../../state/detail/detail_key.dart';
 import '../../state/online_browse_providers.dart';
+import '../../state/online_data_providers.dart' show onlineTrackWriterProvider;
 import '../detail/detail_lines.dart' show detailFallbackName;
 import 'save_playlist_dialog.dart';
 import 'save_snapshot.dart';
@@ -47,6 +52,216 @@ Future<void> saveAsNewPlaylist(
 /// Pages whose save is running now, per app container.
 final _saving = Expando<Set<DetailKey>>('online saves running');
 
+/// Key for the per-collection in-flight guard on library saves.
+typedef LibrarySaveId = ({
+  String installId,
+  OnlineCardKind kind,
+  String remoteId,
+});
+
+/// Collections whose library save (fetch, paged load, or write) is running now,
+/// per app container.
+final _savingToLibrary = Expando<Set<LibrarySaveId>>(
+  'online library saves running',
+);
+
+/// Runs [run] only if no library save for [id] is already in flight on
+/// [container]. A second tap while the first runs does nothing.
+Future<void> guardOnlineLibrarySave(
+  ProviderContainer container,
+  LibrarySaveId id,
+  Future<void> Function() run,
+) async {
+  final saving = _savingToLibrary[container] ??= <LibrarySaveId>{};
+  if (!saving.add(id)) return;
+  try {
+    await run();
+  } finally {
+    saving.remove(id);
+  }
+}
+
+/// Saves an online album or playlist [snapshot] to the library (and its songs
+/// into Library membership). Paged playlists reuse the loader dialog with
+/// library wording. Guarded per `(installId, kind, remoteId)`.
+Future<void> saveToLibrary(
+  ProviderContainer container,
+  BuildContext root,
+  SaveSnapshot snapshot, {
+  String artistLine = '',
+  int? year,
+  bool alreadyCapped = false,
+}) => guardOnlineLibrarySave(
+  container,
+  (
+    installId: snapshot.key.browse.installId,
+    kind: snapshot.key.kind,
+    remoteId: snapshot.key.id,
+  ),
+  () => saveToLibraryGuarded(
+    container,
+    root,
+    snapshot,
+    artistLine: artistLine,
+    year: year,
+    alreadyCapped: alreadyCapped,
+  ),
+);
+
+/// Same as [saveToLibrary] when the caller already holds
+/// [guardOnlineLibrarySave] (e.g. covering a card detail fetch beforehand).
+Future<void> saveToLibraryGuarded(
+  ProviderContainer container,
+  BuildContext root,
+  SaveSnapshot snapshot, {
+  String artistLine = '',
+  int? year,
+  bool alreadyCapped = false,
+}) async {
+  final savedKind = savedItemKindOf(snapshot.key.kind);
+  if (savedKind == null) return;
+  final l10n = AppLocalizations.of(root);
+  final messenger = ScaffoldMessenger.maybeOf(root);
+  if (messenger == null) return;
+  final installId = snapshot.key.browse.installId;
+
+  List<OnlineCard> cards;
+  bool capped;
+  bool complete;
+  final paged = snapshot.next != null;
+  if (paged) {
+    final loaded = await _loadAllPages(
+      container,
+      root,
+      messenger,
+      l10n,
+      snapshot,
+      forLibrary: true,
+    );
+    if (loaded == null) return;
+    cards = saveCardsWithTail(loaded.cards, const []);
+    final overflow =
+        loaded.truncated ||
+        snapshot.total == null ||
+        snapshot.total! > maxPagedRows;
+    capped = overflow && cards.length >= maxPagedRows;
+    complete = !capped;
+  } else {
+    cards = saveCardsWithTail(snapshot.cards, const []);
+    final overflow =
+        saveCardsExceedCap(snapshot.cards, const []) ||
+        alreadyCapped ||
+        (snapshot.total ?? 0) > maxPagedRows;
+    capped = overflow && cards.length >= maxPagedRows;
+    complete = !capped && !alreadyCapped;
+  }
+  if (!root.mounted) return;
+  final writer = container.read(onlineTrackWriterProvider);
+  final itemSnapshot = SavedItemSnapshot(
+    title: snapshot.title,
+    artistLine: artistLine,
+    year: year,
+    trackCount: cards.length,
+    capped: capped,
+  );
+  await saveItemAndSay(
+    root,
+    () => writer.saveItem(
+      installId,
+      kind: savedKind,
+      remoteId: snapshot.key.id,
+      snapshot: itemSnapshot,
+      cards: cards,
+      complete: complete,
+      capped: capped,
+    ),
+    name: snapshot.title,
+    paged: paged,
+    cap: maxPagedRows,
+  );
+}
+
+Future<({List<OnlineCard> cards, bool truncated})?> _loadAllPages(
+  ProviderContainer container,
+  BuildContext root,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l10n,
+  SaveSnapshot snapshot, {
+  required bool forLibrary,
+}) async {
+  final installId = snapshot.key.browse.installId;
+  final scripts = container.read(onlineSourceScriptsProvider(installId));
+  if (scripts is! SourceReady) {
+    showAppSnackBarOn(
+      messenger,
+      forLibrary ? l10n.libraryAddToLibraryFailed : l10n.playlistSaveFailed,
+    );
+    return null;
+  }
+  late final SaveAllLoader loader;
+  final guard = SaveInstallGuard(
+    container,
+    snapshot.key,
+    onLost: () => loader.markGone(),
+  );
+  loader = SaveAllLoader(
+    client: container.read(onlineBrowseClientProvider),
+    scripts: scripts.scripts,
+    key: snapshot.key,
+    cards: snapshot.cards,
+    next: snapshot.next,
+    albumTitle: snapshot.title,
+    seenNext: snapshot.seenNext,
+    pages: snapshot.pages,
+    isCurrent: () => guard.current,
+  );
+  try {
+    await showSavePlaylistDialog(
+      root,
+      loader: loader,
+      name: snapshot.title,
+      sourceName: snapshot.sourceName,
+      total: snapshot.total,
+      forLibrary: forLibrary,
+    );
+    // The cancel flag is read after the last await, right before the write.
+    final state = loader.state.value;
+    if (state is SaveFailed) {
+      if (messenger.mounted) {
+        showAppSnackBarOn(
+          messenger,
+          forLibrary ? l10n.onlineAddToLibraryNothing : l10n.onlineSaveNothing,
+        );
+      }
+      return null;
+    }
+    if (loader.cancelled || state is! SaveDone) {
+      if (messenger.mounted) {
+        showAppSnackBarOn(
+          messenger,
+          forLibrary
+              ? l10n.onlineAddToLibraryCancelled
+              : l10n.onlineSaveCancelled,
+        );
+      }
+      return null;
+    }
+    if (!guard.current) {
+      if (messenger.mounted) {
+        showAppSnackBarOn(
+          messenger,
+          forLibrary ? l10n.libraryAddToLibraryFailed : l10n.playlistSaveFailed,
+        );
+      }
+      return null;
+    }
+    return (cards: state.cards, truncated: state.truncated);
+  } finally {
+    guard.dispose();
+    loader.dispose();
+  }
+}
+
 Future<void> _saveAsNewPlaylist(
   ProviderContainer container,
   BuildContext root,
@@ -63,72 +278,33 @@ Future<void> _saveAsNewPlaylist(
   );
   var cards = saveCardsWithTail(snapshot.cards, snapshot.tail);
   if (snapshot.next != null) {
-    final scripts = container.read(onlineSourceScriptsProvider(installId));
-    if (scripts is! SourceReady) {
-      showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
-      return;
-    }
-    late final SaveAllLoader loader;
-    final guard = SaveInstallGuard(
+    final loaded = await _loadAllPages(
       container,
-      snapshot.key,
-      onLost: () => loader.markGone(),
+      root,
+      messenger,
+      l10n,
+      snapshot,
+      forLibrary: false,
     );
-    loader = SaveAllLoader(
-      client: container.read(onlineBrowseClientProvider),
-      scripts: scripts.scripts,
-      key: snapshot.key,
-      cards: snapshot.cards,
-      next: snapshot.next,
-      albumTitle: snapshot.title,
-      seenNext: snapshot.seenNext,
-      pages: snapshot.pages,
-      isCurrent: () => guard.current,
+    if (loaded == null) return;
+    cards = saveCardsWithTail(loaded.cards, snapshot.tail);
+    // The loader stops at the cap without knowing whether more followed,
+    // so an unknown total counts as cut off.
+    final overflow =
+        loaded.truncated ||
+        saveCardsExceedCap(loaded.cards, snapshot.tail) ||
+        snapshot.total == null ||
+        snapshot.total! > maxPagedRows;
+    await _saveAndSay(
+      container,
+      messenger,
+      l10n,
+      installId,
+      snapshot.title,
+      fallback,
+      cards,
+      overflow: overflow,
     );
-    try {
-      await showSavePlaylistDialog(
-        root,
-        loader: loader,
-        name: snapshot.title,
-        sourceName: snapshot.sourceName,
-        total: snapshot.total,
-      );
-      // The cancel flag is read after the last await, right before the write.
-      final state = loader.state.value;
-      if (state is SaveFailed) {
-        showAppSnackBarOn(messenger, l10n.onlineSaveNothing);
-        return;
-      }
-      if (loader.cancelled || state is! SaveDone) {
-        showAppSnackBarOn(messenger, l10n.onlineSaveCancelled);
-        return;
-      }
-      if (!guard.current) {
-        showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
-        return;
-      }
-      cards = saveCardsWithTail(state.cards, snapshot.tail);
-      // The loader stops at the cap without knowing whether more followed,
-      // so an unknown total counts as cut off.
-      final overflow =
-          state.truncated ||
-          saveCardsExceedCap(state.cards, snapshot.tail) ||
-          snapshot.total == null ||
-          snapshot.total! > maxPagedRows;
-      await _saveAndSay(
-        container,
-        messenger,
-        l10n,
-        installId,
-        snapshot.title,
-        fallback,
-        cards,
-        overflow: overflow,
-      );
-    } finally {
-      guard.dispose();
-      loader.dispose();
-    }
     return;
   }
   await _saveAndSay(

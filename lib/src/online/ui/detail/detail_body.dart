@@ -105,6 +105,7 @@ class _DetailBodyState extends ConsumerState<DetailBody>
                       detailKey: detailKey,
                       loaded: loaded,
                       sourceName: widget.sourceName,
+                      ownerHint: widget.ownerHint,
                     ),
                   ),
             onCopyLink: canCopy

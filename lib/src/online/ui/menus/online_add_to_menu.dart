@@ -2,12 +2,15 @@ import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/membership/saved_item_flows.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
 import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
+import '../../state/actions/online_library_state.dart'
+    show readOnlineSavedStateOrUnsaved, savedArtistLine, savedItemKindOf;
 import '../../state/detail/detail_key.dart';
 import '../../state/detail/detail_queue.dart';
 import '../../state/detail/detail_state.dart';
@@ -24,20 +27,27 @@ class OnlineAddToActions {
     required this.playNext,
     required this.playlist,
     required this.save,
+    this.library,
   });
 
   final Future<void> Function(BuildContext context) queue;
   final Future<void> Function(BuildContext context) playNext;
   final Future<void> Function(BuildContext context) playlist;
   final Future<void> Function(BuildContext context) save;
+
+  /// Saves an album or playlist to the library or un-saves it; null for artist
+  /// pages/cards.
+  final Future<void> Function(BuildContext context)? library;
 }
 
-/// The "Add to…" menu of an album or artist page as plain data: a tile
-/// header named after the page, the queue rows, then the playlist rows.
+/// The "Add to…" menu of an album, playlist or artist page as plain data: a
+/// tile header named after the page, the queue rows, then Library (for albums
+/// and playlists) and the playlist rows.
 MenuSpec buildOnlineAddToMenu({
   required AppLocalizations l10n,
   required String title,
   required OnlineAddToActions actions,
+  bool saved = false,
 }) => MenuSpec(
   header: MenuHeader(
     image: MenuImage.tile,
@@ -62,6 +72,14 @@ MenuSpec buildOnlineAddToMenu({
       ),
     ],
     [
+      if (actions.library != null)
+        MenuItemSpec(
+          MenuItemId.library,
+          icon: saved ? KIcons.removeFromLibrary : KIcons.addToLibrary,
+          title: l10n.onlineAddToLibrary,
+          subtitle: saved ? l10n.onlineAddToLibrarySavedHint : null,
+          action: MenuAction.run(actions.library!),
+        ),
       MenuItemSpec(
         MenuItemId.playlist,
         icon: KIcons.playlistAdd,
@@ -87,40 +105,73 @@ Future<void> openOnlineAddToMenu(
   required DetailKey detailKey,
   required DetailLoaded loaded,
   required String sourceName,
+  String? ownerHint,
   bool viaKeyboard = false,
 }) {
   final cards = detailPlayAll(detailKey, loaded);
   final installId = detailKey.browse.installId;
   final title = loaded.header.title;
+  final saveable = savedItemKindOf(detailKey.kind) != null;
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
     final acts = OnlineMenuActions(container, installId);
+    final savedState = saveable
+        ? await readOnlineSavedStateOrUnsaved(
+            container,
+            installId,
+            detailKey.kind,
+            detailKey.id,
+            timeout: menuLoadLimit,
+          )
+        : (ref: null, saved: false);
+    final savedRef = savedState.ref;
+    final rowCards = detailRowQueue(loaded);
+    final snapshot = SaveSnapshot(
+      key: detailKey,
+      title: title,
+      sourceName: sourceName,
+      // Paging follows the page's own rows; the sections come after.
+      cards: rowCards,
+      tail: detailSectionTracks(detailKey, loaded),
+      // The page's own tracks continue on the next page; an artist's
+      // list sections do not, they are saved as they are.
+      next: loaded.next,
+      seenNext: loaded.seenNext,
+      pages: loaded.pages,
+      total: loaded.header.trackCount,
+    );
     final spec = buildOnlineAddToMenu(
       l10n: l10n,
       title: title,
+      saved: savedState.saved,
       actions: OnlineAddToActions(
         queue: (ctx) => acts.queue(ctx, runner, cards, next: false),
         playNext: (ctx) => acts.queue(ctx, runner, cards, next: true),
+        library: saveable
+            ? (ctx) => savedState.saved && savedRef != null
+                  ? unsaveItemAndSay(
+                      ctx,
+                      savedRef,
+                      name: title,
+                      container: container,
+                    )
+                  : saveToLibrary(
+                      container,
+                      ctx,
+                      snapshot,
+                      artistLine: savedArtistLine(
+                        detailKey.kind,
+                        artists: loaded.header.artists,
+                        subtitle: loaded.header.subtitle,
+                        fallback: ownerHint,
+                      ),
+                      year: loaded.header.year,
+                      alreadyCapped: loaded.capped,
+                    )
+            : null,
         playlist: (ctx) => acts.addCardsToPlaylist(ctx, cards, title),
-        save: (ctx) => saveAsNewPlaylist(
-          container,
-          ctx,
-          SaveSnapshot(
-            key: detailKey,
-            title: title,
-            sourceName: sourceName,
-            // Paging follows the page's own rows; the sections come after.
-            cards: detailRowQueue(loaded),
-            tail: detailSectionTracks(detailKey, loaded),
-            // The page's own tracks continue on the next page; an artist's
-            // list sections do not, they are saved as they are.
-            next: loaded.next,
-            seenNext: loaded.seenNext,
-            pages: loaded.pages,
-            total: loaded.header.trackCount,
-          ),
-        ),
+        save: (ctx) => saveAsNewPlaylist(container, ctx, snapshot),
       ),
     );
     return (renderMenu(spec, l10n, runner), runner);
@@ -140,11 +191,22 @@ Future<void> openOnlineCardAddToMenu(
 }) {
   // Read before the sheet opens: after that the top route is the sheet.
   final route = pageRouteOf(context);
+  final saveable = savedItemKindOf(card.kind) != null;
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
     final source = onlineSourceName(container, installId);
     final acts = OnlineMenuActions(container, installId);
+    final savedState = saveable
+        ? await readOnlineSavedStateOrUnsaved(
+            container,
+            installId,
+            card.kind,
+            card.id,
+            timeout: menuLoadLimit,
+          )
+        : (ref: null, saved: false);
+    final savedRef = savedState.ref;
     Future<void> withCards(
       Future<void> Function(List<OnlineCard> cards) use,
     ) async {
@@ -162,11 +224,29 @@ Future<void> openOnlineCardAddToMenu(
     final spec = buildOnlineAddToMenu(
       l10n: l10n,
       title: card.title,
+      saved: savedState.saved,
       actions: OnlineAddToActions(
         queue: (_) =>
             withCards((cards) => acts.queue(root, runner, cards, next: false)),
         playNext: (_) =>
             withCards((cards) => acts.queue(root, runner, cards, next: true)),
+        library: saveable
+            ? (ctx) => savedState.saved && savedRef != null
+                  ? unsaveItemAndSay(
+                      ctx,
+                      savedRef,
+                      name: card.title,
+                      container: container,
+                    )
+                  : saveDetailCardToLibrary(
+                      container,
+                      ctx,
+                      installId: installId,
+                      card: card,
+                      sourceName: source,
+                      cancel: cancelOnRoutePop(route),
+                    )
+            : null,
         playlist: (_) => withCards(
           (cards) => acts.addCardsToPlaylist(root, cards, card.title),
         ),

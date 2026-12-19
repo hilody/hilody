@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/tables.dart' show SavedItemKind;
 import 'package:hilody/src/library/state/play/play_requests.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
@@ -66,7 +67,12 @@ void main() {
     expect(find.text('Audius'), findsOneWidget);
     expect(find.text(_en.libraryPlay), findsOneWidget);
     expect(find.text(_en.libraryShuffle), findsOneWidget);
+    expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
     expect(find.text(_en.onlineSaveAsPlaylist), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text(_en.libraryMenuAddToLibrary)).dy,
+      lessThan(tester.getTopLeft(find.text(_en.onlineSaveAsPlaylist)).dy),
+    );
     expect(find.text(_en.onlineMenuCopyLink), findsOneWidget);
     expect(find.text(_en.libraryMenuPlayNext), findsOneWidget);
     expect(find.text(_en.libraryMenuAddToQueue), findsOneWidget);
@@ -210,5 +216,86 @@ void main() {
       rig.commands.calls.whereType<PlayNextCall>().single.tracks,
       hasLength(3),
     );
+  });
+
+  group('Thêm / Bỏ khỏi thư viện (playlist card)', () {
+    testWidgets('saved playlist shows Remove from library and un-saves', (
+      tester,
+    ) async {
+      final (rig, _) = await _pump(tester);
+      rig.savedItems.saved.add((SavedItemKind.playlistRemote, _playlist.id));
+      await _openMenu(tester);
+      expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
+      expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+
+      await tester.tap(find.text(_en.libraryMenuRemoveFromLibrary));
+      await tester.pumpAndSettle();
+      expect(rig.savedItems.unsaved.single.kind, SavedItemKind.playlistRemote);
+      expect(rig.savedItems.unsaved.single.remoteId, _playlist.id);
+      expect(find.text(_en.libraryRemovedOne(_playlist.title)), findsOneWidget);
+    });
+
+    testWidgets('single-page playlist saves immediately to library', (
+      tester,
+    ) async {
+      final (rig, _) = await _pump(tester);
+      await _openMenu(tester);
+      await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+      await tester.pump();
+      expect(rig.client.details.single.role, 'playlist');
+      rig.client.details.single.answer(detailOk(tracks: ['a', 'b']));
+      await tester.pumpAndSettle();
+      expect(rig.writer.savedItems.single.kind, SavedItemKind.playlistRemote);
+      expect(rig.writer.savedItems.single.ids, ['a', 'b']);
+      expect(rig.writer.savedItems.single.complete, isTrue);
+      expect(find.text(_en.libraryAddedManyToLibrary(2)), findsOneWidget);
+    });
+
+    testWidgets('paged playlist opens Add to library dialog, loads and saves', (
+      tester,
+    ) async {
+      final (rig, _) = await _pump(tester);
+      await _openMenu(tester);
+      await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+      await tester.pump();
+      rig.client.details.single.answer(
+        detailOk(tracks: ['a', 'b'], next: 'p2'),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+      expect(
+        find.text(_en.onlineAddToLibraryBody('After Hours', 'Audius')),
+        findsOneWidget,
+      );
+      expect(rig.writer.savedItems, isEmpty);
+
+      rig.client.details.last.answer(detailOk(tracks: ['c']));
+      await tester.pumpAndSettle();
+      expect(rig.writer.savedItems.single.ids, ['a', 'b', 'c']);
+      expect(rig.writer.savedItems.single.complete, isTrue);
+      expect(
+        find.text(_en.libraryAddedPagedToLibrary(3, 'After Hours')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('cancelling paged library dialog writes nothing', (
+      tester,
+    ) async {
+      final (rig, _) = await _pump(tester);
+      await _openMenu(tester);
+      await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+      await tester.pump();
+      rig.client.details.single.answer(
+        detailOk(tracks: ['a', 'b'], next: 'p2'),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text(_en.onlineSaveCancel));
+      await tester.pumpAndSettle();
+      expect(rig.writer.savedItems, isEmpty);
+      expect(find.text(_en.onlineAddToLibraryCancelled), findsOneWidget);
+    });
   });
 }

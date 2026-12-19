@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/domain/membership/saved_items.dart' show SavedRef;
+import '../../../library/ui/membership/saved_item_flows.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart';
+import '../../state/actions/online_library_state.dart'
+    show readOnlineSavedStateOrUnsaved;
 import 'online_card_fetch.dart';
 import 'online_card_menu.dart';
 import 'online_menu_actions.dart';
@@ -34,19 +38,33 @@ Future<void> openOnlineCardMenu(
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
     final source = onlineSourceName(container, installId);
-    final canCopy = await readLinkCopyable(
-      container,
-      installId,
-      card.webUrl,
-    ).timeout(menuLoadLimit);
-    final acts = OnlineMenuActions(container, installId);
-    // The menu offers the save for an album or playlist only. (The top card's
-    // Thêm vào… can save an artist too: the long-press menu does not yet,
-    // see the plan's follow-ups.)
+    // The menu offers library save and save-as-playlist for an album or
+    // playlist only. (The top card's Thêm vào… can save an artist as a
+    // playlist too: the long-press menu does not yet.)
     final savesAsPlaylist =
         hasPage &&
         (card.kind == OnlineCardKind.album ||
             card.kind == OnlineCardKind.playlist);
+    final (canCopy, savedState) = await (
+      readLinkCopyable(
+        container,
+        installId,
+        card.webUrl,
+      ).timeout(menuLoadLimit),
+      savesAsPlaylist
+          ? readOnlineSavedStateOrUnsaved(
+              container,
+              installId,
+              card.kind,
+              card.id,
+              timeout: menuLoadLimit,
+            )
+          : Future<({SavedRef? ref, bool saved})>.value((
+              ref: null,
+              saved: false,
+            )),
+    ).wait;
+    final acts = OnlineMenuActions(container, installId);
 
     Future<void> play(BuildContext ctx, {required bool shuffle}) =>
         playDetailCard(
@@ -59,6 +77,7 @@ Future<void> openOnlineCardMenu(
           shuffle: shuffle,
         );
 
+    final savedRef = savedState.ref;
     final spec = buildOnlineCardMenu(
       l10n: l10n,
       installId: installId,
@@ -66,11 +85,29 @@ Future<void> openOnlineCardMenu(
       sourceName: source,
       canCopyLink: canCopy,
       hasPage: hasPage,
+      saved: savedState.saved,
       actions: OnlineCardMenuActions(
         play: (ctx) => play(ctx, shuffle: false),
         shuffle: (ctx) => play(ctx, shuffle: true),
         copyLink: (ctx) => acts.copyLink(ctx, card.webUrl!),
         openLink: (ctx) => acts.openLink(ctx, card.webUrl!),
+        library: savesAsPlaylist
+            ? (ctx) => savedState.saved && savedRef != null
+                  ? unsaveItemAndSay(
+                      ctx,
+                      savedRef,
+                      name: card.title,
+                      container: container,
+                    )
+                  : saveDetailCardToLibrary(
+                      container,
+                      ctx,
+                      installId: installId,
+                      card: card,
+                      sourceName: source,
+                      cancel: cancel,
+                    )
+            : null,
         save: savesAsPlaylist
             ? (ctx) => saveDetailCard(
                 container,

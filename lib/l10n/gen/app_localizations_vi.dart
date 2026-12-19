@@ -2729,6 +2729,84 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryAddedToLibrary => 'Đã thêm vào thư viện';
 
   @override
+  String libraryAddedManyToLibrary(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã thêm $countString bài vào thư viện',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryAddedSomeToLibrary(int added, int already) {
+    final intl.NumberFormat addedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String addedString = addedNumberFormat.format(added);
+    final intl.NumberFormat alreadyNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String alreadyString = alreadyNumberFormat.format(already);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      added,
+      locale: localeName,
+      other: 'Đã thêm $addedString bài ($alreadyString bài đã có)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryAddedPagedToLibrary(int count, String name) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Đã thêm $countString bài của “$name” vào thư viện',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryAddedCappedToLibrary(String name, int cap) {
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    return 'Đã thêm $capString bài đầu của “$name” vào thư viện (tối đa $capString bài mỗi lần).';
+  }
+
+  @override
+  String libraryAddedCappedUnnamedToLibrary(int count, int cap) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Đã thêm $countString bài vào thư viện (tối đa $capString bài mỗi lần).',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryUnsaveStayNote =>
+      'Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.';
+
+  @override
   String get libraryAddToLibraryFailed => 'Không thêm được bài vào thư viện';
 
   @override
@@ -12142,6 +12220,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onlineAddToQueue => 'Hàng đợi';
 
   @override
+  String get onlineAddToLibrary => 'Thư viện';
+
+  @override
+  String get onlineAddToLibrarySavedHint => 'Đã lưu · chạm để bỏ khỏi thư viện';
+
+  @override
   String get onlineAddToPlaylist => 'Playlist của bạn…';
 
   @override
@@ -12243,6 +12327,40 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get onlineSaveNothing => 'Chưa lưu gì';
+
+  @override
+  String onlineAddToLibraryBody(String name, String source) {
+    return 'Hilody tải hết các trang của “$name” trên $source rồi mới thêm vào thư viện.';
+  }
+
+  @override
+  String onlineAddToLibraryCap(int total, int cap) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat capNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String capString = capNumberFormat.format(cap);
+
+    return 'Playlist có $totalString bài: Hilody thêm $capString bài đầu.';
+  }
+
+  @override
+  String onlineAddToLibraryRateLimited(String source) {
+    return 'Không tải hết được: $source báo quá nhiều yêu cầu (429). Chưa thêm gì.';
+  }
+
+  @override
+  String onlineAddToLibraryFailed(String source) {
+    return 'Không tải hết được: $source không trả lời. Chưa thêm gì.';
+  }
+
+  @override
+  String get onlineAddToLibraryCancelled => 'Đã huỷ. Chưa thêm gì.';
+
+  @override
+  String get onlineAddToLibraryNothing => 'Chưa thêm gì';
 
   @override
   String get onlineSaveUndone => 'Đã xoá playlist vừa lưu';

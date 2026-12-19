@@ -190,8 +190,8 @@ trio). Readers always use stored columns and never recompute keys. Changing
     `membership_texts.dart` holds pure text builders
     (`removeFromLibraryDialogText`, `mixedHideDialogText`,
     `removeFromLibraryDoneText`, `onlineSongsSubtitle`, `mixedHideSubtitle`,
-    `unfavoriteDialogText`, `unfavoritedToastText`,
-    `unfavoritedAndRemovedToastText`).
+    `unfavoriteCheckSubtitle`, `unfavoriteDialogText`, `unfavoritedToastText`,
+    `unfavoritedAndRemovedToastText`, `unsaveDialogText`, `saveItemToastText`).
     `addToLibraryAndSay` (`remove_from_library_flow.dart`) adds online rows with
     a plain toast; `removeFromLibraryAndSay` confirms through `confirmAction`
     (passing `impact.savedHeld.length` so the dialog warns when songs also leave
@@ -203,6 +203,16 @@ trio). Readers always use stored columns and never recompute keys. Changing
     confirms and applies mixed local+online removal (including the saved-item
     warning in `remoteBody` when `savedHeld` is non-empty) with one Undo
     SnackBar and commits remote tombstones on close.
+    Saved-collection UI flows (`saved_item_flows.dart`): `saveItemAndSay` runs
+    a save writer closure and shows a plain Q5 toast (`saveItemToastText`,
+    covering all-new, partial, none-new, paged, and 1,000-song cap variants;
+    errors log `runtimeType` only and show `libraryAddToLibraryFailed`);
+    `unsaveItemAndSay` reads `SavedItems.unsaveImpact` (skipping the dialog when
+    `0` songs leave, otherwise confirming via non-destructive `confirmAction`
+    with `unsaveDialogText`), calls `SavedItems.unsave` (`null` = already
+    un-saved, shows nothing), removes released songs from
+    `librarySelectionProvider`, and shows an Undo SnackBar (`undoUnsave` /
+    `commitUnsave` on close).
   - Save-as-new-playlist undo (`OnlineTrackWriter.saveAsNewPlaylist` /
     `undoSaveAsNewPlaylist`, `OnlineSavePlaylist.undo`): `saveAsNewPlaylist`
     captures the remote ids at `in_library = 0` before `createPlaylist` as
@@ -216,24 +226,27 @@ trio). Readers always use stored columns and never recompute keys. Changing
     Favorites and library" when any online song was newly added to the library
     (optional `fallbackToast` otherwise); `unfavoriteAndSay` asks via
     `confirmWithCheck` (unchecked by default) whenever targets include favorited
-    online songs in the library — off un-favorites with a plain toast, on runs
+    online songs in the library — passing `savedHeld` into `unfavoriteDialogText`
+    so the check subtitle merges the saved-item clause into any playlist loss
+    sentence (or shows it standalone, without making the confirm button
+    destructive) — off un-favorites with a plain toast, on runs
     `removeRemoteConfirmed` (re-asking on expanded impact, timestamp after
     confirm) before un-favoriting remaining songs (with rollback on error) and
     offers Undo restoring both. `confirmAndRemoveRemoteFavorite` backs
     `removeEntryOnPage` (`playlist_page_actions.dart`) on the Favorites page
-    (Cancel restores edit-mode focus; off keeps the page removal with Undo; on
-    removes directly via `removeRemoteConfirmed`). A confirmed removal from the
-    library closes menus, sheets, and Song info above the page, then shows Undo
-    on the root messenger; plain and failure toasts show on the layer that is
-    open (falling back to root). `MenuActionRunner`
+    (also passing `savedHeld`; Cancel restores edit-mode focus; off keeps the
+    page removal with Undo; on removes directly via `removeRemoteConfirmed`). A
+    confirmed removal from the library closes menus, sheets, and Song info above
+    the page, then shows Undo on the root messenger; plain and failure toasts
+    show on the layer that is open (falling back to root). `MenuActionRunner`
     (`FavoriteAction`), `FavoriteToggle` (`favorite_toggle.dart` ->
     `SongFavoriteButton` / `FavoriteButton`), `OnlineFavoriteButton`
     (`online_favorite_button.dart`), `OnlineMenuActions.setFavorite`
     (`online_menu_actions.dart`; `OnlineMenuActions.removeFromLibrary` calls
     `removeFromLibraryAndSay`), and `clearFavoritesFlow`
     (`playlist_confirm_flows.dart`, checking online rows via `confirmWithCheck`
-    and undoing remote removal before Favorites entries) route through these
-    flows. `runAddToPlaylist` (`add_to_playlist.dart` /
+    with `unfavoriteCheckSubtitle` including `savedHeld`, and undoing remote
+    removal before Favorites entries) route through these flows. `runAddToPlaylist` (`add_to_playlist.dart` /
     `add_to_playlist_message.dart`) appends "and library" for a single target
     playlist when an online song newly enters the library.
   - **Removed songs:** `excludedSongsProvider`/`excludedCountProvider`

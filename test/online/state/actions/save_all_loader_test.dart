@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_detail.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/state/actions/save_all_loader.dart';
 
@@ -160,9 +161,29 @@ void main() {
     final done = l.start();
     await settle();
     client.details.last.answer(
-      detailOk(tracks: ['b']), // tracks only by construction
+      const OnlineOk(
+        DetailRead(
+          OnlineDetail(
+            tracks: [
+              OnlineCard(kind: OnlineCardKind.track, id: 'b', title: 'Track B'),
+              OnlineCard(
+                kind: OnlineCardKind.album,
+                id: 'alb-x',
+                title: 'Album X',
+              ),
+              OnlineCard(
+                kind: OnlineCardKind.artist,
+                id: 'art-y',
+                title: 'Artist Y',
+              ),
+              OnlineCard(kind: OnlineCardKind.track, id: 'c', title: 'Track C'),
+            ],
+          ),
+        ),
+      ),
     );
     await done;
+    expect(ids(l.state.value), ['a', 'b', 'c']);
     expect(
       (l.state.value as SaveDone).cards.every(
         (c) => c.kind == OnlineCardKind.track,

@@ -151,11 +151,13 @@ Future<bool> unfavoriteAndSay(
     if (!root.mounted) return false;
 
     final inPlaylists = _playlistsCount(impact, targetRemote);
+    final savedHeld = targetRemote.intersection(impact.savedHeld).length;
     final dialogText = unfavoriteDialogText(
       l10n,
       total: distinct.length,
       remoteCount: targetRemote.length,
       inPlaylists: inPlaylists,
+      savedHeld: savedHeld,
       singleTitle: resolvedTitle,
     );
     final answer = await confirmWithCheck(
@@ -333,6 +335,7 @@ Future<RemoteUnfavoriteOutcome> confirmAndRemoveRemoteFavorite(
       total: 1,
       remoteCount: 1,
       inPlaylists: _playlistsCount(impact, {id}),
+      savedHeld: impact.savedHeld.contains(id) ? 1 : 0,
       singleTitle: title,
     );
     final answer = await confirmWithCheck(

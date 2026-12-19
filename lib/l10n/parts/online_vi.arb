@@ -383,6 +383,8 @@
     }
   },
   "onlineAddToQueue": "Hàng đợi",
+  "onlineAddToLibrary": "Thư viện",
+  "onlineAddToLibrarySavedHint": "Đã lưu · chạm để bỏ khỏi thư viện",
   "onlineAddToPlaylist": "Playlist của bạn…",
   "onlineSaveAsNewPlaylist": "Lưu thành playlist mới",
   "onlineSaveAsPlaylist": "Lưu thành playlist",
@@ -478,6 +480,48 @@
   "onlineSaveClose": "Đóng",
   "onlineSaveCancelled": "Đã huỷ. Chưa lưu gì.",
   "onlineSaveNothing": "Chưa lưu gì",
+  "onlineAddToLibraryBody": "Hilody tải hết các trang của “{name}” trên {source} rồi mới thêm vào thư viện.",
+  "@onlineAddToLibraryBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryCap": "Playlist có {total} bài: Hilody thêm {cap} bài đầu.",
+  "@onlineAddToLibraryCap": {
+    "placeholders": {
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineAddToLibraryRateLimited": "Không tải hết được: {source} báo quá nhiều yêu cầu (429). Chưa thêm gì.",
+  "@onlineAddToLibraryRateLimited": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryFailed": "Không tải hết được: {source} không trả lời. Chưa thêm gì.",
+  "@onlineAddToLibraryFailed": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryCancelled": "Đã huỷ. Chưa thêm gì.",
+  "onlineAddToLibraryNothing": "Chưa thêm gì",
   "onlineSaveUndone": "Đã xoá playlist vừa lưu",
   "onlineSavedCapped": "Đã lưu {cap} bài đầu thành playlist “{name}” (tối đa {cap} bài mỗi lần lưu).",
   "@onlineSavedCapped": {

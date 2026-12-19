@@ -628,5 +628,178 @@ void main() {
       );
       expect(bothEn.hasLoss, isTrue);
     });
+
+    test('unfavoriteDialogText and unfavoriteCheckSubtitle with savedHeld', () {
+      // Single: saved only (no playlist) -> standalone sentence, NOT destructive.
+      final singleSavedVi = unfavoriteDialogText(
+        vi,
+        total: 1,
+        remoteCount: 1,
+        inPlaylists: 0,
+        savedHeld: 1,
+        singleTitle: 'Someone You Loved',
+      );
+      expect(
+        singleSavedVi.checkSubtitle,
+        'Bài cũng rời album / playlist đã lưu và không tự thêm lại.',
+      );
+      expect(singleSavedVi.destructiveWhenChecked, isFalse);
+
+      // Single: playlist + saved -> merged sentence, destructive.
+      final singleMergedVi = unfavoriteDialogText(
+        vi,
+        total: 1,
+        remoteCount: 1,
+        inPlaylists: 1,
+        savedHeld: 1,
+        singleTitle: 'Blinding Lights',
+      );
+      expect(
+        singleMergedVi.checkSubtitle,
+        'Bài cũng bị bỏ khỏi playlist, nhưng vẫn còn trong Lịch sử, và rời album / playlist đã lưu (không tự thêm lại).',
+      );
+      expect(singleMergedVi.destructiveWhenChecked, isTrue);
+
+      final singleMergedEn = unfavoriteDialogText(
+        en,
+        total: 1,
+        remoteCount: 1,
+        inPlaylists: 1,
+        savedHeld: 1,
+        singleTitle: 'Blinding Lights',
+      );
+      expect(
+        singleMergedEn.checkSubtitle,
+        'It will also be removed from playlists, but stays in History, and leaves the saved album or playlist (won’t be added back automatically).',
+      );
+      expect(singleMergedEn.destructiveWhenChecked, isTrue);
+
+      // Bulk / clear Favorites: saved only -> standalone many, NOT destructive.
+      final bulkSavedVi = unfavoriteDialogText(
+        vi,
+        total: 4,
+        remoteCount: 2,
+        inPlaylists: 0,
+        savedHeld: 2,
+      );
+      expect(
+        bulkSavedVi.checkSubtitle,
+        '2 bài cũng rời album / playlist đã lưu và không tự thêm lại.',
+      );
+      expect(bulkSavedVi.destructiveWhenChecked, isFalse);
+
+      // Bulk / clear Favorites: playlist + saved -> merged many, destructive.
+      final bulkMergedEn = unfavoriteCheckSubtitle(
+        en,
+        single: false,
+        inPlaylists: 1,
+        savedHeld: 2,
+      );
+      expect(
+        bulkMergedEn,
+        '1 song will also be removed from playlists; it stays in History, and 2 songs leave saved albums or playlists (won’t be added back automatically).',
+      );
+    });
+  });
+
+  group('saved item texts', () {
+    test('unsaveDialogText in vi and en', () {
+      final tVi = unsaveDialogText(vi, count: 5, name: 'After Hours');
+      expect(tVi.title, 'Bỏ 5 bài khỏi thư viện?');
+      expect(tVi.body, '5 bài của “After Hours” sẽ không còn trong Thư viện.');
+      expect(
+        tVi.details,
+        'Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.',
+      );
+      expect(tVi.confirmLabel, 'Bỏ 5 bài');
+
+      final noNote = unsaveDialogText(
+        vi,
+        count: 5,
+        name: 'After Hours',
+        showStayNote: false,
+      );
+      expect(noNote.details, isNull);
+
+      final tEnOne = unsaveDialogText(en, count: 1, name: 'After Hours');
+      expect(tEnOne.title, 'Remove 1 song from library?');
+      expect(
+        tEnOne.body,
+        '1 song from “After Hours” will no longer be in your library.',
+      );
+      expect(
+        tEnOne.details,
+        'Songs you favorited, added to playlists, or added individually will stay.',
+      );
+      expect(tEnOne.confirmLabel, 'Remove 1 song');
+    });
+
+    test('saveItemToastText covers all new, some, none, paged, and capped', () {
+      expect(
+        saveItemToastText(vi, (added: 8, already: 0, capped: false)),
+        'Đã thêm 8 bài vào thư viện',
+      );
+      expect(
+        saveItemToastText(vi, (added: 5, already: 3, capped: false)),
+        'Đã thêm 5 bài (3 bài đã có)',
+      );
+      expect(
+        saveItemToastText(vi, (added: 0, already: 8, capped: false)),
+        'Đã thêm vào thư viện',
+      );
+      expect(
+        saveItemToastText(
+          vi,
+          (added: 350, already: 0, capped: false),
+          name: "Today's Top Hits",
+          paged: true,
+        ),
+        "Đã thêm 350 bài của “Today's Top Hits” vào thư viện",
+      );
+      expect(
+        saveItemToastText(
+          vi,
+          (added: 1000, already: 0, capped: true),
+          name: 'All Out 2010s',
+          paged: true,
+        ),
+        'Đã thêm 1.000 bài đầu của “All Out 2010s” vào thư viện (tối đa 1.000 bài mỗi lần).',
+      );
+      expect(
+        saveItemToastText(vi, (added: 1000, already: 0, capped: true)),
+        'Đã thêm 1.000 bài vào thư viện (tối đa 1.000 bài mỗi lần).',
+      );
+
+      expect(
+        saveItemToastText(en, (added: 1, already: 0, capped: false)),
+        'Added 1 song to library',
+      );
+      expect(
+        saveItemToastText(en, (added: 5, already: 3, capped: false)),
+        'Added 5 songs (3 already in library)',
+      );
+      expect(
+        saveItemToastText(en, (added: 0, already: 4, capped: false)),
+        'Added to library',
+      );
+      expect(
+        saveItemToastText(
+          en,
+          (added: 12, already: 0, capped: false),
+          name: 'Hits',
+          paged: true,
+        ),
+        'Added 12 songs from “Hits” to library',
+      );
+      expect(
+        saveItemToastText(
+          en,
+          (added: 1000, already: 0, capped: true),
+          name: 'All Out 2010s',
+          paged: true,
+        ),
+        'Added the first 1,000 songs from “All Out 2010s” to library (up to 1,000 songs at a time).',
+      );
+    });
   });
 }

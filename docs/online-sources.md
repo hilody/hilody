@@ -247,6 +247,26 @@ tiles, top result, menus).
   `unfavoriteAndSay` (cancel restores the row heart with no write);
   `OnlineMenuActions.addToLibrary` calls `OnlineTrackWriter.addToLibrary` and
   `OnlineMenuActions.removeFromLibrary` routes through `removeFromLibraryAndSay`.
+  Saved albums and playlists (`online_library_state.dart`: `savedItemKindOf`,
+  `savedArtistLine`, `onlineSavedStateOf`, `readOnlineSavedStateOrUnsaved`):
+  album and playlist card menus (`buildOnlineCardMenu` / `openOnlineCardMenu`)
+  show `MenuItemId.library` ("Add to library" / "Remove from library", no
+  subtitle) before "Save as playlist" (omitted for artists and cards without a
+  page); opening reads local `savedRemoteIds` within `menuLoadLimit` (never
+  calls the plugin; errors fall back to Add). "Add to…" (`buildOnlineAddToMenu`
+  / `openOnlineAddToMenu` / `openOnlineCardAddToMenu`) shows `MenuItemId.library`
+  ("Library", before "Your playlist…"; saved adds subtitle "Saved · tap to
+  remove from library"; omitted for artists). Saving runs through
+  `saveDetailCardToLibrary` (`online_card_save.dart`) and `saveToLibrary`
+  (`online_save_flow.dart`, guarded in-flight per `(installId, kind, remoteId)`
+  via `guardOnlineLibrarySave`), reusing `SavePlaylistDialog(forLibrary: true)`
+  and `SaveAllLoader` (1,000-song cap) for paged playlists, then calls
+  `OnlineTrackWriter.saveItem` through `saveItemAndSay`; un-saving calls
+  `unsaveItemAndSay`. Opening an album or playlist detail page
+  (`OnlineDetailPage` in `detail_page.dart`) fires unawaited
+  `OnlineTrackWriter.refreshSavedItem` on the first `DetailLoaded` and at most
+  once more when paging reaches `next == null` (`complete: loaded.next == null
+  && !loaded.capped`; failures logged by `runtimeType` only).
   Menus (`OnlineSongEntry`, `OnlineCardActions`,
   `OnlineSavePlaylist`/`SaveAllLoader`, `OnlineRadio`) write DB only on action
   and gate copy/open via `copyableLinkProvider` (`persistableCoverUrl`).

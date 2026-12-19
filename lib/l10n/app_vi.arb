@@ -1988,6 +1988,66 @@
     }
   },
   "libraryAddedToLibrary": "Đã thêm vào thư viện",
+  "libraryAddedManyToLibrary": "{count, plural, other{Đã thêm {count} bài vào thư viện}}",
+  "@libraryAddedManyToLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedSomeToLibrary": "{added, plural, other{Đã thêm {added} bài ({already} bài đã có)}}",
+  "@libraryAddedSomeToLibrary": {
+    "placeholders": {
+      "added": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "already": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedPagedToLibrary": "{count, plural, other{Đã thêm {count} bài của “{name}” vào thư viện}}",
+  "@libraryAddedPagedToLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryAddedCappedToLibrary": "Đã thêm {cap} bài đầu của “{name}” vào thư viện (tối đa {cap} bài mỗi lần).",
+  "@libraryAddedCappedToLibrary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedCappedUnnamedToLibrary": "{count, plural, other{Đã thêm {count} bài vào thư viện (tối đa {cap} bài mỗi lần).}}",
+  "@libraryAddedCappedUnnamedToLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnsaveStayNote": "Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.",
   "libraryAddToLibraryFailed": "Không thêm được bài vào thư viện",
   "libraryRemovedOne": "Đã bỏ “{title}” khỏi thư viện",
   "@libraryRemovedOne": {
@@ -9871,6 +9931,8 @@
     }
   },
   "onlineAddToQueue": "Hàng đợi",
+  "onlineAddToLibrary": "Thư viện",
+  "onlineAddToLibrarySavedHint": "Đã lưu · chạm để bỏ khỏi thư viện",
   "onlineAddToPlaylist": "Playlist của bạn…",
   "onlineSaveAsNewPlaylist": "Lưu thành playlist mới",
   "onlineSaveAsPlaylist": "Lưu thành playlist",
@@ -9966,6 +10028,48 @@
   "onlineSaveClose": "Đóng",
   "onlineSaveCancelled": "Đã huỷ. Chưa lưu gì.",
   "onlineSaveNothing": "Chưa lưu gì",
+  "onlineAddToLibraryBody": "Hilody tải hết các trang của “{name}” trên {source} rồi mới thêm vào thư viện.",
+  "@onlineAddToLibraryBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryCap": "Playlist có {total} bài: Hilody thêm {cap} bài đầu.",
+  "@onlineAddToLibraryCap": {
+    "placeholders": {
+      "total": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "cap": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "onlineAddToLibraryRateLimited": "Không tải hết được: {source} báo quá nhiều yêu cầu (429). Chưa thêm gì.",
+  "@onlineAddToLibraryRateLimited": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryFailed": "Không tải hết được: {source} không trả lời. Chưa thêm gì.",
+  "@onlineAddToLibraryFailed": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "onlineAddToLibraryCancelled": "Đã huỷ. Chưa thêm gì.",
+  "onlineAddToLibraryNothing": "Chưa thêm gì",
   "onlineSaveUndone": "Đã xoá playlist vừa lưu",
   "onlineSavedCapped": "Đã lưu {cap} bài đầu thành playlist “{name}” (tối đa {cap} bài mỗi lần lưu).",
   "@onlineSavedCapped": {

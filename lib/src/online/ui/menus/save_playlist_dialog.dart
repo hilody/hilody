@@ -19,6 +19,7 @@ Future<void> showSavePlaylistDialog(
   required String name,
   required String sourceName,
   required int? total,
+  bool forLibrary = false,
 }) => showKDialog<void>(
   context,
   builder: (_) => SavePlaylistDialog(
@@ -26,6 +27,7 @@ Future<void> showSavePlaylistDialog(
     name: name,
     sourceName: sourceName,
     total: total,
+    forLibrary: forLibrary,
   ),
 );
 
@@ -38,6 +40,7 @@ class SavePlaylistDialog extends StatefulWidget {
     required this.name,
     required this.sourceName,
     required this.total,
+    this.forLibrary = false,
   });
 
   final SaveAllLoader loader;
@@ -46,6 +49,10 @@ class SavePlaylistDialog extends StatefulWidget {
 
   /// How many songs the page says it has; null when it does not say.
   final int? total;
+
+  /// True when loading pages to add to the library instead of creating a
+  /// playlist copy.
+  final bool forLibrary;
 
   @override
   State<SavePlaylistDialog> createState() => _SavePlaylistDialogState();
@@ -116,14 +123,25 @@ class _SavePlaylistDialogState extends State<SavePlaylistDialog>
         final total = widget.total;
         return AlertDialog(
           scrollable: true,
-          title: Text(l10n.onlineSaveAsNewPlaylist),
+          title: Text(
+            widget.forLibrary
+                ? l10n.libraryMenuAddToLibrary
+                : l10n.onlineSaveAsNewPlaylist,
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: KSpace.x3,
             children: [
               if (failure == null)
-                Text(l10n.onlineSaveBody(widget.name, widget.sourceName))
+                Text(
+                  widget.forLibrary
+                      ? l10n.onlineAddToLibraryBody(
+                          widget.name,
+                          widget.sourceName,
+                        )
+                      : l10n.onlineSaveBody(widget.name, widget.sourceName),
+                )
               else
                 Semantics(
                   liveRegion: true,
@@ -142,7 +160,11 @@ class _SavePlaylistDialogState extends State<SavePlaylistDialog>
                       child: Icon(KIcons.info, size: KIconSize.xs),
                     ),
                     Expanded(
-                      child: Text(l10n.onlineSaveCap(total, maxPagedRows)),
+                      child: Text(
+                        widget.forLibrary
+                            ? l10n.onlineAddToLibraryCap(total, maxPagedRows)
+                            : l10n.onlineSaveCap(total, maxPagedRows),
+                      ),
                     ),
                   ],
                 ),
@@ -188,7 +210,12 @@ class _SavePlaylistDialogState extends State<SavePlaylistDialog>
   String _failureText(AppLocalizations l10n, OnlineFailure failure) =>
       switch (failure.kind) {
         OnlineFailureKind.rateLimited || OnlineFailureKind.paused =>
-          l10n.onlineSaveRateLimited(widget.sourceName),
-        _ => l10n.onlineSaveFailed(widget.sourceName),
+          widget.forLibrary
+              ? l10n.onlineAddToLibraryRateLimited(widget.sourceName)
+              : l10n.onlineSaveRateLimited(widget.sourceName),
+        _ =>
+          widget.forLibrary
+              ? l10n.onlineAddToLibraryFailed(widget.sourceName)
+              : l10n.onlineSaveFailed(widget.sourceName),
       };
 }
