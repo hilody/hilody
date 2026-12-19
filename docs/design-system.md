@@ -142,6 +142,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Forms, sliders, color pickers | `KTextFieldRow`, `KFieldRows`, `KPickerField`, `KSlider`, `showKColorPicker` |
 | Catalog stores (plugins, skins) | `KStoreSection`, `buildKStoreSectionSlivers`, `KStoreGrid`, `KStoreFilterBody`, `showKStoreFilter`, `KStoreRefreshingRow`, `KStoreEmpty`, `KStoreNoMatch`, `KCardSlice` (composed by `StoreFrame` in `lib/src/screens/store_frame/`) |
 | Split live-preview page (Xem thử skin) | `KPreviewSplitLayout`, `KShrinkingCover` |
+| Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showCountdownSnackBar` |
 | Section help icon in Settings | `KHelpIcon` (`KIcons.help`) |
 

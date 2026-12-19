@@ -260,14 +260,23 @@ class FlatSeekPainter extends CustomPainter {
 
   void _paintSparks(Canvas canvas, FlatGeometry geo, double energy) {
     if (look.effect != KFlatEffect.sparks || energy <= 0) {
-      _c.pool.clear();
+      _c.clearSparks();
       _c.lastTime = clock?.time ?? 0;
       return;
     }
     final time = clock?.time ?? 0;
-    final dt = (time - _c.lastTime).clamp(0.0, 0.1);
-    _c.lastTime = time;
-    _c.pool.step(dt, headX: geo.headX, headY: geo.cy, emit: energy);
+    if (clock?.isFrozen ?? false) {
+      _c.warmUpSparks(
+        time: time,
+        headX: geo.headX,
+        headY: geo.cy,
+        emit: energy,
+      );
+    } else {
+      final dt = (time - _c.lastTime).clamp(0.0, 0.1);
+      _c.lastTime = time;
+      _c.pool.step(dt, headX: geo.headX, headY: geo.cy, emit: energy);
+    }
     _c.paint.shader = null;
     for (var i = 0; i < _c.pool.count; i++) {
       _c.paint.color = primary.withValues(

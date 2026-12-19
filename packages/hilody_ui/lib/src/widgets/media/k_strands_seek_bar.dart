@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_band.dart';
+import 'k_seek_frozen_time.dart';
 import 'k_seek_gesture_area.dart';
 import 'k_seek_skin.dart';
 import 'seek_clock.dart';
@@ -47,12 +48,17 @@ class KStrandsTrack extends StatefulWidget {
 
 class _KStrandsTrackState extends State<KStrandsTrack>
     with SingleTickerProviderStateMixin {
-  late final SeekClock _clock = SeekClock(this);
+  SeekClock? _liveClock;
+  SeekClock? _frozenClock;
+  double? _frozenTime;
   final _cache = StrandsPaintCache();
+
+  SeekClock get _clock => _frozenClock ?? (_liveClock ??= SeekClock(this));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _frozenTime = KSeekFrozenTime.maybeOf(context);
     _configure();
   }
 
@@ -63,10 +69,23 @@ class _KStrandsTrackState extends State<KStrandsTrack>
   }
 
   void _configure() {
+    final frozen = _frozenTime;
+    if (frozen != null) {
+      _liveClock?.configure(target: 0, usesTime: false, instant: true);
+      if (_frozenClock == null || _frozenClock!.time != frozen) {
+        _frozenClock?.dispose();
+        _frozenClock = SeekClock.frozen(frozen);
+      }
+      return;
+    }
+    if (_frozenClock != null) {
+      _frozenClock!.dispose();
+      _frozenClock = null;
+    }
     final still =
         widget.look.motion == KSquiggleMotion.still ||
         MediaQuery.disableAnimationsOf(context);
-    _clock.configure(
+    (_liveClock ??= SeekClock(this)).configure(
       target: still || widget.playing ? 1 : 0,
       usesTime: !still,
       instant: still,
@@ -75,7 +94,8 @@ class _KStrandsTrackState extends State<KStrandsTrack>
 
   @override
   void dispose() {
-    _clock.dispose();
+    _liveClock?.dispose();
+    _frozenClock?.dispose();
     super.dispose();
   }
 
@@ -83,7 +103,8 @@ class _KStrandsTrackState extends State<KStrandsTrack>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final colors = resolveSeekColors(widget.look.colors, scheme);
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final reduceMotion =
+        _frozenTime == null && MediaQuery.disableAnimationsOf(context);
     final durUs = widget.duration?.inMicroseconds ?? 0;
     final lvlDurUs =
         (widget.levelsDuration ?? widget.duration)?.inMicroseconds ?? 0;

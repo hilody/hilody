@@ -21,6 +21,7 @@ import '../preview/skin_preview_target.dart';
 class SkinPreviewViewData {
   const SkinPreviewViewData({
     required this.installId,
+    this.skinId,
     required this.isInstalled,
     required this.inUse,
     required this.hasUpdate,
@@ -38,6 +39,9 @@ class SkinPreviewViewData {
   });
 
   final String? installId;
+
+  /// Slug `id` from `skin.json` (used for suggested export file names).
+  final String? skinId;
   final bool isInstalled;
   final bool inUse;
   final bool hasUpdate;
@@ -193,6 +197,7 @@ SkinPreviewViewData _resolveInstalled(
 
   return SkinPreviewViewData(
     installId: installedId,
+    skinId: manifest?.id ?? installedView?.id ?? storeItem?.id,
     isInstalled: true,
     inUse: isManuallySelectedSeekSkin(selectedSkinId, installedId),
     hasUpdate: hasUpdate,
@@ -247,6 +252,7 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
   return switch (input.target) {
     FileSkinPreviewTarget(:final document) => SkinPreviewViewData(
       installId: previewInstallId,
+      skinId: manifest?.id,
       isInstalled: false,
       inUse: false,
       hasUpdate: false,
@@ -262,6 +268,7 @@ SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
     ),
     CatalogSkinPreviewTarget(:final item) => SkinPreviewViewData(
       installId: previewInstallId ?? item.installId,
+      skinId: manifest?.id ?? item.id,
       isInstalled: false,
       inUse: false,
       hasUpdate: false,

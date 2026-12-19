@@ -126,13 +126,19 @@ mutating settings, and clear on first write.
   `(installId, version, sha256, revision)`, falling back to `bars`/`flat`
   without a rebuild loop; users can retry via **Thử lại**
   (`seek_bar_skin_retry.dart`).
-- **Rendering & Lottie (`KSeekSkinLayer`, `KLottieThumb`):** `KSeekSkinLayer`
-  wraps tracks with `IgnorePointer` + `ExcludeSemantics`, shifts by `baseline`,
-  draws glow via track `saveLayer`, and isolates particles (60-slot pool) +
-  thumb in a `RepaintBoundary`. `KLottieThumb` (`lottie_skin_thumb.dart`) is the
-  sole `lottie` importer (never `Lottie.network`/`Lottie.asset`), shares
-  compositions via `configured`, and caches <= 4 recoloured `LottieDrawable`s.
-  Reduced motion freezes frame 0 and disables particles/effects.
+- **Rendering, frozen clock, & Lottie (`KSeekSkinLayer`, `KSeekFrozenTime`,
+  `KLottieThumb`):** `KSeekSkinLayer` wraps tracks with `IgnorePointer` +
+  `ExcludeSemantics`, shifts by `baseline`, draws glow via track `saveLayer`,
+  and isolates particles (60-slot pool) + thumb in a `RepaintBoundary`.
+  `KLottieThumb` (`lottie_skin_thumb.dart`) is the sole `lottie` importer (never
+  `Lottie.network`/`Lottie.asset`), shares compositions via `configured`, and
+  caches <= 4 recoloured `LottieDrawable`s. Reduced motion freezes frame 0 and
+  disables particles/effects. When wrapped in `KSeekFrozenTime(time: t)`
+  (used only for off-screen preview capture, never on Now Playing), every seek
+  clock/ticker owner (`KSeekSkinLayer`, `KSquiggleTrack`, `KStrandsTrack`,
+  `KFlatSeekTrack`, `KWaveformSeekBar`) switches to `SeekClock.frozen(t)`
+  (`energy = 1`, zero scheduled frames, warming up particles and flat sparks in
+  `0.05` s steps from `0` to `t`).
 - **Skin-layer bleed (`skinBleed` / `KSeekBleedFrame`):** only the skin layer
   (`KSeekSkinLayer`, thumb + particles) may bleed horizontally past the inner
   band so thumbs up to 32 × 32 dp do not clip at 0 % or 100 %. Built-in

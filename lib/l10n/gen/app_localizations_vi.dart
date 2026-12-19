@@ -13899,4 +13899,20 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get skinsReposFooter =>
       'Trang dùng chung với Kho plugin. Gỡ một repository thì plugin và skin đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa.';
+
+  @override
+  String get skinsPreviewExport => 'Xuất ảnh xem trước';
+
+  @override
+  String skinsPreviewExportSaved(String name) {
+    return 'Đã lưu $name';
+  }
+
+  @override
+  String get skinsPreviewExportFailed => 'Không xuất được ảnh xem trước.';
+
+  @override
+  String skinsPreviewExportBrokenAsset(String asset) {
+    return 'Skin này có tệp hỏng ($asset), không xuất được.';
+  }
 }

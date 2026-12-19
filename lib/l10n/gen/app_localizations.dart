@@ -20477,6 +20477,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shared with the plugin store. Removing a repository keeps plugins and skins installed from it, but they no longer get updates.'**
   String get skinsReposFooter;
+
+  /// Button in Preview that exports light and dark 800x320 preview PNGs in a .zip file.
+  ///
+  /// In en, this message translates to:
+  /// **'Export preview images'**
+  String get skinsPreviewExport;
+
+  /// SnackBar after saving exported skin preview images.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {name}'**
+  String skinsPreviewExportSaved(String name);
+
+  /// SnackBar when exporting skin preview images fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t export the preview images.'**
+  String get skinsPreviewExportFailed;
+
+  /// SnackBar when a skin cannot be exported because one of its assets failed to decode.
+  ///
+  /// In en, this message translates to:
+  /// **'This skin has a broken file ({asset}), so it can\'t be exported.'**
+  String skinsPreviewExportBrokenAsset(String asset);
 }
 
 class _AppLocalizationsDelegate

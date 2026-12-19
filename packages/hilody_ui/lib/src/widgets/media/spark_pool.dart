@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'k_seek_frozen_time.dart';
+
 /// Most particles alive at once.
 const int sparkPoolSize = 60;
 
@@ -15,8 +17,10 @@ class SparkPool {
   final _age = Float32List(sparkPoolSize);
   final _life = Float32List(sparkPoolSize);
   final _radius = Float32List(sparkPoolSize);
+  static const int _initialSeed = 0x2545F491;
+
   int _count = 0;
-  int _seed = 0x2545F491;
+  int _seed = _initialSeed;
 
   /// Particles alive.
   int get count => _count;
@@ -39,6 +43,51 @@ class SparkPool {
   double remaining(int i) => 1 - _age[i] / _life[i];
 
   void clear() => _count = 0;
+
+  /// Clears sparks and restores the PRNG seed to its initial value.
+  void reset() {
+    _count = 0;
+    _seed = _initialSeed;
+  }
+
+  /// Deterministically simulates sparks from 0 to [targetTime] in [stepSize]
+  /// increments (default 0.05 s).
+  ///
+  /// Throws [ArgumentError] if [targetTime] is non-finite, negative, or exceeds
+  /// [kSeekMaxFrozenTime], or if [stepSize] is non-finite or `<= 0`. Caps the
+  /// simulation to at most [kSeekMaxWarmUpSteps] steps.
+  void warmUpTo(
+    double targetTime, {
+    required double headX,
+    required double headY,
+    required double emit,
+    double stepSize = 0.05,
+  }) {
+    final end = validateSeekFrozenTime(targetTime);
+    if (!stepSize.isFinite || stepSize <= 0) {
+      throw ArgumentError.value(stepSize, 'stepSize', 'Must be finite and > 0');
+    }
+    reset();
+    if (end == 0) return;
+    final dt = math.min(stepSize, 0.05);
+    final fullSteps = (end / dt).floor();
+    if (fullSteps < kSeekMaxWarmUpSteps) {
+      var elapsed = 0.0;
+      for (var i = 0; i < fullSteps; i++) {
+        step(dt, headX: headX, headY: headY, emit: emit);
+        elapsed += dt;
+      }
+      final remaining = end - elapsed;
+      if (remaining > 1e-9) {
+        step(remaining, headX: headX, headY: headY, emit: emit);
+      }
+    } else {
+      final cappedDt = end / kSeekMaxWarmUpSteps;
+      for (var i = 0; i < kSeekMaxWarmUpSteps; i++) {
+        step(cappedDt, headX: headX, headY: headY, emit: emit);
+      }
+    }
+  }
 
   /// Moves every particle by [dt] seconds and, with [emit] (0..1 energy),
   /// maybe gives birth to one at ([headX], [headY]): about 28 a second at

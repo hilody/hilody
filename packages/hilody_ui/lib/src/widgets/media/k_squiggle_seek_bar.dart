@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_band.dart';
+import 'k_seek_frozen_time.dart';
 import 'k_seek_gesture_area.dart';
 import 'k_seek_skin.dart';
 import 'seek_clock.dart';
@@ -46,12 +47,17 @@ class KSquiggleTrack extends StatefulWidget {
 
 class _KSquiggleTrackState extends State<KSquiggleTrack>
     with SingleTickerProviderStateMixin {
-  late final SeekClock _clock = SeekClock(this);
+  SeekClock? _liveClock;
+  SeekClock? _frozenClock;
+  double? _frozenTime;
   final _cache = SquigglePaintCache();
+
+  SeekClock get _clock => _frozenClock ?? (_liveClock ??= SeekClock(this));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _frozenTime = KSeekFrozenTime.maybeOf(context);
     _configure();
   }
 
@@ -62,10 +68,23 @@ class _KSquiggleTrackState extends State<KSquiggleTrack>
   }
 
   void _configure() {
+    final frozen = _frozenTime;
+    if (frozen != null) {
+      _liveClock?.configure(target: 0, usesTime: false, instant: true);
+      if (_frozenClock == null || _frozenClock!.time != frozen) {
+        _frozenClock?.dispose();
+        _frozenClock = SeekClock.frozen(frozen);
+      }
+      return;
+    }
+    if (_frozenClock != null) {
+      _frozenClock!.dispose();
+      _frozenClock = null;
+    }
     final still =
         widget.look.motion == KSquiggleMotion.still ||
         MediaQuery.disableAnimationsOf(context);
-    _clock.configure(
+    (_liveClock ??= SeekClock(this)).configure(
       target: still || widget.playing ? 1 : 0,
       usesTime: !still,
       instant: still,
@@ -74,7 +93,8 @@ class _KSquiggleTrackState extends State<KSquiggleTrack>
 
   @override
   void dispose() {
-    _clock.dispose();
+    _liveClock?.dispose();
+    _frozenClock?.dispose();
     super.dispose();
   }
 
@@ -82,6 +102,7 @@ class _KSquiggleTrackState extends State<KSquiggleTrack>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final colors = resolveSeekColors(widget.look.colors, scheme);
+    final ignoreMotionReduction = _frozenTime != null;
     return SizedBox.expand(
       child: CustomPaint(
         painter: SquigglePainter(
@@ -93,7 +114,10 @@ class _KSquiggleTrackState extends State<KSquiggleTrack>
           cache: _cache,
           clock: _clock,
           showThumb: widget.state.seekable,
-          level: MediaQuery.disableAnimationsOf(context) ? null : widget.level,
+          level:
+              !ignoreMotionReduction && MediaQuery.disableAnimationsOf(context)
+              ? null
+              : widget.level,
         ),
       ),
     );

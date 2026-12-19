@@ -7,6 +7,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../platform/state/document_picker_provider.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
 import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
@@ -15,6 +16,7 @@ import '../skin_paths.dart';
 import '../state/skin_install_and_use_provider.dart';
 import '../state/skin_preview_view_provider.dart';
 import 'skin_preview_actions.dart';
+import 'skin_preview_export_flow.dart';
 import 'skin_preview_panel.dart';
 import 'skin_preview_session.dart';
 import 'skin_preview_stage.dart';
@@ -57,6 +59,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   bool _previewDark = false;
   bool _hasWaveform = true;
   bool _fullscreen = false;
+  bool _exporting = false;
   int _trackIndex = 0;
 
   @override
@@ -180,6 +183,20 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
     if (removed && mounted) _pop();
   }
 
+  Future<void> _exportPreview(SkinPreviewViewData data) async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      await exportSkinPreviewZip(
+        context,
+        data: data,
+        previewPackage: _session.previewPackage,
+      );
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -197,6 +214,18 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
         ),
       ),
     );
+    final showExport = ref.watch(documentPickerSupportedProvider);
+    final decodedReady =
+        data.decoded != null &&
+        !data.decoded!.isLoading &&
+        data.decoded!.hasValue;
+    final canExport =
+        !_session.preparing &&
+        !_session.downloadFailed &&
+        !_session.busyAction &&
+        !_exporting &&
+        data.draw != null &&
+        decodedReady;
     final stage = SkinPreviewStageArea(
       target: widget.target,
       data: data,
@@ -241,7 +270,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                         padding: desktop
                             ? _desktopHeaderActionPadding
                             : _mobileHeaderActionPadding,
-                        onPressed: _session.busyAction
+                        onPressed: _session.busyAction || _exporting
                             ? null
                             : () => unawaited(
                                 _removeInstalled(data.installId!, data.name),
@@ -278,6 +307,9 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                         ),
                       ),
                     ),
+                    showExport: showExport,
+                    canExport: canExport,
+                    onExportPreview: () => unawaited(_exportPreview(data)),
                   ),
                 ),
               ),
