@@ -15,13 +15,6 @@ import '../playlists/playlist_sql.dart';
 /// on re-save so live rows contain display snapshot fields only.
 const _unsaveActionPath = r'$._unsave';
 
-/// JSON key/path inside `saved_items.snapshot_json` mapping tombstoned
-/// `track_id` strings to the unique removal action id written by
-/// [tombstoneSavedItemHoldsWrite]. Preserved across refreshes, cleaned on
-/// undo/commit, and overwritten on full re-save.
-const _holdRemovesKey = '_holdRemoves';
-const _holdRemovesPath = r'$._holdRemoves';
-
 /// Validates that [kind] is a saveable collection kind (`album` or
 /// `playlist_remote`). Throws [ArgumentError] otherwise.
 void requireSavedItemKind(String kind) {
@@ -322,15 +315,8 @@ Future<SavedItemSave?> saveItemWrite(
     itemId = existingId!;
     await writeNotifyingOnChange(
       db,
-      'UPDATE saved_items SET snapshot_json = CASE '
-      'WHEN json_valid(snapshot_json) '
-      "AND json_type(snapshot_json, '$_holdRemovesPath') = 'object' "
-      "THEN json_set(?, '$_holdRemovesPath', "
-      "json(json_extract(snapshot_json, '$_holdRemovesPath'))) "
-      'ELSE ? END, '
-      'updated_at = ? WHERE id = ?',
+      'UPDATE saved_items SET snapshot_json = ?, updated_at = ? WHERE id = ?',
       [
-        Variable.withString(snapshotJson),
         Variable.withString(snapshotJson),
         Variable.withInt(now),
         Variable.withInt(itemId),
@@ -593,14 +579,12 @@ Future<int> pinSavedItemTracksWrite(
 
 /// Tombstones every non-tombstoned `saved_item_tracks` row of [ids] (including
 /// rows of tombstoned `saved_items`, so undoing an un-save cannot revive a live
-/// row of a song outside the Library), records [actionId] per affected item in
-/// `saved_items.snapshot_json`, and returns the affected `(itemId, trackId)`
-/// pairs. Caller owns the transaction.
+/// row of a song outside the Library) and returns the affected
+/// `(itemId, trackId)` pairs. Caller owns the transaction.
 Future<List<HeldSavedRow>> tombstoneSavedItemHoldsWrite(
   AppDatabase db,
   Iterable<TrackId> ids,
-  int now,
-  String actionId,
+  int stamp,
 ) async {
   final distinct = {for (final id in ids) id.value};
   if (distinct.isEmpty) return const [];
@@ -618,100 +602,17 @@ Future<List<HeldSavedRow>> tombstoneSavedItemHoldsWrite(
     db,
     'UPDATE saved_item_tracks SET deleted_at = ? '
     'WHERE track_id IN $jsonEach AND deleted_at IS NULL',
-    [Variable.withInt(now), targets],
+    [Variable.withInt(stamp), targets],
     {db.savedItemTracks},
     UpdateKind.update,
   );
-  final held = <HeldSavedRow>[];
-  final tracksByItem = <int, Map<String, String>>{};
-  for (final row in rows) {
-    final itemId = row.read<int>('saved_item_id');
-    final trackId = row.read<int>('track_id');
-    held.add((itemId: itemId, trackId: TrackId(trackId)));
-    (tracksByItem[itemId] ??= <String, String>{})[trackId.toString()] =
-        actionId;
-  }
-  final patches = {
-    for (final entry in tracksByItem.entries)
-      entry.key.toString(): {_holdRemovesKey: entry.value},
-  };
-  await db.customUpdate(
-    'UPDATE saved_items SET snapshot_json = json_patch('
-    "CASE WHEN json_valid(snapshot_json) AND json_type(snapshot_json) = 'object' "
-    "THEN snapshot_json ELSE '{}' END, j.value) "
-    'FROM json_each(?) AS j '
-    'WHERE saved_items.id = CAST(j.key AS INTEGER)',
-    variables: [Variable.withString(jsonEncode(patches))],
-  );
-  return held;
-}
-
-Future<({List<HeldSavedRow> matched, Map<String, String> updatedSnapshots})>
-_matchAndStripHoldRemoves(
-  AppDatabase db,
-  List<HeldSavedRow> heldRows,
-  String actionId,
-) async {
-  final tracksByItem = <int, Set<int>>{};
-  for (final row in heldRows) {
-    (tracksByItem[row.itemId] ??= <int>{}).add(row.trackId.value);
-  }
-  if (tracksByItem.isEmpty) {
-    return (
-      matched: const <HeldSavedRow>[],
-      updatedSnapshots: const <String, String>{},
-    );
-  }
-  final itemRows = await db
-      .customSelect(
-        'SELECT id, snapshot_json FROM saved_items WHERE id IN $jsonEach',
-        variables: [jsonList(tracksByItem.keys)],
-      )
-      .get();
-  final matched = <HeldSavedRow>[];
-  final updatedSnapshots = <String, String>{};
-  for (final row in itemRows) {
-    final itemId = row.read<int>('id');
-    final raw = row.read<String>('snapshot_json');
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(raw);
-    } on FormatException {
-      continue;
-    }
-    if (decoded is! Map<String, Object?>) continue;
-    final holds = decoded[_holdRemovesKey];
-    if (holds is! Map<String, Object?>) continue;
-    var changed = false;
-    for (final trackId in tracksByItem[itemId]!) {
-      final key = trackId.toString();
-      if (holds[key] == actionId) {
-        matched.add((itemId: itemId, trackId: TrackId(trackId)));
-        holds.remove(key);
-        changed = true;
-      }
-    }
-    if (changed) {
-      if (holds.isEmpty) {
-        decoded.remove(_holdRemovesKey);
-      }
-      updatedSnapshots[itemId.toString()] = jsonEncode(decoded);
-    }
-  }
-  return (matched: matched, updatedSnapshots: updatedSnapshots);
-}
-
-Future<void> _writeItemSnapshots(
-  AppDatabase db,
-  Map<String, String> updatedSnapshots,
-) async {
-  if (updatedSnapshots.isEmpty) return;
-  await db.customUpdate(
-    'UPDATE saved_items SET snapshot_json = j.value '
-    'FROM json_each(?) AS j '
-    'WHERE saved_items.id = CAST(j.key AS INTEGER)',
-    variables: [Variable.withString(jsonEncode(updatedSnapshots))],
-  );
+  return [
+    for (final row in rows)
+      (
+        itemId: row.read<int>('saved_item_id'),
+        trackId: TrackId(row.read<int>('track_id')),
+      ),
+  ];
 }
 
 /// SQL statement executed by [reviveSavedItemHoldsWrite]. Exposed for query
@@ -728,59 +629,46 @@ const reviveSavedItemHoldsSql =
     'FROM json_each(?) AS r'
     ')';
 
-/// Revives [heldRows] whose per-item removal action id still equals [actionId]
-/// and whose tombstone timestamp still matches [removedAt], using the
-/// `saved_item_tracks_track` index without scanning the table or re-scanning
-/// the JSON receipt per row. Returns the track ids that were revived.
-/// Caller owns the transaction.
+/// Revives [heldRows] whose tombstone stamp still matches [removedAt], using
+/// the `saved_item_tracks_track` index without scanning the table or
+/// re-scanning the JSON receipt per row. Returns the track ids that were
+/// actually revived. Caller owns the transaction.
 Future<Set<TrackId>> reviveSavedItemHoldsWrite(
   AppDatabase db,
   List<HeldSavedRow> heldRows,
   int removedAt,
-  String actionId,
 ) async {
   if (heldRows.isEmpty) return const {};
-  final (:matched, :updatedSnapshots) = await _matchAndStripHoldRemoves(
-    db,
-    heldRows,
-    actionId,
-  );
-  if (matched.isEmpty) return const {};
-  final trackIds = {for (final row in matched) row.trackId.value};
+  final trackIds = {for (final row in heldRows) row.trackId.value};
   final encodedPairs = jsonEncode([
-    for (final row in matched) [row.itemId, row.trackId.value],
+    for (final row in heldRows) [row.itemId, row.trackId.value],
   ]);
+  final trackList = jsonList(trackIds);
+  final stampVar = Variable.withInt(removedAt);
+  final pairsVar = Variable.withString(encodedPairs);
+  final matching = await db
+      .customSelect(
+        'SELECT DISTINCT track_id FROM saved_item_tracks '
+        'WHERE track_id IN $jsonEach '
+        'AND deleted_at = ? '
+        'AND (saved_item_id, track_id) IN ('
+        "SELECT CAST(json_extract(r.value, '\$[0]') AS INTEGER), "
+        "CAST(json_extract(r.value, '\$[1]') AS INTEGER) "
+        'FROM json_each(?) AS r'
+        ')',
+        variables: [trackList, stampVar, pairsVar],
+      )
+      .get();
+  if (matching.isEmpty) return const {};
   final revived = await writeNotifyingOnChange(
     db,
     reviveSavedItemHoldsSql,
-    [
-      jsonList(trackIds),
-      Variable.withInt(removedAt),
-      Variable.withString(encodedPairs),
-    ],
+    [trackList, stampVar, pairsVar],
     {db.savedItemTracks},
     UpdateKind.update,
   );
   if (revived == 0) return const {};
-  await _writeItemSnapshots(db, updatedSnapshots);
-  return {for (final row in matched) row.trackId};
-}
-
-/// Clears pending hold-removal metadata in `saved_items.snapshot_json` for
-/// [heldRows] whose stored action id still matches [actionId], keeping the
-/// `saved_item_tracks` tombstones intact. Caller owns the transaction.
-Future<void> clearSavedItemHoldRemovesWrite(
-  AppDatabase db,
-  List<HeldSavedRow> heldRows,
-  String actionId,
-) async {
-  if (heldRows.isEmpty) return;
-  final (:updatedSnapshots, matched: _) = await _matchAndStripHoldRemoves(
-    db,
-    heldRows,
-    actionId,
-  );
-  await _writeItemSnapshots(db, updatedSnapshots);
+  return {for (final r in matching) TrackId(r.read<int>('track_id'))};
 }
 
 /// Deletes every tombstoned saved item made at or before [before] (epoch ms);

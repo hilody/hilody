@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
@@ -11,6 +13,8 @@ import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/title_language.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/data/tracks/card_refs.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/plugins/data/store/plugin_config_store.dart';
@@ -878,5 +882,63 @@ void main() {
       expect(seen.length - base, 1);
       expect(seen.last, contains('Fresh'));
     });
+  });
+
+  test('removing a near-budget song leaves extra_tags byte size unchanged so a card upsert and Undo keep all 10 artist refs', () async {
+    await installStreaming(rows);
+    List<CardRef> tenArtists(String prefix) => [
+      for (var i = 0; i < 10; i++)
+        CardRef(id: '$prefix$i${'x' * 184}', name: 'A$i${'n' * 198}'),
+    ];
+
+    OnlineCard cardWith(String prefix) => track(
+      'near-budget',
+      title: 'Full Credits',
+      artist: [for (var i = 0; i < 10; i++) 'A$i${'n' * 198}'].join(', '),
+      artists: tenArtists(prefix),
+    );
+
+    clock = 1000;
+    final added = await writer.addToLibrary(id, [cardWith('a')]);
+    expect(added, (added: 1, already: 0, notRemote: 0));
+    final trackId = TrackId((await db.select(db.tracks).getSingle()).id);
+
+    Future<String?> readExtraTags() async {
+      final detail = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(trackId.value))).getSingleOrNull();
+      return detail?.extraTags;
+    }
+
+    final beforeRemove = await readExtraTags();
+    expect(beforeRemove, isNotNull);
+    final beforeBytes = utf8.encode(beforeRemove!).length;
+    expect(beforeBytes, 4090);
+    expect(beforeBytes, lessThanOrEqualTo(maxExtraTagsBytes));
+    expect(decodeCardRefs(beforeRemove).artists, hasLength(10));
+
+    final membership = MembershipRepository(db);
+    final receipt = await membership.removeRemote([trackId], 2000);
+    final afterRemove = await readExtraTags();
+    expect(afterRemove, beforeRemove);
+    expect(utf8.encode(afterRemove!).length, beforeBytes);
+
+    clock = 3000;
+    await writer.upsertCards(id, [cardWith('b')]);
+    expect((await trackRow(trackId.value))['updated_at'], 3000);
+    final afterUpsert = await readExtraTags();
+    expect(afterUpsert, isNotNull);
+    expect(utf8.encode(afterUpsert!).length, beforeBytes);
+    final upsertedRefs = decodeCardRefs(afterUpsert).artists;
+    expect(upsertedRefs, hasLength(10));
+    expect(upsertedRefs.every((a) => a.id.startsWith('b')), isTrue);
+
+    await membership.undoRemoteRemoval(receipt, 4000);
+    final restoredRow = await trackRow(trackId.value);
+    expect(restoredRow['in_library'], 1);
+    expect(restoredRow['added_at'], 1000);
+    final afterUndo = await readExtraTags();
+    expect(afterUndo, afterUpsert);
+    expect(decodeCardRefs(afterUndo).artists, hasLength(10));
   });
 }

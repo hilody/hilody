@@ -58,7 +58,6 @@ class RemoteRemoval {
     Iterable<PlaylistRemoval> playlists, {
     Iterable<HeldSavedRow> heldRows = const [],
     this.removedAt,
-    this.actionId,
   }) : oldAddedAt = Map.unmodifiable(oldAddedAt),
        playlists = List.unmodifiable(playlists),
        heldRows = List.unmodifiable(heldRows);
@@ -66,8 +65,10 @@ class RemoteRemoval {
   final Map<TrackId, int> oldAddedAt;
   final List<PlaylistRemoval> playlists;
   final List<HeldSavedRow> heldRows;
+
+  /// Monotonic per-database removal stamp written to playlist and saved-hold
+  /// tombstones and tracked in the pending removal guard.
   final int? removedAt;
-  final String? actionId;
 
   static const _dates = MapEquality<TrackId, int>();
   static const _playlists = ListEquality<PlaylistRemoval>();
@@ -79,8 +80,7 @@ class RemoteRemoval {
       _dates.equals(oldAddedAt, other.oldAddedAt) &&
       _playlists.equals(playlists, other.playlists) &&
       _holds.equals(heldRows, other.heldRows) &&
-      removedAt == other.removedAt &&
-      actionId == other.actionId;
+      removedAt == other.removedAt;
 
   @override
   int get hashCode => Object.hash(
@@ -88,7 +88,6 @@ class RemoteRemoval {
     Object.hashAll(playlists),
     Object.hashAll(heldRows),
     removedAt,
-    actionId,
   );
 }
 

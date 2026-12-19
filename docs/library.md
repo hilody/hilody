@@ -86,24 +86,28 @@ trio). Readers always use stored columns and never recompute keys. Changing
     members only, and pins (`kept = 1` via `pinSavedItemTracksWrite`) every
     non-tombstoned `saved_item_tracks` row of the requested ids so an explicit
     add survives a later un-save even when the song was already in the Library
-    through a saved item. `removeRemoteWrite` tombstones entries in writable
-    playlists/Favorites, tombstones every non-tombstoned `saved_item_tracks`
-    row of the removed ids (including rows of tombstoned `saved_items`, via
-    `tombstoneSavedItemHoldsWrite`, so a later undo of an un-save cannot revive
-    a held row for a song outside the Library), sets `in_library = 0`, bumps
-    `updated_at` (GC grace), and records a unique ULID `actionId` on both the
-    track (`_libRemove` in `track_details.extra_tags`) and each affected saved
-    item (`_holdRemoves` in `saved_items.snapshot_json`), returning
-    `RemoteRemoval` (including `heldRows`, `removedAt`, and `actionId`).
-    `undoRemoteWrite` verifies `actionId` per track before restoring `added_at`
-    and playlist entries, notes ids already back in the Library before
-    restoring, revives only `heldRows` whose per-item `actionId` and
-    `deleted_at` still match (`reviveSavedItemHoldsWrite`, indexed on
-    `saved_item_tracks_track` with one JSON lookup per item), pins (`kept = 1`)
-    revived holds for ids that were already back in the Library, and clears the
-    action metadata; `commitRemoteWrite` checks `actionId` before finalising
-    playlist tombstones and clearing action metadata while keeping
-    `saved_item_tracks` tombstones so refreshes never re-add removed songs.
+    through a saved item. `removeRemoteWrite` allocates a per-database
+    monotonic removal stamp (`max(now, last + 1)`) inside the serialized write,
+    tombstones entries in writable playlists/Favorites and every non-tombstoned
+    `saved_item_tracks` row of the removed ids (including rows of tombstoned
+    `saved_items`, via `tombstoneSavedItemHoldsWrite`, so a later undo of an
+    un-save cannot revive a held row for a song outside the Library) with
+    `deleted_at = stamp`, sets `in_library = 0`, bumps `updated_at` (GC grace),
+    and records the latest pending stamp per track in a connection-local
+    temporary table (`temp.pending_remote_removals`, transaction-safe and
+    cleared on restart; nothing is written to `track_details` or
+    `saved_items.snapshot_json`), returning `RemoteRemoval` (including
+    `heldRows` and `removedAt: stamp`). `undoRemoteWrite` verifies the pending
+    registry entry per track (not `tracks.updated_at`) before restoring
+    `added_at` and matched playlist entries, notes ids already back in the
+    Library before restoring, revives only matched `heldRows` whose
+    `deleted_at` still equals `stamp` (`reviveSavedItemHoldsWrite`, indexed on
+    `saved_item_tracks_track`), pins (`kept = 1`) revived holds for ids that
+    were already back in the Library, and consumes the registry entries;
+    `commitRemoteWrite` checks the pending registry before finalising matched
+    playlist tombstones and consuming the registry entries while keeping
+    `saved_item_tracks` tombstones so refreshes never re-add removed songs (and
+    replaying Undo after Commit is a no-op).
     `impactQuery` also reports `savedHeld` (distinct tracks of
     `remoteInLibrary` held by a live saved item) and `savedHeldRows` (per-item
     `(itemId, trackId)` live holds); `removeRemoteConfirmedWrite` and
@@ -150,10 +154,17 @@ trio). Readers always use stored columns and never recompute keys. Changing
     - **`kept` pin and accepted divergence:** computed once from pre-write state
       before inserts: `kept = 1` when the song is already `in_library = 1` with
       no other live saved-item holder, or another live saved item already holds
-      it with `kept = 1`. Known fail-safe divergence: a song that was in the
-      Library only via Favorites or a playlist when saved receives `kept = 1`,
-      so if the Favorite/playlist is later removed and the item is un-saved, the
-      song stays in the Library rather than risking loss of a user-added song.
+      it with `kept = 1`. Known fail-safe divergences:
+      - A song that was in the Library only via Favorites or a playlist when
+        saved receives `kept = 1`, so if the Favorite/playlist is later removed
+        and the item is un-saved, the song stays in the Library rather than
+        risking loss of a user-added song.
+      - Saving a second album or playlist containing a song during that song's
+        removal undo window restores `in_library = 1`; if the removal is then
+        undone, `undoRemoteWrite` sees `in_library = 1` before restoring and
+        pins (`kept = 1`) every live hold of the song (both items) without an
+        explicit add, so un-saving both items later keeps the song in the
+        Library.
     - **Un-save receipt (`Unsave`), undo, commit, and purge:** `unsaveWrite`
       tombstones `saved_items` with a unique ULID `actionId` stored on the
       tombstone (`_unsave` in `snapshot_json`; `null` if already un-saved),
