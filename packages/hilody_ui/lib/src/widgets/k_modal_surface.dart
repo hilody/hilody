@@ -16,7 +16,6 @@ import 'k_sheet_grip.dart';
 Future<T?> kShowDialogRoute<T>(
   BuildContext context, {
   required WidgetBuilder builder,
-  Color? barrierColor,
   bool useRootNavigator = true,
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
@@ -34,7 +33,7 @@ Future<T?> kShowDialogRoute<T>(
     useRootNavigator: useRootNavigator,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: barrierColor ?? KModalScrim.of(scheme, KModalScrim.dim),
+    barrierColor: KModalScrim.of(scheme, KModalScrim.dim),
     transitionDuration: reduce ? Duration.zero : KMotion.dialogIn,
     transitionBuilder: (context, animation, _, child) {
       if (reduce) return child;
@@ -54,7 +53,7 @@ Future<T?> kShowDialogRoute<T>(
 /// [maxHeight] or [maxHeightFraction] (computed live from the current window
 /// height, floored at 0) caps the card height; omitting both leaves the height
 /// to the content. [minHeight] (or [fixedHeight] with [maxHeightFraction])
-/// sets the height floor. [barrierColor] defaults to [KModalScrim.dim].
+/// sets the height floor. Uses [KModalScrim.dim] via [kShowDialogRoute].
 /// [useRootNavigator] defaults to true: a dialog covers the whole window.
 /// Internal to hilody_ui (not exported).
 Future<T?> kShowDialogCard<T>(
@@ -65,7 +64,6 @@ Future<T?> kShowDialogCard<T>(
   double? maxHeightFraction,
   double minHeight = 0,
   bool fixedHeight = false,
-  Color? barrierColor,
   bool useRootNavigator = true,
 }) {
   assert(
@@ -75,7 +73,6 @@ Future<T?> kShowDialogCard<T>(
   return kShowDialogRoute<T>(
     context,
     useRootNavigator: useRootNavigator,
-    barrierColor: barrierColor,
     builder: (context) {
       final height = maxHeightFraction == null
           ? maxHeight

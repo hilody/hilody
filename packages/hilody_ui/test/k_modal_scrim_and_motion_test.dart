@@ -138,6 +138,37 @@ void main() {
       expect(_topBarrierColor(tester), isNull);
     });
 
+    testWidgets('showKSortPopover uses none scrim (0)', (tester) async {
+      useWindow(tester, const Size(1300, 800));
+      final anchor = GlobalKey();
+      await tester.pumpWidget(
+        scaledHost(
+          Builder(
+            builder: (c) => TextButton(
+              key: anchor,
+              onPressed: () => showKSortPopover<String>(
+                c,
+                anchor: anchor,
+                criteria: const [
+                  KSortCriterion(value: 'title', label: 'Title'),
+                ],
+                selected: 'title',
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final route = ModalRoute.of(tester.element(find.text('Title')));
+      expect(
+        route?.barrierColor,
+        _scheme(tester).scrim.withValues(alpha: KModalScrim.none),
+      );
+      expect(_topBarrierColor(tester), isNull);
+    });
+
     testWidgets('showKSortDialog uses dim scrim (0.45)', (tester) async {
       useWindow(tester, const Size(1200, 800));
       final chosen = ValueNotifier<List<KSortEntry<String>>>(const [

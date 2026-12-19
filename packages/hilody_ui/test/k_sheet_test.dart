@@ -456,30 +456,41 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Esc closes and never reaches a shortcut above the route', (
-      tester,
-    ) async {
-      useWindow(tester, const Size(1200, 800));
-      var shell = 0;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: buildHilodyTheme(brightness: Brightness.light),
-          builder: (context, app) => CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): () => shell++,
-            },
-            child: app!,
-          ),
-          home: Scaffold(body: sheetOpener(content: const Text('content'))),
-        ),
+    for (final (name, size) in [
+      ('dialog', const Size(1200, 800)),
+      ('sheet', const Size(400, 800)),
+    ]) {
+      testWidgets(
+        'Esc closes and never reaches a shortcut above the route ($name)',
+        (tester) async {
+          useWindow(tester, size);
+          var shell = 0;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              builder: (context, app) => CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): () =>
+                      shell++,
+                },
+                child: app!,
+              ),
+              home: Scaffold(body: sheetOpener(content: const Text('content'))),
+            ),
+          );
+          await tester.tap(find.text('open'));
+          await tester.pumpAndSettle();
+          expect(
+            find.byType(name == 'sheet' ? BottomSheet : Dialog),
+            findsOneWidget,
+          );
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(find.text('content'), findsNothing);
+          expect(shell, 0);
+        },
       );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      expect(find.text('content'), findsNothing);
-      expect(shell, 0);
-    });
+    }
 
     for (final (name, size) in [
       ('dialog', const Size(1200, 800)),

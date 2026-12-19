@@ -220,9 +220,31 @@ void main() {
         await tester.pumpAndSettle();
         _resize(tester, const Size(700, 40));
         await tester.pump();
-        // Must not throw a BoxConstraints negative maxHeight assertion.
-        final error = tester.takeException();
-        expect(error?.toString() ?? '', isNot(contains('BoxConstraints')));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'bottom sheet floors available height at 0 when keyboard exceeds cap',
+      (tester) async {
+        useWindow(tester, const Size(400, 400));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 380);
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpWidget(
+          scaledHost(
+            _openButton(
+              (c) => showKSheet<void>(
+                c,
+                alwaysBottom: true,
+                builder: (_) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
 
