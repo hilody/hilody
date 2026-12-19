@@ -233,7 +233,9 @@ the error and stack trace while storing `'tool failed'`.
       `AiTool.destructive`) require confirmation after a source read in the
       same turn, prompt injection inside returned titles could still attempt to
       steer follow-up `query` strings or non-destructive Auto-mode writes
-      (`queue_tracks`, `create_playlist`, `add_to_playlist`). Signed-in source
+      (`queue_tracks`, `create_playlist`, `add_to_playlist`). The rule covers
+      only the turn that read a source: after the user's next message, a
+      destructive Auto-mode write runs without a card again. Signed-in source
       plugins send requests with the user's configured account.
 
 ## Prompt input, variables, and untrusted-data fencing
@@ -455,10 +457,10 @@ the error and stack trace while storing `'tool failed'`.
      model switch);
   5. for user-approved calls, `callHash(call)` (SHA-256 over canonical key-sorted
      arguments) matches `approvedHash`.
-  `ConversationStore.startCall` also checks `_hasApprovalHash` inside its
-  transaction whenever `permission == AiPermission.ask` or the row carries a
-  `ConfirmPart`, so an `auto` row with a confirm card is gated identically to
-  an `ask` row.
+     `ConversationStore.startCall` also checks `_hasApprovalHash` inside its
+     transaction whenever `permission == AiPermission.ask` or the row carries
+     a `ConfirmPart`, so an `auto` row with a confirm card is gated
+     identically to an `ask` row.
   6. **Approval scope (`ConfirmPart.approvedTrackIds`, `ToolEnv.approvedTrackIds`):**
      `ConfirmCard` keeps Allow disabled while `chatConfirmPreviewProvider` is
      loading (Deny stays enabled). Once the preview settles, tapping Allow
