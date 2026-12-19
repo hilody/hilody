@@ -2017,5 +2017,89 @@ void main() {
       expect(logs, isNotEmpty);
       expect(container.read(seekSkinRandomProvider), isFalse);
     });
+
+    test('preview draw rules: squiggle (music) is never replaced, no-waveform styles show no notice and skip waveform, computing/stale waveforms keep main', () async {
+      var waveformSubscriptions = 0;
+      final waveformCtrl = StreamController<WaveformView>.broadcast(
+        onListen: () => waveformSubscriptions++,
+      );
+      addTearDown(waveformCtrl.close);
+      final store = MemorySettingsStore();
+      await store.write(seekStyleChoiceSetting.key, SeekBarStyle.flat.name);
+
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          playerCreatedProvider.overrideWithValue(true),
+          nowPlayingProvider.overrideWith(
+            (_) => Stream.value(const NowPlaying(entryId: 7)),
+          ),
+          waveformProvider.overrideWith((_) => waveformCtrl.stream),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(seekSkinsPreviewDrawProvider, (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+
+      // Style that needs no waveform (Flat) shows no notice and never
+      // subscribes to waveformProvider.
+      final flatDraw = container.read(seekSkinsPreviewDrawProvider);
+      expect(flatDraw.draw?.base, SeekBarStyle.flat);
+      expect(flatDraw.fallbackShown, isFalse);
+      expect(waveformSubscriptions, 0);
+
+      // Squiggle with music motion needs waveform, but is NEVER replaced by ★
+      // when the track settles with WaveformStatus.none.
+      await container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(const BuiltinSeekStyle(SeekBarStyle.squiggle));
+      await store.write('playback.seek_bar_tuning', {
+        'squiggle': {'motion': 'music'},
+      });
+      container.invalidate(seekStyleTuningProvider);
+      await pumpEventQueue();
+      expect(waveformSubscriptions, 1);
+
+      waveformCtrl.add(
+        const WaveformView(entryId: 7, status: WaveformStatus.none),
+      );
+      await pumpEventQueue();
+      final squiggleDraw = container.read(seekSkinsPreviewDrawProvider);
+      expect(squiggleDraw.draw?.base, SeekBarStyle.squiggle);
+      expect(squiggleDraw.fallbackShown, isFalse);
+
+      // Wave style (Bars): computing and stale-entry waveforms keep main
+      // with no notice; only settled none for the current entry shows ★.
+      await container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(const BuiltinSeekStyle(SeekBarStyle.bars));
+      await pumpEventQueue();
+
+      waveformCtrl.add(
+        const WaveformView(entryId: 7, status: WaveformStatus.computing),
+      );
+      await pumpEventQueue();
+      final computingDraw = container.read(seekSkinsPreviewDrawProvider);
+      expect(computingDraw.draw?.base, SeekBarStyle.bars);
+      expect(computingDraw.fallbackShown, isFalse);
+
+      waveformCtrl.add(
+        const WaveformView(entryId: 99, status: WaveformStatus.none),
+      );
+      await pumpEventQueue();
+      final staleDraw = container.read(seekSkinsPreviewDrawProvider);
+      expect(staleDraw.draw?.base, SeekBarStyle.bars);
+      expect(staleDraw.fallbackShown, isFalse);
+
+      waveformCtrl.add(
+        const WaveformView(entryId: 7, status: WaveformStatus.none),
+      );
+      await pumpEventQueue();
+      final settledNone = container.read(seekSkinsPreviewDrawProvider);
+      expect(settledNone.draw?.base, SeekBarStyle.flat);
+      expect(settledNone.fallbackShown, isTrue);
+    });
   });
 }

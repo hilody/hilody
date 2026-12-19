@@ -84,6 +84,12 @@ class SeekRandomStateNotifier extends Notifier<SeekRandomState> {
   Set<String>? _knownInstalledIds;
   int _changeVersion = 0;
   bool _mutatingSettings = false;
+
+  /// Monotonic counter incremented on every user or system change to the
+  /// stored seek bar style or random-per-song flag. Callers running an async
+  /// operation (such as app-scoped "Install and use") snapshot this before
+  /// awaiting and skip applying their choice if it changed in the meantime.
+  int get changeVersion => _changeVersion;
   ProviderSubscription<AsyncValue<InstalledSkinSeekStyles>>? _installedSub;
   ProviderSubscription<SkinDecodeFailures>? _failuresSub;
   ProviderSubscription<SeekRandomQueuePair>? _queueSub;

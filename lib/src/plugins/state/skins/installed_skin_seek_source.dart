@@ -133,6 +133,8 @@ class InstalledSeekbarSkinsSourceNotifier
     extends Notifier<AsyncValue<List<InstalledSeekbarSkinRecord>>> {
   List<InstalledSeekbarSkinRecord>? _last;
   Set<String> _lastUpdateIds = const {};
+  Object? _lastLoggedError;
+  StackTrace? _lastLoggedStackTrace;
 
   @override
   AsyncValue<List<InstalledSeekbarSkinRecord>> build() {
@@ -145,10 +147,28 @@ class InstalledSeekbarSkinsSourceNotifier
     }
 
     if (installed.hasError) {
+      final error = installed.error!;
+      final stackTrace = installed.stackTrace!;
+      if (!identical(error, _lastLoggedError) ||
+          !identical(stackTrace, _lastLoggedStackTrace)) {
+        _lastLoggedError = error;
+        _lastLoggedStackTrace = stackTrace;
+        final last = _last;
+        _log.warning(
+          last != null
+              ? 'Installed skins stream error (keeping last good value): '
+                    '${error.runtimeType}'
+              : 'Installed skins stream error: ${error.runtimeType}',
+          error,
+          stackTrace,
+        );
+      }
       final last = _last;
       if (last != null) return AsyncData(last);
-      return AsyncError(installed.error!, installed.stackTrace!);
+      return AsyncError(error, stackTrace);
     }
+    _lastLoggedError = null;
+    _lastLoggedStackTrace = null;
     if (!installed.hasValue || installed.isLoading) {
       final last = _last;
       if (last != null) return AsyncData(last);

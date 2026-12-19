@@ -15,6 +15,7 @@ import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
 import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
@@ -199,6 +200,16 @@ void main() {
       expect(r.shownMain, const DrawnBuiltin(SeekBarStyle.bars));
       expect(r.unreadableMain, isNull);
       expect(h.settings.read('playback.seek_bar_style'), 'plugin:$id');
+    });
+
+    test('unknown stored style resolves to Bars and keeps raw value', () async {
+      h = StateHarness();
+      await h.settings.write('playback.seek_bar_style', 'sparkle');
+      final r = h.container.read(resolvedSeekStyleProvider);
+      expect(r.shownMain, const DrawnBuiltin(SeekBarStyle.bars));
+      expect(r.main, const BuiltinSeekStyle(SeekBarStyle.bars));
+      expect(r.unreadableMain, isNull);
+      expect(h.settings.read('playback.seek_bar_style'), 'sparkle');
     });
 
     test('notifies only when something drawn changes', () async {

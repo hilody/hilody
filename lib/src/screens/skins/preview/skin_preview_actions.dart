@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart'
     show BuildContext, ScaffoldMessenger;
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../playback/domain/seek_skin_random.dart';
 import '../../../playback/domain/seek_style_choice.dart';
 import '../../../playback/state/seek_skin_random_provider.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
@@ -28,25 +29,22 @@ void _logWriteFailure(String action, Future<Object?> future) {
   }());
 }
 
-/// Applies [installId] as the chosen seek bar skin from Xem thử, turning
-/// random-per-song off when active, and shows a SnackBar with Hoàn tác.
-void useSkinFromPreview(
+/// Shows the "Đang dùng {name}" SnackBar with Hoàn tác for an already-applied
+/// [selection] of [installId].
+void showUsedSkinSnackBar(
   BuildContext context, {
   required String installId,
   required String name,
+  required SeekStyleSelectionResult selection,
 }) {
+  if (!selection.changed) return;
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
-  final next = SkinSeekStyle(installId);
-  final result = container
-      .read(seekRandomStateProvider.notifier)
-      .chooseStyle(next);
-  if (!result.changed) return;
-  _logWriteFailure('choosing seek bar skin', result.persisted);
+  final applied = SkinSeekStyle(installId);
   showAppSnackBarOn(
     messenger,
-    result.turnedOffRandom
+    selection.turnedOffRandom
         ? l10n.skinsSeekBarUsingRandomOff(name)
         : l10n.skinsSeekBarUsing(name),
     actionLabel: l10n.settingsSeekBarColourUndo,
@@ -54,8 +52,30 @@ void useSkinFromPreview(
       'undoing seek bar skin choice',
       container
           .read(seekRandomStateProvider.notifier)
-          .undoChooseStyle(result, applied: next),
+          .undoChooseStyle(selection, applied: applied),
     ),
+  );
+}
+
+/// Applies [installId] as the chosen seek bar skin from Xem thử, turning
+/// random-per-song off when active, and shows a SnackBar with Hoàn tác.
+void useSkinFromPreview(
+  BuildContext context, {
+  required String installId,
+  required String name,
+}) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final next = SkinSeekStyle(installId);
+  final result = container
+      .read(seekRandomStateProvider.notifier)
+      .chooseStyle(next);
+  if (!result.changed) return;
+  _logWriteFailure('choosing seek bar skin', result.persisted);
+  showUsedSkinSnackBar(
+    context,
+    installId: installId,
+    name: name,
+    selection: result,
   );
 }
 

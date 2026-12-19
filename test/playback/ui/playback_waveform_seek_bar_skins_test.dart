@@ -285,4 +285,63 @@ void main() {
       expect(codec.live, 0);
     },
   );
+
+  testWidgets(
+    'Now Playing draws decoded sprite ★ fallback when wave main has no waveform, and removing active skin falls back to Bars',
+    (tester) async {
+      final codec = FakeCodecFactory();
+      final flatStar = _skin(
+        3,
+        name: 'StarFlat',
+        spec: _flatSkinSpec,
+        readAsset: (_) async => pngBytes(16, 16),
+      );
+      final skins = _FakeInstalledSkins(
+        AsyncData(InstalledSkinSeekStyles([flatStar])),
+      );
+
+      final host = await pumpWithPlayer(
+        tester,
+        const Align(child: PlaybackWaveformSeekBar()),
+        overrides: [
+          _fourMinutes,
+          waveformProvider.overrideWith(
+            (_) => Stream.value(
+              const WaveformView(entryId: 1, status: WaveformStatus.none),
+            ),
+          ),
+          installedSkinSeekStylesProvider.overrideWith(() => skins),
+          seekSkinLoaderProvider.overrideWithValue(codec.loader()),
+        ],
+      );
+      await host.container
+          .read(seekFallbackChoiceProvider.notifier)
+          .set(SkinFallback(flatStar.installId));
+      await settleIo(tester);
+      await pumpUntil(
+        tester,
+        () =>
+            find.byType(KFlatSeekTrack).evaluate().isNotEmpty &&
+            waveBar(tester).fallbackSkin?.skin.thumb != null,
+        what: 'decoded sprite ★ fallback rendered on KWaveformSeekBar',
+      );
+      expect(waveBar(tester).fallbackSkin?.skin.thumb, isNotNull);
+      expect(fallbackFlat(tester).look.colors?.a, const Color(0xFF22CC88));
+
+      // Switch main style to flatStar, then remove it from installed skins ->
+      // Now Playing falls back to built-in Bars without skin.
+      await host.container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(SkinSeekStyle(flatStar.installId));
+      await tester.pump();
+      expect(find.byType(KFlatStyledSeekBar), findsOneWidget);
+
+      skins.emit(const []);
+      await tester.pump();
+      expect(find.byType(KFlatStyledSeekBar), findsNothing);
+      final fallbackBar = waveBar(tester);
+      expect(fallbackBar.kind, KSeekKind.bars);
+      expect(fallbackBar.skin, isNull);
+    },
+  );
 }

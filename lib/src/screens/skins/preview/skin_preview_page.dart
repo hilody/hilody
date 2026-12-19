@@ -12,6 +12,7 @@ import '../../../plugins/state/skins/skin_ops.dart';
 import '../../settings/ui/appearance/seek_bar_preview_clock.dart';
 import '../problems/skin_problem_dialog.dart';
 import '../skin_paths.dart';
+import '../state/skin_install_and_use_provider.dart';
 import '../state/skin_preview_view_provider.dart';
 import 'skin_preview_actions.dart';
 import 'skin_preview_panel.dart';
@@ -56,10 +57,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   bool _previewDark = false;
   bool _hasWaveform = true;
   bool _fullscreen = false;
-  bool _committingInstall = false;
   int _trackIndex = 0;
-
-  bool get _backBlocked => _committingInstall || _session.busyAction;
 
   @override
   void initState() {
@@ -136,7 +134,6 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   }
 
   void _handleBack() {
-    if (_backBlocked) return;
     if (_fullscreen) {
       setState(() => _fullscreen = false);
       return;
@@ -145,32 +142,31 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   }
 
   Future<void> _installAndUse() async {
-    if (_committingInstall) return;
-    if (!_session.hasHeld) {
-      await _session.installHeld(onReadyInstall: _installAndUse);
-      return;
-    }
-    setState(() => _committingInstall = true);
-    try {
-      final outcome = await _session.installHeld(
-        onReadyInstall: _installAndUse,
-      );
-      if (outcome == null || !mounted) return;
-      final (result, name) = outcome;
-      switch (result) {
-        case SkinInstalled(:final installId):
-          useSkinFromPreview(context, installId: installId, name: name!);
-        case SkinInstallRefused():
-          await showRefusedSkinInstallDialog(
+    final outcome = await _session.installHeld(
+      installAndUse: ref.read(skinInstallAndUseProvider).installAndUse,
+      onReadyInstall: _installAndUse,
+    );
+    if (outcome == null || !mounted) return;
+    final (installOutcome, name) = outcome;
+    switch (installOutcome.result) {
+      case SkinInstalled(:final installId):
+        final selection = installOutcome.selection;
+        if (selection != null && selection.changed) {
+          showUsedSkinSnackBar(
             context,
-            result,
-            target: widget.target,
+            installId: installId,
+            name: name!,
+            selection: selection,
           );
-        case SkinInstallPrepareFailed():
-          break;
-      }
-    } finally {
-      if (mounted) setState(() => _committingInstall = false);
+        }
+      case final SkinInstallRefused refused:
+        await showRefusedSkinInstallDialog(
+          context,
+          refused,
+          target: widget.target,
+        );
+      case SkinInstallPrepareFailed():
+        break;
     }
   }
 
@@ -236,7 +232,6 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                 child: PageHeader(
                   title: l10n.skinsPreviewTitle,
                   onBack: _handleBack,
-                  backEnabled: !_backBlocked,
                   backTooltip: l10n.tooltipBack,
                   actions: [
                     if (data.isInstalled && data.installId != null)
@@ -290,10 +285,9 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
           );
 
     return PopScope(
-      canPop: !_fullscreen && !_backBlocked,
+      canPop: !_fullscreen,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop || _backBlocked) return;
-        if (_fullscreen) setState(() => _fullscreen = false);
+        if (!didPop && _fullscreen) setState(() => _fullscreen = false);
       },
       child: CallbackShortcuts(
         bindings: {

@@ -3,16 +3,20 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter/widgets.dart' show Align, Color, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/hilody_bootstrap.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/fonts/data/font_registrar.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/domain/now_playing.dart';
+import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_skin_random.dart';
@@ -20,10 +24,14 @@ import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
 import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
+import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_providers.dart';
 import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
+import 'package:hilody/src/playback/ui/play_mark_for.dart';
+import 'package:hilody/src/playback/ui/playback_waveform_seek_bar.dart';
 import 'package:hilody/src/plugins/data/skins/skin_files.dart';
 import 'package:hilody/src/plugins/data/skins/skin_rows.dart';
 import 'package:hilody/src/plugins/data/skins/skin_update_candidates.dart';
@@ -38,8 +46,12 @@ import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/skins/skin_services_provider.dart';
 import 'package:hilody/src/plugins/state/skins/skin_store_providers.dart';
 import 'package:hilody/src/plugins/state/skins/skin_views_provider.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart' show MaterialApp, Scaffold;
 
 import '../../../database/support/test_db.dart';
+import '../../../playback/support/fake_skin_codec.dart';
 import '../../fixtures/image_bytes.dart';
 import '../../../support/async_settle.dart';
 import '../../../support/memory_settings_store.dart';
@@ -213,11 +225,21 @@ void main() {
         ..writeAsBytesSync(pngBytes(16, 16));
       final absSecret = File('${tempDir.path}/abs.png')
         ..writeAsBytesSync(pngBytes(16, 16));
+      // Also plant the interpolated paths (`$pkgPath/assets/$abs` and
+      // `$pkgPath/$abs`) so removing path validation would actually read bytes.
+      final concatAssetAbs = File('$pkgPath/assets/${absSecret.path}')
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(pngBytes(16, 16));
+      final concatPreviewAbs = File('$pkgPath/${absSecret.path}')
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(pngBytes(16, 16));
       expect(pkgRootSecret.existsSync(), isTrue);
       expect(nestedAsset.existsSync(), isTrue);
       expect(parentSecret.existsSync(), isTrue);
       expect(rootSecret.existsSync(), isTrue);
       expect(absSecret.existsSync(), isTrue);
+      expect(concatAssetAbs.existsSync(), isTrue);
+      expect(concatPreviewAbs.existsSync(), isTrue);
 
       // Plant an oversized asset (> 512 KiB) and oversized preview (> 100 KiB).
       File('$pkgPath/assets/huge.png')
@@ -225,14 +247,16 @@ void main() {
       File('$pkgPath/huge-preview.png')
           .writeAsBytesSync(Uint8List(maxSkinPreviewBytes + 1));
 
+      final spy = _SpySkinFileReader();
+      final spyFiles = SkinFiles(tempDir, clock: () => 100, fileReader: spy);
       final styles = buildInstalledSkinSeekStyles(
         [_view(id, packageDir: dir)],
         updateIds: const {},
-        files: files,
+        files: spyFiles,
       );
       final style = styles.byId[id]!;
 
-      // Escaping paths refused even though every target file exists on disk.
+      // Escaping paths refused without ever reaching the bounded file reader.
       expect(await style.readAsset!('../secret.png'), isNull);
       expect(await style.readAsset!('../../secret.png'), isNull);
       expect(await style.readAsset!(absSecret.path), isNull);
@@ -240,6 +264,8 @@ void main() {
       expect(await style.readPreview!('../secret.png'), isNull);
       expect(await style.readPreview!('preview/../../secret.png'), isNull);
       expect(await style.readPreview!(absSecret.path), isNull);
+      expect(spy.openedPaths, isEmpty);
+      expect(spy.lengthPaths, isEmpty);
 
       // Oversized files refused.
       expect(await style.readAsset!('huge.png'), isNull);
@@ -282,10 +308,19 @@ void main() {
       Link('$pkgPath/assets').createSync(outsideAssets.path);
       expect(await style.readAsset!('t.png'), isNull);
 
-      // Symlinked package directory.
+      // Symlinked package directory pointing at a clean target (real assets/
+      // dir) so both asset and preview checks independently verify the
+      // package-dir symlink refusal.
+      final cleanTarget = Directory('${tempDir.path}/clean-pkg-target')
+        ..createSync(recursive: true);
+      File('${cleanTarget.path}/assets/t.png')
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(pngBytes(16, 16));
+      File('${cleanTarget.path}/seekbar-light.png')
+          .writeAsBytesSync(pngBytes(80, 32));
       final id2 = _skinId(2);
       Directory('${tempDir.path}/skins/$id2').createSync(recursive: true);
-      Link('${tempDir.path}/skins/$id2/v1-200').createSync(pkgPath);
+      Link('${tempDir.path}/skins/$id2/v1-200').createSync(cleanTarget.path);
       final styles2 = buildInstalledSkinSeekStyles(
         [_view(id2, packageDir: 'v1-200')],
         updateIds: const {},
@@ -460,6 +495,128 @@ void main() {
         container.read(resolvedSeekStyleProvider).shownMain,
         isA<DrawnSkin>().having((d) => d.skin.installId, 'installId', id),
       );
+    });
+
+    test('logs stream errors once per error even when keeping last good value, ignores unrelated rebuilds, and recovers after repeated errors', () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final id = _skinId(1);
+      final rowsCtrl = StreamController<List<SkinRow>>.broadcast();
+      addTearDown(rowsCtrl.close);
+      var updatesAsync = const AsyncValue<List<SkinUpdate>>.data([]);
+
+      final logs = <LogRecord>[];
+      final logSub = Logger('skin_seek_source').onRecord.listen((record) {
+        if (record.loggerName == 'skin_seek_source') logs.add(record);
+      });
+      addTearDown(logSub.cancel);
+
+      SkinRow rowWithName(String name, {int updatedAt = 100}) => SkinRow(
+        installId: id,
+        id: 'neon',
+        version: 1,
+        parts: 'seekbar',
+        origin: 'file',
+        repoUrl: null,
+        manifestJson: _manifestJson(id: 'neon', name: name),
+        packageDir: 'v1-$updatedAt',
+        packageSha256: 'a' * 64,
+        size: 512,
+        installedAt: 100,
+        updatedAt: updatedAt,
+        removedAt: null,
+      );
+
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          installedSkinRowsProvider.overrideWith((_) => rowsCtrl.stream),
+          skinActivityProvider.overrideWith(
+            (_) => Stream.value(const SkinActivitySnapshot()),
+          ),
+          skinUpdatesProvider.overrideWith((_) => updatesAsync),
+          skinFilesProvider.overrideWithValue(files),
+          installedSkinSeekStylesOverride,
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(installedSkinSeekStylesProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      // Settle with initial row "Neon".
+      rowsCtrl.add([rowWithName('Neon')]);
+      await until(
+        () => container.read(installedSkinSeekStylesProvider).hasValue,
+        what: 'initial skin settled from stream',
+      );
+      expect(
+        container
+            .read(installedSkinSeekStylesProvider)
+            .requireValue
+            .byId[id]
+            ?.name,
+        'Neon',
+      );
+      expect(logs, isEmpty);
+
+      // First real stream error -> keeps last good value AND logs warning once.
+      rowsCtrl.addError(StateError('db stream failure 1'));
+      await until(() => logs.length == 1, what: 'first stream error logged');
+      final afterFirstErr = container.read(installedSkinSeekStylesProvider);
+      expect(afterFirstErr.hasValue, isTrue);
+      expect(afterFirstErr.hasError, isFalse);
+      expect(afterFirstErr.requireValue.byId[id]?.name, 'Neon');
+      expect(logs.single.message, contains('keeping last good value'));
+
+      // Unrelated rebuild (skinUpdatesProvider changes while same stream
+      // error stands) -> must NOT re-log the same error!
+      updatesAsync = const AsyncLoading();
+      container.invalidate(skinUpdatesProvider);
+      expect(
+        container
+            .read(installedSkinSeekStylesProvider)
+            .requireValue
+            .byId[id]
+            ?.name,
+        'Neon',
+      );
+      expect(logs, hasLength(1));
+
+      // Second real stream error -> logs a second time, still keeps Neon.
+      rowsCtrl.addError(StateError('db stream failure 2'));
+      await until(() => logs.length == 2, what: 'second stream error logged');
+      expect(
+        container
+            .read(installedSkinSeekStylesProvider)
+            .requireValue
+            .byId[id]
+            ?.name,
+        'Neon',
+      );
+
+      // Stream recovers with updated row -> adapter publishes new skin!
+      rowsCtrl.add([rowWithName('Neon Recovered', updatedAt: 200)]);
+      await until(
+        () =>
+            container
+                .read(installedSkinSeekStylesProvider)
+                .value
+                ?.byId[id]
+                ?.name ==
+            'Neon Recovered',
+        what: 'recovered skin after stream errors',
+      );
+      expect(
+        container
+            .read(installedSkinSeekStylesProvider)
+            .requireValue
+            .byId[id]
+            ?.name,
+        'Neon Recovered',
+      );
+      expect(logs, hasLength(2));
     });
   });
 
@@ -767,7 +924,214 @@ void main() {
         }
       },
     );
+
+    testWidgets(
+      'cold-start buildHilodyRoot with stored skin: main style and random off draws the skin from the first frame without flashing Bars',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(() => tester.runAsync(db.close));
+        final dir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('skin-boot-cold-manual-'),
+        );
+        addTearDown(() => tester.runAsync(() => dir!.delete(recursive: true)));
+
+        final id = _skinId(1);
+        final files = SkinFiles(dir!, clock: () => 100);
+        final rows = SkinRows(db, clock: () => 100);
+        final settings = MemorySettingsStore();
+        await settings.write(seekSkinRandomSetting.key, false);
+        await settings.write(
+          seekStyleChoiceSetting.key,
+          SkinSeekStyle(id).wire,
+        );
+
+        final thumbBytes = pngBytes(16, 16);
+        final previewBytes = pngBytes(80, 32);
+        const primaryHex = 0x22CC88;
+        final manifestJson = jsonEncode({
+          'schema': 1,
+          'id': 'aurora',
+          'version': 1,
+          'name': 'Aurora',
+          'author': 'hilody',
+          'license': 'CC0-1.0',
+          'description': 'Cold start manual skin',
+          'preview': {
+            'seekbar': {
+              'light': 'seekbar-light.png',
+              'dark': 'seekbar-dark.png',
+            },
+          },
+          'seekbar': {
+            'track': {'kind': 'flat'},
+            'colors': {'primary': '#22CC88'},
+            'thumb': {
+              'image': 'assets/t.png',
+              'size': [16, 16],
+              'anchor': [0.5, 0.5],
+            },
+          },
+        });
+        final pkg = SkinPackage(
+          manifestBytes: Uint8List.fromList(utf8.encode(manifestJson)),
+          manifestText: manifestJson,
+          manifest: const SkinManifest(
+            schema: 1,
+            id: 'aurora',
+            version: 1,
+            name: 'Aurora',
+            author: 'hilody',
+            license: 'CC0-1.0',
+            description: 'Cold start manual skin',
+            seekbarPreview: SkinPreviewPaths(
+              light: 'seekbar-light.png',
+              dark: 'seekbar-dark.png',
+            ),
+            seekbar: SeekbarSpec(
+              track: FlatTrack(),
+              primary: SkinRgbColor(primaryHex),
+              thumb: SpriteThumb(
+                image: 'assets/t.png',
+                width: 16,
+                height: 16,
+                anchorX: 0.5,
+                anchorY: 0.5,
+              ),
+            ),
+          ),
+          assets: {'t.png': thumbBytes},
+          seekbarPreview: SkinPreviewImages(
+            light: previewBytes,
+            dark: previewBytes,
+          ),
+          warnings: SkinWarnings.empty,
+          sha256: '5' * 64,
+          size: 1024,
+        );
+        await tester.runAsync(() async {
+          final pkgDir = await files.write(id, pkg);
+          await rows.installOrRevive(
+            id,
+            SkinDraft.fromPackage(pkg, packageDir: pkgDir),
+            const SkinSource.file(),
+          );
+        });
+
+        final codec = FakeCodecFactory();
+        late WidgetRef capturedRef;
+        await tester.pumpWidget(
+          buildHilodyRoot(
+            started: BootstrapResult(
+              nativeVersions: 'test',
+              paths: TestAppPaths.single(dir),
+              settings: settings,
+              deviceId: 'test-device',
+              database: db,
+              registry: ExtensionRegistry(),
+            ),
+            fontRegistrar: FontRegistrar(),
+            resolveWindowMode: () async => false,
+            edgeToEdge: false,
+            overrides: [
+              networkCostProvider.overrideWithValue(_FakeNetworkCost()),
+              cloudPlayTouchBootstrapProvider.overrideWithValue(null),
+              seekSkinLoaderProvider.overrideWithValue(codec.loader()),
+              playbackPositionProvider.overrideWith(
+                (_) => Stream.value(
+                  const PlaybackPosition(
+                    entryId: 1,
+                    position: Duration(seconds: 10),
+                    duration: Duration(minutes: 4),
+                  ),
+                ),
+              ),
+              nowPlayingProvider.overrideWith(
+                (_) => Stream.value(const NowPlaying(entryId: 1)),
+              ),
+              isPlayingProvider.overrideWithValue(false),
+              isWaitingForSoundProvider.overrideWithValue(false),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Consumer(
+                  builder: (_, ref, _) {
+                    capturedRef = ref;
+                    return const Align(child: PlaybackWaveformSeekBar());
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+
+        try {
+          // Frame 1: random is off, skin is loading -> must NOT flash built-in Bars.
+          expect(capturedRef.read(seekSkinRandomProvider), isFalse);
+          expect(find.byType(KWaveformSeekBar), findsNothing);
+
+          // Once startup DB + asset decode settle, the skin is drawn directly.
+          await pumpUntil(
+            tester,
+            () =>
+                find.byType(KFlatStyledSeekBar).evaluate().isNotEmpty &&
+                tester
+                        .widget<KFlatStyledSeekBar>(
+                          find.byType(KFlatStyledSeekBar),
+                        )
+                        .skin
+                        ?.skin
+                        .thumb !=
+                    null,
+            what: 'cold-start skin drawn with decoded thumb sprite',
+          );
+
+          final bar = tester.widget<KFlatStyledSeekBar>(
+            find.byType(KFlatStyledSeekBar),
+          );
+          expect(capturedRef.read(seekSkinRandomProvider), isFalse);
+          expect(capturedRef.read(seekStyleChoiceProvider), SkinSeekStyle(id));
+          expect(bar.skin?.skin.thumb, isNotNull);
+          expect(bar.look.colors?.a, const Color(0xFF22CC88));
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.runAsync(pumpEventQueue);
+          await tester.pump(const Duration(milliseconds: 1));
+        }
+      },
+    );
   });
+}
+
+class _SpySkinFileReader implements SkinFileReader {
+  final lengthPaths = <String>[];
+  final openedPaths = <String>[];
+
+  @override
+  Future<int> length(File file) {
+    lengthPaths.add(file.path);
+    return file.length();
+  }
+
+  @override
+  Future<SkinReadHandle> open(File file) async {
+    openedPaths.add(file.path);
+    final raf = await file.open(mode: FileMode.read);
+    return _SpyReadHandle(raf);
+  }
+}
+
+class _SpyReadHandle implements SkinReadHandle {
+  _SpyReadHandle(this._raf);
+
+  final RandomAccessFile _raf;
+
+  @override
+  Future<Uint8List> read(int count) => _raf.read(count);
+
+  @override
+  Future<void> close() => _raf.close();
 }
 
 class _EmptyPluginSeekStyles extends InstalledSeekStylesNotifier {

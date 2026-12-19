@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_paint.dart';
-import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_clock.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_previews.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+
+import '../../support/memory_settings_store.dart';
 
 void main() {
   for (final style in SeekBarStyle.values) {
@@ -183,4 +190,47 @@ void main() {
       isTrue,
     );
   });
+
+  testWidgets(
+    'unmounting SeekDemoBar mid-drag throws no error on post-frame scrub clear',
+    (tester) async {
+      final clock = SeekPreviewClock(vsync: const TestVSync());
+      addTearDown(clock.dispose);
+      final show = ValueNotifier<bool>(true);
+      addTearDown(show.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ValueListenableBuilder<bool>(
+                valueListenable: show,
+                builder: (context, visible, _) => visible
+                    ? SeekDemoBar(clock: clock, style: SeekBarStyle.flat)
+                    : const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        ),
+      );
+      final barRect = tester.getRect(find.byType(KFlatStyledSeekBar));
+      final gesture = await tester.startGesture(
+        Offset(barRect.left + 20, barRect.center.dy),
+      );
+      await gesture.moveTo(Offset(barRect.left + 100, barRect.center.dy));
+      await tester.pump();
+
+      show.value = false;
+      await tester.pump();
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      await gesture.up();
+      await gesture.removePointer();
+    },
+  );
 }

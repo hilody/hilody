@@ -300,6 +300,36 @@ void main() {
     expect(find.byType(KWaveformSeekBar), findsNothing);
   });
 
+  testWidgets(
+    'a squiggle with music motion is never replaced by ★ when a track has no waveform',
+    (tester) async {
+      await pumpWithPlayer(
+        tester,
+        const Align(child: PlaybackWaveformSeekBar()),
+        overrides: [
+          _fourMinutes,
+          _CountingWaveform(status: WaveformStatus.none).override,
+          _startsAt(
+            seekStyleChoiceProvider,
+            seekStyleChoiceSetting,
+            BuiltinSeekStyle(SeekBarStyle.squiggle),
+          ),
+          _tuned(
+            'squiggle',
+            const SquiggleSeekOptions(motion: SquiggleMotion.music).toJson(),
+          ),
+        ],
+      );
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 300));
+      final bar = squiggleBar(tester);
+      expect(bar.look.motion, KSquiggleMotion.music);
+      expect(bar.levels, isNull);
+      expect(find.byType(KFlatSeekTrack), findsNothing);
+      expect(find.byType(KWaveformSeekBar), findsNothing);
+    },
+  );
+
   for (final style in [SeekBarStyle.flat, SeekBarStyle.squiggle]) {
     testWidgets('the playing state reaches the ${style.name} bar', (
       tester,

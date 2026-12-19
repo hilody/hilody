@@ -26,6 +26,7 @@ import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_actions.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_preview_tile.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_retry.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skins_page.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_style_page.dart';
 import 'package:hilody/src/screens/skins/skin_paths.dart';
@@ -1895,7 +1896,9 @@ void main() {
           readPreview: (_) async => valid,
         );
         final logs = <LogRecord>[];
-        final logSub = Logger('seek_bar_skin_retry').onRecord.listen(logs.add);
+        final logSub = Logger('seek_bar_skin_retry').onRecord.listen((r) {
+          if (r.loggerName == 'seek_bar_skin_retry') logs.add(r);
+        });
         addTearDown(logSub.cancel);
 
         var decodeCalls = 0;
@@ -1987,6 +1990,11 @@ void main() {
         final fakeSkins = _FakeInstalledSkins(
           AsyncData(InstalledSkinSeekStyles([skin])),
         );
+        final logs = <LogRecord>[];
+        final logSub = Logger('seek_bar_skin_retry').onRecord.listen((r) {
+          if (r.loggerName == 'seek_bar_skin_retry') logs.add(r);
+        });
+        addTearDown(logSub.cancel);
         final h = await pumpSettings(
           tester,
           location: SettingsPaths.seekBar,
@@ -2022,6 +2030,99 @@ void main() {
           isFalse,
         );
         expect(h.container.read(skinDecodeFailuresProvider).isEmpty, isTrue);
+        expect(
+          logs,
+          isEmpty,
+          reason: 'stale retry error must not log after stamp changed',
+        );
+      },
+    );
+
+    testWidgets(
+      'overlapping same-stamp retry ignores late error from the superseded first attempt',
+      (tester) async {
+        final valid = (await tester.runAsync(_validPng))!;
+        const spriteSpec = SeekbarSpec(
+          track: FlatTrack(),
+          thumb: SpriteThumb(
+            image: 'assets/t.png',
+            width: 16,
+            height: 16,
+            anchorX: 0.5,
+            anchorY: 0.5,
+          ),
+        );
+        final skin = InstalledSkinSeekStyle(
+          installId: _skinId(1),
+          name: 'Overlap',
+          version: 1,
+          sha256: 'sha-overlap',
+          revision: 1,
+          spec: spriteSpec,
+          previewLight: 'seekbar-light.png',
+          previewDark: 'seekbar-dark.png',
+          readAsset: (_) async => valid,
+          readPreview: (_) async => valid,
+        );
+        final firstAttempt = Completer<DecodedSkin>();
+        final secondAttempt = Completer<DecodedSkin>();
+        var decodeCalls = 0;
+        final logs = <LogRecord>[];
+        final logSub = Logger('seek_bar_skin_retry').onRecord.listen((r) {
+          if (r.loggerName == 'seek_bar_skin_retry') logs.add(r);
+        });
+        addTearDown(logSub.cancel);
+
+        final h = await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([skin])))
+                .asOverride,
+            seekSkinStyleProvider.overrideWith((ref, key) {
+              decodeCalls++;
+              return decodeCalls == 1
+                  ? firstAttempt.future
+                  : secondAttempt.future;
+            }),
+          ],
+        );
+
+        h.container.read(skinDecodeFailuresProvider.notifier).markFailed(skin);
+        await tester.pumpAndSettle();
+
+        // Trigger first retry via button, then start a second same-stamp retry
+        // before the first completes.
+        final retryBtn = find.descendant(
+          of: _cardByTitle('Overlap'),
+          matching: find.widgetWithText(TextButton, 'Retry'),
+        );
+        await tester.ensureVisible(retryBtn);
+        await tester.tap(retryBtn);
+        await tester.pump();
+        expect(decodeCalls, 1);
+
+        retrySkinDecode(tester.element(_cardByTitle('Overlap')), skin);
+        await tester.pump();
+        expect(decodeCalls, 2);
+
+        // First (superseded) attempt errors out -> must be ignored completely.
+        firstAttempt.completeError(StateError('late first attempt crash'));
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+
+        expect(h.container.read(skinDecodeFailuresProvider).isEmpty, isTrue);
+        expect(logs, isEmpty);
+
+        // Second attempt resolves cleanly.
+        secondAttempt.complete(DecodedSkin());
+        await tester.runAsync(pumpEventQueue);
+        await tester.pumpAndSettle();
+        expect(h.container.read(skinDecodeFailuresProvider).isEmpty, isTrue);
+        expect(logs, isEmpty);
       },
     );
   });

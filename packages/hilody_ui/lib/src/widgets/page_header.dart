@@ -17,7 +17,6 @@ class PageHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.onBack,
-    this.backEnabled = true,
     this.actions = const [],
     this.backTooltip,
     this.titleInContent = false,
@@ -28,9 +27,6 @@ class PageHeader extends StatelessWidget {
 
   /// Goes up to the parent page. Null on a root page.
   final VoidCallback? onBack;
-
-  /// Whether the back button is interactive when [onBack] is provided.
-  final bool backEnabled;
   final List<Widget> actions;
   final String? backTooltip;
 
@@ -60,7 +56,7 @@ class PageHeader extends StatelessWidget {
               tooltip:
                   backTooltip ??
                   MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: backEnabled ? onBack : null,
+              onPressed: onBack,
             ),
           Expanded(
             child: titleInContent

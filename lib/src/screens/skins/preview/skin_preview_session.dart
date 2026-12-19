@@ -8,6 +8,7 @@ import '../../../plugins/domain/install/prepare_result.dart';
 import '../../../plugins/domain/skins/skin_install_result.dart';
 import '../../../plugins/domain/skins/skin_package.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
+import '../state/skin_install_and_use_provider.dart';
 import 'skin_preview_target.dart';
 
 /// Outcome reported back to `SkinPreviewPage` when an async prepare finishes
@@ -60,7 +61,6 @@ class SkinPreviewSession extends ChangeNotifier {
   bool get preparing => _preparing;
   bool get downloadFailed => _downloadFailed;
   bool get busyAction => _busyAction;
-  bool get hasHeld => _held != null;
   bool get canInstall => _held != null || _previewPackage != null;
 
   bool get needsPrepare {
@@ -156,7 +156,9 @@ class SkinPreviewSession extends ChangeNotifier {
   SkinPrepareOperation prepareAfterRefresh(HeldSkinPackage held) =>
       ops.prepareAfterRefresh(held);
 
-  Future<(SkinInstallResult, String?)?> installHeld({
+  Future<(SkinInstallAndUseOutcome, String?)?> installHeld({
+    required Future<SkinInstallAndUseOutcome> Function(String token)
+    installAndUse,
     required Future<void> Function() onReadyInstall,
   }) async {
     if (_busyAction || _preparing) return null;
@@ -168,25 +170,29 @@ class SkinPreviewSession extends ChangeNotifier {
     _busyAction = true;
     _consumedToken = held.token;
     _notify();
-    final result = await ops.install(held.token);
-    if (_disposed) return null;
-    _busyAction = false;
-    switch (result) {
-      case SkinInstalled(:final installId):
-        _installedIdAfterInstall = installId;
-        _notify();
-        return (result, held.package.manifest.name);
-      case SkinInstallRefused():
-        // The installer spends the token on refusal too; clear `_held` so a
-        // second tap prepares a fresh package instead of hitting tokenExpired.
-        _clearHeld(discard: false);
-        _notify();
-        return (result, null);
-      case SkinInstallPrepareFailed():
-        _clearHeld(discard: false);
-        _downloadFailed = true;
-        _notify();
-        return (result, null);
+    try {
+      final outcome = await installAndUse(held.token);
+      if (_disposed) return null;
+      switch (outcome.result) {
+        case SkinInstalled(:final installId):
+          _installedIdAfterInstall = installId;
+          return (outcome, held.package.manifest.name);
+        case SkinInstallRefused():
+          // The installer spends the token on refusal too; clear `_held` so a
+          // second tap prepares a fresh package instead of hitting tokenExpired.
+          _clearHeld(discard: false);
+          return (outcome, null);
+        case SkinInstallPrepareFailed():
+          _clearHeld(discard: false);
+          _downloadFailed = true;
+          return (outcome, null);
+      }
+    } catch (_) {
+      if (!_disposed) _clearHeld(discard: false);
+      rethrow;
+    } finally {
+      _busyAction = false;
+      _notify();
     }
   }
 
