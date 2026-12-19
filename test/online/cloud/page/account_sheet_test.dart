@@ -221,19 +221,33 @@ void main() {
   });
 
   testWidgets(
-    'desktop opens anchored panel under account button and Escape closes it',
+    'desktop opens anchored panel at desktop width under account button and Escape closes it',
     (tester) async {
-      await _pump(tester, width: 1300, accounts: fiveAccounts.take(2).toList());
+      final shortAccounts = [
+        _account('a1', '127.0.0.1', 'http://127.0.0.1:4543'),
+      ];
+      await _pump(tester, width: 1300, accounts: shortAccounts);
       await tester.tap(
-        byIconButton(
-          'Tài khoản Subsonic: đang xem Navidrome Home. Đổi tài khoản',
-        ),
+        byIconButton('Tài khoản Subsonic: đang xem 127.0.0.1. Đổi tài khoản'),
       );
       await tester.pumpAndSettle();
 
       expect(find.byType(BottomSheet), findsNothing);
       expect(find.text('Tài khoản Subsonic'), findsOneWidget);
-      expect(find.text('Quản lý tài khoản (2)'), findsOneWidget);
+      expect(find.text('Quản lý tài khoản (1)'), findsOneWidget);
+
+      final panelMaterial = find
+          .ancestor(
+            of: find.text('Tài khoản Subsonic'),
+            matching: find.byWidgetPredicate(
+              (w) => w is Material && w.elevation == 3,
+            ),
+          )
+          .first;
+      expect(
+        tester.getSize(panelMaterial).width,
+        closeTo(desktopCloudAccountPanelWidth, 0.5),
+      );
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();

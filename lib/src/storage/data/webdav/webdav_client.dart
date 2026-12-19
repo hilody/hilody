@@ -35,12 +35,14 @@ final class WebDavClient {
     SourceRequest request,
     CancelToken cancel, {
     bool range = false,
+    Duration? deadline,
   }) async {
     final token = CancelToken();
     final detach = cancel.listen(token.cancel);
     final result = await (range ? _http.openRange : _http.openStream)(
       request,
       cancel: token,
+      deadline: deadline,
     );
     if (result case Err(:final error)) {
       detach();
@@ -100,6 +102,7 @@ final class WebDavClient {
     ScanCapabilities? caps,
     void Function(bool)? onGzip,
     SourcePriority priority = SourcePriority.scan,
+    Duration? deadline,
   }) async* {
     final body =
         '<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns" xmlns:nc="http://nextcloud.org/ns"><d:prop>'
@@ -121,6 +124,7 @@ final class WebDavClient {
         body: utf8.encode(body),
       ),
       cancel,
+      deadline: deadline,
     );
     try {
       onGzip?.call(r.headers['content-encoding'] == 'gzip');

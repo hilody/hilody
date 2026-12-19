@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -113,19 +115,17 @@ class CloudUnreachableView extends StatelessWidget {
   }
 }
 
-/// Non-error inline notice shown above content (no action) or as a busy state
-/// when the viewed server is busy ([onRetry] adds a retry action).
+/// Non-error inline notice shown above content or where content would be when
+/// the viewed server is busy. Never shows an action button.
 class CloudServerBusyNotice extends StatelessWidget {
   const CloudServerBusyNotice({
     super.key,
     required this.kind,
     required this.accountName,
-    this.onRetry,
   });
 
   final CloudKind kind;
   final String accountName;
-  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -139,9 +139,142 @@ class CloudServerBusyNotice extends StatelessWidget {
         message: kind.primaryBrowseView == CloudBrowseView.library
             ? l10n.cloudServerBusyLibraryMessage
             : l10n.cloudServerBusyFolderMessage,
-        actionLabel: onRetry == null ? null : l10n.onlineRetry,
-        onAction: onRetry,
       ),
     );
   }
+}
+
+/// Pull-to-refreshable busy state when no content has loaded yet.
+///
+/// Renders [CloudServerBusyNotice] at the top (when [showNotice] is true)
+/// inside an always-scrollable [RefreshIndicator] so pull-to-refresh works even
+/// with no items and no retry button.
+class CloudServerBusyView extends StatelessWidget {
+  const CloudServerBusyView({
+    super.key,
+    required this.kind,
+    required this.accountName,
+    required this.onRefresh,
+    this.showNotice = true,
+  });
+
+  final CloudKind kind;
+  final String accountName;
+  final Future<void> Function() onRefresh;
+  final bool showNotice;
+
+  @override
+  Widget build(BuildContext context) {
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          if (showNotice)
+            SliverToBoxAdapter(
+              child: CloudServerBusyNotice(
+                kind: kind,
+                accountName: accountName,
+              ),
+            ),
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Schedules at most one automatic [onReload] after [retryAfter] (capped at
+/// [maxDelay], matching the host limiter's maximum pause) when a surface is
+/// busy with no content yet.
+///
+/// Stays mounted across the reload's loading phase so a second busy answer
+/// does not loop. Resets when content loads or [scopeKey] changes, and cancels
+/// its timer on dispose.
+class CloudBusyAutoReloader extends StatefulWidget {
+  const CloudBusyAutoReloader({
+    super.key,
+    required this.busy,
+    required this.hasContent,
+    required this.retryAfter,
+    required this.scopeKey,
+    required this.onReload,
+    required this.child,
+  });
+
+  /// Matches `HostLimiter.maxBackoff`.
+  static const Duration maxDelay = Duration(minutes: 5);
+
+  /// Fallback delay when a 429/503 answer omits `Retry-After`, matching
+  /// `HostLimiter.firstBackoff`.
+  static const Duration defaultDelay = Duration(seconds: 2);
+
+  final bool busy;
+  final bool hasContent;
+  final Duration? retryAfter;
+  final Object? scopeKey;
+  final VoidCallback onReload;
+  final Widget child;
+
+  @override
+  State<CloudBusyAutoReloader> createState() => _CloudBusyAutoReloaderState();
+}
+
+class _CloudBusyAutoReloaderState extends State<CloudBusyAutoReloader> {
+  Timer? _timer;
+  bool _reloaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(CloudBusyAutoReloader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scopeKey != widget.scopeKey) {
+      _cancel();
+      _reloaded = false;
+    } else if (widget.hasContent) {
+      _cancel();
+      _reloaded = false;
+    }
+    _sync();
+  }
+
+  void _sync() {
+    if (!widget.busy || widget.hasContent) {
+      _cancel();
+      return;
+    }
+    if (_reloaded || _timer != null) return;
+    final raw = widget.retryAfter ?? CloudBusyAutoReloader.defaultDelay;
+    final delay = raw > CloudBusyAutoReloader.maxDelay
+        ? CloudBusyAutoReloader.maxDelay
+        : (raw < Duration.zero ? Duration.zero : raw);
+    _timer = Timer(delay, () {
+      _timer = null;
+      if (!mounted) return;
+      _reloaded = true;
+      widget.onReload();
+    });
+  }
+
+  void _cancel() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void dispose() {
+    _cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

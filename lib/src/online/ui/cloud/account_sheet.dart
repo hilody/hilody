@@ -11,6 +11,10 @@ import 'cloud_kinds.dart';
 
 const _maxRecentAccounts = 3;
 
+/// Width of the desktop account switcher panel anchored under the account
+/// button; mobile uses a bottom sheet.
+const desktopCloudAccountPanelWidth = 340.0;
+
 /// Returns at most three most recently used accounts of [kind], with
 /// [viewedUid] placed first whenever it belongs to the list.
 List<CloudAccountView> recentCloudSheetAccounts(
@@ -65,6 +69,7 @@ Future<void> showCloudAccountSheet(
     context,
     anchor: anchor,
     anchorAlign: KAnchorAlign.end,
+    panelWidth: desktopCloudAccountPanelWidth,
     title: Text(l10n.cloudAccountSheetTitle(kind.shortTitle)),
     selected: viewedUid,
     options: [

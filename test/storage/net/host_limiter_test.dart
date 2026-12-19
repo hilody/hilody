@@ -376,6 +376,71 @@ void main() {
       await settle();
       expect(clock.pending, 0);
     });
+
+    test('overlapping success during a rate-limit pause keeps the pause reason until expiry while resetting timeout streak', () async {
+      final scan = ask(SourcePriority.scan);
+      await settle();
+      scan.permit!
+        ..reportTimeout()
+        ..reportTimeout()
+        ..reportRateLimited(const Duration(seconds: 20), statusCode: 503)
+        ..release();
+
+      final play = ask(SourcePriority.playback);
+      await settle();
+      expect(play.granted, isTrue);
+      play.permit!
+        ..reportSuccess()
+        ..release();
+
+      final rl = limiter.rateLimitOf(host);
+      expect(rl, isNotNull);
+      expect(rl!.statusCode, 503);
+      expect(rl.remaining, const Duration(seconds: 20));
+
+      // After the pause expires, rateLimitOf clears and timeout streak was reset.
+      clock.advance(const Duration(seconds: 20));
+      await settle();
+      expect(limiter.rateLimitOf(host), isNull);
+
+      final after = ask(SourcePriority.scan);
+      await settle();
+      expect(after.granted, isTrue);
+      after.permit!
+        ..reportTimeout()
+        ..release();
+      final next = ask(SourcePriority.scan);
+      await settle();
+      expect(next.granted, isTrue);
+      next.permit!.release();
+    });
+
+    test('a shorter overlapping 429 does not relabel a longer 503, while a longer one updates both', () async {
+      final first = ask(SourcePriority.scan);
+      final second = ask(SourcePriority.scan);
+      await settle();
+
+      first.permit!
+        ..reportRateLimited(const Duration(seconds: 20), statusCode: 503)
+        ..release();
+      second.permit!
+        ..reportRateLimited(const Duration(seconds: 5), statusCode: 429)
+        ..release();
+
+      var rl = limiter.rateLimitOf(host)!;
+      expect(rl.statusCode, 503);
+      expect(rl.remaining, const Duration(seconds: 20));
+
+      final play = ask(SourcePriority.playback);
+      await settle();
+      play.permit!
+        ..reportRateLimited(const Duration(seconds: 30), statusCode: 429)
+        ..release();
+
+      rl = limiter.rateLimitOf(host)!;
+      expect(rl.statusCode, 429);
+      expect(rl.remaining, const Duration(seconds: 30));
+    });
   });
 
   group('cancelling', () {

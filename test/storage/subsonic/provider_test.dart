@@ -60,6 +60,13 @@ class _StubSendClient extends Fake implements SourceHttpClient {
   _onSend;
 
   @override
+  ({Duration remaining, int? statusCode})? rateLimitOf(Uri url) => null;
+
+  @override
+  void Function() listenRateLimit(Uri url, void Function() onRateLimited) =>
+      () {};
+
+  @override
   Future<Result<SourceResponse, SourceNetError>> send(
     SourceRequest request, {
     CancelToken? cancel,
@@ -1084,11 +1091,9 @@ void main() {
         deadline: const Duration(milliseconds: 150),
       ),
       throwsA(
-        isA<SourceError>().having(
-          (e) => e.kind,
-          'kind',
-          SourceErrorKind.timeout,
-        ),
+        isA<SourceError>()
+            .having((e) => e.kind, 'kind', SourceErrorKind.rateLimited)
+            .having((e) => e.statusCode, 'statusCode', 503),
       ),
     );
     sw.stop();

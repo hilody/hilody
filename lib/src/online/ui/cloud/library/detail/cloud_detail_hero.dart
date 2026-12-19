@@ -13,6 +13,7 @@ import '../../../../../library/ui/detail/detail_header.dart';
 import '../../../../../library/ui/detail/detail_tint.dart';
 import '../../../detail/detail_states.dart';
 import '../../../search/online_locations.dart';
+import '../../../source/refresh_keys.dart';
 import '../../../states/gone_view.dart';
 import '../../cloud_kinds.dart';
 import '../../cloud_routes.dart';
@@ -256,7 +257,7 @@ class CloudDetailHero extends StatelessWidget {
 
 /// Shared frame and state switching for cloud album, artist, and playlist
 /// detail pages.
-class CloudDetailShell<T> extends StatelessWidget {
+class CloudDetailShell<T> extends StatefulWidget {
   const CloudDetailShell({
     super.key,
     required this.kind,
@@ -293,35 +294,112 @@ class CloudDetailShell<T> extends StatelessWidget {
   final bool titleInContent;
 
   @override
+  State<CloudDetailShell<T>> createState() => _CloudDetailShellState<T>();
+}
+
+class _CloudDetailShellState<T> extends State<CloudDetailShell<T>> {
+  T? _lastLoaded;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncLastLoaded();
+  }
+
+  @override
+  void didUpdateWidget(CloudDetailShell<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.accountUid != widget.accountUid) {
+      _lastLoaded = null;
+    }
+    _syncLastLoaded();
+  }
+
+  void _syncLastLoaded() {
+    final raw = widget.asyncResult.value;
+    if (raw is BrowseItems<T>) {
+      _lastLoaded = widget.accountUidOf(raw.value) == widget.accountUid
+          ? raw.value
+          : null;
+    } else if (!widget.asyncResult.isLoading &&
+        !(raw is BrowseFailure<T> &&
+            raw.error.kind == SourceErrorKind.rateLimited)) {
+      _lastLoaded = null;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final rawResult = asyncResult.value;
+    final rawResult = widget.asyncResult.value;
     final rawLoaded = rawResult is BrowseItems<T> ? rawResult.value : null;
     final staleAccount =
-        rawLoaded != null && accountUidOf(rawLoaded) != accountUid;
+        rawLoaded != null &&
+        widget.accountUidOf(rawLoaded) != widget.accountUid;
     final result = staleAccount ? null : rawResult;
     final loaded = staleAccount ? null : rawLoaded;
-    final empty = loaded != null && isEmpty(loaded);
-    final displayTitle = loaded != null ? titleOf(loaded) : (nameHint ?? '');
-    void retry() => unawaited(onRefresh());
+    final busyFailure =
+        result is BrowseFailure<T> &&
+            result.error.kind == SourceErrorKind.rateLimited
+        ? result.error
+        : null;
+    final keptLoaded = loaded ?? (busyFailure != null ? _lastLoaded : null);
+    final empty = keptLoaded != null && widget.isEmpty(keptLoaded);
+    final displayTitle = keptLoaded != null
+        ? widget.titleOf(keptLoaded)
+        : (widget.nameHint ?? '');
+    void retry() => unawaited(widget.onRefresh());
 
     final DetailTint tint;
-    if (staleAccount || (asyncResult.isLoading && loaded == null)) {
+    if (staleAccount || (widget.asyncResult.isLoading && keptLoaded == null)) {
       tint = const DetailTint(loading: true);
-    } else if (loaded != null && !empty && tintOf != null) {
-      tint = tintOf!(loaded);
+    } else if (keptLoaded != null && !empty && widget.tintOf != null) {
+      tint = widget.tintOf!(keptLoaded);
     } else {
       tint = DetailTint.none;
     }
 
+    final emptyBusy =
+        !staleAccount &&
+        !widget.asyncResult.isLoading &&
+        keptLoaded == null &&
+        busyFailure != null;
+
     Widget body;
-    if (staleAccount || (asyncResult.isLoading && loaded == null)) {
-      body = DetailSkeleton(circle: circle, numbered: numbered);
-    } else if (asyncResult.hasError && loaded == null) {
-      body = CloudUnreachableView(accountName: accountName, onRetry: retry);
+    if (staleAccount || (widget.asyncResult.isLoading && keptLoaded == null)) {
+      body = DetailSkeleton(circle: widget.circle, numbered: widget.numbered);
+    } else if (widget.asyncResult.hasError && keptLoaded == null) {
+      body = CloudUnreachableView(
+        accountName: widget.accountName,
+        onRetry: retry,
+      );
+    } else if (busyFailure != null && keptLoaded != null) {
+      final content = widget.isEmpty(keptLoaded)
+          ? const DetailEmptyView()
+          : RefreshIndicator(
+              onRefresh: widget.onRefresh,
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context)
+                    .copyWith(physics: const AlwaysScrollableScrollPhysics()),
+                child: widget.builder(context, keptLoaded),
+              ),
+            );
+      body = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CloudServerBusyNotice(
+            kind: widget.kind,
+            accountName: widget.accountName,
+          ),
+          Expanded(child: content),
+        ],
+      );
     } else if (result == null) {
       body = GoneView(
-        title: l10n.onlineDetailGone(nameHint ?? kindLabel, accountName),
+        title: l10n.onlineDetailGone(
+          widget.nameHint ?? widget.kindLabel,
+          widget.accountName,
+        ),
         onRetry: retry,
       );
     } else {
@@ -330,50 +408,63 @@ class CloudDetailShell<T> extends StatelessWidget {
         BrowseFailure(:final error)
             when error.kind == SourceErrorKind.authFailed =>
           CloudNeedsLoginView(
-            accountName: accountName,
-            onSignIn: () =>
-                openCloudAccountPage(context, kind.name, accountUid),
+            accountName: widget.accountName,
+            onSignIn: () => openCloudAccountPage(
+              context,
+              widget.kind.name,
+              widget.accountUid,
+            ),
           ),
         BrowseFailure(:final error)
             when error.kind == SourceErrorKind.rateLimited =>
-          Align(
-            alignment: Alignment.topCenter,
-            child: CloudServerBusyNotice(
-              kind: kind,
-              accountName: accountName,
-              onRetry: retry,
+          RefreshKeys(
+            onRefresh: retry,
+            child: CloudServerBusyView(
+              kind: widget.kind,
+              accountName: widget.accountName,
+              onRefresh: widget.onRefresh,
             ),
           ),
         BrowseFailure(:final error)
             when error.kind == SourceErrorKind.notFound =>
           GoneView(
-            title: l10n.onlineDetailGone(nameHint ?? kindLabel, accountName),
+            title: l10n.onlineDetailGone(
+              widget.nameHint ?? widget.kindLabel,
+              widget.accountName,
+            ),
             onRetry: retry,
           ),
         BrowseFailure() => CloudUnreachableView(
-          accountName: accountName,
+          accountName: widget.accountName,
           onRetry: retry,
         ),
-        BrowseItems(:final value) when isEmpty(value) =>
+        BrowseItems(:final value) when widget.isEmpty(value) =>
           const DetailEmptyView(),
         BrowseItems(:final value) => RefreshIndicator(
-          onRefresh: onRefresh,
+          onRefresh: widget.onRefresh,
           child: ScrollConfiguration(
             behavior: ScrollConfiguration.of(context)
                 .copyWith(physics: const AlwaysScrollableScrollPhysics()),
-            child: builder(context, value),
+            child: widget.builder(context, value),
           ),
         ),
       };
     }
 
-    return DetailFrame(
-      tint: tint,
-      shellActions: false,
-      title: displayTitle,
-      titleInContent: titleInContent && loaded != null && !empty,
-      fallback: OnlineLocations.root,
-      child: body,
+    return CloudBusyAutoReloader(
+      busy: emptyBusy,
+      hasContent: keptLoaded != null,
+      retryAfter: busyFailure?.retryAfter,
+      scopeKey: widget.accountUid,
+      onReload: retry,
+      child: DetailFrame(
+        tint: tint,
+        shellActions: false,
+        title: displayTitle,
+        titleInContent: widget.titleInContent && keptLoaded != null && !empty,
+        fallback: OnlineLocations.root,
+        child: body,
+      ),
     );
   }
 }

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../library/data/cloud/cloud_accounts_query.dart';
 import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
+import '../../source/refresh_keys.dart';
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
 import '../page/cloud_page_states.dart';
@@ -35,39 +36,58 @@ class LibraryCloudBody extends ConsumerWidget {
       return LibrarySearchResults(kind: kind, account: account, query: query);
     }
     final newest = ref.watch(cloudNewestAlbumsProvider(kind.name));
-    if (newest.accountUid == account.uid &&
+    Future<void> refresh() =>
+        ref.read(cloudNewestAlbumsProvider(kind.name).notifier).refresh();
+    void retry() => unawaited(refresh());
+    final initialEmpty =
+        newest.accountUid == account.uid &&
         newest.items.isEmpty &&
-        !newest.loading) {
-      void retry() => unawaited(
-        ref.read(cloudNewestAlbumsProvider(kind.name).notifier).refresh(),
-      );
+        !newest.loading;
+    final initialBusy =
+        initialEmpty && newest.error?.kind == SourceErrorKind.rateLimited;
+
+    Widget child;
+    if (initialEmpty) {
       if (newest.offline) {
-        return CloudOfflineView(onRetry: retry);
-      }
-      if (newest.error?.kind == SourceErrorKind.authFailed) {
-        return CloudNeedsLoginView(
+        child = CloudOfflineView(onRetry: retry);
+      } else if (newest.error?.kind == SourceErrorKind.authFailed) {
+        child = CloudNeedsLoginView(
           accountName: account.name,
           onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
         );
-      }
-      if (newest.error?.kind == SourceErrorKind.rateLimited) {
-        return Align(
-          alignment: Alignment.topCenter,
-          child: CloudServerBusyNotice(
+      } else if (initialBusy) {
+        child = RefreshKeys(
+          onRefresh: retry,
+          child: CloudServerBusyView(
             kind: kind,
             accountName: account.name,
-            onRetry: retry,
+            onRefresh: refresh,
           ),
         );
+      } else if (newest.error != null) {
+        child = CloudUnreachableView(accountName: account.name, onRetry: retry);
+      } else {
+        child = LibraryCloudTabs(
+          key: ValueKey(account.uid),
+          kind: kind,
+          account: account,
+        );
       }
-      if (newest.error != null) {
-        return CloudUnreachableView(accountName: account.name, onRetry: retry);
-      }
+    } else {
+      child = LibraryCloudTabs(
+        key: ValueKey(account.uid),
+        kind: kind,
+        account: account,
+      );
     }
-    return LibraryCloudTabs(
-      key: ValueKey(account.uid),
-      kind: kind,
-      account: account,
+
+    return CloudBusyAutoReloader(
+      busy: initialBusy,
+      hasContent: newest.accountUid == account.uid && newest.items.isNotEmpty,
+      retryAfter: newest.error?.retryAfter,
+      scopeKey: account.uid,
+      onReload: retry,
+      child: child,
     );
   }
 }

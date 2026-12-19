@@ -635,14 +635,15 @@ void main() {
     expect((await tracks()).length, 2);
   });
   test(
-    'saved and ordinary tracks restore after folder and source removal',
+    'held and ordinary tracks restore after folder and source removal',
     () async {
       await f.repo.addLibraryFolder(uid, 'a');
       await f.repo.addLibraryFolder(uid, 'b');
       await runner.run(uid, CancelToken());
-      await f.db.customStatement(
-        "UPDATE tracks SET in_library=1 WHERE locator LIKE 'a/%'",
+      final held = (await tracks()).firstWhere(
+        (t) => t.locator.startsWith('a/'),
       );
+      await FavoritesRepository(f.db).setFavorite([TrackId(held.id)], true);
       await f.repo.removeLibraryFolder(uid, 'a');
       await f.repo.removeLibraryFolder(uid, 'b');
       expect(

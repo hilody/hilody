@@ -49,10 +49,12 @@ void main() {
     expect(await db.select(db.remoteLibraryFolders).get(), isEmpty);
   });
   test(
-    'saved cloud songs survive removal and GC, only live folders reopen',
+    'held cloud songs survive removal and GC, only live folders reopen',
     () async {
       await addRemoteLibraryFolder(db, source, 'A', 'A', 2);
-      await seedFile(db, source, 'A/heart', saved: true);
+      final heart = await seedFile(db, source, 'A/heart');
+      final fav = await addPlaylist(db, kind: PlaylistKind.favorites);
+      await addEntry(db, fav, heart, sortKey: 'a0');
       await seedFile(db, source, 'A/file');
       await seedFile(db, source, 'B/file', status: 'hidden');
       await removeSource(db, source, 3);
@@ -75,11 +77,26 @@ void main() {
   );
   test('Subsonic references survive tombstone and revive', () async {
     await db.customStatement("UPDATE sources SET kind='subsonic'");
-    await seedFile(db, source, 'id', status: 'remote', saved: true);
+    final held = await seedFile(db, source, 'id', status: 'remote');
+    final playlist = await addPlaylist(db, name: 'Mix');
+    await addEntry(db, playlist, held, sortKey: 'a0');
+    final unheld = await seedFile(
+      db,
+      source,
+      'unheld',
+      status: 'remote',
+      saved: true,
+    );
     await removeSource(db, source, 2);
+    final afterRemove = {
+      for (final t in await db.select(db.tracks).get())
+        t.id: (t.status, t.inLibrary, t.lib),
+    };
+    expect(afterRemove[held], ('remote', 1, 1));
+    expect(afterRemove[unheld], ('remote', 0, 0));
     await collectOrphanTracks(db, now: hiddenGraceMs + 10);
     await revive();
     final track = await db.select(db.tracks).getSingle();
-    expect((track.status, track.lib), ('remote', 1));
+    expect((track.id, track.status, track.lib), (held, 'remote', 1));
   });
 }

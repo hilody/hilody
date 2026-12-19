@@ -48,6 +48,7 @@ final class WebDavFolderBrowse implements FolderCloudBrowse {
       null,
       cancel,
       priority: SourcePriority.interactive,
+      deadline: cloudBrowseRequestDeadline,
     );
     if (!page.complete) throw invalidDav;
     final folders = <CloudFolder>[];

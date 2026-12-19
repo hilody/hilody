@@ -1033,14 +1033,18 @@ void main() {
   );
 
   testWidgets(
-    'initial 429 without previous content offers retry and recovers',
+    'initial 429 without previous content shows buttonless notice and recovers via pull-to-refresh and auto-reload',
     (tester) async {
       var initialBusy = true;
       final initialBrowse = FakeFolderBrowse(
         onLevel: (folderId, pageToken, cancel) async {
           if (initialBusy) {
             return const Err(
-              SourceError(SourceErrorKind.rateLimited, statusCode: 429),
+              SourceError(
+                SourceErrorKind.rateLimited,
+                statusCode: 429,
+                retryAfter: Duration(seconds: 20),
+              ),
             );
           }
           return const Ok(
@@ -1053,12 +1057,63 @@ void main() {
       );
       await pumpFolderCloudPage(tester, adapters: {'dav-1': initialBrowse});
       expect(find.byType(CloudServerBusyNotice), findsOneWidget);
-      expect(find.text('Thử lại'), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
 
       initialBusy = false;
-      await tester.tap(find.text('Thử lại'));
+      await tester.fling(
+        find.byType(CloudServerBusyNotice),
+        const Offset(0, 300),
+        1000,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Jazz'), findsOneWidget);
+      expect(find.byType(CloudServerBusyNotice), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'folder search rateLimited shows buttonless busy notice and auto-reloads after Retry-After',
+    (tester) async {
+      var searchBusy = true;
+      final browse = FakeFolderBrowse(
+        supportsServerSearch: true,
+        onLevel: (folderId, pageToken, cancel) async => const Ok(
+          FolderBrowsePage(
+            folders: [CloudFolder(id: 'Music', name: 'Music')],
+            files: [],
+          ),
+        ),
+        onSearch: (query, pageToken, cancel) async {
+          if (searchBusy) {
+            return const Err(
+              SourceError(
+                SourceErrorKind.rateLimited,
+                statusCode: 503,
+                retryAfter: Duration(seconds: 3),
+              ),
+            );
+          }
+          return const Ok(
+            FolderBrowsePage(
+              folders: [CloudFolder(id: 'Rock', name: 'Rock Classics')],
+              files: [],
+            ),
+          );
+        },
+      );
+      await pumpFolderCloudPage(tester, adapters: {'dav-1': browse});
+
+      await tester.enterText(find.byType(TextField), 'Rock');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CloudServerBusyNotice), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
+
+      searchBusy = false;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Rock Classics'), findsOneWidget);
       expect(find.byType(CloudServerBusyNotice), findsNothing);
     },
   );

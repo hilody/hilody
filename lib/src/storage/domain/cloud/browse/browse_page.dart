@@ -1,6 +1,11 @@
 import '../cloud_folder.dart';
 import 'cloud_cards.dart';
 
+/// Per-request deadline for interactive cloud browse calls. Stays under
+/// `AccountBrowseRunner.defaultTimeout` (10 s) so a long host rate-limit pause
+/// surfaces as `rateLimited` before the runner cancels with `timeout`.
+const cloudBrowseRequestDeadline = Duration(seconds: 9);
+
 /// One page of browsed items. [nextPageToken] is null on the last page.
 final class BrowsePage<T> {
   const BrowsePage({required this.items, this.nextPageToken});

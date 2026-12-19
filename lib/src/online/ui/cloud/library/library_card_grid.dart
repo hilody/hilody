@@ -275,75 +275,95 @@ class CloudPagedCardGrid<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final emptyBusy =
+        state.items.isEmpty &&
+        !state.loading &&
+        state.error?.kind == SourceErrorKind.rateLimited;
+    final Widget child;
     if (state.loading && state.items.isEmpty) {
-      return const PagedListSkeleton(grid: true);
-    }
-    if (state.items.isEmpty) {
+      child = const PagedListSkeleton(grid: true);
+    } else if (state.items.isEmpty) {
       if (state.offline) {
-        return CloudOfflineView(onRetry: () => unawaited(onRefresh()));
-      }
-      if (state.error?.kind == SourceErrorKind.authFailed) {
-        return CloudNeedsLoginView(
+        child = CloudOfflineView(onRetry: () => unawaited(onRefresh()));
+      } else if (state.error?.kind == SourceErrorKind.authFailed) {
+        child = CloudNeedsLoginView(
           accountName: account.name,
           onSignIn: () => openCloudAccountPage(context, kind.name, account.uid),
         );
-      }
-      if (state.error?.kind == SourceErrorKind.rateLimited) {
-        return Align(
-          alignment: Alignment.topCenter,
-          child: CloudServerBusyNotice(
-            kind: kind,
-            accountName: account.name,
-            onRetry: () => unawaited(onRefresh()),
-          ),
+      } else if (emptyBusy) {
+        child = CloudServerBusyView(
+          kind: kind,
+          accountName: account.name,
+          onRefresh: onRefresh,
         );
-      }
-      if (state.error != null) {
-        return CloudUnreachableView(
+      } else if (state.error != null) {
+        child = CloudUnreachableView(
           accountName: account.name,
           onRetry: () => unawaited(onRefresh()),
         );
+      } else {
+        child = KEmpty(aboveDock: true, icon: emptyIcon, message: emptyMessage);
       }
-      return KEmpty(aboveDock: true, icon: emptyIcon, message: emptyMessage);
+    } else {
+      final isRefreshBusy =
+          state.error?.kind == SourceErrorKind.rateLimited &&
+          !state.loadMoreFailed;
+      final scaler = MediaQuery.textScalerOf(context);
+      final footerExtent = KGridCard.footerExtent(scaler, filled: filledCards);
+      final grid = RefreshIndicator(
+        onRefresh: onRefresh,
+        child: NearEndListener(
+          onNearEnd: () {
+            if (!state.offline && state.error == null) onLoadMore();
+          },
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.only(top: KSpace.x2),
+                sliver: KCollectionGrid(
+                  itemCount: state.items.length,
+                  maxTileWidth: albumCardMaxWidth,
+                  spacing: albumCardSpacing,
+                  footerExtent: footerExtent,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: libraryGutter(context),
+                  ),
+                  itemBuilder: (ctx, i) => itemBuilder(ctx, state.items[i]),
+                ),
+              ),
+              SliverToBoxAdapter(
+                child: CloudPagingFooter(
+                  loadingMore: state.loadingMore,
+                  hasMore: state.hasMore && !isRefreshBusy,
+                  offline: state.offline,
+                  error: isRefreshBusy ? null : state.error,
+                  onRetry: onLoadMore,
+                ),
+              ),
+              const SelectionInsetSliver(),
+            ],
+          ),
+        ),
+      );
+      child = isRefreshBusy
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                CloudServerBusyNotice(kind: kind, accountName: account.name),
+                Expanded(child: grid),
+              ],
+            )
+          : grid;
     }
 
-    final scaler = MediaQuery.textScalerOf(context);
-    final footerExtent = KGridCard.footerExtent(scaler, filled: filledCards);
-    return RefreshIndicator(
-      onRefresh: onRefresh,
-      child: NearEndListener(
-        onNearEnd: () {
-          if (!state.offline && state.error == null) onLoadMore();
-        },
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.only(top: KSpace.x2),
-              sliver: KCollectionGrid(
-                itemCount: state.items.length,
-                maxTileWidth: albumCardMaxWidth,
-                spacing: albumCardSpacing,
-                footerExtent: footerExtent,
-                padding: EdgeInsets.symmetric(
-                  horizontal: libraryGutter(context),
-                ),
-                itemBuilder: (ctx, i) => itemBuilder(ctx, state.items[i]),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: CloudPagingFooter(
-                loadingMore: state.loadingMore,
-                hasMore: state.hasMore,
-                offline: state.offline,
-                error: state.error,
-                onRetry: onLoadMore,
-              ),
-            ),
-            const SelectionInsetSliver(),
-          ],
-        ),
-      ),
+    return CloudBusyAutoReloader(
+      busy: emptyBusy,
+      hasContent: state.items.isNotEmpty,
+      retryAfter: state.error?.retryAfter,
+      scopeKey: account.uid,
+      onReload: () => unawaited(onRefresh()),
+      child: child,
     );
   }
 }

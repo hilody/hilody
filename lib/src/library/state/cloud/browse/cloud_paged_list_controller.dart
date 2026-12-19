@@ -20,6 +20,7 @@ final class CloudPagedListState<T> {
     this.loadingMore = false,
     this.offline = false,
     this.error,
+    this.loadMoreFailed = false,
   });
 
   final String? accountUid;
@@ -29,6 +30,7 @@ final class CloudPagedListState<T> {
   final bool loadingMore;
   final bool offline;
   final SourceError? error;
+  final bool loadMoreFailed;
 
   bool get hasMore => nextPageToken != null;
 }
@@ -137,6 +139,7 @@ final class CloudPagedListController<T>
             items: current.items,
             nextPageToken: nextToken,
             error: error,
+            loadMoreFailed: true,
           );
       }
     } catch (error) {
@@ -146,6 +149,7 @@ final class CloudPagedListController<T>
         items: current.items,
         nextPageToken: nextToken,
         error: browseOperationError(error, 'paged list next page'),
+        loadMoreFailed: true,
       );
     } finally {
       _clearToken(token);
@@ -160,11 +164,14 @@ final class CloudPagedListController<T>
     final gen = ++_requestGen;
     final token = _startToken();
     final nextSeen = <(String, String)>{};
+    final sameAccountRefresh = refresh && state.accountUid == uid;
+    final prevItems = sameAccountRefresh ? state.items : <T>[];
+    final prevNextToken = sameAccountRefresh ? state.nextPageToken : null;
     if (refresh) {
       state = CloudPagedListState<T>(
         accountUid: uid,
-        items: state.items,
-        nextPageToken: state.nextPageToken,
+        items: prevItems,
+        nextPageToken: prevNextToken,
         loading: true,
       );
     }
@@ -189,13 +196,29 @@ final class CloudPagedListController<T>
         case BrowseOffline():
           state = CloudPagedListState<T>(accountUid: uid, offline: true);
         case BrowseFailure(:final error):
-          state = CloudPagedListState<T>(accountUid: uid, error: error);
+          final keepPrevious =
+              sameAccountRefresh &&
+              error.kind == SourceErrorKind.rateLimited &&
+              prevItems.isNotEmpty;
+          state = CloudPagedListState<T>(
+            accountUid: uid,
+            items: keepPrevious ? prevItems : const [],
+            nextPageToken: keepPrevious ? prevNextToken : null,
+            error: error,
+          );
       }
     } catch (error) {
       if (_disposed || gen != _requestGen) return;
+      final err = browseOperationError(error, 'paged list first page');
+      final keepPrevious =
+          sameAccountRefresh &&
+          err.kind == SourceErrorKind.rateLimited &&
+          prevItems.isNotEmpty;
       state = CloudPagedListState<T>(
         accountUid: uid,
-        error: browseOperationError(error, 'paged list first page'),
+        items: keepPrevious ? prevItems : const [],
+        nextPageToken: keepPrevious ? prevNextToken : null,
+        error: err,
       );
     } finally {
       _clearToken(token);

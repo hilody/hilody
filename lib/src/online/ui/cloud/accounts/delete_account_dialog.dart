@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/state/cloud/cloud_account_states_impl.dart';
+
+final _log = Logger('cloud.delete_account');
 
 Future<void> deleteAccount(
   BuildContext context,
@@ -14,13 +17,29 @@ Future<void> deleteAccount(
   CloudAccountView account,
 ) async {
   final l = AppLocalizations.of(context);
-  final count = await ref.read(cloudSongCountProvider(account.uid).future);
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  final CloudAccountDeleteCounts counts;
+  try {
+    counts = await ref.read(cloudDeleteSongCountsProvider(account.uid).future);
+  } on Object catch (e) {
+    _log.warning('cloud delete count failed: ${e.runtimeType}');
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, l.libraryActionFailed);
+    }
+    return;
+  }
   if (!context.mounted) return;
-  final n = NumberFormat.decimalPattern(l.localeName).format(count);
+  final total = counts.total;
+  final leavingCount = counts.leaving;
+  final n = NumberFormat.decimalPattern(l.localeName).format(leavingCount);
   final leaving = account.kind == 'subsonic'
       ? l.cloudSubLeaving(n)
       : l.cloudLeaving(n);
-  final body = count == 0 ? l.cloudNone : '$leaving. ${l.cloudRetained}';
+  final body = total == 0
+      ? l.cloudNone
+      : leavingCount == 0
+      ? l.cloudRetained
+      : '$leaving. ${l.cloudRetained}';
   if (!await confirmAction(
         context,
         title: l.cloudDeleteTitle(account.name),
@@ -34,7 +53,6 @@ Future<void> deleteAccount(
     return;
   }
   final nav = Navigator.of(context);
-  final messenger = ScaffoldMessenger.of(context);
   final route = ModalRoute.of(context);
   // The account disappears on commit. Preference pruning may still be
   // running when that update removes the form from the widget tree.
@@ -49,24 +67,39 @@ Future<void> deleteAccount(
       }
     },
   );
+  final removal = ref.read(cloudAccountRepositoryProvider).remove(account.uid);
+  var loggedFailure = false;
+  unawaited(
+    removal.catchError((Object e) {
+      if (!loggedFailure) {
+        loggedFailure = true;
+        _log.warning('cloud account remove failed: ${e.runtimeType}');
+      }
+    }),
+  );
   try {
-    await Future.any([
-      ref.read(cloudAccountRepositoryProvider).remove(account.uid),
-      committed.future,
-    ]);
-  } catch (_) {
-    if (messenger.mounted) showAppSnackBarOn(messenger, l.libraryActionFailed);
+    await Future.any([removal, committed.future]);
+  } on Object catch (e) {
+    if (!loggedFailure) {
+      loggedFailure = true;
+      _log.warning('cloud account remove failed: ${e.runtimeType}');
+    }
+    if (messenger != null && messenger.mounted) {
+      showAppSnackBarOn(messenger, l.libraryActionFailed);
+    }
     return;
   } finally {
     subscription.close();
   }
   if (!nav.mounted || route?.isCurrent != true) return;
-  showAppSnackBarOn(
-    messenger,
-    [
-      l.cloudDeleted(account.name),
-      if (count > 0) l.cloudLeaving(n),
-    ].join(' · '),
-  );
+  if (messenger != null && messenger.mounted) {
+    showAppSnackBarOn(
+      messenger,
+      [
+        l.cloudDeleted(account.name),
+        if (leavingCount > 0) l.cloudLeaving(n),
+      ].join(' · '),
+    );
+  }
   nav.pop();
 }

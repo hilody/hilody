@@ -13,6 +13,7 @@ import '../../../../library/ui/selection/selection_inset.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../../storage/domain/cloud/cloud_folder.dart';
 import '../../rows/online_section.dart' show sectionTitleSliver;
+import '../../source/refresh_keys.dart';
 import '../../states/near_end_listener.dart';
 import '../../states/skeleton_title_bar.dart';
 import '../cloud_kinds.dart';
@@ -48,7 +49,13 @@ class FolderSearchResults extends ConsumerWidget {
     final provider = cloudFolderSearchProvider(kind.name);
     final state = ref.watch(provider);
     void retry() => ref.read(provider.notifier).setQuery(query);
-    return switch (state) {
+    Future<void> refresh() => ref.read(provider.notifier).refresh(query);
+    final busyError =
+        state is CloudSearchFailure &&
+            state.error.kind == SourceErrorKind.rateLimited
+        ? state.error
+        : null;
+    final child = switch (state) {
       CloudSearchIdle() => const SizedBox.shrink(),
       CloudSearchLoading() => const _FolderSearchSkeleton(),
       CloudSearchOffline() => CloudOfflineView(onRetry: retry),
@@ -60,18 +67,15 @@ class FolderSearchResults extends ConsumerWidget {
         ),
       CloudSearchFailure(:final error)
           when error.kind == SourceErrorKind.rateLimited =>
-        busyNoticeShown
-            ? Center(
-                child: KErrorAction(label: l10n.onlineRetry, onPressed: retry),
-              )
-            : Align(
-                alignment: Alignment.topCenter,
-                child: CloudServerBusyNotice(
-                  kind: kind,
-                  accountName: account.name,
-                  onRetry: retry,
-                ),
-              ),
+        RefreshKeys(
+          onRefresh: () => unawaited(refresh()),
+          child: CloudServerBusyView(
+            kind: kind,
+            accountName: account.name,
+            onRefresh: refresh,
+            showNotice: !busyNoticeShown,
+          ),
+        ),
       CloudSearchFailure() => CloudUnreachableView(
         accountName: account.name,
         onRetry: retry,
@@ -91,6 +95,14 @@ class FolderSearchResults extends ConsumerWidget {
         onLoadMore: () => unawaited(ref.read(provider.notifier).loadMore()),
       ),
     };
+    return CloudBusyAutoReloader(
+      busy: busyError != null,
+      hasContent: state is CloudSearchFolderResults,
+      retryAfter: busyError?.retryAfter,
+      scopeKey: (account.uid, query.trim()),
+      onReload: () => unawaited(refresh()),
+      child: child,
+    );
   }
 }
 

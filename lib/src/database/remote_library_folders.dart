@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import 'folder_range.dart';
 import 'row_uids.dart';
 import 'tables.dart';
+import 'track_visibility.dart';
 
 typedef FolderReceipt = ({
   int folderId,
@@ -179,6 +180,87 @@ Future<AddFolderResult> addRemoteLibraryFolder(
   ));
 });
 
+/// Visible Library track count and how many leave on cloud account deletion.
+typedef CloudAccountDeleteCounts = ({int total, int leaving});
+
+/// SQL `EXISTS` predicate true when [trackColumn] is held by Favorites or a
+/// live user playlist (normal or imported). Saved queues, mood playlists,
+/// tombstoned playlists/entries, and saved remote albums/playlists do not
+/// retain a song when its cloud account is deleted.
+String cloudAccountRetainedTrackSql(String trackColumn) =>
+    'EXISTS ('
+    'SELECT 1 FROM playlist_entries hold_e '
+    'JOIN playlists hold_p ON hold_p.id = hold_e.playlist_id '
+    'WHERE hold_e.track_id = $trackColumn '
+    'AND hold_e.deleted_at IS NULL '
+    'AND hold_p.deleted_at IS NULL '
+    "AND (hold_p.kind IS NULL OR hold_p.kind = '${PlaylistKind.favorites}')"
+    ')';
+
+/// Returns the visible Library track count and how many leave when cloud
+/// account [uid] is deleted by [retireCloudAccount], read from one snapshot
+/// using [cloudAccountRetainedTrackSql].
+Future<CloudAccountDeleteCounts> cloudAccountDeleteCounts(
+  DatabaseConnectionUser db,
+  String uid,
+) async {
+  final row = await db
+      .customSelect(
+        'SELECT COUNT(*) AS total, '
+        'COALESCE(SUM(CASE WHEN NOT ${cloudAccountRetainedTrackSql('t.id')} '
+        'THEN 1 ELSE 0 END), 0) AS leaving '
+        'FROM tracks t '
+        'JOIN sources s ON s.id = t.source_id '
+        "WHERE s.uid = ? AND ${visibleTrackWhere('t')}",
+        variables: [Variable(uid)],
+      )
+      .getSingle();
+  return (total: row.read<int>('total'), leaving: row.read<int>('leaving'));
+}
+
+/// Retires a deleted cloud account's saved items and Library tracks.
+///
+/// Drops every saved album and playlist of [sourceId] (cascading its track
+/// holds). Every song leaves the Library unless held by
+/// [cloudAccountRetainedTrackSql]: held `present`/`missing` rows become
+/// `remote` references (`in_library = 1`); unheld `present`/`missing` rows
+/// become `hidden` (`in_library = 0`); unheld `remote` rows clear
+/// `in_library` so they leave the Library while keeping history rows intact.
+Future<void> retireCloudAccount(
+  DatabaseConnectionUser db,
+  int sourceId,
+  int now,
+) async {
+  final retained = cloudAccountRetainedTrackSql('tracks.id');
+  await db.customStatement('DELETE FROM saved_items WHERE source_id = ?', [
+    sourceId,
+  ]);
+  await db.customStatement(
+    """
+    UPDATE tracks SET (status, in_library, lib) = (
+      SELECT CASE WHEN retained THEN 'remote' ELSE 'hidden' END,
+             retained, retained AND dup_hidden = 0
+      FROM (SELECT $retained AS retained)
+    ), missing_since = NULL, updated_at = ?
+    WHERE source_id = ? AND +status IN ('present', 'missing')
+    """,
+    [now, sourceId],
+  );
+  await db.customStatement(
+    """
+    UPDATE tracks SET in_library = 0, lib = 0, updated_at = ?
+    WHERE source_id = ? AND +status = 'remote' AND in_library = 1
+      AND NOT $retained
+    """,
+    [now, sourceId],
+  );
+  db.notifyUpdates({
+    const TableUpdate('tracks'),
+    const TableUpdate('saved_items'),
+    const TableUpdate('saved_item_tracks'),
+  });
+}
+
 /// Keep saved files as remote references. Never change an existing reference.
 Future<void> retireCloudTracks(
   DatabaseConnectionUser db,
@@ -197,6 +279,7 @@ Future<void> retireCloudTracks(
         libraryFolderTracks(sourceId, child),
   ];
   final exclusions = keep.map((c) => ' AND NOT (${c.sql})').join();
+  final retained = cloudAccountRetainedTrackSql('tracks.id');
   await db.customStatement(
     // added_at is required and retains the original scan or save date.
     """
@@ -204,11 +287,7 @@ Future<void> retireCloudTracks(
       SELECT CASE WHEN saved THEN 'remote' ELSE 'hidden' END,
              saved, saved AND dup_hidden=0
       FROM (
-        SELECT in_library=1 OR EXISTS (
-          SELECT 1 FROM playlist_entries e JOIN playlists p ON p.id=e.playlist_id
-          WHERE e.track_id=tracks.id AND e.deleted_at IS NULL
-            AND p.deleted_at IS NULL AND (p.kind IS NULL OR p.kind='favorites')
-        ) AS saved
+        SELECT in_library=1 OR $retained AS saved
       )
     ), missing_since=NULL, updated_at=?
     WHERE ${scope.sql}$exclusions AND +status IN ('present','missing')

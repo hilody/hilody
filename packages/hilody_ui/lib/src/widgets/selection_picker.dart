@@ -159,6 +159,7 @@ Future<T?> showSelectionPicker<T>(
   String? cancelLabel,
   SelectionPickerPresentation presentation = SelectionPickerPresentation.auto,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
+  double? panelWidth,
   String? closeTooltip,
   FocusNode? returnFocus,
 }) {
@@ -193,8 +194,9 @@ Future<T?> showSelectionPicker<T>(
     );
   }
 
-  // Same size as the sort dropdown: width follows the content between the
-  // dropdown limits, rows are dense.
+  // Same size as the sort dropdown by default: width follows the content
+  // between the dropdown limits, rows are dense. [panelWidth] fixes the
+  // anchored panel width (clamped to the viewport when narrower).
   return showPickerFrame<T>(
     context,
     body: body,
@@ -202,11 +204,13 @@ Future<T?> showSelectionPicker<T>(
     anchorAlign: anchorAlign,
     centred: presentation == SelectionPickerPresentation.dialog,
     dropdown: presentation == SelectionPickerPresentation.anchored,
-    panelIntrinsicWidth: true,
-    panelConstraints: const BoxConstraints(
-      minWidth: KLayout.anchoredPickerMinWidth,
-      maxWidth: KLayout.anchoredPickerMaxWidth,
-    ),
+    panelIntrinsicWidth: panelWidth == null,
+    panelConstraints: panelWidth == null
+        ? const BoxConstraints(
+            minWidth: KLayout.anchoredPickerMinWidth,
+            maxWidth: KLayout.anchoredPickerMaxWidth,
+          )
+        : BoxConstraints.tightFor(width: panelWidth),
   );
 }
 
