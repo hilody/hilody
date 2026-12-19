@@ -46,15 +46,16 @@ class _ErrorCardState extends ConsumerState<ErrorCard> {
   Future<void> _retry() async {
     if (_retrying) return;
     setState(() => _retrying = true);
-    var started = false;
     try {
-      started =
-          await ref.read(chatSessionProvider.notifier).retry() is DriverStarted;
+      final result = await ref.read(chatSessionProvider.notifier).retry();
+      if (result is DriverStarted) {
+        await result.done;
+      }
     } on Object catch (e, s) {
       _log.warning('retry failed: ${e.runtimeType}', e, s);
+    } finally {
+      if (mounted) setState(() => _retrying = false);
     }
-    // A started turn adds a newer message, which makes this card read-only.
-    if (!started && mounted) setState(() => _retrying = false);
   }
 
   String _countdownLabel(AppLocalizations l10n, KCountdownLeft left) =>

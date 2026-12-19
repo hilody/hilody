@@ -131,6 +131,10 @@ class LoopDriver {
   /// The card the last round ended with (an error or a block), if any.
   ChatOutcomeView? get lastView => _lastView;
 
+  /// Whether startup restart recovery for this conversation has not yet
+  /// committed.
+  bool get recoveryPending => _recoveryPending;
+
   /// The one in-flight future; null when no turn runs.
   Future<void>? get inFlight => _gate.current?.future;
 

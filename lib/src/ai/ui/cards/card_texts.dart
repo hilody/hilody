@@ -42,6 +42,12 @@ class CardRequest {
       tool == 'add_to_playlist' ||
       tool == 'remove_from_playlist';
 
+  bool get isWriteTool =>
+      tool == 'play_tracks' ||
+      tool == 'queue_tracks' ||
+      tool == 'remove_from_queue' ||
+      isPlaylistTool;
+
   bool get isRemoval =>
       tool == 'remove_from_queue' || tool == 'remove_from_playlist';
 }

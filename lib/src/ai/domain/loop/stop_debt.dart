@@ -11,7 +11,20 @@
 /// the matching Stop close, a new `send`, or a conversation delete commits.
 class StopDebtTracker {
   final Map<int, int> _tokens = {};
+  final List<void Function()> _listeners = [];
   int _nextToken = 0;
+
+  /// Calls [listener] whenever any conversation gains or loses Stop debt.
+  void addListener(void Function() listener) => _listeners.add(listener);
+
+  /// Stops notifying [listener].
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+
+  void _notify() {
+    for (final listener in List.of(_listeners)) {
+      listener();
+    }
+  }
 
   /// Whether [conversationId] has an uncommitted user Stop.
   bool hasDebt(int conversationId) => _tokens.containsKey(conversationId);
@@ -19,8 +32,10 @@ class StopDebtTracker {
   /// Records an uncommitted user Stop for [conversationId] and returns an
   /// ownership token for that close attempt.
   int mark(int conversationId) {
+    final hadDebt = _tokens.containsKey(conversationId);
     final token = ++_nextToken;
     _tokens[conversationId] = token;
+    if (!hadDebt) _notify();
     return token;
   }
 
@@ -29,10 +44,14 @@ class StopDebtTracker {
   /// [conversationId].
   void clear(int conversationId, {int? token}) {
     if (token == null || _tokens[conversationId] == token) {
-      _tokens.remove(conversationId);
+      if (_tokens.remove(conversationId) != null) _notify();
     }
   }
 
   /// Clears every tracked conversation (for example on `deleteAll`).
-  void clearAll() => _tokens.clear();
+  void clearAll() {
+    if (_tokens.isEmpty) return;
+    _tokens.clear();
+    _notify();
+  }
 }

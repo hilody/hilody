@@ -15842,6 +15842,18 @@ abstract class AppLocalizations {
   /// **'The AI reached its change limit for this message.'**
   String get aiChatCardWhyLimit;
 
+  /// Reason line of a call skipped after an earlier action in the same turn was interrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier action in this turn was interrupted.'**
+  String get aiChatCardWhyInterrupted;
+
+  /// Reason line of an allowed call skipped because Hilody closed before it started.
+  ///
+  /// In en, this message translates to:
+  /// **'This turn was interrupted when Hilody closed.'**
+  String get aiChatCardWhyClosed;
+
   /// Title of a card whose write was cut off.
   ///
   /// In en, this message translates to:
@@ -15859,6 +15871,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This took too long, so it is not known whether it finished.'**
   String get aiChatCardUnknownTimedOut;
+
+  /// First sentence of the unknown-result card when interrupted while Hilody stayed open.
+  ///
+  /// In en, this message translates to:
+  /// **'This action was interrupted, so it is not known whether it finished.'**
+  String get aiChatCardUnknownInterrupted;
 
   /// Last sentence of the unknown-result card for a queue change.
   ///
@@ -16165,6 +16183,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing of the answer had arrived when Hilody closed. Hilody does not resend when it opens; tap Try again to let the AI answer.'**
   String get aiChatErrCutOffBodyEmpty;
+
+  /// No description provided for @aiChatErrCutOffBodyActions.
+  ///
+  /// In en, this message translates to:
+  /// **'The remaining actions did not run. Hilody does not resend when it opens; tap Try again to let the AI go on.'**
+  String get aiChatErrCutOffBodyActions;
+
+  /// No description provided for @aiChatErrSaveFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody could not save the result of the last action'**
+  String get aiChatErrSaveFailedTitle;
+
+  /// No description provided for @aiChatErrSaveFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The remaining actions did not run. Tap Try again to let the AI go on.'**
+  String get aiChatErrSaveFailedBody;
+
+  /// No description provided for @aiChatErrStopSaveFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody could not save the Stop'**
+  String get aiChatErrStopSaveFailedTitle;
+
+  /// No description provided for @aiChatErrStopSaveFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The remaining actions did not run. Tap Try again to save it again.'**
+  String get aiChatErrStopSaveFailedBody;
 
   /// Button of the broken-plugin error card.
   ///

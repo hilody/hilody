@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
-import '../../domain/loop/card_results.dart' show isLimitToolRow;
+import '../../domain/loop/card_results.dart'
+    show isInterruptedBarrier, isLimitToolRow, isTooLargeRow, resultTextOf;
 import '../../domain/tools/tool_rows.dart';
 
 /// One thing the message list draws, derived from the stored rows. Cards for
@@ -45,6 +46,27 @@ final class ChatSwitchItem extends ChatItem {
   final String? model;
 }
 
+/// Why the newest turn shows a trailing recovery notice.
+enum TurnNoticeKind {
+  /// Hilody closed while tools were running or waiting (D1, D5, D6).
+  interruptedByClose,
+
+  /// A store write failed mid-batch or during recovery while Hilody stayed open.
+  saveFailed,
+
+  /// Saving a user Stop failed (no interrupted barrier); retry only saves the
+  /// Stop and ends idle.
+  stopSaveFailed,
+}
+
+/// Trailing notice after the last row of the newest turn when an interrupted
+/// tool batch or an uncommitted Stop needs a user tap ([Thử lại]).
+final class ChatTurnNoticeItem extends ChatItem {
+  const ChatTurnNoticeItem(super.message, {required this.kind});
+
+  final TurnNoticeKind kind;
+}
+
 /// What the sent bubble shows for [part]: its short [DataPart.display], else
 /// the `{{name}}` marker when only the variable is known (lyrics, queue), else
 /// null (chips, older rows): not drawn.
@@ -74,8 +96,133 @@ String displayText(AiMessage message) {
   return message.liveText ?? '';
 }
 
+/// The tool rows belonging to the same assistant round as [target], or null
+/// when [messages] has no preceding assistant row for [target].
+List<AiMessage>? roundCardsOf(List<AiMessage> messages, AiMessage target) {
+  var targetIndex = -1;
+  for (var i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].seq == target.seq && messages[i].role == target.role) {
+      targetIndex = i;
+      break;
+    }
+  }
+  if (targetIndex < 0) return null;
+
+  var assistantIndex = -1;
+  for (var i = targetIndex - 1; i >= 0; i--) {
+    final role = messages[i].role;
+    if (role == AiMessageRole.event) continue;
+    if (role == AiMessageRole.assistant) {
+      assistantIndex = i;
+      break;
+    }
+    if (role == AiMessageRole.user) return null;
+  }
+  if (assistantIndex < 0) return null;
+
+  final cards = <AiMessage>[];
+  for (var i = assistantIndex + 1; i < messages.length; i++) {
+    final m = messages[i];
+    if (m.role == AiMessageRole.event) continue;
+    if (m.role == AiMessageRole.assistant || m.role == AiMessageRole.user) {
+      break;
+    }
+    if (m.role == AiMessageRole.tool) cards.add(m);
+  }
+  return cards;
+}
+
+/// Whether [roundCards] contains a tool row that started and lost its outcome
+/// (`unknown` or `error` without a result, or left `running`).
+bool hasInterruptedCallInRound(List<AiMessage> roundCards) => roundCards.any(
+  (c) =>
+      c.state == AiMessageState.running ||
+      ((c.state == AiMessageState.unknown || c.state == AiMessageState.error) &&
+          resultTextOf(c) == null),
+);
+
+/// Derives the trailing recovery notice for the newest turn of [messages], or
+/// null when none applies.
+///
+/// Only a newest non-flattened tool round (a complete assistant row still
+/// holding [ToolCallPart]s with no later assistant row) can produce a notice.
+/// Limit, too-large, and plugin-removed turns keep their own cards.
+TurnNoticeKind? turnNoticeOf(
+  List<AiMessage> messages, {
+  bool runningTools = false,
+  bool streaming = false,
+  bool saveFailed = false,
+  bool hasStopDebt = false,
+  bool recoveryPending = false,
+  bool liveSaveFailed = false,
+}) {
+  if (messages.isEmpty || runningTools || streaming) return null;
+
+  var start = 0;
+  for (var i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role == AiMessageRole.user) {
+      start = i + 1;
+      break;
+    }
+  }
+  final turnRows = <AiMessage>[
+    for (var i = start; i < messages.length; i++)
+      if (messages[i].role != AiMessageRole.event) messages[i],
+  ];
+  if (turnRows.isEmpty) return null;
+
+  if (turnRows.any((r) => isLimitToolRow(r) || isTooLargeRow(r))) {
+    return null;
+  }
+
+  AiMessage? lastAssistant;
+  for (var i = turnRows.length - 1; i >= 0; i--) {
+    if (turnRows[i].role == AiMessageRole.assistant) {
+      lastAssistant = turnRows[i];
+      break;
+    }
+  }
+  if (lastAssistant == null) return null;
+  if (lastAssistant.state != AiMessageState.complete) return null;
+  if (!lastAssistant.parts.any((p) => p is ToolCallPart)) return null;
+
+  final roundCards = <AiMessage>[
+    for (final r in turnRows)
+      if (r.role == AiMessageRole.tool && r.seq > lastAssistant.seq) r,
+  ];
+  if (roundCards.isEmpty) return null;
+
+  final hasBarrier = roundCards.any(
+    (c) => isInterruptedBarrier(c) || c.state == AiMessageState.running,
+  );
+  if (hasBarrier) {
+    return (saveFailed || liveSaveFailed)
+        ? TurnNoticeKind.saveFailed
+        : TurnNoticeKind.interruptedByClose;
+  }
+
+  if (hasStopDebt) return TurnNoticeKind.stopSaveFailed;
+
+  final hasOpen = roundCards.any(
+    (c) =>
+        c.state == AiMessageState.allowed || c.state == AiMessageState.pending,
+  );
+  if (saveFailed && (recoveryPending || hasOpen)) {
+    return TurnNoticeKind.saveFailed;
+  }
+  return null;
+}
+
 /// Rows to draw for [messages] (oldest first).
-List<ChatItem> chatItemsOf(List<AiMessage> messages) {
+///
+/// When [deriveNotice] is true (default), derives any trailing
+/// [ChatTurnNoticeItem] from the stored rows via [turnNoticeOf]. Callers with
+/// live session state pass [turnNotice] with [deriveNotice] set to false.
+List<ChatItem> chatItemsOf(
+  List<AiMessage> messages, {
+  TurnNoticeKind? turnNotice,
+  bool deriveNotice = true,
+}) {
   final items = <ChatItem>[];
   for (var i = 0; i < messages.length; i++) {
     final m = messages[i];
@@ -110,6 +257,10 @@ List<ChatItem> chatItemsOf(List<AiMessage> messages) {
           ),
         );
     }
+  }
+  final notice = deriveNotice ? turnNoticeOf(messages) : turnNotice;
+  if (notice != null && messages.isNotEmpty) {
+    items.add(ChatTurnNoticeItem(messages.last, kind: notice));
   }
   return items;
 }

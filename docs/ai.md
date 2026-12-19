@@ -166,10 +166,18 @@ refuse them.
     already written) — plus `ToolBatch` stop-skipped rows — persists
     `ErrorPart(batchStoppedCode)` so a fresh driver still recognizes the halt.
     `_isToolCard` checks `isLimitToolRow` (not any `ErrorPart`) so `error` tool
-    rows carrying those markers stay visible as `ChatToolItem`, and `SkippedCard`
-    maps `SkipReason.interrupted` (from `confirm.reason == 'interrupted'` or
+    rows carrying those markers stay visible as `ChatToolItem`, `ToolCard`
+    renders a stray `running` row as `UnknownResultCard` with no spinner when
+    `turnState != TurnState.runningTools`, `SkippedCard` maps
+    `SkipReason.interrupted` (from `confirm.reason == 'interrupted'` or
     `interruptedSkippedText`, checked before `ConfirmStatus.denied`) to the
-    generic skipped label.
+    generic skipped label with its interruption/closed reason, and
+    `ConfirmCard` renders waiting Auto-mode / halted `allowed` cards as skipped
+    while disabling Allow / Deny whenever Stop debt or restart recovery is
+    pending (`chatCardSettlementPendingProvider`). A trailing
+    `ChatTurnNoticeItem` (`TurnNoticeCard`, outside `stored_error_card.dart`)
+    is derived from the newest non-flattened tool round by `turnNoticeOf` /
+    `chatTurnNoticeProvider` for crash, save-failure, and failed-Stop notices.
   - **Tool timeouts and cooperative write cancellation (`tool_batch.dart`, `write_tool_base.dart`, `tool_env.dart`, `loop_context.dart`):**
     Each tool run gets a cooperative `ToolEnv.cancelled` flag (`timedOut ||
     stopRequested`) checked by `WriteTool.call` after `plan()` and before

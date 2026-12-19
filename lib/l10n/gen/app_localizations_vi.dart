@@ -10725,6 +10725,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatCardWhyLimit => 'AI đã đạt giới hạn thay đổi cho tin này.';
 
   @override
+  String get aiChatCardWhyInterrupted =>
+      'Việc trước trong lượt này bị gián đoạn.';
+
+  @override
+  String get aiChatCardWhyClosed => 'Lượt bị gián đoạn khi đóng Hilody.';
+
+  @override
   String aiChatCardUnknownTitle(String action) {
     return 'Không rõ kết quả: $action';
   }
@@ -10736,6 +10743,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get aiChatCardUnknownTimedOut =>
       'Việc này chạy quá lâu nên không biết đã xong chưa.';
+
+  @override
+  String get aiChatCardUnknownInterrupted =>
+      'Việc này bị gián đoạn, không rõ đã xong chưa.';
 
   @override
   String get aiChatCardLookQueue => 'Xem Hàng đợi trước khi nhờ AI làm lại.';
@@ -10942,6 +10953,25 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get aiChatErrCutOffBodyEmpty =>
       'Hilody chưa nhận được chữ nào của câu trả lời trước khi đóng. Hilody không tự gửi lại khi mở; bấm Thử lại để AI trả lời.';
+
+  @override
+  String get aiChatErrCutOffBodyActions =>
+      'Các việc còn lại không chạy. Hilody không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.';
+
+  @override
+  String get aiChatErrSaveFailedTitle =>
+      'Hilody chưa lưu được kết quả của việc vừa làm';
+
+  @override
+  String get aiChatErrSaveFailedBody =>
+      'Các việc còn lại không chạy. Bấm Thử lại để AI làm tiếp.';
+
+  @override
+  String get aiChatErrStopSaveFailedTitle => 'Hilody chưa lưu được lệnh Dừng';
+
+  @override
+  String get aiChatErrStopSaveFailedBody =>
+      'Các việc còn lại không chạy. Bấm Thử lại để lưu lại.';
 
   @override
   String get aiChatActionOpenPlugin => 'Mở plugin';

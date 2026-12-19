@@ -52,4 +52,52 @@ void main() {
     );
     expectNoButtons();
   });
+
+  testWidgets('live save failure uses neutral interrupted wording (state 3)', (
+    tester,
+  ) async {
+    final call = writeCall('queue_tracks', {
+      'trackIds': [1, 2, 3, 4, 5],
+    });
+    final row = _unknown(call);
+    await pumpCard(
+      tester,
+      row,
+      messages: [userRow(1), row],
+      view: internalErrorView,
+    );
+    expect(
+      find.text('Không rõ kết quả: thêm 5 bài vào hàng đợi'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Việc này bị gián đoạn, không rõ đã xong chưa. '
+        'Xem Hàng đợi trước khi nhờ AI làm lại.',
+      ),
+      findsOneWidget,
+    );
+    expectNoButtons();
+  });
+
+  testWidgets(
+    'a read tool unknown after live save failure omits queue advice',
+    (tester) async {
+      final call = writeCall('search_library', {'query': 'synth-pop'});
+      final row = _unknown(call);
+      await pumpCard(
+        tester,
+        row,
+        messages: [userRow(1), row],
+        view: internalErrorView,
+      );
+      expect(find.text('Không rõ kết quả: Tìm trong thư viện'), findsOneWidget);
+      expect(
+        find.text('Việc này bị gián đoạn, không rõ đã xong chưa.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Xem Hàng đợi'), findsNothing);
+      expectNoButtons();
+    },
+  );
 }

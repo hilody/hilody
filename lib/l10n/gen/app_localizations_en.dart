@@ -11599,6 +11599,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'The AI reached its change limit for this message.';
 
   @override
+  String get aiChatCardWhyInterrupted =>
+      'An earlier action in this turn was interrupted.';
+
+  @override
+  String get aiChatCardWhyClosed =>
+      'This turn was interrupted when Hilody closed.';
+
+  @override
   String aiChatCardUnknownTitle(String action) {
     return 'Result unknown: $action';
   }
@@ -11610,6 +11618,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiChatCardUnknownTimedOut =>
       'This took too long, so it is not known whether it finished.';
+
+  @override
+  String get aiChatCardUnknownInterrupted =>
+      'This action was interrupted, so it is not known whether it finished.';
 
   @override
   String get aiChatCardLookQueue =>
@@ -11847,6 +11859,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiChatErrCutOffBodyEmpty =>
       'Nothing of the answer had arrived when Hilody closed. Hilody does not resend when it opens; tap Try again to let the AI answer.';
+
+  @override
+  String get aiChatErrCutOffBodyActions =>
+      'The remaining actions did not run. Hilody does not resend when it opens; tap Try again to let the AI go on.';
+
+  @override
+  String get aiChatErrSaveFailedTitle =>
+      'Hilody could not save the result of the last action';
+
+  @override
+  String get aiChatErrSaveFailedBody =>
+      'The remaining actions did not run. Tap Try again to let the AI go on.';
+
+  @override
+  String get aiChatErrStopSaveFailedTitle => 'Hilody could not save the Stop';
+
+  @override
+  String get aiChatErrStopSaveFailedBody =>
+      'The remaining actions did not run. Tap Try again to save it again.';
 
   @override
   String get aiChatActionOpenPlugin => 'Open plugin';

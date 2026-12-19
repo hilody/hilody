@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -7,6 +8,8 @@ import '../../domain/conversation/parts.dart';
 import '../../domain/loop/card_results.dart';
 import '../../domain/loop/may_execute.dart' show ExecRefusal, notAllowedNowText;
 import '../../domain/output/ai_error_code.dart';
+import '../../state/chat_messages_provider.dart';
+import '../../state/chat_view/card_view.dart';
 import 'card_texts.dart';
 
 /// Why a call never ran, read from what the engine stored with it.
@@ -22,58 +25,87 @@ enum SkipReason {
   other,
 }
 
+/// Renders a finished "Không chạy" / "Đã từ chối" card for [message] using
+/// [why]. Shared by [SkippedCard] and waiting Auto-mode cards after a halt.
+Widget buildSkippedActionCard(
+  AppLocalizations l10n,
+  AiMessage message, {
+  required SkipReason why,
+  bool closedByApp = false,
+}) {
+  final call = callOf(message);
+  final action = sentenceCase(actionPhrase(l10n, CardRequest.of(call)));
+  final refusal = why == SkipReason.refusedNow ? refusalOf(message) : null;
+  return KActionCard(
+    tone: KActionCardTone.finished,
+    icon: switch (why) {
+      SkipReason.expired => KIcons.duration,
+      SkipReason.stopped ||
+      SkipReason.interrupted ||
+      SkipReason.itemLimit ||
+      SkipReason.tooLarge ||
+      SkipReason.other => KIcons.skipNext,
+      _ => KIcons.cancel,
+    },
+    title: switch (why) {
+      SkipReason.declined => l10n.aiChatCardDenied,
+      SkipReason.declinedByNewMessage => l10n.aiChatCardDeniedByNewMessage,
+      SkipReason.refusedNow => l10n.aiChatCardDeniedNotAllowed,
+      SkipReason.expired => l10n.aiChatCardExpired,
+      SkipReason.stopped => l10n.aiChatCardSkippedStopped,
+      SkipReason.interrupted ||
+      SkipReason.itemLimit ||
+      SkipReason.tooLarge ||
+      SkipReason.other => l10n.aiChatCardSkipped,
+    },
+    subtitle: l10n.aiChatCardNothingChanged(action),
+    reason: switch (why) {
+      SkipReason.expired => l10n.aiChatCardExpiredWhy,
+      SkipReason.refusedNow => switch (refusal) {
+        ExecRefusal.readOnly => l10n.aiChatCardWhyReadOnly,
+        ExecRefusal.groupOff => l10n.aiChatCardWhyGroupOff,
+        ExecRefusal.pluginChanged => l10n.aiChatCardWhyPluginChanged,
+        ExecRefusal.modelChanged => l10n.aiChatCardWhyModelChanged,
+        ExecRefusal.hashMismatch => l10n.aiChatCardWhyChangedAfterAllow,
+        _ => l10n.aiChatCardWhyNotAllowed,
+      },
+      SkipReason.interrupted =>
+        closedByApp ? l10n.aiChatCardWhyClosed : l10n.aiChatCardWhyInterrupted,
+      SkipReason.itemLimit => l10n.aiChatCardWhyLimit,
+      SkipReason.tooLarge => l10n.aiChatCardWhyTooLarge,
+      _ => null,
+    },
+  );
+}
+
 /// A call that did not run: declined, expired, stopped or refused. Dimmed,
 /// never any button. What it would have done is the second line, "không có
 /// gì thay đổi".
-class SkippedCard extends StatelessWidget {
+class SkippedCard extends ConsumerWidget {
   const SkippedCard({super.key, required this.message});
 
   final AiMessage message;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final call = callOf(message);
     final why = skipReasonOf(message);
-    final action = sentenceCase(actionPhrase(l10n, CardRequest.of(call)));
-    final refusal = why == SkipReason.refusedNow ? refusalOf(message) : null;
-    return KActionCard(
-      tone: KActionCardTone.finished,
-      icon: switch (why) {
-        SkipReason.expired => KIcons.duration,
-        SkipReason.stopped ||
-        SkipReason.interrupted ||
-        SkipReason.itemLimit ||
-        SkipReason.tooLarge ||
-        SkipReason.other => KIcons.skipNext,
-        _ => KIcons.cancel,
-      },
-      title: switch (why) {
-        SkipReason.declined => l10n.aiChatCardDenied,
-        SkipReason.declinedByNewMessage => l10n.aiChatCardDeniedByNewMessage,
-        SkipReason.refusedNow => l10n.aiChatCardDeniedNotAllowed,
-        SkipReason.expired => l10n.aiChatCardExpired,
-        SkipReason.stopped => l10n.aiChatCardSkippedStopped,
-        SkipReason.interrupted ||
-        SkipReason.itemLimit ||
-        SkipReason.tooLarge ||
-        SkipReason.other => l10n.aiChatCardSkipped,
-      },
-      subtitle: l10n.aiChatCardNothingChanged(action),
-      reason: switch (why) {
-        SkipReason.expired => l10n.aiChatCardExpiredWhy,
-        SkipReason.refusedNow => switch (refusal) {
-          ExecRefusal.readOnly => l10n.aiChatCardWhyReadOnly,
-          ExecRefusal.groupOff => l10n.aiChatCardWhyGroupOff,
-          ExecRefusal.pluginChanged => l10n.aiChatCardWhyPluginChanged,
-          ExecRefusal.modelChanged => l10n.aiChatCardWhyModelChanged,
-          ExecRefusal.hashMismatch => l10n.aiChatCardWhyChangedAfterAllow,
-          _ => l10n.aiChatCardWhyNotAllowed,
-        },
-        SkipReason.itemLimit => l10n.aiChatCardWhyLimit,
-        SkipReason.tooLarge => l10n.aiChatCardWhyTooLarge,
-        _ => null,
-      },
+    final closedByApp =
+        why == SkipReason.interrupted &&
+        ref.watch(
+              chatMessagesProvider(message.conversationId).select(
+                (m) => cardRoundInterruptionOf(
+                  m.value?.messages ?? const <AiMessage>[],
+                  message,
+                ),
+              ),
+            ) ==
+            CardRoundInterruption.closedWithoutPriorCall;
+    return buildSkippedActionCard(
+      l10n,
+      message,
+      why: why,
+      closedByApp: closedByApp,
     );
   }
 }

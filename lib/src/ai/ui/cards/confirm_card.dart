@@ -10,10 +10,13 @@ import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart' show ConfirmStatus;
 import '../../domain/loop/card_results.dart' show callOf, confirmOf;
 import '../../domain/loop/driver_results.dart';
+import '../../domain/loop/loop_state.dart';
+import '../../state/chat_messages_provider.dart';
 import '../../state/chat_session.dart';
 import '../../state/chat_view/card_view.dart';
 import '../tool_text.dart';
 import 'card_texts.dart';
+import 'skipped_card.dart';
 import 'track_rows_preview.dart';
 
 final _log = Logger('ai.confirm_card');
@@ -62,6 +65,61 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
     final message = widget.message;
     final call = callOf(message);
     final pending = message.state == AiMessageState.pending;
+    final confirm = confirmOf(message);
+    if (!pending) {
+      final runningTools = ref.watch(
+        chatSessionProvider.select(
+          (s) =>
+              s.conversationId == message.conversationId &&
+              s.turnState == TurnState.runningTools,
+        ),
+      );
+      if (!runningTools) {
+        final interruption = ref.watch(
+          chatMessagesProvider(message.conversationId).select(
+            (m) => cardRoundInterruptionOf(
+              m.value?.messages ?? const <AiMessage>[],
+              message,
+            ),
+          ),
+        );
+        final stopDebt = ref.watch(
+          chatSessionProvider.select(
+            (s) => s.conversationId == message.conversationId && s.hasStopDebt,
+          ),
+        );
+        final recoveryPending = ref.watch(
+          chatSessionProvider.select(
+            (s) =>
+                s.conversationId == message.conversationId && s.recoveryPending,
+          ),
+        );
+        final haltedReason = switch (interruption) {
+          CardRoundInterruption.priorCall => SkipReason.interrupted,
+          CardRoundInterruption.closedWithoutPriorCall =>
+            SkipReason.interrupted,
+          CardRoundInterruption.none when stopDebt => SkipReason.stopped,
+          CardRoundInterruption.none when recoveryPending =>
+            SkipReason.interrupted,
+          CardRoundInterruption.none when confirm == null =>
+            SkipReason.interrupted,
+          CardRoundInterruption.none => null,
+        };
+        if (haltedReason != null) {
+          final closedByApp =
+              interruption == CardRoundInterruption.closedWithoutPriorCall ||
+              (interruption == CardRoundInterruption.none &&
+                  !stopDebt &&
+                  recoveryPending);
+          return buildSkippedActionCard(
+            l10n,
+            message,
+            why: haltedReason,
+            closedByApp: closedByApp,
+          );
+        }
+      }
+    }
     final live =
         pending &&
         ref.watch(
@@ -70,7 +128,9 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
             seq: message.seq,
           )),
         );
-    final confirm = confirmOf(message);
+    final settlementPending =
+        live &&
+        ref.watch(chatCardSettlementPendingProvider(message.conversationId));
     final approvedScope =
         !pending &&
             confirm?.status == ConfirmStatus.allowed &&
@@ -114,7 +174,9 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
       subtitle: pending
           ? l10n.aiChatCardNeedsAllow(tool)
           : joinLine([
-              l10n.aiChatCardAllowedByUser,
+              confirm == null
+                  ? l10n.aiChatCardAutomatic
+                  : l10n.aiChatCardAllowedByUser,
               toolGroupLabel(l10n, request.tool),
             ]),
       body: tracks == null || tracks.isEmpty
@@ -126,14 +188,14 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
           : [
               KActionCardAction(
                 label: l10n.aiChatCardDeny,
-                onPressed: _answering
+                onPressed: _answering || settlementPending
                     ? null
                     : () => unawaited(_answer(() => controller.deny(id))),
               ),
               KActionCardAction(
                 label: l10n.aiChatCardAllow,
                 primary: true,
-                onPressed: _answering || previewLoading
+                onPressed: _answering || previewLoading || settlementPending
                     ? null
                     : () => unawaited(
                         _answer(

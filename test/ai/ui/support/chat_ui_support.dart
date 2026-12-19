@@ -56,17 +56,28 @@ class FakeChatSession extends ChatSessionController {
   }
 
   /// Moves the turn to [turn] (the dots follow it).
-  void setTurn(TurnState turn) => state = ChatSessionState(
-    conversationId: state.conversationId,
-    turnState: turn,
-  );
+  void setTurn(TurnState turn) => state = state.copyWith(turnState: turn);
 
   /// Shows [view] as the card of the round that just failed.
   void setView(ChatOutcomeView? view) => state = ChatSessionState(
     conversationId: state.conversationId,
     turnState: state.turnState,
     lastView: view,
+    hasStopDebt: state.hasStopDebt,
+    recoveryPending: state.recoveryPending,
+    liveSaveFailed: state.liveSaveFailed,
   );
+
+  /// Sets whether the open conversation has an uncommitted user Stop.
+  void setStopDebt(bool value) => state = state.copyWith(hasStopDebt: value);
+
+  /// Sets whether restart recovery is still pending for the open conversation.
+  void setRecoveryPending(bool value) =>
+      state = state.copyWith(recoveryPending: value);
+
+  /// Sets whether the open conversation suffered a live store-write failure.
+  void setLiveSaveFailed(bool value) =>
+      state = state.copyWith(liveSaveFailed: value);
 
   /// What `allow` and `deny` answer, and when (a completer holds the answer
   /// back; null answers at once).

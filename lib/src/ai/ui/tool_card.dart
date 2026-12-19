@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,7 +6,10 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../domain/conversation/ai_message.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/conversation/track_ref_snapshot.dart';
+import '../domain/loop/loop_state.dart';
+import '../state/chat_session.dart';
 import 'cards/track_rows_preview.dart';
+import 'cards/unknown_result_card.dart';
 import 'chat_row_extent.dart';
 import 'markdown/chat_markdown_model.dart' show chatListMaxRows;
 import 'tool_result_rows.dart';
@@ -13,27 +17,45 @@ import 'tool_text.dart';
 
 /// A tool the assistant called: folded to a header (icon, name, one-line
 /// result, chevron) and opened to the arguments and the result. While the tool
-/// runs the name reads "Đang chạy: …" and a spinner takes the chevron's place.
-class ToolCard extends StatefulWidget {
+/// runs (and the turn is actively executing tools) the name reads "Đang chạy:
+/// …" and a spinner takes the chevron's place; a row left `running` after an
+/// interruption renders immediately as an unknown-result card with no spinner.
+class ToolCard extends ConsumerStatefulWidget {
   const ToolCard({super.key, required this.message});
 
   final AiMessage message;
 
   @override
-  State<ToolCard> createState() => _ToolCardState();
+  ConsumerState<ToolCard> createState() => _ToolCardState();
 }
 
-class _ToolCardState extends State<ToolCard> {
+class _ToolCardState extends ConsumerState<ToolCard> {
   bool _open = false;
 
   @override
   Widget build(BuildContext context) {
+    final isRunningRow = widget.message.state == AiMessageState.running;
+    final running =
+        isRunningRow &&
+        ref.watch(
+          chatSessionProvider.select(
+            (s) =>
+                s.conversationId == widget.message.conversationId &&
+                s.turnState == TurnState.runningTools,
+          ),
+        );
+    if (isRunningRow && !running) {
+      return Padding(
+        padding: const EdgeInsets.only(top: KSpace.x3),
+        child: UnknownResultCard(message: widget.message),
+      );
+    }
+
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final call = widget.message.parts.whereType<ToolCallPart>().firstOrNull;
     final result = widget.message.parts.whereType<ToolResultPart>().firstOrNull;
-    final running = widget.message.state == AiMessageState.running;
     final name = toolDisplayName(l10n, call?.name ?? result?.name ?? '');
     final resultText = result == null
         ? ''

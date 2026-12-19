@@ -5,6 +5,7 @@ import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/may_execute.dart';
 import 'package:hilody/src/ai/ui/cards/skipped_card.dart';
 
+import '../support/chat_ui_support.dart';
 import 'card_harness.dart';
 
 final _call = writeCall('create_playlist', {
@@ -177,7 +178,7 @@ void main() {
           message: _skipped(interruptedSkippedText),
           reason: SkipReason.interrupted,
           title: 'Không chạy',
-          why: null,
+          why: 'Việc trước trong lượt này bị gián đoạn.',
         ),
         (
           name: 'skipped because an earlier action was interrupted (Ask)',
@@ -187,7 +188,7 @@ void main() {
           ),
           reason: SkipReason.interrupted,
           title: 'Không chạy',
-          why: null,
+          why: 'Việc trước trong lượt này bị gián đoạn.',
         ),
         (
           name: 'skipped for a reason this build does not know',
@@ -253,6 +254,98 @@ void main() {
       await pumpCard(tester, flattened);
       expect(find.text('Không chạy'), findsOneWidget);
       expect(find.text('Đã từ chối'), findsNothing);
+      expectNoButtons();
+    },
+  );
+
+  testWidgets(
+    'interrupted card after an earlier unknown call names the earlier action',
+    (tester) async {
+      final firstCall = writeCall('queue_tracks', {
+        'trackIds': [1, 2],
+      }, id: 't1-r1-1');
+      final secondCall = writeCall('create_playlist', {
+        'name': 'Giống Blinding Lights',
+        'trackIds': [1, 2, 3, 4, 5, 6],
+      }, id: 't1-r1-2');
+      final assistant = chatMessage(
+        2,
+        role: AiMessageRole.assistant,
+        state: AiMessageState.complete,
+        parts: [firstCall, secondCall],
+      );
+      final unknown = toolRow(
+        3,
+        state: AiMessageState.unknown,
+        parts: [firstCall],
+      );
+      final skipped = toolRow(
+        4,
+        state: AiMessageState.skipped,
+        parts: [secondCall, errorResult(secondCall, interruptedSkippedText)],
+      );
+      await pumpCard(
+        tester,
+        skipped,
+        messages: [userRow(1), assistant, unknown, skipped],
+      );
+      expect(find.text('Không chạy'), findsOneWidget);
+      expect(
+        find.text('Việc trước trong lượt này bị gián đoạn.'),
+        findsOneWidget,
+      );
+      expectNoButtons();
+    },
+  );
+
+  testWidgets(
+    'D5 interrupted card with no prior interrupted call names Hilody closing',
+    (tester) async {
+      final firstCall = writeCall('queue_tracks', {
+        'trackIds': [1, 2],
+      }, id: 't1-r1-1');
+      final secondCall = writeCall('create_playlist', {
+        'name': 'Dua Lipa mix',
+        'trackIds': [1, 2, 3, 4, 5],
+      }, id: 't1-r1-2');
+      final assistant = chatMessage(
+        2,
+        role: AiMessageRole.assistant,
+        state: AiMessageState.complete,
+        parts: [firstCall, secondCall],
+      );
+      final done = toolRow(
+        3,
+        state: AiMessageState.done,
+        parts: [
+          firstCall,
+          ToolResultPart(
+            id: firstCall.id,
+            name: firstCall.name,
+            content: const [TextPart('{"queued":2}')],
+          ),
+        ],
+      );
+      final skipped = toolRow(
+        4,
+        state: AiMessageState.skipped,
+        parts: [
+          secondCall,
+          ConfirmPart(
+            callId: secondCall.id,
+            status: ConfirmStatus.denied,
+            reason: 'interrupted',
+          ),
+          errorResult(secondCall, interruptedSkippedText),
+        ],
+      );
+      await pumpCard(
+        tester,
+        skipped,
+        messages: [userRow(1), assistant, done, skipped],
+      );
+      expect(find.text('Không chạy'), findsOneWidget);
+      expect(find.text('Lượt bị gián đoạn khi đóng Hilody.'), findsOneWidget);
       expectNoButtons();
     },
   );

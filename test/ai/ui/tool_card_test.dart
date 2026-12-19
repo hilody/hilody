@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/ui/tool_card.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
@@ -16,23 +18,43 @@ Future<void> _pump(
   WidgetTester tester,
   AiMessage message, {
   bool disableAnimations = false,
-}) => tester.pumpWidget(
-  ProviderScope(
-    overrides: [trackRowLoaderProvider.overrideWithValue((ids) async => [])],
-    child: MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context)
-            .copyWith(disableAnimations: disableAnimations),
-        child: child!,
-      ),
-      home: Scaffold(
-        body: SingleChildScrollView(child: ToolCard(message: message)),
+  TurnState turnState = TurnState.idle,
+  Locale? locale,
+}) async {
+  final session = FakeChatSession();
+  final container = ProviderContainer(
+    overrides: [
+      ...chatUiOverrides(session: session),
+      trackRowLoaderProvider.overrideWithValue((ids) async => []),
+    ],
+  );
+  addTearDown(container.dispose);
+  container.read(fakeChatMessagesProvider.notifier).set([message]);
+  container.read(chatSessionProvider);
+  session.setTurn(turnState);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        locale: locale,
+        localizationsDelegates: [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(disableAnimations: disableAnimations),
+          child: child!,
+        ),
+        home: Scaffold(
+          body: SingleChildScrollView(child: ToolCard(message: message)),
+        ),
       ),
     ),
-  ),
-);
+  );
+  await tester.pump();
+}
 
 AiMessage _tool({
   required AiMessageState state,
@@ -92,9 +114,14 @@ void main() {
   testWidgets('running state shows the running title instead of the name', (
     tester,
   ) async {
-    await _pump(tester, _tool(state: AiMessageState.running, result: false));
+    await _pump(
+      tester,
+      _tool(state: AiMessageState.running, result: false),
+      turnState: TurnState.runningTools,
+    );
     expect(find.text('Running: Search the library'), findsOneWidget);
     expect(find.text('Search the library'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
   testWidgets('with animations off a running card holds still', (tester) async {
@@ -102,11 +129,52 @@ void main() {
       tester,
       _tool(state: AiMessageState.running, result: false),
       disableAnimations: true,
+      turnState: TurnState.runningTools,
     );
     // A spinner that keeps animating would never settle.
     await tester.pumpAndSettle();
     expect(find.text('Running: Search the library'), findsOneWidget);
   });
+
+  testWidgets(
+    'running row when turnState != runningTools shows unknown result with no '
+    'spinner (state 4)',
+    (tester) async {
+      final write = chatMessage(
+        2,
+        role: AiMessageRole.tool,
+        state: AiMessageState.running,
+        parts: [
+          ToolCallPart.parsed(
+            id: 'c1',
+            name: 'queue_tracks',
+            args: const {
+              'trackIds': [1, 2, 3, 4, 5],
+            },
+          ),
+        ],
+      );
+      await _pump(
+        tester,
+        write,
+        turnState: TurnState.error,
+        locale: const Locale('vi'),
+      );
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.textContaining('Đang chạy:'), findsNothing);
+      expect(
+        find.text('Không rõ kết quả: thêm 5 bài vào hàng đợi'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Việc này bị gián đoạn, không rõ đã xong chưa. '
+          'Xem Hàng đợi trước khi nhờ AI làm lại.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 
   group('long results', () {
     AiMessage tool(String name, String json) => chatMessage(
