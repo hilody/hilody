@@ -1,18 +1,42 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/data/loop_store_adapter.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/loop_driver.dart';
 import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/domain/tools/item_caps.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 
 import 'loop_fixtures.dart';
+
+class _HookedLoopStore extends LoopStoreAdapter {
+  _HookedLoopStore(super.store);
+
+  Future<bool> Function(int messageId, AiPart part)? onPutRunningPart;
+  Future<CallStart> Function(int messageId, bool write)? onStartCall;
+
+  @override
+  Future<bool> putRunningPart(int messageId, AiPart part) =>
+      onPutRunningPart != null
+      ? onPutRunningPart!(messageId, part)
+      : super.putRunningPart(messageId, part);
+
+  @override
+  Future<CallStart> startCall(int messageId, {required bool write}) =>
+      onStartCall != null
+      ? onStartCall!(messageId, write)
+      : super.startCall(messageId, write: write);
+}
 
 const _startSent = ToolSent(
   state: SentState.started,
@@ -378,6 +402,717 @@ void main() {
       );
       expect(seenRefs!.resolve('src.other', 'a1.0'), isNull);
       expect(seenRefs!.resolve('src.yt', 'x9.0'), isNull);
+    });
+  });
+
+  group('Round 1 fixes: start-record gating, merge, terminal records, cleanup', () {
+    late Rig rig;
+    tearDown(() => rig.dispose());
+
+    test('Fix 1a: delayed first callback released after timeout yields zero runner invocations', () async {
+      final queueGate = Completer<void>();
+      final detachedFinished = Completer<void>();
+      var runnerCalls = 0;
+      bool? recordResult;
+
+      final src = FakeTool(
+        'slow_queue_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          try {
+            await queueGate.future;
+            final ok = await env.recordSent(_startSent);
+            recordResult = ok;
+            if (!ok || env.cancelled()) {
+              return const ToolOutcome.error('cancelled');
+            }
+            runnerCalls++;
+            return const ToolOutcome.ok('{"items":[]}', sent: _finalSent);
+          } finally {
+            if (!detachedFinished.isCompleted) detachedFinished.complete();
+          }
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        script: [
+          replies('', calls: [toolCall('slow_queue_source')]),
+          replies('timed out'),
+        ],
+      );
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(toolTimeout: const Duration(milliseconds: 25));
+
+      await rig.send('find');
+      // Release the queued callback only after timeout has finalized the card.
+      queueGate.complete();
+      await detachedFinished.future;
+
+      expect(recordResult, isFalse);
+      expect(runnerCalls, 0);
+      final card = (await rig.cards()).single;
+      expect(card.state, AiMessageState.error);
+      expect(card.parts.whereType<SentPart>().single.state, SentState.nothing);
+    });
+
+    test('Fix 1b: in-flight start write delayed across timeout rejects dispatch even if write commits', () async {
+      final writeEntered = Completer<void>();
+      final releaseWrite = Completer<void>();
+      final detachedFinished = Completer<void>();
+      var runnerCalls = 0;
+      bool? recordResult;
+
+      final src = FakeTool(
+        'inflight_timeout_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          try {
+            final ok = await env.recordSent(_startSent);
+            recordResult = ok;
+            if (!ok || env.cancelled()) {
+              return const ToolOutcome.error('cancelled');
+            }
+            runnerCalls++;
+            return const ToolOutcome.ok('{"items":[]}', sent: _finalSent);
+          } finally {
+            if (!detachedFinished.isCompleted) detachedFinished.complete();
+          }
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        script: [
+          replies('', calls: [toolCall('inflight_timeout_source')]),
+          replies('timed out'),
+        ],
+      );
+      final hooked = _HookedLoopStore(rig.store);
+      hooked.onPutRunningPart = (id, part) async {
+        if (!writeEntered.isCompleted) writeEntered.complete();
+        await releaseWrite.future;
+        // Simulate a write that committed before timeout's transition or returned true.
+        return true;
+      };
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(
+        store: hooked,
+        toolTimeout: const Duration(milliseconds: 25),
+      );
+
+      final sending = rig.send('find');
+      await writeEntered.future;
+      await sending;
+      releaseWrite.complete();
+      await detachedFinished.future;
+
+      expect(recordResult, isFalse);
+      expect(runnerCalls, 0);
+      final card = (await rig.cards()).single;
+      expect(card.state, AiMessageState.error);
+      expect(card.parts.whereType<SentPart>().single.state, SentState.nothing);
+    });
+
+    test('Fix 1c: Stop during recordSent write rejects dispatch and leaves zero runner invocations', () async {
+      final writeEntered = Completer<void>();
+      final releaseWrite = Completer<void>();
+      var runnerCalls = 0;
+      bool? recordResult;
+
+      final src = FakeTool(
+        'stop_during_write_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          final ok = await env.recordSent(_startSent);
+          recordResult = ok;
+          if (!ok || env.cancelled()) {
+            return const ToolOutcome.error('stopped', sent: ToolSent.nothing());
+          }
+          runnerCalls++;
+          return const ToolOutcome.ok('{"items":[]}', sent: _finalSent);
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        script: [
+          replies('', calls: [toolCall('stop_during_write_source')]),
+          replies('never'),
+        ],
+      );
+      final hooked = _HookedLoopStore(rig.store);
+      hooked.onPutRunningPart = (id, part) async {
+        writeEntered.complete();
+        await releaseWrite.future;
+        return rig.store.putRunningPart(id, part);
+      };
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(store: hooked);
+
+      final started = await rig.driver.send([const TextPart('go')]);
+      await writeEntered.future;
+      final stopping = rig.driver.stop();
+      releaseWrite.complete();
+      await stopping;
+      await (started as DriverStarted).done;
+
+      expect(recordResult, isFalse);
+      expect(runnerCalls, 0);
+      final card = (await rig.cards()).single;
+      expect(card.state, AiMessageState.error);
+      expect(card.parts.whereType<SentPart>().single.state, SentState.nothing);
+    });
+
+    test('Fix 1d: Stop during settings lookup or startCall prevents tool invocation', () async {
+      var runnerCalls = 0;
+      final src = FakeTool(
+        'stop_before_run_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          runnerCalls++;
+          return const ToolOutcome.ok('{"items":[]}', sent: _finalSent);
+        },
+      );
+      // 1) Stop during ToolBatch._runOne settings() lookup.
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        script: [
+          replies('', calls: [toolCall('stop_before_run_source')]),
+          replies('never'),
+        ],
+      );
+      var settingsCalls = 0;
+      final settingsEntered = Completer<void>();
+      final releaseSettings = Completer<void>();
+      rig.env.onSettings = () async {
+        settingsCalls++;
+        // Call 1: _pump before model round, Call 2: ModelRound, Call 3: _pump
+        // before RunTools, Call 4: ToolBatch._runOne.
+        if (settingsCalls == 4) {
+          settingsEntered.complete();
+          await releaseSettings.future;
+        }
+      };
+      final started0 = await rig.driver.send([const TextPart('go')]);
+      await settingsEntered.future;
+      final stopping0 = rig.driver.stop();
+      releaseSettings.complete();
+      await stopping0;
+      await (started0 as DriverStarted).done;
+
+      expect(runnerCalls, 0);
+      final card0 = (await rig.cards()).single;
+      expect(card0.state, AiMessageState.skipped);
+      expect(card0.parts.whereType<SentPart>().single.state, SentState.nothing);
+      await rig.dispose();
+
+      // 2) Stop during ToolBatch._runOne startCall().
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        script: [
+          replies('', calls: [toolCall('stop_before_run_source')]),
+          replies('never'),
+        ],
+      );
+      final startEntered = Completer<void>();
+      final releaseStart = Completer<void>();
+      final hooked = _HookedLoopStore(rig.store);
+      hooked.onStartCall = (id, write) async {
+        final res = await LoopStoreAdapter(rig.store)
+            .startCall(id, write: write);
+        startEntered.complete();
+        await releaseStart.future;
+        return res;
+      };
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(store: hooked);
+
+      final started = await rig.driver.send([const TextPart('go')]);
+      await startEntered.future;
+      final stopping = rig.driver.stop();
+      releaseStart.complete();
+      await stopping;
+      await (started as DriverStarted).done;
+
+      expect(runnerCalls, 0);
+      final card = (await rig.cards()).single;
+      expect(card.state, AiMessageState.error);
+      expect(card.parts.whereType<SentPart>().single.state, SentState.nothing);
+    });
+
+    test('Fix 1e: forced false return from putRunningPart prevents dispatch and leaves no phantom start', () async {
+      var runnerCalls = 0;
+      bool? recordResult;
+      final src = FakeTool(
+        'false_write_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          final ok = await env.recordSent(_startSent);
+          recordResult = ok;
+          if (!ok) {
+            return const ToolOutcome.error('could not record start');
+          }
+          runnerCalls++;
+          return const ToolOutcome.ok('{"items":[]}', sent: _finalSent);
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        script: [
+          replies('', calls: [toolCall('false_write_source')]),
+          replies('ok'),
+        ],
+      );
+      final hooked = _HookedLoopStore(rig.store);
+      hooked.onPutRunningPart = (_, _) async => false;
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(store: hooked);
+
+      await rig.send('find');
+
+      expect(recordResult, isFalse);
+      expect(runnerCalls, 0);
+      final card = (await rig.cards()).single;
+      expect(card.state, AiMessageState.error);
+      final sent = card.parts.whereType<SentPart>().single;
+      expect(sent.state, SentState.nothing);
+      expect(TurnItemUsage.fromParts(card.parts).sourceRuns, 0);
+    });
+
+    test('Fix 1f: thrown putRunningPart prevents dispatch, leaves no phantom start on run 1, and keeps earlier committed run on run 2', () async {
+      var run1Calls = 0;
+      var run2Calls = 0;
+      var putAttempt = 0;
+
+      const start2 = ToolSent(
+        state: SentState.started,
+        installId: 'src.yt',
+        source: 'YouTube',
+        runs: [
+          SentRun(
+            script: 'search',
+            fields: [SentField(label: 'query', value: 'shape of you')],
+          ),
+          SentRun(script: 'home'),
+        ],
+      );
+
+      final failFirst = FakeTool(
+        'throw_first_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          final ok = await env.recordSent(_startSent);
+          if (!ok) return const ToolOutcome.error('not sent');
+          run1Calls++;
+          return const ToolOutcome.ok('{"items":[]}', sent: _finalSent);
+        },
+      );
+      final failSecond = FakeTool(
+        'throw_second_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          if (!await env.recordSent(_startSent)) {
+            return const ToolOutcome.error('not sent');
+          }
+          run2Calls++;
+          if (!await env.recordSent(start2)) {
+            return const ToolOutcome.error('second not sent');
+          }
+          run2Calls++;
+          return const ToolOutcome.ok('{"items":[]}', sent: _finalSent);
+        },
+      );
+
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [failFirst, failSecond],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('throw_first_source'),
+              toolCall('throw_second_source'),
+            ],
+          ),
+          replies('recovered'),
+        ],
+      );
+      final hooked = _HookedLoopStore(rig.store);
+      hooked.onPutRunningPart = (id, part) async {
+        putAttempt++;
+        if (putAttempt == 1 || putAttempt == 3) {
+          throw StateError('transient sqlite busy');
+        }
+        return rig.store.putRunningPart(id, part);
+      };
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(store: hooked);
+
+      await rig.send('go');
+
+      // First tool threw on first start write -> zero invocations, SentState.nothing, 0 budget.
+      expect(run1Calls, 0);
+      // Second tool committed run 1, threw on run 2 -> only run 1 ran, card retains run 1 only.
+      expect(run2Calls, 1);
+
+      final cards = await rig.cards();
+      expect(cards, hasLength(2));
+      final sent0 = cards[0].parts.whereType<SentPart>().single;
+      expect(sent0.state, SentState.nothing);
+      expect(TurnItemUsage.fromParts(cards[0].parts).sourceRuns, 0);
+
+      final sent1 = cards[1].parts.whereType<SentPart>().single;
+      expect(sent1.state, SentState.started);
+      expect(sent1.runs, _startSent.runs);
+      expect(TurnItemUsage.fromParts(cards[1].parts).sourceRuns, 1);
+    });
+
+    test('Fix 2: start followed by empty or smaller error outcome keeps committed start, runs, rateLimited, and counts usage', () async {
+      TurnItemUsage? seenNext;
+      const twoRunsStart = ToolSent(
+        state: SentState.started,
+        installId: 'src.yt',
+        source: 'YouTube',
+        runs: [
+          SentRun(script: 'search'),
+          SentRun(script: 'detail'),
+        ],
+      );
+      final contradictory = FakeTool(
+        'contradictory_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          expect(await env.recordSent(twoRunsStart), isTrue);
+          return const ToolOutcome.error(
+            'refused later',
+            sent: ToolSent(state: SentState.nothing, rateLimited: true),
+          );
+        },
+      );
+      final observer = FakeTool(
+        'check_usage_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          seenNext = await env.turnUsage();
+          return const ToolOutcome.ok('{"ok":true}', sent: ToolSent.nothing());
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [contradictory, observer],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('contradictory_source'),
+              toolCall('check_usage_source'),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+
+      await rig.send('go');
+
+      final cards = await rig.cards();
+      final sent0 = cards[0].parts.whereType<SentPart>().single;
+      expect(sent0.state, SentState.started);
+      expect(sent0.installId, 'src.yt');
+      expect(sent0.source, 'YouTube');
+      expect(sent0.runs, twoRunsStart.runs);
+      expect(sent0.rateLimited, isTrue);
+
+      expect(seenNext, isNotNull);
+      expect(seenNext!.sourceRuns, 2);
+      expect(seenNext!.runsForSource('src.yt'), 2);
+      expect(seenNext!.isSourceRateLimited('src.yt'), isTrue);
+    });
+
+    test('Fix 3a: malformed args and final-round refusal on a known source store SentPart(nothing)', () async {
+      final src = FakeTool('search_source', group: AiToolGroup.onlineSources);
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        script: [
+          // Round 1: malformed (non-JSON string) args -> terminal completeRound insert.
+          (ctl) async => RunOk(
+            jsonEncode({
+              'finish': 'tool_calls',
+              'text': '',
+              'toolCalls': [
+                {'name': 'search_source', 'args': '{bad json'},
+              ],
+              'provider': {'blob': 1},
+            }),
+            pluginVersion: '3',
+          ),
+          // Round 2 (final round when maxRounds = 1): final-round refusal -> terminal completeRound insert.
+          replies('', calls: [toolCall('search_source')]),
+        ],
+      );
+      rig.env.current = const LoopSettings(maxRounds: 1);
+
+      await rig.send('go');
+
+      final cards = await rig.cards();
+      expect(cards, hasLength(2));
+      expect(cards[0].state, AiMessageState.skipped);
+      expect(
+        cards[0].parts.whereType<SentPart>().single.state,
+        SentState.nothing,
+      );
+      expect(cards[1].state, AiMessageState.skipped);
+      expect(
+        cards[1].parts.whereType<SentPart>().single.state,
+        SentState.nothing,
+      );
+      expect(src.runs, isEmpty);
+    });
+
+    test('Fix 3b: Stop and new send while a source sibling waits behind a pending write add SentPart(nothing)', () async {
+      final writeA = FakeTool(
+        'write_a',
+        risk: ToolRisk.write,
+        group: AiToolGroup.queueEdit,
+      );
+      final src = FakeTool('search_source', group: AiToolGroup.onlineSources);
+
+      // 1) Stop while waiting on write_a:pending with search_source:allowed sibling.
+      rig = await Rig.create(
+        permission: AiPermission.ask,
+        tools: [writeA, src],
+        script: [
+          replies('', calls: [toolCall('write_a'), toolCall('search_source')]),
+          replies('never'),
+        ],
+      );
+      await rig.send('first');
+      expect(rig.driver.turnState, TurnState.awaitingConfirm);
+
+      await rig.driver.stop();
+      final afterStop = await rig.cards();
+      expect(cardStates(afterStop), [
+        'write_a:skipped',
+        'search_source:skipped',
+      ]);
+      expect(afterStop[0].parts.whereType<SentPart>(), isEmpty);
+      expect(
+        afterStop[1].parts.whereType<SentPart>().single.state,
+        SentState.nothing,
+      );
+
+      // 2) New send while waiting on write_a:pending with search_source:allowed sibling.
+      rig.runner.script
+        ..clear()
+        ..add(
+          replies('', calls: [toolCall('write_a'), toolCall('search_source')]),
+        )
+        ..add(replies('fresh reply'));
+      await rig.send('second');
+      expect(rig.driver.turnState, TurnState.awaitingConfirm);
+
+      await rig.send('new message');
+      final allCards = await rig.cards();
+      expect(allCards, hasLength(4));
+      expect(allCards[3].state, AiMessageState.skipped);
+      expect(
+        allCards[3].parts.whereType<SentPart>().single.state,
+        SentState.nothing,
+      );
+    });
+
+    test('Fix 3c: restart recovery skips open source sibling with SentPart(nothing) while running->unknown keeps real start', () async {
+      final src = FakeTool('search_source', group: AiToolGroup.onlineSources);
+      rig = await Rig.create(permission: AiPermission.readOnly, tools: [src]);
+      final seeded = await rig.seedRound(['search_source', 'search_source']);
+      // Simulate card 0 started running and committed a start record before crash;
+      // card 1 stayed allowed.
+      await rig.store.transition(
+        seeded[0].id,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      final call0 = callOf(seeded[0])!;
+      final realStart = _startSent.toPart(call0.id);
+      expect(await rig.store.putRunningPart(seeded[0].id, realStart), isTrue);
+
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(recoveryPending: true);
+      expect(await rig.driver.recoverAfterRestart(), isTrue);
+
+      final after = await rig.cards();
+      expect(cardStates(after), [
+        'search_source:unknown',
+        'search_source:skipped',
+      ]);
+      // Running -> unknown kept the real committed start record (state-only).
+      expect(after[0].parts.whereType<SentPart>().single, realStart);
+      // Unstarted sibling skipped by recovery gets SentPart(nothing).
+      expect(
+        after[1].parts.whereType<SentPart>().single.state,
+        SentState.nothing,
+      );
+    });
+
+    test('Fix 4: clearProviderBlobs then Retry keeps per-turn source cap and rate-limit history; new send resets', () async {
+      final observedUsages = <TurnItemUsage>[];
+      const fourRuns = ToolSent(
+        state: SentState.finished,
+        installId: 'src.yt',
+        source: 'YouTube',
+        hosts: ['music.youtube.com'],
+        runs: [
+          SentRun(script: 'search'),
+          SentRun(script: 'search'),
+          SentRun(script: 'detail'),
+          SentRun(script: 'related'),
+        ],
+        rateLimited: true,
+      );
+      final src = FakeTool(
+        'search_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          observedUsages.add(await env.turnUsage());
+          if (args['tag'] == 'seed') {
+            return const ToolOutcome.ok('{"items":[]}', sent: fourRuns);
+          }
+          return const ToolOutcome.ok(
+            '{"items":[]}',
+            sent: ToolSent.nothing(installId: 'src.yt'),
+          );
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        script: [
+          // Turn 1, Round 1: source tool executes 4 runs and hits rate limit.
+          replies(
+            '',
+            calls: [
+              toolCall('search_source', {'tag': 'seed'}),
+            ],
+          ),
+          // Turn 1, Round 2: model round fails -> retryable turn.
+          (ctl) async => const RunFailed(RunFailReason.internal),
+          // Turn 1, Retry Round: checks turnUsage after clearProviderBlobs.
+          replies(
+            '',
+            calls: [
+              toolCall('search_source', {'tag': 'after_retry'}),
+            ],
+          ),
+          replies('retry done'),
+          // Turn 2 (new send): checks turnUsage reset.
+          replies(
+            '',
+            calls: [
+              toolCall('search_source', {'tag': 'new_turn'}),
+            ],
+          ),
+          replies('turn 2 done'),
+        ],
+      );
+
+      await rig.send('turn 1');
+      expect(rig.driver.turnState, TurnState.error);
+
+      // Provider removed / reinstalled: clears blobs and flattens turn 1.
+      expect(await rig.store.clearProviderBlobs(installId: 'plug'), 1);
+      // Discarded tool card is deleted under S11.
+      expect(await rig.cards(), isEmpty);
+
+      // Retry must still see the 4 runs and rateLimited flag from before cleanup.
+      await ((await rig.driver.retry()) as DriverStarted).done;
+      expect(observedUsages, hasLength(2));
+      expect(observedUsages[1].sourceRuns, 4);
+      expect(observedUsages[1].runsForSource('src.yt'), 4);
+      expect(observedUsages[1].canRunSource('src.yt'), isFalse);
+      expect(observedUsages[1].isSourceRateLimited('src.yt'), isTrue);
+      // Aggregate metadata never leaks into the model request.
+      expect(
+        jsonEncode(rig.runner.requests[2].input),
+        isNot(contains('source_usage')),
+      );
+
+      // A new user message resets the cap and rate-limit history.
+      await rig.send('turn 2');
+      expect(observedUsages, hasLength(3));
+      expect(observedUsages[2].sourceRuns, 0);
+      expect(observedUsages[2].runsForSource('src.yt'), 0);
+      expect(observedUsages[2].canRunSource('src.yt'), isTrue);
+      expect(observedUsages[2].isSourceRateLimited('src.yt'), isFalse);
+    });
+
+    test('Fix 4b: repeated clearProviderBlobs + Retry cycles accumulate without reset or double counting', () async {
+      final observedUsages = <TurnItemUsage>[];
+      const twoRuns = ToolSent(
+        state: SentState.finished,
+        installId: 'src.yt',
+        source: 'YouTube',
+        runs: [
+          SentRun(script: 'search'),
+          SentRun(script: 'detail'),
+        ],
+      );
+      final src = FakeTool(
+        'search_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          observedUsages.add(await env.turnUsage());
+          if (args['tag'] == 'check') {
+            return const ToolOutcome.ok(
+              '{"items":[]}',
+              sent: ToolSent.nothing(),
+            );
+          }
+          return const ToolOutcome.ok('{"items":[]}', sent: twoRuns);
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('search_source', {'tag': 'r1'}),
+            ],
+          ),
+          (ctl) async => const RunFailed(RunFailReason.internal),
+          replies(
+            '',
+            calls: [
+              toolCall('search_source', {'tag': 'r2'}),
+            ],
+          ),
+          (ctl) async => const RunFailed(RunFailReason.internal),
+          replies(
+            '',
+            calls: [
+              toolCall('search_source', {'tag': 'check'}),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+
+      await rig.send('turn 1');
+      expect(await rig.store.clearProviderBlobs(installId: 'plug'), 1);
+
+      await ((await rig.driver.retry()) as DriverStarted).done;
+      expect(observedUsages[1].sourceRuns, 2);
+      expect(await rig.store.clearProviderBlobs(installId: 'plug'), 1);
+
+      await ((await rig.driver.retry()) as DriverStarted).done;
+      expect(observedUsages[2].sourceRuns, 4);
+      expect(observedUsages[2].runsForSource('src.yt'), 4);
+      expect(observedUsages[2].canRunSource('src.yt'), isFalse);
     });
   });
 }

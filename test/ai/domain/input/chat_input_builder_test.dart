@@ -261,6 +261,22 @@ void main() {
     expect(encoded, isNot(contains('Hidden Album')));
   });
 
+  test('SourceUsagePart on a user row never reaches the model request', () {
+    const usage = SourceUsagePart(
+      sourceRuns: 4,
+      runsByInstall: {'src.yt': 4},
+      rateLimitedInstalls: {'src.yt'},
+    );
+    expect(wireParts(const [usage]), isEmpty);
+
+    final history = [
+      user('find', extra: const [usage]),
+    ];
+    final encoded = jsonEncode(built(build(history)));
+    expect(encoded, isNot(contains('source_usage')));
+    expect(encoded, isNot(contains('src.yt')));
+  });
+
   test('final round sends same tools with toolChoice none', () {
     final h = [user('hi')];
     final a = built(build(h));

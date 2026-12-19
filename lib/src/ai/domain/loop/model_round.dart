@@ -188,17 +188,19 @@ class ModelRound {
     var limitHit = false;
     final drafts = <CardDraft>[];
     for (final c in output.calls) {
+      final isSource = ctx.isSourceCall(c.part);
       if (limitHit) {
         // Left non-terminal so the store skips it atomically with
         // limitSkippedText, or with tooLargeSkippedText when the blob is over
         // its cap.
-        drafts.add(CardDraft(call: c.part));
+        drafts.add(CardDraft(call: c.part, isSource: isSource));
         continue;
       }
       if (c.refusal != null) {
         drafts.add(
           CardDraft(
             call: c.part,
+            isSource: isSource,
             terminal: (
               state: AiMessageState.skipped,
               text: refusalText(c.refusal!),
@@ -214,6 +216,7 @@ class ModelRound {
         drafts.add(
           CardDraft(
             call: c.part,
+            isSource: isSource,
             terminal: (
               state: AiMessageState.error,
               text: check.refusal!,
@@ -222,7 +225,13 @@ class ModelRound {
           ),
         );
       } else {
-        drafts.add(CardDraft(call: c.part, needsConfirm: check.confirm));
+        drafts.add(
+          CardDraft(
+            call: c.part,
+            needsConfirm: check.confirm,
+            isSource: isSource,
+          ),
+        );
       }
     }
     try {

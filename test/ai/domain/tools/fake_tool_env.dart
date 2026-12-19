@@ -272,7 +272,7 @@ ToolEnv fakeEnv({
   FakePlaybackWrite? playbackWrite,
   FakePlaylistsWrite? playlistsWrite,
   TurnItemUsage usage = TurnItemUsage.none,
-  Future<void> Function(ToolSent sent)? recordSent,
+  Future<bool> Function(ToolSent sent)? recordSent,
   SourceRefs sourceRefs = SourceRefs.empty,
 }) => ToolEnv(
   library: library ?? FakeLibrary(),
@@ -284,6 +284,6 @@ ToolEnv fakeEnv({
   playlistsWrite: playlistsWrite ?? FakePlaylistsWrite(),
   playContextLabel: 'Trợ lý AI',
   turnUsage: () async => usage,
-  recordSent: recordSent ?? (_) async {},
+  recordSent: recordSent ?? (_) async => true,
   sourceRefs: () async => sourceRefs,
 );

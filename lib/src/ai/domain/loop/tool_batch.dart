@@ -63,13 +63,7 @@ class ToolBatch {
           return BatchEnd.failed;
         case BatchEnd.done:
           if (ctx.stopRequested) {
-            if (!await _skip(
-              card,
-              stoppedByUserText,
-              reason: 'stopped',
-              extra: const [ErrorPart(code: batchStoppedCode, kind: 'stopped')],
-              from: AiMessageState.allowed,
-            )) {
+            if (!await _skipStopped(card)) {
               return BatchEnd.failed;
             }
           } else {
@@ -152,6 +146,14 @@ class ToolBatch {
       await _trySkip(card, text, reason: reason, extra: extra, from: from) !=
       _SkipAttempt.failed;
 
+  Future<bool> _skipStopped(AiMessage card) => _skip(
+    card,
+    stoppedByUserText,
+    reason: 'stopped',
+    extra: const [ErrorPart(code: batchStoppedCode, kind: 'stopped')],
+    from: AiMessageState.allowed,
+  );
+
   Future<_SkipAttempt> _trySkip(
     AiMessage card,
     String text, {
@@ -160,16 +162,19 @@ class ToolBatch {
     AiMessageState? from,
   }) async {
     final call = callOf(card);
-    final tool = call == null ? null : ctx.env.registry.byName(call.name);
     // A row missing its call part cannot build skipped parts: quarantine it
     // with a state-only move (parts unchanged) so it never stays open.
     final parts = call == null
         ? null
         : [
-            ...skippedParts(card, call, text, reason: reason),
-            if (tool?.group == AiToolGroup.onlineSources &&
-                !extra.any((p) => p is SentPart))
-              SentPart(callId: call.id, state: SentState.nothing),
+            ...skippedParts(
+              card,
+              call,
+              text,
+              reason: reason,
+              isSource:
+                  ctx.isSourceCall(call) && !extra.any((p) => p is SentPart),
+            ),
             ...extra,
           ];
     try {
@@ -205,6 +210,9 @@ class ToolBatch {
     if (card == null || card.state != AiMessageState.allowed) {
       return BatchEnd.done;
     }
+    if (ctx.stopRequested) {
+      return await _skipStopped(card) ? BatchEnd.done : BatchEnd.failed;
+    }
     final call = callOf(card);
     if (call == null) {
       // A row missing its call part cannot run: quarantine it with a
@@ -236,6 +244,9 @@ class ToolBatch {
       }
     }
     final settings = await ctx.env.settings();
+    if (ctx.stopRequested) {
+      return await _skipStopped(card) ? BatchEnd.done : BatchEnd.failed;
+    }
     final tool = ctx.env.registry.byName(call.name);
 
     final refusal = _storedRefusal(call, tool, settings.maxRounds);
@@ -247,6 +258,9 @@ class ToolBatch {
 
     final conversation = snap.conversation;
     final plugin = await ctx.env.plugin(conversation);
+    if (ctx.stopRequested) {
+      return await _skipStopped(card) ? BatchEnd.done : BatchEnd.failed;
+    }
     // The Allow is bound to the call the user saw: its hash is stored with
     // the card, so the check holds after a restart too. A card that needed no
     // confirmation has none.
@@ -325,46 +339,97 @@ class ToolBatch {
     ToolCallPart call,
     AiTool tool,
   ) async {
+    final isWrite = tool.risk == ToolRisk.write;
+    if (ctx.stopRequested) {
+      final text = isWrite ? writeStoppedBeforeChangeText : stoppedByUserText;
+      final parts = [
+        ...finishedParts(
+          card,
+          call,
+          errorResult(call, text),
+          sent: tool.group == AiToolGroup.onlineSources
+              ? SentPart(callId: call.id, state: SentState.nothing)
+              : null,
+        ),
+        if (!isWrite) const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+      ];
+      return await _guard(
+            () => ctx.store.transition(
+              card.id,
+              from: AiMessageState.running,
+              to: AiMessageState.error,
+              parts: parts,
+            ),
+          )
+          ? BatchEnd.done
+          : BatchEnd.failed;
+    }
     var timedOut = false;
     // A Stop that came before the timeout keeps its own wording.
     var stoppedFirst = false;
+    var finalizing = false;
     final confirm = confirmOf(card);
     final approvedTrackIds =
         confirm?.status == ConfirmStatus.allowed &&
             confirm?.approvedTrackIds != null
         ? confirm!.approvedTrackIds!.toSet()
         : null;
-    SentPart? lastSent;
-    Future<void> recordSent(ToolSent sent) async {
-      final part = SentPart(
-        callId: call.id,
-        state: SentState.started,
-        installId: sent.installId,
-        source: sent.source,
-        hosts: sent.hosts,
-        runs: sent.runs,
-        handles: sent.handles,
-        rateLimited: sent.rateLimited,
-      );
-      lastSent = part;
-      await ctx.store.putRunningPart(card.id, part);
+    SentPart? committedSent;
+    Future<void>? inFlightStart;
+
+    bool isCancelled() => timedOut || ctx.stopRequested || finalizing;
+
+    Future<bool> recordSent(ToolSent sent) async {
+      if (isCancelled()) return false;
+      final prev = inFlightStart;
+      final done = Completer<void>();
+      inFlightStart = done.future;
+      try {
+        if (prev != null) await prev;
+        if (isCancelled()) return false;
+        final incoming = SentPart(
+          callId: call.id,
+          state: SentState.started,
+          installId: sent.installId,
+          source: sent.source,
+          hosts: sent.hosts,
+          runs: sent.runs,
+          handles: sent.handles,
+          rateLimited: sent.rateLimited,
+        );
+        final part = committedSent == null
+            ? incoming
+            : mergeSentParts(committedSent!, incoming);
+        final won = await ctx.store.putRunningPart(card.id, part);
+        if (!won || isCancelled()) return false;
+        committedSent = part;
+        return true;
+      } finally {
+        if (!done.isCompleted) done.complete();
+      }
     }
 
-    SentPart? sentFor(ToolSent? finalSent) =>
-        finalSent?.toPart(call.id) ??
-        lastSent ??
-        (tool.group == AiToolGroup.onlineSources
-            ? SentPart(callId: call.id, state: SentState.nothing)
-            : null);
+    SentPart? sentFor(ToolSent? finalSent) {
+      final finalPart = finalSent?.toPart(call.id);
+      if (committedSent != null) {
+        return finalPart == null
+            ? committedSent
+            : mergeSentParts(committedSent!, finalPart);
+      }
+      if (finalPart != null) return finalPart;
+      if (tool.group == AiToolGroup.onlineSources) {
+        return SentPart(callId: call.id, state: SentState.nothing);
+      }
+      return null;
+    }
 
     final env = ctx.env.toolEnv.copyWith(
       turnUsage: ctx.turnUsage,
-      cancelled: () => timedOut || ctx.stopRequested,
+      cancelled: isCancelled,
       approvedTrackIds: approvedTrackIds,
       recordSent: recordSent,
       sourceRefs: ctx.sourceRefs,
     );
-    final isWrite = tool.risk == ToolRisk.write;
     final pending = Future.sync(() => tool.run(call.args ?? const {}, env));
     ToolOutcome? outcome;
     var stillRunning = false;
@@ -392,6 +457,7 @@ class ToolBatch {
       outcome = const ToolOutcome.error('tool failed');
     }
 
+    finalizing = true;
     final AiMessageState to;
     final List<AiPart> parts;
     LoopError? error;

@@ -78,5 +78,24 @@ void main() {
       expect(usage.isSourceRateLimited('src.yt'), isTrue);
       expect(usage.isSourceRateLimited('src.nct'), isFalse);
     });
+
+    test('SourceUsagePart combines with SentPart across flattened retries', () {
+      final usage = TurnItemUsage.fromParts([
+        const SourceUsagePart(
+          sourceRuns: 3,
+          runsByInstall: {'src.yt': 3},
+          rateLimitedInstalls: {'src.yt'},
+        ),
+        _sent('c1', installId: 'src.yt', runCount: 1),
+        _sent('c2', installId: 'src.nct', runCount: 2),
+      ]);
+      expect(usage.sourceRuns, 6);
+      expect(usage.runsForSource('src.yt'), 4);
+      expect(usage.runsForSource('src.nct'), 2);
+      expect(usage.canRunSource('src.yt'), isFalse);
+      expect(usage.canRunSource('src.nct'), isTrue);
+      expect(usage.isSourceRateLimited('src.yt'), isTrue);
+      expect(usage.isSourceRateLimited('src.nct'), isFalse);
+    });
   });
 }

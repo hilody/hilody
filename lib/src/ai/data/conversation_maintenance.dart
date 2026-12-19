@@ -4,6 +4,8 @@ import '../../database/database.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/conversation/parts_codec.dart';
 import '../domain/loop/card_results.dart';
+import '../domain/output/ai_error_code.dart';
+import '../domain/tools/item_caps.dart';
 import 'conversation_rows.dart';
 
 // Turns, flattening, blob caps and the startup sweep of the conversation
@@ -36,8 +38,9 @@ Future<int?> turnIdOfIn(AppDatabase db, int messageId) async {
 Future<AiMessageRow?> _row(AppDatabase db, int id) =>
     (db.select(db.aiMessages)..where((m) => m.id.equals(id))).getSingleOrNull();
 
-/// The rows of the turn of [userMessage] after the user message, in order.
-Future<List<AiMessageRow>> _turnRows(
+/// The rows of the turn of [userMessage] after the user message, in order,
+/// plus whether this turn is the newest turn in its conversation.
+Future<({List<AiMessageRow> rows, bool isLatest})> _turnRows(
   AppDatabase db,
   AiMessageRow userMessage,
 ) async {
@@ -52,17 +55,19 @@ Future<List<AiMessageRow>> _turnRows(
             ..orderBy([(m) => OrderingTerm.asc(m.seq)])
             ..limit(1))
           .getSingleOrNull();
-  return (db.select(db.aiMessages)
-        ..where(
-          (m) =>
-              m.conversationId.equals(userMessage.conversationId) &
-              m.seq.isBiggerThanValue(userMessage.seq) &
-              (next == null
-                  ? const Constant(true)
-                  : m.seq.isSmallerThanValue(next.seq)),
-        )
-        ..orderBy([(m) => OrderingTerm.asc(m.seq)]))
-      .get();
+  final rows =
+      await (db.select(db.aiMessages)
+            ..where(
+              (m) =>
+                  m.conversationId.equals(userMessage.conversationId) &
+                  m.seq.isBiggerThanValue(userMessage.seq) &
+                  (next == null
+                      ? const Constant(true)
+                      : m.seq.isSmallerThanValue(next.seq)),
+            )
+            ..orderBy([(m) => OrderingTerm.asc(m.seq)]))
+          .get();
+  return (rows: rows, isLatest: next == null);
 }
 
 /// Stores the turn of user message [turnId] as text only: tool call and
@@ -71,14 +76,18 @@ Future<List<AiMessageRow>> _turnRows(
 /// their done, confirm and error parts (a tool row left with nothing is
 /// deleted), so the turn's item usage (`TurnItemUsage` counts done parts, and
 /// retry or restart never reset it) and its "what the AI changed" cards
-/// survive. An assistant row left without parts or text is deleted.
+/// survive. For a latest retryable turn, aggregate per-install source usage
+/// and rate-limit history are preserved on the user row as a compact
+/// [SourceUsagePart] while raw [SentPart] details and empty tool cards are
+/// dropped under S11. An assistant row left without parts or text is deleted.
 /// Returns false (and changes nothing) when the turn is still running or
 /// [turnId] is not a user message.
 Future<bool> flattenTurnIn(AppDatabase db, int turnId) async {
   final user = await _row(db, turnId);
   if (user == null || user.role != 'user') return false;
-  final rows = await _turnRows(db, user);
+  final (:rows, :isLatest) = await _turnRows(db, user);
   if (rows.any((r) => _liveStates.contains(r.state))) return false;
+  await _syncRetryableSourceUsage(db, user, rows, isLatest: isLatest);
   for (final r in rows) {
     if (r.role == 'tool') {
       await _flattenTool(db, r);
@@ -87,6 +96,95 @@ Future<bool> flattenTurnIn(AppDatabase db, int turnId) async {
     }
   }
   return true;
+}
+
+Future<void> _syncRetryableSourceUsage(
+  AppDatabase db,
+  AiMessageRow user,
+  List<AiMessageRow> rows, {
+  required bool isLatest,
+}) async {
+  final List<AiPart> userParts;
+  try {
+    userParts = decodeParts(user.partsJson);
+  } on AiPartsException {
+    return;
+  }
+  final preserve = isLatest && _isRetryableAfterFlatten(rows);
+  if (!preserve) {
+    if (!userParts.any((p) => p is SourceUsagePart)) return;
+    final stripped = [
+      for (final p in userParts)
+        if (p is! SourceUsagePart) p,
+    ];
+    await (db.update(db.aiMessages)..where((m) => m.id.equals(user.id))).write(
+      AiMessagesCompanion(partsJson: Value(encodeParts(stripped))),
+    );
+    return;
+  }
+  final allParts = <AiPart>[...userParts];
+  for (final r in rows) {
+    try {
+      allParts.addAll(decodeParts(r.partsJson));
+    } on AiPartsException {
+      continue;
+    }
+  }
+  final usage = TurnItemUsage.fromParts(allParts);
+  final summary = SourceUsagePart(
+    sourceRuns: usage.sourceRuns,
+    runsByInstall: usage.sourceRunsByInstall,
+    rateLimitedInstalls: usage.rateLimitedInstalls,
+  );
+  if (summary.isEmpty) return;
+  final nextParts = <AiPart>[
+    for (final p in userParts)
+      if (p is! SourceUsagePart) p,
+    summary,
+  ];
+  await (db.update(db.aiMessages)..where((m) => m.id.equals(user.id))).write(
+    AiMessagesCompanion(partsJson: Value(encodeParts(nextParts))),
+  );
+}
+
+bool _isRetryableAfterFlatten(List<AiMessageRow> rows) {
+  AiMessageRow? lastSurvivingAssistant;
+  for (final r in rows) {
+    List<AiPart>? parts;
+    try {
+      parts = decodeParts(r.partsJson);
+    } on AiPartsException {
+      parts = null;
+    }
+    if (r.role == 'tool') {
+      if (parts != null &&
+          parts.any((p) => p is ErrorPart && p.code == limitReachedCode)) {
+        return false;
+      }
+      continue;
+    }
+    if (r.role != 'assistant') continue;
+    if (r.state == 'error' &&
+        parts != null &&
+        parts.any(
+          (p) => p is ErrorPart && p.code == AiErrorCode.tooLarge.wire,
+        )) {
+      return false;
+    }
+    if (parts == null) {
+      lastSurvivingAssistant = r;
+      continue;
+    }
+    final keptAny = parts.any(
+      (p) => p is! ToolCallPart && p is! ToolResultPart,
+    );
+    final hasText = (r.liveText ?? '').isNotEmpty;
+    if (keptAny || hasText || r.state != 'complete') {
+      lastSurvivingAssistant = r;
+    }
+  }
+  return lastSurvivingAssistant == null ||
+      lastSurvivingAssistant.state != 'complete';
 }
 
 Future<void> _flattenTool(AppDatabase db, AiMessageRow r) async {
@@ -146,7 +244,7 @@ Future<void> _flattenAssistant(AppDatabase db, AiMessageRow r) async {
 Future<bool> endTurnIn(AppDatabase db, int turnId) async {
   final user = await _row(db, turnId);
   if (user == null || user.role != 'user') return false;
-  final rows = await _turnRows(db, user);
+  final (:rows, isLatest: _) = await _turnRows(db, user);
   if (!rows.any((r) => r.providerJson == oversizeBlobMarker)) return false;
   return flattenTurnIn(db, turnId);
 }

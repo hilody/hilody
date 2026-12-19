@@ -329,8 +329,12 @@ class ToolEnv {
 
   /// Persists the start sent record on the running tool row before a source
   /// plugin script runs (so crashes, timeouts and exceptions never hide what
-  /// was sent). Default is a no-op.
-  final Future<void> Function(ToolSent sent) recordSent;
+  /// was sent). Returns `true` only when the call is not cancelled before or
+  /// after the write and the running-row update committed; returns `false`
+  /// when cancelled or the row is no longer running. Callers must await this
+  /// hook before invoking a runner and must not dispatch on `false` or an
+  /// exception. Default returns `true`.
+  final Future<bool> Function(ToolSent sent) recordSent;
 
   /// Conversation-wide handle lookup built from every stored `SentPart` of
   /// the conversation. Default is empty.
@@ -341,7 +345,7 @@ class ToolEnv {
     Future<TurnItemUsage> Function()? turnUsage,
     bool Function()? cancelled,
     Set<int>? approvedTrackIds,
-    Future<void> Function(ToolSent sent)? recordSent,
+    Future<bool> Function(ToolSent sent)? recordSent,
     Future<SourceRefs> Function()? sourceRefs,
   }) => ToolEnv(
     library: library,
@@ -364,6 +368,6 @@ Future<TurnItemUsage> _noUsage() async => TurnItemUsage.none;
 
 bool _notCancelled() => false;
 
-Future<void> _noRecordSent(ToolSent _) async {}
+Future<bool> _noRecordSent(ToolSent _) async => true;
 
 Future<SourceRefs> _noSourceRefs() async => SourceRefs.empty;

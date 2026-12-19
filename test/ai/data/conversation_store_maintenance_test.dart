@@ -440,8 +440,57 @@ void main() {
       },
     );
 
+    test('flattening deletes a tool row holding only a SentPart (no blank card)', () async {
+      final u = await addUser(store, chat);
+      final round = await toolRound(
+        store,
+        chat,
+        callId: 'c-sent',
+        blob: '{"b":1}',
+      );
+      await store.transition(
+        round.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      await store.transition(
+        round.card,
+        from: AiMessageState.running,
+        to: AiMessageState.done,
+        parts: [
+          call('c-sent'),
+          ToolResultPart(
+            id: 'c-sent',
+            name: 'search_source',
+            content: const [TextPart('{"items":[]}')],
+          ),
+          const SentPart(
+            callId: 'c-sent',
+            state: SentState.finished,
+            installId: 'src.yt',
+            source: 'YouTube',
+            hosts: ['youtube.com'],
+            runs: [
+              SentRun(
+                script: 'search',
+                fields: [SentField(label: 'query', value: 'hello')],
+              ),
+            ],
+          ),
+        ],
+      );
+      expect(await store.flattenTurn(u), isTrue);
+      final rows = await all();
+      expect(rows.where((m) => m.message.role == AiMessageRole.tool), isEmpty);
+      // Completed turn is not retryable, so no SourceUsagePart is left on user.
+      final userRow = rows.firstWhere((m) => m.message.id == u);
+      expect(userRow.message.parts.whereType<SourceUsagePart>(), isEmpty);
+    });
+
     test(
-      'flattening deletes a tool row holding only a SentPart (no blank card)',
+      'flattening a retryable latest turn preserves aggregate source usage on '
+      'the user row without keeping discarded tool cards, and strips it once '
+      'superseded by a newer turn',
       () async {
         final u = await addUser(store, chat);
         final round = await toolRound(
@@ -475,18 +524,44 @@ void main() {
               runs: [
                 SentRun(
                   script: 'search',
-                  fields: [SentField(label: 'query', value: 'hello')],
+                  fields: [SentField(label: 'query', value: 'secret-query')],
                 ),
+                SentRun(script: 'home'),
               ],
+              rateLimited: true,
             ),
           ],
         );
-        expect(await store.flattenTurn(u), isTrue);
+        // Next round ended in error, so the turn is retryable.
+        final errId = await addStreaming(store, chat);
+        await store.transition(
+          errId,
+          from: AiMessageState.streaming,
+          to: AiMessageState.error,
+          parts: const [ErrorPart(code: 'server', kind: 'server')],
+        );
+
+        expect(await store.clearProviderBlobs(installId: 'plug'), 1);
         final rows = await all();
         expect(
           rows.where((m) => m.message.role == AiMessageRole.tool),
           isEmpty,
         );
+        final userRow = rows.firstWhere((m) => m.message.id == u);
+        expect(
+          userRow.message.parts.whereType<SourceUsagePart>().single,
+          const SourceUsagePart(
+            sourceRuns: 2,
+            runsByInstall: {'src.yt': 2},
+            rateLimitedInstalls: {'src.yt'},
+          ),
+        );
+
+        // Once a newer turn opens, re-flattening the older turn strips the aggregate.
+        await addUser(store, chat, 'next');
+        expect(await store.flattenTurn(u), isTrue);
+        final oldUser = (await store.message(u))!.message;
+        expect(oldUser.parts.whereType<SourceUsagePart>(), isEmpty);
       },
     );
   });

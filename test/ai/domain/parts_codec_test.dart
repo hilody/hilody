@@ -260,6 +260,39 @@ void main() {
       expect(bad, everyElement(isA<UnknownPart>()));
     });
 
+    test(
+      'SourceUsagePart round-trips and malformed shapes become UnknownPart',
+      () {
+        const usage = SourceUsagePart(
+          sourceRuns: 5,
+          runsByInstall: {'src.yt': 3, 'src.nct': 1},
+          rateLimitedInstalls: {'src.yt'},
+        );
+        const copy = SourceUsagePart(
+          sourceRuns: 5,
+          runsByInstall: {'src.yt': 3, 'src.nct': 1},
+          rateLimitedInstalls: {'src.yt'},
+        );
+        expect(usage, copy);
+        expect(usage.hashCode, copy.hashCode);
+        expect(decodeParts(encodeParts(const [usage])), [usage]);
+
+        const empty = SourceUsagePart();
+        expect(decodeParts(encodeParts(const [empty])), [empty]);
+
+        const damaged =
+            '{"v":1,"parts":['
+            '{"t":"source_usage","sourceRuns":-1},'
+            '{"t":"source_usage","runsByInstall":{"src.yt":-2}},'
+            '{"t":"source_usage","runsByInstall":"bad"},'
+            '{"t":"source_usage","rateLimitedInstalls":[1]}'
+            ']}';
+        final bad = decodeParts(damaged);
+        expect(bad, hasLength(4));
+        expect(bad, everyElement(isA<UnknownPart>()));
+      },
+    );
+
     test('the text carries the format version', () {
       final json = jsonDecode(encodeParts(const [TextPart('a')]));
       expect(json, {

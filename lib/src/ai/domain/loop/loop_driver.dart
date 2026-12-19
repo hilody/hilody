@@ -625,7 +625,13 @@ class LoopDriver {
           skipParts: (card) {
             final call = callOf(card);
             if (call == null) return null;
-            return skippedParts(card, call, text, reason: reason);
+            return skippedParts(
+              card,
+              call,
+              text,
+              reason: reason,
+              isSource: _ctx.isSourceCall(call),
+            );
           },
         );
         if (stopToken != null) _clearStopDebt(token: stopToken);
@@ -766,6 +772,7 @@ class LoopDriver {
       call,
       interruptedSkippedText,
       reason: 'interrupted',
+      isSource: _ctx.isSourceCall(call),
     );
   }
 
@@ -779,6 +786,7 @@ class LoopDriver {
         stoppedByUserText,
         status: ConfirmStatus.denied,
         reason: 'stopped',
+        isSource: _ctx.isSourceCall(call),
       ),
       const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
     ];
@@ -792,6 +800,7 @@ class LoopDriver {
       call,
       newMessageText,
       status: ConfirmStatus.deniedByNewMessage,
+      isSource: _ctx.isSourceCall(call),
     );
   }
 

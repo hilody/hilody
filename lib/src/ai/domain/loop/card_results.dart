@@ -159,13 +159,15 @@ ToolResultPart errorResult(ToolCallPart call, String text) => ToolResultPart(
 );
 
 /// The parts of a card that did not run: the call, its confirm part (when it
-/// had one) with the new [status] and [reason], and the result text.
+/// had one) with the new [status] and [reason], the result text, and an
+/// explicit empty [SentPart] when [isSource] is true.
 List<AiPart> skippedParts(
   AiMessage card,
   ToolCallPart call,
   String text, {
   ConfirmStatus status = ConfirmStatus.denied,
   String? reason,
+  bool isSource = false,
 }) {
   final confirm = confirmOf(card);
   return [
@@ -173,7 +175,36 @@ List<AiPart> skippedParts(
     if (confirm != null)
       ConfirmPart(callId: call.id, status: status, reason: reason),
     errorResult(call, text),
+    if (isSource) SentPart(callId: call.id, state: SentState.nothing),
   ];
+}
+
+/// Merges a later [SentPart] with an earlier committed [SentPart] for the same
+/// call so finalization or a later start update never erases an earlier
+/// committed start, drops prior runs, or loses a rate-limit flag.
+SentPart mergeSentParts(SentPart prior, SentPart next) {
+  final state = next.state == SentState.nothing ? prior.state : next.state;
+  final runs = next.runs.length >= prior.runs.length ? next.runs : prior.runs;
+  final hosts = [
+    ...prior.hosts,
+    for (final h in next.hosts)
+      if (!prior.hosts.contains(h)) h,
+  ];
+  final handles = prior.handles.isEmpty
+      ? next.handles
+      : next.handles.isEmpty
+      ? prior.handles
+      : {...prior.handles, ...next.handles};
+  return SentPart(
+    callId: next.callId,
+    state: state,
+    installId: next.installId ?? prior.installId,
+    source: next.source ?? prior.source,
+    hosts: hosts,
+    runs: runs,
+    handles: handles,
+    rateLimited: prior.rateLimited || next.rateLimited,
+  );
 }
 
 /// The parts of a finished call: call, its confirm part, the result and, when

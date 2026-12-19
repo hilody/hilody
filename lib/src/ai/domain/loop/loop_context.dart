@@ -2,6 +2,7 @@ import '../conversation/ai_conversation.dart';
 import '../conversation/ai_message.dart';
 import '../conversation/parts.dart';
 import '../input/history_turns.dart';
+import '../settings/tool_groups.dart';
 import '../tools/item_caps.dart';
 import '../tools/tool_env.dart';
 import 'loop_ports.dart';
@@ -31,8 +32,10 @@ class LoopSnapshot {
           rows: [for (final r in turn!.rows) r.message],
         );
 
-  /// The call parts and the tool rows' parts of the turn, for item usage.
+  /// The user row's parts (carrying any flattened source-usage aggregate), the
+  /// call parts and the tool rows' parts of the turn, for item usage.
   Iterable<AiPart> get turnParts => [
+    if (turn != null) ...turn!.user.message.parts,
     for (final r in turn?.rows ?? const <HistoryRow>[]) ...r.message.parts,
   ];
 }
@@ -105,6 +108,10 @@ class LoopContext {
   /// conversation.
   Future<SourceRefs> sourceRefs() async =>
       SourceRefs.fromParts(await store.sentParts(conversationId));
+
+  /// Whether [call] names a registered online-sources tool.
+  bool isSourceCall(ToolCallPart call) =>
+      env.registry.byName(call.name)?.group == AiToolGroup.onlineSources;
 
   /// The stored message of [cardId] in the latest turn, if any.
   AiMessage? cardById(LoopSnapshot snap, int cardId) {

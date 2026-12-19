@@ -50,6 +50,14 @@ class TurnItemUsage {
             byInstall[p.installId!] = (byInstall[p.installId!] ?? 0) + count;
           }
         }
+      } else if (p is SourceUsagePart) {
+        var installSum = 0;
+        for (final e in p.runsByInstall.entries) {
+          byInstall[e.key] = (byInstall[e.key] ?? 0) + e.value;
+          installSum += e.value;
+        }
+        sourceRuns += p.sourceRuns > installSum ? p.sourceRuns : installSum;
+        rateLimited.addAll(p.rateLimitedInstalls);
       }
     }
     return TurnItemUsage(

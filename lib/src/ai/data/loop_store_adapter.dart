@@ -111,6 +111,7 @@ class LoopStoreAdapter implements LoopStore {
               call: c.call,
               needsConfirm: c.needsConfirm,
               terminal: c.terminal,
+              isSource: c.isSource,
             ),
         ],
       );

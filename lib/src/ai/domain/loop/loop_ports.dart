@@ -125,6 +125,7 @@ class CardDraft {
     required this.call,
     this.needsConfirm = false,
     this.terminal,
+    this.isSource = false,
   }) : assert(terminal == null || !needsConfirm);
 
   final ToolCallPart call;
@@ -134,6 +135,10 @@ class CardDraft {
   /// `error`) with its error result [text], and (when [limit]) the limit error
   /// part and stored error.
   final ({AiMessageState state, String text, bool limit})? terminal;
+
+  /// Whether [call] belongs to the `onlineSources` group (terminal inserts get
+  /// an explicit empty [SentPart]).
+  final bool isSource;
 }
 
 class RoundCommit {

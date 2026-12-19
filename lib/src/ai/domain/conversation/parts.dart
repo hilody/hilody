@@ -394,6 +394,51 @@ class SentPart extends AiPart {
   );
 }
 
+/// Aggregate source-tool usage preserved on a retryable turn's user message
+/// when flattening discards its tool rows (and their [SentPart] details under
+/// S11), so `Retry` after provider cleanup never resets the per-turn /
+/// per-source caps or rate-limit history. Never sent to the model or drawn.
+class SourceUsagePart extends AiPart {
+  const SourceUsagePart({
+    this.sourceRuns = 0,
+    this.runsByInstall = const {},
+    this.rateLimitedInstalls = const {},
+  });
+
+  /// Total source script runs counted in this turn (at least the sum of
+  /// [runsByInstall]; also covers any started record with no install id).
+  final int sourceRuns;
+
+  /// Source script runs per source `installId`.
+  final Map<String, int> runsByInstall;
+
+  /// Source `installId`s that hit a rate limit or pause in this turn.
+  final Set<String> rateLimitedInstalls;
+
+  bool get isEmpty =>
+      sourceRuns == 0 && runsByInstall.isEmpty && rateLimitedInstalls.isEmpty;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SourceUsagePart &&
+      other.sourceRuns == sourceRuns &&
+      const DeepCollectionEquality().equals(
+        other.runsByInstall,
+        runsByInstall,
+      ) &&
+      const DeepCollectionEquality().equals(
+        other.rateLimitedInstalls,
+        rateLimitedInstalls,
+      );
+
+  @override
+  int get hashCode => Object.hash(
+    sourceRuns,
+    const DeepCollectionEquality().hash(runsByInstall),
+    const DeepCollectionEquality().hash(rateLimitedInstalls),
+  );
+}
+
 /// A turn that ended in an error. Holds the contract's code and kind only,
 /// never provider text.
 class ErrorPart extends AiPart {

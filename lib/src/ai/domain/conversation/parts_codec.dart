@@ -141,6 +141,13 @@ Map<String, Object?> partToJson(AiPart part) => switch (part) {
       },
     if (part.rateLimited) 'rateLimited': true,
   },
+  SourceUsagePart() => {
+    't': 'source_usage',
+    if (part.sourceRuns > 0) 'sourceRuns': part.sourceRuns,
+    if (part.runsByInstall.isNotEmpty) 'runsByInstall': part.runsByInstall,
+    if (part.rateLimitedInstalls.isNotEmpty)
+      'rateLimitedInstalls': (part.rateLimitedInstalls.toList()..sort()),
+  },
   ErrorPart() => {
     't': 'error',
     'code': part.code,
@@ -254,6 +261,14 @@ AiPart? _known(Map<String, Object?> j) {
         runs: _sentRuns(j['runs']),
         handles: _sentHandles(j['handles']),
         rateLimited: rateLimited == true,
+      );
+    case 'source_usage':
+      final runs = j['sourceRuns'];
+      if (runs != null && (runs is! int || runs < 0)) return null;
+      return SourceUsagePart(
+        sourceRuns: runs as int? ?? 0,
+        runsByInstall: _stringIntMap(j['runsByInstall']),
+        rateLimitedInstalls: _strings(j['rateLimitedInstalls']).toSet(),
       );
     case 'error':
       final at = j['retryAt'];
@@ -387,6 +402,22 @@ Map<String, SentHandle> _sentHandles(Object? raw) {
       value: _str(v, 'value'),
       title: _optStr(v, 'title'),
     );
+  }
+  return out;
+}
+
+Map<String, int> _stringIntMap(Object? raw) {
+  if (raw == null) return const {};
+  if (raw is! Map<String, Object?>) {
+    throw const FormatException('not an object');
+  }
+  final out = <String, int>{};
+  for (final e in raw.entries) {
+    final v = e.value;
+    if (v is! int || v < 0) {
+      throw const FormatException('count is not a non-negative int');
+    }
+    out[e.key] = v;
   }
   return out;
 }

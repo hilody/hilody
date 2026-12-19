@@ -860,6 +860,8 @@ class ConversationStore {
             partsJson: encodeParts([
               c.call,
               errorResult(c.call, tooLargeSkippedText),
+              if (c.isSource)
+                SentPart(callId: c.call.id, state: SentState.nothing),
             ]),
             errorJson: null,
           ));
@@ -869,6 +871,8 @@ class ConversationStore {
             partsJson: encodeParts([
               c.call,
               errorResult(c.call, terminal.text),
+              if (c.isSource)
+                SentPart(callId: c.call.id, state: SentState.nothing),
               if (terminal.limit)
                 const ErrorPart(
                   code: limitReachedCode,
@@ -892,6 +896,8 @@ class ConversationStore {
                 reason: AiErrorCode.tooLarge.wire,
               ),
             errorResult(c.call, tooLargeSkippedText),
+            if (c.isSource)
+              SentPart(callId: c.call.id, state: SentState.nothing),
           ]),
           errorJson: null,
         ));
@@ -901,6 +907,8 @@ class ConversationStore {
           partsJson: encodeParts([
             c.call,
             errorResult(c.call, limitSkippedText),
+            if (c.isSource)
+              SentPart(callId: c.call.id, state: SentState.nothing),
           ]),
           errorJson: null,
         ));
