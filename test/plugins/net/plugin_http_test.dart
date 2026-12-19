@@ -248,6 +248,26 @@ void main() {
       );
     });
 
+    test(
+      'a hung dial still reports the send: the dial names the host',
+      () async {
+        final hung = PluginHttpClient(
+          resolver: resolver.call,
+          dialer: HangingDialer().call,
+          context: trustingTestCert(),
+          connectLimit: const Duration(milliseconds: 200),
+        );
+        var sent = 0;
+        expect(
+          await failed(
+            hung.send(request(), deadline: deadline, onSending: () => sent++),
+          ),
+          PluginHttpFailure.connectTimeout,
+        );
+        expect(sent, 1);
+      },
+    );
+
     test('a deadline inside a hung dial is a connect timeout', () async {
       final hung = PluginHttpClient(
         resolver: resolver.call,
@@ -309,6 +329,18 @@ void main() {
         expect(resolver.lookups, [host]);
         expect(dialer.dialed, isEmpty);
         expect(tls.requests, isEmpty);
+      });
+
+      test('$host refused never reports a send', () async {
+        var sent = 0;
+        await failed(
+          client().send(
+            request(host: host),
+            deadline: deadline,
+            onSending: () => sent++,
+          ),
+        );
+        expect(sent, 0);
       });
     }
 

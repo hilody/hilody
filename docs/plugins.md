@@ -267,9 +267,11 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   `plugin_fetch_rules.dart`, `fetch_judgement.dart`, `plugin_runner.dart`).**
   Outcomes of dispatched runs (`RunOk`, `RunScriptError`, `RunFailed`,
   `RunCancelled`) carry `contactedHosts` and `hostsMore`. A host counts as
-  contacted only when its request is actually sent: recorded from the transport
-  (`PluginHttpSession.start`) after consent, URL/allowlist, method/headers/body,
-  spacing, and public-address checks pass and right before request bytes go out.
+  contacted once the app starts to reach it: recorded from the transport
+  (`PluginHttpClient.newSession`, the pinned address check) after consent,
+  URL/allowlist, method/headers/body, spacing, and public-address checks pass
+  and right before the dial, since the TLS handshake already names the host. A
+  dial that then fails or is cancelled still counts.
   Requests refused before sending (blocked host, consent denied, invalid
   request, spacing wait expired, cancelled before dispatch, blocked address) are
   excluded, while a sent request still in flight when the run is cancelled or

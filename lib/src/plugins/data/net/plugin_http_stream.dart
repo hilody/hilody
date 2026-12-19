@@ -52,7 +52,7 @@ class PluginHttpStreamClient {
     Duration? lifetime,
     void Function()? onSending,
   }) {
-    final session = _client.newSession(request);
+    final session = _client.newSession(request, onSending: onSending);
     final result =
         Completer<Result<PluginHttpStreamHandle, PluginHttpFailure>>();
     void Function()? unlisten;
@@ -78,7 +78,7 @@ class PluginHttpStreamClient {
     unlisten = cancel?.listen(() => abort(PluginHttpFailure.cancelled));
     if (!result.isCompleted) {
       session
-          .start(request, onSending: onSending)
+          .start(request)
           .then(
             (response) {
               if (result.isCompleted) {

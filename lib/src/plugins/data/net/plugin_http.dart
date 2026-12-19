@@ -93,15 +93,15 @@ class PluginHttpClient {
   /// Sends [request]; ends within [deadline] (the connect step is bounded by
   /// the connect limit as well). A script `user-agent` replaces
   /// [defaultUserAgent], which is sent only when the script set none.
-  /// [onSending] fires once the connection passes address checks and right
-  /// before request bytes are written.
+  /// [onSending] fires once the resolved addresses pass the checks, right
+  /// before the dial (the TLS handshake already names the host).
   Future<Result<PluginHttpResponse, PluginHttpFailure>> send(
     PluginHttpRequest request, {
     required Duration deadline,
     CancelToken? cancel,
     void Function()? onSending,
   }) {
-    final session = newSession(request);
+    final session = newSession(request, onSending: onSending);
 
     final result = Completer<Result<PluginHttpResponse, PluginHttpFailure>>();
     void stop() => session.stop();
@@ -117,7 +117,7 @@ class PluginHttpClient {
     final timer = Timer(deadline, () => abort(session.timeoutKind));
     final unlisten = cancel?.listen(() => abort(PluginHttpFailure.cancelled));
     if (!result.isCompleted) {
-      _exchange(session, request, onSending: onSending).then(
+      _exchange(session, request).then(
         (ok) {
           if (!result.isCompleted) result.complete(Ok(ok));
         },
@@ -136,7 +136,11 @@ class PluginHttpClient {
   /// One new transport for one exchange: its own `HttpClient`, no proxy, the
   /// pinned connection rules. Shared by [send] and the stream reader so both
   /// obey the same rules. The caller must [PluginHttpSession.stop] it.
-  PluginHttpSession newSession(PluginHttpRequest request) {
+  /// [onSending] fires once, when the addresses pass and the dial begins.
+  PluginHttpSession newSession(
+    PluginHttpRequest request, {
+    void Function()? onSending,
+  }) {
     final client = HttpClient()
       ..findProxy = ((_) => 'DIRECT')
       ..userAgent = request.headers['user-agent'] ?? defaultUserAgent;
@@ -148,6 +152,10 @@ class PluginHttpClient {
         }
         if (!isPublicOnly([for (final a in addresses) a.rawAddress])) {
           throw const _BlockedAddress();
+        }
+        if (!session.dialing) {
+          session.dialing = true;
+          onSending?.call();
         }
       },
       resolver: _resolver,
@@ -182,10 +190,9 @@ class PluginHttpClient {
 
   Future<PluginHttpResponse> _exchange(
     PluginHttpSession session,
-    PluginHttpRequest request, {
-    void Function()? onSending,
-  }) async {
-    final response = await session.start(request, onSending: onSending);
+    PluginHttpRequest request,
+  ) async {
+    final response = await session.start(request);
     final body = await readCappedBody(
       response,
       pluginMaxResponseBytes,
@@ -223,6 +230,9 @@ class PluginHttpSession {
   /// fires to tell a connect timeout from a head timeout.
   bool connected = false;
 
+  /// Set when the first dial begins, so the send callback fires once.
+  bool dialing = false;
+
   /// The failure for a deadline that fires now.
   PluginHttpFailure get timeoutKind =>
       connected ? PluginHttpFailure.timeout : PluginHttpFailure.connectTimeout;
@@ -243,12 +253,8 @@ class PluginHttpSession {
   }
 
   /// Sends [request] and returns once the response head is in; redirects are
-  /// not followed and the connection is not kept alive. [onSending] fires once
-  /// the pinned connection is ready and right before request bytes go out.
-  Future<HttpClientResponse> start(
-    PluginHttpRequest request, {
-    void Function()? onSending,
-  }) async {
+  /// not followed and the connection is not kept alive.
+  Future<HttpClientResponse> start(PluginHttpRequest request) async {
     final call = await _client.openUrl(request.method, request.url);
     ensureActive();
     call
@@ -262,7 +268,6 @@ class PluginHttpSession {
     if (request.method == 'POST') {
       call.contentLength = request.body.length;
     }
-    onSending?.call();
     if (request.method == 'POST' && request.body.isNotEmpty) {
       call.add(request.body);
     }
