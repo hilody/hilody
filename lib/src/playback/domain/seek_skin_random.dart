@@ -198,24 +198,25 @@ class SeekRandomState {
 /// Result of toggling `playback.seek_skin_random_builtins`.
 class SeekRandomBuiltinsResult {
   const SeekRandomBuiltinsResult({
+    required this.changed,
     required this.turnedOffRandom,
     required this.persisted,
-    this.deferredTurnedOffRandom,
   });
 
-  /// True when disabling built-in styles immediately turned random-per-song off
-  /// because a confirmed skin list had fewer than [minReadableSkinsForRandom]
-  /// readable skins.
+  /// True when the request was accepted and applied; false when the value was
+  /// already set or the installed skin list was not yet confirmed.
+  final bool changed;
+
+  /// True when disabling built-in styles initiated an automatic random-per-song
+  /// turn-off because the confirmed skin list had fewer than
+  /// [minReadableSkinsForRandom] readable skins. Callers announcing the
+  /// turn-off should await [persisted] first.
   final bool turnedOffRandom;
 
-  /// Completes when the settings store writes finish.
-  final Future<void> persisted;
-
-  /// Non-null when disabling built-in styles while the installed skin list was
-  /// still unknown (initial loading or read error); completes with `true` if a
-  /// later confirmed list turns random off for this request, or `false` if
-  /// random stays on or a newer change supersedes this request.
-  final Future<bool>? deferredTurnedOffRandom;
+  /// Completes with `true` once the auto-off writes persist, `false` when
+  /// random stayed on (or a newer change superseded the follow-up write), or
+  /// throws if a settings write was rejected.
+  final Future<bool> persisted;
 }
 
 /// Result of a manual style choice (tapping a card or pressing "Use" in

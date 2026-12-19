@@ -90,10 +90,15 @@ class _FakeInstalledSkins extends InstalledSkinSeekStylesNotifier {
 
 class _ThrowingStore extends MemorySettingsStore {
   bool failWrites = false;
+  Set<String> failKeys = const {};
+  int writeCount = 0;
 
   @override
   Future<void> write(String key, Object? value) {
-    if (failWrites) return Future.error(StateError('write failed for $key'));
+    writeCount++;
+    if (failWrites || failKeys.contains(key)) {
+      return Future.error(StateError('write failed for $key'));
+    }
     return super.write(key, value);
   }
 }
@@ -1673,58 +1678,38 @@ void main() {
     );
 
     testWidgets(
-      'unknown skin list (loading or error) hides NeedTwo line and defers auto-off notice until confirmed list arrives',
+      'initial skin list loading locks both random switches, shows stored values and normal subtitle, and ignores taps',
       (tester) async {
-        final s1 = _skin(1, name: 'Alpha', readAsset: validReader);
-        final s2 = _skin(2, name: 'Beta', readAsset: validReader);
-
-        // Initial loading with built-ins off: do not show NeedTwo line.
-        final fakeLoading = _FakeInstalledSkins(const AsyncLoading());
+        // Case 1: stored false/false while loading -> both locked, false,
+        // normal subtitle (no NeedTwo line), taps write nothing.
+        final storeOff = _ThrowingStore();
+        final fakeOff = _FakeInstalledSkins(const AsyncLoading());
         await pumpSettings(
           tester,
           location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
+          store: storeOff,
           overrides: [
-            fakeLoading.asOverride,
+            fakeOff.asOverride,
             seekSkinRandomPickProvider.overrideWithValue((_) => 0),
           ],
         );
-        expect(find.text('Needs at least 2 installed skins.'), findsNothing);
 
-        // Initial error with built-ins off: still do not show NeedTwo line.
-        fakeLoading.emitError(StateError('read failed'));
-        await tester.pumpAndSettle();
-        expect(find.text('Needs at least 2 installed skins.'), findsNothing);
-
-        // Settled 1 skin -> now NeedTwo line appears.
-        fakeLoading.emit([s1]);
-        await tester.pumpAndSettle();
-        expect(find.text('Needs at least 2 installed skins.'), findsOneWidget);
-
-        // Turning built-ins off while both flags are on and list is loading:
-        // no immediate SnackBar, no NeedTwo line, then 1 skin triggers auto-off
-        // SnackBar while 2 skins keep random on without SnackBar.
-        final storeOne = MemorySettingsStore();
-        await storeOne.write('playback.seek_bar_style', 'dots');
-        await storeOne.write('playback.seek_skin_before_random', 'dots');
-        await storeOne.write('playback.seek_skin_random', true);
-        await storeOne.write('playback.seek_skin_random_builtins', true);
-        final fakeDelayedOne = _FakeInstalledSkins(const AsyncLoading());
-
-        await pumpSettings(
-          tester,
-          location: SettingsPaths.seekBar,
-          size: const Size(400, 1800),
-          reduceMotion: true,
-          scaffold: true,
-          store: storeOne,
-          overrides: [
-            fakeDelayedOne.asOverride,
-            seekSkinRandomPickProvider.overrideWithValue((_) => 0),
-          ],
+        KSwitchRow randomRow() => tester.widget<KSwitchRow>(
+          find.widgetWithText(KSwitchRow, 'Random skin per track'),
         );
+        KSwitchRow builtinsRow() => tester.widget<KSwitchRow>(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+
+        expect(randomRow().onChanged, isNull);
+        expect(builtinsRow().onChanged, isNull);
+        expect(randomRow().value, isFalse);
+        expect(builtinsRow().value, isFalse);
+        expect(find.text('Each track shows a different skin.'), findsOneWidget);
+        expect(find.text('Needs at least 2 installed skins.'), findsNothing);
 
         await tester.ensureVisible(
           find.widgetWithText(KSwitchRow, 'Include built-in styles'),
@@ -1732,19 +1717,142 @@ void main() {
         await tester.tap(
           find.widgetWithText(KSwitchRow, 'Include built-in styles'),
         );
+        await tester.tap(
+          find.widgetWithText(KSwitchRow, 'Random skin per track'),
+        );
         await tester.pumpAndSettle();
+        expect(storeOff.writeCount, 0);
+        expect(randomRow().value, isFalse);
+        expect(builtinsRow().value, isFalse);
 
-        expect(find.text('Needs at least 2 installed skins.'), findsNothing);
+        // Case 2: stored true/true while loading -> both locked, showing stored
+        // true values (never false while pending) and built-ins subtitle.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        final storeOn = _ThrowingStore();
+        await storeOn.write('playback.seek_bar_style', 'dots');
+        await storeOn.write('playback.seek_skin_before_random', 'dots');
+        await storeOn.write('playback.seek_skin_random', true);
+        await storeOn.write('playback.seek_skin_random_builtins', true);
+        storeOn.writeCount = 0;
+
+        final fakeOn = _FakeInstalledSkins(const AsyncLoading());
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          store: storeOn,
+          overrides: [
+            fakeOn.asOverride,
+            seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+          ],
+        );
+
+        expect(randomRow().onChanged, isNull);
+        expect(builtinsRow().onChanged, isNull);
+        expect(randomRow().value, isTrue);
+        expect(builtinsRow().value, isTrue);
         expect(
           find.text(
-            'Random skin turned off with fewer than 2 readable skins left.',
+            'Each track shows a different style, built-in ones included.',
           ),
-          findsNothing,
+          findsOneWidget,
         );
-        expect(storeOne.read('playback.seek_skin_random'), isTrue);
-        expect(storeOne.read('playback.seek_skin_before_random'), 'dots');
+        expect(find.text('Needs at least 2 installed skins.'), findsNothing);
 
-        fakeDelayedOne.emit([s1]);
+        await tester.ensureVisible(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.tap(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.tap(
+          find.widgetWithText(KSwitchRow, 'Random skin per track'),
+        );
+        await tester.pumpAndSettle();
+        expect(storeOn.writeCount, 0);
+        expect(storeOn.read('playback.seek_skin_random'), isTrue);
+        expect(storeOn.read('playback.seek_skin_random_builtins'), isTrue);
+      },
+    );
+
+    testWidgets(
+      'initial skin read error locks both random switches with error subtitle, and recovery unlocks and applies normal rules',
+      (tester) async {
+        final s1 = _skin(1, name: 'Alpha', readAsset: validReader);
+        final store = _ThrowingStore();
+        await store.write('playback.seek_bar_style', 'dots');
+        await store.write('playback.seek_skin_before_random', 'dots');
+        await store.write('playback.seek_skin_random', true);
+        await store.write('playback.seek_skin_random_builtins', true);
+        store.writeCount = 0;
+
+        final fake = _FakeInstalledSkins(
+          AsyncError(StateError('read failed'), StackTrace.current),
+        );
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          store: store,
+          overrides: [
+            fake.asOverride,
+            seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+          ],
+        );
+
+        KSwitchRow randomRow() => tester.widget<KSwitchRow>(
+          find.widgetWithText(KSwitchRow, 'Random skin per track'),
+        );
+        KSwitchRow builtinsRow() => tester.widget<KSwitchRow>(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+
+        expect(randomRow().onChanged, isNull);
+        expect(builtinsRow().onChanged, isNull);
+        expect(randomRow().value, isTrue);
+        expect(builtinsRow().value, isTrue);
+        expect(find.text("Couldn't load the skin list."), findsOneWidget);
+        expect(find.text('Needs at least 2 installed skins.'), findsNothing);
+
+        // Tapping while locked writes nothing.
+        await tester.ensureVisible(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.tap(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.pumpAndSettle();
+        expect(store.writeCount, 0);
+        expect(store.read('playback.seek_skin_random'), isTrue);
+        expect(store.read('playback.seek_skin_random_builtins'), isTrue);
+
+        // Recovery with 1 skin unlocks both switches and restores normal rules.
+        fake.emit([s1]);
+        await tester.pumpAndSettle();
+        expect(randomRow().onChanged, isNotNull);
+        expect(builtinsRow().onChanged, isNotNull);
+        expect(randomRow().value, isTrue);
+        expect(builtinsRow().value, isTrue);
+        expect(find.text("Couldn't load the skin list."), findsNothing);
+        expect(
+          find.text(
+            'Each track shows a different style, built-in ones included.',
+          ),
+          findsOneWidget,
+        );
+
+        // Disabling built-ins now turns random off with SnackBar & NeedTwo.
+        await tester.ensureVisible(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.tap(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
         await tester.pumpAndSettle();
         expect(
           find.text(
@@ -1753,17 +1861,57 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Needs at least 2 installed skins.'), findsOneWidget);
-        expect(storeOne.read('playback.seek_skin_random'), isFalse);
+        expect(randomRow().onChanged, isNull);
+        expect(randomRow().value, isFalse);
+        expect(builtinsRow().value, isFalse);
+        expect(store.read('playback.seek_skin_random'), isFalse);
+        expect(store.read('playback.seek_skin_random_builtins'), isFalse);
 
-        // Repeat with 2 skins arriving -> random stays ON, no SnackBar.
+        // Vietnamese locale uses existing skinsLoadFailed wording on error.
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
-        final storeTwo = MemorySettingsStore();
-        await storeTwo.write('playback.seek_bar_style', 'dots');
-        await storeTwo.write('playback.seek_skin_before_random', 'dots');
-        await storeTwo.write('playback.seek_skin_random', true);
-        await storeTwo.write('playback.seek_skin_random_builtins', true);
-        final fakeDelayedTwo = _FakeInstalledSkins(const AsyncLoading());
+        final fakeVi = _FakeInstalledSkins(
+          AsyncError(StateError('read failed'), StackTrace.current),
+        );
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          locale: const Locale('vi'),
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            fakeVi.asOverride,
+            seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+          ],
+        );
+        expect(find.text('Không tải được danh sách skin.'), findsOneWidget);
+        expect(find.text('Cần ít nhất 2 skin đã cài.'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'rejected writes on includeBuiltins auto-off path do not show turned-off SnackBar and reconcile UI to store in both rejection orders',
+      (tester) async {
+        final s1 = _skin(1, name: 'Alpha', readAsset: validReader);
+        final logs = <LogRecord>[];
+        final logSub = Logger('seek_bar_skins_page').onRecord.listen(logs.add);
+        addTearDown(logSub.cancel);
+
+        KSwitchRow randomRow() => tester.widget<KSwitchRow>(
+          find.widgetWithText(KSwitchRow, 'Random skin per track'),
+        );
+        KSwitchRow builtinsRow() => tester.widget<KSwitchRow>(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+
+        // Order 1: built-ins write rejects -> no SnackBar, warning logged,
+        // both switches stay on and unlocked matching store.
+        final store1 = _ThrowingStore();
+        await store1.write('playback.seek_bar_style', 'dots');
+        await store1.write('playback.seek_skin_before_random', 'dots');
+        await store1.write('playback.seek_skin_random', true);
+        await store1.write('playback.seek_skin_random_builtins', true);
 
         await pumpSettings(
           tester,
@@ -1771,13 +1919,15 @@ void main() {
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
-          store: storeTwo,
+          store: store1,
           overrides: [
-            fakeDelayedTwo.asOverride,
+            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1])))
+                .asOverride,
             seekSkinRandomPickProvider.overrideWithValue((_) => 0),
           ],
         );
 
+        store1.failKeys = const {'playback.seek_skin_random_builtins'};
         await tester.ensureVisible(
           find.widgetWithText(KSwitchRow, 'Include built-in styles'),
         );
@@ -1786,19 +1936,66 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        fakeDelayedTwo.emit([s1, s2]);
-        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(logs, hasLength(1));
         expect(
           find.text(
             'Random skin turned off with fewer than 2 readable skins left.',
           ),
           findsNothing,
         );
-        expect(storeTwo.read('playback.seek_skin_random'), isTrue);
-        final randomRow = tester.widget<KSwitchRow>(
-          find.widgetWithText(KSwitchRow, 'Random skin per track'),
+        expect(builtinsRow().value, isTrue);
+        expect(randomRow().value, isTrue);
+        expect(randomRow().onChanged, isNotNull);
+        expect(store1.read('playback.seek_skin_random_builtins'), isTrue);
+        expect(store1.read('playback.seek_skin_random'), isTrue);
+
+        // Order 2: built-ins write succeeds, random-off write rejects -> no
+        // SnackBar, warning logged, built-ins stays false matching store and
+        // random remains stored true while locked under < 2 skins.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        final store2 = _ThrowingStore();
+        await store2.write('playback.seek_bar_style', 'dots');
+        await store2.write('playback.seek_skin_before_random', 'dots');
+        await store2.write('playback.seek_skin_random', true);
+        await store2.write('playback.seek_skin_random_builtins', true);
+
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          store: store2,
+          overrides: [
+            _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1])))
+                .asOverride,
+            seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+          ],
         );
-        expect(randomRow.value, isTrue);
+
+        store2.failKeys = const {'playback.seek_skin_random'};
+        await tester.ensureVisible(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.tap(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(logs, hasLength(2));
+        expect(
+          find.text(
+            'Random skin turned off with fewer than 2 readable skins left.',
+          ),
+          findsNothing,
+        );
+        expect(builtinsRow().value, isFalse);
+        expect(randomRow().onChanged, isNull);
+        expect(store2.read('playback.seek_skin_random_builtins'), isFalse);
+        expect(store2.read('playback.seek_skin_random'), isTrue);
       },
     );
 

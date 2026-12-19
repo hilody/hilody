@@ -177,6 +177,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final actions = ref.watch(seekBarSkinActionsProvider);
     final resolved = ref.watch(seekRandomResolvedStyleProvider);
     final randomState = ref.watch(seekRandomStateProvider);
+    final randomStored = ref.watch(seekSkinRandomProvider);
     final includeBuiltins = ref.watch(seekSkinRandomBuiltinsProvider);
     final installedAsync = ref.watch(installedSkinSeekStylesProvider);
     final failures = ref.watch(skinDecodeFailuresProvider);
@@ -184,6 +185,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
         installedAsync.hasValue &&
         !installedAsync.hasError &&
         !installedAsync.isLoading;
+    final installedError = installedAsync.hasError;
     final readableCount = installedKnown
         ? readableRandomSkins(
             installedAsync.requireValue,
@@ -253,11 +255,18 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
               children: [
                 _randomRow(
                   l10n,
-                  readableCount,
-                  includeBuiltins,
-                  randomState.active,
+                  readableCount: readableCount,
+                  installedError: installedError,
+                  includeBuiltins: includeBuiltins,
+                  randomStored: randomStored,
+                  randomActive: randomState.active,
                 ),
-                _randomBuiltinsRow(l10n, includeBuiltins),
+                _randomBuiltinsRow(
+                  l10n,
+                  installedKnown: installedKnown,
+                  installedError: installedError,
+                  includeBuiltins: includeBuiltins,
+                ),
                 _fallbackRow(l10n, resolved),
               ],
             ),
@@ -418,34 +427,41 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
   }
 
   Widget _randomRow(
-    AppLocalizations l10n,
-    int? readableCount,
-    bool includeBuiltins,
-    bool randomActive,
-  ) {
+    AppLocalizations l10n, {
+    required int? readableCount,
+    required bool installedError,
+    required bool includeBuiltins,
+    required bool randomStored,
+    required bool randomActive,
+  }) {
     final known = readableCount != null;
-    final canEnable = includeBuiltins
-        ? canEnableRandomSeekStyle(
-            readableSkinCount: readableCount ?? 0,
-            includeBuiltins: true,
-          )
-        : known &&
-              canEnableRandomSeekStyle(
-                readableSkinCount: readableCount,
-                includeBuiltins: false,
-              );
+    final canEnable =
+        known &&
+        canEnableRandomSeekStyle(
+          readableSkinCount: readableCount,
+          includeBuiltins: includeBuiltins,
+        );
     final knownInsufficient = known && !canEnable;
-    final subtitle = knownInsufficient
-        ? l10n.skinsRandomSwitchNeedTwo
-        : includeBuiltins
-        ? l10n.skinsRandomSwitchSubtitleBuiltins
-        : l10n.skinsRandomSwitchSubtitle;
+    final String subtitle;
+    final String? lockedLabel;
+    if (installedError) {
+      subtitle = l10n.skinsLoadFailed;
+      lockedLabel = l10n.skinsLoadFailed;
+    } else if (knownInsufficient) {
+      subtitle = l10n.skinsRandomSwitchNeedTwo;
+      lockedLabel = l10n.skinsRandomSwitchNeedTwo;
+    } else {
+      subtitle = includeBuiltins
+          ? l10n.skinsRandomSwitchSubtitleBuiltins
+          : l10n.skinsRandomSwitchSubtitle;
+      lockedLabel = null;
+    }
     return KSwitchRow(
       title: Text(l10n.skinsRandomSwitchTitle),
       subtitle: Text(subtitle),
       switchLabel: l10n.skinsRandomSwitchTitle,
-      lockedLabel: knownInsufficient ? l10n.skinsRandomSwitchNeedTwo : null,
-      value: canEnable && randomActive,
+      lockedLabel: lockedLabel,
+      value: known ? (canEnable && randomActive) : randomStored,
       onChanged: canEnable
           ? (v) => _logWriteFailure(
               'toggling random seek bar skin',
@@ -455,38 +471,44 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     );
   }
 
-  Widget _randomBuiltinsRow(AppLocalizations l10n, bool includeBuiltins) =>
-      KSwitchRow(
-        title: Text(l10n.skinsRandomIncludeBuiltinsTitle),
-        switchLabel: l10n.skinsRandomIncludeBuiltinsTitle,
-        value: includeBuiltins,
-        onChanged: (v) {
-          final result = ref
-              .read(seekRandomStateProvider.notifier)
-              .setIncludeBuiltins(v);
-          _logWriteFailure(
-            'toggling built-in random seek bar styles',
-            result.persisted,
-          );
-          if (result.turnedOffRandom) {
-            showAppSnackBarOn(
-              ScaffoldMessenger.of(context),
-              l10n.skinsRandomTurnedOffNeedTwo,
-            );
-          } else if (result.deferredTurnedOffRandom case final deferred?) {
-            unawaited(
-              deferred.then((turnedOff) {
-                if (turnedOff && mounted) {
-                  showAppSnackBarOn(
-                    ScaffoldMessenger.of(context),
-                    AppLocalizations.of(context).skinsRandomTurnedOffNeedTwo,
-                  );
-                }
-              }),
-            );
-          }
-        },
-      );
+  void _toggleIncludeBuiltins(bool value) {
+    final result = ref
+        .read(seekRandomStateProvider.notifier)
+        .setIncludeBuiltins(value);
+    if (!result.changed) return;
+    unawaited(() async {
+      final bool turnedOff;
+      try {
+        turnedOff = await result.persisted;
+      } on Object catch (e, st) {
+        _log.warning(
+          'toggling built-in random seek bar styles failed: $e',
+          e,
+          st,
+        );
+        return;
+      }
+      if (turnedOff && mounted) {
+        showAppSnackBarOn(
+          ScaffoldMessenger.of(context),
+          AppLocalizations.of(context).skinsRandomTurnedOffNeedTwo,
+        );
+      }
+    }());
+  }
+
+  Widget _randomBuiltinsRow(
+    AppLocalizations l10n, {
+    required bool installedKnown,
+    required bool installedError,
+    required bool includeBuiltins,
+  }) => KSwitchRow(
+    title: Text(l10n.skinsRandomIncludeBuiltinsTitle),
+    switchLabel: l10n.skinsRandomIncludeBuiltinsTitle,
+    lockedLabel: installedError ? l10n.skinsLoadFailed : null,
+    value: includeBuiltins,
+    onChanged: installedKnown ? _toggleIncludeBuiltins : null,
+  );
 
   Widget _fallbackRow(AppLocalizations l10n, ResolvedSeekStyles resolved) {
     final name = seekBarDrawnTitle(l10n, resolved.shownFallback);
