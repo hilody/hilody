@@ -1,11 +1,14 @@
 import 'dart:convert';
 
-import '../../../l10n/gen/app_localizations.dart';
-
-import 'tool_result_rows.dart' show isSongListTool, itemsOfToolResult;
-
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:flutter/widgets.dart' show IconData;
+import 'package:hilody_ui/hilody_ui.dart';
+
+import '../../../l10n/gen/app_localizations.dart';
+import '../domain/conversation/parts.dart';
+import 'source_tool_text.dart';
+import 'tool_result_rows.dart';
+
+export 'source_tool_text.dart';
 
 /// What the user reads for the tool [name] on a tool card: the built-in tools
 /// have a translated name, any other tool shows its own name.
@@ -25,12 +28,25 @@ String toolDisplayName(AppLocalizations l10n, String name) => switch (name) {
   'search_library' => l10n.aiChatToolSearchLibrary,
   'get_library_overview' => l10n.aiChatToolGetLibraryOverview,
   'get_track_info' => l10n.aiChatToolGetTrackInfo,
+  'list_sources' => l10n.aiChatToolListSources,
+  'search_source' => l10n.aiChatToolSearchSource,
+  'browse_source' => l10n.aiChatToolBrowseSource,
   _ => name,
 };
 
-/// Icon of the tool on its card.
-IconData toolIcon(String name) => switch (name) {
-  'search_library' || 'get_track_info' => KIcons.search,
+/// Icon of the tool on its card. For `browse_source`, [page] picks the
+/// matching page icon (`album`, `artist`, `playlist`, `genres`/`genre`, etc.).
+IconData toolIcon(String name, {String? page}) => switch (name) {
+  'search_library' || 'get_track_info' || 'search_source' => KIcons.search,
+  'list_sources' => KIcons.online,
+  'browse_source' => switch (page) {
+    'album' => KIcons.album,
+    'artist' => KIcons.artists,
+    'playlist' => KIcons.playlists,
+    'genres' || 'genre' => KIcons.genres,
+    'related' => KIcons.songs,
+    _ => KIcons.online,
+  },
   'get_lyrics' => KIcons.lyrics,
   'get_queue' || 'queue_tracks' || 'remove_from_queue' => KIcons.queue,
   'get_now_playing' || 'play_tracks' => KIcons.play,
@@ -44,20 +60,53 @@ IconData toolIcon(String name) => switch (name) {
 };
 
 /// One line for the card header: "50 / 1,284 songs" ("items" for a tool
-/// that does not list songs) for a list ("· the AI can
-/// look further" when the total is larger than the rows returned), else the
-/// first line.
-String toolSummary(AppLocalizations l10n, String tool, String resultText) {
+/// that does not list songs) for a list ("· the AI can look further" when the
+/// total is larger than the rows returned), source counts for source tools,
+/// else the first line.
+String toolSummary(
+  AppLocalizations l10n,
+  String tool,
+  String resultText, {
+  ToolCallPart? call,
+  SentPart? sent,
+  bool isError = false,
+}) => toolSummaryFromDecoded(
+  l10n,
+  tool,
+  resultText,
+  decodeToolResult(resultText),
+  call: call,
+  sent: sent,
+  isError: isError,
+);
+
+/// Computes the header summary from an already-decoded JSON object [decoded]
+/// without decoding [resultText] again (audit 09-18).
+String toolSummaryFromDecoded(
+  AppLocalizations l10n,
+  String tool,
+  String resultText,
+  Map<String, Object?>? decoded, {
+  ToolCallPart? call,
+  SentPart? sent,
+  bool isError = false,
+}) {
   final text = resultText.trim();
   if (text.isEmpty) return '';
-  final items = itemsOfToolResult(text);
+  if (isSourceTool(tool)) {
+    return sourceToolSummary(
+      l10n,
+      tool: tool,
+      resultText: text,
+      decoded: decoded,
+      call: call,
+      sent: sent,
+      isError: isError,
+    );
+  }
+  final items = itemsOfDecodedResult(decoded);
   if (items != null) {
-    Object? total;
-    try {
-      total = (jsonDecode(text) as Map)['total'];
-    } on FormatException {
-      total = null;
-    }
+    final total = decoded?['total'];
     // "songs" only for the tools that list songs; a playlist list is not.
     final songs = isSongListTool(tool);
     if (total is! int) {
@@ -76,12 +125,11 @@ String toolSummary(AppLocalizations l10n, String tool, String resultText) {
         : l10n.aiChatToolSummaryItems(items.length, total);
   }
   // A JSON object that is not a list: a readable line, never the raw JSON.
-  final object = _objectOf(text);
-  if (object != null) {
+  if (decoded != null) {
     if (tool == 'get_library_overview') {
-      final songs = object['songs'];
-      final albums = object['albums'];
-      final artists = object['artists'];
+      final songs = decoded['songs'];
+      final albums = decoded['albums'];
+      final artists = decoded['artists'];
       if (songs is int && albums is int && artists is int) {
         return l10n.aiChatToolSummaryOverview(songs, albums, artists);
       }
@@ -90,16 +138,6 @@ String toolSummary(AppLocalizations l10n, String tool, String resultText) {
   }
   final first = text.split('\n').first;
   return first.length > 80 ? '${first.substring(0, 79)}…' : first;
-}
-
-Map<String, Object?>? _objectOf(String text) {
-  if (!text.startsWith('{')) return null;
-  try {
-    final v = jsonDecode(text);
-    return v is Map ? v.cast<String, Object?>() : null;
-  } on FormatException {
-    return null;
-  }
 }
 
 /// Arguments of a call as the open card shows them.

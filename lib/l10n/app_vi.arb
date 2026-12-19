@@ -8928,6 +8928,486 @@
       }
     }
   },
+  "aiChatToolListSources": "Nguồn nhạc online",
+  "aiChatToolSearchSource": "Tìm trên nguồn online",
+  "aiChatToolSearchSourceOn": "Tìm trên {source}",
+  "@aiChatToolSearchSourceOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolSearchSourceRunning": "Đang tìm trên nguồn online…",
+  "aiChatToolSearchSourceRunningOn": "Đang tìm trên {source}…",
+  "@aiChatToolSearchSourceRunningOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolBrowseSource": "Xem nguồn online",
+  "aiChatToolBrowseSourceOn": "Xem trên {source}",
+  "@aiChatToolBrowseSourceOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolBrowseAlbum": "Album online",
+  "aiChatToolBrowseAlbumOn": "Album trên {source}",
+  "@aiChatToolBrowseAlbumOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolBrowseArtist": "Nghệ sĩ online",
+  "aiChatToolBrowseArtistOn": "Nghệ sĩ trên {source}",
+  "@aiChatToolBrowseArtistOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolBrowsePlaylist": "Playlist online",
+  "aiChatToolBrowsePlaylistOn": "Playlist trên {source}",
+  "@aiChatToolBrowsePlaylistOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolBrowseHome": "Trang chủ nguồn online",
+  "aiChatToolBrowseHomeOn": "Trang chủ {source}",
+  "@aiChatToolBrowseHomeOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolBrowseGenres": "Thể loại online",
+  "aiChatToolBrowseGenresOn": "Thể loại trên {source}",
+  "@aiChatToolBrowseGenresOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolBrowseGenre": "Thể loại {genre}",
+  "@aiChatToolBrowseGenre": {
+    "placeholders": {
+      "genre": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolBrowseGenreOn": "Thể loại {genre} trên {source}",
+  "@aiChatToolBrowseGenreOn": {
+    "placeholders": {
+      "genre": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolBrowseTab": "Mục nguồn online",
+  "aiChatToolBrowseTabOn": "Mục trên {source}",
+  "@aiChatToolBrowseTabOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatToolBrowseRelated": "Bài liên quan online",
+  "aiChatToolBrowseRelatedOn": "Bài liên quan trên {source}",
+  "@aiChatToolBrowseRelatedOn": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceSummarySources": "{n} nguồn",
+  "@aiChatSourceSummarySources": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "aiChatSourceSummarySourcesCurrent": "{n} nguồn · đang dùng {source}",
+  "@aiChatSourceSummarySourcesCurrent": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceSummaryAlbums": "{n} album",
+  "@aiChatSourceSummaryAlbums": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "aiChatSourceSummaryArtists": "{n} nghệ sĩ",
+  "@aiChatSourceSummaryArtists": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "aiChatSourceSummaryPlaylists": "{n} playlist",
+  "@aiChatSourceSummaryPlaylists": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "aiChatSourceSummaryGenres": "{n} thể loại",
+  "@aiChatSourceSummaryGenres": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "aiChatSourceSummarySections": "{n} mục",
+  "@aiChatSourceSummarySections": {
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "aiChatSourceSummaryNextPage": "trang sau",
+  "aiChatSourceNoResults": "Không có kết quả",
+  "aiChatSourceNoSources": "Không có nguồn nào",
+  "aiChatSourceStateInUse": "đang dùng",
+  "aiChatSourceStateReady": "sẵn sàng",
+  "aiChatSourceStateLocked": "đang khoá",
+  "aiChatSourceStatePaused": "đang tạm nghỉ",
+  "aiChatSourceStateNeedsSetup": "cần cài đặt",
+  "aiChatSourceStateBroken": "đang lỗi",
+  "aiChatSourceHeadingSongs": "Bài",
+  "aiChatSourceHeadingAlbums": "Album",
+  "aiChatSourceHeadingArtistAlbums": "Album của nghệ sĩ",
+  "aiChatSourceHeadingPlaylists": "Playlist",
+  "aiChatSourceHeadingArtists": "Nghệ sĩ",
+  "aiChatSourceHeadingCollections": "Album, nghệ sĩ, playlist",
+  "aiChatSourceHeadingGenres": "Thể loại",
+  "aiChatSourceHeadingSections": "Mục",
+  "aiChatSourceKindAlbum": "Album",
+  "aiChatSourceKindArtist": "Nghệ sĩ",
+  "aiChatSourceKindPlaylist": "Playlist",
+  "aiChatSourceFallbackName": "Nguồn online",
+  "aiChatSourceErrLocked": "{source} đang khoá (bản Free dùng 2 nguồn)",
+  "@aiChatSourceErrLocked": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceErrPausedSeconds": "{source} đang tạm nghỉ, thử lại sau {seconds} giây",
+  "@aiChatSourceErrPausedSeconds": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChatSourceErrPaused": "{source} đang tạm nghỉ",
+  "@aiChatSourceErrPaused": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceErrNeedsSetup": "{source} cần cài đặt trước khi dùng",
+  "@aiChatSourceErrNeedsSetup": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceErrBroken": "{source} đang lỗi, không chạy được",
+  "@aiChatSourceErrBroken": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceErrRefInvalid": "Mã mục không đến từ kết quả trước",
+  "aiChatSourceErrRefAlbumInvalid": "Mã album không đến từ kết quả trước",
+  "aiChatSourceErrRefArtistInvalid": "Mã nghệ sĩ không đến từ kết quả trước",
+  "aiChatSourceErrRefPlaylistInvalid": "Mã playlist không đến từ kết quả trước",
+  "aiChatSourceErrRefGenreInvalid": "Mã thể loại không đến từ kết quả trước",
+  "aiChatSourceErrRefTabInvalid": "Mã mục không đến từ kết quả trước",
+  "aiChatSourceErrTurnLimit": "Đã đủ {count} lần dùng nguồn online cho tin này",
+  "@aiChatSourceErrTurnLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChatSourceErrSourceLimit": "Đã đủ {count} lần dùng {source} cho tin này",
+  "@aiChatSourceErrSourceLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceErrNetwork": "Không kết nối được tới {source}",
+  "@aiChatSourceErrNetwork": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceErrTimeout": "{source} không trả lời sau 25 giây",
+  "@aiChatSourceErrTimeout": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceErrStopped": "Bạn đã dừng",
+  "aiChatSourceErrBusy": "{source} đang bận, thử lại sau",
+  "@aiChatSourceErrBusy": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceErrServer": "{source} gặp lỗi",
+  "@aiChatSourceErrServer": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSourceErrNotFound": "Không tìm thấy (kết quả online hết hạn sau 1 ngày)",
+  "aiChatSourceErrUnsupported": "{source} không hỗ trợ trang này",
+  "@aiChatSourceErrUnsupported": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentNothing": "Không gửi gì",
+  "aiChatSentHostsMore": "và các host khác",
+  "aiChatSentNextPage": "{what} (trang sau)",
+  "@aiChatSentNextPage": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentQuery": "“{query}”",
+  "@aiChatSentQuery": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentAlbumNamed": "mã album “{title}”",
+  "@aiChatSentAlbumNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentAlbum": "mã album",
+  "aiChatSentArtistNamed": "mã nghệ sĩ “{title}”",
+  "@aiChatSentArtistNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentArtist": "mã nghệ sĩ",
+  "aiChatSentPlaylistNamed": "mã playlist “{title}”",
+  "@aiChatSentPlaylistNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentPlaylist": "mã playlist",
+  "aiChatSentTrackNamed": "mã bài “{title}”",
+  "@aiChatSentTrackNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentTrack": "mã bài",
+  "aiChatSentGenreNamed": "thể loại “{title}”",
+  "@aiChatSentGenreNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentGenre": "một thể loại",
+  "aiChatSentTabNamed": "mục “{title}”",
+  "@aiChatSentTabNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentTab": "một mục",
+  "aiChatSentItemNamed": "mục “{title}”",
+  "@aiChatSentItemNamed": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentRequest": "yêu cầu",
+  "aiChatSentDone": "Đã gửi {what} tới {source}",
+  "@aiChatSentDone": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentRunning": "Đang gửi {what} tới {source}",
+  "@aiChatSentRunning": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentMaybe": "Có thể đã gửi {what} tới {source}",
+  "@aiChatSentMaybe": {
+    "placeholders": {
+      "what": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentHomeDone": "Đã mở trang chủ của {source}",
+  "@aiChatSentHomeDone": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentHomeRunning": "Đang mở trang chủ của {source}",
+  "@aiChatSentHomeRunning": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentHomeMaybe": "Có thể đã mở trang chủ của {source}",
+  "@aiChatSentHomeMaybe": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentGenresDone": "Đã mở danh sách thể loại của {source}",
+  "@aiChatSentGenresDone": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentGenresRunning": "Đang mở danh sách thể loại của {source}",
+  "@aiChatSentGenresRunning": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentGenresMaybe": "Có thể đã mở danh sách thể loại của {source}",
+  "@aiChatSentGenresMaybe": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "aiChatSentSourceFallback": "nguồn online",
+  "aiChatCardUnknownReadClosed": "Hilody bị đóng khi việc này đang chạy.",
+  "aiChatCardOnlineToLibrary": "{count} bài online sẽ vào Thư viện",
+  "@aiChatCardOnlineToLibrary": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChatCardAutoAfterSource": "Vì AI vừa đọc kết quả từ nguồn online.",
   "aiSetServicesTitle": "Dịch vụ AI",
   "aiSetServicesHint": "Bấm một dịch vụ để mở cài đặt của plugin (API key, model mặc định). Cuộc mới dùng dịch vụ bạn chọn gần nhất trong chat.",
   "aiSetServicesEmpty": "Chưa cài dịch vụ AI nào. Trò chuyện AI cần một plugin AI và API key của bạn.",
@@ -9014,7 +9494,7 @@
   "aiSetToolPlaylists": "Danh sách playlist",
   "aiSetToolPlaylistsDesc": "Tên, số bài và các bài trong playlist",
   "aiSetToolOnlineSources": "Nguồn nhạc online",
-  "aiSetToolOnlineSourcesDesc": "Tìm và duyệt bài hát trên plugin nguồn nhạc đã cài",
+  "aiSetToolOnlineSourcesDesc": "Tìm và xem nhạc trên nguồn bạn đã cài. Chữ tìm được gửi tới nguồn đó; nguồn đã đăng nhập thì tài khoản đi kèm.",
   "aiSetToolPlayControl": "Điều khiển phát",
   "aiSetToolPlayControlDesc": "Phát bài",
   "aiSetToolQueueEdit": "Sửa hàng đợi",

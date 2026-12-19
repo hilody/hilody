@@ -5,7 +5,9 @@ import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
+import 'package:hilody/src/ai/ui/cards/sent_line.dart';
 import 'package:hilody/src/ai/ui/tool_card.dart';
+import 'package:hilody/src/ai/ui/tool_result_rows.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart'
     show trackRowLoaderProvider;
 import 'package:hilody_ui/hilody_ui.dart';
@@ -20,7 +22,15 @@ Future<void> _pump(
   bool disableAnimations = false,
   TurnState turnState = TurnState.idle,
   Locale? locale,
+  double textScale = 1.0,
+  Size? size,
+  Map<String, Object?>? Function(String text)? decodeResult,
 }) async {
+  if (size != null) {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+  }
   final session = FakeChatSession();
   final container = ProviderContainer(
     overrides: [
@@ -43,12 +53,16 @@ Future<void> _pump(
         ],
         supportedLocales: AppLocalizations.supportedLocales,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context)
-              .copyWith(disableAnimations: disableAnimations),
+          data: MediaQuery.of(context).copyWith(
+            disableAnimations: disableAnimations,
+            textScaler: TextScaler.linear(textScale),
+          ),
           child: child!,
         ),
         home: Scaffold(
-          body: SingleChildScrollView(child: ToolCard(message: message)),
+          body: SingleChildScrollView(
+            child: ToolCard(message: message, decodeResult: decodeResult),
+          ),
         ),
       ),
     ),
@@ -266,5 +280,437 @@ void main() {
       expect(find.text('20 | Playlist 20 | 3'), findsNothing);
       expect(cappedBottomFade, findsOneWidget);
     });
+  });
+
+  group('source tools, sent line, and audit 09-18', () {
+    testWidgets(
+      'finished search card shows sent line collapsed & open, drops Tham số, lists all hosts + hostsMore',
+      (tester) async {
+        final msg = chatMessage(
+          10,
+          role: AiMessageRole.tool,
+          state: AiMessageState.done,
+          parts: [
+            ToolCallPart.parsed(
+              id: 's1',
+              name: 'search_source',
+              args: const {'query': 'blinding lights', 'source': 'nct'},
+            ),
+            const ToolResultPart(
+              id: 's1',
+              name: 'search_source',
+              content: [
+                TextPart(
+                  '{"source":"NhacCuaTui","items":["1|Blinding Lights|The Weeknd"],'
+                  '"collections":["a1.0|playlist|Pop Hits 2020|NhacCuaTui"]}',
+                ),
+              ],
+            ),
+            const SentPart(
+              callId: 's1',
+              state: SentState.finished,
+              installId: 'nct',
+              source: 'NhacCuaTui',
+              hosts: [
+                'nhaccuatui.com',
+                'graph.nhaccuatui.com',
+                'stc-id.nixcdn.com',
+              ],
+              hostsMore: true,
+              runs: [
+                SentRun(
+                  script: 'search',
+                  fields: [SentField(label: 'query', value: 'blinding lights')],
+                ),
+              ],
+            ),
+          ],
+        );
+
+        await _pump(
+          tester,
+          msg,
+          locale: const Locale('vi'),
+          size: const Size(360, 800),
+        );
+        expect(find.text('Tìm trên NhacCuaTui'), findsOneWidget);
+        expect(find.text('1 bài · 1 playlist'), findsOneWidget);
+        const expectedSent =
+            'Đã gửi “blinding lights” tới NhacCuaTui · '
+            'nhaccuatui.com, graph.nhaccuatui.com, stc-id.nixcdn.com, và các host khác';
+        // Sent line is visible while collapsed.
+        expect(find.text(expectedSent), findsOneWidget);
+        expect(find.byIcon(KIcons.onlineSent), findsOneWidget);
+        // Header row keeps at least 48 dp height on mobile.
+        expect(
+          tester.getSize(find.byType(InkWell).first).height,
+          greaterThanOrEqualTo(48),
+        );
+
+        // Open card: sent line remains visible, JSON Tham số block is absent.
+        await tester.tap(find.text('Tìm trên NhacCuaTui'));
+        await tester.pumpAndSettle();
+        expect(find.text(expectedSent), findsOneWidget);
+        expect(find.text('Tham số'), findsNothing);
+        expect(find.text('Blinding Lights'), findsOneWidget);
+        expect(find.text('Pop Hits 2020'), findsOneWidget);
+      },
+    );
+
+    testWidgets('network error keeps sent line and colours summary as error', (
+      tester,
+    ) async {
+      final msg = chatMessage(
+        11,
+        role: AiMessageRole.tool,
+        state: AiMessageState.error,
+        parts: [
+          ToolCallPart.parsed(
+            id: 's2',
+            name: 'search_source',
+            args: const {'query': 'shape of you'},
+          ),
+          const ToolResultPart(
+            id: 's2',
+            name: 'search_source',
+            isError: true,
+            content: [TextPart('network unavailable')],
+          ),
+          const SentPart(
+            callId: 's2',
+            state: SentState.finished,
+            installId: 'yt',
+            source: 'YouTube',
+            hosts: ['youtube.com'],
+            runs: [
+              SentRun(
+                script: 'search',
+                fields: [SentField(label: 'query', value: 'shape of you')],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await _pump(tester, msg, locale: const Locale('vi'));
+      final errFinder = find.text('Không kết nối được tới YouTube');
+      expect(errFinder, findsOneWidget);
+      final scheme = Theme.of(tester.element(errFinder)).colorScheme;
+      expect(tester.widget<Text>(errFinder).style?.color, scheme.error);
+      expect(
+        find.text('Đã gửi “shape of you” tới YouTube · youtube.com'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'refused call shows Không gửi gì and keeps reason in normal colour',
+      (tester) async {
+        final msg = chatMessage(
+          12,
+          role: AiMessageRole.tool,
+          state: AiMessageState.error,
+          parts: [
+            ToolCallPart.parsed(
+              id: 's3',
+              name: 'search_source',
+              args: const {'query': 'blinding lights'},
+            ),
+            const ToolResultPart(
+              id: 's3',
+              name: 'search_source',
+              isError: true,
+              content: [TextPart('source is locked (Free allows 2 sources)')],
+            ),
+            const SentPart(
+              callId: 's3',
+              state: SentState.nothing,
+              installId: 'yt',
+              source: 'YouTube',
+            ),
+          ],
+        );
+
+        await _pump(tester, msg, locale: const Locale('vi'));
+        final reason = find.text('YouTube đang khoá (bản Free dùng 2 nguồn)');
+        expect(reason, findsOneWidget);
+        final scheme = Theme.of(tester.element(reason)).colorScheme;
+        expect(
+          tester.widget<Text>(reason).style?.color,
+          scheme.onSurfaceVariant,
+        );
+        expect(find.text('Không gửi gì'), findsOneWidget);
+        expect(find.byIcon(KIcons.onlineNotSent), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'started-only record on timeout/stop shows Có thể đã gửi without hosts',
+      (tester) async {
+        final msg = chatMessage(
+          13,
+          role: AiMessageRole.tool,
+          state: AiMessageState.error,
+          parts: [
+            ToolCallPart.parsed(
+              id: 's4',
+              name: 'search_source',
+              args: const {'query': 'blinding lights'},
+            ),
+            const ToolResultPart(
+              id: 's4',
+              name: 'search_source',
+              isError: true,
+              content: [TextPart('source timed out')],
+            ),
+            const SentPart(
+              callId: 's4',
+              state: SentState.started,
+              installId: 'yt',
+              source: 'YouTube',
+              runs: [
+                SentRun(
+                  script: 'search',
+                  fields: [SentField(label: 'query', value: 'blinding lights')],
+                ),
+              ],
+            ),
+          ],
+        );
+
+        await _pump(tester, msg, locale: const Locale('vi'));
+        expect(find.text('YouTube không trả lời sau 25 giây'), findsOneWidget);
+        expect(
+          find.text('Có thể đã gửi “blinding lights” tới YouTube'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'running search card shows Đang tìm trên {source}… and Đang gửi line',
+      (tester) async {
+        final msg = chatMessage(
+          14,
+          role: AiMessageRole.tool,
+          state: AiMessageState.running,
+          parts: [
+            ToolCallPart.parsed(
+              id: 's5',
+              name: 'search_source',
+              args: const {'query': 'shape of you'},
+            ),
+            const SentPart(
+              callId: 's5',
+              state: SentState.started,
+              installId: 'yt',
+              source: 'YouTube',
+              runs: [
+                SentRun(
+                  script: 'search',
+                  fields: [SentField(label: 'query', value: 'shape of you')],
+                ),
+              ],
+            ),
+          ],
+        );
+
+        await _pump(
+          tester,
+          msg,
+          locale: const Locale('vi'),
+          turnState: TurnState.runningTools,
+          disableAnimations: true,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Đang tìm trên YouTube…'), findsOneWidget);
+        expect(find.text('shape of you'), findsOneWidget);
+        expect(
+          find.text('Đang gửi “shape of you” tới YouTube'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('list_sources never renders a sent line', (tester) async {
+      final msg = chatMessage(
+        15,
+        role: AiMessageRole.tool,
+        state: AiMessageState.done,
+        parts: [
+          ToolCallPart.parsed(id: 's6', name: 'list_sources', args: const {}),
+          const ToolResultPart(
+            id: 's6',
+            name: 'list_sources',
+            content: [
+              TextPart(
+                '{"current":"yt","items":["yt|YouTube|ready|search,home","nct|NhacCuaTui|ready|search"]}',
+              ),
+            ],
+          ),
+          const SentPart(callId: 's6', state: SentState.nothing),
+        ],
+      );
+
+      await _pump(tester, msg, locale: const Locale('vi'));
+      expect(find.text('Nguồn nhạc online'), findsOneWidget);
+      expect(find.text('2 nguồn · đang dùng YouTube'), findsOneWidget);
+      expect(find.byType(SentLine), findsNothing);
+      expect(find.text('Không gửi gì'), findsNothing);
+
+      await tester.tap(find.text('Nguồn nhạc online'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SentLine), findsNothing);
+      expect(find.text('YouTube · đang dùng · sẵn sàng'), findsOneWidget);
+      expect(find.text('NhacCuaTui · sẵn sàng'), findsOneWidget);
+    });
+
+    testWidgets('album sent line shows item title, never the raw plugin id', (
+      tester,
+    ) async {
+      final msg = chatMessage(
+        16,
+        role: AiMessageRole.tool,
+        state: AiMessageState.done,
+        parts: [
+          ToolCallPart.parsed(
+            id: 's7',
+            name: 'browse_source',
+            args: const {'page': 'album', 'ref': 'a1.0'},
+          ),
+          const ToolResultPart(
+            id: 's7',
+            name: 'browse_source',
+            content: [
+              TextPart(
+                '{"source":"YouTube","info":{"title":"Divide","artist":"Ed Sheeran","year":2017,"trackCount":16},"items":["1|Eraser|Ed Sheeran"]}',
+              ),
+            ],
+          ),
+          const SentPart(
+            callId: 's7',
+            state: SentState.finished,
+            installId: 'yt',
+            source: 'YouTube',
+            hosts: ['youtube.com'],
+            runs: [
+              SentRun(
+                script: 'album',
+                fields: [
+                  SentField(label: 'album id', value: 'raw_yt_album_secret_99'),
+                  SentField(label: 'title', value: 'Divide'),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await _pump(tester, msg, locale: const Locale('vi'));
+      expect(
+        find.text('Đã gửi mã album “Divide” tới YouTube · youtube.com'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('raw_yt_album_secret_99'), findsNothing);
+      expect(find.textContaining('a1.0'), findsNothing);
+    });
+
+    testWidgets('audit 09-18: decodes result JSON once across open/close', (
+      tester,
+    ) async {
+      var decodeCalls = 0;
+      Map<String, Object?>? countingDecode(String text) {
+        decodeCalls++;
+        return decodeToolResult(text);
+      }
+
+      final msg = _tool(state: AiMessageState.done);
+      await _pump(tester, msg, decodeResult: countingDecode);
+      expect(decodeCalls, 1);
+
+      // Opening, closing, and reopening the same message never decodes again.
+      await tester.tap(find.text('Search the library'));
+      await tester.pumpAndSettle();
+      expect(find.text('Noi nay co anh'), findsOneWidget);
+      expect(decodeCalls, 1);
+
+      await tester.tap(find.text('Search the library'));
+      await tester.pumpAndSettle();
+      expect(decodeCalls, 1);
+
+      await tester.tap(find.text('Search the library'));
+      await tester.pumpAndSettle();
+      expect(decodeCalls, 1);
+    });
+
+    testWidgets(
+      '200% text scale with long Vietnamese query and long host list does not overflow on mobile or desktop',
+      (tester) async {
+        final msg = chatMessage(
+          17,
+          role: AiMessageRole.tool,
+          state: AiMessageState.done,
+          parts: [
+            ToolCallPart.parsed(
+              id: 's8',
+              name: 'search_source',
+              args: const {
+                'query': 'nhạc tiếng Anh nghe khi lái xe đêm khuya giống Blinding Lights của The Weeknd nhưng chậm hơn',
+              },
+            ),
+            const ToolResultPart(
+              id: 's8',
+              name: 'search_source',
+              content: [
+                TextPart(
+                  '{"source":"NhacCuaTui","items":["1|Blinding Lights|The Weeknd"]}',
+                ),
+              ],
+            ),
+            const SentPart(
+              callId: 's8',
+              state: SentState.finished,
+              installId: 'nct',
+              source: 'NhacCuaTui',
+              hosts: [
+                'nhaccuatui.com',
+                'graph.nhaccuatui.com',
+                'stc-id.nixcdn.com',
+                'api-v2.streaming-cdn.example.com',
+                'edge-asia-southeast.streaming-cdn.example.com',
+              ],
+              hostsMore: true,
+              runs: [
+                SentRun(
+                  script: 'search',
+                  fields: [
+                    SentField(
+                      label: 'query',
+                      value: 'nhạc tiếng Anh nghe khi lái xe đêm khuya giống Blinding Lights của The Weeknd nhưng chậm hơn',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        );
+
+        for (final size in const [Size(360, 900), Size(420, 900)]) {
+          await _pump(
+            tester,
+            msg,
+            locale: const Locale('vi'),
+            textScale: 2.0,
+            size: size,
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.textContaining('và các host khác'), findsOneWidget);
+          expect(
+            find.textContaining('nhạc tiếng Anh nghe khi lái xe đêm khuya'),
+            findsOneWidget,
+          );
+        }
+      },
+    );
   });
 }

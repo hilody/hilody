@@ -11864,6 +11864,510 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get aiChatToolListSources => 'Online music sources';
+
+  @override
+  String get aiChatToolSearchSource => 'Search online sources';
+
+  @override
+  String aiChatToolSearchSourceOn(String source) {
+    return 'Search on $source';
+  }
+
+  @override
+  String get aiChatToolSearchSourceRunning => 'Searching online sources…';
+
+  @override
+  String aiChatToolSearchSourceRunningOn(String source) {
+    return 'Searching $source…';
+  }
+
+  @override
+  String get aiChatToolBrowseSource => 'Browse online source';
+
+  @override
+  String aiChatToolBrowseSourceOn(String source) {
+    return 'Browse $source';
+  }
+
+  @override
+  String get aiChatToolBrowseAlbum => 'Online album';
+
+  @override
+  String aiChatToolBrowseAlbumOn(String source) {
+    return 'Album on $source';
+  }
+
+  @override
+  String get aiChatToolBrowseArtist => 'Online artist';
+
+  @override
+  String aiChatToolBrowseArtistOn(String source) {
+    return 'Artist on $source';
+  }
+
+  @override
+  String get aiChatToolBrowsePlaylist => 'Online playlist';
+
+  @override
+  String aiChatToolBrowsePlaylistOn(String source) {
+    return 'Playlist on $source';
+  }
+
+  @override
+  String get aiChatToolBrowseHome => 'Online source home';
+
+  @override
+  String aiChatToolBrowseHomeOn(String source) {
+    return 'Home on $source';
+  }
+
+  @override
+  String get aiChatToolBrowseGenres => 'Online genres';
+
+  @override
+  String aiChatToolBrowseGenresOn(String source) {
+    return 'Genres on $source';
+  }
+
+  @override
+  String aiChatToolBrowseGenre(String genre) {
+    return '$genre genre';
+  }
+
+  @override
+  String aiChatToolBrowseGenreOn(String genre, String source) {
+    return 'Genre $genre on $source';
+  }
+
+  @override
+  String get aiChatToolBrowseTab => 'Online source section';
+
+  @override
+  String aiChatToolBrowseTabOn(String source) {
+    return 'Section on $source';
+  }
+
+  @override
+  String get aiChatToolBrowseRelated => 'Online related songs';
+
+  @override
+  String aiChatToolBrowseRelatedOn(String source) {
+    return 'Related songs on $source';
+  }
+
+  @override
+  String aiChatSourceSummarySources(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString sources',
+      one: '1 source',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiChatSourceSummarySourcesCurrent(int n, String source) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString sources',
+      one: '1 source',
+    );
+    return '$_temp0 · using $source';
+  }
+
+  @override
+  String aiChatSourceSummaryAlbums(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString albums',
+      one: '1 album',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiChatSourceSummaryArtists(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString artists',
+      one: '1 artist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiChatSourceSummaryPlaylists(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString playlists',
+      one: '1 playlist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiChatSourceSummaryGenres(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString genres',
+      one: '1 genre',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String aiChatSourceSummarySections(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString sections',
+      one: '1 section',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiChatSourceSummaryNextPage => 'next page';
+
+  @override
+  String get aiChatSourceNoResults => 'No results';
+
+  @override
+  String get aiChatSourceNoSources => 'No sources installed';
+
+  @override
+  String get aiChatSourceStateInUse => 'in use';
+
+  @override
+  String get aiChatSourceStateReady => 'ready';
+
+  @override
+  String get aiChatSourceStateLocked => 'locked';
+
+  @override
+  String get aiChatSourceStatePaused => 'paused';
+
+  @override
+  String get aiChatSourceStateNeedsSetup => 'needs setup';
+
+  @override
+  String get aiChatSourceStateBroken => 'broken';
+
+  @override
+  String get aiChatSourceHeadingSongs => 'Songs';
+
+  @override
+  String get aiChatSourceHeadingAlbums => 'Albums';
+
+  @override
+  String get aiChatSourceHeadingArtistAlbums => 'Albums by this artist';
+
+  @override
+  String get aiChatSourceHeadingPlaylists => 'Playlists';
+
+  @override
+  String get aiChatSourceHeadingArtists => 'Artists';
+
+  @override
+  String get aiChatSourceHeadingCollections => 'Albums, artists, playlists';
+
+  @override
+  String get aiChatSourceHeadingGenres => 'Genres';
+
+  @override
+  String get aiChatSourceHeadingSections => 'Sections';
+
+  @override
+  String get aiChatSourceKindAlbum => 'Album';
+
+  @override
+  String get aiChatSourceKindArtist => 'Artist';
+
+  @override
+  String get aiChatSourceKindPlaylist => 'Playlist';
+
+  @override
+  String get aiChatSourceFallbackName => 'Online source';
+
+  @override
+  String aiChatSourceErrLocked(String source) {
+    return '$source is locked (Free allows 2 sources)';
+  }
+
+  @override
+  String aiChatSourceErrPausedSeconds(String source, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: '$seconds seconds',
+      one: '1 second',
+    );
+    return '$source is paused, try again in $_temp0';
+  }
+
+  @override
+  String aiChatSourceErrPaused(String source) {
+    return '$source is paused';
+  }
+
+  @override
+  String aiChatSourceErrNeedsSetup(String source) {
+    return '$source needs setup before use';
+  }
+
+  @override
+  String aiChatSourceErrBroken(String source) {
+    return '$source is broken and cannot run';
+  }
+
+  @override
+  String get aiChatSourceErrRefInvalid =>
+      'Item reference is not from a prior result';
+
+  @override
+  String get aiChatSourceErrRefAlbumInvalid =>
+      'Album reference is not from a prior result';
+
+  @override
+  String get aiChatSourceErrRefArtistInvalid =>
+      'Artist reference is not from a prior result';
+
+  @override
+  String get aiChatSourceErrRefPlaylistInvalid =>
+      'Playlist reference is not from a prior result';
+
+  @override
+  String get aiChatSourceErrRefGenreInvalid =>
+      'Genre reference is not from a prior result';
+
+  @override
+  String get aiChatSourceErrRefTabInvalid =>
+      'Section reference is not from a prior result';
+
+  @override
+  String aiChatSourceErrTurnLimit(int count) {
+    return 'Reached the limit of $count online source calls for this message';
+  }
+
+  @override
+  String aiChatSourceErrSourceLimit(int count, String source) {
+    return 'Reached the limit of $count calls to $source for this message';
+  }
+
+  @override
+  String aiChatSourceErrNetwork(String source) {
+    return 'Could not connect to $source';
+  }
+
+  @override
+  String aiChatSourceErrTimeout(String source) {
+    return '$source did not reply after 25 seconds';
+  }
+
+  @override
+  String get aiChatSourceErrStopped => 'You stopped it';
+
+  @override
+  String aiChatSourceErrBusy(String source) {
+    return '$source is busy, try again later';
+  }
+
+  @override
+  String aiChatSourceErrServer(String source) {
+    return '$source ran into an error';
+  }
+
+  @override
+  String get aiChatSourceErrNotFound =>
+      'Not found (online results expire after a day)';
+
+  @override
+  String aiChatSourceErrUnsupported(String source) {
+    return '$source does not support this page';
+  }
+
+  @override
+  String get aiChatSentNothing => 'Nothing sent';
+
+  @override
+  String get aiChatSentHostsMore => 'and other hosts';
+
+  @override
+  String aiChatSentNextPage(String what) {
+    return '$what (next page)';
+  }
+
+  @override
+  String aiChatSentQuery(String query) {
+    return '“$query”';
+  }
+
+  @override
+  String aiChatSentAlbumNamed(String title) {
+    return 'album id for “$title”';
+  }
+
+  @override
+  String get aiChatSentAlbum => 'an album id';
+
+  @override
+  String aiChatSentArtistNamed(String title) {
+    return 'artist id for “$title”';
+  }
+
+  @override
+  String get aiChatSentArtist => 'an artist id';
+
+  @override
+  String aiChatSentPlaylistNamed(String title) {
+    return 'playlist id for “$title”';
+  }
+
+  @override
+  String get aiChatSentPlaylist => 'a playlist id';
+
+  @override
+  String aiChatSentTrackNamed(String title) {
+    return 'song id for “$title”';
+  }
+
+  @override
+  String get aiChatSentTrack => 'a song id';
+
+  @override
+  String aiChatSentGenreNamed(String title) {
+    return 'genre “$title”';
+  }
+
+  @override
+  String get aiChatSentGenre => 'a genre';
+
+  @override
+  String aiChatSentTabNamed(String title) {
+    return 'section “$title”';
+  }
+
+  @override
+  String get aiChatSentTab => 'a section';
+
+  @override
+  String aiChatSentItemNamed(String title) {
+    return 'item “$title”';
+  }
+
+  @override
+  String get aiChatSentRequest => 'a request';
+
+  @override
+  String aiChatSentDone(String what, String source) {
+    return 'Sent $what to $source';
+  }
+
+  @override
+  String aiChatSentRunning(String what, String source) {
+    return 'Sending $what to $source';
+  }
+
+  @override
+  String aiChatSentMaybe(String what, String source) {
+    return 'May have sent $what to $source';
+  }
+
+  @override
+  String aiChatSentHomeDone(String source) {
+    return 'Opened $source home';
+  }
+
+  @override
+  String aiChatSentHomeRunning(String source) {
+    return 'Opening $source home';
+  }
+
+  @override
+  String aiChatSentHomeMaybe(String source) {
+    return 'May have opened $source home';
+  }
+
+  @override
+  String aiChatSentGenresDone(String source) {
+    return 'Opened $source genres';
+  }
+
+  @override
+  String aiChatSentGenresRunning(String source) {
+    return 'Opening $source genres';
+  }
+
+  @override
+  String aiChatSentGenresMaybe(String source) {
+    return 'May have opened $source genres';
+  }
+
+  @override
+  String get aiChatSentSourceFallback => 'online source';
+
+  @override
+  String get aiChatCardUnknownReadClosed =>
+      'Hilody was closed while this was running.';
+
+  @override
+  String aiChatCardOnlineToLibrary(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count online songs will be added to your Library',
+      one: '1 online song will be added to your Library',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiChatCardAutoAfterSource =>
+      'Because the AI just read results from an online source.';
+
+  @override
   String get aiSetServicesTitle => 'AI services';
 
   @override
@@ -12010,7 +12514,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiSetToolOnlineSourcesDesc =>
-      'Search and browse songs from installed music source plugins';
+      'Search and browse music on sources you installed. Search queries are sent to that source, along with your account if signed in.';
 
   @override
   String get aiSetToolPlayControl => 'Playback control';

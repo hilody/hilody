@@ -5,25 +5,29 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/conversation/ai_message.dart';
 import '../domain/conversation/parts.dart';
-import '../domain/conversation/track_ref_snapshot.dart';
 import '../domain/loop/loop_state.dart';
 import '../state/chat_session.dart';
-import 'cards/track_rows_preview.dart';
+import 'cards/sent_line.dart';
+import 'cards/tool_card_body.dart';
 import 'cards/unknown_result_card.dart';
-import 'chat_row_extent.dart';
-import 'markdown/chat_markdown_model.dart' show chatListMaxRows;
 import 'tool_result_rows.dart';
 import 'tool_text.dart';
 
 /// A tool the assistant called: folded to a header (icon, name, one-line
-/// result, chevron) and opened to the arguments and the result. While the tool
-/// runs (and the turn is actively executing tools) the name reads "Đang chạy:
-/// …" and a spinner takes the chevron's place; a row left `running` after an
-/// interruption renders immediately as an unknown-result card with no spinner.
+/// result, chevron) and opened to the arguments and the result. Source tool
+/// cards drop the JSON arguments block and show their always-visible [SentLine]
+/// right under the header. While the tool runs (and the turn is actively
+/// executing tools) a spinner takes the chevron's place; a row left `running`
+/// after an interruption renders immediately as an unknown-result card with no
+/// spinner.
 class ToolCard extends ConsumerStatefulWidget {
-  const ToolCard({super.key, required this.message});
+  const ToolCard({super.key, required this.message, this.decodeResult});
 
   final AiMessage message;
+
+  /// Optional decoder seam for tests (audit 09-18: result JSON is decoded once
+  /// per card input, memoised on `message.parts` identity).
+  final Map<String, Object?>? Function(String text)? decodeResult;
 
   @override
   ConsumerState<ToolCard> createState() => _ToolCardState();
@@ -31,6 +35,21 @@ class ToolCard extends ConsumerStatefulWidget {
 
 class _ToolCardState extends ConsumerState<ToolCard> {
   bool _open = false;
+
+  List<AiPart>? _cachedParts;
+  Map<String, Object?>? Function(String)? _cachedDecoder;
+  Map<String, Object?>? _cachedDecoded;
+
+  Map<String, Object?>? _decodeOnce(String resultText) {
+    final decoder = widget.decodeResult ?? decodeToolResult;
+    if (!identical(_cachedParts, widget.message.parts) ||
+        !identical(_cachedDecoder, decoder)) {
+      _cachedParts = widget.message.parts;
+      _cachedDecoder = decoder;
+      _cachedDecoded = resultText.isEmpty ? null : decoder(resultText);
+    }
+    return _cachedDecoded;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,17 +75,69 @@ class _ToolCardState extends ConsumerState<ToolCard> {
     final text = Theme.of(context).textTheme;
     final call = widget.message.parts.whereType<ToolCallPart>().firstOrNull;
     final result = widget.message.parts.whereType<ToolResultPart>().firstOrNull;
-    final name = toolDisplayName(l10n, call?.name ?? result?.name ?? '');
+    final sent = widget.message.parts.whereType<SentPart>().firstOrNull;
+    final toolName = result?.name ?? call?.name ?? '';
+    final isSource = isSourceTool(toolName);
+    final page = call?.args?['page'] is String
+        ? call!.args!['page'] as String
+        : null;
     final resultText = result == null
         ? ''
         : result.content.whereType<TextPart>().map((p) => p.text).join();
-    final toolName = result?.name ?? call?.name ?? '';
-    final summary = running ? '' : toolSummary(l10n, toolName, resultText);
+    final isError =
+        widget.message.state == AiMessageState.error ||
+        (result?.isError ?? false);
+
+    // Audit 09-18: decode once per card input; reuse for title, summary, sent
+    // line fallback, and (only when open) expanded details.
+    final decoded = running ? null : _decodeOnce(resultText);
+    final sourceName = isSource ? resolvedSourceName(sent, decoded) : null;
+    final genreTitle = page == 'genre' ? sentItemTitle(sent) : null;
+
+    final title = isSource
+        ? (running
+              ? sourceToolRunningTitle(
+                  l10n,
+                  tool: toolName,
+                  source: sourceName,
+                  page: page,
+                  genreTitle: genreTitle,
+                )
+              : sourceToolCardTitle(
+                  l10n,
+                  tool: toolName,
+                  source: sourceName,
+                  page: page,
+                  genreTitle: genreTitle,
+                ))
+        : (running
+              ? l10n.aiChatToolRunning(toolDisplayName(l10n, toolName))
+              : toolDisplayName(l10n, toolName));
+
+    final summary = running
+        ? _runningSubtitle(toolName, call)
+        : toolSummaryFromDecoded(
+            l10n,
+            toolName,
+            resultText,
+            decoded,
+            call: call,
+            sent: sent,
+            isError: isError,
+          );
+    final summaryError =
+        !running &&
+        isSource &&
+        isSourceErrorColour(
+          resultText: resultText,
+          sent: sent,
+          isError: isError,
+        );
+    final wrapSummary = !running && isSource && isError;
+    final showSentLine = sent != null && toolName != 'list_sources';
+
     final instant = MediaQuery.disableAnimationsOf(context);
     final mobile = FormFactor.of(context) == FormFactor.mobile;
-
-    final args = call == null ? '' : toolArgsPreview(call.args, call.rawArgs);
-    final view = toolResultView(toolName, resultText);
 
     return Padding(
       padding: const EdgeInsets.only(top: KSpace.x2 + 2),
@@ -105,7 +176,7 @@ class _ToolCardState extends ConsumerState<ToolCard> {
                             child: SizedBox.square(
                               dimension: 28,
                               child: Icon(
-                                toolIcon(call?.name ?? ''),
+                                toolIcon(toolName, page: page),
                                 size: KIconSize.xs,
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -117,7 +188,7 @@ class _ToolCardState extends ConsumerState<ToolCard> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  running ? l10n.aiChatToolRunning(name) : name,
+                                  title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: text.bodySmall?.copyWith(
@@ -128,10 +199,14 @@ class _ToolCardState extends ConsumerState<ToolCard> {
                                 if (summary.isNotEmpty)
                                   Text(
                                     summary,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    maxLines: wrapSummary ? null : 1,
+                                    overflow: wrapSummary
+                                        ? TextOverflow.visible
+                                        : TextOverflow.ellipsis,
                                     style: text.labelSmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
+                                      color: summaryError
+                                          ? scheme.error
+                                          : scheme.onSurfaceVariant,
                                     ),
                                   ),
                               ],
@@ -166,30 +241,24 @@ class _ToolCardState extends ConsumerState<ToolCard> {
                   ),
                 ),
               ),
+              if (showSentLine)
+                SentLine(
+                  sent: sent,
+                  call: call,
+                  fallbackSource: sourceName,
+                  running: running,
+                  maybeOverride: !running && isSourceMaybeOutcome(resultText),
+                  cardOpen: _open,
+                ),
               if (_open)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: 48,
-                    end: KSpace.x3,
-                    bottom: KSpace.x3,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (args.isNotEmpty) _Block(l10n.aiChatToolParams, args),
-                      switch (view) {
-                        ToolSongs(:final tracks) when tracks.isNotEmpty =>
-                          _ResultSongs(l10n.aiChatToolResult, tracks),
-                        ToolLines(:final lines) when lines.isNotEmpty =>
-                          _ResultLines(l10n.aiChatToolResult, lines),
-                        ToolText(:final text) when text.isNotEmpty => _Block(
-                          l10n.aiChatToolResult,
-                          text,
-                        ),
-                        _ => const SizedBox.shrink(),
-                      },
-                    ],
-                  ),
+                ToolCardBody(
+                  toolName: toolName,
+                  isSource: isSource,
+                  isError: isError,
+                  page: page,
+                  call: call,
+                  resultText: resultText,
+                  decoded: decoded,
                 ),
             ],
           ),
@@ -197,147 +266,10 @@ class _ToolCardState extends ConsumerState<ToolCard> {
       ),
     );
   }
-}
 
-class _Block extends StatelessWidget {
-  const _Block(this.title, this.body);
-
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(top: KSpace.x1 + 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: text.labelSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: scheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: KSpace.x1 / 2),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: KRadius.xs,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.x2 + 2,
-                vertical: KSpace.x2,
-              ),
-              child: Text(
-                body,
-                style: text.labelSmall?.copyWith(
-                  fontFamily: KFont.mono,
-                  fontFamilyFallback: KFont.monoFallback,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The result heading of an open card.
-class _ResultTitle extends StatelessWidget {
-  const _ResultTitle(this.title);
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Text(
-      title,
-      style: Theme.of(context).textTheme.labelSmall
-          ?.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurface),
-    );
-  }
-}
-
-/// A result of songs: compact song rows, every row of the call; more than
-/// eight sit in a box eight rows tall with its own scroll.
-class _ResultSongs extends StatelessWidget {
-  const _ResultSongs(this.title, this.tracks);
-
-  final String title;
-  final List<TrackRefSnapshot> tracks;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: KSpace.x1 + 2),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _ResultTitle(title),
-        TrackRowsPreview(tracks: tracks, indent: false, showAll: true),
-      ],
-    ),
-  );
-}
-
-/// A result that is a list of something else: one short line per row, the
-/// same eight-row cap.
-class _ResultLines extends StatelessWidget {
-  const _ResultLines(this.title, this.lines);
-
-  final String title;
-  final List<String> lines;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final style = Theme.of(context).textTheme.labelSmall?.copyWith(
-      fontFamily: KFont.mono,
-      fontFamilyFallback: KFont.monoFallback,
-      color: scheme.onSurface,
-    );
-    return Padding(
-      padding: const EdgeInsets.only(top: KSpace.x1 + 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _ResultTitle(title),
-          const SizedBox(height: KSpace.x1 / 2),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: KRadius.xs,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.x2 + 2,
-                vertical: KSpace.x1,
-              ),
-              child: KCappedList(
-                itemCount: lines.length,
-                maxVisible: chatListMaxRows,
-                gap: 0,
-                rowExtent: chatTextRowExtent(context, style),
-                itemBuilder: (context, i) => Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(
-                    lines[i],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: style,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+  String _runningSubtitle(String toolName, ToolCallPart? call) {
+    if (toolName != 'search_source') return '';
+    final q = call?.args?['query'];
+    return q is String ? q.trim() : '';
   }
 }

@@ -16,6 +16,15 @@ abstract final class KIcons {
   static const IconData searchSelected = FluentIcons.search_24_filled;
   static const IconData online = FluentIcons.globe_24_regular;
   static const IconData onlineSelected = FluentIcons.globe_24_filled;
+
+  /// Searching an online music source (AI settings › Online music sources).
+  static const IconData onlineSearch = FluentIcons.globe_search_24_regular;
+
+  /// Data sent (or being sent / may have been sent) to an online source.
+  static const IconData onlineSent = FluentIcons.globe_arrow_up_24_regular;
+
+  /// Nothing sent to an online source (call refused before running).
+  static const IconData onlineNotSent = FluentIcons.globe_prohibited_24_regular;
   static const IconData settings = FluentIcons.settings_24_regular;
   static const IconData settingsSelected = FluentIcons.settings_24_filled;
   static const IconData back = FluentIcons.arrow_left_24_regular;

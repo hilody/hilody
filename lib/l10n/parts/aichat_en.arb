@@ -1416,5 +1416,364 @@
         "type": "String"
       }
     }
-  }
+  },
+  "aiChatToolListSources": "Online music sources",
+  "aiChatToolSearchSource": "Search online sources",
+  "aiChatToolSearchSourceOn": "Search on {source}",
+  "@aiChatToolSearchSourceOn": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatToolSearchSourceRunning": "Searching online sources…",
+  "aiChatToolSearchSourceRunningOn": "Searching {source}…",
+  "@aiChatToolSearchSourceRunningOn": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatToolBrowseSource": "Browse online source",
+  "aiChatToolBrowseSourceOn": "Browse {source}",
+  "@aiChatToolBrowseSourceOn": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatToolBrowseAlbum": "Online album",
+  "aiChatToolBrowseAlbumOn": "Album on {source}",
+  "@aiChatToolBrowseAlbumOn": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatToolBrowseArtist": "Online artist",
+  "aiChatToolBrowseArtistOn": "Artist on {source}",
+  "@aiChatToolBrowseArtistOn": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatToolBrowsePlaylist": "Online playlist",
+  "aiChatToolBrowsePlaylistOn": "Playlist on {source}",
+  "@aiChatToolBrowsePlaylistOn": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatToolBrowseHome": "Online source home",
+  "aiChatToolBrowseHomeOn": "Home on {source}",
+  "@aiChatToolBrowseHomeOn": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatToolBrowseGenres": "Online genres",
+  "aiChatToolBrowseGenresOn": "Genres on {source}",
+  "@aiChatToolBrowseGenresOn": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatToolBrowseGenre": "{genre} genre",
+  "@aiChatToolBrowseGenre": {
+    "placeholders": {
+      "genre": {"type": "String"}
+    }
+  },
+  "aiChatToolBrowseGenreOn": "Genre {genre} on {source}",
+  "@aiChatToolBrowseGenreOn": {
+    "placeholders": {
+      "genre": {"type": "String"},
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatToolBrowseTab": "Online source section",
+  "aiChatToolBrowseTabOn": "Section on {source}",
+  "@aiChatToolBrowseTabOn": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatToolBrowseRelated": "Online related songs",
+  "aiChatToolBrowseRelatedOn": "Related songs on {source}",
+  "@aiChatToolBrowseRelatedOn": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceSummarySources": "{n, plural, =1{1 source} other{{n} sources}}",
+  "@aiChatSourceSummarySources": {
+    "placeholders": {
+      "n": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "aiChatSourceSummarySourcesCurrent": "{n, plural, =1{1 source} other{{n} sources}} · using {source}",
+  "@aiChatSourceSummarySourcesCurrent": {
+    "placeholders": {
+      "n": {"type": "int", "format": "decimalPattern"},
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceSummaryAlbums": "{n, plural, =1{1 album} other{{n} albums}}",
+  "@aiChatSourceSummaryAlbums": {
+    "placeholders": {
+      "n": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "aiChatSourceSummaryArtists": "{n, plural, =1{1 artist} other{{n} artists}}",
+  "@aiChatSourceSummaryArtists": {
+    "placeholders": {
+      "n": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "aiChatSourceSummaryPlaylists": "{n, plural, =1{1 playlist} other{{n} playlists}}",
+  "@aiChatSourceSummaryPlaylists": {
+    "placeholders": {
+      "n": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "aiChatSourceSummaryGenres": "{n, plural, =1{1 genre} other{{n} genres}}",
+  "@aiChatSourceSummaryGenres": {
+    "placeholders": {
+      "n": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "aiChatSourceSummarySections": "{n, plural, =1{1 section} other{{n} sections}}",
+  "@aiChatSourceSummarySections": {
+    "placeholders": {
+      "n": {"type": "int", "format": "decimalPattern"}
+    }
+  },
+  "aiChatSourceSummaryNextPage": "next page",
+  "aiChatSourceNoResults": "No results",
+  "aiChatSourceNoSources": "No sources installed",
+  "aiChatSourceStateInUse": "in use",
+  "aiChatSourceStateReady": "ready",
+  "aiChatSourceStateLocked": "locked",
+  "aiChatSourceStatePaused": "paused",
+  "aiChatSourceStateNeedsSetup": "needs setup",
+  "aiChatSourceStateBroken": "broken",
+  "aiChatSourceHeadingSongs": "Songs",
+  "aiChatSourceHeadingAlbums": "Albums",
+  "aiChatSourceHeadingArtistAlbums": "Albums by this artist",
+  "aiChatSourceHeadingPlaylists": "Playlists",
+  "aiChatSourceHeadingArtists": "Artists",
+  "aiChatSourceHeadingCollections": "Albums, artists, playlists",
+  "aiChatSourceHeadingGenres": "Genres",
+  "aiChatSourceHeadingSections": "Sections",
+  "aiChatSourceKindAlbum": "Album",
+  "aiChatSourceKindArtist": "Artist",
+  "aiChatSourceKindPlaylist": "Playlist",
+  "aiChatSourceFallbackName": "Online source",
+  "aiChatSourceErrLocked": "{source} is locked (Free allows 2 sources)",
+  "@aiChatSourceErrLocked": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceErrPausedSeconds": "{source} is paused, try again in {seconds, plural, =1{1 second} other{{seconds} seconds}}",
+  "@aiChatSourceErrPausedSeconds": {
+    "placeholders": {
+      "source": {"type": "String"},
+      "seconds": {"type": "int"}
+    }
+  },
+  "aiChatSourceErrPaused": "{source} is paused",
+  "@aiChatSourceErrPaused": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceErrNeedsSetup": "{source} needs setup before use",
+  "@aiChatSourceErrNeedsSetup": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceErrBroken": "{source} is broken and cannot run",
+  "@aiChatSourceErrBroken": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceErrRefInvalid": "Item reference is not from a prior result",
+  "aiChatSourceErrRefAlbumInvalid": "Album reference is not from a prior result",
+  "aiChatSourceErrRefArtistInvalid": "Artist reference is not from a prior result",
+  "aiChatSourceErrRefPlaylistInvalid": "Playlist reference is not from a prior result",
+  "aiChatSourceErrRefGenreInvalid": "Genre reference is not from a prior result",
+  "aiChatSourceErrRefTabInvalid": "Section reference is not from a prior result",
+  "aiChatSourceErrTurnLimit": "Reached the limit of {count} online source calls for this message",
+  "@aiChatSourceErrTurnLimit": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "aiChatSourceErrSourceLimit": "Reached the limit of {count} calls to {source} for this message",
+  "@aiChatSourceErrSourceLimit": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceErrNetwork": "Could not connect to {source}",
+  "@aiChatSourceErrNetwork": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceErrTimeout": "{source} did not reply after 25 seconds",
+  "@aiChatSourceErrTimeout": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceErrStopped": "You stopped it",
+  "aiChatSourceErrBusy": "{source} is busy, try again later",
+  "@aiChatSourceErrBusy": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceErrServer": "{source} ran into an error",
+  "@aiChatSourceErrServer": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceErrNotFound": "Not found (online results expire after a day)",
+  "aiChatSourceErrUnsupported": "{source} does not support this page",
+  "@aiChatSourceErrUnsupported": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSentNothing": "Nothing sent",
+  "aiChatSentHostsMore": "and other hosts",
+  "aiChatSentNextPage": "{what} (next page)",
+  "@aiChatSentNextPage": {
+    "placeholders": {
+      "what": {"type": "String"}
+    }
+  },
+  "aiChatSentQuery": "“{query}”",
+  "@aiChatSentQuery": {
+    "placeholders": {
+      "query": {"type": "String"}
+    }
+  },
+  "aiChatSentAlbumNamed": "album id for “{title}”",
+  "@aiChatSentAlbumNamed": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "aiChatSentAlbum": "an album id",
+  "aiChatSentArtistNamed": "artist id for “{title}”",
+  "@aiChatSentArtistNamed": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "aiChatSentArtist": "an artist id",
+  "aiChatSentPlaylistNamed": "playlist id for “{title}”",
+  "@aiChatSentPlaylistNamed": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "aiChatSentPlaylist": "a playlist id",
+  "aiChatSentTrackNamed": "song id for “{title}”",
+  "@aiChatSentTrackNamed": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "aiChatSentTrack": "a song id",
+  "aiChatSentGenreNamed": "genre “{title}”",
+  "@aiChatSentGenreNamed": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "aiChatSentGenre": "a genre",
+  "aiChatSentTabNamed": "section “{title}”",
+  "@aiChatSentTabNamed": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "aiChatSentTab": "a section",
+  "aiChatSentItemNamed": "item “{title}”",
+  "@aiChatSentItemNamed": {
+    "placeholders": {
+      "title": {"type": "String"}
+    }
+  },
+  "aiChatSentRequest": "a request",
+  "aiChatSentDone": "Sent {what} to {source}",
+  "@aiChatSentDone": {
+    "placeholders": {
+      "what": {"type": "String"},
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSentRunning": "Sending {what} to {source}",
+  "@aiChatSentRunning": {
+    "placeholders": {
+      "what": {"type": "String"},
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSentMaybe": "May have sent {what} to {source}",
+  "@aiChatSentMaybe": {
+    "placeholders": {
+      "what": {"type": "String"},
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSentHomeDone": "Opened {source} home",
+  "@aiChatSentHomeDone": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSentHomeRunning": "Opening {source} home",
+  "@aiChatSentHomeRunning": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSentHomeMaybe": "May have opened {source} home",
+  "@aiChatSentHomeMaybe": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSentGenresDone": "Opened {source} genres",
+  "@aiChatSentGenresDone": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSentGenresRunning": "Opening {source} genres",
+  "@aiChatSentGenresRunning": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSentGenresMaybe": "May have opened {source} genres",
+  "@aiChatSentGenresMaybe": {
+    "placeholders": {
+      "source": {"type": "String"}
+    }
+  },
+  "aiChatSentSourceFallback": "online source",
+  "aiChatCardUnknownReadClosed": "Hilody was closed while this was running.",
+  "aiChatCardOnlineToLibrary": "{count, plural, =1{1 online song will be added to your Library} other{{count} online songs will be added to your Library}}",
+  "@aiChatCardOnlineToLibrary": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "aiChatCardAutoAfterSource": "Because the AI just read results from an online source."
 }

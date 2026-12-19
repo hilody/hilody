@@ -10909,6 +10909,455 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get aiChatToolListSources => 'Nguồn nhạc online';
+
+  @override
+  String get aiChatToolSearchSource => 'Tìm trên nguồn online';
+
+  @override
+  String aiChatToolSearchSourceOn(String source) {
+    return 'Tìm trên $source';
+  }
+
+  @override
+  String get aiChatToolSearchSourceRunning => 'Đang tìm trên nguồn online…';
+
+  @override
+  String aiChatToolSearchSourceRunningOn(String source) {
+    return 'Đang tìm trên $source…';
+  }
+
+  @override
+  String get aiChatToolBrowseSource => 'Xem nguồn online';
+
+  @override
+  String aiChatToolBrowseSourceOn(String source) {
+    return 'Xem trên $source';
+  }
+
+  @override
+  String get aiChatToolBrowseAlbum => 'Album online';
+
+  @override
+  String aiChatToolBrowseAlbumOn(String source) {
+    return 'Album trên $source';
+  }
+
+  @override
+  String get aiChatToolBrowseArtist => 'Nghệ sĩ online';
+
+  @override
+  String aiChatToolBrowseArtistOn(String source) {
+    return 'Nghệ sĩ trên $source';
+  }
+
+  @override
+  String get aiChatToolBrowsePlaylist => 'Playlist online';
+
+  @override
+  String aiChatToolBrowsePlaylistOn(String source) {
+    return 'Playlist trên $source';
+  }
+
+  @override
+  String get aiChatToolBrowseHome => 'Trang chủ nguồn online';
+
+  @override
+  String aiChatToolBrowseHomeOn(String source) {
+    return 'Trang chủ $source';
+  }
+
+  @override
+  String get aiChatToolBrowseGenres => 'Thể loại online';
+
+  @override
+  String aiChatToolBrowseGenresOn(String source) {
+    return 'Thể loại trên $source';
+  }
+
+  @override
+  String aiChatToolBrowseGenre(String genre) {
+    return 'Thể loại $genre';
+  }
+
+  @override
+  String aiChatToolBrowseGenreOn(String genre, String source) {
+    return 'Thể loại $genre trên $source';
+  }
+
+  @override
+  String get aiChatToolBrowseTab => 'Mục nguồn online';
+
+  @override
+  String aiChatToolBrowseTabOn(String source) {
+    return 'Mục trên $source';
+  }
+
+  @override
+  String get aiChatToolBrowseRelated => 'Bài liên quan online';
+
+  @override
+  String aiChatToolBrowseRelatedOn(String source) {
+    return 'Bài liên quan trên $source';
+  }
+
+  @override
+  String aiChatSourceSummarySources(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString nguồn';
+  }
+
+  @override
+  String aiChatSourceSummarySourcesCurrent(int n, String source) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString nguồn · đang dùng $source';
+  }
+
+  @override
+  String aiChatSourceSummaryAlbums(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString album';
+  }
+
+  @override
+  String aiChatSourceSummaryArtists(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString nghệ sĩ';
+  }
+
+  @override
+  String aiChatSourceSummaryPlaylists(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString playlist';
+  }
+
+  @override
+  String aiChatSourceSummaryGenres(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString thể loại';
+  }
+
+  @override
+  String aiChatSourceSummarySections(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString mục';
+  }
+
+  @override
+  String get aiChatSourceSummaryNextPage => 'trang sau';
+
+  @override
+  String get aiChatSourceNoResults => 'Không có kết quả';
+
+  @override
+  String get aiChatSourceNoSources => 'Không có nguồn nào';
+
+  @override
+  String get aiChatSourceStateInUse => 'đang dùng';
+
+  @override
+  String get aiChatSourceStateReady => 'sẵn sàng';
+
+  @override
+  String get aiChatSourceStateLocked => 'đang khoá';
+
+  @override
+  String get aiChatSourceStatePaused => 'đang tạm nghỉ';
+
+  @override
+  String get aiChatSourceStateNeedsSetup => 'cần cài đặt';
+
+  @override
+  String get aiChatSourceStateBroken => 'đang lỗi';
+
+  @override
+  String get aiChatSourceHeadingSongs => 'Bài';
+
+  @override
+  String get aiChatSourceHeadingAlbums => 'Album';
+
+  @override
+  String get aiChatSourceHeadingArtistAlbums => 'Album của nghệ sĩ';
+
+  @override
+  String get aiChatSourceHeadingPlaylists => 'Playlist';
+
+  @override
+  String get aiChatSourceHeadingArtists => 'Nghệ sĩ';
+
+  @override
+  String get aiChatSourceHeadingCollections => 'Album, nghệ sĩ, playlist';
+
+  @override
+  String get aiChatSourceHeadingGenres => 'Thể loại';
+
+  @override
+  String get aiChatSourceHeadingSections => 'Mục';
+
+  @override
+  String get aiChatSourceKindAlbum => 'Album';
+
+  @override
+  String get aiChatSourceKindArtist => 'Nghệ sĩ';
+
+  @override
+  String get aiChatSourceKindPlaylist => 'Playlist';
+
+  @override
+  String get aiChatSourceFallbackName => 'Nguồn online';
+
+  @override
+  String aiChatSourceErrLocked(String source) {
+    return '$source đang khoá (bản Free dùng 2 nguồn)';
+  }
+
+  @override
+  String aiChatSourceErrPausedSeconds(String source, int seconds) {
+    return '$source đang tạm nghỉ, thử lại sau $seconds giây';
+  }
+
+  @override
+  String aiChatSourceErrPaused(String source) {
+    return '$source đang tạm nghỉ';
+  }
+
+  @override
+  String aiChatSourceErrNeedsSetup(String source) {
+    return '$source cần cài đặt trước khi dùng';
+  }
+
+  @override
+  String aiChatSourceErrBroken(String source) {
+    return '$source đang lỗi, không chạy được';
+  }
+
+  @override
+  String get aiChatSourceErrRefInvalid => 'Mã mục không đến từ kết quả trước';
+
+  @override
+  String get aiChatSourceErrRefAlbumInvalid =>
+      'Mã album không đến từ kết quả trước';
+
+  @override
+  String get aiChatSourceErrRefArtistInvalid =>
+      'Mã nghệ sĩ không đến từ kết quả trước';
+
+  @override
+  String get aiChatSourceErrRefPlaylistInvalid =>
+      'Mã playlist không đến từ kết quả trước';
+
+  @override
+  String get aiChatSourceErrRefGenreInvalid =>
+      'Mã thể loại không đến từ kết quả trước';
+
+  @override
+  String get aiChatSourceErrRefTabInvalid =>
+      'Mã mục không đến từ kết quả trước';
+
+  @override
+  String aiChatSourceErrTurnLimit(int count) {
+    return 'Đã đủ $count lần dùng nguồn online cho tin này';
+  }
+
+  @override
+  String aiChatSourceErrSourceLimit(int count, String source) {
+    return 'Đã đủ $count lần dùng $source cho tin này';
+  }
+
+  @override
+  String aiChatSourceErrNetwork(String source) {
+    return 'Không kết nối được tới $source';
+  }
+
+  @override
+  String aiChatSourceErrTimeout(String source) {
+    return '$source không trả lời sau 25 giây';
+  }
+
+  @override
+  String get aiChatSourceErrStopped => 'Bạn đã dừng';
+
+  @override
+  String aiChatSourceErrBusy(String source) {
+    return '$source đang bận, thử lại sau';
+  }
+
+  @override
+  String aiChatSourceErrServer(String source) {
+    return '$source gặp lỗi';
+  }
+
+  @override
+  String get aiChatSourceErrNotFound =>
+      'Không tìm thấy (kết quả online hết hạn sau 1 ngày)';
+
+  @override
+  String aiChatSourceErrUnsupported(String source) {
+    return '$source không hỗ trợ trang này';
+  }
+
+  @override
+  String get aiChatSentNothing => 'Không gửi gì';
+
+  @override
+  String get aiChatSentHostsMore => 'và các host khác';
+
+  @override
+  String aiChatSentNextPage(String what) {
+    return '$what (trang sau)';
+  }
+
+  @override
+  String aiChatSentQuery(String query) {
+    return '“$query”';
+  }
+
+  @override
+  String aiChatSentAlbumNamed(String title) {
+    return 'mã album “$title”';
+  }
+
+  @override
+  String get aiChatSentAlbum => 'mã album';
+
+  @override
+  String aiChatSentArtistNamed(String title) {
+    return 'mã nghệ sĩ “$title”';
+  }
+
+  @override
+  String get aiChatSentArtist => 'mã nghệ sĩ';
+
+  @override
+  String aiChatSentPlaylistNamed(String title) {
+    return 'mã playlist “$title”';
+  }
+
+  @override
+  String get aiChatSentPlaylist => 'mã playlist';
+
+  @override
+  String aiChatSentTrackNamed(String title) {
+    return 'mã bài “$title”';
+  }
+
+  @override
+  String get aiChatSentTrack => 'mã bài';
+
+  @override
+  String aiChatSentGenreNamed(String title) {
+    return 'thể loại “$title”';
+  }
+
+  @override
+  String get aiChatSentGenre => 'một thể loại';
+
+  @override
+  String aiChatSentTabNamed(String title) {
+    return 'mục “$title”';
+  }
+
+  @override
+  String get aiChatSentTab => 'một mục';
+
+  @override
+  String aiChatSentItemNamed(String title) {
+    return 'mục “$title”';
+  }
+
+  @override
+  String get aiChatSentRequest => 'yêu cầu';
+
+  @override
+  String aiChatSentDone(String what, String source) {
+    return 'Đã gửi $what tới $source';
+  }
+
+  @override
+  String aiChatSentRunning(String what, String source) {
+    return 'Đang gửi $what tới $source';
+  }
+
+  @override
+  String aiChatSentMaybe(String what, String source) {
+    return 'Có thể đã gửi $what tới $source';
+  }
+
+  @override
+  String aiChatSentHomeDone(String source) {
+    return 'Đã mở trang chủ của $source';
+  }
+
+  @override
+  String aiChatSentHomeRunning(String source) {
+    return 'Đang mở trang chủ của $source';
+  }
+
+  @override
+  String aiChatSentHomeMaybe(String source) {
+    return 'Có thể đã mở trang chủ của $source';
+  }
+
+  @override
+  String aiChatSentGenresDone(String source) {
+    return 'Đã mở danh sách thể loại của $source';
+  }
+
+  @override
+  String aiChatSentGenresRunning(String source) {
+    return 'Đang mở danh sách thể loại của $source';
+  }
+
+  @override
+  String aiChatSentGenresMaybe(String source) {
+    return 'Có thể đã mở danh sách thể loại của $source';
+  }
+
+  @override
+  String get aiChatSentSourceFallback => 'nguồn online';
+
+  @override
+  String get aiChatCardUnknownReadClosed =>
+      'Hilody bị đóng khi việc này đang chạy.';
+
+  @override
+  String aiChatCardOnlineToLibrary(int count) {
+    return '$count bài online sẽ vào Thư viện';
+  }
+
+  @override
+  String get aiChatCardAutoAfterSource =>
+      'Vì AI vừa đọc kết quả từ nguồn online.';
+
+  @override
   String get aiSetServicesTitle => 'Dịch vụ AI';
 
   @override
@@ -11056,7 +11505,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get aiSetToolOnlineSourcesDesc =>
-      'Tìm và duyệt bài hát trên plugin nguồn nhạc đã cài';
+      'Tìm và xem nhạc trên nguồn bạn đã cài. Chữ tìm được gửi tới nguồn đó; nguồn đã đăng nhập thì tài khoản đi kèm.';
 
   @override
   String get aiSetToolPlayControl => 'Điều khiển phát';
