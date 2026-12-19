@@ -9,6 +9,63 @@ import '../../domain/playlists/playlist_models.dart';
 import '../playlists/playlist_entry_writes.dart';
 import '../playlists/playlist_sql.dart';
 import 'membership_reads.dart';
+import 'saved_item_writes.dart';
+
+class _RemovalStampState {
+  int? last;
+}
+
+/// Per-database monotonic removal stamp state so consecutive removals on the
+/// same database receive distinct stamps even when called with equal clocks.
+final _stampStateByDb = Expando<_RemovalStampState>('remoteRemovalStamp');
+
+/// Connection-local temporary table storing the latest pending removal stamp
+/// per track. Lives only in SQLite's `temp` schema, so entries publish
+/// atomically on commit, roll back with outer or inner transactions, never
+/// touch persisted metadata, and disappear on restart.
+const _ensurePendingRemovalsSql =
+    'CREATE TEMP TABLE IF NOT EXISTS pending_remote_removals ('
+    'track_id INTEGER PRIMARY KEY, '
+    'stamp INTEGER NOT NULL'
+    ')';
+
+int _nextRemovalStamp(AppDatabase db, int now) {
+  final state = _stampStateByDb[db] ??= _RemovalStampState();
+  final prev = state.last;
+  final stamp = prev != null && now <= prev ? prev + 1 : now;
+  state.last = stamp;
+  return stamp;
+}
+
+Future<void> _ensurePendingRemovals(AppDatabase db) =>
+    db.customStatement(_ensurePendingRemovalsSql);
+
+Future<void> _recordPendingRemovals(
+  AppDatabase db,
+  Variable<String> targets,
+  int stamp,
+) async {
+  await _ensurePendingRemovals(db);
+  await db.customStatement(
+    'INSERT INTO temp.pending_remote_removals (track_id, stamp) '
+    'SELECT CAST(e.value AS INTEGER), ? FROM json_each(?) AS e '
+    'WHERE 1 '
+    'ON CONFLICT (track_id) DO UPDATE SET stamp = excluded.stamp',
+    [stamp, targets.value],
+  );
+}
+
+Future<void> _consumePendingRemovals(
+  AppDatabase db,
+  Variable<String> targets,
+  int stamp,
+) async {
+  await db.customUpdate(
+    'DELETE FROM temp.pending_remote_removals '
+    'WHERE track_id IN $jsonEach AND stamp = ?',
+    variables: [targets, Variable.withInt(stamp)],
+  );
+}
 
 /// The caller owns the transaction, including any online snapshot writes.
 Future<int> _updateTracks(AppDatabase db, String sql, List<Variable> args) =>
@@ -35,6 +92,8 @@ Future<RemoteAdd> addRemoteWrite(
     'UPDATE tracks SET in_library = 1, added_at = ? WHERE $remote AND in_library = 0',
     [Variable.withInt(now), param],
   );
+  // Explicit add pins the song so un-saving a holding album/playlist keeps it.
+  await pinSavedItemTracksWrite(db, distinct);
   return (
     added: added,
     already: count - added,
@@ -42,8 +101,9 @@ Future<RemoteAdd> addRemoteWrite(
   );
 }
 
-/// True when [current] would remove a remote library song, a Favorite, or a
-/// writable-playlist membership that was not part of [confirmed].
+/// True when [current] would remove a remote library song, a Favorite, a
+/// writable-playlist membership, or a saved album/playlist hold that was not
+/// part of [confirmed].
 bool hasUnconfirmedLoss(MembershipImpact current, MembershipImpact confirmed) {
   for (final id in current.remoteInLibrary) {
     if (!confirmed.remoteInLibrary.contains(id)) return true;
@@ -61,6 +121,12 @@ bool hasUnconfirmedLoss(MembershipImpact current, MembershipImpact confirmed) {
   }
   for (final entryUid in current.writableEntryUids) {
     if (!confirmed.writableEntryUids.contains(entryUid)) return true;
+  }
+  for (final id in current.savedHeld) {
+    if (!confirmed.savedHeld.contains(id)) return true;
+  }
+  for (final hold in current.savedHeldRows) {
+    if (!confirmed.savedHeldRows.contains(hold)) return true;
   }
   return false;
 }
@@ -97,6 +163,7 @@ Future<RemoteRemoval> removeRemoteWrite(
       TrackId(row.read<int>('id')): row.read<int>('added_at'),
   };
   if (old.isEmpty) return RemoteRemoval(old, const []);
+  final stamp = _nextRemovalStamp(db, now);
   final targets = jsonList(old.keys.map((id) => id.value));
   final entries = await db
       .customSelect(
@@ -110,16 +177,42 @@ Future<RemoteRemoval> removeRemoteWrite(
   }
   final removals = <PlaylistRemoval>[];
   for (final group in groups.entries) {
-    final removal = await removeEntriesWrite(db, group.key, group.value, now);
+    final removal = await removeEntriesWrite(db, group.key, group.value, stamp);
     if (removal != null) removals.add(removal);
   }
+  final heldRows = await tombstoneSavedItemHoldsWrite(db, old.keys, stamp);
   // Restart the GC grace period even for a song with no playlist references.
   await _updateTracks(
     db,
     'UPDATE tracks SET in_library = 0, updated_at = ? WHERE id IN $jsonEach',
     [Variable.withInt(now), targets],
   );
-  return RemoteRemoval(old, removals);
+  await _recordPendingRemovals(db, targets, stamp);
+  return RemoteRemoval(old, removals, heldRows: heldRows, removedAt: stamp);
+}
+
+Future<PlaylistRemoval?> _filterPlaylistRemoval(
+  AppDatabase db,
+  PlaylistRemoval removal,
+  Set<TrackId> matchedIds,
+) async {
+  if (removal.entryUids.isEmpty || matchedIds.isEmpty) return null;
+  final rows = await db
+      .customSelect(
+        'SELECT uid FROM playlist_entries '
+        'WHERE uid IN $jsonEach AND track_id IN $jsonEach',
+        variables: [
+          jsonList(removal.entryUids),
+          jsonList(matchedIds.map((id) => id.value)),
+        ],
+      )
+      .get();
+  if (rows.isEmpty) return null;
+  return PlaylistRemoval(
+    playlistUid: removal.playlistUid,
+    entryUids: [for (final r in rows) r.read<String>('uid')],
+    removedAt: removal.removedAt,
+  );
 }
 
 Future<void> undoRemoteWrite(
@@ -127,37 +220,132 @@ Future<void> undoRemoteWrite(
   RemoteRemoval receipt,
   int now,
 ) async {
+  final stamp = receipt.removedAt;
+  if (receipt.oldAddedAt.isEmpty || stamp == null) return;
+  await _ensurePendingRemovals(db);
+  final targetList = jsonList(receipt.oldAddedAt.keys.map((id) => id.value));
+  final matchedRows = await db
+      .customSelect(
+        'SELECT t.id, t.in_library '
+        'FROM tracks t '
+        'JOIN temp.pending_remote_removals p ON p.track_id = t.id '
+        'WHERE t.id IN $jsonEach '
+        "AND t.status = 'remote' "
+        'AND p.stamp = ?',
+        variables: [targetList, Variable.withInt(stamp)],
+      )
+      .get();
+  if (matchedRows.isEmpty) {
+    await _consumePendingRemovals(db, targetList, stamp);
+    return;
+  }
+
+  final matchedIds = <TrackId>{};
+  final restoreIds = <TrackId>[];
+  final alreadyInLibrary = <int>[];
+  for (final row in matchedRows) {
+    final id = TrackId(row.read<int>('id'));
+    matchedIds.add(id);
+    if (row.read<int>('in_library') == 1) {
+      alreadyInLibrary.add(id.value);
+    } else {
+      restoreIds.add(id);
+    }
+  }
+
   // Restore membership before reviving entries so the add trigger leaves the
   // original date alone. A newer explicit add or favorite keeps its own date.
-  await _updateTracks(
-    db,
-    '''
-    UPDATE tracks SET in_library = 1, added_at = dates.value
-    FROM json_each(?) AS dates
-    WHERE tracks.id = CAST(dates.key AS INTEGER)
-      AND tracks.status = 'remote' AND tracks.in_library = 0
-  ''',
-    [
-      Variable.withString(
-        jsonEncode({
-          for (final e in receipt.oldAddedAt.entries)
-            e.key.value.toString(): e.value,
-        }),
-      ),
-    ],
-  );
-  for (final removal in receipt.playlists) {
-    await undoRemovalWrite(db, removal, now);
+  if (restoreIds.isNotEmpty) {
+    await _updateTracks(
+      db,
+      '''
+      UPDATE tracks SET in_library = 1, added_at = dates.value
+      FROM json_each(?) AS dates
+      WHERE tracks.id = CAST(dates.key AS INTEGER)
+        AND tracks.status = 'remote' AND tracks.in_library = 0
+    ''',
+      [
+        Variable.withString(
+          jsonEncode({
+            for (final id in restoreIds)
+              id.value.toString(): receipt.oldAddedAt[id]!,
+          }),
+        ),
+      ],
+    );
   }
+  final allMatched = matchedIds.length == receipt.oldAddedAt.length;
+  for (final removal in receipt.playlists) {
+    final filtered = allMatched
+        ? removal
+        : await _filterPlaylistRemoval(db, removal, matchedIds);
+    if (filtered != null) {
+      await undoRemovalWrite(db, filtered, now);
+    }
+  }
+  if (receipt.heldRows.isNotEmpty) {
+    final matchedHolds = allMatched
+        ? receipt.heldRows
+        : [
+            for (final row in receipt.heldRows)
+              if (matchedIds.contains(row.trackId)) row,
+          ];
+    if (matchedHolds.isNotEmpty) {
+      final revivedTracks = await reviveSavedItemHoldsWrite(
+        db,
+        matchedHolds,
+        stamp,
+      );
+      if (alreadyInLibrary.isNotEmpty && revivedTracks.isNotEmpty) {
+        final toPin = [
+          for (final id in alreadyInLibrary)
+            if (revivedTracks.contains(TrackId(id))) id,
+        ];
+        if (toPin.isNotEmpty) {
+          await pinSavedItemTracksWrite(db, toPin);
+        }
+      }
+    }
+  }
+  await _consumePendingRemovals(db, targetList, stamp);
 }
 
 Future<void> commitRemoteWrite(AppDatabase db, RemoteRemoval receipt) async {
-  for (final removal in receipt.playlists) {
-    await commitRemovalWrite(db, removal);
+  final stamp = receipt.removedAt;
+  if (receipt.oldAddedAt.isEmpty || stamp == null) return;
+  await _ensurePendingRemovals(db);
+  final targetList = jsonList(receipt.oldAddedAt.keys.map((id) => id.value));
+  final matchedRows = await db
+      .customSelect(
+        'SELECT t.id '
+        'FROM tracks t '
+        'JOIN temp.pending_remote_removals p ON p.track_id = t.id '
+        'WHERE t.id IN $jsonEach '
+        "AND t.status = 'remote' "
+        'AND p.stamp = ?',
+        variables: [targetList, Variable.withInt(stamp)],
+      )
+      .get();
+  final matchedIds = {
+    for (final row in matchedRows) TrackId(row.read<int>('id')),
+  };
+  if (matchedIds.isNotEmpty) {
+    final allMatched = matchedIds.length == receipt.oldAddedAt.length;
+    var committedPlaylist = false;
+    for (final removal in receipt.playlists) {
+      final filtered = allMatched
+          ? removal
+          : await _filterPlaylistRemoval(db, removal, matchedIds);
+      if (filtered != null) {
+        await commitRemovalWrite(db, filtered);
+        committedPlaylist = true;
+      }
+    }
+    if (committedPlaylist) {
+      db.markTablesUpdated({db.tracks, db.playlists});
+    }
   }
-  if (receipt.playlists.isNotEmpty) {
-    db.markTablesUpdated({db.tracks, db.playlists});
-  }
+  await _consumePendingRemovals(db, targetList, stamp);
 }
 
 Future<Exclusion> excludeWrite(

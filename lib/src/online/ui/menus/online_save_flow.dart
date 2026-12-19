@@ -168,7 +168,7 @@ Future<void> _saveAndSay(
   switch (result) {
     case PlaylistNotSaved():
       showAppSnackBarOn(messenger, l10n.playlistSaveFailed);
-    case PlaylistSaved(:final uid, :final name, :final count):
+    case PlaylistSaved(:final name, :final count):
       // Capped = the list may be longer than what was kept and the save
       // reached the cap.
       final capped = overflow && count >= maxPagedRows;
@@ -178,7 +178,7 @@ Future<void> _saveAndSay(
             ? l10n.onlineSavedCapped(name, maxPagedRows)
             : l10n.onlineSaved(name, count),
         actionLabel: l10n.libraryMenuUndo,
-        onAction: () => unawaited(_undo(saver, messenger, l10n, uid)),
+        onAction: () => unawaited(_undo(saver, messenger, l10n, result)),
       );
   }
 }
@@ -187,11 +187,16 @@ Future<void> _undo(
   OnlineSavePlaylist saver,
   ScaffoldMessengerState messenger,
   AppLocalizations l10n,
-  String uid,
+  PlaylistSaved saved,
 ) async {
   try {
-    await saver.undo(uid);
-    if (messenger.mounted) showAppSnackBarOn(messenger, l10n.onlineSaveUndone);
+    final undone = await saver.undo(saved);
+    if (messenger.mounted) {
+      showAppSnackBarOn(
+        messenger,
+        undone ? l10n.onlineSaveUndone : l10n.plScreensDeleteFailed,
+      );
+    }
   } on Object catch (e) {
     _log.warning('undo failed: ${e.runtimeType}');
     if (messenger.mounted) {

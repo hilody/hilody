@@ -37,6 +37,8 @@ Future<MembershipImpact> impactQuery(
   final favorites = <TrackId>{};
   final lists = <TrackId, List<AffectedPlaylist>>{};
   final entryUids = <String>{};
+  final savedHeld = <TrackId>{};
+  final savedHeldRows = <HeldSavedRow>{};
   final rows = await db
       .customSelect(
         'SELECT id, status, in_library FROM tracks WHERE id IN $jsonEach',
@@ -53,12 +55,13 @@ Future<MembershipImpact> impactQuery(
     }
   }
   if (members.isNotEmpty) {
+    final memberList = jsonList(members.map((id) => id.value));
     final seenPlaylists = <TrackId, Set<String>>{};
     final entries = await db
         .customSelect(
           'SELECT e.uid AS entry_uid, e.track_id, p.uid, p.name, p.kind '
           '$writableEntries ORDER BY p.name, p.uid, e.uid',
-          variables: [jsonList(members.map((id) => id.value))],
+          variables: [memberList],
         )
         .get();
     for (final row in entries) {
@@ -76,6 +79,25 @@ Future<MembershipImpact> impactQuery(
         }
       }
     }
+    final heldRows = await db
+        .customSelect(
+          'SELECT sit.saved_item_id, sit.track_id '
+          'FROM saved_item_tracks sit '
+          'JOIN saved_items si ON si.id = sit.saved_item_id '
+          'WHERE sit.track_id IN $jsonEach '
+          'AND sit.deleted_at IS NULL '
+          'AND si.deleted_at IS NULL',
+          variables: [memberList],
+        )
+        .get();
+    for (final row in heldRows) {
+      final trackId = TrackId(row.read<int>('track_id'));
+      savedHeld.add(trackId);
+      savedHeldRows.add((
+        itemId: row.read<int>('saved_item_id'),
+        trackId: trackId,
+      ));
+    }
   }
   return MembershipImpact(
     localIds: local,
@@ -84,6 +106,8 @@ Future<MembershipImpact> impactQuery(
     favoriteRemote: favorites,
     playlistsByTrack: lists,
     writableEntryUids: entryUids,
+    savedHeld: savedHeld,
+    savedHeldRows: savedHeldRows,
   );
 }
 

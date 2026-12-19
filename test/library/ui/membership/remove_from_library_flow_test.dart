@@ -2,15 +2,17 @@ import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
-import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/database.dart' hide SavedItems;
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/data/membership/saved_item_writes.dart';
 import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart'
     show purgeRemovedPlaylistEntries, removedEntryGraceMs;
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/domain/membership/library_membership.dart';
+import 'package:hilody/src/library/domain/membership/saved_items.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
@@ -1052,6 +1054,308 @@ void main() {
         await flow2;
 
         expect(records.where((r) => r.level == Level.WARNING), isEmpty);
+      },
+    );
+
+    testWidgets(
+      'shows saved-item warning for single song without loss (non-destructive) and tombstones/undoes hold',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          ],
+        );
+        addTearDown(container.dispose);
+        final src = await addSource(
+          db,
+          kind: SourceKind.plugin,
+          uid: 'src:audius',
+          name: 'Audius',
+          root: 'audius',
+        );
+        final track = TrackId(
+          await addLibraryTrack(
+            db,
+            source: src,
+            locator: 'r-1',
+            title: 'Bellyache',
+            artists: ['Billie Eilish'],
+            album: 'dont smile at me',
+            status: TrackStatus.remote,
+          ),
+        );
+        await db.transaction(
+          () => saveItemWrite(
+            db,
+            sourceId: src,
+            sourceUid: 'src:audius',
+            kind: SavedItemKind.album,
+            remoteId: 'alb-1',
+            snapshot: const SavedItemSnapshot(
+              title: 'dont smile at me',
+              artistLine: 'Billie Eilish',
+              trackCount: 1,
+              capped: false,
+            ),
+            ids: [track],
+            complete: true,
+            capped: false,
+            now: 1000,
+            createIfMissing: true,
+          ),
+        );
+
+        final ctx = await _pumpHost(tester, container);
+        final flow = removeFromLibraryAndSay(
+          ctx,
+          [track],
+          singleTitle: 'Bellyache',
+          now: () => 2000,
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'It also leaves the saved album or playlist and won’t be added back automatically.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(KDestructiveButton), findsNothing);
+        expect(find.byType(FilledButton), findsOneWidget);
+
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        await flow;
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect(await _visibleIds(db), isNot(contains(track)));
+        expect(
+          (await db.select(db.savedItemTracks).getSingle()).deletedAt,
+          2000,
+        );
+
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect(await _visibleIds(db), contains(track));
+        expect(
+          (await db.select(db.savedItemTracks).getSingle()).deletedAt,
+          isNull,
+        );
+      },
+    );
+
+    testWidgets(
+      'dialog re-asks without writing when a first or second saved-item hold arrives while open',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          ],
+        );
+        addTearDown(container.dispose);
+        final src = await addSource(
+          db,
+          kind: SourceKind.plugin,
+          uid: 'src:audius',
+          name: 'Audius',
+          root: 'audius',
+        );
+        final track = TrackId(
+          await addLibraryTrack(
+            db,
+            source: src,
+            locator: 'r-reask',
+            title: 'Bellyache',
+            artists: ['Billie Eilish'],
+            album: 'dont smile at me',
+            status: TrackStatus.remote,
+          ),
+        );
+        await container.read(libraryMembershipProvider).addRemote([
+          track,
+        ], 1000);
+
+        Future<void> saveAlb(String remoteId, int now) => db.transaction(
+          () => saveItemWrite(
+            db,
+            sourceId: src,
+            sourceUid: 'src:audius',
+            kind: SavedItemKind.album,
+            remoteId: remoteId,
+            snapshot: const SavedItemSnapshot(
+              title: 'dont smile at me',
+              artistLine: 'Billie Eilish',
+              trackCount: 1,
+              capped: false,
+            ),
+            ids: [track],
+            complete: true,
+            capped: false,
+            now: now,
+            createIfMissing: true,
+          ),
+        );
+
+        final ctx = await _pumpHost(tester, container);
+        final flow = removeFromLibraryAndSay(
+          ctx,
+          [track],
+          singleTitle: 'Bellyache',
+          now: () => 3000,
+        );
+        await tester.pumpAndSettle();
+        const savedWarning =
+            'It also leaves the saved album or playlist and won’t be added back automatically.';
+        expect(find.text(savedWarning), findsNothing);
+
+        // First saved item arrives while the dialog is open -> re-asks with warning.
+        await saveAlb('alb-1', 1500);
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        expect(await _visibleIds(db), contains(track));
+        expect(find.text(savedWarning), findsOneWidget);
+
+        // Second saved item holding the SAME song arrives before second confirm -> re-asks again.
+        await saveAlb('alb-2', 2000);
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        expect(await _visibleIds(db), contains(track));
+        expect(find.text('Remove from library?'), findsOneWidget);
+        expect(
+          (await (db.select(
+            db.savedItemTracks,
+          )..where((r) => r.deletedAt.isNull())).get()),
+          hasLength(2),
+        );
+
+        // Confirming the third dialog removes the track and tombstones both holds.
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        await flow;
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect(await _visibleIds(db), isNot(contains(track)));
+        final tombstoned = await db.select(db.savedItemTracks).get();
+        expect(tombstoned, hasLength(2));
+        expect(tombstoned.every((r) => r.deletedAt == 3000), isTrue);
+
+        // Undo brings back the track and both holds.
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect(await _visibleIds(db), contains(track));
+        final revived = await db.select(db.savedItemTracks).get();
+        expect(revived.every((r) => r.deletedAt == null), isTrue);
+      },
+    );
+
+    testWidgets(
+      'shows merged saved-item warning for single song with loss, group, and at text scale 2.0',
+      (tester) async {
+        final fakeSingle = _FakeMembership(
+          impact: const MembershipImpact(
+            localIds: {},
+            remoteIds: {TrackId(1)},
+            remoteInLibrary: {TrackId(1)},
+            favoriteRemote: {TrackId(1)},
+            playlistsByTrack: {
+              TrackId(1): [(uid: 'p1', name: 'Chill Pop')],
+            },
+            savedHeld: {TrackId(1)},
+          ),
+        );
+        final container1 = ProviderContainer(
+          overrides: [libraryMembershipProvider.overrideWithValue(fakeSingle)],
+        );
+        addTearDown(container1.dispose);
+        final ctx1 = await _pumpHost(tester, container1, textScale: 2.0);
+        final flow1 = removeFromLibraryAndSay(ctx1, const [
+          TrackId(1),
+        ], singleTitle: 'Blinding Lights');
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            'It will also be removed from Favorites and playlists, but stays in History, and leaves the saved album or playlist (won’t be added back automatically).',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(KDestructiveButton), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await flow1;
+
+        final fakeGroup = _FakeMembership(
+          impact: const MembershipImpact(
+            localIds: {},
+            remoteIds: {TrackId(1), TrackId(2)},
+            remoteInLibrary: {TrackId(1), TrackId(2)},
+            favoriteRemote: {TrackId(1)},
+            playlistsByTrack: {},
+            savedHeld: {TrackId(1), TrackId(2)},
+          ),
+        );
+        final container2 = ProviderContainer(
+          overrides: [libraryMembershipProvider.overrideWithValue(fakeGroup)],
+        );
+        addTearDown(container2.dispose);
+        final ctx2 = await _pumpHost(tester, container2);
+        final flow2 = removeFromLibraryAndSay(ctx2, const [
+          TrackId(1),
+          TrackId(2),
+        ], groupName: 'After Hours');
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            '1 song will also be removed from Favorites; it stays in History, and 2 songs leave saved albums or playlists (won’t be added back automatically).',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(KDestructiveButton), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await flow2;
+
+        final fakeMixed = _FakeMembership(
+          impact: const MembershipImpact(
+            localIds: {TrackId(1)},
+            remoteIds: {TrackId(2)},
+            remoteInLibrary: {TrackId(2)},
+            favoriteRemote: {},
+            playlistsByTrack: {},
+            savedHeld: {TrackId(2)},
+          ),
+        );
+        final container3 = ProviderContainer(
+          overrides: [libraryMembershipProvider.overrideWithValue(fakeMixed)],
+        );
+        addTearDown(container3.dispose);
+        final ctx3 = await _pumpHost(tester, container3);
+        final flow3 = excludeOrRemoveAndSay(ctx3, const [
+          TrackId(1),
+          TrackId(2),
+        ]);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            '1 online song will be removed from your library. 1 song also leaves a saved album or playlist and won’t be added back automatically.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(KDestructiveButton), findsNothing);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await flow3;
       },
     );
   });

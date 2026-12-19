@@ -3834,6 +3834,35 @@ abstract class AppLocalizations {
   /// **'{playlists, plural, =1{1 song will also be removed from playlists; it stays in History.} other{{playlists} songs will also be removed from playlists; they stay in History.}}'**
   String libraryRemoveLossManyPlaylist(int playlists);
 
+  /// No description provided for @libraryRemoveSavedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'It also leaves the saved album or playlist and won’t be added back automatically.'**
+  String get libraryRemoveSavedOne;
+
+  /// No description provided for @libraryRemoveSavedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song also leaves a saved album or playlist and won’t be added back automatically.} other{{count} songs also leave saved albums or playlists and won’t be added back automatically.}}'**
+  String libraryRemoveSavedMany(int count);
+
+  /// No description provided for @libraryRemoveLossAndSavedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'It will also be removed from {kind, select, both{Favorites and playlists} playlist{playlists} other{Favorites}}, but stays in History, and leaves the saved album or playlist (won’t be added back automatically).'**
+  String libraryRemoveLossAndSavedOne(String kind);
+
+  /// No description provided for @libraryRemoveLossAndSavedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, both{{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}; they stay in History} playlist{{playlists, plural, =1{1 song will also be removed from playlists; it stays in History} other{{playlists} songs will also be removed from playlists; they stay in History}}} other{{favorites, plural, =1{1 song will also be removed from Favorites; it stays in History} other{{favorites} songs will also be removed from Favorites; they stay in History}}}}, and {saved, plural, =1{1 song leaves a saved album or playlist (won’t be added back automatically).} other{{saved} songs leave saved albums or playlists (won’t be added back automatically).}}'**
+  String libraryRemoveLossAndSavedMany(
+    String kind,
+    int favorites,
+    int playlists,
+    int saved,
+  );
+
   /// No description provided for @libraryRemoveConfirmMany.
   ///
   /// In en, this message translates to:
@@ -3905,6 +3934,17 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{playlists, plural, =1{1 song will also be removed from playlists.} other{{playlists} songs will also be removed from playlists.}}'**
   String libraryMixedLossPlaylist(int playlists);
+
+  /// No description provided for @libraryMixedLossAndSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, both{{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}} playlist{{playlists, plural, =1{1 song will also be removed from playlists} other{{playlists} songs will also be removed from playlists}}} other{{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}}}, and {saved, plural, =1{1 song leaves a saved album or playlist (won’t be added back automatically).} other{{saved} songs leave saved albums or playlists (won’t be added back automatically).}}'**
+  String libraryMixedLossAndSaved(
+    String kind,
+    int favorites,
+    int playlists,
+    int saved,
+  );
 
   /// No description provided for @libraryMixedHideConfirm.
   ///

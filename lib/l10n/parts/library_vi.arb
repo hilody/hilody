@@ -1138,6 +1138,44 @@
       }
     }
   },
+  "libraryRemoveSavedOne": "Bài cũng rời album / playlist đã lưu và không tự thêm lại.",
+  "libraryRemoveSavedMany": "{count, plural, other{{count} bài cũng rời album / playlist đã lưu và không tự thêm lại.}}",
+  "@libraryRemoveSavedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossAndSavedOne": "Bài cũng bị bỏ khỏi {kind, select, both{Yêu thích và playlist} playlist{playlist} other{Yêu thích}}, nhưng vẫn còn trong Lịch sử, và rời album / playlist đã lưu (không tự thêm lại).",
+  "@libraryRemoveLossAndSavedOne": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoveLossAndSavedMany": "{kind, select, both{{favorites} bài cũng bị bỏ khỏi Yêu thích, {playlists} bài bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử} playlist{{playlists} bài cũng bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử} other{{favorites} bài cũng bị bỏ khỏi Yêu thích; các bài vẫn còn trong Lịch sử}}, và {saved} bài rời album / playlist đã lưu (không tự thêm lại).",
+  "@libraryRemoveLossAndSavedMany": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "saved": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "libraryRemoveConfirmMany": "{count, plural, other{Bỏ {count} bài}}",
   "@libraryRemoveConfirmMany": {
     "placeholders": {
@@ -1220,6 +1258,26 @@
   "@libraryMixedLossPlaylist": {
     "placeholders": {
       "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossAndSaved": "{kind, select, both{{favorites} bài cũng bị bỏ khỏi Yêu thích, {playlists} bài bị bỏ khỏi playlist} playlist{{playlists} bài cũng bị bỏ khỏi playlist} other{{favorites} bài cũng bị bỏ khỏi Yêu thích}}, và {saved} bài rời album / playlist đã lưu (không tự thêm lại).",
+  "@libraryMixedLossAndSaved": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "saved": {
         "type": "int",
         "format": "decimalPattern"
       }
