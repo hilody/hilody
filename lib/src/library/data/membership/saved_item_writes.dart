@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../../database/database.dart' hide SavedItems;
 import '../../../foundation/ids/ulid.dart';
 import '../../../media/domain/track_id.dart';
+import '../../domain/membership/library_membership.dart' show HeldSavedRow;
 import '../../domain/membership/saved_items.dart';
 import '../playlists/playlist_sql.dart';
 
@@ -368,14 +369,7 @@ Future<SavedItemSave?> saveItemWrite(
         );
         // A song dropped by a complete refresh stays in the Library and gets
         // pinned on any remaining non-tombstoned rows in other items.
-        await writeNotifyingOnChange(
-          db,
-          'UPDATE saved_item_tracks SET kept = 1 '
-          'WHERE track_id IN $jsonEach AND deleted_at IS NULL AND kept = 0',
-          [droppedJson],
-          {db.savedItemTracks},
-          UpdateKind.update,
-        );
+        await pinSavedItemTracksWrite(db, droppedIds);
       }
     }
   }
@@ -559,6 +553,89 @@ Future<int> releaseUnheldWrite(
     'AND NOT ${remoteTrackHeldSql('tracks.id')}',
     [Variable.withInt(now), jsonList(distinct)],
     {db.tracks},
+    UpdateKind.update,
+  );
+}
+
+/// Pins [trackIds] (`kept = 1`) on every non-tombstoned `saved_item_tracks`
+/// row so un-saving the owning item leaves those songs in the Library.
+/// Caller owns the transaction.
+Future<int> pinSavedItemTracksWrite(
+  AppDatabase db,
+  Iterable<int> trackIds,
+) async {
+  final distinct = trackIds.toSet();
+  if (distinct.isEmpty) return 0;
+  return writeNotifyingOnChange(
+    db,
+    'UPDATE saved_item_tracks SET kept = 1 '
+    'WHERE track_id IN $jsonEach AND deleted_at IS NULL AND kept = 0',
+    [jsonList(distinct)],
+    {db.savedItemTracks},
+    UpdateKind.update,
+  );
+}
+
+/// Tombstones every non-tombstoned `saved_item_tracks` row of [ids] (including
+/// rows of tombstoned `saved_items`, so undoing an un-save cannot revive a live
+/// row of a song outside the Library) and returns the affected `(itemId, trackId)`
+/// pairs. Caller owns the transaction.
+Future<List<HeldSavedRow>> tombstoneSavedItemHoldsWrite(
+  AppDatabase db,
+  Iterable<TrackId> ids,
+  int now,
+) async {
+  final distinct = {for (final id in ids) id.value};
+  if (distinct.isEmpty) return const [];
+  final targets = jsonList(distinct);
+  final rows = await db
+      .customSelect(
+        'SELECT saved_item_id, track_id FROM saved_item_tracks '
+        'WHERE track_id IN $jsonEach AND deleted_at IS NULL '
+        'ORDER BY saved_item_id, track_id',
+        variables: [targets],
+      )
+      .get();
+  if (rows.isEmpty) return const [];
+  await writeNotifyingOnChange(
+    db,
+    'UPDATE saved_item_tracks SET deleted_at = ? '
+    'WHERE track_id IN $jsonEach AND deleted_at IS NULL',
+    [Variable.withInt(now), targets],
+    {db.savedItemTracks},
+    UpdateKind.update,
+  );
+  return [
+    for (final row in rows)
+      (
+        itemId: row.read<int>('saved_item_id'),
+        trackId: TrackId(row.read<int>('track_id')),
+      ),
+  ];
+}
+
+/// Revives [heldRows] whose tombstone timestamp still matches [removedAt].
+/// Caller owns the transaction.
+Future<int> reviveSavedItemHoldsWrite(
+  AppDatabase db,
+  List<HeldSavedRow> heldRows,
+  int removedAt,
+) async {
+  if (heldRows.isEmpty) return 0;
+  final encoded = jsonEncode([
+    for (final row in heldRows) [row.itemId, row.trackId.value],
+  ]);
+  return writeNotifyingOnChange(
+    db,
+    'UPDATE saved_item_tracks SET deleted_at = NULL '
+    'WHERE deleted_at = ? '
+    'AND EXISTS ('
+    'SELECT 1 FROM json_each(?) AS r '
+    "WHERE saved_item_tracks.saved_item_id = CAST(json_extract(r.value, '\$[0]') AS INTEGER) "
+    "AND saved_item_tracks.track_id = CAST(json_extract(r.value, '\$[1]') AS INTEGER)"
+    ')',
+    [Variable.withInt(removedAt), Variable.withString(encoded)],
+    {db.savedItemTracks},
     UpdateKind.update,
   );
 }

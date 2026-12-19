@@ -83,14 +83,26 @@ trio). Readers always use stored columns and never recompute keys. Changing
   appearance, dropping unplayable rows.
 - **Library membership (`lib/src/library/data/membership/`):**
   - Online: `addRemoteWrite` sets `in_library = 1` and `added_at` for new
-    members only; `removeRemoteWrite` tombstones entries in writable
-    playlists/Favorites, sets `in_library = 0`, bumps `updated_at` (GC grace),
-    returning `RemoteRemoval` (`undoRemoteWrite` restores `added_at` before
-    reviving entries; `commitRemoteWrite` finalises tombstones).
-    `removeRemoteConfirmedWrite` and `excludeOrRemoveConfirmed` verify
-    `hasUnconfirmedLoss` (comparing `remoteInLibrary`, `favoriteRemote`,
-    `playlistsByTrack`, and per-entry `writableEntryUids`) inside the
-    transaction so nothing unwarned is removed if loss grew while a dialog was
+    members only, and pins (`kept = 1` via `pinSavedItemTracksWrite`) every
+    non-tombstoned `saved_item_tracks` row of the requested ids so an explicit
+    add survives a later un-save even when the song was already in the Library
+    through a saved item. `removeRemoteWrite` tombstones entries in writable
+    playlists/Favorites, tombstones every non-tombstoned `saved_item_tracks`
+    row of the removed ids (including rows of tombstoned `saved_items`, via
+    `tombstoneSavedItemHoldsWrite`, so a later undo of an un-save cannot revive
+    a held row for a song outside the Library), sets `in_library = 0`, and
+    bumps `updated_at` (GC grace), returning `RemoteRemoval` (including
+    `heldRows` and `removedAt`). `undoRemoteWrite` restores `added_at` before
+    reviving playlist entries and revives only `heldRows` whose `deleted_at`
+    still equals `removedAt` (`reviveSavedItemHoldsWrite`); `commitRemoteWrite`
+    finalises playlist tombstones while keeping `saved_item_tracks` tombstones
+    so refreshes never re-add removed songs. `impactQuery` also reports
+    `savedHeld` (subset of `remoteInLibrary` held by a live saved item via
+    `savedItemHolderSql`); `removeRemoteConfirmedWrite` and
+    `excludeOrRemoveConfirmed` verify `hasUnconfirmedLoss` (comparing
+    `remoteInLibrary`, `favoriteRemote`, `playlistsByTrack`, per-entry
+    `writableEntryUids`, and `savedHeld`) inside the transaction so nothing
+    unwarned is removed if loss or saved-item holds grew while a dialog was
     open.
   - Saved remote albums and playlists (`saved_items.dart`,
     `saved_item_writes.dart`, `saved_item_store.dart`, `savedItemsProvider`,
@@ -162,11 +174,24 @@ trio). Readers always use stored columns and never recompute keys. Changing
     `unfavoritedAndRemovedToastText`).
     `addToLibraryAndSay` (`remove_from_library_flow.dart`) adds online rows with
     a plain toast; `removeFromLibraryAndSay` confirms through `confirmAction`
-    (destructive only when Favorites or playlists lose entries), takes the
-    timestamp after confirm, drops removed ids from `librarySelectionProvider`,
-    shows SnackBar Undo, and commits tombstones via `onClosedWithoutAction`;
-    `excludeOrRemoveAndSay` confirms and applies mixed local+online removal with
-    one Undo SnackBar and commits remote tombstones on close.
+    (passing `impact.savedHeld.length` so the dialog warns when songs also leave
+    saved albums/playlists — merged into the loss sentence when Favorites or
+    playlists are also affected, standalone otherwise; destructive only when
+    Favorites or playlists lose entries), takes the timestamp after confirm,
+    drops removed ids from `librarySelectionProvider`, shows SnackBar Undo, and
+    commits tombstones via `onClosedWithoutAction`; `excludeOrRemoveAndSay`
+    confirms and applies mixed local+online removal (including the saved-item
+    warning in `remoteBody` when `savedHeld` is non-empty) with one Undo
+    SnackBar and commits remote tombstones on close.
+  - Save-as-new-playlist undo (`OnlineTrackWriter.saveAsNewPlaylist` /
+    `undoSaveAsNewPlaylist`, `OnlineSavePlaylist.undo`): `saveAsNewPlaylist`
+    captures the remote ids at `in_library = 0` before `createPlaylist` as
+    `SavedOnlinePlaylist.addedToLibrary` (`PlaylistSaved.addedToLibrary`);
+    `undoSaveAsNewPlaylist` deletes the playlist and, only if deletion
+    succeeded, calls `releaseUnheldWrite` on `addedToLibrary` inside one
+    transaction so newly added songs leave the Library unless held by
+    Favorites, another writable playlist, or a saved item (accepted limit: a
+    song explicitly added during the SnackBar undo window is released too).
   - Favorite flows (`favorite_flows.dart`): `favoriteAndSay` announces "Added to
     Favorites and library" when any online song was newly added to the library
     (optional `fallbackToast` otherwise); `unfavoriteAndSay` asks via

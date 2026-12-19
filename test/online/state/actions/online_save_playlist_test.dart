@@ -1,14 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/library/domain/playlists/playlist_store.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/library/data/favorites_repository.dart';
+import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
+import 'package:hilody/src/library/domain/membership/saved_items.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 
+import '../../../database/support/test_db.dart';
+import '../../../library/ui/membership/membership_invariant.dart';
+import '../../../plugins/data/store_test_support.dart';
+import '../../tracks/tracks_test_support.dart';
 import '../detail/detail_support.dart' show albumCard, song;
 
 class _Writer implements OnlineTrackWriter {
   final saved = <({String name, List<String> ids})>[];
+  final undone = <({String uid, List<TrackId> added})>[];
   Object? failWith;
+  bool failUndo = false;
+  List<TrackId> nextAdded = const [];
 
   @override
   Future<SavedOnlinePlaylist> saveAsNewPlaylist(
@@ -18,21 +31,20 @@ class _Writer implements OnlineTrackWriter {
   }) async {
     if (failWith != null) throw failWith!;
     saved.add((name: name, ids: [for (final c in cards) c.id]));
-    return SavedOnlinePlaylist(playlistUid: 'uid-1', trackCount: cards.length);
+    return SavedOnlinePlaylist(
+      playlistUid: 'uid-1',
+      trackCount: cards.length,
+      addedToLibrary: nextAdded,
+    );
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _Store implements PlaylistStore {
-  final deleted = <String>[];
-  bool fail = false;
-
-  @override
-  Future<bool> deletePlaylist(String uid) async {
-    if (fail) throw StateError('boom');
-    deleted.add(uid);
+  Future<bool> undoSaveAsNewPlaylist(
+    String playlistUid,
+    Iterable<TrackId> addedToLibrary,
+  ) async {
+    if (failUndo) throw StateError('boom');
+    undone.add((uid: playlistUid, added: addedToLibrary.toList()));
     return true;
   }
 
@@ -42,19 +54,18 @@ class _Store implements PlaylistStore {
 
 void main() {
   late _Writer writer;
-  late _Store store;
   late OnlineSavePlaylist save;
 
   setUp(() {
     writer = _Writer();
-    store = _Store();
-    save = OnlineSavePlaylist(writer, store);
+    save = OnlineSavePlaylist(writer);
   });
 
   Future<SavePlaylistResult> run(String title, List<OnlineCard> cards) => save
       .save('i', title: title, fallbackName: 'Album · Audius', cards: cards);
 
   test('saves the tracks once each under the cleaned name', () async {
+    writer.nextAdded = const [TrackId(10), TrackId(20)];
     final result = await run('  After\u0007 Hours ', [
       song('a'),
       song('b'),
@@ -64,6 +75,7 @@ void main() {
     final ok = result as PlaylistSaved;
     expect(ok.name, 'After Hours');
     expect(ok.count, 2);
+    expect(ok.addedToLibrary, const [TrackId(10), TrackId(20)]);
     expect(writer.saved.single.ids, ['a', 'b']);
   });
 
@@ -94,10 +106,143 @@ void main() {
     expect(await run('t', [song('a')]), isA<PlaylistNotSaved>());
   });
 
-  test('undo deletes the playlist only; a failure surfaces', () async {
-    await save.undo('uid-1');
-    expect(store.deleted, ['uid-1']);
-    store.fail = true;
-    await expectLater(save.undo('uid-1'), throwsStateError);
+  test('undo forwards saved result to writer; a failure surfaces', () async {
+    const saved = PlaylistSaved(
+      uid: 'uid-1',
+      name: 'After Hours',
+      count: 2,
+      addedToLibrary: [TrackId(7)],
+    );
+    await save.undo(saved);
+    expect(writer.undone, hasLength(1));
+    expect(writer.undone.single.uid, 'uid-1');
+    expect(writer.undone.single.added, const [TrackId(7)]);
+    writer.failUndo = true;
+    await expectLater(save.undo(saved), throwsStateError);
+  });
+
+  group('undo with real database', () {
+    late AppDatabase db;
+    late OnlineTrackWriter realWriter;
+    late OnlineSavePlaylist action;
+    late String installId;
+    var clock = 1000;
+
+    setUp(() async {
+      clock = 1000;
+      db = openTestDb();
+      final rows = PluginRows(db, clock: () => clock);
+      installId = testInstallId();
+      await installStreaming(rows, installId: installId);
+      realWriter = OnlineTrackWriter(
+        db,
+        rows,
+        configOf(db, rows),
+        storageOf(db),
+        now: () => clock,
+      );
+      action = OnlineSavePlaylist(realWriter);
+    });
+
+    tearDown(() => db.close());
+
+    Future<Map<String, int>> libraryFlags() async {
+      final rows = await db.select(db.tracks).get();
+      return {for (final r in rows) r.locator: r.inLibrary};
+    }
+
+    Future<TrackId> idOf(String locator) async => TrackId(
+      (await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals(locator))).getSingle()).id,
+    );
+
+    test('undo releases only newly added tracks, keeping pre-existing, favorited, playlist-held, and saved-item-held songs', () async {
+      // Pre-existing song already in the Library before save.
+      await realWriter.addToLibrary(installId, [track('pre')]);
+      clock = 2000;
+
+      final result = await action.save(
+        installId,
+        title: 'After Hours',
+        fallbackName: 'Album · Audius',
+        cards: [
+          track('pre'),
+          track('new-only'),
+          track('new-fav'),
+          track('new-pl'),
+          track('new-saved'),
+        ],
+      );
+      final saved = result as PlaylistSaved;
+      expect(saved.count, 5);
+      expect(saved.addedToLibrary, hasLength(4));
+      expect(await libraryFlags(), {
+        'pre': 1,
+        'new-only': 1,
+        'new-fav': 1,
+        'new-pl': 1,
+        'new-saved': 1,
+      });
+
+      // After save: user favorites `new-fav`, puts `new-pl` in another
+      // playlist, and saves an album containing `new-saved`.
+      clock = 2500;
+      await FavoritesRepository(
+        db,
+        now: () => clock,
+      ).setFavorite([await idOf('new-fav')], true);
+      await PlaylistRepository(
+        db,
+        now: () => clock,
+      ).createPlaylist(name: 'Other', tracks: [await idOf('new-pl')]);
+      await realWriter.saveItem(
+        installId,
+        kind: SavedItemKind.album,
+        remoteId: 'alb-hold',
+        snapshot: const SavedItemSnapshot(
+          title: 'Hold',
+          artistLine: 'Artist',
+          trackCount: 1,
+          capped: false,
+        ),
+        cards: [track('new-saved')],
+        complete: true,
+        capped: false,
+      );
+
+      clock = 3000;
+      expect(await action.undo(saved), isTrue);
+      await expectLibraryMembershipInvariant(db);
+      await expectSavedItemInvariant(db);
+      expect(await PlaylistRepository(db).loadPlaylist(saved.uid), isNull);
+      expect(await libraryFlags(), {
+        'pre': 1,
+        'new-only': 0,
+        'new-fav': 1,
+        'new-pl': 1,
+        'new-saved': 1,
+      });
+    });
+
+    test('undo when the playlist is already deleted returns false and releases nothing', () async {
+      final result = await action.save(
+        installId,
+        title: 'Gone',
+        fallbackName: 'Album · Audius',
+        cards: [track('a'), track('b')],
+      );
+      final saved = result as PlaylistSaved;
+      expect(saved.addedToLibrary, hasLength(2));
+
+      // Playlist deleted separately before Undo fires.
+      expect(await PlaylistRepository(db).deletePlaylist(saved.uid), isTrue);
+      expect(await libraryFlags(), {'a': 1, 'b': 1});
+
+      expect(await action.undo(saved), isFalse);
+      await expectLibraryMembershipInvariant(db);
+      await expectSavedItemInvariant(db);
+      expect(await libraryFlags(), {'a': 1, 'b': 1});
+    });
   });
 }

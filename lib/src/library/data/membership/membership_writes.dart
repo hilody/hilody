@@ -9,6 +9,7 @@ import '../../domain/playlists/playlist_models.dart';
 import '../playlists/playlist_entry_writes.dart';
 import '../playlists/playlist_sql.dart';
 import 'membership_reads.dart';
+import 'saved_item_writes.dart';
 
 /// The caller owns the transaction, including any online snapshot writes.
 Future<int> _updateTracks(AppDatabase db, String sql, List<Variable> args) =>
@@ -35,6 +36,8 @@ Future<RemoteAdd> addRemoteWrite(
     'UPDATE tracks SET in_library = 1, added_at = ? WHERE $remote AND in_library = 0',
     [Variable.withInt(now), param],
   );
+  // Explicit add pins the song so un-saving a holding album/playlist keeps it.
+  await pinSavedItemTracksWrite(db, distinct);
   return (
     added: added,
     already: count - added,
@@ -42,8 +45,9 @@ Future<RemoteAdd> addRemoteWrite(
   );
 }
 
-/// True when [current] would remove a remote library song, a Favorite, or a
-/// writable-playlist membership that was not part of [confirmed].
+/// True when [current] would remove a remote library song, a Favorite, a
+/// writable-playlist membership, or a saved album/playlist hold that was not
+/// part of [confirmed].
 bool hasUnconfirmedLoss(MembershipImpact current, MembershipImpact confirmed) {
   for (final id in current.remoteInLibrary) {
     if (!confirmed.remoteInLibrary.contains(id)) return true;
@@ -61,6 +65,9 @@ bool hasUnconfirmedLoss(MembershipImpact current, MembershipImpact confirmed) {
   }
   for (final entryUid in current.writableEntryUids) {
     if (!confirmed.writableEntryUids.contains(entryUid)) return true;
+  }
+  for (final id in current.savedHeld) {
+    if (!confirmed.savedHeld.contains(id)) return true;
   }
   return false;
 }
@@ -113,13 +120,14 @@ Future<RemoteRemoval> removeRemoteWrite(
     final removal = await removeEntriesWrite(db, group.key, group.value, now);
     if (removal != null) removals.add(removal);
   }
+  final heldRows = await tombstoneSavedItemHoldsWrite(db, old.keys, now);
   // Restart the GC grace period even for a song with no playlist references.
   await _updateTracks(
     db,
     'UPDATE tracks SET in_library = 0, updated_at = ? WHERE id IN $jsonEach',
     [Variable.withInt(now), targets],
   );
-  return RemoteRemoval(old, removals);
+  return RemoteRemoval(old, removals, heldRows: heldRows, removedAt: now);
 }
 
 Future<void> undoRemoteWrite(
@@ -148,6 +156,9 @@ Future<void> undoRemoteWrite(
   );
   for (final removal in receipt.playlists) {
     await undoRemovalWrite(db, removal, now);
+  }
+  if (receipt.heldRows.isNotEmpty && receipt.removedAt != null) {
+    await reviveSavedItemHoldsWrite(db, receipt.heldRows, receipt.removedAt!);
   }
 }
 

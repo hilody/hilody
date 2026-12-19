@@ -946,4 +946,89 @@ void main() {
     expect(remainingIds, {tLiveTomb});
     expect(await rowsOf(refLive), hasLength(1));
   });
+
+  test('single removal then un-save excludes the removed song and undo un-save keeps it tombstoned', () async {
+    final t1 = await addRemoteTrack('cross-1');
+    final t2 = await addRemoteTrack('cross-2');
+    const ref = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'cross-a',
+    );
+    await save(ref, [t1, t2], now: 1000);
+
+    // Single removal removes t1 and tombstones its saved_item_tracks row.
+    await membership.removeRemote([t1], 2000);
+    await expectSavedItemInvariant(db);
+    expect((await readTrack(t1)).inLibrary, 0);
+    expect((await readTrack(t2)).inLibrary, 1);
+    expect(await store.unsaveImpact(ref), 1);
+
+    // Un-save removes only t2; t1 is not in oldAddedAt.
+    final unsaveReceipt = await unsave(ref, 3000);
+    expect(unsaveReceipt, isNotNull);
+    expect(unsaveReceipt!.oldAddedAt.keys, [t2]);
+    expect((await readTrack(t2)).inLibrary, 0);
+
+    // Undo un-save revives only t2; t1 remains tombstoned and out of Library.
+    await undoUnsave(unsaveReceipt, 4000);
+    expect((await readTrack(t1)).inLibrary, 0);
+    expect((await readTrack(t2)).inLibrary, 1);
+    final rows = await rowsOf(ref);
+    expect(rows.firstWhere((r) => r.trackId == t1.value).deletedAt, 2000);
+    expect(rows.firstWhere((r) => r.trackId == t2.value).deletedAt, isNull);
+  });
+
+  test('un-save then single removal of a held song tombstones the row on the tombstoned item too', () async {
+    final tShared = await addRemoteTrack('shared');
+    const ref = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'cross-b',
+    );
+    await save(ref, [tShared], now: 1000);
+    await FavoritesRepository(db, now: () => 1500).setFavorite([tShared], true);
+
+    // Un-save tombstones the item, but tShared stays in Library via Favorite.
+    final unsaveReceipt = await unsave(ref, 2000);
+    expect(unsaveReceipt, isNotNull);
+    expect(unsaveReceipt!.oldAddedAt, isEmpty);
+    expect((await readTrack(tShared)).inLibrary, 1);
+
+    // Single removal drops Favorite, leaves Library, and tombstones the row
+    // on the tombstoned saved item too.
+    await membership.removeRemote([tShared], 3000);
+    await expectSavedItemInvariant(db);
+    expect((await readTrack(tShared)).inLibrary, 0);
+
+    // Undo un-save must NOT resurrect tShared into the Library.
+    await undoUnsave(unsaveReceipt, 4000);
+    expect((await readTrack(tShared)).inLibrary, 0);
+    expect((await rowsOf(ref)).single.deletedAt, 3000);
+  });
+
+  test('explicit addRemote on a song held by a saved item pins it against later un-save', () async {
+    final t1 = await addRemoteTrack('pin-1');
+    final t2 = await addRemoteTrack('pin-2');
+    const ref = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'cross-pin',
+    );
+    await save(ref, [t1, t2], now: 1000);
+    expect(await store.unsaveImpact(ref), 2);
+
+    // Explicit add pins t1 even though it is already in Library.
+    expect(await membership.addRemote([t1], 2000), (
+      added: 0,
+      already: 1,
+      notRemote: 0,
+    ));
+    expect(await store.unsaveImpact(ref), 1);
+
+    final receipt = await unsave(ref, 3000);
+    expect(receipt!.oldAddedAt.keys, [t2]);
+    expect((await readTrack(t1)).inLibrary, 1);
+    expect((await readTrack(t2)).inLibrary, 0);
+  });
 }

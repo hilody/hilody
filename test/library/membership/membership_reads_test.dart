@@ -1,12 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/database.dart' hide SavedItems;
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
+import 'package:hilody/src/library/data/membership/saved_item_store.dart';
+import 'package:hilody/src/library/data/membership/saved_item_writes.dart';
 import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/domain/membership/saved_items.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
@@ -110,5 +113,72 @@ void main() {
     expect(await repo.restoreAll(), 3);
     expect(await repo.watchExcluded().first, isEmpty);
     expect(await repo.watchExcludedCount().first, 0);
+  });
+
+  test('impactOf reports savedHeld for live saved items only, ignoring tombstoned items and rows', () async {
+    final third = TrackId(
+      await addTrack(db, source, locator: 'three', status: TrackStatus.remote),
+    );
+    final fourth = TrackId(
+      await addTrack(db, source, locator: 'four', status: TrackStatus.remote),
+    );
+    const sourceUid = 'src:saved';
+    final savedSource = await addSource(db, uid: sourceUid);
+    const snap = SavedItemSnapshot(
+      title: 'Album',
+      artistLine: 'Artist',
+      trackCount: 2,
+      capped: false,
+    );
+
+    // Live item holds remote and other (both in Library).
+    await db.transaction(
+      () => saveItemWrite(
+        db,
+        sourceId: savedSource,
+        sourceUid: sourceUid,
+        kind: SavedItemKind.album,
+        remoteId: 'live-alb',
+        snapshot: snap,
+        ids: [remote, other],
+        complete: true,
+        capped: false,
+        now: 1000,
+        createIfMissing: true,
+      ),
+    );
+    // Tombstone the row of `other` in the live item (still in Library via add).
+    await db.customStatement(
+      'UPDATE saved_item_tracks SET deleted_at = 1100 WHERE track_id = ?',
+      [other.value],
+    );
+
+    // Tombstoned item holds `third` (kept in Library via explicit add).
+    await repo.addRemote([third], 900);
+    await db.transaction(
+      () => saveItemWrite(
+        db,
+        sourceId: savedSource,
+        sourceUid: sourceUid,
+        kind: SavedItemKind.album,
+        remoteId: 'gone-alb',
+        snapshot: snap,
+        ids: [third],
+        complete: true,
+        capped: false,
+        now: 1000,
+        createIfMissing: true,
+      ),
+    );
+    await SavedItemStore(db).unsave((
+      sourceUid: sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'gone-alb',
+    ), 1200);
+
+    // `fourth` is remote but NOT in Library.
+    final impact = await repo.impactOf([local, remote, other, third, fourth]);
+    expect(impact.remoteInLibrary, {remote, other, third});
+    expect(impact.savedHeld, {remote});
   });
 }

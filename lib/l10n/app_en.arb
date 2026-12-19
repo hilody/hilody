@@ -1940,6 +1940,44 @@
       }
     }
   },
+  "libraryRemoveSavedOne": "It also leaves the saved album or playlist and won’t be added back automatically.",
+  "libraryRemoveSavedMany": "{count, plural, =1{1 song also leaves a saved album or playlist and won’t be added back automatically.} other{{count} songs also leave saved albums or playlists and won’t be added back automatically.}}",
+  "@libraryRemoveSavedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossAndSavedOne": "It will also be removed from {kind, select, both{Favorites and playlists} playlist{playlists} other{Favorites}}, but stays in History, and leaves the saved album or playlist (won’t be added back automatically).",
+  "@libraryRemoveLossAndSavedOne": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoveLossAndSavedMany": "{kind, select, both{{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}; they stay in History} playlist{{playlists, plural, =1{1 song will also be removed from playlists; it stays in History} other{{playlists} songs will also be removed from playlists; they stay in History}}} other{{favorites, plural, =1{1 song will also be removed from Favorites; it stays in History} other{{favorites} songs will also be removed from Favorites; they stay in History}}}}, and {saved, plural, =1{1 song leaves a saved album or playlist (won’t be added back automatically).} other{{saved} songs leave saved albums or playlists (won’t be added back automatically).}}",
+  "@libraryRemoveLossAndSavedMany": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "saved": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "libraryRemoveConfirmMany": "{count, plural, =1{Remove 1 song} other{Remove {count} songs}}",
   "@libraryRemoveConfirmMany": {
     "placeholders": {
@@ -2022,6 +2060,26 @@
   "@libraryMixedLossPlaylist": {
     "placeholders": {
       "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossAndSaved": "{kind, select, both{{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}} playlist{{playlists, plural, =1{1 song will also be removed from playlists} other{{playlists} songs will also be removed from playlists}}} other{{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}}}, and {saved, plural, =1{1 song leaves a saved album or playlist (won’t be added back automatically).} other{{saved} songs leave saved albums or playlists (won’t be added back automatically).}}",
+  "@libraryMixedLossAndSaved": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "saved": {
         "type": "int",
         "format": "decimalPattern"
       }

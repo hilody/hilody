@@ -2655,6 +2655,63 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get libraryRemoveSavedOne =>
+      'Bài cũng rời album / playlist đã lưu và không tự thêm lại.';
+
+  @override
+  String libraryRemoveSavedMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString bài cũng rời album / playlist đã lưu và không tự thêm lại.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveLossAndSavedOne(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'both': 'Yêu thích và playlist',
+      'playlist': 'playlist',
+      'other': 'Yêu thích',
+    });
+    return 'Bài cũng bị bỏ khỏi $_temp0, nhưng vẫn còn trong Lịch sử, và rời album / playlist đã lưu (không tự thêm lại).';
+  }
+
+  @override
+  String libraryRemoveLossAndSavedMany(
+    String kind,
+    int favorites,
+    int playlists,
+    int saved,
+  ) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+    final intl.NumberFormat savedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String savedString = savedNumberFormat.format(saved);
+
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'both':
+          '$favoritesString bài cũng bị bỏ khỏi Yêu thích, $playlistsString bài bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử',
+      'playlist':
+          '$playlistsString bài cũng bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử',
+      'other':
+          '$favoritesString bài cũng bị bỏ khỏi Yêu thích; các bài vẫn còn trong Lịch sử',
+    });
+    return '$_temp0, và $savedString bài rời album / playlist đã lưu (không tự thêm lại).';
+  }
+
+  @override
   String libraryRemoveConfirmMany(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -2777,6 +2834,32 @@ class AppLocalizationsVi extends AppLocalizations {
       other: '$playlistsString bài cũng bị bỏ khỏi playlist.',
     );
     return '$_temp0';
+  }
+
+  @override
+  String libraryMixedLossAndSaved(
+    String kind,
+    int favorites,
+    int playlists,
+    int saved,
+  ) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+    final intl.NumberFormat savedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String savedString = savedNumberFormat.format(saved);
+
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'both':
+          '$favoritesString bài cũng bị bỏ khỏi Yêu thích, $playlistsString bài bị bỏ khỏi playlist',
+      'playlist': '$playlistsString bài cũng bị bỏ khỏi playlist',
+      'other': '$favoritesString bài cũng bị bỏ khỏi Yêu thích',
+    });
+    return '$_temp0, và $savedString bài rời album / playlist đã lưu (không tự thêm lại).';
   }
 
   @override

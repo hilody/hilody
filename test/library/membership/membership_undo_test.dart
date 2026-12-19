@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/database.dart' hide SavedItems;
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
+import 'package:hilody/src/library/data/membership/saved_item_writes.dart';
 import 'package:hilody/src/library/domain/membership/library_membership.dart';
+import 'package:hilody/src/library/domain/membership/saved_items.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 
 import '../../database/support/test_db.dart';
@@ -11,6 +13,7 @@ void main() {
   late AppDatabase db;
   late MembershipRepository repo;
   late FavoritesRepository favorites;
+  late int source;
   late TrackId id;
   var now = 2000;
   setUp(() async {
@@ -18,13 +21,9 @@ void main() {
     db = openTestDb();
     repo = MembershipRepository(db);
     favorites = FavoritesRepository(db, now: () => now);
+    source = await addSource(db, uid: 'src:1');
     id = TrackId(
-      await addTrack(
-        db,
-        await addSource(db),
-        locator: 'song',
-        status: TrackStatus.remote,
-      ),
+      await addTrack(db, source, locator: 'song', status: TrackStatus.remote),
     );
     await repo.addRemote([id], 1500);
   });
@@ -65,9 +64,13 @@ void main() {
       receipt.playlists.map((p) => p.playlistUid),
       unorderedEquals(['favorites', 'first', 'second']),
     );
-    expect(receipt, RemoteRemoval({id: 1500}, receipt.playlists));
+    expect(
+      receipt,
+      RemoteRemoval({id: 1500}, receipt.playlists, removedAt: 3000),
+    );
     expect(() => receipt.oldAddedAt.clear(), throwsUnsupportedError);
     expect(() => receipt.playlists.clear(), throwsUnsupportedError);
+    expect(() => receipt.heldRows.clear(), throwsUnsupportedError);
     expect(await live(), ['deleted', 'mood', 'queue']);
     expect(await favorites.watchIds().first, isEmpty);
     expect((await read()).inLibrary, 0);
@@ -110,4 +113,55 @@ void main() {
     expect(await db.select(db.playlistEntries).get(), isEmpty);
     expect(await collectOrphanTracks(db, now: remoteGraceMs + 4000), 1);
   });
+
+  test(
+    'RemoteRemoval equality and hashCode include heldRows and removedAt',
+    () async {
+      await db.transaction(
+        () => saveItemWrite(
+          db,
+          sourceId: source,
+          sourceUid: 'src:1',
+          kind: SavedItemKind.album,
+          remoteId: 'alb-eq',
+          snapshot: const SavedItemSnapshot(
+            title: 'Album',
+            artistLine: 'Artist',
+            trackCount: 1,
+            capped: false,
+          ),
+          ids: [id],
+          complete: true,
+          capped: false,
+          now: 1800,
+          createIfMissing: true,
+        ),
+      );
+      final item = await db.select(db.savedItems).getSingle();
+      final receipt = await repo.removeRemote([id], 3000);
+      final same = RemoteRemoval(
+        {id: 1500},
+        receipt.playlists,
+        heldRows: [(itemId: item.id, trackId: id)],
+        removedAt: 3000,
+      );
+      final diffRows = RemoteRemoval(
+        {id: 1500},
+        receipt.playlists,
+        heldRows: [(itemId: item.id + 1, trackId: id)],
+        removedAt: 3000,
+      );
+      final diffTime = RemoteRemoval(
+        {id: 1500},
+        receipt.playlists,
+        heldRows: [(itemId: item.id, trackId: id)],
+        removedAt: 3001,
+      );
+      expect(receipt, same);
+      expect(receipt.hashCode, same.hashCode);
+      expect(receipt, isNot(diffRows));
+      expect(receipt, isNot(diffTime));
+      expect(() => receipt.heldRows.clear(), throwsUnsupportedError);
+    },
+  );
 }

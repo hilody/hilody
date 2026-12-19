@@ -36,9 +36,9 @@ class FakeSavePlaylist implements OnlineSavePlaylist {
   }
 
   @override
-  Future<bool> undo(String uid) async {
+  Future<bool> undo(PlaylistSaved saved) async {
     if (undoFails) throw StateError('boom');
-    undone.add(uid);
+    undone.add(saved.uid);
     return true;
   }
 }

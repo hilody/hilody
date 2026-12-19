@@ -4,6 +4,7 @@ import '../../domain/browse/song_scope.dart';
 import '../../domain/membership/library_membership.dart';
 import '../browse/scope_sql.dart';
 import '../playlists/playlist_sql.dart';
+import 'saved_item_writes.dart';
 
 /// Both the confirmation and removal ignore queues, moods and deleted lists.
 const writableEntries =
@@ -37,6 +38,7 @@ Future<MembershipImpact> impactQuery(
   final favorites = <TrackId>{};
   final lists = <TrackId, List<AffectedPlaylist>>{};
   final entryUids = <String>{};
+  final savedHeld = <TrackId>{};
   final rows = await db
       .customSelect(
         'SELECT id, status, in_library FROM tracks WHERE id IN $jsonEach',
@@ -53,12 +55,13 @@ Future<MembershipImpact> impactQuery(
     }
   }
   if (members.isNotEmpty) {
+    final memberList = jsonList(members.map((id) => id.value));
     final seenPlaylists = <TrackId, Set<String>>{};
     final entries = await db
         .customSelect(
           'SELECT e.uid AS entry_uid, e.track_id, p.uid, p.name, p.kind '
           '$writableEntries ORDER BY p.name, p.uid, e.uid',
-          variables: [jsonList(members.map((id) => id.value))],
+          variables: [memberList],
         )
         .get();
     for (final row in entries) {
@@ -76,6 +79,16 @@ Future<MembershipImpact> impactQuery(
         }
       }
     }
+    final heldRows = await db
+        .customSelect(
+          'SELECT t.id FROM tracks t '
+          'WHERE t.id IN $jsonEach AND ${savedItemHolderSql('t.id')}',
+          variables: [memberList],
+        )
+        .get();
+    for (final row in heldRows) {
+      savedHeld.add(TrackId(row.read<int>('id')));
+    }
   }
   return MembershipImpact(
     localIds: local,
@@ -84,6 +97,7 @@ Future<MembershipImpact> impactQuery(
     favoriteRemote: favorites,
     playlistsByTrack: lists,
     writableEntryUids: entryUids,
+    savedHeld: savedHeld,
   );
 }
 
