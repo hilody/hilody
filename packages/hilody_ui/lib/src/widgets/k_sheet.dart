@@ -9,11 +9,12 @@ import 'k_modal_surface.dart';
 /// [FormFactor.desktop].
 ///
 /// The sheet has rounded top corners, a grip, a scrim, closes on Back
-/// (including predictive back) and on dragging down. [fixedHeight] and
-/// [maxHeightFraction] apply to the bottom sheet only ([fixedHeight] makes it
-/// fill [maxHeightFraction] of the live window height instead of fitting its
-/// content). On desktop, [maxWidth] bounds the dialog card (defaults to
-/// [KLayout.sheet]) and [desktopMaxHeight] caps its height when given.
+/// (including predictive back) and on dragging down. [fixedHeight] applies to
+/// the bottom sheet only (making it fill [maxHeightFraction] of the live window
+/// height instead of fitting its content). On desktop, [maxWidth] bounds the
+/// dialog card (defaults to [KLayout.sheet]), and [desktopMaxHeight] caps its
+/// height when given; otherwise [maxHeightFraction] (defaults to 0.85) acts as
+/// the loose height cap.
 /// Rows inside follow the surface: [KRowEdges.fullBleed] in the sheet,
 /// [KRowEdges.inset] in the dialog (see [KRowEdgesScope]).
 /// [useRootNavigator] (default true) shows it above every nested navigator, so
@@ -42,6 +43,7 @@ Future<T?> showKSheet<T>(
       useRootNavigator: useRootNavigator,
       maxWidth: maxWidth,
       maxHeight: desktopMaxHeight,
+      maxHeightFraction: desktopMaxHeight == null ? maxHeightFraction : null,
       returnFocus: returnFocus,
       busy: busy,
     );

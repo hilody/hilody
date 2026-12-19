@@ -173,6 +173,12 @@ Future<T?> showSelectionPicker<T>(
     footerAction == null || confirmLabel == null,
     'a footer action and confirm / cancel are two footers',
   );
+  final busy = ValueNotifier<bool>(false);
+  var disposed = false;
+  void setBusy(bool value) {
+    if (!disposed) busy.value = value;
+  }
+
   Widget body(BuildContext _, {bool compact = false}) => _PickerBody<T>(
     options: options,
     selected: selected,
@@ -186,35 +192,43 @@ Future<T?> showSelectionPicker<T>(
     cancelLabel: cancelLabel,
     closeTooltip: closeTooltip,
     compact: compact,
+    onBusyChanged: setBusy,
   );
 
+  final Future<T?> result;
   if (presentation == SelectionPickerPresentation.sheet) {
-    return showKAdaptiveSheet<T>(
+    result = showKAdaptiveSheet<T>(
       context,
       builder: body,
       returnFocus: returnFocus,
+      busy: busy,
+    );
+  } else {
+    // Same size as the sort dropdown by default: width follows the content
+    // between the dropdown limits, rows are dense. [panelWidth] fixes the
+    // anchored panel width (clamped to the viewport when narrower).
+    result = showPickerFrame<T>(
+      context,
+      body: body,
+      anchor: anchor,
+      anchorAlign: anchorAlign,
+      centred: presentation == SelectionPickerPresentation.dialog,
+      dropdown: presentation == SelectionPickerPresentation.anchored,
+      panelIntrinsicWidth: panelWidth == null,
+      returnFocus: returnFocus,
+      busy: busy,
+      panelConstraints: panelWidth == null
+          ? const BoxConstraints(
+              minWidth: KLayout.anchoredPickerMinWidth,
+              maxWidth: KLayout.anchoredPickerMaxWidth,
+            )
+          : BoxConstraints.tightFor(width: panelWidth),
     );
   }
-
-  // Same size as the sort dropdown by default: width follows the content
-  // between the dropdown limits, rows are dense. [panelWidth] fixes the
-  // anchored panel width (clamped to the viewport when narrower).
-  return showPickerFrame<T>(
-    context,
-    body: body,
-    anchor: anchor,
-    anchorAlign: anchorAlign,
-    centred: presentation == SelectionPickerPresentation.dialog,
-    dropdown: presentation == SelectionPickerPresentation.anchored,
-    panelIntrinsicWidth: panelWidth == null,
-    returnFocus: returnFocus,
-    panelConstraints: panelWidth == null
-        ? const BoxConstraints(
-            minWidth: KLayout.anchoredPickerMinWidth,
-            maxWidth: KLayout.anchoredPickerMaxWidth,
-          )
-        : BoxConstraints.tightFor(width: panelWidth),
-  );
+  return result.whenComplete(() {
+    disposed = true;
+    busy.dispose();
+  });
 }
 
 class _PickerBody<T> extends StatefulWidget {
@@ -231,6 +245,7 @@ class _PickerBody<T> extends StatefulWidget {
     required this.cancelLabel,
     required this.closeTooltip,
     required this.compact,
+    this.onBusyChanged,
   });
 
   final List<SelectionOption<T>> options;
@@ -252,6 +267,10 @@ class _PickerBody<T> extends StatefulWidget {
   /// Anchored desktop panel: dense rows, `titleSmall`, no gaps (the sort
   /// dropdown's size). Sheets and dialogs keep the 48 dp rows.
   final bool compact;
+
+  /// Notifies the enclosing modal host when an async action starts or ends so
+  /// Back, Esc, scrim taps and sheet drag are blocked while saving.
+  final ValueChanged<bool>? onBusyChanged;
 
   bool get footer => confirmLabel != null && cancelLabel != null;
 
@@ -302,12 +321,22 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
     if (mounted) setState(() {});
   }
 
+  void _setBusy(bool value, {String? error, bool clearError = false}) {
+    final busyChanged = _busy != value;
+    setState(() {
+      _busy = value;
+      if (clearError) {
+        _error = null;
+      } else if (error != null) {
+        _error = error;
+      }
+    });
+    if (busyChanged) widget.onBusyChanged?.call(value);
+  }
+
   Future<void> _remove(SelectionOption<T> o) async {
     if (_busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    _setBusy(true, clearError: true);
     String? error;
     try {
       error = await o.onRemove!();
@@ -316,10 +345,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
       error = widget.errorText;
     }
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _error = error;
-    });
+    _setBusy(false, error: error, clearError: error == null);
   }
 
   void _report(Object error, StackTrace stack, String doing) =>
@@ -335,28 +361,23 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
   Future<void> _runAction() async {
     final action = widget.footerAction!;
     if (_busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    _setBusy(true, clearError: true);
     SelectionActionResult result;
     try {
       result = await action.onPressed(context);
     } catch (e, stack) {
       _report(e, stack, 'running the picker footer action');
       if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = widget.errorText;
-        });
+        _setBusy(
+          false,
+          error: widget.errorText,
+          clearError: widget.errorText == null,
+        );
       }
       return;
     }
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _error = result.error;
-    });
+    _setBusy(false, error: result.error, clearError: result.error == null);
     if (result.close) requestModalClose();
   }
 
@@ -364,8 +385,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
     if (_busy) return;
     final confirm = widget.confirm;
     if (confirm != null) {
-      setState(() => _busy = true);
-      setState(() => _error = null);
+      _setBusy(true, clearError: true);
       bool ok;
       try {
         ok = await confirm(value);
@@ -373,14 +393,15 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
         // A throwing confirm keeps the picker open with the error line.
         _report(e, stack, 'confirming a picker choice');
         if (mounted) {
-          setState(() {
-            _busy = false;
-            _error = widget.errorText;
-          });
+          _setBusy(
+            false,
+            error: widget.errorText,
+            clearError: widget.errorText == null,
+          );
         }
         return;
       }
-      if (mounted) setState(() => _busy = false);
+      if (mounted) _setBusy(false);
       if (!ok || !mounted) return;
     }
     if (mounted) requestModalClose(value);

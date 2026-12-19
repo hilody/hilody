@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
 import '../../tokens/k_layout.dart';
-import '../k_busy_modal_scope.dart';
 import '../k_modal_close_once.dart';
 import '../k_modal_surface.dart';
 import 'k_folder_picker.dart';
@@ -102,9 +101,7 @@ class _FrameState extends State<_Frame> with KModalCloseOnce<_Frame> {
     widget.pending.write = _write(level);
   }
 
-  void _dismiss() {
-    if (!KBusyModalScope.of(context)) requestModalClose();
-  }
+  void _dismiss() => requestModalClose();
 
   Future<String?> _write(KFolderLevel level) async {
     try {
