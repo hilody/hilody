@@ -12,8 +12,12 @@ import 'edit_playlist_save.dart';
 import 'playlist_dialog_actions.dart';
 import 'playlist_form_model.dart';
 
+/// Desktop card width: keeps the previous 540 dp card (old 620 minus 80 side
+/// insets).
+const _desktopCardWidth = 540.0;
+
 /// "Sửa playlist": name, description and cover of [summary]. A full-screen
-/// dialog on the mobile shell, a 620 dp dialog (cover left, fields right) on
+/// dialog on the mobile shell, a 540 dp dialog (cover left, fields right) on
 /// the desktop shell. Back, close, Esc and the scrim drop unsaved edits.
 Future<void> showEditPlaylistDialog(
   BuildContext context,
@@ -28,7 +32,7 @@ Future<void> showEditPlaylistDialog(
   if (FormFactor.of(context) == FormFactor.desktop) {
     return showKDialog<void>(
       context,
-      maxWidth: KLayout.dialogWide,
+      maxWidth: _desktopCardWidth,
       builder: (_) => _DesktopEditDialog(summary: summary, save: save),
     );
   }

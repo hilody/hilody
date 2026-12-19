@@ -35,6 +35,10 @@ from `package:hilody/`. General Dart rules live in
   bottom sheets, `inset` for dialogs and anchored panels). `SelectionRow`,
   `KListRow`, and menu rows read it; call sites never pad or round a row tint.
   Use `kHostIsSheet(context)` when adapting layout to sheet vs dialog/panel.
+- **Dialog width (`showKDialog`):** `maxWidth` is the card width. The card is
+  exactly `maxWidth` whatever its content (no shrinking to an empty field, no
+  growing with a pasted link), narrower only when the window minus the
+  dialog's side insets (40 each by default) is. Default `KLayout.dialog` (440).
 
 ## Tokens
 

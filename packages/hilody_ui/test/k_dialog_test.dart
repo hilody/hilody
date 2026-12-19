@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/finders.dart';
 import 'support/host.dart';
+import 'support/scaled_host.dart';
 
 Widget _opener(
   Future<Object?> Function(BuildContext) open,
@@ -21,10 +22,7 @@ Widget _opener(
 double _alertWidth(WidgetTester tester) => tester
     .getSize(
       find
-          .descendant(
-            of: find.byType(AlertDialog),
-            matching: find.byType(Material),
-          )
+          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
           .first,
     )
     .width;
@@ -79,10 +77,11 @@ void main() {
       WidgetTester tester,
       Widget dialog, {
       double? maxWidth,
+      Size size = const Size(1300, 900),
     }) async {
-      useWindow(tester, const Size(1300, 900));
+      useWindow(tester, size);
       await tester.pumpWidget(
-        host(
+        scaledHost(
           _opener(
             (c) => showKDialog<void>(
               c,
@@ -97,19 +96,19 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('an AlertDialog keeps its intrinsic width', (tester) async {
+    testWidgets('a short AlertDialog fills KLayout.dialog', (tester) async {
       await show(
         tester,
         const AlertDialog(title: Text('T'), content: Text('short')),
       );
-      expect(_alertWidth(tester), lessThan(KLayout.dialog));
+      expect(_alertWidth(tester), KLayout.dialog);
     });
 
     testWidgets('a long-text AlertDialog stops at KLayout.dialog', (
       tester,
     ) async {
       await show(tester, AlertDialog(content: Text('long text ' * 200)));
-      expect(_alertWidth(tester), lessThanOrEqualTo(KLayout.dialog));
+      expect(_alertWidth(tester), KLayout.dialog);
     });
 
     testWidgets('a long-text AlertDialog stops at maxWidth', (tester) async {
@@ -118,10 +117,60 @@ void main() {
         AlertDialog(content: Text('long text ' * 200)),
         maxWidth: KLayout.dialogWide,
       );
-      final width = _alertWidth(tester);
-      expect(width, lessThanOrEqualTo(KLayout.dialogWide));
-      expect(width, greaterThan(KLayout.dialog));
+      expect(_alertWidth(tester), KLayout.dialogWide);
     });
+
+    testWidgets(
+      'AlertDialog with TextField keeps fixed width from empty to long input',
+      (tester) async {
+        await show(
+          tester,
+          const AlertDialog(title: Text('Link'), content: TextField()),
+        );
+        final emptyWidth = _alertWidth(tester);
+        expect(emptyWidth, KLayout.dialog);
+
+        await tester.enterText(find.byType(TextField), 'a' * 200);
+        await tester.pump();
+        expect(_alertWidth(tester), emptyWidth);
+      },
+    );
+
+    testWidgets('narrow window clamps card width to window minus insets', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        const AlertDialog(title: Text('T'), content: Text('short')),
+        size: const Size(360, 800),
+      );
+      expect(_alertWidth(tester), 280);
+    });
+
+    testWidgets('420 dp window fills window minus insets without shrinking', (
+      tester,
+    ) async {
+      await show(
+        tester,
+        const AlertDialog(title: Text('T'), content: Text('short')),
+        size: const Size(420, 800),
+      );
+      expect(_alertWidth(tester), 340);
+    });
+
+    for (final size in [const Size(900, 700), const Size(1200, 600)]) {
+      testWidgets(
+        '${size.width.toInt()}x${size.height.toInt()} window stays at KLayout.dialog',
+        (tester) async {
+          await show(
+            tester,
+            const AlertDialog(title: Text('T'), content: Text('short')),
+            size: size,
+          );
+          expect(_alertWidth(tester), KLayout.dialog);
+        },
+      );
+    }
   });
 
   group('showKFullScreenDialog', () {

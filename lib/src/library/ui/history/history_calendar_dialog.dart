@@ -14,7 +14,7 @@ Future<DateTime?> showHistoryCalendar(
   required Map<DateTime, int> plays,
 }) => showKDialog<DateTime>(
   context,
-  maxWidth: 360,
+  maxWidth: 280,
   builder: (context) => Dialog(
     child: SizedBox(
       width: historyDialogWidth(context),

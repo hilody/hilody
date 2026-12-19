@@ -434,8 +434,17 @@ void main() {
     await host.turnOn();
     await host.open(tester, size: const Size(1400, 900));
     expect(
-      tester.getSize(find.byType(Dialog)).width,
-      lessThanOrEqualTo(KLayout.dialog),
+      tester
+          .getSize(
+            find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .width,
+      KLayout.dialog,
     );
   });
 

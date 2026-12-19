@@ -4,6 +4,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/finders.dart';
+import 'support/host.dart';
+import 'support/scaled_host.dart';
 
 const _row = 'Bỏ luôn khỏi thư viện';
 const _normal = 'Bỏ yêu thích';
@@ -186,5 +188,56 @@ void main() {
     await tester.tap(find.text(_checked));
     await tester.pumpAndSettle();
     expect(await result, (checked: true));
+  });
+
+  group('card width', () {
+    Future<double> measureCardWidth(WidgetTester tester, Size size) async {
+      useWindow(tester, size);
+      await tester.pumpWidget(
+        scaledHost(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => confirmWithCheck(
+                context,
+                title: 'Bỏ khỏi Yêu thích?',
+                message: 'Bài hát trực tuyến',
+                checkLabel: _row,
+                confirmLabel: _normal,
+                confirmLabelChecked: _checked,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return tester
+          .getSize(
+            find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .width;
+    }
+
+    testWidgets('wide window keeps the confirm card at KLayout.dialog', (
+      tester,
+    ) async {
+      expect(
+        await measureCardWidth(tester, const Size(1300, 900)),
+        KLayout.dialog,
+      );
+    });
+
+    testWidgets(
+      'narrow window clamps the confirm card to window minus insets',
+      (tester) async {
+        expect(await measureCardWidth(tester, const Size(360, 800)), 312);
+      },
+    );
   });
 }

@@ -1,6 +1,7 @@
-import 'package:flutter/widgets.dart' show EditableText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/screens/plugins/install/link_install_dialog.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/install_fixtures.dart';
 
@@ -105,4 +106,21 @@ void main() {
       });
     });
   }
+
+  testWidgets('wide window keeps the link dialog card at 440 dp', (
+    tester,
+  ) async {
+    await _open(tester, wide: true);
+    final cardWidth = tester
+        .getSize(
+          find
+              .descendant(
+                of: find.byType(Dialog),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .width;
+    expect(cardWidth, KLayout.dialog);
+  });
 }

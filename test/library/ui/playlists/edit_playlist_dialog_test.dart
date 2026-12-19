@@ -95,7 +95,19 @@ void main() {
       expect(t.getSize(find.byType(PlaylistCover)).width, shell.cover);
       if (shell.width >= 1200) {
         expect(find.byType(AlertDialog), findsOneWidget);
-        expect(t.getSize(find.byType(AlertDialog)).width, 620);
+        expect(
+          t
+              .getSize(
+                find
+                    .descendant(
+                      of: find.byType(Dialog),
+                      matching: find.byType(Material),
+                    )
+                    .first,
+              )
+              .width,
+          540,
+        );
         expect(find.text(l10n.playlistCancel), findsOneWidget);
       } else {
         expect(find.byType(AlertDialog), findsNothing);
