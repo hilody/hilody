@@ -179,8 +179,14 @@ void main() {
     played.clear();
     await tester.tap(find.byType(KIconButton));
     await tester.pump();
+    await tester.pump();
     expect(played, isEmpty);
-    expect(rig.favoriteAction.calls, [(id: _track.id, favorite: true)]);
+    expect(rig.writer.written, [
+      [_track.id],
+    ]);
+    expect(rig.favorites.calls, hasLength(1));
+    expect(rig.favorites.calls.single.$1, [rig.writer.idOf(_track.id)]);
+    expect(rig.favorites.calls.single.$2, isTrue);
   });
 
   testWidgets('a long press on a track card opens its song menu', (

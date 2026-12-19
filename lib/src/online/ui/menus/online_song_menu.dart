@@ -16,6 +16,8 @@ class OnlineSongMenuActions {
   const OnlineSongMenuActions({
     required this.setFavorite,
     required this.addToPlaylist,
+    required this.addToLibrary,
+    required this.removeFromLibrary,
     required this.goArtist,
     required this.copyLink,
     required this.openLink,
@@ -26,6 +28,8 @@ class OnlineSongMenuActions {
   final Future<void> Function(BuildContext context, {required bool on})
   setFavorite;
   final Future<void> Function(BuildContext context) addToPlaylist;
+  final Future<void> Function(BuildContext context) addToLibrary;
+  final Future<void> Function(BuildContext context) removeFromLibrary;
   final Future<void> Function(BuildContext context) goArtist;
   final Future<void> Function(BuildContext context) copyLink;
   final Future<void> Function(BuildContext context) openLink;
@@ -44,7 +48,8 @@ CardRef? menuArtistOf(
 }) {
   if (!capabilities.artist) return null;
   for (final a in card.artists) {
-    if (a.id != null) return a.id == ownArtistId ? null : a;
+    if (a.id == null || a.id == ownArtistId) continue;
+    return a;
   }
   return null;
 }
@@ -57,7 +62,8 @@ MenuSpec buildOnlineSongMenu({
   required String installId,
   required OnlineCard card,
   required String sourceName,
-  required bool favorite,
+  required bool? favorite,
+  required bool? inLibrary,
   required CardRef? artist,
   required bool canCopyLink,
   required OnlineSongMenuActions actions,
@@ -77,13 +83,16 @@ MenuSpec buildOnlineSongMenu({
       [
         MenuItemSpec(
           MenuItemId.favorite,
-          icon: favorite ? KIcons.heartFilled : KIcons.heart,
-          title: favorite
+          icon: favorite == true ? KIcons.heartFilled : KIcons.heart,
+          title: favorite == true
               ? l10n.libraryFavoriteRemove
               : l10n.libraryFavoriteAdd,
-          action: MenuAction.run(
-            (context) => actions.setFavorite(context, on: !favorite),
-          ),
+          enabled: favorite != null,
+          action: favorite == null
+              ? null
+              : MenuAction.run(
+                  (context) => actions.setFavorite(context, on: !favorite),
+                ),
         ),
         MenuItemSpec(
           MenuItemId.playlist,
@@ -91,6 +100,24 @@ MenuSpec buildOnlineSongMenu({
           title: l10n.libraryMenuAddToPlaylist,
           action: MenuAction.run(actions.addToPlaylist),
         ),
+        if (card.duration != null)
+          MenuItemSpec(
+            MenuItemId.library,
+            icon: inLibrary == true
+                ? KIcons.removeFromLibrary
+                : KIcons.addToLibrary,
+            title: inLibrary == true
+                ? l10n.libraryMenuRemoveFromLibrary
+                : l10n.libraryMenuAddToLibrary,
+            enabled: inLibrary != null,
+            action: inLibrary == null
+                ? null
+                : MenuAction.run(
+                    inLibrary
+                        ? actions.removeFromLibrary
+                        : actions.addToLibrary,
+                  ),
+          ),
       ],
       if (artist != null || radio != null)
         [

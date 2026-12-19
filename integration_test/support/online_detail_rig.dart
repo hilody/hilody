@@ -6,20 +6,17 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
-import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/run/online_browse_client.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
-import 'package:hilody/src/online/state/actions/online_favorite.dart';
 import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
 import 'package:hilody/src/online/state/online_browse_providers.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/ui/detail/online_detail_routes.dart';
 import 'package:hilody/src/online/ui/online_root/online_source_root.dart';
-import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
 import 'package:hilody/src/online/ui/search/online_locations.dart';
 import 'package:hilody/src/online/ui/search/online_search_routes.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -34,14 +31,13 @@ import 'package:hilody/src/plugins/state/plugin_run_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../test/online/ui/menus/menu_support.dart' show CountingWriter;
 import '../../test/online/ui/menus/save_support.dart' show FakeSavePlaylist;
 import '../../test/online/ui/online_ui_support.dart';
-import '../../test/support/fake_favorites.dart';
 import '../../test/support/fake_playback_commands.dart';
 import '../../test/support/memory_settings_store.dart';
 import 'online_detail_data.dart';
 import 'online_detail_runner.dart';
+import 'online_rig_favorites.dart';
 import 'online_search_shots.dart';
 
 /// Plays nothing: records what a page asks to play and publishes the card as
@@ -90,21 +86,6 @@ class PlayRecorder implements OnlinePlayAction {
   }
 }
 
-/// A favourite write that records and answers instantly.
-class FavoriteRecorder implements OnlineFavoriteAction {
-  final calls = <({String id, bool favorite})>[];
-
-  @override
-  Future<void> set(
-    String installId,
-    OnlineCard card, {
-    required bool favorite,
-  }) async => calls.add((id: card.id, favorite: favorite));
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 /// One run of the album and artist pages: the scripted source, the fakes the
 /// actions write to, and the router.
 class DetailRig {
@@ -121,7 +102,7 @@ class DetailRig {
   final DetailScript script;
   final PlayRecorder play;
   final FakeSavePlaylist saver;
-  final FavoriteRecorder favorite;
+  final OnlineRigFavorites favorite;
   final List<String> clipboard;
 
   int runs(String s) => script.runner.callsOf(sourceId, s);
@@ -149,7 +130,8 @@ Future<DetailRig> openDetailRig(
   final play = PlayRecorder();
   addTearDown(play.close);
   final saver = FakeSavePlaylist();
-  final favorite = FavoriteRecorder();
+  final favorite = OnlineRigFavorites();
+  addTearDown(favorite.close);
   final clipboard = <String>[];
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(SystemChannels.platform, (call) async {
@@ -189,9 +171,6 @@ Future<DetailRig> openDetailRig(
         testConfigStatus.overrideWith(
           () => TestConfigStatus(configStatus(missing: configMissing)),
         ),
-      onlineFavoriteLocatorsProvider.overrideWith(
-        (ref, installId) => Stream.value(const <String>{}),
-      ),
       pluginRunnerProvider.overrideWithValue(script.runner),
       // No isolate: it needs the real event loop the widget binding owns.
       onlineBrowseClientProvider.overrideWith(
@@ -207,9 +186,7 @@ Future<DetailRig> openDetailRig(
       ).overrideWithValue(OnlineCapabilities.fromScripts(detailScripts.keys)),
       nowPlayingProvider.overrideWith((ref) => play.nowPlaying),
       onlinePlayActionProvider.overrideWithValue(play),
-      onlineTrackWriterProvider.overrideWithValue(CountingWriter()),
-      onlineFavoriteActionProvider.overrideWithValue(favorite),
-      favoritesControllerProvider.overrideWithValue(FakeFavorites.recording()),
+      ...favorite.overrides,
       copyableLinkProvider.overrideWith((ref, key) async => true),
       playbackCommandsProvider.overrideWithValue(FakePlaybackCommands()),
       onlineSavePlaylistProvider.overrideWithValue(saver),

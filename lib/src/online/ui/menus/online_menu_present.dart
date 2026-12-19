@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
@@ -10,11 +12,59 @@ import '../../domain/contract/online_capabilities.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_copy_link.dart';
 import '../../state/actions/online_favorite_locators_provider.dart';
+import '../../state/actions/online_library_state.dart';
 import '../../state/online_data_providers.dart';
 import 'online_menu_actions.dart';
 import 'online_menu_footer.dart';
 import 'online_song_info_tap.dart';
 import 'online_song_menu.dart';
+
+final _log = Logger('online.menu');
+
+Future<bool?> _readFavorite(
+  ProviderContainer container,
+  String installId,
+  String cardId,
+) async {
+  final sub = container.listen(
+    onlineFavoriteLocatorsProvider(installId),
+    (_, _) {},
+  );
+  try {
+    final current = sub.read();
+    if (current.hasError) return null;
+    if (current.hasValue) return current.requireValue.contains(cardId);
+    final ids = await container
+        .read(onlineFavoriteLocatorsProvider(installId).future)
+        .timeout(menuLoadLimit);
+    return ids.contains(cardId);
+  } on Object catch (e) {
+    _log.warning('favourite state read failed: ${e.runtimeType}');
+    return null;
+  } finally {
+    sub.close();
+  }
+}
+
+Future<bool?> _readInLibrary(
+  ProviderContainer container,
+  String installId,
+  OnlineCard card,
+) async {
+  // Live stations (no duration) have no library row.
+  if (card.duration == null) return null;
+  try {
+    return await onlineCardInLibrary(
+      container,
+      installId,
+      card,
+      timeout: menuLoadLimit,
+    ).timeout(menuLoadLimit);
+  } on Object catch (e) {
+    _log.warning('library membership check failed: ${e.runtimeType}');
+    return null;
+  }
+}
 
 /// Opens the menu of an online song. [ownArtistId] is the artist page the
 /// row is on, so the menu never links back to it. Opening and closing the
@@ -31,16 +81,14 @@ Future<void> openOnlineSongMenu(
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
-    final source = onlineSourceName(container, installId);
     final capabilities =
         container.read(onlineCapabilitiesProvider(installId)) ??
         const OnlineCapabilities();
-    final favorite =
-        container
-            .read(onlineFavoriteLocatorsProvider(installId))
-            .value
-            ?.contains(card.id) ??
-        false;
+    final (favorite, inLibrary) = await (
+      _readFavorite(container, installId, card.id),
+      _readInLibrary(container, installId, card),
+    ).wait;
+    final source = onlineSourceName(container, installId);
     final canCopy = await readLinkCopyable(
       container,
       installId,
@@ -54,12 +102,15 @@ Future<void> openOnlineSongMenu(
       card: card,
       sourceName: source,
       favorite: favorite,
+      inLibrary: inLibrary,
       artist: artist,
       canCopyLink: canCopy,
       actions: OnlineSongMenuActions(
         setFavorite: (ctx, {required on}) =>
             acts.setFavorite(ctx, card, on: on),
         addToPlaylist: (ctx) => acts.addToPlaylist(ctx, card),
+        addToLibrary: (ctx) => acts.addToLibrary(ctx, card),
+        removeFromLibrary: (ctx) => acts.removeFromLibrary(ctx, card),
         goArtist: (ctx) => acts.goArtist(ctx, artist!),
         copyLink: (ctx) => acts.copyLink(ctx, card.webUrl!),
         openLink: (ctx) => acts.openLink(ctx, card.webUrl!),

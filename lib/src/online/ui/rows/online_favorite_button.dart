@@ -8,15 +8,22 @@ import 'package:material_ui/material_ui.dart' show ScaffoldMessenger;
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../library/ui/favorite_heart_button.dart';
+import '../../../library/ui/membership/favorite_flows.dart';
+import '../../../media/domain/track_id.dart';
 import '../../domain/contract/online_card.dart';
-import '../../state/actions/online_favorite.dart';
 import '../../state/actions/online_favorite_locators_provider.dart';
+import '../../state/online_data_providers.dart';
 
 final _log = Logger('online.favorite_button');
 
 /// How long a write that succeeded waits for the favourites stream to agree
 /// before the button believes the database again.
 const _agreeLimit = Duration(seconds: 2);
+
+bool? _memberOf(AsyncValue<Set<String>> state, String cardId) {
+  if (state.hasError || !state.hasValue) return null;
+  return state.requireValue.contains(cardId);
+}
 
 /// The ♥ of an online song row: filled when the track is in Favorites. A press
 /// writes the track's row and flips the favourite; the button shows the value
@@ -49,12 +56,10 @@ class _OnlineFavoriteButtonState extends ConsumerState<OnlineFavoriteButton> {
   int _writeNo = 0;
   Timer? _agree;
 
-  bool get _member =>
-      ref
-          .read(onlineFavoriteLocatorsProvider(widget.installId))
-          .value
-          ?.contains(widget.card.id) ??
-      false;
+  bool? get _member => _memberOf(
+    ref.read(onlineFavoriteLocatorsProvider(widget.installId)),
+    widget.card.id,
+  );
 
   @override
   void didUpdateWidget(OnlineFavoriteButton old) {
@@ -82,31 +87,33 @@ class _OnlineFavoriteButtonState extends ConsumerState<OnlineFavoriteButton> {
   Widget build(BuildContext context) {
     final member = ref.watch(
       onlineFavoriteLocatorsProvider(widget.installId)
-          .select((s) => s.value?.contains(widget.card.id) ?? false),
+          .select((s) => _memberOf(s, widget.card.id)),
     );
     ref.listen(
       onlineFavoriteLocatorsProvider(widget.installId)
-          .select((s) => s.value?.contains(widget.card.id) ?? false),
+          .select((s) => _memberOf(s, widget.card.id)),
       (_, now) {
         final intended = _intended;
         if (intended == null) return;
-        // Agreed, or the write is done and the database moved on.
-        if (now == intended || _written) setState(_clear);
+        // Unknown again, agreed, or the write is done and the database moved on.
+        if (now == null || now == intended || _written) setState(_clear);
       },
     );
     return FavoriteHeartButton(
-      favorite: _intended ?? member,
-      onPressed: _press,
+      favorite: member == null ? false : (_intended ?? member),
+      onPressed: member == null ? null : _press,
     );
   }
 
   Future<void> _press() async {
     if (_intended != null) return;
-    final intended = !_member;
+    final current = _member;
+    if (current == null) return;
+    final intended = !current;
     // Taken before the await: a failure is shown even if the row went away.
     final messenger = ScaffoldMessenger.maybeOf(context);
     final failed = AppLocalizations.of(context).libraryFavoriteFailed;
-    final action = ref.read(onlineFavoriteActionProvider);
+    final writer = ref.read(onlineTrackWriterProvider);
     final installId = widget.installId;
     final card = widget.card;
     final mine = ++_writeNo;
@@ -114,8 +121,9 @@ class _OnlineFavoriteButtonState extends ConsumerState<OnlineFavoriteButton> {
       _intended = intended;
       _written = false;
     });
+    final List<TrackId> ids;
     try {
-      await action.set(installId, card, favorite: intended);
+      ids = await writer.upsertCards(installId, [card]);
     } on Object catch (e) {
       // The type only: a message may hold the plugin's data.
       _log.warning('favourite write failed: ${e.runtimeType}');
@@ -126,6 +134,14 @@ class _OnlineFavoriteButtonState extends ConsumerState<OnlineFavoriteButton> {
       return;
     }
     if (!mounted || _writeNo != mine) return;
+    final done = intended
+        ? await favoriteAndSay(context, ids)
+        : await unfavoriteAndSay(context, ids, singleTitle: card.title);
+    if (!mounted || _writeNo != mine) return;
+    if (!done) {
+      setState(_clear);
+      return;
+    }
     if (_member == intended) {
       setState(_clear);
       return;
