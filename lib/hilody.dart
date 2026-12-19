@@ -64,11 +64,13 @@ import 'src/platform/state/settings_providers.dart';
 import 'src/playback/data/routed_remote_playback.dart';
 import 'src/playback/state/cloud_account_resolver.dart';
 import 'src/playback/state/playback_data_providers.dart';
+import 'src/playback/state/seek_skin_random_provider.dart';
 import 'src/plugins/state/source_lyrics_port_provider.dart';
 import 'src/router/state/router_provider.dart';
 import 'src/router/ui/hilody_app.dart';
 import 'src/screens/screens_extension.dart';
 import 'src/screens/settings/state/appearance_settings.dart';
+import 'src/shell/state/installed_skin_seek_styles_adapter.dart';
 import 'src/shell/ui/ask_ai_entry_shell.dart';
 import 'src/shell/ui/chat_host_shell.dart';
 import 'src/shell/ui/playback_notice_listener.dart' as notice_listener;
@@ -241,6 +243,7 @@ Widget buildHilodyRoot({
       ),
       remoteCoversOverride,
       remoteCoverColorsOverride,
+      installedSkinSeekStylesOverride,
       ...overrides,
     ],
     child: Consumer(
@@ -248,6 +251,9 @@ Widget buildHilodyRoot({
         // Start the schedule even when no account page is opened.
         ref.watch(cloudSyncProvider);
         ref.watch(cloudPlayTouchBootstrapProvider);
+        // Keep random seek bar skin reconciliation alive from startup so
+        // removing a skin from the store turns random off when <2 remain.
+        ref.listen(seekRandomStateProvider, (_, _) {});
         return child!;
       },
       child: child,

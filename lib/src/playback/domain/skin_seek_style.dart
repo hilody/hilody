@@ -50,6 +50,7 @@ class InstalledSkinSeekStyle {
     this.description = '',
     this.spec,
     this.readAsset,
+    this.readPreview,
     this.unreadable,
     this.previewLight,
     this.previewDark,
@@ -73,9 +74,13 @@ class InstalledSkinSeekStyle {
   /// The parsed `seekbar` block; null when the manifest does not read.
   final pspec.SeekbarSpec? spec;
 
-  /// Reads referenced assets (`t.png`, `vinyl.json`) and preview images from
-  /// this skin's package folder; null when no package folder is available.
+  /// Reads referenced assets (`t.png`, `vinyl.json`) from this skin's package
+  /// `assets/` folder; null when no package folder is available.
   final SkinAssetReader? readAsset;
+
+  /// Reads preview images (`seekbar-light.webp`, `preview/seekbar-dark.png`)
+  /// from this skin's package folder; falls back to [readAsset] when omitted.
+  final SkinAssetReader? readPreview;
 
   /// Set when the skin cannot be drawn: it stays the stored choice, the app
   /// falls back to Vạch (main) or Thanh phẳng (★) and reports why.
@@ -126,6 +131,7 @@ class InstalledSkinSeekStyle {
           description: description,
           spec: spec,
           readAsset: readAsset,
+          readPreview: readPreview,
           unreadable: reason,
           previewLight: previewLight,
           previewDark: previewDark,
@@ -240,6 +246,13 @@ class SkinDecodeFailures {
   SkinDecodeFailures withFailure(InstalledSkinSeekStyle skin) {
     if (byId[skin.installId] == skin.decodeStamp) return this;
     return SkinDecodeFailures._({...byId, skin.installId: skin.decodeStamp});
+  }
+
+  /// Drops the failure entry for [installId], or returns `this` if absent.
+  SkinDecodeFailures without(String installId) {
+    if (!byId.containsKey(installId)) return this;
+    final next = Map<String, SkinDecodeStamp>.from(byId)..remove(installId);
+    return SkinDecodeFailures._(next);
   }
 
   /// Drops entries whose skin was removed or updated/reinstalled (new version,

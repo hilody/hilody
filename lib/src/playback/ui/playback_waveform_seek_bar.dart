@@ -17,6 +17,7 @@ import 'play_mark_for.dart';
 import '../state/playback_scrub_provider.dart';
 import '../state/seek_bar_style_provider.dart';
 import '../state/seek_skin_providers.dart';
+import '../state/seek_skin_random_provider.dart';
 import '../state/seek_style_draw_provider.dart';
 import '../state/waveform_providers.dart';
 import 'seek_bar_look.dart';
@@ -187,9 +188,14 @@ class _PlaybackWaveformSeekBarState
     );
     final shown = scrubbed != null ? Duration(seconds: scrubbed) : position;
     final entry = ref.watch(nowPlayingProvider.select((n) => n.value?.entryId));
-    // Pending (the stored style is a plugin and the installed plugins still
-    // load): the slot keeps its height, nothing is drawn, no waveform decoded.
-    final main = ref.watch(seekMainDrawProvider);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    // Keep the current and next random skins pre-decoded while a seek bar is
+    // mounted so track switches never flash an undecoded frame.
+    ref.watch(seekRandomSkinPreloadProvider(dpr));
+    // Pending (the stored style is a plugin or skin and the installed list
+    // still loads): the slot keeps its height, nothing is drawn, no waveform
+    // decoded.
+    final main = ref.watch(seekRandomMainDrawProvider);
     if (main == null) {
       _mainRender.clear();
       _fallbackRender.clear();
@@ -198,17 +204,26 @@ class _PlaybackWaveformSeekBarState
     final fallbackDraw = ref.watch(seekFallbackDrawProvider);
     final paint = ref.watch(seekPaintProvider);
     final scheme = Theme.of(context).colorScheme;
-    final dpr = MediaQuery.devicePixelRatioOf(context);
     final mainPlugin = main.plugin;
+    final mainSkinStyle = main.skin;
     final fallbackPlugin = fallbackDraw?.plugin;
+    final fallbackSkinStyle = fallbackDraw?.skin;
     final isWave = waveSeekBarStyles.contains(main.base);
-    // Skins are watched only for a plugin that is drawn: the main one, and
-    // the ★ one only under a wave kind (the other kinds never show the ★).
-    final mainSkin = mainPlugin == null
+    // Skins are watched only for a plugin or skin that is drawn: the main one,
+    // and the ★ one only under a wave kind (the other kinds never show the ★).
+    final mainSkin = mainPlugin != null
+        ? ref.watch(seekSkinProvider(seekSkinKey(mainPlugin, dpr)))
+        : mainSkinStyle != null
+        ? ref.watch(seekSkinStyleProvider(seekSkinStyleKey(mainSkinStyle, dpr)))
+        : null;
+    final fallbackSkin = !isWave
         ? null
-        : ref.watch(seekSkinProvider(seekSkinKey(mainPlugin, dpr)));
-    final fallbackSkin = isWave && fallbackPlugin != null
+        : fallbackPlugin != null
         ? ref.watch(seekSkinProvider(seekSkinKey(fallbackPlugin, dpr)))
+        : fallbackSkinStyle != null
+        ? ref.watch(
+            seekSkinStyleProvider(seekSkinStyleKey(fallbackSkinStyle, dpr)),
+          )
         : null;
     final render = _mainRender.resolve(
       main,

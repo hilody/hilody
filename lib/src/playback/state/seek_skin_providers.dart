@@ -385,7 +385,7 @@ final skinPreviewImageProvider = FutureProvider.autoDispose
     .family<SkinPreviewImage?, SkinPreviewKey>((ref, key) async {
       final style = key.style;
       final path = style.previewAssetFor(dark: key.dark);
-      final reader = style.readAsset;
+      final reader = style.readPreview ?? style.readAsset;
       if (path == null || path.isEmpty || reader == null) return null;
       final timeBox = ref.read(seekSkinLoaderProvider).timeBox;
       Uint8List? bytes;

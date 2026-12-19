@@ -45,6 +45,7 @@ class InstalledSkinView {
     required this.origin,
     required this.repoUrl,
     required this.packageDir,
+    this.packageSha256 = '',
     required this.installedAt,
     required this.updatedAt,
     required this.manifest,
@@ -64,6 +65,7 @@ class InstalledSkinView {
   final SkinOrigin? origin;
   final String? repoUrl;
   final String? packageDir;
+  final String packageSha256;
   final int installedAt;
   final int updatedAt;
   final SkinManifest? manifest;

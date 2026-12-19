@@ -82,6 +82,7 @@ InstalledSkinView _installedViewOf(
     origin: row.originKind,
     repoUrl: row.repoUrl,
     packageDir: row.packageDir,
+    packageSha256: row.packageSha256,
     installedAt: row.installedAt,
     updatedAt: row.updatedAt,
     manifest: manifest,

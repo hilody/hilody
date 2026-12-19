@@ -61,4 +61,11 @@ class SkinDecodeFailuresNotifier extends Notifier<SkinDecodeFailures> {
     final next = state.withFailure(skin);
     if (next != state) state = next;
   }
+
+  /// Clears a session decode failure for [installId] so the skin can be
+  /// re-read and re-decoded on retry.
+  void clearFailure(String installId) {
+    final next = state.without(installId);
+    if (next != state) state = next;
+  }
 }

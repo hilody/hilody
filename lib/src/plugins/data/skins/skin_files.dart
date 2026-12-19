@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -14,6 +15,24 @@ import '../store/plugin_store_rules.dart' show isPackageDirShape;
 import 'skin_storage_lock.dart';
 
 final _log = Logger('skin_files');
+
+/// Default time bound for reading one file from a skin package directory.
+const Duration defaultSkinFileReadTimeout = Duration(seconds: 2);
+
+Future<Uint8List?> _readBoundedFile(
+  File file,
+  int maxBytes, {
+  required Duration timeout,
+}) async {
+  final handle = await file.open(mode: FileMode.read).timeout(timeout);
+  try {
+    final bytes = await handle.read(maxBytes + 1).timeout(timeout);
+    if (bytes.length > maxBytes) return null;
+    return bytes;
+  } finally {
+    unawaited(handle.close().catchError((Object _) {}));
+  }
+}
 
 Future<void> _writeFlushed(File file, List<int> bytes) async {
   final handle = await file.open(mode: FileMode.write);
@@ -185,11 +204,13 @@ class SkinFiles {
 
   /// Reads asset [name] from `<skins>/<installId>/<packageDir>/assets/<name>`.
   /// Refuses unexpected names, symlinks at any level, and files past their cap.
+  /// Bounds the read by [timeout] (rethrows [TimeoutException] on expiry).
   Future<Uint8List?> readAssetAt(
     String installId,
     String packageDir,
-    String name,
-  ) async {
+    String name, {
+    Duration timeout = defaultSkinFileReadTimeout,
+  }) async {
     if (!isSkinInstallIdShape(installId) ||
         !isPackageDirShape(packageDir) ||
         !assetFileName.hasMatch(name)) {
@@ -198,16 +219,56 @@ class SkinFiles {
     if (!_hasRealVersionAncestorsSync(installId, packageDir)) return null;
     final folder = '${_dir(installId, packageDir).path}/assets';
     final file = File('$folder/$name');
+    final cap = assetByteCap(name);
     try {
       if (!_isRealDirSync(folder) ||
           !_isRealFileSync(file.path) ||
-          await file.length() > assetByteCap(name)) {
+          await file.length().timeout(timeout) > cap) {
         return null;
       }
-      return await file.readAsBytes();
+      return await _readBoundedFile(file, cap, timeout: timeout);
     } on FileSystemException catch (e) {
       _log.fine(
         'Skin asset not read: ${e.osError?.errorCode ?? e.runtimeType}',
+      );
+      return null;
+    }
+  }
+
+  /// Reads preview image [relPath] from `<skins>/<installId>/<packageDir>/<relPath>`.
+  /// Refuses unexpected or escaping paths, symlinks at any level, and files
+  /// over [maxSkinPreviewBytes]. Bounds the read by [timeout].
+  Future<Uint8List?> readPreviewAt(
+    String installId,
+    String packageDir,
+    String relPath, {
+    Duration timeout = defaultSkinFileReadTimeout,
+  }) async {
+    if (!isSkinInstallIdShape(installId) ||
+        !isPackageDirShape(packageDir) ||
+        !skinPreviewPathPattern.hasMatch(relPath) ||
+        relPath.contains('..')) {
+      return null;
+    }
+    if (!_hasRealVersionAncestorsSync(installId, packageDir)) return null;
+    final dir = _dir(installId, packageDir);
+    if (relPath.startsWith('preview/')) {
+      if (!_isRealDirSync('${dir.path}/preview')) return null;
+    }
+    final file = File('${dir.path}/$relPath');
+    try {
+      if (!_isRealFileSync(file.path) ||
+          await file.length().timeout(timeout) > maxSkinPreviewBytes) {
+        return null;
+      }
+      return await _readBoundedFile(
+        file,
+        maxSkinPreviewBytes,
+        timeout: timeout,
+      );
+    } on FileSystemException catch (e) {
+      _log.fine(
+        'Skin preview not read: ${e.osError?.errorCode ?? e.runtimeType}',
       );
       return null;
     }
@@ -220,34 +281,29 @@ class SkinFiles {
     SkinRow row,
     SkinManifest manifest, {
     required bool dark,
+    Duration timeout = defaultSkinFileReadTimeout,
   }) async {
-    final dir = _folderOf(row);
-    if (dir == null) return null;
-    final packageDir = row.packageDir!;
-    if (!_hasRealVersionAncestorsSync(row.installId, packageDir)) return null;
+    final packageDir = row.packageDir;
+    if (packageDir == null) return null;
     final relPath = dark
         ? manifest.seekbarPreview.dark
         : manifest.seekbarPreview.light;
-    if (relPath == null ||
-        !skinPreviewPathPattern.hasMatch(relPath) ||
-        relPath.contains('..')) {
-      return null;
-    }
-    if (relPath.startsWith('preview/')) {
-      if (!_isRealDirSync('${dir.path}/preview')) return null;
-    }
-    final file = File('${dir.path}/$relPath');
+    if (relPath == null) return null;
+    final Uint8List? bytes;
     try {
-      if (!_isRealFileSync(file.path) ||
-          await file.length() > maxSkinPreviewBytes) {
-        return null;
-      }
-      final bytes = await file.readAsBytes();
-      if (readPreviewImageHeader(bytes).problem != null) return null;
-      return bytes;
-    } on FileSystemException {
+      bytes = await readPreviewAt(
+        row.installId,
+        packageDir,
+        relPath,
+        timeout: timeout,
+      );
+    } on TimeoutException {
       return null;
     }
+    if (bytes == null || readPreviewImageHeader(bytes).problem != null) {
+      return null;
+    }
+    return bytes;
   }
 
   /// Whether [row]'s package folder exists as real directories on disk with a
