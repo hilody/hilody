@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_modal.dart';
 import '../tokens/k_motion.dart';
 import 'anchored_panel_layout.dart';
+import 'k_busy_modal_scope.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_modal_surface.dart';
 import 'k_row_edges.dart';
@@ -14,7 +16,8 @@ import 'k_row_edges.dart';
 /// the content scrolls), no barrier tint. A tap outside and Esc close it, and
 /// [returnFocus] gets focus after it closes. [child] sets its own width.
 /// [insetRows] gives rows inside the rounded, inset tint of a panel; false
-/// leaves them as the caller built them.
+/// leaves them as the caller built them. While [busy] is true, Back, Esc and
+/// barrier taps are blocked.
 ///
 /// The one place that builds this panel: pickers, dropdowns and popovers call
 /// it, a screen never builds its own.
@@ -26,6 +29,7 @@ Future<T?> showKAnchoredPanel<T>(
   bool insetRows = true,
   bool stayBelow = false,
   FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   // reuse-ok: kui-raw-dialog: modal surface owner: anchored panel route
   final result = showDialog<T>(
@@ -48,11 +52,15 @@ Future<T?> showKAnchoredPanel<T>(
         ),
         child: kAnchoredPanelMaterial(context, builder(context)),
       );
-      return KModalEscScope(
+      Widget scoped = KModalEscScope(
         child: insetRows
             ? KRowEdgesScope(edges: KRowEdges.inset, child: panel)
             : panel,
       );
+      if (busy != null) {
+        scoped = KBusyModalScope(busy: busy, child: scoped);
+      }
+      return scoped;
     },
   );
   return kReturnFocusAfter<T>(result, returnFocus);

@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../layout/form_factor.dart';
 import '../../tokens/k_layout.dart';
-import '../k_sheet.dart';
+import '../k_modal_surface.dart';
 import 'k_folder_picker.dart';
 import 'k_folder_picker_source.dart';
 import 'k_folder_picker_toast_host.dart';
@@ -15,15 +16,15 @@ typedef KFolderPickerFrameBuilder = Widget Function(
 );
 
 /// Opens a picker of your own in the sheet frame of [showKFolderPicker]: a
-/// [showKSheet] (a bottom sheet, a dialog from 600 dp up) as tall as its
-/// content, at most 85 % of the window (80 % as a dialog), with its own
-/// SnackBar messenger. A SnackBar shown while the sheet is open rests on top
-/// of the footer, over the list, and takes touches (an action works, it can be
-/// swiped away) only where it is drawn: every other touch reaches the picker.
-/// Use it when the picker's slots (notice, banner, list end) change while it is open;
-/// [builder] runs again with the sheet's state, so it can hold a
-/// [KFolderPickerBody] whose slots follow your state. Give the body
-/// `tapOutsideCloses: true`.
+/// bottom sheet on [FormFactor.mobile] (at most 85 % of the window) and a
+/// centred dialog on [FormFactor.desktop] (at most 80 % of the window), as
+/// tall as its content, with its own SnackBar messenger. A SnackBar shown while
+/// the sheet is open rests on top of the footer, over the list, and takes
+/// touches (an action works, it can be swiped away) only where it is drawn:
+/// every other touch reaches the picker. Use it when the picker's slots
+/// (notice, banner, list end) change while it is open; [builder] runs again
+/// with the sheet's state, so it can hold a [KFolderPickerBody] whose slots
+/// follow your state. Give the body `tapOutsideCloses: true`.
 ///
 /// Returns the id of the folder chosen ('' for the top level) or null when
 /// dismissed. [onChosen] runs before the sheet closes: return false to keep
@@ -42,14 +43,22 @@ Future<String?> showKFolderPickerFrame(
   Future<bool> Function(BuildContext context, KFolderLevel level)? onChosen,
 }) async {
   final pending = _PendingWrite();
-  final dialog = MediaQuery.sizeOf(context).width >= KBreakpoints.compactSheet;
-  final closed = await showKSheet<String>(
-    context,
-    maxHeightFraction: dialog ? _dialogMaxHeight : _sheetMaxHeight,
-    builder: (sheet) => KFolderPickerToastHost(
-      child: _Frame(builder: builder, onChosen: onChosen, pending: pending),
-    ),
+  Widget body(BuildContext _) => KFolderPickerToastHost(
+    child: _Frame(builder: builder, onChosen: onChosen, pending: pending),
   );
+  final desktop = FormFactor.of(context) == FormFactor.desktop;
+  final closed = desktop
+      ? await kShowDialogCard<String>(
+          context,
+          maxWidth: KLayout.sheet,
+          maxHeightFraction: _dialogMaxHeight,
+          builder: body,
+        )
+      : await kShowBottomSheet<String>(
+          context,
+          maxHeightFraction: _sheetMaxHeight,
+          builder: body,
+        );
   final written = await pending.write;
   final error = pending.error;
   if (error != null) Error.throwWithStackTrace(error.$1, error.$2);

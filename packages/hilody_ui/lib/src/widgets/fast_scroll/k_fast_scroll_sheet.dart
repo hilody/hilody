@@ -43,7 +43,6 @@ Future<int?> showKFastScrollSheet(
   required KFastScrollSheetTexts texts,
 }) => showKSheet<int>(
   context,
-  alwaysBottom: true,
   builder: (context) =>
       _JumpBody(sections: sections, currentIndex: currentIndex, texts: texts),
 );

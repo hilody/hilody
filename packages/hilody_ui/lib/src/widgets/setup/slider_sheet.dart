@@ -1,16 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../layout/form_factor.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_space.dart';
 import '../anchored_panel_layout.dart';
-import '../k_anchored_panel.dart';
 import '../k_esc_claim.dart';
 import '../k_gap.dart';
-import '../k_modal_surface.dart';
-import '../k_sheet.dart';
 import '../k_slider.dart';
+import '../picker_frame.dart';
 
 /// One slider of [showSliderSheet], over a fixed list of [stops].
 ///
@@ -66,28 +63,15 @@ Future<void> showSliderSheet(
     sliders.isNotEmpty && sliders.length <= 2,
     'a slider sheet holds one or two sliders',
   );
-  Widget body(BuildContext _) =>
-      _SliderSheetBody(title: title, caption: caption, sliders: sliders);
-  if (FormFactor.of(context) == FormFactor.mobile) {
-    return showKSheet<void>(context, builder: body);
-  }
-  final rect = AnchoredPanelLayout.rectOf(anchor);
-  if (rect == null) {
-    return kShowDialogCard<void>(
-      context,
-      builder: body,
-      maxWidth: KLayout.dialog,
-    );
-  }
-  return showKAnchoredPanel<void>(
+  return showPickerFrame<void>(
     context,
-    anchor: rect,
-    align: anchorAlign,
+    anchor: anchor,
+    anchorAlign: anchorAlign,
     insetRows: false,
-    builder: (context) => ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: KLayout.dialog),
-      child: body(context),
-    ),
+    dialogMaxWidth: KLayout.dialog,
+    panelConstraints: const BoxConstraints(maxWidth: KLayout.dialog),
+    body: (_, {bool compact = false}) =>
+        _SliderSheetBody(title: title, caption: caption, sliders: sliders),
   );
 }
 

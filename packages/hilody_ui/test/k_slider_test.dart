@@ -638,7 +638,6 @@ void main() {
             builder: (context) => TextButton(
               onPressed: () => showKSheet<void>(
                 context,
-                alwaysBottom: true,
                 builder: (_) => Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -1317,7 +1316,6 @@ void main() {
             builder: (context) => TextButton(
               onPressed: () => showKSheet<void>(
                 context,
-                alwaysBottom: true,
                 builder: (_) => Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
@@ -1430,7 +1428,6 @@ Future<void> _openSheet(WidgetTester tester, _Log log) async {
         builder: (context) => TextButton(
           onPressed: () => showKSheet<void>(
             context,
-            alwaysBottom: true,
             builder: (_) => Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
