@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/ui/picker/lyrics_picker.dart'
+    show PickedLyrics;
 import 'package:hilody/src/lyrics/ui/picker/picker_preview_page.dart';
 import 'package:hilody/src/lyrics/ui/picker/picker_result_row.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/modal_size.dart';
 import '../online/online_ui_overrides.dart';
 import 'picker_harness.dart';
 
@@ -46,6 +49,16 @@ Future<void> _back(WidgetTester tester) async {
 }
 
 void main() {
+  testModalSizes(
+    'picker',
+    desktop: const Size(780, 640),
+    portraitHeight: 800,
+    landscapeHeight: 392,
+    open: (tester, size) async {
+      await _open(tester, size: size);
+    },
+  );
+
   testWidgets('the list has no footer and no chosen result', (tester) async {
     await _open(tester);
     expect(_use(), findsNothing);
@@ -199,6 +212,33 @@ void main() {
     expect(tester.getSemantics(_use()), isSemantics(isEnabled: false));
     handle.dispose();
   });
+
+  testWidgets(
+    'Use after a track change in preview keeps the original pick once',
+    (tester) async {
+      final picker = await _open(tester);
+      final route = ModalRoute.of(tester.element(find.text('Choose lyrics')))!;
+      final below = ModalRoute.of(
+        tester.element(find.text('open', skipOffstage: false)),
+      )!;
+      final results = <Object?>[];
+      route.popped.then(results.add);
+      await tester.tap(find.text('Song b'));
+      await tester.pumpAndSettle();
+      picker.play(2);
+      await tester.pumpAndSettle();
+      await tester.tap(_use());
+      await tester.pumpAndSettle();
+      expect(picker.online.calls, ['keep:1:lrclib:b:LRCLIB']);
+      expect(results, [isA<PickedLyrics>()]);
+      expect(route.isActive, isFalse);
+      expect(below.isCurrent, isTrue);
+      expect(find.byType(PickerPreviewPage), findsNothing);
+      expect(find.text('Choose lyrics'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(picker.log, isEmpty);
+    },
+  );
 
   testWidgets('following the playing song closes the picker over the open '
       'preview too', (tester) async {

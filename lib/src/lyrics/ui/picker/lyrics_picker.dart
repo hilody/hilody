@@ -39,11 +39,10 @@ Future<void> showLyricsPicker(
     use: use,
     followsPlaying: followsPlaying,
   );
-  return showKSheet<void>(
+  return showKSheet<PickedLyrics>(
     context,
     maxWidth: _dialogWidth,
     maxHeightFraction: 1,
-    desktopInsetPadding: const EdgeInsets.symmetric(vertical: KSpace.x6),
     useRootNavigator: true,
     fixedHeight: true,
     builder: content,
@@ -72,19 +71,6 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
 
 class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
     with KModalCloseOnce<LyricsPickerHost> {
-  @override
-  void initState() {
-    super.initState();
-    if (widget.followsPlaying) {
-      ref.listenManual(playingLyricsProvider.select((p) => p.trackId), (
-        _,
-        playing,
-      ) {
-        if (playing != widget.trackId) requestModalClose();
-      });
-    }
-  }
-
   void _back() {
     final onBack = widget.onBack;
     if (!requestModalClose()) return;
@@ -95,6 +81,7 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
   }
 
   void _pick(PickedLyrics picked) {
+    if (!mounted || closing) return;
     // The notice is taken before the route closes.
     final use =
         widget.use ??
@@ -104,6 +91,19 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
 
   @override
   Widget build(BuildContext context) {
+    // A covered picker must give the preview a chance to return its choice
+    // before a track change claims the one close. Back returns no choice.
+    if (widget.followsPlaying &&
+        ref.watch(playingLyricsProvider.select((p) => p.trackId)) !=
+            widget.trackId &&
+        ModalRoute.isCurrentOf(context) == true &&
+        !closing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !closing && ModalRoute.isCurrentOf(context) == true) {
+          requestModalClose();
+        }
+      });
+    }
     final actions = PickerActions(
       close: requestModalClose,
       back: _back,

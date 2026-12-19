@@ -16,9 +16,9 @@ import 'package:hilody/src/platform/state/image_file_picker_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'cover_test_support.dart';
-
 import '../../support/async_settle.dart';
+import '../../support/modal_size.dart';
+import 'cover_test_support.dart';
 
 void main() {
   late Directory dir;
@@ -115,6 +115,16 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
   }
+
+  testModalSizes(
+    'cover',
+    desktop: const Size(620, 596),
+    portraitHeight: 752,
+    landscapeHeight: 368.48,
+    open: (tester, size) async {
+      await open(tester, size: size);
+    },
+  );
 
   Finder row(String title) => find.widgetWithText(SelectionRow, title);
   Finder button(String label) => find.widgetWithText(FilledButton, label);

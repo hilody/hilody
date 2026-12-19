@@ -65,7 +65,7 @@ Future<Object?> _open(
     itemKey: itemKey,
     messenger: messenger,
     texts: texts,
-    fixedHeight: FormFactor.of(context) == FormFactor.mobile,
+    fixedHeight: kHostIsSheet(context),
     formMode: formMode,
     draft: draft,
   );
@@ -76,6 +76,6 @@ Future<Object?> _open(
     fixedHeight: true,
     maxHeightFraction: 0.94,
     useRootNavigator: true,
-    builder: dialog,
+    builder: (_) => Builder(builder: dialog),
   );
 }

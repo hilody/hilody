@@ -25,8 +25,8 @@ Future<void> showLyricsForTrack(
   return showKSheet<void>(
     context,
     maxWidth: KLayout.dialog,
-    maxHeightFraction: 1,
-    desktopInsetPadding: const EdgeInsets.symmetric(vertical: KSpace.x6),
+    // Only the sheet has an 85% cap. The desktop card fits its content.
+    desktopMaxHeight: double.infinity,
     useRootNavigator: true,
     builder: content,
   );
