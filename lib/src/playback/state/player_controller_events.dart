@@ -246,17 +246,14 @@ extension _Events on PlayerController {
     await _skipFailed(token, notice: TrackFailed.new);
   }
 
-  /// The track-level failure path: one [TrackFailed] notice, the entry is
-  /// marked bad and the queue moves on (the same for files and remote tracks).
-  Future<void> _skipFailed(
-    EngineToken token, {
+  /// Records and emits a track-level failure notice, grouping consecutive
+  /// gone failures under the first skipped title (or neutral wording when
+  /// origins mix).
+  void _emitTrackFailureNotice(
+    int entryId,
+    TrackFailed built, {
     RemoteOrigin? origin,
-    required TrackFailed Function(String title) notice,
-  }) async {
-    final item = _queue.items.where((i) => i.entryId == token.entryId);
-    final title = item.isEmpty ? '' : await _titles.titleOf(item.first.trackId);
-    if (_abandoned) return;
-    final built = notice(title);
+  }) {
     final PlaybackNotice emitted;
     if (built.cause == RemoteFailureCause.gone &&
         built.sourceName != null &&
@@ -267,11 +264,11 @@ extension _Events on PlayerController {
           title: built.title,
           origin: origin,
           sourceName: built.sourceName,
-          entryIds: {token.entryId},
+          entryIds: {entryId},
         );
         emitted = built;
       } else {
-        prev.entryIds.add(token.entryId);
+        prev.entryIds.add(entryId);
         if (prev.origin == origin && prev.sourceName != null) {
           emitted = TrackFailed(
             prev.title,
@@ -301,6 +298,19 @@ extension _Events on PlayerController {
       emitted = built;
     }
     _notice(emitted);
+  }
+
+  /// The track-level failure path: one [TrackFailed] notice, the entry is
+  /// marked bad and the queue moves on (the same for files and remote tracks).
+  Future<void> _skipFailed(
+    EngineToken token, {
+    RemoteOrigin? origin,
+    required TrackFailed Function(String title) notice,
+  }) async {
+    final item = _queue.items.where((i) => i.entryId == token.entryId);
+    final title = item.isEmpty ? '' : await _titles.titleOf(item.first.trackId);
+    if (_abandoned) return;
+    _emitTrackFailureNotice(token.entryId, notice(title), origin: origin);
     _failuresInRow++;
     _bad.add(token.entryId);
     if (_failuresInRow >= _queue.length) {

@@ -489,6 +489,98 @@ void main() {
       expect(h.c.queueState.current, 2);
     });
 
+    test('a gone stream cut mid-song that advances into a failing gone track keeps the first gone title and count', () async {
+      final port = _CloudPort();
+      late TrackId t0, t1, t2;
+      late Uri uri0, uri1;
+      const originA = CloudOrigin('src:nav-a', kind: SourceKind.subsonic);
+      final h = await Harness.create(
+        tracks: 0,
+        remote: port,
+        prepare: (h) async {
+          final srcId = await addSource(
+            h.db,
+            kind: SourceKind.subsonic,
+            uid: originA.sourceUid,
+            name: 'Navidrome',
+            root: 'https://nav-a.example',
+          );
+          await addMount(h.db, srcId, root: 'https://nav-a.example');
+          t0 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 'song-0',
+              title: 'Moon (m4a)',
+              status: TrackStatus.remote,
+            ),
+          );
+          t1 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 'song-1',
+              title: 'Moon (opus)',
+              status: TrackStatus.remote,
+            ),
+          );
+          t2 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 'song-2',
+              title: 'Moon (ogg)',
+              status: TrackStatus.remote,
+            ),
+          );
+          uri0 = port.uriFor(originA, 'song-0');
+          uri1 = port.uriFor(originA, 'song-1');
+          port.names[originA] = 'Navidrome';
+          const gone = RemoteFailure(
+            RemoteFailureKind.track,
+            origin: originA,
+            sourceName: 'Navidrome',
+            cause: RemoteFailureCause.gone,
+            code: 'gone',
+          );
+          port.failures[uri0] = gone;
+          port.failures[uri1] = gone;
+        },
+      );
+      addTearDown(h.close);
+
+      await h.c.playTracks([
+        t0,
+        t1,
+        t2,
+      ], context: const PlayContext(PlayContextKind.songs));
+      await _settle(h);
+      final cut = h.loadedToken;
+      final handed = h.engine.nexts.last!.token;
+      h.engine.emit(EngineLoaded(cut, const Duration(minutes: 3)));
+      await _settle(h);
+      h.engine.tickPosition(const Duration(seconds: 30));
+      await _settle(h);
+
+      // Track 0 is cut mid-song as mpv advances to handed Track 1.
+      h.engine.emit(EngineAdvanced(handed));
+      await _settle(h);
+      // Track 1 also fails as gone before loading -> must group under Track 0.
+      h.engine.emit(EngineFailed(handed, 'open failed'));
+      await _settle(h);
+
+      expect(h.notices.whereType<TrackSkipped>(), isEmpty);
+      final failed = h.notices.whereType<TrackFailed>().toList();
+      expect(failed, hasLength(2));
+      expect(failed.first.title, 'Moon (m4a)');
+      expect(failed.first.count, 1);
+      expect(failed.last.title, 'Moon (m4a)');
+      expect(failed.last.sourceName, 'Navidrome');
+      expect(failed.last.cause, RemoteFailureCause.gone);
+      expect(failed.last.count, 2);
+      expect(h.c.queueState.current, 2);
+    });
+
     test('three consecutive gone failures do not pause a good queue before a playable entry', () async {
       final port = FakeRemotePlayback();
       final h = await _make(port, remote: 4);

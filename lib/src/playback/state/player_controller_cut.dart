@@ -180,7 +180,7 @@ extension _Cut on PlayerController {
       }
       if (_abandoned) return;
       _bad.add(c.entryId);
-      _notice(notice(title));
+      _emitTrackFailureNotice(c.entryId, notice(title), origin: info.origin);
       await _promote(next, natural: false);
       return;
     }

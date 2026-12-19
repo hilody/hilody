@@ -18,11 +18,17 @@ import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_proxy_paths.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
+import 'package:hilody/src/playback/data/db_track_title_lookup.dart';
+import 'package:hilody/src/playback/data/media_kit_engine.dart';
+import 'package:hilody/src/playback/data/mpv_options.dart';
+import 'package:hilody/src/playback/data/play_log_writer.dart';
 import 'package:hilody/src/playback/data/playable_resolver.dart';
+import 'package:hilody/src/playback/data/queue_repository.dart';
 import 'package:hilody/src/playback/data/remote_open_coordinator.dart'
-    show OpenClock;
+    show OpenClock, RemoteOpenCoordinator;
 import 'package:hilody/src/playback/data/routed_remote_playback.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_refusal.dart';
@@ -34,6 +40,8 @@ import 'package:hilody/src/playback/domain/playback_notice.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
 import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
+import 'package:hilody/src/playback/state/listen_recorder.dart';
+import 'package:hilody/src/playback/state/player_controller.dart';
 import 'package:hilody/src/storage/domain/cloud/cloud_folder.dart';
 import 'package:hilody/src/storage/domain/cloud/connection_result.dart';
 import 'package:hilody/src/storage/domain/cloud/source_error.dart';
@@ -46,6 +54,7 @@ import '../../../database/support/test_db.dart';
 import '../../../online/proxy/support/sniff_bytes.dart';
 import '../../../playback/support/controller_harness.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/memory_settings_store.dart';
 
 class _FakeNetworkCost implements NetworkCost {
   NetworkCostLevel _current = NetworkCostLevel.unmetered;
@@ -1929,4 +1938,225 @@ void main() {
       );
     },
   );
+
+  test('MediaKitEngine with androidRemoteCache persists cloud_gone and groups two consecutive Subsonic error 70 skips', () async {
+    final sub = await addCloudAccount(
+      kind: SourceKind.subsonic,
+      name: 'Navidrome',
+      user: 'sub-e2e-gone',
+    );
+    final oggBytes = Uint8List.fromList([
+      ...'OggS'.codeUnits,
+      for (var i = 4; i < 1200; i++) (i * 5) % 251,
+    ]);
+    final t0 = TrackId(
+      await addTrack(
+        db,
+        sub.id,
+        locator: 'gone-m4a',
+        title: 'Moon (m4a)',
+        status: TrackStatus.remote,
+      ),
+    );
+    final t1 = TrackId(
+      await addTrack(
+        db,
+        sub.id,
+        locator: 'gone-opus',
+        title: 'Moon (opus)',
+        status: TrackStatus.remote,
+      ),
+    );
+    final t2 = TrackId(
+      await addTrack(
+        db,
+        sub.id,
+        locator: 'ok-ogg',
+        title: 'Moon (ogg)',
+        status: TrackStatus.remote,
+      ),
+    );
+    for (final id in [t0, t1, t2]) {
+      await (db.update(db.tracks)..where((t) => t.id.equals(id.value))).write(
+        const TracksCompanion(inLibrary: Value(1)),
+      );
+    }
+
+    final openedLocators = <String>[];
+    providers['subsonic:sub-e2e-gone'] = _FakeCloudProvider((
+      locator,
+      start,
+      end,
+      cancel,
+    ) async {
+      openedLocators.add(locator);
+      if (locator == 'ok-ogg') {
+        return Ok(
+          SourceStreamResponse(
+            status: 200,
+            headers: {'content-length': '${oggBytes.length}'},
+            body: Stream.value(oggBytes),
+            close: () {},
+          ),
+        );
+      }
+      return const Err(SourceError(SourceErrorKind.notFound, statusCode: 70));
+    });
+
+    final routed = RoutedRemotePlayback(
+      plugin: const NoRemotePlayback(),
+      cloud: cloud,
+    );
+    final mpv = _ScriptedMpv();
+    final engine = MediaKitEngine(
+      mpv: mpv,
+      remote: routed,
+      remoteCache: androidRemoteCache,
+      coordinator: RemoteOpenCoordinator(
+        routed.openOptionsFor,
+        grace: Duration.zero,
+      ),
+    );
+    final controller = PlayerController(
+      repo: QueueRepository(db),
+      resolver: LocalPlayableResolver(db, remote: routed),
+      settings: MemorySettingsStore(),
+      engineFactory: () => engine,
+      focus: FakeFocus(),
+      titles: DbTrackTitleLookup(db),
+      listens: ListenRecorder(
+        writer: PlayLogWriter(db),
+        deviceId: () => 'test-device',
+      ),
+      remote: routed,
+    );
+    final notices = <PlaybackNotice>[];
+    final subNotice = controller.notices.listen(notices.add);
+    addTearDown(() async {
+      await subNotice.cancel();
+      await controller.dispose();
+    });
+
+    await controller.playTracks([
+      t0,
+      t1,
+      t2,
+    ], context: const PlayContext(PlayContextKind.songs));
+    await until(
+      () =>
+          controller.queueState.current == 2 &&
+          mpv.loads.isNotEmpty &&
+          notices.whereType<TrackFailed>().length >= 2,
+      timeout: const Duration(seconds: 5),
+      what: 'two gone tracks skipped and third track loaded via MediaKitEngine',
+    );
+
+    final failed = notices.whereType<TrackFailed>().toList();
+    expect(failed, hasLength(2));
+    expect(failed.first.title, 'Moon (m4a)');
+    expect(failed.first.sourceName, 'Navidrome');
+    expect(failed.first.cause, RemoteFailureCause.gone);
+    expect(failed.first.count, 1);
+    expect(failed.last.title, 'Moon (m4a)');
+    expect(failed.last.sourceName, 'Navidrome');
+    expect(failed.last.cause, RemoteFailureCause.gone);
+    expect(failed.last.count, 2);
+    expect(openedLocators, ['gone-m4a', 'gone-opus', 'ok-ogg']);
+
+    final rows = {
+      for (final r in await db.select(db.tracks).get()) r.locator: r,
+    };
+    expect(rows['gone-m4a']!.scanError, 'cloud_gone');
+    expect(rows['gone-m4a']!.inLibrary, 1);
+    expect(rows['gone-opus']!.scanError, 'cloud_gone');
+    expect(rows['gone-opus']!.inLibrary, 1);
+    expect(rows['ok-ogg']!.scanError, isNull);
+
+    // Re-resolving either gone row makes no further upstream stream calls.
+    final again = await resolver.resolve([t0, t1]);
+    expect(
+      again[t0],
+      Unplayable(
+        UnplayableReason.missing,
+        origin: CloudOrigin(sub.uid, kind: SourceKind.subsonic),
+      ),
+    );
+    expect(
+      again[t1],
+      Unplayable(
+        UnplayableReason.missing,
+        origin: CloudOrigin(sub.uid, kind: SourceKind.subsonic),
+      ),
+    );
+    expect(openedLocators, ['gone-m4a', 'gone-opus', 'ok-ogg']);
+  });
+}
+
+class _ScriptedMpv implements MpvConsole {
+  final commands = <List<String>>[];
+  final props = <String, String>{'keep-open': 'yes'};
+  final ids = <int>[];
+  int playingPos = -1;
+  bool idle = true;
+  bool eofReached = false;
+  int _nextId = 10;
+
+  List<List<String>> get loads =>
+      commands.where((c) => c.first == 'loadfile').toList();
+
+  @override
+  Future<void> command(List<String> args) async {
+    commands.add(args);
+    switch (args) {
+      case ['loadfile', _, 'replace']:
+        ids
+          ..clear()
+          ..add(_nextId++);
+        playingPos = 0;
+        idle = false;
+        eofReached = false;
+      case ['loadfile', _, 'append']:
+        ids.add(_nextId++);
+      case ['playlist-remove', final i]:
+        final idx = int.parse(i);
+        ids.removeAt(idx);
+        if (idx < playingPos) playingPos--;
+      case ['stop']:
+        ids.clear();
+        playingPos = -1;
+        idle = true;
+    }
+  }
+
+  @override
+  Future<String> get(String name) async {
+    switch (name) {
+      case 'playlist-playing-pos':
+        return '$playingPos';
+      case 'playlist-count':
+        return '${ids.length}';
+      case 'idle-active':
+        return idle ? 'yes' : 'no';
+      case 'eof-reached':
+        return eofReached ? 'yes' : 'no';
+      case 'duration':
+        return '180.0';
+      case 'file-local-options/demuxer-lavf-o':
+        return (props[name] ?? '').replaceAll('[', '').replaceAll(']', '');
+    }
+    final m = RegExp(r'^playlist/(\d+)/id$').firstMatch(name);
+    if (m != null) {
+      final i = int.parse(m.group(1)!);
+      if (i < 0 || i >= ids.length) throw StateError('out of range: $i');
+      return '${ids[i]}';
+    }
+    final v = props[name];
+    if (v == null) throw StateError('unavailable: $name');
+    return v;
+  }
+
+  @override
+  Future<void> set(String name, String value) async {
+    props[name] = value;
+  }
 }
