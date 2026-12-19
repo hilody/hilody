@@ -41,6 +41,7 @@ void main() {
         'playlists',
         'playlist_entries',
         'saved_items',
+        'saved_item_tracks',
         'track_artists',
         'track_lyrics_choices',
         'lyrics_pins',
@@ -172,6 +173,7 @@ void main() {
         'playlist_entries_order',
         'playlist_entries_track',
         'saved_items_lookup',
+        'saved_item_tracks_track',
         'plugins_repo_entry',
         'skins_repo_entry',
       }),
@@ -218,6 +220,8 @@ void main() {
     expect(action('playlist_entries', 'track_id'), 'RESTRICT');
     expect(action('playlists', 'origin_source_id'), 'RESTRICT');
     expect(action('saved_items', 'source_id'), 'RESTRICT');
+    expect(action('saved_item_tracks', 'saved_item_id'), 'CASCADE');
+    expect(action('saved_item_tracks', 'track_id'), 'RESTRICT');
   });
 
   test('every track_id column has a foreign key into tracks', () async {

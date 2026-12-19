@@ -292,6 +292,7 @@ Future<void> shelfSongStates(
     'the shelf card to stop being current',
   );
   await tapHeart(tester, card);
+  await _confirmUnfavorite(tester, rig, 'Blinding Lights');
   await waitUntil(
     tester,
     () => !rig.favourites.has('sh-0') && !heartIn(tester, card)!.favorite,
@@ -315,10 +316,33 @@ Future<void> shelfSongStates(
     whole: [other, card],
   );
   await tapHeart(tester, other);
+  await _confirmUnfavorite(tester, rig, 'Perfect Duet');
   await waitUntil(
     tester,
-    () => !rig.favourites.has('sh-1'),
+    () => !rig.favourites.has('sh-1') && !heartIn(tester, other)!.favorite,
     'the ♥ of "Perfect Duet" to empty again',
   );
   expectNoErrors(tester, 'the shelf song card');
+}
+
+/// Confirms the unfavorite dialog shown for an in-Library online song and
+/// waits for the modal barrier to clear before the next tap.
+Future<void> _confirmUnfavorite(
+  WidgetTester tester,
+  RowsRig rig,
+  String title,
+) async {
+  final confirm = find.text(rig.l10n.libraryFavoriteRemove);
+  await waitUntil(
+    tester,
+    () => confirm.evaluate().isNotEmpty,
+    'the unfavorite confirmation dialog for "$title"',
+  );
+  await tester.tap(confirm);
+  await waitUntil(
+    tester,
+    () => find.text(rig.l10n.libraryUnfavoriteTitleOne).evaluate().isEmpty,
+    'the unfavorite dialog for "$title" to close',
+  );
+  await settleFor(tester, 300);
 }

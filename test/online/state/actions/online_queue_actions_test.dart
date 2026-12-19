@@ -2,15 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
-import 'package:hilody/src/online/state/actions/online_favorite.dart';
 import 'package:hilody/src/online/state/actions/online_queue_actions.dart';
 
-import '../../../support/fake_favorites.dart';
-
-/// Records each upsert; ids count up from 1 across calls. [refuse] throws.
+/// Records each upsert; ids count up from 1 across calls.
 class _Writer implements OnlineTrackWriter {
   final calls = <List<String>>[];
-  bool refuse = false;
   var _next = 1;
 
   @override
@@ -18,7 +14,6 @@ class _Writer implements OnlineTrackWriter {
     String installId,
     List<OnlineCard> cards,
   ) async {
-    if (refuse) throw const OnlineWriteRefused('plugin gone');
     calls.add([for (final c in cards) c.id]);
     return [for (final _ in cards) TrackId(_next++)];
   }
@@ -71,36 +66,6 @@ void main() {
       final ids = await OnlineQueueActions(writer).upsert('src', const []);
       expect(ids, isEmpty);
       expect(writer.calls, isEmpty);
-    });
-  });
-
-  group('OnlineFavoriteAction.set', () {
-    test('the row is written first, then the favourite gets its id', () async {
-      final writer = _Writer();
-      final favorites = FakeFavorites(set: true);
-      await OnlineFavoriteAction(
-        writer,
-        favorites,
-      ).set('src', _track('a'), favorite: true);
-      expect(writer.calls, [
-        ['a'],
-      ]);
-      expect(favorites.calls, hasLength(1));
-      expect(favorites.calls.single.$1, [TrackId(1)]);
-      expect(favorites.calls.single.$2, isTrue);
-    });
-
-    test('a refused write never sets a favourite', () async {
-      final writer = _Writer()..refuse = true;
-      final favorites = FakeFavorites(set: true);
-      await expectLater(
-        OnlineFavoriteAction(
-          writer,
-          favorites,
-        ).set('src', _track('a'), favorite: true),
-        throwsA(isA<OnlineWriteRefused>()),
-      );
-      expect(favorites.calls, isEmpty);
     });
   });
 }

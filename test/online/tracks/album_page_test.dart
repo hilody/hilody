@@ -13,7 +13,6 @@ import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_detail.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
-import 'package:hilody/src/online/state/actions/online_favorite.dart';
 import 'package:hilody/src/online/state/actions/save_all_loader.dart';
 import 'package:hilody/src/online/state/detail/detail_loader.dart';
 import 'package:hilody/src/online/state/detail/detail_state.dart';
@@ -298,7 +297,12 @@ void main() {
   test(
     'favorites keep track albums and inherit missing ones across album pages',
     () async {
-      final favorite = OnlineFavoriteAction(writer, FavoritesRepository(db));
+      final favorites = FavoritesRepository(db);
+      Future<void> favorite(OnlineCard card) async {
+        final ids = await writer.upsertCards(id, [card]);
+        await favorites.setFavorite(ids, true);
+      }
+
       final runner = FakePluginRunner()
         ..answerInOrder(id, 'album', [
           const RunOk(
@@ -319,12 +323,12 @@ void main() {
       loader.loadFirst();
       await loader.settled();
       final first = state as DetailLoaded;
-      await favorite.set(id, first.rows.single, favorite: true);
+      await favorite(first.rows.single);
       expect((await db.select(db.tracks).getSingle()).album, 'Original');
       loader.loadNext(first);
       await loader.settled();
       final last = (state as DetailLoaded).rows.last;
-      await favorite.set(id, last, favorite: true);
+      await favorite(last);
       expect(
         (await db.select(db.tracks).get())
             .singleWhere((r) => r.locator == 'b')

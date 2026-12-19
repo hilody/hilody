@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:logging/logging.dart';
 
 import '../../../database/app_database.dart';
 import '../../../database/row_uids.dart';
@@ -9,9 +10,11 @@ import '../../../database/track_visibility.dart';
 import '../../../database/track_names_write.dart';
 import '../../../database/track_snapshot_batch.dart';
 import '../../../library/data/membership/membership_writes.dart';
+import '../../../library/data/membership/saved_item_writes.dart';
 import '../../../library/data/playlists/playlist_repository.dart';
 import '../../../library/data/scan/title_language.dart';
 import '../../../library/domain/membership/library_membership.dart';
+import '../../../library/domain/membership/saved_items.dart';
 import '../../../library/domain/scan/album_grouping.dart';
 import '../../../library/domain/scan/read_rules.dart';
 import '../../../library/domain/scan/title_language.dart';
@@ -28,6 +31,10 @@ import 'card_library_names.dart';
 import 'card_refs.dart';
 import 'card_track_row.dart';
 import 'plugin_source_rows.dart';
+
+part 'online_saved_item_writes.dart';
+
+final _log = Logger('online.tracks.writer');
 
 /// Most cards one [OnlineTrackWriter.upsertCards] call takes.
 const maxUpsertCards = 200;
@@ -194,7 +201,11 @@ class OnlineTrackWriter {
     List<OnlineCard> cards,
   ) async {
     _checkCount(cards, maxPlaylistCards);
-    return _write(installId, cards, addRemoteWrite);
+    return _write(
+      installId,
+      cards,
+      (db, _, ids, now) => addRemoteWrite(db, ids, now),
+    );
   }
 
   Future<List<Value<String?>>> _languages(
@@ -213,8 +224,9 @@ class OnlineTrackWriter {
       if (codes.length == cards.length) {
         return codes.map(Value<String?>.new).toList();
       }
-    } catch (_) {
+    } catch (e) {
       // Language enrichment cannot prevent playback or saving a song.
+      _log.warning('title language failed: ${e.runtimeType}');
     }
     return List.filled(cards.length, const Value.absent());
   }
@@ -227,7 +239,7 @@ class OnlineTrackWriter {
     List<OnlineCard> cards,
   ) async {
     _checkCount(cards, maxUpsertCards);
-    return _write(installId, cards, (db, ids, now) async => ids);
+    return _write(installId, cards, (db, _, ids, now) async => ids);
   }
 
   /// Writes [cards] (1 to [maxPlaylistCards]; a repeated id counts once,
@@ -245,7 +257,7 @@ class OnlineTrackWriter {
         if (seen.add(card.id)) card,
     ];
     final now = _now();
-    return _write(installId, unique, (db, ids, _) async {
+    return _write(installId, unique, (db, _, ids, _) async {
       final uid = await PlaylistRepository(
         db,
         now: () => now,
@@ -263,8 +275,16 @@ class OnlineTrackWriter {
   Future<R> _write<R>(
     String installId,
     List<OnlineCard> cards,
-    Future<R> Function(AppDatabase db, List<TrackId> ids, int now) finish, {
+    Future<R> Function(
+      AppDatabase db,
+      PluginSourceRef source,
+      List<TrackId> ids,
+      int now,
+    )
+    finish, {
     int? now,
+    Future<bool> Function(AppDatabase db, String sourceUid)? shouldWrite,
+    R Function()? onSkipped,
   }) async {
     // Plugin store reads first: nothing of it runs inside the transaction.
     final row = await _plugins.liveById(installId);
@@ -288,6 +308,7 @@ class OnlineTrackWriter {
     final languages = await _languages(cards, rules);
     final stamp = now ?? _now();
     var wroteRefs = false;
+    var skipped = false;
     final result = await _db.transaction(() async {
       // The plugin may have been removed, reinstalled or updated since the
       // read above: the rows written must belong to the plugin as it is now.
@@ -297,6 +318,17 @@ class OnlineTrackWriter {
           live.installedAt != row.installedAt ||
           live.packageSha256 != row.packageSha256) {
         throw const OnlineWriteRefused('plugin changed');
+      }
+      if (shouldWrite != null) {
+        final uid = sourceUidForRemote(
+          SourceKind.plugin,
+          pluginSourceAccount(live),
+          installId,
+        );
+        if (!await shouldWrite(_db, uid)) {
+          skipped = true;
+          return onSkipped!();
+        }
       }
       final source = await ensurePluginSource(_db, live, now: stamp);
       // The stored text and blobs must be read before the upsert replaces
@@ -359,15 +391,17 @@ class OnlineTrackWriter {
           ),
       ]);
       wroteRefs = await _writeRefs(states, trackIds);
-      return finish(_db, ids, stamp);
+      return finish(_db, source, ids, stamp);
     });
     // After this writer's own transaction: drift forwards the notifications
     // of a rolled-back transaction as well, so none is sent from inside it.
-    _db.notifyUpdates({
-      const TableUpdate('track_artists'),
-      const TableUpdate('track_album_artists'),
-      if (wroteRefs) const TableUpdate('track_details'),
-    });
+    if (!skipped) {
+      _db.notifyUpdates({
+        const TableUpdate('track_artists'),
+        const TableUpdate('track_album_artists'),
+        if (wroteRefs) const TableUpdate('track_details'),
+      });
+    }
     return result;
   }
 
@@ -497,6 +531,46 @@ class OnlineTrackWriter {
       ),
     );
   }
+
+  /// Saves a remote album or playlist and puts its tracks into the Library in
+  /// one transaction. Members stay on the class so fakes can override them.
+  Future<SavedItemSave> saveItem(
+    String installId, {
+    required String kind,
+    required String remoteId,
+    required SavedItemSnapshot snapshot,
+    required List<OnlineCard> cards,
+    required bool complete,
+    required bool capped,
+  }) => _saveItem(
+    installId,
+    kind: kind,
+    remoteId: remoteId,
+    snapshot: snapshot,
+    cards: cards,
+    complete: complete,
+    capped: capped,
+  );
+
+  /// Refreshes an already-saved remote album or playlist; null when the item
+  /// is not saved or [cards] has no tracks.
+  Future<SavedItemSave?> refreshSavedItem(
+    String installId, {
+    required String kind,
+    required String remoteId,
+    required SavedItemSnapshot snapshot,
+    required List<OnlineCard> cards,
+    required bool complete,
+    required bool capped,
+  }) => _refreshSavedItem(
+    installId,
+    kind: kind,
+    remoteId: remoteId,
+    snapshot: snapshot,
+    cards: cards,
+    complete: complete,
+    capped: capped,
+  );
 }
 
 /// The string values of the plugin's stored storage map (top-level keys

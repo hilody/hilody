@@ -87,12 +87,13 @@ void main() {
       await db.openedConnection();
       await db.close();
 
+      final newerVersion = AppDatabase.currentSchemaVersion + 1;
       final raw = sqlite.sqlite3.open(file.path);
       try {
         raw
-          ..execute('CREATE TABLE future_v3 (id INTEGER PRIMARY KEY)')
-          ..execute('INSERT INTO future_v3 (id) VALUES (7)')
-          ..execute('PRAGMA user_version = 3');
+          ..execute('CREATE TABLE future_schema (id INTEGER PRIMARY KEY)')
+          ..execute('INSERT INTO future_schema (id) VALUES (7)')
+          ..execute('PRAGMA user_version = $newerVersion');
       } finally {
         raw.close();
       }
@@ -111,8 +112,11 @@ void main() {
 
       final check = sqlite.sqlite3.open(file.path);
       try {
-        expect(check.select('PRAGMA user_version').first['user_version'], 3);
-        expect(check.select('SELECT id FROM future_v3').first['id'], 7);
+        expect(
+          check.select('PRAGMA user_version').first['user_version'],
+          newerVersion,
+        );
+        expect(check.select('SELECT id FROM future_schema').first['id'], 7);
       } finally {
         check.close();
       }
@@ -145,13 +149,13 @@ void main() {
       ..createSync(recursive: true)
       ..writeAsStringSync('{"id":"sentinel"}');
 
-    // Launch 1: repairs missing v1 index, upgrades to v2, keeps data.
+    // Launch 1: repairs missing v1 index, upgrades to current version, keeps data.
     final first = await start(recover: recoverOldDatabase);
     expect(oldFolders(), isEmpty);
     expect(
       (await first.database.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      2,
+      AppDatabase.currentSchemaVersion,
     );
     expect(
       (await first.database.select(first.database.tracks).getSingle()).uid,

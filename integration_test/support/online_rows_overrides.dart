@@ -1,11 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/online/data/run/online_browse_client.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
-import 'package:hilody/src/online/state/actions/online_favorite.dart';
-import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
 import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
 import 'package:hilody/src/online/state/online_browse_providers.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
@@ -19,12 +16,11 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
 
-import '../../test/online/ui/menus/menu_support.dart' show CountingWriter;
 import '../../test/online/ui/menus/save_support.dart' show FakeSavePlaylist;
 import '../../test/online/ui/online_ui_support.dart';
-import '../../test/support/fake_favorites.dart';
 import '../../test/support/fake_playback_commands.dart';
 import '../../test/support/memory_settings_store.dart';
+import 'online_rig_favorites.dart';
 import 'online_rows_data.dart';
 import 'online_rows_script.dart';
 
@@ -33,7 +29,7 @@ import 'online_rows_script.dart';
 List<Override> rowsOverrides(
   RowsScript script,
   RowsPlayer play,
-  RowsFavourites favourites,
+  OnlineRigFavorites favourites,
   MemorySettingsStore settings,
 ) => <Override>[
   settingsStoreProvider.overrideWithValue(settings),
@@ -50,9 +46,6 @@ List<Override> rowsOverrides(
   pluginConfigStatusProvider.overrideWith(
     (ref, id) => ref.watch(testConfigStatus),
   ),
-  onlineFavoriteLocatorsProvider.overrideWith(
-    (ref, installId) => favourites.stream,
-  ),
   pluginRunnerProvider.overrideWithValue(script.runner),
   // No isolate: it needs the real event loop the widget binding owns.
   onlineBrowseClientProvider.overrideWith(
@@ -67,9 +60,7 @@ List<Override> rowsOverrides(
       .overrideWithValue(OnlineCapabilities.fromScripts(rowsScripts.keys)),
   nowPlayingProvider.overrideWith((ref) => play.nowPlaying),
   onlinePlayActionProvider.overrideWithValue(play),
-  onlineTrackWriterProvider.overrideWithValue(CountingWriter()),
-  onlineFavoriteActionProvider.overrideWithValue(favourites),
-  favoritesControllerProvider.overrideWithValue(FakeFavorites.recording()),
+  ...favourites.overrides,
   copyableLinkProvider.overrideWith((ref, key) async => true),
   playbackCommandsProvider.overrideWithValue(FakePlaybackCommands()),
   onlineSavePlaylistProvider.overrideWithValue(FakeSavePlaylist()),

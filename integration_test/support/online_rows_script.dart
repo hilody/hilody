@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
-import 'package:hilody/src/online/state/actions/online_favorite.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
@@ -113,37 +112,4 @@ class RowsPlayer implements OnlinePlayAction {
     );
     return OnlinePlayResult.played;
   }
-}
-
-/// The favourites of the source: a press really flips the id, and the stream
-/// the heart buttons read answers with the new set.
-class RowsFavourites implements OnlineFavoriteAction {
-  final _ids = <String>{};
-  final _changes = StreamController<Set<String>>.broadcast();
-
-  Stream<Set<String>> get stream async* {
-    yield {..._ids};
-    yield* _changes.stream;
-  }
-
-  bool has(String id) => _ids.contains(id);
-
-  @override
-  Future<void> set(
-    String installId,
-    OnlineCard card, {
-    required bool favorite,
-  }) async {
-    if (favorite) {
-      _ids.add(card.id);
-    } else {
-      _ids.remove(card.id);
-    }
-    _changes.add({..._ids});
-  }
-
-  Future<void> close() => _changes.close();
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

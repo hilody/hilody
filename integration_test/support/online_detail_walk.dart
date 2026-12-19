@@ -54,10 +54,13 @@ Future<void> walkDetailPages(
   );
   await shot('11-album-playing');
 
-  // ♥ on a row asks the favourite action once.
+  // ♥ on a row routes through favoriteAndSay -> favoritesControllerProvider
+  // and libraryMembershipProvider.
   await tester.tap(find.byType(OnlineFavoriteButton).at(2));
   await pumpFor(tester, 400);
   expect(rig.favorite.calls.single.favorite, isTrue);
+  expect(rig.favorite.has(rig.favorite.calls.single.id), isTrue);
+  expect(rig.favorite.inLibrary(rig.favorite.calls.single.id), isTrue);
   await shot('12-album-favourite');
 
   // Song menu through the row's ⋮.

@@ -91,6 +91,7 @@ void configureConnection(CommonDatabase db) {
     Playlists,
     PlaylistEntries,
     SavedItems,
+    SavedItemTracks,
     PluginRepos,
     Plugins,
     PluginData,
@@ -114,7 +115,7 @@ class AppDatabase extends $AppDatabase {
   /// Current schema version supported by this build; shared with
   /// [configureConnection] so newer databases are refused before persistent
   /// pragmas run.
-  static const int currentSchemaVersion = 2;
+  static const int currentSchemaVersion = 3;
 
   final bool _isReferenceDatabase;
 
@@ -300,35 +301,57 @@ class AppDatabase extends $AppDatabase {
           '(database is v$from, this build supports up to v$to)',
         );
       }
-      if (from < 2) {
+      if (from < currentSchemaVersion) {
         final referenceSchema = await loadReferenceSchema(
           _ReferenceAppDatabase.new,
         );
         // Fast read-only preflight before taking a write lock or changing
         // persistent database settings.
-        await preflightV1Baseline(
+        await preflightBaseline(
           this,
+          from: from,
+          to: to,
           openReference: _ReferenceAppDatabase.new,
           expectedSchema: referenceSchema,
         );
         // Recheck under write serialization (BEGIN IMMEDIATE) and run all
-        // additive repairs + skin DDL + verification in one rollback-capable
-        // transaction so any failure leaves the v1 file unchanged.
+        // additive repairs, DDL and verification in one rollback-capable
+        // transaction so any failure leaves the older file unchanged.
         await transaction(() async {
-          final plan = await preflightV1Baseline(
+          final plan = await preflightBaseline(
             this,
+            from: from,
+            to: to,
             openReference: _ReferenceAppDatabase.new,
             expectedSchema: referenceSchema,
           );
           for (final index in plan.missingIndexes) {
             await _ensureIndex(index.name, index.expected);
           }
-          await m.createTable(skins);
-          await _verifySchemaObject('table', 'skins', plan.skinsTable);
-          await _ensureIndex(
-            skinsRepoEntry.entityName,
-            plan.skinsRepoEntryIndex,
-          );
+          if (from < 2) {
+            await m.createTable(skins);
+            await _verifySchemaObject(
+              'table',
+              'skins',
+              plan.expectedObjects['table:skins']!,
+            );
+            await _ensureIndex(
+              skinsRepoEntry.entityName,
+              plan.expectedObjects['index:skins_repo_entry']!,
+            );
+          }
+          if (from < 3) {
+            await m.createTable(savedItemTracks);
+            await _verifySchemaObject(
+              'table',
+              'saved_item_tracks',
+              plan.expectedObjects['table:saved_item_tracks']!,
+            );
+            await _ensureIndex(
+              savedItemTracksTrack.entityName,
+              plan.expectedObjects['index:saved_item_tracks_track']!,
+            );
+          }
         });
         await _ensureWalMode();
       }

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/library/data/browse/album_artist_queries.dart';
 import 'package:hilody/src/library/data/browse/genre_language_queries.dart';
@@ -303,6 +304,29 @@ void main() {
       expect((await writer.addToLibrary(id, cards)).added, 1);
       expect(detector.calls, hasLength(2));
       expect((await db.select(db.tracks).getSingle()).language, isNull);
+    },
+  );
+
+  test(
+    'detector failure logs a warning with error type only and still saves',
+    () async {
+      await installStreaming(rows);
+      detector.fail = true;
+      final records = <LogRecord>[];
+      final sub = Logger.root.onRecord.listen(records.add);
+      addTearDown(sub.cancel);
+
+      final ids = await writer.upsertCards(id, [
+        track('a', title: 'Secret Song Title'),
+      ]);
+      expect(ids, hasLength(1));
+      final warnings = records.where((r) => r.level == Level.WARNING).toList();
+      expect(warnings, isNotEmpty);
+      expect(
+        warnings.last.message,
+        contains('title language failed: StateError'),
+      );
+      expect(warnings.last.message, isNot(contains('Secret Song Title')));
     },
   );
 
