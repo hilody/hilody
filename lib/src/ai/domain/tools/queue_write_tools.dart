@@ -19,6 +19,8 @@ class PlayTracksTool extends WriteTool {
   @override
   AiToolGroup get group => AiToolGroup.playControl;
   @override
+  bool get destructive => true;
+  @override
   Map<String, Object?> get parameters => objectSchema(
     {
       'trackIds': trackIdsProperty('Song ids, in play order.'),
@@ -149,6 +151,8 @@ class RemoveFromQueueTool extends WriteTool {
       'get_queue returns (not song ids).';
   @override
   AiToolGroup get group => AiToolGroup.queueEdit;
+  @override
+  bool get destructive => true;
   @override
   Map<String, Object?> get parameters => objectSchema(
     {

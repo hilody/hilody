@@ -4,6 +4,7 @@ import '../../database/database.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/conversation/parts_codec.dart';
 import '../domain/loop/card_results.dart';
+import '../domain/tools/item_caps.dart';
 import 'conversation_rows.dart';
 
 // Turns, flattening, blob caps and the startup sweep of the conversation
@@ -71,17 +72,35 @@ Future<List<AiMessageRow>> _turnRows(
 /// their done, confirm and error parts (a tool row left with nothing is
 /// deleted), so the turn's item usage (`TurnItemUsage` counts done parts, and
 /// retry or restart never reset it) and its "what the AI changed" cards
-/// survive. An assistant row left without parts or text is deleted.
-/// Returns false (and changes nothing) when the turn is still running or
-/// [turnId] is not a user message.
-Future<bool> flattenTurnIn(AppDatabase db, int turnId) async {
+/// survive. Before discarding raw [SentPart] details and empty tool cards
+/// under S11, the turn's aggregate source usage and rate-limit history are
+/// folded into a [SourceUsagePart] on the user row (only the latest turn's
+/// user row is read for caps, and a new user send starts a new turn with no
+/// summary). If adding or updating [SourceUsagePart] on the user row would
+/// exceed [partsJsonBytes] or the user row is unreadable, the turn is still
+/// flattened (provider blobs and tool call/result parts go), but `SentPart`s
+/// remain on the tool rows so turn usage is preserved without growing any row.
+/// An assistant row left without parts or text is deleted. Returns false (and
+/// changes nothing) when the turn is still running or [turnId] is not a user
+/// message.
+Future<bool> flattenTurnIn(
+  AppDatabase db,
+  int turnId, {
+  required int partsJsonBytes,
+}) async {
   final user = await _row(db, turnId);
   if (user == null || user.role != 'user') return false;
   final rows = await _turnRows(db, user);
   if (rows.any((r) => _liveStates.contains(r.state))) return false;
+  final folded = await _foldSourceUsage(
+    db,
+    user,
+    rows,
+    partsJsonBytes: partsJsonBytes,
+  );
   for (final r in rows) {
     if (r.role == 'tool') {
-      await _flattenTool(db, r);
+      await _flattenTool(db, r, keepSent: !folded);
     } else if (r.role == 'assistant') {
       await _flattenAssistant(db, r);
     }
@@ -89,13 +108,65 @@ Future<bool> flattenTurnIn(AppDatabase db, int turnId) async {
   return true;
 }
 
-Future<void> _flattenTool(AppDatabase db, AiMessageRow r) async {
+Future<bool> _foldSourceUsage(
+  AppDatabase db,
+  AiMessageRow user,
+  List<AiMessageRow> rows, {
+  required int partsJsonBytes,
+}) async {
+  final rowParts = <AiPart>[];
+  for (final r in rows) {
+    try {
+      rowParts.addAll(decodeParts(r.partsJson));
+    } on AiPartsException {
+      continue;
+    }
+  }
+  final List<AiPart> userParts;
+  try {
+    userParts = decodeParts(user.partsJson);
+  } on AiPartsException {
+    final rowUsage = TurnItemUsage.fromParts(rowParts);
+    return rowUsage.sourceRuns == 0 &&
+        rowUsage.sourceRunsByInstall.isEmpty &&
+        rowUsage.rateLimitedInstalls.isEmpty;
+  }
+  final usage = TurnItemUsage.fromParts([...userParts, ...rowParts]);
+  final summary = SourceUsagePart(
+    sourceRuns: usage.sourceRuns,
+    runsByInstall: usage.sourceRunsByInstall,
+    rateLimitedInstalls: usage.rateLimitedInstalls,
+  );
+  if (summary.isEmpty) return true;
+  final existingSummaries = userParts.whereType<SourceUsagePart>().toList();
+  if (existingSummaries.length == 1 && existingSummaries.single == summary) {
+    return true;
+  }
+  final nextParts = <AiPart>[
+    for (final p in userParts)
+      if (p is! SourceUsagePart) p,
+    summary,
+  ];
+  final encoded = encodeParts(nextParts);
+  if (utf8Size(encoded) > partsJsonBytes) return false;
+  await (db.update(db.aiMessages)..where((m) => m.id.equals(user.id))).write(
+    AiMessagesCompanion(partsJson: Value(encoded)),
+  );
+  return true;
+}
+
+Future<void> _flattenTool(
+  AppDatabase db,
+  AiMessageRow r, {
+  bool keepSent = false,
+}) async {
   List<AiPart> kept;
   try {
     kept = [
       for (final p in decodeParts(r.partsJson))
         if (p is! ToolCallPart &&
             p is! ToolResultPart &&
+            (keepSent || p is! SentPart) &&
             !(p is ErrorPart &&
                 (p.code == batchHaltedCode || p.code == batchStoppedCode)))
           p,
@@ -142,12 +213,16 @@ Future<void> _flattenAssistant(AppDatabase db, AiMessageRow r) async {
 
 /// Ends the turn of [turnId]: a turn that kept an [oversizeBlobMarker] is
 /// stored flattened. Returns whether it was flattened.
-Future<bool> endTurnIn(AppDatabase db, int turnId) async {
+Future<bool> endTurnIn(
+  AppDatabase db,
+  int turnId, {
+  required int partsJsonBytes,
+}) async {
   final user = await _row(db, turnId);
   if (user == null || user.role != 'user') return false;
   final rows = await _turnRows(db, user);
   if (!rows.any((r) => r.providerJson == oversizeBlobMarker)) return false;
-  return flattenTurnIn(db, turnId);
+  return flattenTurnIn(db, turnId, partsJsonBytes: partsJsonBytes);
 }
 
 /// Flattens the oldest turns of [conversationId] until its provider blobs
@@ -158,6 +233,7 @@ Future<bool> enforceBlobCapIn(
   int conversationId,
   int limit, {
   int? protectedTurnId,
+  required int partsJsonBytes,
 }) async {
   final rows = await db
       .customSelect(
@@ -180,7 +256,9 @@ Future<bool> enforceBlobCapIn(
   for (final e in turns.entries) {
     if (total <= limit) break;
     if (e.key == protectedTurnId || e.value == 0) continue;
-    if (await flattenTurnIn(db, e.key)) total -= e.value;
+    if (await flattenTurnIn(db, e.key, partsJsonBytes: partsJsonBytes)) {
+      total -= e.value;
+    }
   }
   return total <= limit;
 }
@@ -189,7 +267,11 @@ Future<bool> enforceBlobCapIn(
 /// that held one is flattened with it, so a tool call never outlives its
 /// blob. A turn that is still running is left alone. Returns the number of
 /// turns flattened.
-Future<int> clearProviderBlobsIn(AppDatabase db, String installId) async {
+Future<int> clearProviderBlobsIn(
+  AppDatabase db,
+  String installId, {
+  required int partsJsonBytes,
+}) async {
   final holders =
       await (db.select(db.aiMessages)..where(
             (m) => m.installId.equals(installId) & m.providerJson.isNotNull(),
@@ -208,7 +290,7 @@ Future<int> clearProviderBlobsIn(AppDatabase db, String installId) async {
   }
   var flattened = 0;
   for (final t in turnIds) {
-    if (await flattenTurnIn(db, t)) flattened++;
+    if (await flattenTurnIn(db, t, partsJsonBytes: partsJsonBytes)) flattened++;
   }
   return flattened;
 }

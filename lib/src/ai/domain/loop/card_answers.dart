@@ -61,7 +61,14 @@ class CardAnswers {
         card.id,
         from: card.state,
         to: AiMessageState.skipped,
-        parts: skippedParts(card, call, text, status: status, reason: reason),
+        parts: skippedParts(
+          card,
+          call,
+          text,
+          status: status,
+          reason: reason,
+          isSource: ctx.isSourceCall(call),
+        ),
       );
       return won ? AnswerWrite.won : AnswerWrite.moved;
     } on Object catch (e, s) {

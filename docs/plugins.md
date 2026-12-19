@@ -263,6 +263,28 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   overflow collapses free text/paths to `…`), path segments >= 16 token chars,
   and non-streaming hidden input (>= 8 UTF-16 units). Short or transformed
   secrets can survive.
+- **Contacted hosts on `RunOutcome` (`run_outcome.dart`, `plugin_http.dart`,
+  `plugin_fetch_rules.dart`, `fetch_judgement.dart`, `plugin_runner.dart`).**
+  Outcomes of dispatched runs (`RunOk`, `RunScriptError`, `RunFailed`,
+  `RunCancelled`) carry `contactedHosts` and `hostsMore`. A host counts as
+  contacted once the app starts to reach it: recorded from the transport
+  (`PluginHttpClient.newSession`, wrapping the dialer passed to
+  `pinnedConnectionFactory`) immediately before the first dial begins after
+  consent, URL/allowlist, method/headers/body, spacing, and public-address
+  checks pass, since the TLS handshake already names the host. A dial that then
+  fails or is cancelled still counts. Requests refused before sending (blocked
+  host, consent denied, invalid request, spacing wait expired, cancelled before
+  dispatch, blocked address, or exhausted lookup/connect budget before any dial)
+  are excluded, while a sent request still in flight when the run is cancelled
+  or hits its outer deadline is included. A host matched only by a wildcard
+  manifest rule is reported as the rule pattern (e.g. `*.example.com`) rather
+  than the concrete subdomain so subdomain secrets never leak; exact manifest
+  hosts and user-saved endpoint hosts stay as is. `contactedHosts` keeps
+  distinct lower-case entries in first-seen order up to its own cap
+  (`JobContext.maxContactedHosts = 32`); `hostsMore` is true once another
+  distinct host is contacted past the cap. Pre-dispatch outcomes (`RunBusy`,
+  `RunPaused`, `RunNeedsConfig`, `RunUnavailable`, pre-dispatch `RunCancelled`)
+  leave `contactedHosts` empty and `hostsMore` false.
 
 ### Canonical `RunFault` mapping
 

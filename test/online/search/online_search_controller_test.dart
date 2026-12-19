@@ -23,6 +23,7 @@ class _CrashingClient extends StreamingRunClient {
     String? next,
     String? filter,
     RunCancel? cancel,
+    AiRunOptions? aiOptions,
   }) async => throw StateError('Shape of You');
 }
 

@@ -67,10 +67,11 @@ void main() {
     expect(c.read(aiLastPluginProvider), isNull);
     expect(c.read(aiPromptsProvider), defaultPromptTemplates());
     expect(c.read(aiPromptsProvider), hasLength(6));
-    expect(AiToolGroup.values, hasLength(11));
+    expect(AiToolGroup.values, hasLength(12));
     for (final g in AiToolGroup.values) {
       expect(c.read(aiToolGroupProvider(g)), isTrue, reason: g.name);
     }
+    expect(c.read(aiToolGroupProvider(AiToolGroup.onlineSources)), isTrue);
   });
 
   test('keys are the documented ones, one per setting', () {
@@ -88,6 +89,10 @@ void main() {
     expect(
       aiToolGroupSettings[AiToolGroup.nowPlaying]!.key,
       'ai.tools.now_playing',
+    );
+    expect(
+      aiToolGroupSettings[AiToolGroup.onlineSources]!.key,
+      'ai.tools.online_sources',
     );
     expect(keys.every((k) => k.startsWith('ai.')), isTrue);
   });

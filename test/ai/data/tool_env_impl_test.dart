@@ -66,6 +66,7 @@ void main() {
       playlists: PlaylistsPortImpl(store: playlists, lookup: lookup),
       playbackWrite: FakePlaybackWrite(),
       playlistsWrite: PlaylistsWritePortImpl(store: playlists),
+      sources: FakeSources(),
     );
     registry = AiToolRegistry([readToolProvider]);
   });

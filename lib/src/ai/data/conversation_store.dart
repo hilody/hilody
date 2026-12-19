@@ -547,11 +547,48 @@ class ConversationStore {
     return n > 0;
   }
 
+  /// Appends [part] to a `running` message row (replacing any existing
+  /// [SentPart] with the same `callId`), compare-and-set on `state = running`.
+  /// Returns false and writes nothing when the row is no longer running (it
+  /// can never resurrect or edit a finished row). Parts over the row cap throw
+  /// [AiStoreTooLarge] without mutating the running row, so the caller can
+  /// finalize it (for example with an explicit empty [SentPart] if it fits).
+  Future<bool> putRunningPart(int messageId, AiPart part) async {
+    final won = await _db.transaction(() async {
+      final row = await (_db.select(
+        _db.aiMessages,
+      )..where((m) => m.id.equals(messageId))).getSingleOrNull();
+      if (row == null || row.state != 'running') return false;
+      final List<AiPart> existing;
+      try {
+        existing = decodeParts(row.partsJson);
+      } on AiPartsException {
+        return false;
+      }
+      final parts = <AiPart>[
+        for (final p in existing)
+          if (!(part is SentPart && p is SentPart && p.callId == part.callId))
+            p,
+        part,
+      ];
+      final partsJson = encodeParts(parts);
+      _checkPartsSize(partsJson);
+      final n = await _cas(
+        messageId,
+        from: AiMessageState.running,
+        companion: AiMessagesCompanion(partsJson: Value(partsJson)),
+      );
+      return n > 0;
+    });
+    if (won) _notify();
+    return won;
+  }
+
   /// Moves an `allowed` call to `running` and, for a [write], only while the
-  /// chat is not read-only and (in ask mode) the row carries an allowed confirm
-  /// part with an approval hash: the permission and parts are read in the same
-  /// transaction as the move, so a permission switch that commits first always
-  /// wins.
+  /// chat is not read-only and (in ask mode, or when the row carries a
+  /// [ConfirmPart]) the row carries an allowed confirm part with an approval
+  /// hash: the permission and parts are read in the same transaction as the
+  /// move, so a permission switch that commits first always wins.
   Future<StartCall> startCall(int messageId, {required bool write}) async {
     final result = await _db.transaction(() async {
       final row = await (_db.select(
@@ -561,8 +598,10 @@ class ConversationStore {
       if (write) {
         final c = await conversation(row.conversationId);
         if (c?.permission == AiPermission.readOnly) return StartCall.readOnly;
-        if (c?.permission == AiPermission.ask &&
-            !_hasApprovalHash(decodeParts(row.partsJson))) {
+        final parts = decodeParts(row.partsJson);
+        final hasConfirm = parts.any((p) => p is ConfirmPart);
+        if ((c?.permission == AiPermission.ask || hasConfirm) &&
+            !_hasApprovalHash(parts)) {
           return StartCall.notApproved;
         }
       }
@@ -646,6 +685,7 @@ class ConversationStore {
                   callId: p.callId,
                   status: status,
                   reason: reason,
+                  askReason: p.askReason,
                   approvalHash: status == ConfirmStatus.allowed
                       ? approvalHash
                       : null,
@@ -819,6 +859,8 @@ class ConversationStore {
             partsJson: encodeParts([
               c.call,
               errorResult(c.call, tooLargeSkippedText),
+              if (c.isSource)
+                SentPart(callId: c.call.id, state: SentState.nothing),
             ]),
             errorJson: null,
           ));
@@ -828,6 +870,8 @@ class ConversationStore {
             partsJson: encodeParts([
               c.call,
               errorResult(c.call, terminal.text),
+              if (c.isSource)
+                SentPart(callId: c.call.id, state: SentState.nothing),
               if (terminal.limit)
                 const ErrorPart(
                   code: limitReachedCode,
@@ -849,8 +893,11 @@ class ConversationStore {
                 callId: c.call.id,
                 status: ConfirmStatus.denied,
                 reason: AiErrorCode.tooLarge.wire,
+                askReason: c.confirmAskReason,
               ),
             errorResult(c.call, tooLargeSkippedText),
+            if (c.isSource)
+              SentPart(callId: c.call.id, state: SentState.nothing),
           ]),
           errorJson: null,
         ));
@@ -860,6 +907,8 @@ class ConversationStore {
           partsJson: encodeParts([
             c.call,
             errorResult(c.call, limitSkippedText),
+            if (c.isSource)
+              SentPart(callId: c.call.id, state: SentState.nothing),
           ]),
           errorJson: null,
         ));
@@ -869,7 +918,11 @@ class ConversationStore {
           partsJson: encodeParts([
             c.call,
             if (c.needsConfirm)
-              ConfirmPart(callId: c.call.id, status: ConfirmStatus.pending),
+              ConfirmPart(
+                callId: c.call.id,
+                status: ConfirmStatus.pending,
+                askReason: c.confirmAskReason,
+              ),
           ]),
           errorJson: null,
         ));
@@ -918,6 +971,7 @@ class ConversationStore {
           row.conversationId,
           limits.conversationBlobBytes,
           protectedTurnId: turn,
+          partsJsonBytes: limits.partsJsonBytes,
         );
         if (!fits) {
           throw AiStoreTooLarge(
@@ -944,16 +998,20 @@ class ConversationStore {
   Future<int?> turnIdOf(int messageId) => turnIdOfIn(_db, messageId);
 
   /// Stores the turn as text only (see `flattenTurnIn`), atomically. False
-  /// when the turn is still running.
+  /// when the turn is still running or [turnId] is not a user message.
   Future<bool> flattenTurn(int turnId) async {
-    final done = await _db.transaction(() => flattenTurnIn(_db, turnId));
+    final done = await _db.transaction(
+      () => flattenTurnIn(_db, turnId, partsJsonBytes: limits.partsJsonBytes),
+    );
     if (done) _notify();
     return done;
   }
 
   /// Call when a turn ends: flattens it if a blob of it was over its cap.
   Future<bool> endTurn(int turnId) async {
-    final done = await _db.transaction(() => endTurnIn(_db, turnId));
+    final done = await _db.transaction(
+      () => endTurnIn(_db, turnId, partsJsonBytes: limits.partsJsonBytes),
+    );
     if (done) _notify();
     return done;
   }
@@ -961,7 +1019,13 @@ class ConversationStore {
   /// Plugin removed or reinstalled: drops its blobs, flattening each turn
   /// that held one. A version or model switch flattens at send time instead.
   Future<int> clearProviderBlobs({required String installId}) async {
-    final n = await _db.transaction(() => clearProviderBlobsIn(_db, installId));
+    final n = await _db.transaction(
+      () => clearProviderBlobsIn(
+        _db,
+        installId,
+        partsJsonBytes: limits.partsJsonBytes,
+      ),
+    );
     if (n > 0) _notify();
     return n;
   }

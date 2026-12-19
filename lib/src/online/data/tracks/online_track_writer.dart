@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:drift/drift.dart';
 import 'package:logging/logging.dart';
 
@@ -24,16 +22,17 @@ import '../../../plugins/data/store/plugin_config_store.dart';
 import '../../../plugins/data/store/plugin_row_types.dart';
 import '../../../plugins/data/store/plugin_rows.dart';
 import '../../../plugins/data/store/plugin_storage_store.dart';
-import '../../../plugins/domain/logs/log_redaction.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/tracks/cover_rule.dart';
+import '../lookup/link_rule_inputs.dart';
 import 'card_library_names.dart';
 import 'card_refs.dart';
 import 'card_track_row.dart';
 import 'plugin_source_rows.dart';
 
 part 'online_saved_item_writes.dart';
+part 'online_track_inserts.dart';
 
 final _log = Logger('online.tracks.writer');
 
@@ -54,6 +53,16 @@ class OnlineWriteRefused implements Exception {
 
   @override
   String toString() => 'OnlineWriteRefused($reason)';
+}
+
+/// Thrown by [OnlineTrackWriter.insertMissingCards] when the caller's
+/// `cancelled` predicate flips before the write commits; the transaction is
+/// rolled back with nothing written or notified.
+class OnlineWriteCancelled implements Exception {
+  const OnlineWriteCancelled();
+
+  @override
+  String toString() => 'OnlineWriteCancelled';
 }
 
 class SavedOnlinePlaylist {
@@ -245,6 +254,20 @@ class OnlineTrackWriter {
     return _write(installId, cards, (db, _, ids, now) async => ids);
   }
 
+  /// Inserts only track cards of [installId] that have no existing row for
+  /// `(source, rel_path)` and returns every card's id in input order.
+  /// Existing rows are left untouched (no snapshot, names, refs or language
+  /// refresh, and no table notifications when nothing new is inserted).
+  /// When [cancelled] returns true after preparation reads or inside the
+  /// transaction before committing, rolls back and throws
+  /// [OnlineWriteCancelled] without writing or notifying.
+  /// An empty list returns `[]` without throwing.
+  Future<List<TrackId>> insertMissingCards(
+    String installId,
+    List<OnlineCard> cards, {
+    bool Function()? cancelled,
+  }) => _insertMissingCards(installId, cards, cancelled: cancelled);
+
   /// Writes [cards] (1 to [maxPlaylistCards]; a repeated id counts once,
   /// the first wins) and a new playlist [name] holding them, in one
   /// transaction. A bad name throws and nothing is kept.
@@ -327,13 +350,13 @@ class OnlineTrackWriter {
       throw const OnlineWriteRefused('plugin manifest unreadable');
     }
     final data = await _config.read(installId);
-    final hosts = manifest.hosts.toSet();
-    // Settings the user typed plus what the plugin keeps in its storage:
-    // neither may end up in a stored link.
-    final configValues = [
-      ...userEnteredStrings(manifest.config, data.values),
-      ..._storageStrings((await _storage.read(installId)).json),
-    ];
+    final linkRule = linkRuleOf(
+      manifest,
+      data.values,
+      (await _storage.read(installId)).json,
+    );
+    final hosts = linkRule.manifestHosts;
+    final configValues = linkRule.configValues;
     final rules = _readRules?.call() ?? LibraryReadRules.defaults;
     final grouping = _albumGrouping?.call() ?? AlbumGrouping.defaults;
     final languages = await _languages(cards, rules);
@@ -343,13 +366,7 @@ class OnlineTrackWriter {
     final result = await _db.transaction(() async {
       // The plugin may have been removed, reinstalled or updated since the
       // read above: the rows written must belong to the plugin as it is now.
-      final live = await _plugins.liveById(installId);
-      if (live == null ||
-          live.kind != row.kind ||
-          live.installedAt != row.installedAt ||
-          live.packageSha256 != row.packageSha256) {
-        throw const OnlineWriteRefused('plugin changed');
-      }
+      final live = await _assertPluginUnchanged(installId, row);
       if (shouldWrite != null) {
         final uid = sourceUidForRemote(
           SourceKind.plugin,
@@ -602,17 +619,4 @@ class OnlineTrackWriter {
     complete: complete,
     capped: capped,
   );
-}
-
-/// The string values of the plugin's stored storage map (top-level keys
-/// left out); nothing for text that is empty or not a JSON object.
-List<String> _storageStrings(String json) {
-  if (json.isEmpty) return const [];
-  try {
-    final decoded = jsonDecode(json);
-    if (decoded is! Map<String, Object?>) return const [];
-    return userEnteredStrings(const [], decoded).toList();
-  } on FormatException {
-    return const [];
-  }
 }

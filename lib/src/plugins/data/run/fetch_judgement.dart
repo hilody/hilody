@@ -77,6 +77,35 @@ class JobContext {
   /// What the log keeps of each request of the run (no query string, header
   /// or body), refused ones included.
   final List<RunLogRequest> requests = [];
+
+  /// Most distinct hosts [contactedHosts] keeps for one run.
+  static const maxContactedHosts = 32;
+
+  final List<String> _contactedHosts = [];
+  final Set<String> _contactedHostSet = {};
+
+  /// True when more than [maxContactedHosts] distinct hosts were actually sent
+  /// requests in this run.
+  bool hostsMore = false;
+
+  /// Records [host] as actually contacted (called from the transport right
+  /// before request bytes go out). Normalizes to lower-case, ignores empty
+  /// values, deduplicates in first-seen order, and caps at [maxContactedHosts].
+  void recordContactedHost(String host) {
+    final normalized = host.toLowerCase();
+    if (normalized.isEmpty || _contactedHostSet.contains(normalized)) return;
+    if (_contactedHosts.length >= maxContactedHosts) {
+      hostsMore = true;
+      return;
+    }
+    _contactedHostSet.add(normalized);
+    _contactedHosts.add(normalized);
+  }
+
+  /// Distinct non-empty hosts (or wildcard manifest patterns) of requests
+  /// actually sent in this run, in first-seen order.
+  List<String> get contactedHosts =>
+      _contactedHosts.isEmpty ? const [] : List.unmodifiable(_contactedHosts);
 }
 
 /// Most requests one run's record keeps.
@@ -95,6 +124,7 @@ final class AllowedFetch extends FetchJudgement {
     required this.headers,
     required this.body,
     required this.timeLeft,
+    required this.reportedHost,
   });
 
   /// Upper-case `GET` or `POST`.
@@ -107,6 +137,11 @@ final class AllowedFetch extends FetchJudgement {
 
   /// What is left of the request's deadline after the spacing wait.
   final Duration timeLeft;
+
+  /// Host to record as contacted when bytes go out: exact host for exact
+  /// manifest entries and user-saved endpoints, or the `*.base` pattern for
+  /// wildcard manifest matches.
+  final String reportedHost;
 }
 
 /// The request is not sent; [outcome] is the answer the script gets.
@@ -195,6 +230,7 @@ Future<FetchJudgement> judgeFetch(
     headers: requested.headers,
     body: request.body,
     timeLeft: left,
+    reportedHost: judged.reportedHost ?? url.host.toLowerCase(),
   );
 }
 
@@ -236,7 +272,9 @@ void recordFetch(
   int? status,
   int ms,
 ) {
-  if (context.requests.length >= _maxRecordedRequests) return;
+  if (context.requests.length >= _maxRecordedRequests) {
+    return;
+  }
   final uri = Uri.tryParse(request.url);
   context.requests.add(
     RunLogRequest(

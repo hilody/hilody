@@ -69,6 +69,7 @@ class HttpPluginFetchHandler implements PluginFetchHandler {
       ),
       deadline: judged.timeLeft,
       cancel: context.cancel,
+      onSending: () => context.recordContactedHost(judged.reportedHost),
     );
     switch (answer) {
       case Err(:final error):

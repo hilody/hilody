@@ -4,23 +4,33 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 
+import '../../database/state/database_providers.dart';
 import '../../library/state/history/history_providers.dart';
 import '../../library/state/library_overview_provider.dart';
 import '../../library/state/play/play_requests.dart';
 import '../../library/state/playlists/playlist_providers.dart';
 import '../../library/state/track_search_provider.dart';
 import '../../lyrics/domain/lyrics_status.dart';
+import '../../lyrics/state/stored_track_lyrics_provider.dart';
 import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
-import '../../lyrics/state/stored_track_lyrics_provider.dart';
+import '../../online/domain/contract/source_scripts.dart';
+import '../../online/domain/source/source_list.dart';
+import '../../online/state/online_browse_providers.dart';
+import '../../online/state/online_data_providers.dart';
+import '../../online/state/source/online_sources_provider.dart';
 import '../../playback/state/playback_position_provider.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/playback_settings_providers.dart';
 import '../../playback/state/queue_view_provider.dart';
 import '../../playback/state/track_info_providers.dart';
+import '../../plugins/state/plugin_run_provider.dart';
+import '../../plugins/state/plugin_store_providers.dart';
+import '../data/source_port_impl.dart';
 import '../data/tool_env_impl.dart';
 import '../data/tool_env_player.dart';
 import '../data/tool_env_write.dart';
+import '../domain/tools/source_port.dart';
 import '../domain/tools/tool_env.dart';
 
 /// How the session builds its tool env; tests override it with fakes.
@@ -85,6 +95,17 @@ ToolEnv buildToolEnv(Ref ref) {
     playlistsWrite: PlaylistsWritePortImpl(
       store: ref.read(playlistStoreProvider),
     ),
+    sources: SourcePortImpl(
+      readSources: () => _settledSources(ref),
+      readScripts: (id) => _settledSourceScripts(ref, id),
+      readPauses: () => ref.read(pluginPausesProvider),
+      readPluginRows: () => ref.read(pluginRowsProvider),
+      readConfigStore: () => ref.read(pluginConfigStoreProvider),
+      readSearchClient: () => ref.read(streamingRunClientProvider),
+      readBrowseClient: () => ref.read(onlineBrowseClientProvider),
+      readTrackWriter: () => ref.read(onlineTrackWriterProvider),
+      readDb: () => ref.read(appDatabaseProvider),
+    ),
   );
 }
 
@@ -144,6 +165,31 @@ Future<TrackInfo?> _storedTrackInfo(Ref ref, TrackId id) =>
       trackInfoProvider(id),
       settled: (next) => next.isLoading ? null : (value: next.requireValue),
       timeout: const Duration(seconds: 5),
+    );
+
+/// Settled view of installed streaming sources; times out after 5 s with a
+/// non-reported [SourcePortUnavailable].
+Future<OnlineSourcesView> _settledSources(Ref ref) async {
+  try {
+    return await _settledRead<AsyncValue<OnlineSourcesView>, OnlineSourcesView>(
+      ref,
+      onlineSourcesProvider,
+      settled: (next) => next.isLoading ? null : (value: next.requireValue),
+      timeout: const Duration(seconds: 5),
+    );
+  } on TimeoutException {
+    throw const SourcePortUnavailable('source list not ready, try again');
+  }
+}
+
+/// Settled declared scripts of [installId]; times out after 5 s as loading.
+Future<SourceScripts> _settledSourceScripts(Ref ref, String installId) =>
+    _settledRead<SourceScripts, SourceScripts>(
+      ref,
+      onlineSourceScriptsProvider(installId),
+      settled: (next) => next is SourceScriptsLoading ? null : (value: next),
+      timeout: const Duration(seconds: 5),
+      onTimeout: () => const SourceScriptsLoading(),
     );
 
 /// [_settledRead] for tests (timeout and error paths).

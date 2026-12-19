@@ -25,6 +25,13 @@ class _Lookup implements TrackLookup {
   ) => visibleOf(ids);
 
   @override
+  Future<({List<TrackHit> visible, List<int> absent, int newToLibrary})>
+  savableOf(List<int> ids) async {
+    final r = await visibleOf(ids);
+    return (visible: r.visible, absent: r.absent, newToLibrary: 0);
+  }
+
+  @override
   Future<({List<TrackHit> visible, List<int> absent})> visibleOf(
     List<int> ids,
   ) async {

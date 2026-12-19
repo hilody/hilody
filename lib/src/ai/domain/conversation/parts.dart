@@ -161,12 +161,30 @@ enum ConfirmStatus {
   expired,
 }
 
+/// Why a confirmation card was created instead of running automatically.
+enum ConfirmAskReason {
+  /// Destructive write in Auto mode after reading an online source in the turn.
+  autoAfterSource('auto_after_source');
+
+  const ConfirmAskReason(this.wire);
+
+  final String wire;
+
+  static ConfirmAskReason? fromWire(Object? raw) {
+    for (final v in values) {
+      if (v.wire == raw) return v;
+    }
+    return null;
+  }
+}
+
 /// The card that asks the user to allow a write tool call.
 class ConfirmPart extends AiPart {
   const ConfirmPart({
     required this.callId,
     required this.status,
     this.reason,
+    this.askReason,
     this.approvalHash,
     this.approvedTrackIds,
   });
@@ -177,6 +195,10 @@ class ConfirmPart extends AiPart {
 
   /// Why it was denied (a short code), only with [ConfirmStatus.denied].
   final String? reason;
+
+  /// Why confirmation was required when not plain Ask mode (null for Ask mode
+  /// and older rows).
+  final ConfirmAskReason? askReason;
 
   /// Hash of the call (name and arguments) the user saw when they allowed
   /// it; only with [ConfirmStatus.allowed]. Stored with the card so the
@@ -194,6 +216,7 @@ class ConfirmPart extends AiPart {
       other.callId == callId &&
       other.status == status &&
       other.reason == reason &&
+      other.askReason == askReason &&
       other.approvalHash == approvalHash &&
       const DeepCollectionEquality().equals(
         other.approvedTrackIds,
@@ -205,6 +228,7 @@ class ConfirmPart extends AiPart {
     callId,
     status,
     reason,
+    askReason,
     approvalHash,
     approvedTrackIds == null ? null : Object.hashAll(approvedTrackIds!),
   );
@@ -270,6 +294,179 @@ class DonePart extends AiPart {
 
   @override
   int get hashCode => Object.hash(callId, added.length, removed.length);
+}
+
+/// Whether a source tool call sent anything to a plugin.
+enum SentState { nothing, started, finished }
+
+/// One `(label, value)` input pair received by a music-source script runner.
+class SentField {
+  const SentField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SentField && other.label == label && other.value == value;
+
+  @override
+  int get hashCode => Object.hash(label, value);
+}
+
+/// One script run and the ordered input fields the runner received.
+class SentRun {
+  const SentRun({required this.script, this.fields = const []});
+
+  final String script;
+  final List<SentField> fields;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SentRun &&
+      other.script == script &&
+      const DeepCollectionEquality().equals(other.fields, fields);
+
+  @override
+  int get hashCode =>
+      Object.hash(script, const DeepCollectionEquality().hash(fields));
+}
+
+/// One app-issued handle stored on a [SentPart] (hidden from the model).
+class SentHandle {
+  const SentHandle({required this.kind, required this.value, this.title});
+
+  /// What the handle points at (`album`, `playlist`, `artist`, `genre`, `tab`,
+  /// `next`, ...).
+  final String kind;
+
+  /// The opaque plugin value (id, script input, or next-page token).
+  final String value;
+
+  /// Display title of the target item for the card, if any.
+  final String? title;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SentHandle &&
+      other.kind == kind &&
+      other.value == value &&
+      other.title == title;
+
+  @override
+  int get hashCode => Object.hash(kind, value, title);
+}
+
+/// What one source tool call sent to a music-source plugin and the handles it
+/// issued. Never sent to the model.
+class SentPart extends AiPart {
+  const SentPart({
+    required this.callId,
+    required this.state,
+    this.installId,
+    this.source,
+    this.hosts = const [],
+    this.hostsMore = false,
+    this.runs = const [],
+    this.handles = const {},
+    this.rateLimited = false,
+  });
+
+  final String callId;
+  final SentState state;
+
+  /// Install id of the source plugin, or null when refused before resolving.
+  final String? installId;
+
+  /// Display name of the source at call time, if known.
+  final String? source;
+
+  /// Hosts contacted during the run; empty when none or not yet known.
+  final List<String> hosts;
+
+  /// Whether additional distinct hosts were contacted beyond [hosts].
+  final bool hostsMore;
+
+  /// Ordered script runs and the input fields the runner received.
+  final List<SentRun> runs;
+
+  /// App-issued handles (`ref`, `next`) mapped to their target metadata.
+  /// Hidden from the model.
+  final Map<String, SentHandle> handles;
+
+  /// Whether the source hit a rate limit or pause during this call.
+  final bool rateLimited;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SentPart &&
+      other.callId == callId &&
+      other.state == state &&
+      other.installId == installId &&
+      other.source == source &&
+      other.hostsMore == hostsMore &&
+      other.rateLimited == rateLimited &&
+      const DeepCollectionEquality().equals(other.hosts, hosts) &&
+      const DeepCollectionEquality().equals(other.runs, runs) &&
+      const DeepCollectionEquality().equals(other.handles, handles);
+
+  @override
+  int get hashCode => Object.hash(
+    callId,
+    state,
+    installId,
+    source,
+    hostsMore,
+    rateLimited,
+    const DeepCollectionEquality().hash(hosts),
+    const DeepCollectionEquality().hash(runs),
+    const DeepCollectionEquality().hash(handles),
+  );
+}
+
+/// Aggregate source-tool usage preserved on a flattened turn's user message
+/// when flattening discards its tool rows (and their [SentPart] details under
+/// S11), so `Retry` after provider cleanup never resets the per-turn /
+/// per-source caps or rate-limit history. Never sent to the model or drawn.
+class SourceUsagePart extends AiPart {
+  const SourceUsagePart({
+    this.sourceRuns = 0,
+    this.runsByInstall = const {},
+    this.rateLimitedInstalls = const {},
+  });
+
+  /// Total source script runs counted in this turn (at least the sum of
+  /// [runsByInstall]; also covers any started record with no install id).
+  final int sourceRuns;
+
+  /// Source script runs per source `installId`.
+  final Map<String, int> runsByInstall;
+
+  /// Source `installId`s that hit a rate limit or pause in this turn.
+  final Set<String> rateLimitedInstalls;
+
+  bool get isEmpty =>
+      sourceRuns == 0 && runsByInstall.isEmpty && rateLimitedInstalls.isEmpty;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SourceUsagePart &&
+      other.sourceRuns == sourceRuns &&
+      const DeepCollectionEquality().equals(
+        other.runsByInstall,
+        runsByInstall,
+      ) &&
+      const DeepCollectionEquality().equals(
+        other.rateLimitedInstalls,
+        rateLimitedInstalls,
+      );
+
+  @override
+  int get hashCode => Object.hash(
+    sourceRuns,
+    const DeepCollectionEquality().hash(runsByInstall),
+    const DeepCollectionEquality().hash(rateLimitedInstalls),
+  );
 }
 
 /// A turn that ended in an error. Holds the contract's code and kind only,

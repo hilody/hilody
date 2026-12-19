@@ -337,14 +337,16 @@ void main() {
         AiToolGroup.trackInfo: 'Song info',
         AiToolGroup.listeningStats: 'Listening stats',
         AiToolGroup.playlists: 'Playlist list',
+        AiToolGroup.onlineSources: 'Online music sources',
         AiToolGroup.playControl: 'Playback control',
         AiToolGroup.queueEdit: 'Edit queue',
         AiToolGroup.playlistCreate: 'Create playlist',
         AiToolGroup.playlistEdit: 'Edit playlist',
       };
-      expect(titles.keys, containsAll(AiToolGroup.values));
+      final visible = AiToolGroup.values.toList();
+      expect(titles.keys, containsAll(visible));
       var written = <String>{};
-      for (final g in AiToolGroup.values) {
+      for (final g in visible) {
         expect(byToggledState(titles[g]!), findsOneWidget);
         await tester.tap(find.text(titles[g]!));
         await tester.pumpAndSettle();
@@ -352,7 +354,7 @@ void main() {
         expect(byToggledState(titles[g]!, on: false), findsOneWidget);
         written.add(g.fullKey);
         // Only the keys tapped so far exist.
-        for (final other in AiToolGroup.values) {
+        for (final other in visible) {
           expect(
             h.store.read(other.fullKey) != null,
             written.contains(other.fullKey),
@@ -362,6 +364,62 @@ void main() {
       }
       handle.dispose();
     });
+
+    testWidgets(
+      'Nguồn nhạc online row sits after Danh sách playlist, toggles ai.tools.online_sources, no count text',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        final h = await openAiSettings(
+          tester,
+          locale: const Locale('vi'),
+          size: const Size(360, 1800),
+        );
+        final playlistsRow = find.text('Danh sách playlist');
+        final onlineTitle = find.text('Nguồn nhạc online');
+        final writeGroup = find.text('Thay đổi · theo quyền của cuộc');
+        expect(onlineTitle, findsOneWidget);
+        expect(
+          find.text(
+            'Tìm và xem nhạc trên nguồn bạn đã cài. '
+            'Chữ tìm được gửi tới nguồn đó; nguồn đã đăng nhập thì tài khoản đi kèm.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.getTopLeft(playlistsRow).dy,
+          lessThan(tester.getTopLeft(onlineTitle).dy),
+        );
+        expect(
+          tester.getTopLeft(onlineTitle).dy,
+          lessThan(tester.getTopLeft(writeGroup).dy),
+        );
+        // No count text anywhere (Q10 A: inline Công cụ section only).
+        expect(find.textContaining('/ 12'), findsNothing);
+        expect(find.textContaining('đang bật'), findsNothing);
+
+        final row = find.ancestor(
+          of: onlineTitle,
+          matching: find.byType(KSwitchRow),
+        );
+        expect(
+          find.descendant(of: row, matching: find.byIcon(KIcons.onlineSearch)),
+          findsOneWidget,
+        );
+        expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+
+        // Default on; tapping toggles ai.tools.online_sources to false and back.
+        expect(byToggledState('Nguồn nhạc online', on: true), findsOneWidget);
+        await tester.tap(onlineTitle);
+        await tester.pumpAndSettle();
+        expect(h.store.read('ai.tools.online_sources'), false);
+        expect(byToggledState('Nguồn nhạc online', on: false), findsOneWidget);
+        await tester.tap(onlineTitle);
+        await tester.pumpAndSettle();
+        expect(h.store.read('ai.tools.online_sources'), true);
+        expect(byToggledState('Nguồn nhạc online', on: true), findsOneWidget);
+        handle.dispose();
+      },
+    );
 
     testWidgets('read and write groups are headed', (tester) async {
       await openAiSettings(tester);

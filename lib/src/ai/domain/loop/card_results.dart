@@ -13,6 +13,10 @@ const internalErrorView = ChatOutcomeView(
   errorCode: AiErrorCode.server,
 );
 
+/// Default timeout for one tool run in `LoopDriver` (longer than
+/// `sourcePortDeadline` so source tools can return their own 25 s outcome).
+const Duration defaultToolTimeout = Duration(seconds: 30);
+
 /// What the model reads for a call that did not run.
 const stoppedByUserText = 'not run: stopped by the user';
 const newMessageText = 'not run: the user sent a new message instead';
@@ -159,33 +163,145 @@ ToolResultPart errorResult(ToolCallPart call, String text) => ToolResultPart(
 );
 
 /// The parts of a card that did not run: the call, its confirm part (when it
-/// had one) with the new [status] and [reason], and the result text.
+/// had one) with the new [status] and [reason], the result text, and an
+/// explicit empty [SentPart] when [isSource] is true.
 List<AiPart> skippedParts(
   AiMessage card,
   ToolCallPart call,
   String text, {
   ConfirmStatus status = ConfirmStatus.denied,
   String? reason,
+  bool isSource = false,
 }) {
   final confirm = confirmOf(card);
   return [
     call,
     if (confirm != null)
-      ConfirmPart(callId: call.id, status: status, reason: reason),
+      ConfirmPart(
+        callId: call.id,
+        status: status,
+        reason: reason,
+        askReason: confirm.askReason,
+      ),
     errorResult(call, text),
+    if (isSource) SentPart(callId: call.id, state: SentState.nothing),
   ];
 }
 
-/// The parts of a finished call: call, its confirm part, the result and, for
-/// a write, what it changed.
+/// Returns an immutable deep copy of [sent] as a [SentPart] with [callId] and
+/// [state], detaching every mutable collection (`hosts`, `runs`, nested
+/// `fields`, `handles`).
+SentPart snapshotSentPart(SentPart sent, {String? callId, SentState? state}) =>
+    SentPart(
+      callId: callId ?? sent.callId,
+      state: state ?? sent.state,
+      installId: sent.installId,
+      source: sent.source,
+      hosts: List<String>.unmodifiable(sent.hosts),
+      hostsMore: sent.hostsMore,
+      runs: List<SentRun>.unmodifiable([
+        for (final r in sent.runs)
+          SentRun(
+            script: r.script,
+            fields: List<SentField>.unmodifiable([
+              for (final f in r.fields)
+                SentField(label: f.label, value: f.value),
+            ]),
+          ),
+      ]),
+      handles: Map<String, SentHandle>.unmodifiable({
+        for (final e in sent.handles.entries)
+          e.key: SentHandle(
+            kind: e.value.kind,
+            value: e.value.value,
+            title: e.value.title,
+          ),
+      }),
+      rateLimited: sent.rateLimited,
+    );
+
+/// Whether [runs] begins with every run of [prefix] in exact order.
+bool sentRunsStartWith(List<SentRun> runs, List<SentRun> prefix) {
+  if (runs.length < prefix.length) return false;
+  for (var i = 0; i < prefix.length; i++) {
+    if (runs[i] != prefix[i]) return false;
+  }
+  return true;
+}
+
+/// Whether [incoming] is a valid start record: it must carry a resolved
+/// non-empty `installId` and a non-empty `runs` list.
+bool isValidStartSent(SentPart incoming) =>
+    (incoming.installId?.trim().isNotEmpty ?? false) &&
+    incoming.runs.isNotEmpty;
+
+/// Whether [incoming] is a valid next start record after [prior]: both must
+/// carry the exact same non-empty `installId`, and [incoming.runs] must
+/// strictly extend [prior.runs] as an ordered prefix (preserving duplicate
+/// runs).
+bool canExtendStartSent(SentPart prior, SentPart incoming) {
+  if (!isValidStartSent(prior) || !isValidStartSent(incoming)) return false;
+  if (incoming.installId != prior.installId) return false;
+  return incoming.runs.length > prior.runs.length &&
+      sentRunsStartWith(incoming.runs, prior.runs);
+}
+
+/// Merges a later [SentPart] with an earlier committed [SentPart] for the same
+/// call so finalization or a later start update never moves usage to another
+/// install, erases an earlier committed start, drops or rewrites prior runs,
+/// or loses a rate-limit flag. When [capRunsAtPrior] is true (after a refused
+/// start with no later accepted start), `runs` stays capped at [prior.runs]
+/// while keeping completion metadata and rate-limit flags for accepted runs.
+SentPart mergeSentParts(
+  SentPart prior,
+  SentPart next, {
+  bool capRunsAtPrior = false,
+}) {
+  if (prior.installId != null &&
+      next.installId != null &&
+      next.installId != prior.installId) {
+    return snapshotSentPart(prior);
+  }
+  final state = next.state == SentState.nothing ? prior.state : next.state;
+  final runs = !capRunsAtPrior && sentRunsStartWith(next.runs, prior.runs)
+      ? next.runs
+      : prior.runs;
+  final hosts = [
+    ...prior.hosts,
+    for (final h in next.hosts)
+      if (!prior.hosts.contains(h)) h,
+  ];
+  final handles = prior.handles.isEmpty
+      ? next.handles
+      : next.handles.isEmpty
+      ? prior.handles
+      : {...prior.handles, ...next.handles};
+  return snapshotSentPart(
+    SentPart(
+      callId: next.callId,
+      state: state,
+      installId: prior.installId ?? next.installId,
+      source: prior.source ?? next.source,
+      hosts: hosts,
+      hostsMore: prior.hostsMore || next.hostsMore,
+      runs: runs,
+      handles: handles,
+      rateLimited: prior.rateLimited || next.rateLimited,
+    ),
+  );
+}
+
+/// The parts of a finished call: call, its confirm part, the result and, when
+/// present, what a write changed ([done]) or what a source call sent ([sent]).
 List<AiPart> finishedParts(
   AiMessage card,
   ToolCallPart call,
   ToolResultPart result, {
   DonePart? done,
+  SentPart? sent,
 }) {
   final confirm = confirmOf(card);
-  return [call, ?confirm, result, ?done];
+  return [call, ?confirm, result, ?done, ?sent];
 }
 
 /// Snake-case form of a card name, for stored codes (`pluginUpdated` ->

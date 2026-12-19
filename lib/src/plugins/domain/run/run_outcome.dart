@@ -76,7 +76,17 @@ class FetchFailureInfo {
 /// [RunNeedsConfig], [RunUnavailable], and for [RunCancelled] when the cancel
 /// came before dispatch.
 sealed class RunOutcome {
-  const RunOutcome();
+  const RunOutcome({this.contactedHosts = const [], this.hostsMore = false});
+
+  /// Distinct hosts of requests actually sent in this run, in first-seen
+  /// order (recorded in the transport right before bytes go out; wildcard
+  /// manifest rules are reported as `*.base`). Empty when nothing ran or no
+  /// request reached the wire.
+  final List<String> contactedHosts;
+
+  /// True when the run contacted more distinct hosts than the per-run cap, so
+  /// additional hosts were contacted beyond [contactedHosts].
+  final bool hostsMore;
 }
 
 /// The script returned data. A sticky [fetchFailure] or [rateLimitSeen] never
@@ -87,6 +97,8 @@ final class RunOk extends RunOutcome {
     this.fetchFailure,
     this.rateLimitSeen,
     this.pluginVersion = '',
+    super.contactedHosts,
+    super.hostsMore,
   });
 
   final String outputJson;
@@ -110,6 +122,8 @@ final class RunScriptError extends RunOutcome {
     this.retryAfter,
     this.fetchFailure,
     this.pluginVersion = '',
+    super.contactedHosts,
+    super.hostsMore,
   });
 
   final RunErrorKind kind;
@@ -125,14 +139,19 @@ final class RunScriptError extends RunOutcome {
 
 /// The run failed for a reason outside the script's report.
 final class RunFailed extends RunOutcome {
-  const RunFailed(this.reason, {this.fetchFailure});
+  const RunFailed(
+    this.reason, {
+    this.fetchFailure,
+    super.contactedHosts,
+    super.hostsMore,
+  });
 
   final RunFailReason reason;
   final FetchFailureInfo? fetchFailure;
 }
 
 final class RunCancelled extends RunOutcome {
-  const RunCancelled(this.reason);
+  const RunCancelled(this.reason, {super.contactedHosts, super.hostsMore});
 
   final RunCancelReason reason;
 }

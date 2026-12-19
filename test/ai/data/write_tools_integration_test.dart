@@ -48,6 +48,7 @@ void main() {
         playlists: PlaylistsPortImpl(store: store, lookup: lookup),
         playbackWrite: FakePlaybackWrite(),
         playlistsWrite: PlaylistsWritePortImpl(store: store),
+        sources: FakeSources(),
       );
     });
 
@@ -139,6 +140,77 @@ void main() {
     });
 
     test(
+      'add_to_playlist with a remote non-Library id promotes it to lib = 1 '
+      'and increments the Library count; excluded local id is refused',
+      () async {
+        final local = await track('Local');
+        final excluded = await track('Excluded');
+        await db.customStatement(
+          'UPDATE tracks SET excluded_at = 1000 WHERE id = ?',
+          [excluded],
+        );
+        final pluginSrc = await addSource(
+          db,
+          kind: SourceKind.plugin,
+          uid: 'src-plugin',
+          name: 'YouTube',
+        );
+        final remote = await addSearchTrack(
+          db,
+          pluginSrc,
+          locator: 'yt-1',
+          title: 'Online Song',
+          status: TrackStatus.remote,
+        );
+        final beforeRow = await (db.select(
+          db.tracks,
+        )..where((t) => t.id.equals(remote))).getSingle();
+        expect(beforeRow.inLibrary, 0);
+        expect(beforeRow.lib, 0);
+        final beforeCount = (await env.library.overview()).songs;
+        expect(beforeCount, 1);
+
+        final uid = await store.createPlaylist(
+          name: 'Online Mix',
+          tracks: [TrackId(local)],
+        );
+        final playlistId = (await store.loadPlaylist(uid))!.summary.id;
+        final addTool = registry.byName('add_to_playlist')!;
+
+        final preview = await addTool.describe({
+          'playlistId': playlistId,
+          'trackIds': [remote, excluded],
+        }, env);
+        expect(preview!.refusal, isNull);
+        expect(preview.tracks.map((t) => t.trackId), [remote]);
+        expect(preview.newToLibrary, 1);
+
+        final o = await addTool.run({
+          'playlistId': playlistId,
+          'trackIds': [remote, excluded],
+        }, env);
+        expect(o.isError, isFalse, reason: o.text);
+        expect(o.done!.added.map((t) => t.trackId), [remote]);
+        expect(o.done!.absent, [excluded]);
+
+        final afterRow = await (db.select(
+          db.tracks,
+        )..where((t) => t.id.equals(remote))).getSingle();
+        expect(afterRow.inLibrary, 1);
+        expect(afterRow.lib, 1);
+        final afterCount = (await env.library.overview()).songs;
+        expect(afterCount, beforeCount + 1);
+
+        // Excluded local id alone is refused.
+        final refused = await addTool.run({
+          'playlistId': playlistId,
+          'trackIds': [excluded],
+        }, env);
+        expect(refused.isError, isTrue);
+      },
+    );
+
+    test(
       'a failing read-back after create does not undo or repeat it',
       () async {
         final a = await track('Once');
@@ -192,6 +264,7 @@ void main() {
           queueIsEmpty: () => h.c.queueState.items.isEmpty,
         ),
         playlistsWrite: FakePlaylistsWrite(),
+        sources: FakeSources(),
       );
       final o = await registry.byName('remove_from_queue')!.run({
         'entryIds': [items[2].entryId],

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -7,7 +8,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/conversation/ai_message.dart';
-import '../../domain/conversation/parts.dart' show ConfirmStatus;
+import '../../domain/conversation/parts.dart'
+    show ConfirmAskReason, ConfirmStatus;
 import '../../domain/loop/card_results.dart'
     show callOf, confirmOf, internalErrorView;
 import '../../domain/loop/driver_results.dart';
@@ -165,6 +167,20 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
     final shownTrackIds = tracks == null
         ? null
         : {for (final t in tracks) t.trackId}.toList();
+    final rawNewToLibrary = preview?.newToLibrary ?? 0;
+    final newToLibrary = rawNewToLibrary <= 0
+        ? 0
+        : tracks == null
+        ? rawNewToLibrary
+        : tracks.isEmpty
+        ? 0
+        : math.min(rawNewToLibrary, tracks.length);
+    final autoAfterSource =
+        confirm?.askReason == ConfirmAskReason.autoAfterSource;
+    final reasons = <String>[
+      if (newToLibrary > 0) l10n.aiChatCardOnlineToLibrary(newToLibrary),
+      if (autoAfterSource) l10n.aiChatCardAutoAfterSource,
+    ];
     final controller = ref.read(chatSessionProvider.notifier);
     final tool = toolDisplayName(l10n, request.tool);
     return KActionCard(
@@ -178,6 +194,7 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
                   : l10n.aiChatCardAllowedByUser,
               toolGroupLabel(l10n, request.tool),
             ]),
+      reason: reasons.isEmpty ? null : reasons.join('\n'),
       body: tracks == null || tracks.isEmpty
           ? null
           : TrackRowsPreview(tracks: tracks),

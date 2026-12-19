@@ -439,5 +439,413 @@ void main() {
         );
       },
     );
+
+    test(
+      'flattening deletes a tool row holding only a SentPart (no blank card)',
+      () async {
+        final u = await addUser(store, chat);
+        final round = await toolRound(
+          store,
+          chat,
+          callId: 'c-sent',
+          blob: '{"b":1}',
+        );
+        await store.transition(
+          round.card,
+          from: AiMessageState.allowed,
+          to: AiMessageState.running,
+        );
+        await store.transition(
+          round.card,
+          from: AiMessageState.running,
+          to: AiMessageState.done,
+          parts: [
+            call('c-sent'),
+            ToolResultPart(
+              id: 'c-sent',
+              name: 'search_source',
+              content: const [TextPart('{"items":[]}')],
+            ),
+            const SentPart(
+              callId: 'c-sent',
+              state: SentState.finished,
+              installId: 'src.yt',
+              source: 'YouTube',
+              hosts: ['youtube.com'],
+              runs: [
+                SentRun(
+                  script: 'search',
+                  fields: [SentField(label: 'query', value: 'hello')],
+                ),
+              ],
+            ),
+          ],
+        );
+        expect(await store.flattenTurn(u), isTrue);
+        final rows = await all();
+        expect(
+          rows.where((m) => m.message.role == AiMessageRole.tool),
+          isEmpty,
+        );
+        final userRow = rows.firstWhere((m) => m.message.id == u);
+        expect(
+          userRow.message.parts.whereType<SourceUsagePart>().single,
+          const SourceUsagePart(sourceRuns: 1, runsByInstall: {'src.yt': 1}),
+        );
+        // Repeated flatten must not double count.
+        expect(await store.flattenTurn(u), isTrue);
+        final afterSecond = (await store.message(u))!.message;
+        expect(
+          afterSecond.parts.whereType<SourceUsagePart>().single,
+          const SourceUsagePart(sourceRuns: 1, runsByInstall: {'src.yt': 1}),
+        );
+      },
+    );
+
+    test(
+      'flattening folds aggregate source usage onto the turn user row without '
+      'keeping discarded tool cards, and survives repeated flatten without '
+      'double counting',
+      () async {
+        final u = await addUser(store, chat);
+        final round = await toolRound(
+          store,
+          chat,
+          callId: 'c-sent',
+          blob: '{"b":1}',
+        );
+        await store.transition(
+          round.card,
+          from: AiMessageState.allowed,
+          to: AiMessageState.running,
+        );
+        await store.transition(
+          round.card,
+          from: AiMessageState.running,
+          to: AiMessageState.done,
+          parts: [
+            call('c-sent'),
+            ToolResultPart(
+              id: 'c-sent',
+              name: 'search_source',
+              content: const [TextPart('{"items":[]}')],
+            ),
+            const SentPart(
+              callId: 'c-sent',
+              state: SentState.finished,
+              installId: 'src.yt',
+              source: 'YouTube',
+              hosts: ['youtube.com'],
+              runs: [
+                SentRun(
+                  script: 'search',
+                  fields: [SentField(label: 'query', value: 'secret-query')],
+                ),
+                SentRun(script: 'home'),
+              ],
+              rateLimited: true,
+            ),
+          ],
+        );
+        // Next round ended in error, so the turn is retryable.
+        final errId = await addStreaming(store, chat);
+        await store.transition(
+          errId,
+          from: AiMessageState.streaming,
+          to: AiMessageState.error,
+          parts: const [ErrorPart(code: 'server', kind: 'server')],
+        );
+
+        expect(await store.clearProviderBlobs(installId: 'plug'), 1);
+        final rows = await all();
+        expect(
+          rows.where((m) => m.message.role == AiMessageRole.tool),
+          isEmpty,
+        );
+        final userRow = rows.firstWhere((m) => m.message.id == u);
+        expect(
+          userRow.message.parts.whereType<SourceUsagePart>().single,
+          const SourceUsagePart(
+            sourceRuns: 2,
+            runsByInstall: {'src.yt': 2},
+            rateLimitedInstalls: {'src.yt'},
+          ),
+        );
+
+        // Re-flattening keeps the same summary without double counting.
+        expect(await store.flattenTurn(u), isTrue);
+        final afterSecond = (await store.message(u))!.message;
+        expect(
+          afterSecond.parts.whereType<SourceUsagePart>().single,
+          const SourceUsagePart(
+            sourceRuns: 2,
+            runsByInstall: {'src.yt': 2},
+            rateLimitedInstalls: {'src.yt'},
+          ),
+        );
+      },
+    );
+
+    test('flattening still drops provider blobs and keeps SentPart on tool rows '
+        'when folding SourceUsagePart onto the user row would exceed partsJsonBytes '
+        'or the user row is unreadable', () async {
+      final small = ConversationStore(
+        db,
+        limits: const ConversationStoreLimits(partsJsonBytes: 512),
+      );
+      addTearDown(small.dispose);
+      // User row fits under 512 bytes on its own, but leaves no room for SourceUsagePart.
+      final u = await addUser(small, chat, 'u' * 450);
+      final round = await toolRound(
+        small,
+        chat,
+        callId: 'c-cap',
+        blob: '{"b":1}',
+      );
+      await small.transition(
+        round.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      const sent = SentPart(
+        callId: 'c-cap',
+        state: SentState.finished,
+        installId: 'src.yt',
+        source: 'YouTube',
+        runs: [
+          SentRun(script: 'search'),
+          SentRun(script: 'detail'),
+        ],
+        rateLimited: true,
+      );
+      await small.transition(
+        round.card,
+        from: AiMessageState.running,
+        to: AiMessageState.done,
+        parts: [
+          call('c-cap'),
+          ToolResultPart(
+            id: 'c-cap',
+            name: 'search_source',
+            content: const [TextPart('{"items":[]}')],
+          ),
+          sent,
+        ],
+      );
+
+      // Does not throw; flattens the turn (drops blobs and tool call/result),
+      // skips folding onto the user row, and keeps SentPart on the tool row.
+      expect(await small.flattenTurn(u), isTrue);
+
+      final userAfter = (await small.message(u))!.message;
+      expect(userAfter.parts.whereType<SourceUsagePart>(), isEmpty);
+      final cardAfter = (await small.message(round.card))!.message;
+      expect(cardAfter.parts, [sent]);
+      final assistantAfter = (await small.message(round.assistant))!;
+      expect(assistantAfter.providerJson, isNull);
+      expect(assistantAfter.message.parts.whereType<ToolCallPart>(), isEmpty);
+
+      // Usage is preserved via the kept SentPart, even across repeated flatten.
+      expect(await small.flattenTurn(u), isTrue);
+      final turnRows = await small.latestTurn(chat);
+      final usage = TurnItemUsage.fromParts([
+        for (final r in turnRows) ...r.message.parts,
+      ]);
+      expect(usage.sourceRuns, 2);
+      expect(usage.runsForSource('src.yt'), 2);
+      expect(usage.isSourceRateLimited('src.yt'), isTrue);
+
+      // Unreadable user row with source usage also flattens blobs while keeping SentPart.
+      final u2 = await addUser(small, chat, 'ok');
+      final round2 = await toolRound(
+        small,
+        chat,
+        callId: 'c-corrupt',
+        blob: '{"b":2}',
+      );
+      await small.transition(
+        round2.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      const sent2 = SentPart(
+        callId: 'c-corrupt',
+        state: SentState.finished,
+        installId: 'src.sc',
+        runs: [SentRun(script: 'search')],
+      );
+      await small.transition(
+        round2.card,
+        from: AiMessageState.running,
+        to: AiMessageState.done,
+        parts: [
+          call('c-corrupt'),
+          ToolResultPart(
+            id: 'c-corrupt',
+            name: 'search_source',
+            content: const [TextPart('{"items":[]}')],
+          ),
+          sent2,
+        ],
+      );
+      await (db.update(db.aiMessages)..where((m) => m.id.equals(u2))).write(
+        const AiMessagesCompanion(partsJson: Value('{corrupt')),
+      );
+
+      expect(await small.flattenTurn(u2), isTrue);
+      expect((await small.message(round2.assistant))!.providerJson, isNull);
+      final card2 = (await small.message(round2.card))!.message;
+      expect(card2.parts, [sent2]);
+      final usage2 = TurnItemUsage.fromParts(card2.parts);
+      expect(usage2.sourceRuns, 1);
+      expect(usage2.runsForSource('src.sc'), 1);
+    });
+  });
+
+  group('putRunningPart', () {
+    const start1 = SentPart(
+      callId: 'c1',
+      state: SentState.started,
+      installId: 'src.yt',
+      source: 'YouTube',
+      runs: [
+        SentRun(
+          script: 'search',
+          fields: [SentField(label: 'query', value: 'one')],
+        ),
+      ],
+    );
+    const start2 = SentPart(
+      callId: 'c1',
+      state: SentState.started,
+      installId: 'src.yt',
+      source: 'YouTube',
+      runs: [
+        SentRun(
+          script: 'search',
+          fields: [SentField(label: 'query', value: 'one')],
+        ),
+        SentRun(script: 'home'),
+      ],
+    );
+
+    test('writes only while running, replaces prior SentPart for same callId, and survives heal to unknown', () async {
+      final round = await toolRound(store, chat, callId: 'c1');
+      // Allowed: refused, writes nothing.
+      expect(await store.putRunningPart(round.card, start1), isFalse);
+      expect(
+        (await store.message(round.card))!.message.parts.whereType<SentPart>(),
+        isEmpty,
+      );
+
+      await store.transition(
+        round.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      expect(await store.putRunningPart(round.card, start1), isTrue);
+      expect(
+        (await store.message(round.card))!.message.parts.whereType<SentPart>(),
+        [start1],
+      );
+
+      // Second put replaces the first SentPart instead of duplicating it.
+      expect(await store.putRunningPart(round.card, start2), isTrue);
+      expect(
+        (await store.message(round.card))!.message.parts.whereType<SentPart>(),
+        [start2],
+      );
+
+      // Healing running -> unknown (crash/restart) keeps the start record.
+      await store.transition(
+        round.card,
+        from: AiMessageState.running,
+        to: AiMessageState.unknown,
+      );
+      final healed = (await store.message(round.card))!;
+      expect(healed.message.state, AiMessageState.unknown);
+      expect(healed.message.parts.whereType<SentPart>(), [start2]);
+
+      // Once unknown (not running), putRunningPart refuses and never resurrects.
+      expect(await store.putRunningPart(round.card, start1), isFalse);
+      final after = (await store.message(round.card))!;
+      expect(after.message.state, AiMessageState.unknown);
+      expect(after.message.parts.whereType<SentPart>(), [start2]);
+    });
+
+    test('refuses pending, done, error, and skipped rows', () async {
+      final pending = await toolRound(
+        store,
+        chat,
+        callId: 'cp',
+        needsConfirm: true,
+      );
+      expect(await store.putRunningPart(pending.card, start1), isFalse);
+
+      final done = await toolRound(store, chat, callId: 'cd');
+      await finishCard(store, done.card, 'cd');
+      expect(await store.putRunningPart(done.card, start1), isFalse);
+      expect(
+        (await store.message(done.card))!.message.state,
+        AiMessageState.done,
+      );
+
+      final skipped = await toolRound(store, chat, callId: 'cs');
+      await store.transition(
+        skipped.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.skipped,
+      );
+      expect(await store.putRunningPart(skipped.card, start1), isFalse);
+    });
+
+    test('sweepAfterCrash keeps start record on unknown row', () async {
+      final round = await toolRound(store, chat, callId: 'c1');
+      await store.transition(
+        round.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      expect(await store.putRunningPart(round.card, start1), isTrue);
+
+      final sweep = await store.sweepAfterCrash();
+      expect(sweep.unknown, 1);
+      final after = (await store.message(round.card))!;
+      expect(after.message.state, AiMessageState.unknown);
+      expect(after.message.parts.whereType<SentPart>(), [start1]);
+    });
+
+    test('part over row cap throws AiStoreTooLarge without mutating the running row', () async {
+      final small = ConversationStore(
+        db,
+        limits: const ConversationStoreLimits(partsJsonBytes: 512),
+      );
+      addTearDown(small.dispose);
+      final round = await toolRound(small, chat, callId: 'cb');
+      await small.transition(
+        round.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      final huge = SentPart(
+        callId: 'cb',
+        state: SentState.started,
+        installId: 'src.yt',
+        runs: [
+          SentRun(
+            script: 'search',
+            fields: [SentField(label: 'query', value: 'x' * 600)],
+          ),
+        ],
+      );
+      await expectLater(
+        () => small.putRunningPart(round.card, huge),
+        throwsA(isA<AiStoreTooLarge>()),
+      );
+      final after = (await small.message(round.card))!;
+      expect(after.message.state, AiMessageState.running);
+      expect(after.error, isNull);
+      expect(after.message.parts.whereType<SentPart>(), isEmpty);
+    });
   });
 }

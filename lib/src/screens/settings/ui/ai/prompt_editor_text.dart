@@ -27,6 +27,7 @@ String promptToolGroupName(AppLocalizations l10n, AiToolGroup group) =>
       AiToolGroup.trackInfo => l10n.aiSetToolTrackInfo,
       AiToolGroup.listeningStats => l10n.aiSetToolListeningStats,
       AiToolGroup.playlists => l10n.aiSetToolPlaylists,
+      AiToolGroup.onlineSources => l10n.aiSetToolOnlineSources,
       AiToolGroup.playControl => l10n.aiSetToolPlayControl,
       AiToolGroup.queueEdit => l10n.aiSetToolQueueEdit,
       AiToolGroup.playlistCreate => l10n.aiSetToolPlaylistCreate,

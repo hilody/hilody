@@ -635,6 +635,45 @@ void main() {
       EngineFetchOutcome.network,
     );
   });
+  test(
+    'contactedHosts records only requests actually sent on the wire',
+    () async {
+      // Blocked DNS address (private IP): openUrl fails before sending bytes.
+      final privateCtx = job(
+        manifest: const {'private.example.test'},
+        consented: const {'private.example.test'},
+      );
+      final blockedAddr = await handler().handle(
+        req('https://private.example.test/x'),
+        privateCtx,
+      );
+      expect(blockedAddr.outcome, EngineFetchOutcome.blockedHost);
+      expect(privateCtx.contactedHosts, isEmpty);
+
+      // Refused before sending (no consent / bad method / spacing expired).
+      final refusedCtx = job(consented: const {});
+      expect(
+        (await handler().handle(req(onServer('/')), refusedCtx)).outcome,
+        EngineFetchOutcome.notConsented,
+      );
+      expect(refusedCtx.contactedHosts, isEmpty);
+
+      // Sent request still in flight when cancelled: host is already recorded.
+      final arrived = Completer<void>();
+      server.handler = (r) async {
+        if (!arrived.isCompleted) arrived.complete();
+        await Completer<void>().future;
+      };
+      final cancel = RunCancel();
+      final inFlightCtx = job(cancel: cancel);
+      final pending = handler().handle(req(onServer('/slow')), inFlightCtx);
+      await arrived.future;
+      cancel.cancel();
+      final cancelled = await pending;
+      expect(cancelled.outcome, EngineFetchOutcome.abandoned);
+      expect(inFlightCtx.contactedHosts, [_host]);
+    },
+  );
 }
 
 class _ThrowingClient extends PluginHttpClient {
@@ -643,6 +682,7 @@ class _ThrowingClient extends PluginHttpClient {
     PluginHttpRequest request, {
     required Duration deadline,
     CancelToken? cancel,
+    void Function()? onSending,
   }) => throw StateError('client');
 }
 
@@ -656,6 +696,7 @@ class _FailingClient extends PluginHttpClient {
     PluginHttpRequest request, {
     required Duration deadline,
     CancelToken? cancel,
+    void Function()? onSending,
   }) async => Err(failure);
 }
 

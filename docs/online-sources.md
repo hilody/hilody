@@ -15,8 +15,9 @@ online browse/search/detail/genre/menu UI). See [stream-proxy.md](stream-proxy.m
 - `domain/`: `contract/`, `failure/` (`OnlineFailure`, `decideOnlineRun`),
   `link/`, `paging/`, `source/`, `tracks/` (`persistableCoverUrl`, `playWindow`).
 - `data/`: `contract/`, `run/` (`InstallRunQueue`, `StreamingRunClient`,
-  `OnlineBrowseClient`, `BrowseRunner`, `run_reads.dart`), `tracks/`
-  (`ensurePluginSource`, `OnlineTrackWriter`, `card_refs.dart`), `cache/`
+  `OnlineBrowseClient`, `BrowseRunner`, `AiRunOptions`, `run_reads.dart`),
+  `tracks/` (`ensurePluginSource`, `OnlineTrackWriter`,
+  `online_track_inserts.dart`, `card_refs.dart`), `cache/`
   (`OnlineCoverCache`, `DiskLru`, `CoverInstalls`, `OnlineCoverColors`),
   `lyrics/` (`OnlineSourceLyrics`), `link/` (`matchLinkPattern`), `lookup/`,
   `playback/` (`OnlineRemotePlayback`), `proxy/` ([stream-proxy.md](stream-proxy.md)).
@@ -73,11 +74,32 @@ scripts.
   matches the track's `account` (failing closed on error) both before queueing
   and when its turn arrives, runs `StreamingRunClient.lyrics` with
   `pausesOnRateLimit: false` so lyrics rate limits never pause playback.
-- **`OnlineBrowseClient` (`BrowseRunner`).** Requires `DeclaredScripts`
+- **`OnlineBrowseClient` (`BrowseRunner`) and `StreamingRunClient.search` lock
+  checks.** `OnlineBrowseClient` requires `DeclaredScripts`
   (`onlineSourceScriptsProvider`, ready only when manifest parses and Free lock
-  is off), re-checks the lock when its queue turn starts, refuses fixed script
-  keys (`search`, `stream`, `autocomplete`, etc.) in custom calls, and validates
-  ids (`idProblem`) and pasted links (`checkPastedLink`) before running.
+  is off), refuses fixed script keys (`search`, `stream`, `autocomplete`, etc.)
+  in custom calls, and validates ids (`idProblem`) and pasted links
+  (`checkPastedLink`) before running. Both `BrowseRunner` and
+  `StreamingRunClient.search` (`streamingRunClientProvider` wired to
+  `onlineStreamingLocksProvider`) check the Free lock before queueing and again
+  when their queue turn starts, failing closed (`noScript`) on lock or read
+  error.
+- **AI caller options (`AiRunOptions`, `ai_run_options.dart`).** Optional
+  `aiOptions` on `StreamingRunClient.search` and `OnlineBrowseClient` (`home`,
+  `genres`, `page`, `album`, `playlist`, `artist`, `related`); `null` keeps the
+  default Online-tab behaviour unchanged. Supports `yieldsToPriority` (cut once
+  by any priority waiter including non-urgent prefetch), `maxWait` (queue wait
+  cap -> `busy`, applied to retry waits too when yielding), `refreshAlbums:
+  false` (skips the fire-and-forget album refresh in `finishOnlineRun`),
+  `onStart` (awaited at the queue turn after the lock check and bounded by
+  `onStartTimeout` = 5 s; `false`, a throw, timeout, or turn cancellation
+  settles immediately as `OnlineAbandoned` without dispatching or retrying, no
+  failure report, and any late completion never dispatches; after `true`, the
+  Free lock is rechecked fail-closed and `turn.isCancelled` is rechecked before
+  `PluginRunner.run`), and `onFinish` (synchronous `void Function(RunOutcome)`
+  observer receiving the raw `RunOutcome` carrying `contactedHosts` and
+  `hostsMore`; thrown errors are caught and logged by error type only without
+  changing the run outcome or queue retry).
 - **Isolate output reading (`run_reads.dart`).** Outputs > 64 KiB parse on a
   worker isolate using top-level functions (never capturing client/DB closures).
   Rejected outputs call `reportRejectedOutput` with fixed reasons; `reportProxyFailure`
@@ -117,9 +139,19 @@ sheet: current, pinned (Pro), rest (newest use, then install order).
 `lib/src/online/ui/sheet/source_row.dart` currently implements `usedLine` and
 `_capability` inline.
 
-**`OnlineTrackWriter` (`lib/src/online/data/tracks/online_track_writer.dart`).**
-Tracks are created **only** on user actions (`upsertCards` 1..200, `addToLibrary`
-1..1000, `saveAsNewPlaylist` 1..1000); the proxy never writes.
+**`OnlineTrackWriter` (`lib/src/online/data/tracks/online_track_writer.dart`,
+`online_track_inserts.dart`).** Tracks are created on user actions
+(`upsertCards` 1..200, `addToLibrary` 1..1000, `saveAsNewPlaylist` 1..1000);
+the proxy never writes. **AI-read exception:** AI source reads call
+`insertMissingCards(installId, cards, {cancelled})` (0..200) to obtain track ids
+for play/queue/playlist tools without mutating existing rows — it inserts hidden
+remote rows only for cards missing `(source, rel_path)`, returns ids in input
+order, leaves existing rows untouched (no snapshot, names, refs, or language
+detection refresh, and no `notifyUpdates` when nothing new is inserted), returns
+`[]` on an empty list without throwing, keeps the live-plugin TOCTOU check, and
+checks `cancelled` after preparation reads and inside the transaction before
+writing/committing (rolling back with `OnlineWriteCancelled` and notifying
+nothing).
 
 - **Transaction and TOCTOU guard.** Reads plugin row, manifest, config, storage,
   and title languages (batches of 500 via `RustTitleLanguageDetector`, skipped

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/online/data/run/ai_run_options.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_detail.dart';
@@ -60,6 +61,7 @@ class _InstantBrowse extends FakeDetailBrowse {
     String? next,
     String? albumTitle,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) async => detailOk(tracks: ['1']);
 
   @override
@@ -68,6 +70,7 @@ class _InstantBrowse extends FakeDetailBrowse {
     String id, {
     String? next,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) async => detailOk(tracks: ['1']);
 
   @override
@@ -76,6 +79,7 @@ class _InstantBrowse extends FakeDetailBrowse {
     String id, {
     String? next,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) async => detailOk(tracks: ['1']);
 }
 

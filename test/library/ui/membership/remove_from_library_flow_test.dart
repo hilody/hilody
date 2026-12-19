@@ -169,6 +169,13 @@ class _StubTrackLookup implements TrackLookup {
   Future<({List<TrackHit> visible, List<int> absent})> visibleOf(
     List<int> ids,
   ) => playableOf(ids);
+
+  @override
+  Future<({List<TrackHit> visible, List<int> absent, int newToLibrary})>
+  savableOf(List<int> ids) async {
+    final r = await playableOf(ids);
+    return (visible: r.visible, absent: r.absent, newToLibrary: 0);
+  }
 }
 
 Future<List<({String uid, String sortKey, int addedAt, int? deletedAt})>>

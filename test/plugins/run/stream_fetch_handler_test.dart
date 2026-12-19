@@ -180,6 +180,22 @@ void main() {
       expect(reply.outcome, EngineFetchOutcome.network);
     });
 
+    test('a stream open whose connect fails still records the host', () async {
+      final ctx = streamJob();
+      final table = StreamTable(ctx.cancel);
+      addTearDown(table.dispose);
+      final hung = PluginHttpClient(
+        resolver: resolver.call,
+        dialer: HangingDialer().call,
+        context: trustingTestCert(),
+        connectLimit: const Duration(milliseconds: 200),
+      );
+      final reply = await handler(streams: PluginHttpStreamClient(hung))
+          .handle(openCall(1, _url), ctx, table);
+      expect(reply.outcome, EngineFetchOutcome.network);
+      expect(ctx.contactedHosts, [judgementHost]);
+    });
+
     test('a 429 answer is an answer and the run notes the wait', () async {
       server.handler = (r) async {
         r.response.statusCode = 429;
@@ -538,11 +554,17 @@ class _LateClient extends PluginHttpStreamClient {
     required Duration deadline,
     CancelToken? cancel,
     Duration? lifetime,
+    void Function()? onSending,
   }) async {
     entered.complete();
     // reuse-ok: test-real-sleep: simulated-latency: a transport that finishes the open after the job was cancelled
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    return super.open(request, deadline: deadline, lifetime: lifetime);
+    return super.open(
+      request,
+      deadline: deadline,
+      lifetime: lifetime,
+      onSending: onSending,
+    );
   }
 }
 
@@ -557,6 +579,7 @@ class _FailingOpenClient extends PluginHttpStreamClient {
     required Duration deadline,
     CancelToken? cancel,
     Duration? lifetime,
+    void Function()? onSending,
   }) async => Err(failure);
 }
 
@@ -569,5 +592,6 @@ class _ThrowingClient extends PluginHttpStreamClient {
     required Duration deadline,
     CancelToken? cancel,
     Duration? lifetime,
+    void Function()? onSending,
   }) => throw StateError('client');
 }

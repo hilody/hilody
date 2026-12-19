@@ -42,7 +42,7 @@ default); every `encode` throws `ArgumentError` on limit violations.
 |---|---|---|
 | `ai.default_permission` | `ask` | `readOnly`, `ask`, `auto` (`AiPermission`) for new chats |
 | `ai.instructions` | `''` | Standing user instructions, <= `instructionsMaxChars` (`2000` code points) |
-| `ai.tools.<group>` | `true` | 11 per-group privacy switches (`AiToolGroup`) |
+| `ai.tools.<group>` | `true` | 12 per-group privacy switches (`AiToolGroup`, including `online_sources`) |
 | `ai.var_bypass` | `false` | Allows prompt variables to read from a disabled tool group |
 | `ai.auto_ask` | `true` | Shows confirmation dialog before enabling `auto` permission |
 | `ai.last_plugin` | `null` | Last-used `ai-chat` plugin `installId` |
@@ -51,12 +51,16 @@ default); every `encode` throws `ArgumentError` on limit violations.
 ## Tools, privacy groups, and adapter workarounds
 
 `aiToolRegistryProvider` (`lib/src/ai/state/chat_providers.dart`) registers
-**15 built-in tools** via `AiToolRegistry([readToolProvider, writeToolProvider])`
-across 11 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`).
+**18 built-in tools** via `AiToolRegistry([readToolProvider, sourceToolProvider, writeToolProvider])`
+across 12 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`,
+all exposed in AI Settings).
 A disabled group hides its tools from the model and causes `mayExecute` to
-refuse them.
+refuse them. `AiTool.run` validates arguments against the schema (returning an
+error outcome on schema failures without crash reporting) and lets unexpected
+exceptions from `call` propagate to `ToolBatch` so `ctx.report(e, s)` receives
+the error and stack trace while storing `'tool failed'`.
 
-| Risk | Tools (15 total) | `AiToolGroup` (`ai.tools.<key>`) |
+| Risk | Tools (18 total) | `AiToolGroup` (`ai.tools.<key>`) |
 |---|---|---|
 | Read (9) | `get_now_playing` | `now_playing` |
 | Read | `get_queue` | `queue` |
@@ -65,20 +69,31 @@ refuse them.
 | Read | `get_track_info` | `track_info` |
 | Read | `get_listening_stats` | `listening_stats` |
 | Read | `list_playlists`, `get_playlist_tracks` | `playlists` |
+| Read (3) | `list_sources`, `search_source`, `browse_source` | `online_sources` |
 | Write (6) | `play_tracks` | `play_control` |
 | Write | `queue_tracks`, `remove_from_queue` | `queue_edit` |
 | Write | `create_playlist` (`playlistNameMax = 100`) | `playlist_create` |
 | Write | `add_to_playlist`, `remove_from_playlist` | `playlist_edit` |
 
 - **Adapter workarounds (`lib/src/ai/data/tool_env_*.dart`):**
-  - `playableOf` vs `visibleOf`: `get_now_playing`, `get_queue`, `play_tracks`,
-    `queue_tracks`, the now-playing / queue variables (`{{now_playing}}`,
-    `{{title}}`, `{{artist}}`, `{{album}}`, `{{queue}}`), and the now-playing
-    chip resolve tracks via `playableOf` (`forPlay: true`) so online/non-Library
-    playing or queued songs stay addressable; lyrics (`get_lyrics` and
-    `{{lyrics}}`), library reads, and playlist writes stay on `visibleOf`
-    (explicit lyrics policy). `get_queue` and `{{queue}}` share `queueEntryRow`
-    (`tool_rows.dart`), blanking the `trackId` cell of unavailable entries.
+  - `playableOf` vs `savableOf` vs `visibleOf`: `get_now_playing`, `get_queue`,
+    `play_tracks`, `queue_tracks`, the now-playing / queue variables
+    (`{{now_playing}}`, `{{title}}`, `{{artist}}`, `{{album}}`, `{{queue}}`),
+    and the now-playing chip resolve tracks via `playableOf` (`forPlay: true`)
+    so online/non-Library playing or queued songs stay addressable.
+    `create_playlist` and `add_to_playlist` (including `playlistId: 0`
+    Favorites) resolve via `savableOf` (`forSave: true`, SQL
+    `savableTrackWhere`: `lib = 1 OR (status = 'remote' AND dup_hidden = 0)`),
+    accepting Library songs and non-duplicate-hidden online songs while
+    refusing excluded local files, missing, hidden, and duplicate-hidden rows.
+    Saving an online song to a user playlist or Favorites puts it in the
+    Library (`in_library = 1`, `lib = 1` via the `playlist_entries_library_*`
+    triggers, matching the Online tab's "Add to playlist"); `ToolPreview.newToLibrary`
+    counts picked online songs not yet in the Library for the confirm card.
+    `remove_from_playlist`, lyrics (`get_lyrics` and `{{lyrics}}`), and library
+    reads stay on `visibleOf` (explicit lyrics policy). `get_queue` and
+    `{{queue}}` share `queueEntryRow` (`tool_rows.dart`), blanking the
+    `trackId` cell of unavailable entries.
   - `PlaylistsWritePortImpl.add` (`tool_env_write.dart`): `PlaylistStore.addToPlaylists`
     returns counts only (`added`, `skipped`), so the adapter reads the playlist
     before the write to derive `addedTrackIds` for `DonePart` cards.
@@ -90,13 +105,138 @@ refuse them.
     via `joinRow` / `escapeCell` (200-rune cell clip, escaping `\`, `|`, CR, LF)
     under `toolResultMaxBytes = 16 KiB` (`listResult` binary-searches the
     fitting row prefix and emits `truncated: true` + `nextOffset`).
-  - `songRowIdColumn` (`tool_rows.dart`) maps the 7 song-returning read tools to
-    their track-ID column (only those tools populate `ChatKnownTracks` for
-    `[[t:ID]]` rendering).
-  - Per-turn write caps (`item_caps.dart`): `maxAddedItemsPerTurn = 200`,
-    `maxRemovedItemsPerTurn = 50`. `TurnItemUsage.fromParts` counts persisted
-    `DonePart` rows across the current turn so retries or restarts never reset
+  - `songRowIdColumn` (`tool_rows.dart`) maps the 9 song-returning read tools to
+    their track-ID column (`search_source: 0`, `browse_source: 0`, plus the 7
+    library/playback tools; only those tools populate `ChatKnownTracks` for
+    `[[t:ID]]` rendering). Source tools put songs only in `items`, keep
+    collections/genres/tabs in their own arrays, and never emit a top-level
+    `trackId` key so non-song rows never leak into `knownTrackIds`.
+  - Per-turn write and source caps (`item_caps.dart`): `maxAddedItemsPerTurn = 200`,
+    `maxRemovedItemsPerTurn = 50`, `maxSourceRunsPerTurn = 8`,
+    `maxSourceRunsPerSource = 4`. `TurnItemUsage.fromParts` counts persisted
+    `DonePart` and non-empty `SentPart` rows across the current turn (and
+    collects rate-limited source install ids) so retries or restarts never reset
     the budget.
+  - **Sent record & handle lookup (`parts.dart`, `parts_codec.dart`, `tool_env.dart`, `tool_batch.dart`, `card_results.dart`, `loop_context.dart`):**
+    Source tools report what they sent via `ToolSent` (persisted as `SentPart`,
+    never sent to the model: `history_turns._wirePart` drops it). Before each
+    plugin script starts, the tool must await `ToolEnv.recordSent` passing the
+    whole cumulative record so far (all runs and handles of the call; `state`
+    is stored as `started`), and must **not** start the run when `recordSent`
+    returns `false` or throws. `recordSent` deep-copies the record before any
+    `await`, requires every start to carry a resolved non-empty `installId` and
+    non-empty `runs`, binds the call to the first committed `installId`, and
+    requires every later start to keep the exact same `installId` and strictly
+    extend the committed `runs` as an ordered prefix (without deduplicating
+    repeated runs); invalid or incompatible starts return `false` before
+    dispatch. Valid starts write onto the `running` tool row via
+    `ConversationStore.putRunningPart` (CAS on `state = 'running'`, replacing
+    any prior `SentPart` for the same `callId`; oversized parts throw
+    `AiStoreTooLarge` without mutating the running row, and `recordSent` treats
+    `LoopStoreTooLarge` as `false` / not sent), so timeouts, thrown calls, and
+    restarts (`healRunning` / `sweepAfterCrash` to `unknown`) keep the committed
+    start record. After a refused start (until a later accepted start),
+    finalization stores explicit `SentState.nothing` when nothing was committed
+    or caps final `runs` at the committed snapshot (retaining accepted
+    completion metadata and `rateLimited`). On `done` / `error`, final
+    `ToolOutcome.sent` **merges** with the committed start (`mergeSentParts`)
+    rather than replacing it: a conflicting `installId` keeps the committed
+    record intact, and a conflicting final (empty, fewer runs, or non-matching
+    prefix) keeps the committed `runs` and `rateLimited` flag. Refusals, skips,
+    and unstarted failures on `online_sources` calls record an explicit
+    `SentState.nothing` (when it fits in `partsJsonBytes`).
+    `ToolEnv.sourceRefs()` reads `SentPart.handles` across all turns of the
+    same conversation (without loading provider blobs), scoped by `installId`,
+    and is called at most once per tool call.
+  - **Music-source tools (`source_port.dart`, `source_info.dart`, `source_answer.dart`, `source_budget.dart`, `source_refs.dart`, `source_tools.dart`, `browse_source_tool.dart`, `source_tool_outcome.dart`, `ai/data/source_port_impl.dart` + parts):**
+    - **Frozen names and arguments:** `list_sources()` (no network; returns
+      `current`, `items` as `sourceId|name|state|pages` with paused retry
+      seconds), `search_source(query, source?, limit?, next?)` (`query` trimmed
+      1–200 Unicode code points; `limit` 1–50 default 20; no `offset`), and
+      `browse_source(page, source?, ref?, trackId?, limit?, next?)` (`page`
+      enum `home|genres|genre|tab|album|playlist|artist|related`; `page` enum
+      and result fields may only grow). `source` resolves by install id or
+      unique case-insensitive name; omitted `source` uses `OnlineSourcesView.currentId`
+      and refuses with a `list_sources` hint when not `ready` (never silently
+      switches, never writes `online.sources` or `plugins.streamingSlot`). A
+      refusal for a paused source preserves the resolved install on
+      `ToolSent(state: SentState.nothing, installId, source, rateLimited: true)`
+      so the rest of the turn keeps refusing that source even if its pause timer
+      expires (the next turn accepts it again); rate-limited failures use
+      `"source is rate-limited, retry after N s; do not retry this turn"`, while
+      user pauses stay `"source is paused ..."`. For `related`, omitted `source`
+      uses the seed song's live plugin install (`status = 'remote'`,
+      `dup_hidden = 0`, `sources.root` + account match); an explicit `source`
+      must match.
+    - **App-issued handles (`source_refs.dart`):** Raw plugin ids, genre/tab
+      script inputs, and `next` tokens are never exposed to or accepted from
+      the model. Results issue non-numeric row-scoped handles (`a<rowId>.<n>`
+      collections, `g<rowId>.<n>` genres, `t<rowId>.<n>` tabs, `n<rowId>` next)
+      using `ToolEnv.callRowId` (set from `card.id` in `ToolBatch._execute`)
+      and store their target metadata in `SentPart.handles`. Item handles
+      resolve only within the same conversation, matching `installId`, and
+      matching kind; `next` handles additionally store their origin page kind
+      and target (`SourceNextOrigin`: trimmed query, collection/script value, or
+      seed track id) and resolve only for the same install, page kind, and
+      target (failing closed on mismatch or unknown origin). Any other value is
+      refused (`ref not from a result; search again`, `SentState.nothing`)
+      before any run. Flattened turns drop `SentPart`s and their handles, so the
+      model searches again if needed.
+    - **Sent record, per-start caps, priority-cut retries, and cancellation (`source_port_impl.dart`, `source_page_reads.dart`, `source_sent_tracker.dart`):**
+      Runs go through `streamingRunClientProvider` (with Free lock wired) and
+      `onlineBrowseClientProvider` with `AiRunOptions(yieldsToPriority: true,
+      maxWait: 5 s, refreshAlbums: false)`. Before every `recordSent` start
+      (including `home` first-tab fetches and priority-cut retries),
+      `_SentTracker` checks the remaining per-turn (`8`) and per-source (`4`)
+      allowance against the turn usage captured at tool entry plus runs already
+      committed in the call, and blocks any further start once `rateLimitSeen`
+      (or a rate-limit/pause outcome) has been seen — returning already-fetched
+      `home` tabs without starting the first tab. `onStart` awaits
+      `env.recordSent` with the cumulative `runs` prefix built from
+      `request.input` (rechecking `cancelled()` and the time budget right before
+      returning `true`, keeping the queue slot free of slow work); `onFinish`
+      collects distinct `contactedHosts` (up to 32), carries `outcome.hostsMore`
+      (and sets `hostsMore` if combined distinct hosts exceed 32) into the final
+      `ToolSent` and persisted `SentPart` (`hostsMore` defaults to `false` on
+      older rows), and records rate-limit state without resending `recordSent`.
+      When a priority waiter cuts and the queue retries a run, the retry
+      `onStart` strictly extends the committed `runs` prefix; if the retry start
+      is refused (`false` or out of cap), that attempt is treated as not sent
+      without erasing the earlier committed attempt, and the final record never
+      double counts runs. A single 25 s elapsed-time budget starts at tool entry
+      (covering source reads, settlement, and script runs), refusing starts once
+      spent and passing only the remaining time to the cancel scope;
+      `SourcePortImpl` polls `env.cancelled` every 250 ms to fire `RunCancel`,
+      and passes a cancellation predicate into
+      `OnlineTrackWriter.insertMissingCards` so cancellation during writer
+      preparation or before transaction commit rolls back without writing,
+      notifying, or crash reporting. Expected model/data errors (bad query
+      length, URL-shaped id, `OnlineWriteRefused`, `OnlineWriteCancelled`,
+      cold-provider 5 s settled-read timeout) map to short error text without
+      crash reporting.
+    - **Insert-at-read and expiry:** Results cap `songs + collections <= limit`
+      and pre-budget all sections against `toolResultMaxBytes` (16 KiB) with
+      worst-case id/handle widths before calling
+      `OnlineTrackWriter.insertMissingCards` so only kept songs are inserted
+      (0-song pages do not insert; existing Library rows are untouched with no
+      table notifications; `home` returns tabs + first tab's non-lazy sections
+      only; album/playlist `description` is omitted and all text runs through
+      `sanitizeText`). Unreferenced hidden remote rows expire via 24 h GC
+      (`docs/database.md`); stale song ids return `"not found (online results
+      expire after a day; search again)"`.
+    - **Residual injection & account risk:** Remote titles, artist names, and
+      collection names are untrusted third-party text. Although handles prevent
+      forged plugin ids, `description` is dropped, `query` is shown in full on
+      the card, and per-turn caps (8 total / 4 per source, stop after rate
+      limit) bound outbound calls, and in `auto` mode destructive writes
+      (`play_tracks`, `remove_from_queue`, `remove_from_playlist`;
+      `AiTool.destructive`) require confirmation after a source read in the
+      same turn, prompt injection inside returned titles could still attempt to
+      steer follow-up `query` strings or non-destructive Auto-mode writes
+      (`queue_tracks`, `create_playlist`, `add_to_playlist`). The rule covers
+      only the turn that read a source: after the user's next message, a
+      destructive Auto-mode write runs without a card again. Signed-in source
+      plugins send requests with the user's configured account.
 
 ## Prompt input, variables, and untrusted-data fencing
 
@@ -138,6 +278,13 @@ refuse them.
     `Done(limitReached: true)`, `TurnInspector` reports `TurnState.error` with
     the limit card, and `retry` never starts a model round or runs open calls
     (a new user message starts a new turn normally).
+  - **Retry after a partial answer (`chat_input_builder.dart`):**
+    `buildChatInput` drops trailing assistant messages that carry no tool
+    call (the partial text of a reply cut by a provider error, or a stopped
+    reply), so the request always ends with the user message or a tool
+    result. Providers such as Gemini reject a request that ends with a model
+    turn. The stored row and its partial text stay in the chat; only the
+    request changes, and the model answers that turn again.
   - **Failed skip / result transition safety (`tool_batch.dart`, `chat_loop.dart`, `card_results.dart`, `loop_driver.dart`):**
     If a sibling skip or a result transition throws, `ToolBatch` stops the batch
     immediately (`BatchEnd.failed`, no further calls run) and the turn ends in
@@ -254,8 +401,8 @@ refuse them.
   the finished flight's `TurnState.error` + view when that flight ended in
   error, while a parked Stop after an older error ends `idle` when it succeeds.
   **Session-scoped Stop latch (`StopDebtTracker` / `aiStopDebtProvider`):**
-  captured while `Ref` is valid (so provider invalidation during an in-flight
-  Stop never reads a disposed `Ref`) and registered synchronously with an
+  captured while `Ref` is valid (alongside `aiToolRegistryProvider`, so
+  provider invalidation during an in-flight Stop never reads a disposed `Ref`) and registered synchronously with an
   ownership token when a Stop close begins (a successful close clears only its
   own token, so a stale completion cannot clear newer debt or resurrect settled
   debt). If a user Stop cannot commit (including Stop arriving during a paused
@@ -292,23 +439,35 @@ refuse them.
   state inside the same `completeRound` transaction (never queued `allowed` and
   never re-checked later against changed library state or `maxRounds`): parser
   refusals (unoffered/unknown tool, final-round call, unparsed arguments) are
-  inserted `skipped` with `refusalText`; ask-mode writes whose `describe`
-  preview (run with current `turnUsage`) refuses are inserted `error` with the
-  refusal text, or `error` + `limit_reached` when the turn item limit is hit
-  (other non-terminal calls of that round are inserted `skipped` with
-  `limitSkippedText` and the turn ends with the limit card). `ToolBatch._storedRefusal`
-  remains only as a fallback for rows stored before this change. Right before
-  any `allowed` call moves `allowed -> running` (reads and writes alike),
-  `mayExecute` verifies:
+  inserted `skipped` with `refusalText`; writes that require confirmation
+  (`AiPermission.ask` writes, and `AiPermission.auto` destructive writes —
+  `play_tracks`, `remove_from_queue`, `remove_from_playlist` — when the turn
+  already read sources via `turnReadSources(snap.turnParts)` or an earlier call
+  in the same round is a source tool) run `describe` preview with current
+  `turnUsage`: preview refusals are inserted `error` with the refusal text, or
+  `error` + `limit_reached` when the turn item limit is hit (other non-terminal
+  calls of that round are inserted `skipped` with `limitSkippedText` and the
+  turn ends with the limit card), and otherwise inserted `pending` with a
+  `ConfirmPart` so the existing confirm / allow / deny flow runs.
+  `ToolBatch._storedRefusal` remains only as a fallback for rows stored before
+  this change. Right before any `allowed` call moves `allowed -> running`
+  (reads and writes alike), `mayExecute` verifies:
   1. tool exists and `tool.risk != ToolRisk.external`;
-  2. writes are refused in `AiPermission.readOnly`, and in `AiPermission.ask`
-     when `approvedHash == null` (`ExecRefusal.notApproved`);
+  2. writes are refused in `AiPermission.readOnly`, in `AiPermission.ask` when
+     `approvedHash == null`, and in `AiPermission.auto` when `tool.destructive`
+     and `turnReadSources` (any stored `SentPart` with `state != nothing` or
+     flattened `SourceUsagePart` with runs > 0, checked by `turnReadSources` in
+     `item_caps.dart`) and `approvedHash == null` (`ExecRefusal.notApproved`);
   3. `tool.group` is enabled now;
   4. `RoundBinding(installId, installGeneration, model)` still matches the
      conversation's live binding (blocks calls across plugin reinstall/switch or
      model switch);
   5. for user-approved calls, `callHash(call)` (SHA-256 over canonical key-sorted
      arguments) matches `approvedHash`.
+     `ConversationStore.startCall` also checks `_hasApprovalHash` inside its
+     transaction whenever `permission == AiPermission.ask` or the row carries
+     a `ConfirmPart`, so an `auto` row with a confirm card is gated
+     identically to an `ask` row.
   6. **Approval scope (`ConfirmPart.approvedTrackIds`, `ToolEnv.approvedTrackIds`):**
      `ConfirmCard` keeps Allow disabled while `chatConfirmPreviewProvider` is
      loading (Deny stays enabled). Once the preview settles, tapping Allow
@@ -351,13 +510,25 @@ refuse them.
   - `changes` stream coalesces notifications once per microtask (never firing on
     `live_text` flushes).
 - **Turn flattening & crash recovery (`conversation_maintenance.dart`, `chat_session.dart`, `loop_driver.dart`):**
-  - `flattenTurnIn` strips tool call/result parts, `provider_json`, and internal
-    barrier markers (`ErrorPart(batchHaltedCode)` / `ErrorPart(batchStoppedCode)`)
-    together (never leaving an orphan call without its provider blob; a tool row
-    left empty is deleted) while retaining `DonePart`, `ConfirmPart`, and
-    `limitReachedCode` `ErrorPart` so UI cards and `TurnItemUsage` caps survive.
-    Refuses to flatten a turn with any live state (`streaming`, `pending`,
-    `allowed`, `running`).
+  - `flattenTurnIn` folds the turn's source usage (total runs, per-install run
+    counts, and rate-limited installs from any existing `SourceUsagePart` and
+    turn `SentPart`s, without double-counting across repeated flattens) into a
+    `SourceUsagePart` on that turn's user row before stripping tool call/result
+    parts, `SentPart`, `provider_json`, and internal barrier markers
+    (`ErrorPart(batchHaltedCode)` / `ErrorPart(batchStoppedCode)`) together
+    (never leaving an orphan call without its provider blob or a blank card
+    holding only a `SentPart`; a tool row left empty is deleted) while retaining
+    `DonePart`, `ConfirmPart`, and `limitReachedCode` `ErrorPart` so UI cards
+    and `TurnItemUsage` caps survive. `SourceUsagePart` lives on the user row,
+    is never sent to the model (`history_turns._wirePart` drops it) or drawn,
+    and only the latest turn's user row is read by `TurnItemUsage`
+    (`loop_context.dart`), so a new user send starts a new turn with reset
+    usage. If adding or updating `SourceUsagePart` on the user row would exceed
+    `partsJsonBytes` or the user row is unreadable, `flattenTurnIn` still
+    flattens the turn (drops provider blobs and tool call/result parts, returns
+    `true`), while keeping `SentPart`s on the tool rows so usage is preserved
+    without growing any row. Also refuses to flatten a turn with any live state
+    (`streaming`, `pending`, `allowed`, `running`).
   - `ConversationStore.sweepAfterCrash()` runs once, on the first chat open
     (`ChatSessionController._start`): stray `streaming` rows become `stopped`
     (live text kept, capped at `liveTextBytes`, plus an `ErrorPart` with code

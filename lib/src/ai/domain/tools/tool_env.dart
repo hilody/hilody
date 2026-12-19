@@ -4,12 +4,17 @@
 ///
 /// Every track id a model sends goes through [LibraryPort.visibleOf] first
 /// (a hidden, missing, duplicate-hidden or not-in-the-Library online track
-/// is "not found"), or
+/// is "not found"), [LibraryPort.savableOf] for playlist / Favorites writes
+/// (Library songs and non-duplicate-hidden online songs pass; excluded local
+/// files stay "not found"; saving an online song puts it in the Library), or
 /// [LibraryPort.playableOf] for the tools that play or queue songs (online
 /// songs count, the others stay "not found").
 library;
 
+import '../conversation/parts.dart';
+import 'ai_tool.dart';
 import 'item_caps.dart';
+import 'source_port.dart';
 import 'tool_env_write.dart';
 
 /// One visible track as a tool answer shows it.
@@ -74,6 +79,13 @@ abstract interface class LibraryPort {
   Future<({List<TrackRow> visible, List<int> absent})> playableOf(
     List<int> ids,
   );
+
+  /// Like [visibleOf] for playlist / Favorites writes: Library songs and
+  /// non-duplicate-hidden online songs pass; excluded local files, missing,
+  /// hidden and duplicate-hidden rows stay absent. `newToLibrary` counts the
+  /// returned online songs not yet in the Library.
+  Future<({List<TrackRow> visible, List<int> absent, int newToLibrary})>
+  savableOf(List<int> ids);
 
   /// Visible tracks matching [query], best first; `total` counts all matches.
   Future<({List<TrackRow> rows, int total})> search(
@@ -244,6 +256,43 @@ abstract interface class PlaylistsPort {
   Future<({String name, List<PlaylistEntryRow> entries})?> entries(int id);
 }
 
+/// App-issued source handles collected from every stored `SentPart` of the
+/// conversation. A handle resolves only for the same install that issued it.
+class SourceRefs {
+  const SourceRefs([this._byInstall = const {}]);
+
+  static const empty = SourceRefs();
+
+  /// Collects handles from all [SentPart]s in [parts] in message order (a
+  /// newer entry for the same `(installId, handle)` wins). Parts without an
+  /// `installId` or without handles are ignored.
+  factory SourceRefs.fromParts(Iterable<AiPart> parts) {
+    final map = <String, Map<String, SentHandle>>{};
+    for (final p in parts) {
+      if (p is! SentPart) continue;
+      final id = p.installId;
+      if (id == null || p.handles.isEmpty) continue;
+      map.putIfAbsent(id, () => <String, SentHandle>{}).addAll(p.handles);
+    }
+    return SourceRefs({
+      for (final e in map.entries) e.key: Map.unmodifiable(e.value),
+    });
+  }
+
+  final Map<String, Map<String, SentHandle>> _byInstall;
+
+  /// The handle issued by [installId], or null when unknown or issued by
+  /// another install.
+  SentHandle? resolve(String installId, String handle) =>
+      _byInstall[installId]?[handle];
+
+  /// All handles issued by [installId].
+  Map<String, SentHandle> ofInstall(String installId) =>
+      _byInstall[installId] ?? const {};
+
+  bool get isEmpty => _byInstall.isEmpty;
+}
+
 /// The set of ports one tool run may use.
 class ToolEnv {
   const ToolEnv({
@@ -254,10 +303,15 @@ class ToolEnv {
     required this.playlists,
     required this.playbackWrite,
     required this.playlistsWrite,
+    required this.sources,
     this.playContextLabel = 'AI assistant',
     this.turnUsage = _noUsage,
     this.cancelled = _notCancelled,
     this.approvedTrackIds,
+    this.recordSent = _noRecordSent,
+    this.sourceRefs = _noSourceRefs,
+    this.callRowId = 0,
+    this.now = DateTime.now,
   });
 
   final LibraryPort library;
@@ -267,6 +321,7 @@ class ToolEnv {
   final PlaylistsPort playlists;
   final PlaybackWritePort playbackWrite;
   final PlaylistsWritePort playlistsWrite;
+  final SourcePort sources;
 
   /// Localized name of the play context `play_tracks` starts. The chat
   /// session passes the l10n string; domain code cannot read it.
@@ -286,11 +341,42 @@ class ToolEnv {
   /// preview). Write tools act only on items whose song id is in this set.
   final Set<int>? approvedTrackIds;
 
+  /// Persists the start sent record on the running tool row before a source
+  /// plugin script runs (so crashes, timeouts and exceptions never hide what
+  /// was sent). Pass the whole cumulative record so far (all runs and handles
+  /// of this call, not only the new run; `state` is stored as `started`): every
+  /// start must carry a resolved non-empty `installId` and a non-empty `runs`
+  /// list, and each later start must keep the exact same `installId` and
+  /// strictly extend the committed `runs` as an ordered prefix, or `recordSent`
+  /// returns `false`. Returns `true` only when the call is not cancelled before
+  /// or after the write and the running-row update committed; returns `false`
+  /// when cancelled, invalid, oversized, or the row is no longer running. After
+  /// a refused start (until a later accepted start), finalization cannot charge
+  /// unaccepted runs. Callers must await this hook before invoking a runner and
+  /// must not dispatch on `false` or an exception. Default returns `true`.
+  final Future<bool> Function(ToolSent sent) recordSent;
+
+  /// Conversation-wide handle lookup built from every stored `SentPart` of
+  /// the conversation. Default is empty.
+  final Future<SourceRefs> Function() sourceRefs;
+
+  /// Stored message row id of the active tool call, used to scope newly issued
+  /// source handles (`a<rowId>.<n>`, `n<rowId>`). Default is 0 in unit tests.
+  final int callRowId;
+
+  /// Wall clock used for tool-entry budgets. Defaults to [DateTime.now].
+  final DateTime Function() now;
+
   ToolEnv copyWith({
+    SourcePort? sources,
     String? playContextLabel,
     Future<TurnItemUsage> Function()? turnUsage,
     bool Function()? cancelled,
     Set<int>? approvedTrackIds,
+    Future<bool> Function(ToolSent sent)? recordSent,
+    Future<SourceRefs> Function()? sourceRefs,
+    int? callRowId,
+    DateTime Function()? now,
   }) => ToolEnv(
     library: library,
     playback: playback,
@@ -299,13 +385,22 @@ class ToolEnv {
     playlists: playlists,
     playbackWrite: playbackWrite,
     playlistsWrite: playlistsWrite,
+    sources: sources ?? this.sources,
     playContextLabel: playContextLabel ?? this.playContextLabel,
     turnUsage: turnUsage ?? this.turnUsage,
     cancelled: cancelled ?? this.cancelled,
     approvedTrackIds: approvedTrackIds ?? this.approvedTrackIds,
+    recordSent: recordSent ?? this.recordSent,
+    sourceRefs: sourceRefs ?? this.sourceRefs,
+    callRowId: callRowId ?? this.callRowId,
+    now: now ?? this.now,
   );
 }
 
 Future<TurnItemUsage> _noUsage() async => TurnItemUsage.none;
 
 bool _notCancelled() => false;
+
+Future<bool> _noRecordSent(ToolSent _) async => true;
+
+Future<SourceRefs> _noSourceRefs() async => SourceRefs.empty;

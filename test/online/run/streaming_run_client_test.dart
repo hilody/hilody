@@ -3,15 +3,19 @@ import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
+import 'package:hilody/src/online/data/run/ai_run_options.dart';
 import 'package:hilody/src/online/data/run/install_run_queue.dart';
 import 'package:hilody/src/online/data/run/isolate_runner.dart';
 import 'package:hilody/src/online/data/run/streaming_run_client.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/domain/contract/stream_answer.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
 
 import '../../lyrics/support/fake_plugin_runner.dart';
 
@@ -103,10 +107,13 @@ void main() {
       ]);
     });
 
-    test('bad arguments throw before any run', () async {
-      expect(() => client.search(id, '   '), throwsArgumentError);
-      expect(() => client.search(id, 'a' * 2001), throwsArgumentError);
-      expect(() => client.stream(id, ''), throwsArgumentError);
+    test('bad arguments fail the returned future before any run', () async {
+      final emptySearch = client.search(id, '   ');
+      final longSearch = client.search(id, 'a' * 2001);
+      final emptyStream = client.stream(id, '');
+      await expectLater(emptySearch, throwsArgumentError);
+      await expectLater(longSearch, throwsArgumentError);
+      await expectLater(emptyStream, throwsArgumentError);
       expect(runner.calls, isEmpty);
       runner.answer(id, 'search', pageOk());
       expect((await client.search(id, 'a' * 2000)), isA<OnlineOk<PageRead>>());
@@ -564,5 +571,501 @@ void main() {
   test('reportProxyFailure reaches the runner', () {
     client.reportProxyFailure(id, kind: 'server', message: 'proxy http-403');
     expect(runner.proxyFailures, [(id, 'server', 'proxy http-403')]);
+  });
+
+  group('search Free lock', () {
+    test('locked install before queueing runs nothing', () async {
+      final lockedClient = StreamingRunClient(
+        runner,
+        run: <R>(f) async => f(),
+        lockedIds: () async => {id},
+      );
+      runner.answer(id, 'search', pageOk());
+      final r = await lockedClient.search(id, 'q');
+      expect(failed(r).kind, OnlineFailureKind.noScript);
+      expect(runner.calls, isEmpty);
+    });
+
+    test('lock reader throwing before queueing fails closed', () async {
+      final lockedClient = StreamingRunClient(
+        runner,
+        run: <R>(f) async => f(),
+        lockedIds: () async => throw StateError('db closed'),
+      );
+      runner.answer(id, 'search', pageOk());
+      final r = await lockedClient.search(id, 'q');
+      expect(failed(r).kind, OnlineFailureKind.noScript);
+      expect(runner.calls, isEmpty);
+    });
+
+    test('install locked while queued: noScript at turn, no run', () async {
+      var locked = <String>{};
+      final queue = InstallRunQueue();
+      final lockedClient = StreamingRunClient(
+        runner,
+        queue: queue,
+        run: <R>(f) async => f(),
+        lockedIds: () async => locked,
+      );
+      runner.blockUntilCancelled(id, 'search');
+      final running = RunCancel();
+      final first = lockedClient.search(id, 'one', cancel: running);
+      await pumpEventQueue();
+      var started = false;
+      final second = lockedClient.search(
+        id,
+        'two',
+        aiOptions: AiRunOptions(
+          onStart: (_) async {
+            started = true;
+            return true;
+          },
+        ),
+      );
+      await pumpEventQueue();
+      locked = {id};
+      running.cancel();
+      await first;
+      expect(failed(await second).kind, OnlineFailureKind.noScript);
+      expect(started, isFalse);
+      expect(runner.calls.map((c) => c.input), [
+        {'query': 'one'},
+      ]);
+    });
+
+    test('lock reader throwing at queue turn fails closed', () async {
+      var fail = false;
+      final queue = InstallRunQueue();
+      final lockedClient = StreamingRunClient(
+        runner,
+        queue: queue,
+        run: <R>(f) async => f(),
+        lockedIds: () async =>
+            fail ? throw StateError('db closed') : <String>{},
+      );
+      runner.blockUntilCancelled(id, 'search');
+      final running = RunCancel();
+      final first = lockedClient.search(id, 'one', cancel: running);
+      await pumpEventQueue();
+      final second = lockedClient.search(id, 'two');
+      await pumpEventQueue();
+      fail = true;
+      running.cancel();
+      await first;
+      expect(failed(await second).kind, OnlineFailureKind.noScript);
+      expect(runner.calls, hasLength(1));
+    });
+
+    test('another install being locked does not block search', () async {
+      final lockedClient = StreamingRunClient(
+        runner,
+        run: <R>(f) async => f(),
+        lockedIds: () async => {'other'},
+      );
+      runner.answer(id, 'search', pageOk());
+      expect(await lockedClient.search(id, 'q'), isA<OnlineOk<PageRead>>());
+    });
+  });
+
+  group('AiRunOptions on search', () {
+    test('yieldsToPriority: a non-urgent prefetch cuts AI search once and it retries', () async {
+      var n = 0;
+      runner
+        ..on(
+          id,
+          'search',
+          (_, _) => ++n == 1 ? Completer<RunOutcome>().future : pageOk(),
+        )
+        ..answer(id, 'stream', streamOk());
+      final aiSearch = client.search(
+        id,
+        'q',
+        aiOptions: const AiRunOptions(yieldsToPriority: true),
+      );
+      await pumpEventQueue();
+      final prefetch = client.stream(id, 'x', urgent: false);
+      await pumpEventQueue();
+      expect(runner.cancelled, hasLength(1));
+      expect(await prefetch, isA<OnlineOk<StreamRead>>());
+      expect(await aiSearch, isA<OnlineOk<PageRead>>());
+      expect(runner.calls.map((c) => c.script), ['search', 'stream', 'search']);
+    });
+
+    testWidgets(
+      'maxWait: AI search fails busy after maxWait when lane stays held',
+      (tester) async {
+        runner.blockUntilCancelled(id, 'stream');
+        final running = RunCancel();
+        final holder = client.stream(id, 'a', cancel: running);
+        await tester.pump();
+        OnlineResult<PageRead>? result;
+        final aiSearch = client
+            .search(
+              id,
+              'q',
+              aiOptions: const AiRunOptions(
+                yieldsToPriority: true,
+                maxWait: Duration(seconds: 5),
+              ),
+            )
+            .then((r) => result = r);
+        await tester.pump(const Duration(seconds: 4));
+        expect(result, isNull);
+        await tester.pump(const Duration(seconds: 2));
+        expect(result, isNotNull);
+        await aiSearch;
+        expect(failed(result!).kind, OnlineFailureKind.busy);
+        expect(runner.calls.map((c) => c.script), ['stream']);
+        running.cancel();
+        await holder;
+      },
+    );
+
+    testWidgets(
+      'yieldsToPriority + maxWait: cut by prefetch then retry wait past maxWait is busy',
+      (tester) async {
+        runner
+          ..blockUntilCancelled(id, 'search')
+          ..blockUntilCancelled(id, 'stream');
+        OnlineResult<PageRead>? result;
+        final aiSearch = client
+            .search(
+              id,
+              'q',
+              aiOptions: const AiRunOptions(
+                yieldsToPriority: true,
+                maxWait: Duration(seconds: 5),
+              ),
+            )
+            .then((r) => result = r);
+        await tester.pump();
+        final streamCancel = RunCancel();
+        final prefetch = client.stream(
+          id,
+          'x',
+          urgent: false,
+          cancel: streamCancel,
+        );
+        await tester.pump(const Duration(seconds: 4));
+        expect(result, isNull);
+        await tester.pump(const Duration(seconds: 2));
+        expect(result, isNotNull);
+        await aiSearch;
+        expect(failed(result!).kind, OnlineFailureKind.busy);
+        expect(runner.callsOf(id, 'search'), 1);
+        streamCancel.cancel();
+        await prefetch;
+      },
+    );
+
+    test('refreshAlbums: false skips refresh; default caller still refreshes and ignores non-urgent prefetch', () async {
+      final refreshed = <List<OnlineCard>>[];
+      final refreshClient = StreamingRunClient(
+        runner,
+        run: <R>(f) async => f(),
+        refreshAlbums: (_, cards) async => refreshed.add(cards.toList()),
+      );
+      runner.answer(id, 'search', pageOk());
+      await refreshClient.search(
+        id,
+        'ai',
+        aiOptions: const AiRunOptions(refreshAlbums: false),
+      );
+      await pumpEventQueue();
+      expect(refreshed, isEmpty);
+
+      // Default caller (no aiOptions) still refreshes albums.
+      await refreshClient.search(id, 'tab');
+      await pumpEventQueue();
+      expect(refreshed, hasLength(1));
+
+      // Default caller does not yield to a non-urgent prefetch.
+      runner
+        ..blockUntilCancelled(id, 'search')
+        ..answer(id, 'stream', streamOk());
+      final searchCancel = RunCancel();
+      final tabSearch = refreshClient.search(id, 'tab', cancel: searchCancel);
+      await pumpEventQueue();
+      final prefetchCancel = RunCancel();
+      final prefetch = refreshClient.stream(
+        id,
+        'x',
+        urgent: false,
+        cancel: prefetchCancel,
+      );
+      await pumpEventQueue();
+      expect(runner.cancelled, isEmpty);
+      prefetchCancel.cancel();
+      await prefetch;
+      searchCancel.cancel();
+      await tabSearch;
+    });
+
+    test('onStart receives request and onFinish receives RunOutcome with contactedHosts', () async {
+      final started = <PluginRunRequest>[];
+      final finished = <RunOutcome>[];
+      runner.answer(
+        id,
+        'search',
+        RunOk(
+          pageOk().outputJson,
+          contactedHosts: const ['api.example.com'],
+          hostsMore: true,
+        ),
+      );
+      final r = await client.search(
+        id,
+        '  hello  ',
+        aiOptions: AiRunOptions(
+          onStart: (req) async {
+            started.add(req);
+            return true;
+          },
+          onFinish: finished.add,
+        ),
+      );
+      expect(r, isA<OnlineOk<PageRead>>());
+      expect(started.single.script, 'search');
+      expect(started.single.input, {'query': 'hello'});
+      expect(finished.single, isA<RunOk>());
+      expect(finished.single.contactedHosts, ['api.example.com']);
+      expect(finished.single.hostsMore, isTrue);
+    });
+
+    test('onStart returning false ends OnlineAbandoned, runner never called, no retry on cut', () async {
+      final gate = Completer<bool>();
+      var finished = false;
+      runner
+        ..answer(id, 'search', pageOk())
+        ..answer(id, 'stream', streamOk());
+      final aiSearch = client.search(
+        id,
+        'q',
+        aiOptions: AiRunOptions(
+          yieldsToPriority: true,
+          onStart: (_) => gate.future,
+          onFinish: (_) => finished = true,
+        ),
+      );
+      await pumpEventQueue();
+      // A priority waiter cuts the flight while onStart is awaited.
+      final prefetch = client.stream(id, 'x', urgent: false);
+      await pumpEventQueue();
+      gate.complete(false);
+      expect(await aiSearch, isA<OnlineAbandoned<PageRead>>());
+      expect(await prefetch, isA<OnlineOk<StreamRead>>());
+      expect(runner.callsOf(id, 'search'), 0);
+      expect(finished, isFalse);
+    });
+
+    test('onStart throwing ends OnlineAbandoned with no report and runner never called', () async {
+      var finished = false;
+      runner.answer(id, 'search', pageOk());
+      final r = await client.search(
+        id,
+        'q',
+        aiOptions: AiRunOptions(
+          onStart: (_) async => throw StateError('store full'),
+          onFinish: (_) => finished = true,
+        ),
+      );
+      expect(r, isA<OnlineAbandoned<PageRead>>());
+      expect(runner.calls, isEmpty);
+      expect(runner.rejectedOutputs, isEmpty);
+      expect(finished, isFalse);
+    });
+
+    test(
+      'caller cancel during onStart await: runner is never called',
+      () async {
+        final gate = Completer<bool>();
+        var finished = false;
+        final cancel = RunCancel();
+        runner.answer(id, 'search', pageOk());
+        final aiSearch = client.search(
+          id,
+          'q',
+          cancel: cancel,
+          aiOptions: AiRunOptions(
+            onStart: (_) => gate.future,
+            onFinish: (_) => finished = true,
+          ),
+        );
+        await pumpEventQueue();
+        cancel.cancel();
+        gate.complete(true);
+        expect(await aiSearch, isA<OnlineAbandoned<PageRead>>());
+        expect(runner.calls, isEmpty);
+        expect(finished, isFalse);
+      },
+    );
+
+    test('lock flipping while onStart is held prevents runner dispatch (fail closed)', () async {
+      var locked = <String>{};
+      final lockedClient = StreamingRunClient(
+        runner,
+        run: <R>(f) async => f(),
+        lockedIds: () async => locked,
+      );
+      final gate = Completer<bool>();
+      var finished = false;
+      runner.answer(id, 'search', pageOk());
+      final aiSearch = lockedClient.search(
+        id,
+        'q',
+        aiOptions: AiRunOptions(
+          onStart: (_) => gate.future,
+          onFinish: (_) => finished = true,
+        ),
+      );
+      await pumpEventQueue();
+      locked = {id};
+      gate.complete(true);
+      expect(failed(await aiSearch).kind, OnlineFailureKind.noScript);
+      expect(runner.calls, isEmpty);
+      expect(finished, isFalse);
+    });
+
+    test('lock reader throwing after onStart returns true fails closed without dispatching', () async {
+      var fail = false;
+      final lockedClient = StreamingRunClient(
+        runner,
+        run: <R>(f) async => f(),
+        lockedIds: () async =>
+            fail ? throw StateError('db closed') : <String>{},
+      );
+      final gate = Completer<bool>();
+      runner.answer(id, 'search', pageOk());
+      final aiSearch = lockedClient.search(
+        id,
+        'q',
+        aiOptions: AiRunOptions(onStart: (_) => gate.future),
+      );
+      await pumpEventQueue();
+      fail = true;
+      gate.complete(true);
+      expect(failed(await aiSearch).kind, OnlineFailureKind.noScript);
+      expect(runner.calls, isEmpty);
+    });
+
+    test('stalled onStart is aborted immediately when priority request cuts it; late true never dispatches', () async {
+      final gate = Completer<bool>();
+      var finished = false;
+      runner
+        ..answer(id, 'search', pageOk())
+        ..answer(id, 'stream', streamOk());
+      final aiSearch = client.search(
+        id,
+        'q',
+        aiOptions: AiRunOptions(
+          yieldsToPriority: true,
+          onStart: (_) => gate.future,
+          onFinish: (_) => finished = true,
+        ),
+      );
+      await pumpEventQueue();
+      // Priority request arrives while onStart stays pending.
+      final prefetch = client.stream(id, 'x', urgent: false);
+      expect(await prefetch, isA<OnlineOk<StreamRead>>());
+      expect(await aiSearch, isA<OnlineAbandoned<PageRead>>());
+      // Late true after cancel must never dispatch or call onFinish.
+      gate.complete(true);
+      await pumpEventQueue();
+      expect(runner.callsOf(id, 'search'), 0);
+      expect(runner.callsOf(id, 'stream'), 1);
+      expect(finished, isFalse);
+    });
+
+    testWidgets(
+      'stalled onStart times out after 5 s as abandoned so waiting priority request runs; late true never dispatches',
+      (tester) async {
+        final gate = Completer<bool>();
+        var finished = false;
+        runner
+          ..answer(id, 'search', pageOk())
+          ..answer(id, 'stream', streamOk());
+        OnlineResult<PageRead>? aiResult;
+        final aiSearch = client
+            .search(
+              id,
+              'q',
+              aiOptions: AiRunOptions(
+                yieldsToPriority: false,
+                onStart: (_) => gate.future,
+                onFinish: (_) => finished = true,
+              ),
+            )
+            .then((r) => aiResult = r);
+        await tester.pump();
+        // Non-urgent prefetch waits behind non-yielding search without cutting.
+        OnlineResult<StreamRead>? streamResult;
+        final prefetch = client
+            .stream(
+              id,
+              'x',
+              urgent: false,
+              maxWait: const Duration(seconds: 10),
+            )
+            .then((r) => streamResult = r);
+        await tester.pump(const Duration(seconds: 4));
+        expect(aiResult, isNull);
+        expect(streamResult, isNull);
+        await tester.pump(onStartTimeout);
+        expect(aiResult, isA<OnlineAbandoned<PageRead>>());
+        expect(streamResult, isA<OnlineOk<StreamRead>>());
+        await aiSearch;
+        await prefetch;
+        expect(runner.rejectedOutputs, isEmpty);
+        // Late true after timeout must never dispatch.
+        gate.complete(true);
+        await tester.pump();
+        expect(runner.callsOf(id, 'search'), 0);
+        expect(runner.callsOf(id, 'stream'), 1);
+        expect(finished, isFalse);
+      },
+    );
+
+    test('throwing onFinish logs error type only, keeps first outcome unchanged, and leaves install queue usable', () async {
+      final logs = <LogRecord>[];
+      final sub = Logger('online.run').onRecord.listen(logs.add);
+      addTearDown(sub.cancel);
+      final queue = InstallRunQueue();
+      final queuedClient = StreamingRunClient(
+        runner,
+        queue: queue,
+        run: <R>(f) async => f(),
+      );
+      runner
+        ..answer(id, 'search', pageOk())
+        ..answer(id, 'stream', streamOk());
+
+      // Throwing a StateError with secret text
+      final first = await queuedClient.search(
+        id,
+        'one',
+        aiOptions: AiRunOptions(
+          onFinish: (_) => throw StateError('secret-observer-detail'),
+        ),
+      );
+      expect(first, isA<OnlineOk<PageRead>>());
+      expect(logs.single.message, contains('StateError'));
+      expect(logs.single.message, isNot(contains('secret-observer-detail')));
+      expect(queue.isIdle(id), isTrue);
+
+      // Throwing QueueWaitExceeded must NOT become a spurious busy failure
+      final second = await queuedClient.search(
+        id,
+        'two',
+        aiOptions: AiRunOptions(
+          onFinish: (_) => throw const QueueWaitExceeded(),
+        ),
+      );
+      expect(second, isA<OnlineOk<PageRead>>());
+      expect(queue.isIdle(id), isTrue);
+
+      // Subsequent same-install request runs normally
+      final third = await queuedClient.stream(id, 'track-1');
+      expect(third, isA<OnlineOk<StreamRead>>());
+    });
   });
 }

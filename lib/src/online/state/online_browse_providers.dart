@@ -6,7 +6,6 @@ import '../data/run/online_browse_client.dart';
 import '../domain/contract/declared_scripts.dart';
 import '../domain/contract/source_scripts.dart';
 import 'online_data_providers.dart';
-import 'online_playback_providers.dart';
 import 'source/online_sources_provider.dart';
 
 /// The only way the module runs browse, detail and resolve scripts.

@@ -35,6 +35,8 @@ class ChatLine {
 final _trackRe = RegExp(
   r'^\s{0,3}(?:(?:[-*+]|\d{1,9}[.)])\s+)?\[\[t:([^\]\s]{1,64})\]\]\s*$',
 );
+// A citation the model put after other text: the text stays, the token goes.
+final _trailingTrackRe = RegExp(r'\s+\[\[t:[^\]\s]{1,64}\]\]\s*$');
 final _bulletRe = RegExp(r'^\s{0,3}[-*+]\s+(.*)$');
 final _orderedRe = RegExp(r'^\s{0,3}(\d{1,9})[.)]\s+(.*)$');
 final _contRe = RegExp(r'^\s{2,}\S');
@@ -51,6 +53,7 @@ ChatLine classifyLine(
   if (track != null) {
     return ChatLine(kind: ChatLineKind.track, spans: const [], id: track[1]!);
   }
+  raw = raw.replaceFirst(_trailingTrackRe, '');
   final bullet = _bulletRe.firstMatch(raw);
   if (bullet != null) {
     return ChatLine(

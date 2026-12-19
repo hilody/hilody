@@ -19,7 +19,10 @@ String _toHex(Uint8List bytes) =>
 
 class _ThrowingHttpClient extends PluginHttpClient {
   @override
-  PluginHttpSession newSession(PluginHttpRequest request) {
+  PluginHttpSession newSession(
+    PluginHttpRequest request, {
+    void Function()? onSending,
+  }) {
     throw StateError('boom');
   }
 }

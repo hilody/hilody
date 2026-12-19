@@ -197,8 +197,11 @@ class ToolCardDraft {
   const ToolCardDraft({
     required this.call,
     this.needsConfirm = false,
+    this.confirmAskReason,
     this.terminal,
-  }) : assert(terminal == null || !needsConfirm);
+    this.isSource = false,
+  }) : assert(terminal == null || !needsConfirm),
+       assert(confirmAskReason == null || needsConfirm);
 
   final ToolCallPart call;
 
@@ -207,10 +210,17 @@ class ToolCardDraft {
   /// set.
   final bool needsConfirm;
 
+  /// Why confirmation was required when not plain Ask mode.
+  final ConfirmAskReason? confirmAskReason;
+
   /// When set, the row is inserted directly in this terminal state (`skipped`
   /// or `error`) with its error result [text], and (when [limit]) the limit
   /// error part and stored error.
   final ({AiMessageState state, String text, bool limit})? terminal;
+
+  /// Whether [call] belongs to the `onlineSources` group (terminal inserts get
+  /// an explicit empty [SentPart]).
+  final bool isSource;
 }
 
 /// What [ConversationStore.completeRound] did.

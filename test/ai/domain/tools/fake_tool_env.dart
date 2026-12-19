@@ -1,5 +1,7 @@
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/domain/tools/item_caps.dart';
+import 'package:hilody/src/ai/domain/tools/source_port.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env_write.dart';
 
@@ -18,6 +20,7 @@ class FakeLibrary implements LibraryPort {
     this.trackCount = 10,
     this.titles = const {},
     this.remoteIds = const {},
+    this.excludedIds = const {},
     this.totals = const LibraryTotals(
       songs: 1284,
       albums: 97,
@@ -32,11 +35,19 @@ class FakeLibrary implements LibraryPort {
   final int trackCount;
   final Map<int, String> titles;
 
-  /// Online songs: absent for `visibleOf`, accepted by `playableOf`.
+  /// Online songs outside the Library: absent for `visibleOf`, accepted by
+  /// `playableOf` and `savableOf` (counted in `newToLibrary`).
   final Set<int> remoteIds;
+
+  /// Excluded local files: absent for `visibleOf` and `savableOf`, accepted by
+  /// `playableOf`.
+  final Set<int> excludedIds;
   final List<List<int>> lookups = [];
 
   TrackRow _t(int id) => fakeTrack(id, title: titles[id]);
+
+  bool _inLibrary(int id) =>
+      id >= 1 && id <= trackCount && !excludedIds.contains(id);
 
   @override
   Future<({List<TrackRow> visible, List<int> absent})> visibleOf(
@@ -47,11 +58,11 @@ class FakeLibrary implements LibraryPort {
     return (
       visible: [
         for (final id in unique)
-          if (id >= 1 && id <= trackCount) _t(id),
+          if (_inLibrary(id)) _t(id),
       ],
       absent: [
         for (final id in unique)
-          if (id < 1 || id > trackCount) id,
+          if (!_inLibrary(id)) id,
       ],
     );
   }
@@ -62,7 +73,8 @@ class FakeLibrary implements LibraryPort {
   ) async {
     lookups.add(ids);
     final unique = ids.toSet().toList();
-    bool ok(int id) => (id >= 1 && id <= trackCount) || remoteIds.contains(id);
+    bool ok(int id) =>
+        _inLibrary(id) || remoteIds.contains(id) || excludedIds.contains(id);
     return (
       visible: [
         for (final id in unique)
@@ -73,6 +85,26 @@ class FakeLibrary implements LibraryPort {
           if (!ok(id)) id,
       ],
     );
+  }
+
+  @override
+  Future<({List<TrackRow> visible, List<int> absent, int newToLibrary})>
+  savableOf(List<int> ids) async {
+    lookups.add(ids);
+    final unique = ids.toSet().toList();
+    bool ok(int id) => _inLibrary(id) || remoteIds.contains(id);
+    final visible = <TrackRow>[];
+    final absent = <int>[];
+    var newToLibrary = 0;
+    for (final id in unique) {
+      if (ok(id)) {
+        visible.add(_t(id));
+        if (!_inLibrary(id)) newToLibrary++;
+      } else {
+        absent.add(id);
+      }
+    }
+    return (visible: visible, absent: absent, newToLibrary: newToLibrary);
   }
 
   @override
@@ -262,6 +294,140 @@ class FakePlaylistsWrite implements PlaylistsWritePort {
   }
 }
 
+/// Fake music-source port for domain tool unit tests.
+class FakeSources implements SourcePort {
+  FakeSources({
+    this.list = const [],
+    this.seeds = const {},
+    this.onSources,
+    this.onSearch,
+    this.onBrowse,
+    this.listError,
+  });
+
+  List<SourceInfo> list;
+  Map<int, SeedTrackLookup> seeds;
+  SourcePortUnavailable? listError;
+  Future<List<SourceInfo>> Function()? onSources;
+
+  Future<SourceAnswer> Function(
+    SourceTarget target,
+    String query, {
+    String? nextToken,
+    required int limit,
+    required SourceCallCtx ctx,
+  })?
+  onSearch;
+
+  Future<SourceAnswer> Function(
+    SourceTarget target,
+    SourcePage page, {
+    String? value,
+    String? valueTitle,
+    int? seedTrackId,
+    String? nextToken,
+    required int limit,
+    required SourceCallCtx ctx,
+  })?
+  onBrowse;
+
+  final List<
+    ({SourceTarget target, String query, String? nextToken, int limit})
+  >
+  searchCalls = [];
+
+  final List<
+    ({
+      SourceTarget target,
+      SourcePage page,
+      String? value,
+      String? valueTitle,
+      int? seedTrackId,
+      String? nextToken,
+      int limit,
+    })
+  >
+  browseCalls = [];
+
+  @override
+  Future<List<SourceInfo>> sources() async {
+    if (onSources != null) return onSources!();
+    if (listError != null) throw listError!;
+    return list;
+  }
+
+  @override
+  Future<SeedTrackLookup> seedTrack(int trackId) async =>
+      seeds[trackId] ?? const SeedTrackNotFound();
+
+  @override
+  Future<SourceAnswer> search(
+    SourceTarget target,
+    String query, {
+    String? nextToken,
+    required int limit,
+    required SourceCallCtx ctx,
+  }) async {
+    searchCalls.add((
+      target: target,
+      query: query,
+      nextToken: nextToken,
+      limit: limit,
+    ));
+    if (onSearch != null) {
+      return onSearch!(
+        target,
+        query,
+        nextToken: nextToken,
+        limit: limit,
+        ctx: ctx,
+      );
+    }
+    return const SourceOk(
+      sourceName: 'Fake',
+      sent: ToolSent(state: SentState.finished),
+    );
+  }
+
+  @override
+  Future<SourceAnswer> browse(
+    SourceTarget target,
+    SourcePage page, {
+    String? value,
+    String? valueTitle,
+    int? seedTrackId,
+    String? nextToken,
+    required int limit,
+    required SourceCallCtx ctx,
+  }) async {
+    browseCalls.add((
+      target: target,
+      page: page,
+      value: value,
+      valueTitle: valueTitle,
+      seedTrackId: seedTrackId,
+      nextToken: nextToken,
+      limit: limit,
+    ));
+    if (onBrowse != null) {
+      return onBrowse!(
+        target,
+        page,
+        value: value,
+        valueTitle: valueTitle,
+        seedTrackId: seedTrackId,
+        nextToken: nextToken,
+        limit: limit,
+        ctx: ctx,
+      );
+    }
+    return const SourceOk(
+      sourceName: 'Fake',
+      sent: ToolSent(state: SentState.finished),
+    );
+  }
+}
+
 ToolEnv fakeEnv({
   FakeLibrary? library,
   FakePlayback? playback,
@@ -270,7 +436,14 @@ ToolEnv fakeEnv({
   FakePlaylists? playlists,
   FakePlaybackWrite? playbackWrite,
   FakePlaylistsWrite? playlistsWrite,
+  FakeSources? sources,
   TurnItemUsage usage = TurnItemUsage.none,
+  bool Function()? cancelled,
+  Future<bool> Function(ToolSent sent)? recordSent,
+  SourceRefs sourceRefs = SourceRefs.empty,
+  Future<SourceRefs> Function()? readSourceRefs,
+  int callRowId = 0,
+  DateTime Function()? now,
 }) => ToolEnv(
   library: library ?? FakeLibrary(),
   playback: playback ?? FakePlayback(),
@@ -279,6 +452,14 @@ ToolEnv fakeEnv({
   playlists: playlists ?? FakePlaylists(),
   playbackWrite: playbackWrite ?? FakePlaybackWrite(),
   playlistsWrite: playlistsWrite ?? FakePlaylistsWrite(),
+  sources: sources ?? FakeSources(),
   playContextLabel: 'Trợ lý AI',
   turnUsage: () async => usage,
+  cancelled: cancelled ?? _defaultNotCancelled,
+  recordSent: recordSent ?? (_) async => true,
+  sourceRefs: readSourceRefs ?? () async => sourceRefs,
+  callRowId: callRowId,
+  now: now ?? DateTime.now,
 );
+
+bool _defaultNotCancelled() => false;

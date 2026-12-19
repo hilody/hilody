@@ -166,6 +166,11 @@ _ToolTexts _texts(AppLocalizations l10n, AiToolGroup group) {
       title: l10n.aiSetToolPlaylists,
       desc: l10n.aiSetToolPlaylistsDesc,
     ),
+    AiToolGroup.onlineSources => (
+      icon: KIcons.onlineSearch,
+      title: l10n.aiSetToolOnlineSources,
+      desc: l10n.aiSetToolOnlineSourcesDesc,
+    ),
     AiToolGroup.playControl => (
       icon: KIcons.playCircle,
       title: l10n.aiSetToolPlayControl,

@@ -97,6 +97,71 @@ void main() {
     expect(() => playableTrackWhere('t; DROP'), throwsArgumentError);
   });
 
+  test('savableTrackWhere takes Library and non-dup-hidden remote rows, '
+      'never excluded local files or hidden/missing/dup rows', () async {
+    final excludedId = await addTrack(db, local, locator: 'excluded.flac');
+    await db.customStatement(
+      'UPDATE tracks SET excluded_at = 1000 WHERE id = ?',
+      [excludedId],
+    );
+    await addTrack(
+      db,
+      local,
+      locator: 'hidden.flac',
+      status: TrackStatus.hidden,
+    );
+    final dupLocal = await addTrack(db, local, locator: 'dup-local.flac');
+    await db.customStatement('UPDATE tracks SET dup_hidden = 1 WHERE id = ?', [
+      dupLocal,
+    ]);
+    final remoteLib = await addTrack(
+      db,
+      plugin,
+      locator: 'remote-lib',
+      status: TrackStatus.remote,
+    );
+    await db.customStatement('UPDATE tracks SET in_library = 1 WHERE id = ?', [
+      remoteLib,
+    ]);
+    final dupRemote = await addTrack(
+      db,
+      plugin,
+      locator: 'remote-dup',
+      status: TrackStatus.remote,
+    );
+    await db.customStatement('UPDATE tracks SET dup_hidden = 1 WHERE id = ?', [
+      dupRemote,
+    ]);
+
+    Future<Set<String>> locators(String where) async => {
+      for (final r
+          in await db
+              .customSelect('SELECT t.locator FROM tracks t WHERE $where')
+              .get())
+        r.read<String>('locator'),
+    };
+
+    final savable = await locators(savableTrackWhere('t'));
+    expect(savable, {
+      'present.flac',
+      'removed.flac',
+      'disabled.flac',
+      'remote-1',
+      'remote-lib',
+    });
+    // Unlike playableTrackWhere, excluded local files are never savable.
+    final playable = await locators(
+      '${playableTrackWhere('t')} AND t.dup_hidden = 0',
+    );
+    expect(playable, contains('excluded.flac'));
+    expect(savable, isNot(contains('excluded.flac')));
+    expect(savable, isNot(contains('missing.flac')));
+    expect(savable, isNot(contains('hidden.flac')));
+    expect(savable, isNot(contains('dup-local.flac')));
+    expect(savable, isNot(contains('remote-dup')));
+    expect(() => savableTrackWhere('t; DROP'), throwsArgumentError);
+  });
+
   test('removing a source or disabling a mount hides its tracks', () async {
     await removeSource(db, removed, 2000);
     await setMountEnabled(db, disabled, false, 2000);

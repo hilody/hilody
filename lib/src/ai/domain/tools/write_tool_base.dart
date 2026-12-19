@@ -99,6 +99,7 @@ typedef ResolvedTracks = ({
   List<TrackRow> visible,
   List<int> absent,
   List<int> notApproved,
+  int newToLibrary,
   String? refusal,
 });
 
@@ -107,18 +108,20 @@ typedef ResolvedTracks = ({
 const notOnApprovedCardText = 'not on the approved card';
 
 /// Looks every id up through `visibleOf` (`playableOf` with [forPlay], for the
-/// tools that queue songs) and checks the turn's add limit. When
-/// [ToolEnv.approvedTrackIds] is set, ids outside it are filtered out before
-/// the library lookup and returned in `notApproved`.
-/// Absent and unapproved ids are reported, never sent on. No visible track at
-/// all is a refusal (the model most likely invented the ids) unless
-/// [allowEmpty].
+/// tools that queue songs; `savableOf` with [forSave], for playlist / Favorites
+/// saves) and checks the turn's add limit. When [ToolEnv.approvedTrackIds] is
+/// set, ids outside it are filtered out before the library lookup and returned
+/// in `notApproved`. Absent and unapproved ids are reported, never sent on. No
+/// visible track at all is a refusal (the model most likely invented the ids)
+/// unless [allowEmpty].
 Future<({ResolvedTracks tracks, bool limit})> resolveTracks(
   ToolEnv env,
   List<int> ids, {
   bool allowEmpty = false,
   bool forPlay = false,
+  bool forSave = false,
 }) async {
+  assert(!(forPlay && forSave));
   final unique = ids.toSet().toList();
   final approved = env.approvedTrackIds;
   final allowedIds = approved == null
@@ -133,11 +136,17 @@ Future<({ResolvedTracks tracks, bool limit})> resolveTracks(
           for (final id in unique)
             if (!approved.contains(id)) id,
         ];
-  final found = allowedIds.isEmpty
-      ? (visible: <TrackRow>[], absent: <int>[])
-      : await (forPlay
-            ? env.library.playableOf(allowedIds)
-            : env.library.visibleOf(allowedIds));
+  final ({List<TrackRow> visible, List<int> absent, int newToLibrary}) found;
+  if (allowedIds.isEmpty) {
+    found = (visible: <TrackRow>[], absent: <int>[], newToLibrary: 0);
+  } else if (forSave) {
+    found = await env.library.savableOf(allowedIds);
+  } else {
+    final r = await (forPlay
+        ? env.library.playableOf(allowedIds)
+        : env.library.visibleOf(allowedIds));
+    found = (visible: r.visible, absent: r.absent, newToLibrary: 0);
+  }
   if (found.visible.isEmpty && !allowEmpty) {
     final String refusal;
     if (ids.isEmpty) {
@@ -159,6 +168,7 @@ Future<({ResolvedTracks tracks, bool limit})> resolveTracks(
         visible: found.visible,
         absent: found.absent,
         notApproved: notApproved,
+        newToLibrary: found.newToLibrary,
         refusal: refusal,
       ),
       limit: false,
@@ -171,6 +181,7 @@ Future<({ResolvedTracks tracks, bool limit})> resolveTracks(
         visible: found.visible,
         absent: found.absent,
         notApproved: notApproved,
+        newToLibrary: found.newToLibrary,
         refusal: addLimitText(usage),
       ),
       limit: true,
@@ -181,6 +192,7 @@ Future<({ResolvedTracks tracks, bool limit})> resolveTracks(
       visible: found.visible,
       absent: found.absent,
       notApproved: notApproved,
+      newToLibrary: found.newToLibrary,
       refusal: null,
     ),
     limit: false,

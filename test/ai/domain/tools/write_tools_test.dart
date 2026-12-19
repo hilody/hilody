@@ -45,6 +45,13 @@ void main() {
       'remove_from_playlist',
     ]);
     expect(tools.every((t) => t.risk == ToolRisk.write), isTrue);
+    expect(
+      [
+        for (final t in tools)
+          if (t.destructive) t.name,
+      ],
+      ['play_tracks', 'remove_from_queue', 'remove_from_playlist'],
+    );
   });
 
   test(
@@ -344,21 +351,83 @@ void main() {
       expect(json(o)['alreadyThere'], 1);
     });
 
-    test('playlist tools still refuse an online song id', () async {
-      final pw = FakePlaylistsWrite();
-      final o = await tool('create_playlist').run(
-        {
-          'name': 'Mix',
-          'trackIds': [1, 500],
-        },
-        fakeEnv(
-          library: FakeLibrary(remoteIds: {500}),
+    test(
+      'create_playlist and add_to_playlist accept online songs, refuse '
+      'excluded local and missing ids, and count newToLibrary in preview',
+      () async {
+        final pw = FakePlaylistsWrite();
+        final lib = FakeLibrary(
+          trackCount: 3,
+          remoteIds: {500, 501},
+          excludedIds: {2},
+        );
+        final env = fakeEnv(
+          library: lib,
+          playlists: FakePlaylists(
+            rows: const [
+              PlaylistRow(id: 0, name: 'Favorites', trackCount: 0),
+              PlaylistRow(id: 7, name: 'Mine', trackCount: 0),
+            ],
+          ),
           playlistsWrite: pw,
-        ),
-      );
-      expect(o.done!.absent, [500]);
-      expect(pw.created.single.ids, [1]);
-    });
+        );
+
+        final createPreview = await tool('create_playlist').describe({
+          'name': 'Mix',
+          'trackIds': [1, 500, 501, 500, 2, 999],
+        }, env);
+        expect(createPreview!.refusal, isNull);
+        expect(createPreview.tracks.map((t) => t.trackId), [1, 500, 501]);
+        expect(createPreview.newToLibrary, 2);
+
+        final created = await tool('create_playlist').run({
+          'name': 'Mix',
+          'trackIds': [1, 500, 2, 999],
+        }, env);
+        expect(created.isError, isFalse);
+        expect(pw.created.single.ids, [1, 500]);
+        expect(created.done!.absent, [2, 999]);
+
+        final addPreview = await tool('add_to_playlist').describe({
+          'playlistId': 0,
+          'trackIds': [1, 500, 2, 999],
+        }, env);
+        expect(addPreview!.refusal, isNull);
+        expect(addPreview.tracks.map((t) => t.trackId), [1, 500]);
+        expect(addPreview.newToLibrary, 1);
+
+        final added = await tool('add_to_playlist').run({
+          'playlistId': 0,
+          'trackIds': [500, 2, 999],
+        }, env);
+        expect(added.isError, isFalse);
+        expect(pw.adds.single.id, 0);
+        expect(pw.adds.single.ids, [500]);
+        expect(added.done!.absent, [2, 999]);
+
+        // Library-only preview reports 0 newToLibrary.
+        final libOnly = await tool('add_to_playlist').describe({
+          'playlistId': 7,
+          'trackIds': [1, 3],
+        }, env);
+        expect(libOnly!.newToLibrary, 0);
+
+        // Excluded local id alone is refused by both playlist tools.
+        final excludedCreate = await tool('create_playlist').run({
+          'name': 'ExcludedOnly',
+          'trackIds': [2],
+        }, env);
+        expect(excludedCreate.isError, isTrue);
+        expect(pw.created, hasLength(1));
+
+        final excludedAdd = await tool('add_to_playlist').run({
+          'playlistId': 7,
+          'trackIds': [2],
+        }, env);
+        expect(excludedAdd.isError, isTrue);
+        expect(pw.adds, hasLength(1));
+      },
+    );
 
     test('add_to_playlist to a playlist that is not listed fails', () async {
       final pw = FakePlaylistsWrite();

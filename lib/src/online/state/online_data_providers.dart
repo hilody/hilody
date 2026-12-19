@@ -5,6 +5,7 @@ import '../../library/data/scan/title_language.dart';
 import '../../library/state/scan/album_grouping_settings.dart';
 import '../../library/state/scan/read_rules_settings.dart';
 import '../../plugins/domain/package/plugin_kind.dart';
+import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_services_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
@@ -19,11 +20,21 @@ final onlineRunQueueProvider = Provider<InstallRunQueue>(
   (ref) => InstallRunQueue(),
 );
 
+/// The ids of the streaming plugins the Free rule locks now. The proxy,
+/// browse and search clients ask it through the lock gate, and only here: a
+/// test overrides this one provider instead of the ones the plugin actions
+/// watch.
+final onlineStreamingLocksProvider = Provider<Future<Set<String>> Function()>(
+  (ref) =>
+      () => ref.read(pluginActionsProvider).gate.lockedIds(),
+);
+
 /// The only way the module runs `search`, `stream` and `autocomplete`.
 final streamingRunClientProvider = Provider<StreamingRunClient>(
   (ref) => StreamingRunClient(
     ref.watch(pluginRunnerProvider),
     queue: ref.watch(onlineRunQueueProvider),
+    lockedIds: ref.watch(onlineStreamingLocksProvider),
     // Read on use: building a client must not open the database.
     refreshAlbums: (installId, cards) =>
         ref.read(onlineTrackWriterProvider).refreshAlbums(installId, cards),

@@ -71,6 +71,7 @@ class FakeBrowse implements OnlineBrowseClient {
   Future<OnlineResult<HomeRead>> home(
     DeclaredScripts scripts, {
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) {
     final c = FakeCall<HomeRead>('home', cancel, ignoreCancel: ignoreCancel);
     calls.add(c);
@@ -83,6 +84,7 @@ class FakeBrowse implements OnlineBrowseClient {
     ScriptCall call, {
     String? next,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) {
     final c = FakeCall<PageRead>(
       'page',
@@ -115,6 +117,7 @@ class FakeBrowse implements OnlineBrowseClient {
   Future<OnlineResult<GenreListRead>> genres(
     DeclaredScripts scripts, {
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) {
     final c = FakeCall<GenreListRead>(
       'genres',

@@ -161,4 +161,48 @@ void main() {
       expectNoButtons();
     },
   );
+
+  testWidgets(
+    'restart-recovered source read shows read-closed body, Có thể đã gửi line, and no queue advice',
+    (tester) async {
+      final call = writeCall('browse_source', {'page': 'album', 'ref': 'a1.0'});
+      final row = toolRow(
+        2,
+        state: AiMessageState.unknown,
+        parts: [
+          call,
+          SentPart(
+            callId: call.id,
+            state: SentState.started,
+            installId: 'yt',
+            source: 'YouTube',
+            runs: const [
+              SentRun(
+                script: 'album',
+                fields: [
+                  SentField(label: 'album id', value: 'raw_yt_album_42'),
+                  SentField(label: 'title', value: 'Divide'),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      await pumpCard(tester, row, messages: [userRow(1), row]);
+
+      expect(find.text('Không rõ kết quả: album trên YouTube'), findsOneWidget);
+      expect(
+        find.text('Hilody bị đóng khi việc này đang chạy.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Xem Hàng đợi'), findsNothing);
+      expect(find.textContaining('Xem playlist'), findsNothing);
+      expect(
+        find.text('Có thể đã gửi mã album “Divide” tới YouTube'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('raw_yt_album_42'), findsNothing);
+      expectNoButtons();
+    },
+  );
 }

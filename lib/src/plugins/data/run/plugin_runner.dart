@@ -345,13 +345,21 @@ class PluginRunner {
         running,
         deadlineHit.future.then((_) => null),
       ]);
+      final contactedHosts = context.contactedHosts;
+      final hostsMore = context.hostsMore;
       final outcome = result == null
-          ? const RunFailed(RunFailReason.timeout)
+          ? RunFailed(
+              RunFailReason.timeout,
+              contactedHosts: contactedHosts,
+              hostsMore: hostsMore,
+            )
           : mapEngineResult(
               result,
               cause: cause,
               rateLimitSeen: context.rateLimitSeen,
               pluginVersion: prepared.pluginVersion,
+              contactedHosts: contactedHosts,
+              hostsMore: hostsMore,
             );
       // Read before the listeners go: a cause after the result is ignored.
       final switched =

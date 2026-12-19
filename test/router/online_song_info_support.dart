@@ -15,6 +15,7 @@ import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/tracks/card_refs.dart';
 import 'package:hilody/src/online/ui/menus/online_song_entry_impl.dart';
+import 'package:hilody/src/online/data/run/ai_run_options.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_detail.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
@@ -321,5 +322,6 @@ class AlbumDown extends FakeDetailBrowse {
     String? next,
     String? albumTitle,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) async => const OnlineFailed(OnlineFailure(OnlineFailureKind.gone));
 }

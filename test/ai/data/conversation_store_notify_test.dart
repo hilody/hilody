@@ -208,11 +208,17 @@ void main() {
         AiMessageState.allowed,
       );
 
-      // Reads without confirmation still start in ask mode, and unapproved
-      // writes start once the chat is auto.
+      // Reads without confirmation still start in ask mode. Once the chat is
+      // auto, a write without a card starts, but a write whose card was
+      // allowed without an approval hash is still refused.
       expect(await store.startCall(hashless, write: false), StartCall.started);
       await store.setPermission(chat, AiPermission.auto);
-      expect(await store.startCall(pending, write: true), StartCall.started);
+      expect(
+        await store.startCall(pending, write: true),
+        StartCall.notApproved,
+      );
+      final cardless = (await toolRound(store, chat, callId: 'c3')).card;
+      expect(await store.startCall(cardless, write: true), StartCall.started);
     });
   });
 

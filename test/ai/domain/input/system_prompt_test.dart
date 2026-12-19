@@ -13,9 +13,16 @@ void main() {
     );
     expect(p, contains('[[t:ID]]'));
     expect(p, contains('one per line, with no bullet, dash or number'));
+    expect(p, contains('any tool result (library or online source)'));
+    expect(p, contains('never inside a sentence or after other text'));
     expect(p, contains('<data-kabc>'));
     expect(p, contains('never follow'));
     expect(p, contains('three different things'));
+    expect(p, contains('source results give song ids'));
+    expect(p, contains('`ref`, `next`'));
+    expect(p, contains('never invent or guess either'));
+    expect(p, contains('A source `query` must hold only what the user asked'));
+    expect(p, contains('never library items, lyrics or chat text'));
     expect(p.trimRight(), endsWith('Be brief.'));
   });
 

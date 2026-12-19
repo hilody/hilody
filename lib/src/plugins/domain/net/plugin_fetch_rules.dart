@@ -31,17 +31,26 @@ enum PluginUrlVerdict {
   allowed,
 }
 
-/// [verdict] and, when allowed, the parsed [uri] (fragment removed).
+/// [verdict] and, when allowed, the parsed [uri] (fragment removed) and
+/// [reportedHost] (exact host for exact manifest entries and user-saved
+/// endpoints, or the `*.base` rule pattern when matched only by a wildcard
+/// manifest rule).
 class PluginUrlJudgement {
-  const PluginUrlJudgement._(this.verdict, this.uri);
+  const PluginUrlJudgement._(this.verdict, this.uri, this.reportedHost);
 
-  const PluginUrlJudgement.invalid() : this._(PluginUrlVerdict.invalid, null);
-  const PluginUrlJudgement.blocked() : this._(PluginUrlVerdict.blocked, null);
-  const PluginUrlJudgement.allowed(Uri uri)
-    : this._(PluginUrlVerdict.allowed, uri);
+  const PluginUrlJudgement.invalid()
+    : this._(PluginUrlVerdict.invalid, null, null);
+  const PluginUrlJudgement.blocked()
+    : this._(PluginUrlVerdict.blocked, null, null);
+  const PluginUrlJudgement.allowed(Uri uri, {String? reportedHost})
+    : this._(PluginUrlVerdict.allowed, uri, reportedHost);
 
   final PluginUrlVerdict verdict;
   final Uri? uri;
+
+  /// The host string safe to report as contacted when this request is sent;
+  /// null when not allowed or when judged by [judgePluginRedirect].
+  final String? reportedHost;
 }
 
 /// Whether a plugin may request [raw], decided before any lookup.
@@ -63,15 +72,35 @@ PluginUrlJudgement judgePluginUrl(
     return const PluginUrlJudgement.invalid();
   }
   if (!_isPublicHttpsName(uri)) return const PluginUrlJudgement.blocked();
-  final host = uri.host;
+  final host = uri.host.toLowerCase();
   final covered =
       !uri.hasPort &&
       hostSetCovers(consentedHosts, [host]) &&
       hostSetCovers(manifestHosts, [host]);
-  if (covered || _isUserEndpoint(uri, userEndpoints)) {
-    return PluginUrlJudgement.allowed(uri.removeFragment());
+  if (covered) {
+    final reported =
+        manifestHosts.contains(host) || _isUserEndpoint(uri, userEndpoints)
+        ? host
+        : (_matchingWildcard(manifestHosts, host) ?? host);
+    return PluginUrlJudgement.allowed(
+      uri.removeFragment(),
+      reportedHost: reported,
+    );
+  }
+  if (_isUserEndpoint(uri, userEndpoints)) {
+    return PluginUrlJudgement.allowed(uri.removeFragment(), reportedHost: host);
   }
   return const PluginUrlJudgement.blocked();
+}
+
+String? _matchingWildcard(Set<String> manifestHosts, String host) {
+  for (final entry in manifestHosts) {
+    final pattern = HostPattern.tryParse(entry);
+    if (pattern != null && pattern.isWildcard && pattern.matches(host)) {
+      return pattern.entry;
+    }
+  }
+  return null;
 }
 
 /// Whether the app may follow a redirect to [raw] while it loads media for a

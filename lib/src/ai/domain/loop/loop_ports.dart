@@ -124,16 +124,26 @@ class CardDraft {
   const CardDraft({
     required this.call,
     this.needsConfirm = false,
+    this.confirmAskReason,
     this.terminal,
-  }) : assert(terminal == null || !needsConfirm);
+    this.isSource = false,
+  }) : assert(terminal == null || !needsConfirm),
+       assert(confirmAskReason == null || needsConfirm);
 
   final ToolCallPart call;
   final bool needsConfirm;
+
+  /// Why confirmation was required when not plain Ask mode.
+  final ConfirmAskReason? confirmAskReason;
 
   /// When set, the row is stored directly in this terminal state (`skipped` or
   /// `error`) with its error result [text], and (when [limit]) the limit error
   /// part and stored error.
   final ({AiMessageState state, String text, bool limit})? terminal;
+
+  /// Whether [call] belongs to the `onlineSources` group (terminal inserts get
+  /// an explicit empty [SentPart]).
+  final bool isSource;
 }
 
 class RoundCommit {
@@ -177,6 +187,10 @@ abstract interface class LoopStore {
   /// return after the caller's continuation ran (the loop relies on this
   /// write-before-read ordering to drop answers it is about to skip).
   Future<List<AiMessage>> openCards(int conversationId);
+
+  /// All stored `SentPart`s of the conversation in `seq` order, without
+  /// reading provider blobs.
+  Future<List<SentPart>> sentParts(int conversationId);
 
   /// `allowed -> running` in one step. A write is refused while the chat is
   /// read-only, or in ask mode without a stored approval hash; the permission
@@ -227,6 +241,12 @@ abstract interface class LoopStore {
     List<AiPart>? parts,
     LoopError? error,
   });
+
+  /// Appends [part] to a `running` tool row (replacing any existing [SentPart]
+  /// with the same `callId`), compare-and-set on `state = running`; false when
+  /// the row is no longer running. Throws [LoopStoreTooLarge] without mutating
+  /// the row when the updated parts exceed the row cap.
+  Future<bool> putRunningPart(int messageId, AiPart part);
 
   /// `pending -> allowed` (the confirm part takes the status, the
   /// [approvalHash] of the call the user saw, and optionally the

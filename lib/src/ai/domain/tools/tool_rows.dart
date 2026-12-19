@@ -53,6 +53,8 @@ const Map<String, int> songRowIdColumn = {
   'get_listening_stats': 1,
   // Its result has no rows, only a top-level `trackId`.
   'get_lyrics': 0,
+  'search_source': 0,
+  'browse_source': 0,
 };
 
 /// The cell at [column] of a row written by [joinRow] as a song id, or null

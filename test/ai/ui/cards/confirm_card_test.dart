@@ -1017,6 +1017,157 @@ void main() {
       },
     );
   });
+
+  group('online songs (Q4 A) and auto-mode after source read (Q11 B)', () {
+    testWidgets(
+      'Q4 A: pending playlist confirm card shows online-to-Library count when newToLibrary > 0',
+      (tester) async {
+        await pumpCard(
+          tester,
+          _row(),
+          preview: ToolPreview(
+            summary: 'Divide',
+            tracks: songsOf(6),
+            newToLibrary: 4,
+          ),
+        );
+        expect(find.text('4 bài online sẽ vào Thư viện'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Q4 A: allowed waiting playlist card keeps the online-to-Library count',
+      (tester) async {
+        await pumpCard(
+          tester,
+          _row(state: AiMessageState.allowed, status: ConfirmStatus.allowed),
+          preview: ToolPreview(
+            summary: 'Gym Mix',
+            tracks: songsOf(2),
+            newToLibrary: 2,
+          ),
+        );
+        expect(find.text('2 bài online sẽ vào Thư viện'), findsOneWidget);
+      },
+    );
+
+    testWidgets('Q4 A: zero online songs omits the online-to-Library line', (
+      tester,
+    ) async {
+      await pumpCard(
+        tester,
+        _row(),
+        preview: ToolPreview(
+          summary: 'Local Mix',
+          tracks: songsOf(3),
+          newToLibrary: 0,
+        ),
+      );
+      expect(find.textContaining('sẽ vào Thư viện'), findsNothing);
+    });
+
+    testWidgets(
+      'F5: Auto card made by the source rule renders caption from saved askReason',
+      (tester) async {
+        final removeCall = writeCall('remove_from_queue', {
+          'entryIds': [1, 2, 3],
+        }, id: 't1-r2-1');
+        final confirmRow = toolRow(
+          3,
+          state: AiMessageState.pending,
+          parts: [
+            removeCall,
+            ConfirmPart(
+              callId: removeCall.id,
+              status: ConfirmStatus.pending,
+              askReason: ConfirmAskReason.autoAfterSource,
+            ),
+          ],
+        );
+
+        await pumpCard(
+          tester,
+          confirmRow,
+          messages: [userRow(1), confirmRow],
+          preview: ToolPreview(summary: '', tracks: songsOf(3)),
+        );
+        expect(
+          find.text('Vì AI vừa đọc kết quả từ nguồn online.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'F5: Ask card shows no Auto-after-source caption, even after switching the chat to Auto',
+      (tester) async {
+        final searchCall = writeCall('search_source', {
+          'query': 'ed sheeran',
+        }, id: 't1-r1-1');
+        final searchRow = toolRow(
+          2,
+          state: AiMessageState.done,
+          parts: [
+            searchCall,
+            const ToolResultPart(
+              id: 't1-r1-1',
+              name: 'search_source',
+              content: [
+                TextPart(
+                  '{"source":"YouTube","items":["1|Shape of You|Ed Sheeran"]}',
+                ),
+              ],
+            ),
+            const SentPart(
+              callId: 't1-r1-1',
+              state: SentState.finished,
+              installId: 'yt',
+              source: 'YouTube',
+              hosts: ['youtube.com'],
+              runs: [
+                SentRun(
+                  script: 'search',
+                  fields: [SentField(label: 'query', value: 'ed sheeran')],
+                ),
+              ],
+            ),
+          ],
+        );
+        final removeCall = writeCall('remove_from_queue', {
+          'entryIds': [1, 2, 3],
+        }, id: 't1-r2-1');
+        final confirmRow = toolRow(
+          3,
+          state: AiMessageState.pending,
+          parts: [
+            removeCall,
+            ConfirmPart(callId: removeCall.id, status: ConfirmStatus.pending),
+          ],
+        );
+
+        final setup = await pumpCard(
+          tester,
+          confirmRow,
+          messages: [userRow(1), searchRow, confirmRow],
+          preview: ToolPreview(summary: '', tracks: songsOf(3)),
+        );
+        expect(
+          find.text('Vì AI vừa đọc kết quả từ nguồn online.'),
+          findsNothing,
+        );
+
+        // Switching the chat to Auto must not add the caption to an Ask card.
+        setup.container
+            .read(fakeChatBindingProvider.notifier)
+            .set(permission: AiPermission.auto);
+        await settle(tester);
+        expect(
+          find.text('Vì AI vừa đọc kết quả từ nguồn online.'),
+          findsNothing,
+        );
+      },
+    );
+  });
 }
 
 class _FailingCloseStore extends ConversationStore {

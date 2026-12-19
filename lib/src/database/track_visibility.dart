@@ -100,10 +100,20 @@ void _checkAlias(String alias) {
 ///
 /// Throws [ArgumentError] when [alias] is not a plain SQL identifier.
 String playableTrackWhere(String alias) {
-  if (!_aliasPattern.hasMatch(alias)) {
-    throw ArgumentError.value(alias, 'alias', 'must be a plain SQL identifier');
-  }
+  _checkAlias(alias);
   return "$alias.status NOT IN ('${TrackStatus.missing}', '${TrackStatus.hidden}')";
+}
+
+/// SQL condition for songs that can be saved to a playlist or Favorites:
+/// already in the Library (`lib = 1`) or a non-duplicate-hidden online
+/// (`remote`) row. Unlike [playableTrackWhere], excluded local files
+/// (`status = 'present' AND excluded_at IS NOT NULL`) are never accepted.
+///
+/// Throws [ArgumentError] when [alias] is not a plain SQL identifier.
+String savableTrackWhere(String alias) {
+  _checkAlias(alias);
+  return "(${visibleTrackWhere(alias)} "
+      "OR ($alias.status = '${TrackStatus.remote}' AND $alias.dup_hidden = 0))";
 }
 
 /// Typed form of [visibleTrackWhere]: use in `select(tracks)..where(...)`.

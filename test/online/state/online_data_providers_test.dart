@@ -8,6 +8,7 @@ import 'package:hilody/src/database/tables/plugin_tables.drift.dart';
 import 'package:hilody/src/online/data/run/install_run_queue.dart';
 import 'package:hilody/src/online/data/run/streaming_run_client.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/plugins/data/store/plugin_config_store.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
@@ -115,6 +116,27 @@ void main() {
       isA<StreamingRunClient>(),
     );
   });
+
+  test(
+    'streamingRunClientProvider checks onlineStreamingLocksProvider on search',
+    () async {
+      final fakeRunner = FakePluginRunner();
+      final c = ProviderContainer(
+        overrides: [
+          pluginRunnerProvider.overrideWithValue(fakeRunner),
+          onlineStreamingLocksProvider.overrideWithValue(
+            () async => {'locked-inst'},
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      final res = await c
+          .read(streamingRunClientProvider)
+          .search('locked-inst', 'q');
+      expect((res as OnlineFailed).failure.kind, OnlineFailureKind.noScript);
+      expect(fakeRunner.calls, isEmpty);
+    },
+  );
 
   test('one run queue serves every client', () async {
     await start();

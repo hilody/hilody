@@ -10,6 +10,7 @@ import '../output/chat_output_parser.dart';
 import '../output/outcome_mapper.dart';
 import '../permission.dart';
 import '../tools/ai_tool.dart';
+import '../tools/item_caps.dart';
 import 'card_results.dart';
 import 'loop_context.dart';
 import 'loop_ports.dart';
@@ -156,6 +157,7 @@ class ModelRound {
         messageId,
         output,
         conversation.permission,
+        priorTurnReadSources: turnReadSources(snap.turnParts),
       );
       if (stored.committed && outcome is RunOk) {
         await _stampVersion(messageId, outcome, plugin);
@@ -183,22 +185,28 @@ class ModelRound {
   Future<({RoundResult result, bool committed})> _storeReply(
     int messageId,
     ChatRoundOutput output,
-    AiPermission permission,
-  ) async {
+    AiPermission permission, {
+    required bool priorTurnReadSources,
+  }) async {
+    var sawSourceCall = priorTurnReadSources;
     var limitHit = false;
     final drafts = <CardDraft>[];
     for (final c in output.calls) {
+      final isSource = ctx.isSourceCall(c.part);
+      final readSources = sawSourceCall;
+      if (isSource) sawSourceCall = true;
       if (limitHit) {
         // Left non-terminal so the store skips it atomically with
         // limitSkippedText, or with tooLargeSkippedText when the blob is over
         // its cap.
-        drafts.add(CardDraft(call: c.part));
+        drafts.add(CardDraft(call: c.part, isSource: isSource));
         continue;
       }
       if (c.refusal != null) {
         drafts.add(
           CardDraft(
             call: c.part,
+            isSource: isSource,
             terminal: (
               state: AiMessageState.skipped,
               text: refusalText(c.refusal!),
@@ -208,12 +216,17 @@ class ModelRound {
         );
         continue;
       }
-      final check = await _previewCall(c.part, permission);
+      final check = await _previewCall(
+        c.part,
+        permission,
+        turnReadSources: readSources,
+      );
       if (check.refusal != null) {
         if (check.limit) limitHit = true;
         drafts.add(
           CardDraft(
             call: c.part,
+            isSource: isSource,
             terminal: (
               state: AiMessageState.error,
               text: check.refusal!,
@@ -222,7 +235,14 @@ class ModelRound {
           ),
         );
       } else {
-        drafts.add(CardDraft(call: c.part, needsConfirm: check.confirm));
+        drafts.add(
+          CardDraft(
+            call: c.part,
+            needsConfirm: check.confirm,
+            confirmAskReason: check.askReason,
+            isSource: isSource,
+          ),
+        );
       }
     }
     try {
@@ -269,20 +289,30 @@ class ModelRound {
     }
   }
 
-  /// Decides how an unrefused call is stored: an ask-mode write waits for the
-  /// user unless its preview already refused it (stored as `error` right away,
-  /// never queued to run); everything else starts `allowed`.
-  Future<({bool confirm, String? refusal, bool limit})> _previewCall(
+  /// Decides how an unrefused call is stored: an ask-mode write — or an
+  /// auto-mode destructive write after a source read in the turn (including an
+  /// earlier source call in the same round) — waits for the user unless its
+  /// preview already refused it (stored as `error` right away, never queued to
+  /// run); everything else starts `allowed`.
+  Future<
+    ({bool confirm, ConfirmAskReason? askReason, String? refusal, bool limit})
+  >
+  _previewCall(
     ToolCallPart call,
-    AiPermission permission,
-  ) async {
-    if (permission != AiPermission.ask) {
-      return (confirm: false, refusal: null, limit: false);
-    }
+    AiPermission permission, {
+    required bool turnReadSources,
+  }) async {
     final tool = ctx.env.registry.byName(call.name);
     if (tool == null || tool.risk != ToolRisk.write) {
-      return (confirm: false, refusal: null, limit: false);
+      return (confirm: false, askReason: null, refusal: null, limit: false);
     }
+    final autoAfterSource =
+        permission == AiPermission.auto && tool.destructive && turnReadSources;
+    final needsConfirm = permission == AiPermission.ask || autoAfterSource;
+    if (!needsConfirm) {
+      return (confirm: false, askReason: null, refusal: null, limit: false);
+    }
+    final askReason = autoAfterSource ? ConfirmAskReason.autoAfterSource : null;
     try {
       final preview = await tool.describe(
         call.args ?? const {},
@@ -290,12 +320,17 @@ class ModelRound {
       );
       final refusal = preview?.refusal;
       if (refusal != null) {
-        return (confirm: false, refusal: refusal, limit: preview!.limitReached);
+        return (
+          confirm: false,
+          askReason: null,
+          refusal: refusal,
+          limit: preview!.limitReached,
+        );
       }
-      return (confirm: true, refusal: null, limit: false);
+      return (confirm: true, askReason: askReason, refusal: null, limit: false);
     } on Object catch (e, s) {
       ctx.report(e, s);
-      return (confirm: true, refusal: null, limit: false);
+      return (confirm: true, askReason: askReason, refusal: null, limit: false);
     }
   }
 

@@ -478,12 +478,22 @@ void main() {
     );
   });
 
-  test('a failing port becomes an error outcome without details', () async {
-    final env = fakeEnv(playlists: _ThrowingPlaylists());
-    final o = await tool('list_playlists').run({}, env);
-    expect(o.isError, isTrue);
-    expect(o.text, isNot(contains('/secret/path')));
-  });
+  test(
+    'a failing port propagates from AiTool.run so the loop reports its stack',
+    () async {
+      final env = fakeEnv(playlists: _ThrowingPlaylists());
+      await expectLater(
+        () => tool('list_playlists').run({}, env),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            '/secret/path exploded',
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _ThrowingPlaylists extends FakePlaylists {

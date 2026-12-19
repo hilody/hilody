@@ -15960,6 +15960,672 @@ abstract class AppLocalizations {
   /// **'Options for {title}'**
   String aiChatHistoryRowOptions(String title);
 
+  /// No description provided for @aiChatToolListSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Online music sources'**
+  String get aiChatToolListSources;
+
+  /// No description provided for @aiChatToolSearchSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Search online sources'**
+  String get aiChatToolSearchSource;
+
+  /// No description provided for @aiChatToolSearchSourceOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Search on {source}'**
+  String aiChatToolSearchSourceOn(String source);
+
+  /// No description provided for @aiChatToolSearchSourceRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching online sources…'**
+  String get aiChatToolSearchSourceRunning;
+
+  /// No description provided for @aiChatToolSearchSourceRunningOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching {source}…'**
+  String aiChatToolSearchSourceRunningOn(String source);
+
+  /// No description provided for @aiChatToolBrowseSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse online source'**
+  String get aiChatToolBrowseSource;
+
+  /// No description provided for @aiChatToolBrowseSourceOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse {source}'**
+  String aiChatToolBrowseSourceOn(String source);
+
+  /// No description provided for @aiChatToolBrowseAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Online album'**
+  String get aiChatToolBrowseAlbum;
+
+  /// No description provided for @aiChatToolBrowseAlbumOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Album on {source}'**
+  String aiChatToolBrowseAlbumOn(String source);
+
+  /// No description provided for @aiChatToolBrowseArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Online artist'**
+  String get aiChatToolBrowseArtist;
+
+  /// No description provided for @aiChatToolBrowseArtistOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist on {source}'**
+  String aiChatToolBrowseArtistOn(String source);
+
+  /// No description provided for @aiChatToolBrowsePlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Online playlist'**
+  String get aiChatToolBrowsePlaylist;
+
+  /// No description provided for @aiChatToolBrowsePlaylistOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist on {source}'**
+  String aiChatToolBrowsePlaylistOn(String source);
+
+  /// No description provided for @aiChatToolBrowseHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Online source home'**
+  String get aiChatToolBrowseHome;
+
+  /// No description provided for @aiChatToolBrowseHomeOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Home on {source}'**
+  String aiChatToolBrowseHomeOn(String source);
+
+  /// No description provided for @aiChatToolBrowseGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Online genres'**
+  String get aiChatToolBrowseGenres;
+
+  /// No description provided for @aiChatToolBrowseGenresOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres on {source}'**
+  String aiChatToolBrowseGenresOn(String source);
+
+  /// No description provided for @aiChatToolBrowseGenre.
+  ///
+  /// In en, this message translates to:
+  /// **'{genre} genre'**
+  String aiChatToolBrowseGenre(String genre);
+
+  /// No description provided for @aiChatToolBrowseGenreOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Genre {genre} on {source}'**
+  String aiChatToolBrowseGenreOn(String genre, String source);
+
+  /// No description provided for @aiChatToolBrowseTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Online source section'**
+  String get aiChatToolBrowseTab;
+
+  /// No description provided for @aiChatToolBrowseTabOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Section on {source}'**
+  String aiChatToolBrowseTabOn(String source);
+
+  /// No description provided for @aiChatToolBrowseRelated.
+  ///
+  /// In en, this message translates to:
+  /// **'Online related songs'**
+  String get aiChatToolBrowseRelated;
+
+  /// No description provided for @aiChatToolBrowseRelatedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Related songs on {source}'**
+  String aiChatToolBrowseRelatedOn(String source);
+
+  /// No description provided for @aiChatSourceSummarySources.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 source} other{{n} sources}}'**
+  String aiChatSourceSummarySources(int n);
+
+  /// No description provided for @aiChatSourceSummarySourcesCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 source} other{{n} sources}} · using {source}'**
+  String aiChatSourceSummarySourcesCurrent(int n, String source);
+
+  /// No description provided for @aiChatSourceSummaryAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 album} other{{n} albums}}'**
+  String aiChatSourceSummaryAlbums(int n);
+
+  /// No description provided for @aiChatSourceSummaryArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 artist} other{{n} artists}}'**
+  String aiChatSourceSummaryArtists(int n);
+
+  /// No description provided for @aiChatSourceSummaryPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 playlist} other{{n} playlists}}'**
+  String aiChatSourceSummaryPlaylists(int n);
+
+  /// No description provided for @aiChatSourceSummaryGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 genre} other{{n} genres}}'**
+  String aiChatSourceSummaryGenres(int n);
+
+  /// No description provided for @aiChatSourceSummarySections.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 section} other{{n} sections}}'**
+  String aiChatSourceSummarySections(int n);
+
+  /// No description provided for @aiChatSourceSummaryNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'next page'**
+  String get aiChatSourceSummaryNextPage;
+
+  /// No description provided for @aiChatSourceNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results'**
+  String get aiChatSourceNoResults;
+
+  /// No description provided for @aiChatSourceNoSources.
+  ///
+  /// In en, this message translates to:
+  /// **'No sources installed'**
+  String get aiChatSourceNoSources;
+
+  /// No description provided for @aiChatSourceStateInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'in use'**
+  String get aiChatSourceStateInUse;
+
+  /// No description provided for @aiChatSourceStateReady.
+  ///
+  /// In en, this message translates to:
+  /// **'ready'**
+  String get aiChatSourceStateReady;
+
+  /// No description provided for @aiChatSourceStateLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'locked'**
+  String get aiChatSourceStateLocked;
+
+  /// No description provided for @aiChatSourceStatePaused.
+  ///
+  /// In en, this message translates to:
+  /// **'paused'**
+  String get aiChatSourceStatePaused;
+
+  /// No description provided for @aiChatSourceStateNeedsSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'needs setup'**
+  String get aiChatSourceStateNeedsSetup;
+
+  /// No description provided for @aiChatSourceStateBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'broken'**
+  String get aiChatSourceStateBroken;
+
+  /// No description provided for @aiChatSourceHeadingSongs.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs'**
+  String get aiChatSourceHeadingSongs;
+
+  /// No description provided for @aiChatSourceHeadingAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'Albums'**
+  String get aiChatSourceHeadingAlbums;
+
+  /// No description provided for @aiChatSourceHeadingArtistAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'Albums by this artist'**
+  String get aiChatSourceHeadingArtistAlbums;
+
+  /// No description provided for @aiChatSourceHeadingPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get aiChatSourceHeadingPlaylists;
+
+  /// No description provided for @aiChatSourceHeadingArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists'**
+  String get aiChatSourceHeadingArtists;
+
+  /// No description provided for @aiChatSourceHeadingCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'Albums, artists, playlists'**
+  String get aiChatSourceHeadingCollections;
+
+  /// No description provided for @aiChatSourceHeadingGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres'**
+  String get aiChatSourceHeadingGenres;
+
+  /// No description provided for @aiChatSourceHeadingSections.
+  ///
+  /// In en, this message translates to:
+  /// **'Sections'**
+  String get aiChatSourceHeadingSections;
+
+  /// No description provided for @aiChatSourceKindAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get aiChatSourceKindAlbum;
+
+  /// No description provided for @aiChatSourceKindArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get aiChatSourceKindArtist;
+
+  /// No description provided for @aiChatSourceKindPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get aiChatSourceKindPlaylist;
+
+  /// No description provided for @aiChatSourceFallbackName.
+  ///
+  /// In en, this message translates to:
+  /// **'Online source'**
+  String get aiChatSourceFallbackName;
+
+  /// No description provided for @aiChatSourceErrLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} is locked (Free allows 2 sources)'**
+  String aiChatSourceErrLocked(String source);
+
+  /// No description provided for @aiChatSourceErrPausedSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} is paused, try again in {seconds, plural, =1{1 second} other{{seconds} seconds}}'**
+  String aiChatSourceErrPausedSeconds(String source, int seconds);
+
+  /// No description provided for @aiChatSourceErrPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} is paused'**
+  String aiChatSourceErrPaused(String source);
+
+  /// No description provided for @aiChatSourceErrNeedsSetup.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} needs setup before use'**
+  String aiChatSourceErrNeedsSetup(String source);
+
+  /// No description provided for @aiChatSourceErrBroken.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} is broken and cannot run'**
+  String aiChatSourceErrBroken(String source);
+
+  /// No description provided for @aiChatSourceErrRefInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Item reference is not from a prior result'**
+  String get aiChatSourceErrRefInvalid;
+
+  /// No description provided for @aiChatSourceErrRefAlbumInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Album reference is not from a prior result'**
+  String get aiChatSourceErrRefAlbumInvalid;
+
+  /// No description provided for @aiChatSourceErrRefArtistInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist reference is not from a prior result'**
+  String get aiChatSourceErrRefArtistInvalid;
+
+  /// No description provided for @aiChatSourceErrRefPlaylistInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist reference is not from a prior result'**
+  String get aiChatSourceErrRefPlaylistInvalid;
+
+  /// No description provided for @aiChatSourceErrRefGenreInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Genre reference is not from a prior result'**
+  String get aiChatSourceErrRefGenreInvalid;
+
+  /// No description provided for @aiChatSourceErrRefTabInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Section reference is not from a prior result'**
+  String get aiChatSourceErrRefTabInvalid;
+
+  /// No description provided for @aiChatSourceErrTurnLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached the limit of {count} online source calls for this message'**
+  String aiChatSourceErrTurnLimit(int count);
+
+  /// No description provided for @aiChatSourceErrSourceLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached the limit of {count} calls to {source} for this message'**
+  String aiChatSourceErrSourceLimit(int count, String source);
+
+  /// No description provided for @aiChatSourceErrNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not connect to {source}'**
+  String aiChatSourceErrNetwork(String source);
+
+  /// No description provided for @aiChatSourceErrTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} did not reply after {seconds, plural, =1{1 second} other{{seconds} seconds}}'**
+  String aiChatSourceErrTimeout(String source, int seconds);
+
+  /// Header of a tool card that hit the general tool timeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed out after {seconds, plural, =1{1 second} other{{seconds} seconds}}'**
+  String aiChatToolErrTimeout(int seconds);
+
+  /// No description provided for @aiChatSourceErrStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'You stopped it'**
+  String get aiChatSourceErrStopped;
+
+  /// No description provided for @aiChatSourceErrBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} is busy, try again later'**
+  String aiChatSourceErrBusy(String source);
+
+  /// No description provided for @aiChatSourceErrServer.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} ran into an error'**
+  String aiChatSourceErrServer(String source);
+
+  /// No description provided for @aiChatSourceErrNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Not found (online results expire after a day)'**
+  String get aiChatSourceErrNotFound;
+
+  /// No description provided for @aiChatSourceErrUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} does not support this page'**
+  String aiChatSourceErrUnsupported(String source);
+
+  /// No description provided for @aiChatSourceErrUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This source is not installed'**
+  String get aiChatSourceErrUnknown;
+
+  /// No description provided for @aiChatSourceErrNoSource.
+  ///
+  /// In en, this message translates to:
+  /// **'No online music source is installed'**
+  String get aiChatSourceErrNoSource;
+
+  /// No description provided for @aiChatSourceErrAmbiguous.
+  ///
+  /// In en, this message translates to:
+  /// **'This name matches several sources'**
+  String get aiChatSourceErrAmbiguous;
+
+  /// No description provided for @aiChatSourceErrChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The source just changed, try again'**
+  String get aiChatSourceErrChanged;
+
+  /// No description provided for @aiChatSourceErrStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not run the source'**
+  String get aiChatSourceErrStartFailed;
+
+  /// No description provided for @aiChatSourceErrNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The source is not ready'**
+  String get aiChatSourceErrNotReady;
+
+  /// No description provided for @aiChatSourceErrGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not use the source'**
+  String get aiChatSourceErrGeneric;
+
+  /// Accessible name of a mixed collection list in a source tool card.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 item} other{{n} items}}'**
+  String aiChatSourceCollectionList(int n);
+
+  /// No description provided for @aiChatSentNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing sent'**
+  String get aiChatSentNothing;
+
+  /// No description provided for @aiChatSentHostsMore.
+  ///
+  /// In en, this message translates to:
+  /// **'and other hosts'**
+  String get aiChatSentHostsMore;
+
+  /// No description provided for @aiChatSentNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'{what} (next page)'**
+  String aiChatSentNextPage(String what);
+
+  /// No description provided for @aiChatSentQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'“{query}”'**
+  String aiChatSentQuery(String query);
+
+  /// No description provided for @aiChatSentAlbumNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'album id for “{title}”'**
+  String aiChatSentAlbumNamed(String title);
+
+  /// No description provided for @aiChatSentAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'an album id'**
+  String get aiChatSentAlbum;
+
+  /// No description provided for @aiChatSentArtistNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'artist id for “{title}”'**
+  String aiChatSentArtistNamed(String title);
+
+  /// No description provided for @aiChatSentArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'an artist id'**
+  String get aiChatSentArtist;
+
+  /// No description provided for @aiChatSentPlaylistNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'playlist id for “{title}”'**
+  String aiChatSentPlaylistNamed(String title);
+
+  /// No description provided for @aiChatSentPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'a playlist id'**
+  String get aiChatSentPlaylist;
+
+  /// No description provided for @aiChatSentTrackNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'song id for “{title}”'**
+  String aiChatSentTrackNamed(String title);
+
+  /// No description provided for @aiChatSentTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'a song id'**
+  String get aiChatSentTrack;
+
+  /// No description provided for @aiChatSentGenreNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'genre “{title}”'**
+  String aiChatSentGenreNamed(String title);
+
+  /// No description provided for @aiChatSentGenre.
+  ///
+  /// In en, this message translates to:
+  /// **'a genre'**
+  String get aiChatSentGenre;
+
+  /// No description provided for @aiChatSentTabNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'section “{title}”'**
+  String aiChatSentTabNamed(String title);
+
+  /// No description provided for @aiChatSentTab.
+  ///
+  /// In en, this message translates to:
+  /// **'a section'**
+  String get aiChatSentTab;
+
+  /// No description provided for @aiChatSentItemNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'item “{title}”'**
+  String aiChatSentItemNamed(String title);
+
+  /// No description provided for @aiChatSentRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'a request'**
+  String get aiChatSentRequest;
+
+  /// No description provided for @aiChatSentDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent {what} to {source}'**
+  String aiChatSentDone(String what, String source);
+
+  /// No description provided for @aiChatSentRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending {what} to {source}'**
+  String aiChatSentRunning(String what, String source);
+
+  /// No description provided for @aiChatSentMaybe.
+  ///
+  /// In en, this message translates to:
+  /// **'May have sent {what} to {source}'**
+  String aiChatSentMaybe(String what, String source);
+
+  /// No description provided for @aiChatSentHomeDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened {source} home'**
+  String aiChatSentHomeDone(String source);
+
+  /// No description provided for @aiChatSentHomeRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {source} home'**
+  String aiChatSentHomeRunning(String source);
+
+  /// No description provided for @aiChatSentHomeMaybe.
+  ///
+  /// In en, this message translates to:
+  /// **'May have opened {source} home'**
+  String aiChatSentHomeMaybe(String source);
+
+  /// No description provided for @aiChatSentGenresDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened {source} genres'**
+  String aiChatSentGenresDone(String source);
+
+  /// No description provided for @aiChatSentGenresRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening {source} genres'**
+  String aiChatSentGenresRunning(String source);
+
+  /// No description provided for @aiChatSentGenresMaybe.
+  ///
+  /// In en, this message translates to:
+  /// **'May have opened {source} genres'**
+  String aiChatSentGenresMaybe(String source);
+
+  /// No description provided for @aiChatSentSourceFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'online source'**
+  String get aiChatSentSourceFallback;
+
+  /// No description provided for @aiChatCardUnknownReadClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody was closed while this was running.'**
+  String get aiChatCardUnknownReadClosed;
+
+  /// No description provided for @aiChatCardOnlineToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 online song will be added to your Library} other{{count} online songs will be added to your Library}}'**
+  String aiChatCardOnlineToLibrary(int count);
+
+  /// No description provided for @aiChatCardAutoAfterSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Because the AI just read results from an online source.'**
+  String get aiChatCardAutoAfterSource;
+
   /// No description provided for @aiSetServicesTitle.
   ///
   /// In en, this message translates to:
@@ -16199,6 +16865,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Names, song counts and the songs in each playlist'**
   String get aiSetToolPlaylistsDesc;
+
+  /// No description provided for @aiSetToolOnlineSources.
+  ///
+  /// In en, this message translates to:
+  /// **'Online music sources'**
+  String get aiSetToolOnlineSources;
+
+  /// No description provided for @aiSetToolOnlineSourcesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Search and browse music on sources you installed. Search queries are sent to that source, along with your account if signed in.'**
+  String get aiSetToolOnlineSourcesDesc;
 
   /// No description provided for @aiSetToolPlayControl.
   ///

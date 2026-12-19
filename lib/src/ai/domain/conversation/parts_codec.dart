@@ -94,6 +94,7 @@ Map<String, Object?> partToJson(AiPart part) => switch (part) {
     'callId': part.callId,
     'status': part.status.name,
     if (part.reason != null) 'reason': part.reason,
+    if (part.askReason != null) 'askReason': part.askReason!.wire,
     if (part.approvalHash != null) 'approvalHash': part.approvalHash,
     if (part.approvedTrackIds != null)
       'approvedTrackIds': part.approvedTrackIds,
@@ -111,6 +112,43 @@ Map<String, Object?> partToJson(AiPart part) => switch (part) {
         'shuffled': q.shuffled,
         if (q.previousIndex != null) 'previousIndex': q.previousIndex,
       },
+  },
+  SentPart() => {
+    't': 'sent',
+    'callId': part.callId,
+    'state': part.state.name,
+    if (part.installId != null) 'installId': part.installId,
+    if (part.source != null) 'source': part.source,
+    if (part.hosts.isNotEmpty) 'hosts': part.hosts,
+    if (part.hostsMore) 'hostsMore': true,
+    if (part.runs.isNotEmpty)
+      'runs': [
+        for (final r in part.runs)
+          {
+            'script': r.script,
+            if (r.fields.isNotEmpty)
+              'fields': [
+                for (final f in r.fields) {'label': f.label, 'value': f.value},
+              ],
+          },
+      ],
+    if (part.handles.isNotEmpty)
+      'handles': {
+        for (final e in part.handles.entries)
+          e.key: {
+            'kind': e.value.kind,
+            'value': e.value.value,
+            if (e.value.title != null) 'title': e.value.title,
+          },
+      },
+    if (part.rateLimited) 'rateLimited': true,
+  },
+  SourceUsagePart() => {
+    't': 'source_usage',
+    if (part.sourceRuns > 0) 'sourceRuns': part.sourceRuns,
+    if (part.runsByInstall.isNotEmpty) 'runsByInstall': part.runsByInstall,
+    if (part.rateLimitedInstalls.isNotEmpty)
+      'rateLimitedInstalls': (part.rateLimitedInstalls.toList()..sort()),
   },
   ErrorPart() => {
     't': 'error',
@@ -196,10 +234,16 @@ AiPart? _known(Map<String, Object?> j) {
     case 'confirm':
       final status = _byName(ConfirmStatus.values, j['status']);
       if (status == null) return null;
+      final rawAskReason = j['askReason'];
+      final askReason = rawAskReason == null
+          ? null
+          : ConfirmAskReason.fromWire(rawAskReason);
+      if (rawAskReason != null && askReason == null) return null;
       return ConfirmPart(
         callId: _str(j, 'callId'),
         status: status,
         reason: _optStr(j, 'reason'),
+        askReason: askReason,
         approvalHash: _optStr(j, 'approvalHash'),
         approvedTrackIds: _optInts(j['approvedTrackIds']),
       );
@@ -210,6 +254,32 @@ AiPart? _known(Map<String, Object?> j) {
         removed: _snapshots(j['removed']),
         absent: _ints(j['absent']),
         replacedQueue: _replaced(j['replacedQueue']),
+      );
+    case 'sent':
+      final state = _byName(SentState.values, j['state']);
+      if (state == null) return null;
+      final hostsMore = j['hostsMore'];
+      if (hostsMore != null && hostsMore is! bool) return null;
+      final rateLimited = j['rateLimited'];
+      if (rateLimited != null && rateLimited is! bool) return null;
+      return SentPart(
+        callId: _str(j, 'callId'),
+        state: state,
+        installId: _optStr(j, 'installId'),
+        source: _optStr(j, 'source'),
+        hosts: _strings(j['hosts']),
+        hostsMore: hostsMore == true,
+        runs: _sentRuns(j['runs']),
+        handles: _sentHandles(j['handles']),
+        rateLimited: rateLimited == true,
+      );
+    case 'source_usage':
+      final runs = j['sourceRuns'];
+      if (runs != null && (runs is! int || runs < 0)) return null;
+      return SourceUsagePart(
+        sourceRuns: runs as int? ?? 0,
+        runsByInstall: _stringIntMap(j['runsByInstall']),
+        rateLimitedInstalls: _strings(j['rateLimitedInstalls']).toSet(),
       );
     case 'error':
       final at = j['retryAt'];
@@ -289,4 +359,76 @@ ReplacedQueueSnapshot? _replaced(Object? raw) {
     shuffled: raw['shuffled'] == true,
     previousIndex: index as int?,
   );
+}
+
+List<String> _strings(Object? raw) {
+  if (raw == null) return const [];
+  if (raw is! List<Object?>) throw const FormatException('not a list');
+  return [
+    for (final e in raw)
+      if (e is String) e else throw const FormatException('not a string'),
+  ];
+}
+
+List<SentRun> _sentRuns(Object? raw) {
+  if (raw == null) return const [];
+  if (raw is! List<Object?>) throw const FormatException('not a list');
+  return [
+    for (final item in raw)
+      if (item is Map<String, Object?>)
+        SentRun(
+          script: _str(item, 'script'),
+          fields: _sentFields(item['fields']),
+        )
+      else
+        throw const FormatException('run is not an object'),
+  ];
+}
+
+List<SentField> _sentFields(Object? raw) {
+  if (raw == null) return const [];
+  if (raw is! List<Object?>) throw const FormatException('not a list');
+  return [
+    for (final item in raw)
+      if (item is Map<String, Object?>)
+        SentField(label: _str(item, 'label'), value: _str(item, 'value'))
+      else
+        throw const FormatException('field is not an object'),
+  ];
+}
+
+Map<String, SentHandle> _sentHandles(Object? raw) {
+  if (raw == null) return const {};
+  if (raw is! Map<String, Object?>) {
+    throw const FormatException('not an object');
+  }
+  final out = <String, SentHandle>{};
+  for (final e in raw.entries) {
+    final v = e.value;
+    if (v is! Map<String, Object?>) {
+      throw const FormatException('handle is not an object');
+    }
+    out[e.key] = SentHandle(
+      kind: _str(v, 'kind'),
+      value: _str(v, 'value'),
+      title: _optStr(v, 'title'),
+    );
+  }
+  return out;
+}
+
+Map<String, int> _stringIntMap(Object? raw) {
+  if (raw == null) return const {};
+  if (raw is! Map<String, Object?>) {
+    throw const FormatException('not an object');
+  }
+  final out = <String, int>{};
+  for (final e in raw.entries) {
+    final v = e.value;
+    if (v is! int || v < 0) {
+      throw const FormatException('count is not a non-negative int');
+    }
+    out[e.key] = v;
+  }
+  return out;
 }
