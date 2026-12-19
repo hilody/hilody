@@ -1231,10 +1231,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(switchRow().onChanged, isNotNull);
         expect(switchRow().value, isFalse);
-        expect(
-          find.text('One skin per track from 2 installed skins.'),
-          findsOneWidget,
-        );
+        expect(find.text('Each track shows a different skin.'), findsOneWidget);
 
         // Decode failure on s2 drops readable to 1 -> disabled again.
         h.container.read(skinDecodeFailuresProvider.notifier).markFailed(s2);
@@ -1409,10 +1406,7 @@ void main() {
 
         fake.emit([s1, s2]);
         await tester.pumpAndSettle();
-        expect(
-          find.text('Mỗi bài một skin trong 2 skin đã cài.'),
-          findsOneWidget,
-        );
+        expect(find.text('Mỗi bài hiện một skin khác.'), findsOneWidget);
 
         await tester.ensureVisible(find.text('Đổi ngẫu nhiên theo từng bài'));
         await tester.tap(find.text('Đổi ngẫu nhiên theo từng bài'));
@@ -1472,6 +1466,156 @@ void main() {
         await tester.pumpAndSettle();
         expect(store.read('playback.seek_skin_random'), isTrue);
         expect(store.read('playback.seek_bar_style'), 'dots');
+      },
+    );
+
+    testWidgets(
+      'include built-in styles sub-switch unlocks random with 0-1 skins, updates subtitle without count, marks active built-in card, and notifies when turning off turns random off',
+      (tester) async {
+        final store = MemorySettingsStore();
+        await store.write('playback.seek_bar_style', 'dots');
+        final fake = _FakeInstalledSkins(
+          AsyncData(InstalledSkinSeekStyles(const [])),
+        );
+
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          store: store,
+          overrides: [
+            fake.asOverride,
+            // 0 skins + 7 built-ins excluding Dots -> index 0 picks Bars.
+            seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+          ],
+        );
+
+        KSeekStyleCard card(String title) =>
+            tester.widget<KSeekStyleCard>(_cardByTitle(title));
+        KSwitchRow randomRow() => tester.widget<KSwitchRow>(
+          find.widgetWithText(KSwitchRow, 'Random skin per track'),
+        );
+        KSwitchRow builtinsRow() => tester.widget<KSwitchRow>(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+
+        // Sub-switch is always visible, default off, no subtitle, independent.
+        expect(builtinsRow().value, isFalse);
+        expect(builtinsRow().subtitle, isNull);
+        expect(builtinsRow().onChanged, isNotNull);
+
+        // With 0 skins and sub-switch off: random is locked with NeedTwo line.
+        expect(randomRow().onChanged, isNull);
+        expect(find.text('Needs at least 2 installed skins.'), findsOneWidget);
+
+        // Turn sub-switch ON -> unlocks random switch with built-in subtitle
+        // (no count!) even with 0 installed skins.
+        await tester.ensureVisible(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.tap(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(builtinsRow().value, isTrue);
+        expect(store.read('playback.seek_skin_random_builtins'), isTrue);
+        expect(randomRow().onChanged, isNotNull);
+        expect(find.text('Needs at least 2 installed skins.'), findsNothing);
+        expect(
+          find.text(
+            'Each track shows a different style, built-in ones included.',
+          ),
+          findsOneWidget,
+        );
+
+        // Turn random ON -> picks built-in Bars and marks its card with
+        // "Showing on this track".
+        await tester.ensureVisible(
+          find.widgetWithText(KSwitchRow, 'Random skin per track'),
+        );
+        await tester.tap(
+          find.widgetWithText(KSwitchRow, 'Random skin per track'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(randomRow().value, isTrue);
+        expect(_selectedCard('Bars'), findsOneWidget);
+        expect(card('Bars').status, 'Showing on this track');
+        expect(card('Dots').status, isNull);
+
+        // Turn sub-switch OFF while < 2 readable skins -> random turns off
+        // automatically, restores Dots, and shows the auto-off SnackBar.
+        await tester.ensureVisible(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.tap(
+          find.widgetWithText(KSwitchRow, 'Include built-in styles'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(builtinsRow().value, isFalse);
+        expect(randomRow().value, isFalse);
+        expect(randomRow().onChanged, isNull);
+        expect(store.read('playback.seek_skin_random'), isFalse);
+        expect(store.read('playback.seek_skin_random_builtins'), isFalse);
+        expect(_selectedCard('Dots'), findsOneWidget);
+        expect(card('Bars').status, isNull);
+        expect(
+          find.text(
+            'Random skin turned off with fewer than 2 readable skins left.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Vietnamese locale shows exact wording for include built-in styles sub-switch, subtitle, built-in badge, and auto-off SnackBar',
+      (tester) async {
+        final fake = _FakeInstalledSkins(
+          AsyncData(InstalledSkinSeekStyles(const [])),
+        );
+
+        await pumpSettings(
+          tester,
+          location: SettingsPaths.seekBar,
+          locale: const Locale('vi'),
+          size: const Size(400, 1800),
+          reduceMotion: true,
+          scaffold: true,
+          overrides: [
+            fake.asOverride,
+            seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+          ],
+        );
+
+        expect(find.text('Gồm cả kiểu có sẵn'), findsOneWidget);
+        expect(find.text('Cần ít nhất 2 skin đã cài.'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Gồm cả kiểu có sẵn'));
+        await tester.tap(find.text('Gồm cả kiểu có sẵn'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Mỗi bài hiện một kiểu khác, gồm cả kiểu có sẵn.'),
+          findsOneWidget,
+        );
+
+        await tester.ensureVisible(find.text('Đổi ngẫu nhiên theo từng bài'));
+        await tester.tap(find.text('Đổi ngẫu nhiên theo từng bài'));
+        await tester.pumpAndSettle();
+        expect(find.text('Đang hiện ở bài này'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Gồm cả kiểu có sẵn'));
+        await tester.tap(find.text('Gồm cả kiểu có sẵn'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Đã tắt đổi ngẫu nhiên vì còn dưới 2 skin đọc được.'),
+          findsOneWidget,
+        );
       },
     );
 

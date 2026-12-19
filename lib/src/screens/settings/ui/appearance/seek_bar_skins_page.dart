@@ -177,6 +177,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final actions = ref.watch(seekBarSkinActionsProvider);
     final resolved = ref.watch(seekRandomResolvedStyleProvider);
     final randomState = ref.watch(seekRandomStateProvider);
+    final includeBuiltins = ref.watch(seekSkinRandomBuiltinsProvider);
     final installedAsync = ref.watch(installedSkinSeekStylesProvider);
     final failures = ref.watch(skinDecodeFailuresProvider);
     final readableCount = installedAsync.hasValue
@@ -246,7 +247,13 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
             const KGap(KSpace.x3),
             SetupCard(
               children: [
-                _randomRow(l10n, readableCount, randomState.active),
+                _randomRow(
+                  l10n,
+                  readableCount,
+                  includeBuiltins,
+                  randomState.active,
+                ),
+                _randomBuiltinsRow(l10n, includeBuiltins),
                 _fallbackRow(l10n, resolved),
               ],
             ),
@@ -285,7 +292,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final showAddCard = installedAsync.hasValue && skins.isEmpty;
 
     final randomActive = randomState.active;
-    final randomCurrentId = randomState.current?.installId;
+    final randomCurrent = randomState.current;
     final shown = resolved.shownMain;
     final shownBuiltin = shown is DrawnBuiltin ? shown.style : null;
     final selectedChoice = switch (shown) {
@@ -327,6 +334,9 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
                 animate: kind == shownBuiltin,
               ),
               title: seekBarStyleTitle(l10n, kind),
+              status: randomActive && randomCurrent == DrawnBuiltin(kind)
+                  ? l10n.skinsStateShowingOnTrack
+                  : null,
               fallback: star == DrawnBuiltin(kind),
               fallbackLabel: l10n.settingsSeekBarFallbackMark,
               selectedHint: l10n.settingsSeekBarCardSelectedHint(
@@ -351,7 +361,10 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
                   failures.isFailed(raw),
               star: star,
               randomActive: randomActive,
-              showingOnTrack: randomActive && raw.installId == randomCurrentId,
+              showingOnTrack:
+                  randomActive &&
+                  randomCurrent is DrawnSkin &&
+                  randomCurrent.skin.installId == raw.installId,
             ),
         ],
       ),
@@ -403,16 +416,21 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
   Widget _randomRow(
     AppLocalizations l10n,
     int readableCount,
+    bool includeBuiltins,
     bool randomActive,
   ) {
-    final canEnable = readableCount >= minReadableSkinsForRandom;
+    final canEnable = canEnableRandomSeekStyle(
+      readableSkinCount: readableCount,
+      includeBuiltins: includeBuiltins,
+    );
+    final subtitle = !canEnable
+        ? l10n.skinsRandomSwitchNeedTwo
+        : includeBuiltins
+        ? l10n.skinsRandomSwitchSubtitleBuiltins
+        : l10n.skinsRandomSwitchSubtitle;
     return KSwitchRow(
       title: Text(l10n.skinsRandomSwitchTitle),
-      subtitle: Text(
-        canEnable
-            ? l10n.skinsRandomSwitchSubtitle(readableCount)
-            : l10n.skinsRandomSwitchNeedTwo,
-      ),
+      subtitle: Text(subtitle),
       switchLabel: l10n.skinsRandomSwitchTitle,
       lockedLabel: canEnable ? null : l10n.skinsRandomSwitchNeedTwo,
       value: canEnable && randomActive,
@@ -424,6 +442,28 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
           : null,
     );
   }
+
+  Widget _randomBuiltinsRow(AppLocalizations l10n, bool includeBuiltins) =>
+      KSwitchRow(
+        title: Text(l10n.skinsRandomIncludeBuiltinsTitle),
+        switchLabel: l10n.skinsRandomIncludeBuiltinsTitle,
+        value: includeBuiltins,
+        onChanged: (v) {
+          final result = ref
+              .read(seekRandomStateProvider.notifier)
+              .setIncludeBuiltins(v);
+          _logWriteFailure(
+            'toggling built-in random seek bar styles',
+            result.persisted,
+          );
+          if (result.turnedOffRandom) {
+            showAppSnackBarOn(
+              ScaffoldMessenger.of(context),
+              l10n.skinsRandomTurnedOffNeedTwo,
+            );
+          }
+        },
+      );
 
   Widget _fallbackRow(AppLocalizations l10n, ResolvedSeekStyles resolved) {
     final name = seekBarDrawnTitle(l10n, resolved.shownFallback);

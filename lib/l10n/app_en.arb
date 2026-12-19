@@ -10360,18 +10360,25 @@
   "@skinsRandomSwitchTitle": {
     "description": "Title of the random skin per track switch on the seek bar skins page."
   },
-  "skinsRandomSwitchSubtitle": "One skin per track from {count} installed skins.",
+  "skinsRandomSwitchSubtitle": "Each track shows a different skin.",
   "@skinsRandomSwitchSubtitle": {
-    "description": "Subtitle of the random skin per track switch when at least 2 readable skins are installed.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
+    "description": "Subtitle of the random skin per track switch when built-in styles are excluded and at least 2 readable skins are installed."
+  },
+  "skinsRandomSwitchSubtitleBuiltins": "Each track shows a different style, built-in ones included.",
+  "@skinsRandomSwitchSubtitleBuiltins": {
+    "description": "Subtitle of the random skin per track switch when built-in styles are included."
   },
   "skinsRandomSwitchNeedTwo": "Needs at least 2 installed skins.",
   "@skinsRandomSwitchNeedTwo": {
-    "description": "Subtitle of the disabled random skin per track switch when fewer than 2 readable skins are installed."
+    "description": "Subtitle of the disabled random skin per track switch when built-in styles are excluded and fewer than 2 readable skins are installed."
+  },
+  "skinsRandomIncludeBuiltinsTitle": "Include built-in styles",
+  "@skinsRandomIncludeBuiltinsTitle": {
+    "description": "Title of the sub-switch under random skin per track that includes built-in seek bar styles in the random pool."
+  },
+  "skinsRandomTurnedOffNeedTwo": "Random skin turned off with fewer than 2 readable skins left.",
+  "@skinsRandomTurnedOffNeedTwo": {
+    "description": "Snack bar shown when turning off built-in styles also turns random mode off because fewer than 2 readable skins remain."
   },
   "skinsSeekBarUsing": "Using {style}.",
   "@skinsSeekBarUsing": {

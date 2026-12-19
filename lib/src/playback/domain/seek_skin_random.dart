@@ -1,17 +1,33 @@
 import 'seek_bar_style.dart';
 import 'seek_style_choice.dart';
+import 'seek_style_resolver.dart';
 import 'skin_seek_style.dart';
 
-/// Minimum number of installed readable skins required for random-per-song
-/// selection (so a new track never has to repeat the skin just shown).
+/// Minimum number of eligible styles (or installed readable skins when built-ins
+/// are excluded) required for random-per-song selection so a new track never
+/// has to repeat the style just shown.
 const int minReadableSkinsForRandom = 2;
+
+/// Built-in seek bar styles eligible for random-per-song selection when
+/// `playback.seek_skin_random_builtins` is on: every built-in shown in the
+/// Seek bar style grid.
+const List<SeekBarStyle> randomBuiltinSeekBarStyles = SeekBarStyle.values;
 
 /// Random index generator returning an integer in `0 ..< max`.
 typedef SeekRandomPickFn = int Function(int max);
 
+/// Whether random-per-song can be enabled or remain active given
+/// [readableSkinCount] and [includeBuiltins].
+bool canEnableRandomSeekStyle({
+  required int readableSkinCount,
+  required bool includeBuiltins,
+}) =>
+    includeBuiltins &&
+        randomBuiltinSeekBarStyles.length >= minReadableSkinsForRandom ||
+    readableSkinCount >= minReadableSkinsForRandom;
+
 /// Installed skins eligible for random-per-song selection: installed, readable
 /// at the package level, and not in the runtime decode-failure set.
-/// Built-in styles never take part.
 List<InstalledSkinSeekStyle> readableRandomSkins(
   InstalledSkinSeekStyles installed,
   SkinDecodeFailures failures,
@@ -19,6 +35,39 @@ List<InstalledSkinSeekStyle> readableRandomSkins(
   for (final skin in installed.list)
     if (skin.applyingFailures(failures).isReadable) skin,
 ];
+
+/// Full candidate pool for random-per-song selection: every readable installed
+/// skin, plus [randomBuiltinSeekBarStyles] when [includeBuiltins] is true.
+List<SeekStyleChoice> randomSeekStylePool(
+  List<InstalledSkinSeekStyle> readable, {
+  required bool includeBuiltins,
+}) => [
+  for (final skin in readable) SkinSeekStyle(skin.installId),
+  if (includeBuiltins)
+    for (final style in randomBuiltinSeekBarStyles) BuiltinSeekStyle(style),
+];
+
+/// Picks one style from [readable] (and [randomBuiltinSeekBarStyles] when
+/// [includeBuiltins] is true) without repeating [exclude].
+///
+/// Returns null when the pool has fewer than [minReadableSkinsForRandom]
+/// entries.
+SeekStyleChoice? pickRandomSeekStyle(
+  List<InstalledSkinSeekStyle> readable, {
+  required bool includeBuiltins,
+  SeekStyleChoice? exclude,
+  required SeekRandomPickFn nextInt,
+}) {
+  final pool = randomSeekStylePool(readable, includeBuiltins: includeBuiltins);
+  if (pool.length < minReadableSkinsForRandom) return null;
+  final candidates = [
+    for (final choice in pool)
+      if (choice != exclude) choice,
+  ];
+  if (candidates.isEmpty) return null;
+  final index = nextInt(candidates.length) % candidates.length;
+  return candidates[index < 0 ? index + candidates.length : index];
+}
 
 /// Picks one skin from [readable] without repeating [excludeInstallId].
 ///
@@ -29,15 +78,42 @@ InstalledSkinSeekStyle? pickRandomSkin(
   String? excludeInstallId,
   required SeekRandomPickFn nextInt,
 }) {
-  if (readable.length < minReadableSkinsForRandom) return null;
-  final candidates = [
-    for (final skin in readable)
-      if (skin.installId != excludeInstallId) skin,
-  ];
-  if (candidates.isEmpty) return null;
-  final index = nextInt(candidates.length) % candidates.length;
-  return candidates[index < 0 ? index + candidates.length : index];
+  final picked = pickRandomSeekStyle(
+    readable,
+    includeBuiltins: false,
+    exclude: excludeInstallId == null ? null : SkinSeekStyle(excludeInstallId),
+    nextInt: nextInt,
+  );
+  if (picked case SkinSeekStyle(:final installId)) {
+    for (final skin in readable) {
+      if (skin.installId == installId) return skin;
+    }
+  }
+  return null;
 }
+
+/// The [SeekStyleChoice] represented by a drawn style.
+SeekStyleChoice choiceOfDrawnStyle(DrawnSeekStyle drawn) => switch (drawn) {
+  DrawnBuiltin(:final style) => BuiltinSeekStyle(style),
+  DrawnSkin(:final skin) => SkinSeekStyle(skin.installId),
+};
+
+/// Resolves [choice] to a [DrawnSeekStyle] if it is currently eligible in the
+/// random pool defined by [readableById] and [includeBuiltins]; otherwise null.
+DrawnSeekStyle? resolveRandomChoice(
+  SeekStyleChoice choice,
+  Map<String, InstalledSkinSeekStyle> readableById, {
+  required bool includeBuiltins,
+}) => switch (choice) {
+  BuiltinSeekStyle(:final style) =>
+    includeBuiltins && randomBuiltinSeekBarStyles.contains(style)
+        ? DrawnBuiltin(style)
+        : null,
+  SkinSeekStyle(:final installId) => switch (readableById[installId]) {
+    final skin? => DrawnSkin(skin),
+    null => null,
+  },
+};
 
 /// Resolves the style to restore (or fall back to while random behaves as off):
 /// prefers [beforeRandom] when present, else [storedChoice]. When that choice
@@ -89,8 +165,8 @@ class SeekRandomQueuePair {
   int get hashCode => Object.hash(currentEntry, nextEntry, hasUnknownNext);
 }
 
-/// In-memory random-per-song state: the skin picked for the current entry and
-/// the skin pre-picked for the next entry. Never written to
+/// In-memory random-per-song state: the style picked for the current entry and
+/// the style pre-picked for the next entry. Never written to
 /// `playback.seek_bar_style`.
 class SeekRandomState {
   const SeekRandomState({
@@ -103,13 +179,15 @@ class SeekRandomState {
 
   static const off = SeekRandomState();
 
-  /// Skin shown for the current queue entry; null when random is off or fewer
-  /// than [minReadableSkinsForRandom] skins are readable.
-  final InstalledSkinSeekStyle? current;
+  /// Style shown for the current queue entry (built-in or readable skin); null
+  /// when random is off or the eligible pool has fewer than
+  /// [minReadableSkinsForRandom] entries.
+  final DrawnSeekStyle? current;
 
-  /// Skin pre-picked (and pre-decoded while watched) for the next entry; null
-  /// when random is off or no next entry is pending (e.g. repeat-one).
-  final InstalledSkinSeekStyle? next;
+  /// Style pre-picked (and pre-decoded while watched if it is a skin) for the
+  /// next entry; null when random is off or no next entry is pending (e.g.
+  /// repeat-one).
+  final DrawnSeekStyle? next;
 
   /// Pre-picked next skin kept alive in the preloader while the installed skin
   /// list is reloading without a value and playback just switched to its
@@ -123,8 +201,12 @@ class SeekRandomState {
   /// an unknown next entry (`RepeatMode.allShuffled` end of pass) or off.
   final int? nextEntryId;
 
-  /// Whether random-per-song is actively supplying a skin.
+  /// Whether random-per-song is actively supplying a style.
   bool get active => current != null;
+
+  /// The [SeekStyleChoice] of [current], or null when inactive.
+  SeekStyleChoice? get currentChoice =>
+      current == null ? null : choiceOfDrawnStyle(current!);
 
   @override
   bool operator ==(Object other) =>
@@ -138,6 +220,21 @@ class SeekRandomState {
   @override
   int get hashCode =>
       Object.hash(current, next, pendingPreload, currentEntryId, nextEntryId);
+}
+
+/// Result of toggling `playback.seek_skin_random_builtins`.
+class SeekRandomBuiltinsResult {
+  const SeekRandomBuiltinsResult({
+    required this.turnedOffRandom,
+    required this.persisted,
+  });
+
+  /// True when disabling built-in styles also turned random-per-song off
+  /// because fewer than [minReadableSkinsForRandom] readable skins remained.
+  final bool turnedOffRandom;
+
+  /// Completes when the settings store writes finish.
+  final Future<void> persisted;
 }
 
 /// Result of a manual style choice (tapping a card or pressing "Use" in

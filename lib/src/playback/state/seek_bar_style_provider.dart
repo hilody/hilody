@@ -19,9 +19,15 @@ final seekFallbackChoiceProvider = settingNotifierProvider(
   seekFallbackChoiceSetting,
 );
 
-/// Whether random seek bar skin per song is turned on
+/// Whether random seek bar style per song is turned on
 /// (`playback.seek_skin_random`, default off).
 final seekSkinRandomProvider = settingNotifierProvider(seekSkinRandomSetting);
+
+/// Whether built-in seek bar styles join random-per-song selection
+/// (`playback.seek_skin_random_builtins`, default off).
+final seekSkinRandomBuiltinsProvider = settingNotifierProvider(
+  seekSkinRandomBuiltinsSetting,
+);
 
 /// The style choice stored before random-per-song was turned on
 /// (`playback.seek_skin_before_random`), restored when random turns off.

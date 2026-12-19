@@ -13802,12 +13802,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skinsRandomSwitchTitle => 'Random skin per track';
 
   @override
-  String skinsRandomSwitchSubtitle(int count) {
-    return 'One skin per track from $count installed skins.';
-  }
+  String get skinsRandomSwitchSubtitle => 'Each track shows a different skin.';
+
+  @override
+  String get skinsRandomSwitchSubtitleBuiltins =>
+      'Each track shows a different style, built-in ones included.';
 
   @override
   String get skinsRandomSwitchNeedTwo => 'Needs at least 2 installed skins.';
+
+  @override
+  String get skinsRandomIncludeBuiltinsTitle => 'Include built-in styles';
+
+  @override
+  String get skinsRandomTurnedOffNeedTwo =>
+      'Random skin turned off with fewer than 2 readable skins left.';
 
   @override
   String skinsSeekBarUsing(String style) {

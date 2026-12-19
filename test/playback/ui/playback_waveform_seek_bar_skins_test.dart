@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_skin_random.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/domain/waveform.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
@@ -323,6 +325,87 @@ void main() {
       final fallbackBar = waveBar(tester);
       expect(fallbackBar.kind, KSeekKind.bars);
       expect(fallbackBar.skin, isNull);
+    },
+  );
+
+  testWidgets(
+    'random built-in pick draws that built-in with its tuning and never decodes skin assets',
+    (tester) async {
+      final codec = FakeCodecFactory();
+      final readLog = <String>[];
+      final skinA = _skin(
+        1,
+        name: 'AlphaFlat',
+        spec: _flatSkinSpec,
+        readAsset: (name) async {
+          readLog.add('A:$name');
+          return pngBytes(16, 16);
+        },
+      );
+      final skins = FakeInstalledSeekStyles([skinA]);
+
+      // Pool with 1 skin + 7 built-ins (starting from default Bars excluded):
+      // candidates = [skinA (0), dots (1), line (2), mirror (3), squiggle (4), strands (5), flat (6)].
+      // Index 4 picks squiggle as current; next excludes squiggle and index 5 picks flat.
+      var pickCall = 0;
+      final host = await pumpWithPlayer(
+        tester,
+        const Align(child: PlaybackWaveformSeekBar()),
+        seekStyles: skins,
+        overrides: [
+          _fourMinutes,
+          _waveformReady(),
+          seekSkinLoaderProvider.overrideWithValue(codec.loader()),
+          seekSkinRandomPickProvider.overrideWithValue(
+            (_) => pickCall++ == 0 ? 4 : 5,
+          ),
+          seekRandomQueuePairProvider.overrideWithValue(
+            const SeekRandomQueuePair(currentEntry: 1, nextEntry: 2),
+          ),
+        ],
+      );
+
+      // Apply custom tuning to Squiggle before turning random on.
+      await host.container
+          .read(seekStyleTuningProvider.notifier)
+          .update(
+            (t) => t
+                .withValue('squiggle', 'amplitude', 'high')
+                .withValue('squiggle', 'wavelength', 'long')
+                .withValue('squiggle', 'motion', 'still')
+                .withValue('squiggle', 'thumb', 'dot'),
+          );
+      await host.container
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(true)
+          .persisted;
+      expect(
+        await host.container
+            .read(seekRandomStateProvider.notifier)
+            .setEnabled(true),
+        isTrue,
+      );
+      await settleIo(tester);
+
+      expect(
+        host.container.read(seekRandomStyleProvider),
+        const DrawnBuiltin(SeekBarStyle.squiggle),
+      );
+      expect(
+        host.container.read(seekRandomStateProvider).next,
+        isA<DrawnBuiltin>(),
+      );
+
+      final squig = tester.widget<KSquiggleSeekBar>(
+        find.byType(KSquiggleSeekBar),
+      );
+      expect(squig.skin, isNull);
+      expect(squig.look.amplitude, KSquiggleAmplitude.high);
+      expect(squig.look.wavelength, KSquiggleWavelength.long);
+      expect(squig.look.motion, KSquiggleMotion.still);
+      expect(squig.look.thumb, KSeekThumb.dot);
+      expect(readLog, isEmpty);
+      expect(codec.live, 0);
     },
   );
 }
