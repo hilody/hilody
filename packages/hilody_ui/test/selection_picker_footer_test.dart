@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/finders.dart';
 import 'support/host.dart';
+import 'support/scaled_host.dart';
 
 const _options = [
   SelectionOption<int>(value: 1, title: Text('One')),
@@ -381,6 +383,271 @@ void main() {
       );
       await _open(tester);
       expect(observedSize, KIconSize.md);
+    });
+
+    testWidgets(
+      'footer action covered before finishing does not pop the cover',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        final gate = Completer<SelectionActionResult>();
+        late BuildContext rootContext;
+        await tester.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (context) {
+                rootContext = context;
+                return linkOpener((_) {}, onPressed: (_) => gate.future);
+              },
+            ),
+          ),
+        );
+        await _open(tester);
+        await tester.tap(find.text('Manage accounts (3)'));
+        await tester.pump();
+        // Another route covers the picker while the footer action is awaiting.
+        Navigator.of(rootContext).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Cover route')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Cover route'), findsOneWidget);
+
+        gate.complete(const SelectionActionResult.close());
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Cover route'),
+          findsOneWidget,
+          reason: 'finishing while covered must not pop the covering route',
+        );
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Cover route'), findsNothing);
+        expect(
+          find.text('Accounts'),
+          findsNothing,
+          reason: 'deferred close runs once uncovered',
+        );
+      },
+    );
+
+    testWidgets(
+      'confirm completing after dismissal started does not pop route below',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        final gate = Completer<bool>();
+        late BuildContext navContext;
+        await tester.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (context) {
+                navContext = context;
+                return const Text('Base route');
+              },
+            ),
+          ),
+        );
+        Navigator.of(navContext).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Column(
+                children: [
+                  const Text('Second route'),
+                  _opener((_) {}, confirm: (_) => gate.future),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _open(tester);
+        await tester.tap(find.text('Confirm'));
+        await tester.pump();
+        // User-initiated dismiss (Back/scrim/drag/Esc) is blocked while busy,
+        // so simulate a programmatic route pop while confirm is still running;
+        // one frame into the exit transition the picker is still mounted.
+        Navigator.of(navContext).pop();
+        await tester.pump(const Duration(milliseconds: 20));
+        gate.complete(true);
+        await tester.pumpAndSettle();
+        expect(find.text('Second route'), findsOneWidget);
+      },
+    );
+
+    testWidgets('close button is disabled while confirm is running', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final gate = Completer<bool>();
+      late Future<int?> result;
+      await tester.pumpWidget(
+        scaledHost(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => result = showSelectionPicker<int>(
+                context,
+                options: _options,
+                selected: 1,
+                title: const Text('Pick'),
+                closeTooltip: 'Close',
+                confirm: (_) => gate.future,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await _open(tester);
+      await tester.tap(find.text('Two'));
+      await tester.pump();
+      await tester.tap(byIconButton('Close'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Pick'),
+        findsOneWidget,
+        reason: 'close button must not dismiss while busy',
+      );
+      gate.complete(true);
+      await tester.pumpAndSettle();
+      expect(await result, 2);
+    });
+
+    for (final (label, size, useAnchor, scrimTap) in [
+      ('mobile sheet', const Size(400, 800), false, const Offset(200, 20)),
+      ('desktop dialog', const Size(1300, 800), false, const Offset(10, 10)),
+      (
+        'desktop anchored panel',
+        const Size(1300, 800),
+        true,
+        const Offset(1290, 790),
+      ),
+    ]) {
+      testWidgets(
+        'busy confirm blocks all dismissals and unlocks after error ($label)',
+        (tester) async {
+          useWindow(tester, size);
+          final anchor = useAnchor ? GlobalKey() : null;
+          final gate = Completer<bool>();
+          late Future<int?> result;
+
+          await tester.pumpWidget(
+            scaledHost(
+              Align(
+                alignment: Alignment.topLeft,
+                child: Builder(
+                  builder: (context) => TextButton(
+                    key: anchor,
+                    onPressed: () => result = showSelectionPicker<int>(
+                      context,
+                      options: _options,
+                      selected: 1,
+                      title: const Text('Pick'),
+                      anchor: anchor,
+                      closeTooltip: 'Close',
+                      errorText: 'Save failed',
+                      confirm: (_) => gate.future,
+                    ),
+                    child: const Text('open'),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await _open(tester);
+          if (useAnchor) {
+            expect(find.byType(CustomSingleChildLayout), findsWidgets);
+            expect(find.byType(Dialog), findsNothing);
+            expect(find.byType(BottomSheet), findsNothing);
+          } else if (size.width >= 1200) {
+            expect(find.byType(Dialog), findsOneWidget);
+          } else {
+            expect(find.byType(BottomSheet), findsOneWidget);
+          }
+
+          await tester.tap(find.text('Two'));
+          await tester.pump();
+
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.text('Pick'), findsOneWidget, reason: 'Back');
+
+          await tester.tapAt(scrimTap);
+          await tester.pumpAndSettle();
+          expect(find.text('Pick'), findsOneWidget, reason: 'scrim tap');
+
+          if (size.width < 1200) {
+            await tester.drag(find.text('Pick'), const Offset(0, 400));
+            await tester.pumpAndSettle();
+            expect(find.text('Pick'), findsOneWidget, reason: 'drag');
+
+            await tester.fling(find.text('Pick'), const Offset(0, 600), 1800);
+            await tester.pumpAndSettle();
+            expect(find.text('Pick'), findsOneWidget, reason: 'fling');
+          }
+
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(find.text('Pick'), findsOneWidget, reason: 'Esc');
+
+          await tester.tap(byIconButton('Close'), warnIfMissed: false);
+          await tester.pumpAndSettle();
+          expect(find.text('Pick'), findsOneWidget, reason: 'close button');
+
+          // Saving fails with an error: picker stays open, shows error, and
+          // unlocks dismissal.
+          gate.completeError(StateError('disk full'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isA<StateError>());
+          expect(find.text('Save failed'), findsOneWidget);
+          expect(find.text('Pick'), findsOneWidget);
+
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.text('Pick'), findsNothing);
+          expect(await result, isNull);
+        },
+      );
+    }
+
+    testWidgets('busy confirm unlocks dismissal after returning false', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final gate = Completer<bool>();
+      late Future<int?> result;
+      await tester.pumpWidget(
+        scaledHost(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => result = showSelectionPicker<int>(
+                context,
+                options: _options,
+                selected: 1,
+                title: const Text('Pick'),
+                closeTooltip: 'Close',
+                confirm: (_) => gate.future,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await _open(tester);
+      await tester.tap(find.text('Two'));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text('Pick'), findsOneWidget);
+
+      gate.complete(false);
+      await tester.pumpAndSettle();
+      expect(find.text('Pick'), findsOneWidget);
+
+      await tester.tap(byIconButton('Close'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick'), findsNothing);
+      expect(await result, isNull);
     });
   });
 }

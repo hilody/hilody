@@ -5,6 +5,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
+import '../support/scaled_host.dart';
 import 'k_folder_picker_support.dart';
 
 /// Inputs a host can change while the picker stays on screen.
@@ -138,8 +139,9 @@ void main() {
       final result = await openSheet(
         t,
         SyncSource(),
-        size: const Size(900, 800),
+        size: const Size(1300, 800),
       );
+      expect(find.byType(Dialog), findsOneWidget);
       await t.tap(tapRow('Music'));
       await t.pumpAndSettle();
       await t.tapAt(const Offset(10, 10));
@@ -223,6 +225,165 @@ void main() {
       await t.pumpAndSettle();
       expect(await result, isNull);
     });
+
+    testWidgets(
+      'dismissal started mid-await does not pop the underlying route on finish',
+      (t) async {
+        useWindow(t, const Size(400, 800));
+        final write = Completer<bool>();
+        late BuildContext rootContext;
+        late BuildContext pageContext;
+        await t.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (c) {
+                rootContext = c;
+                return const Text('Base route');
+              },
+            ),
+          ),
+        );
+        Navigator.of(rootContext).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Builder(
+                builder: (c) {
+                  pageContext = c;
+                  return const Text('Settings route');
+                },
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        final result = showKFolderPicker(
+          pageContext,
+          source: SyncSource(),
+          texts: folderTexts,
+          primaryLabel: (l) => 'Use ${l.title}',
+          primaryEnabled: (l) => l.id != 'all',
+          onChosen: (_, _) => write.future,
+        );
+        await t.pumpAndSettle();
+        await t.tap(tapRow('Music'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Use Music'));
+        await t.pump();
+        // Start dismissing the sheet via a real scrim tap while onChosen is
+        // still awaiting; pump a short frame so the closing sheet stays
+        // mounted during its transition.
+        await t.tapAt(const Offset(200, 20));
+        await t.pump(const Duration(milliseconds: 20));
+        write.complete(true);
+        await t.pumpAndSettle();
+        expect(find.text('Settings route'), findsOneWidget);
+        expect(await result, 'music');
+      },
+    );
+
+    testWidgets(
+      'dismiss button after Back in the same frame does not pop the route below',
+      (t) async {
+        useWindow(t, const Size(400, 800));
+        late BuildContext rootContext;
+        late BuildContext pageContext;
+        await t.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (c) {
+                rootContext = c;
+                return const Text('Base route');
+              },
+            ),
+          ),
+        );
+        Navigator.of(rootContext).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Builder(
+                builder: (c) {
+                  pageContext = c;
+                  return const Text('Settings route');
+                },
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        final result = showKFolderPicker(
+          pageContext,
+          source: SyncSource(),
+          texts: folderTexts,
+          primaryLabel: (l) => 'Use ${l.title}',
+          primaryEnabled: (l) => l.id != 'all',
+        );
+        await t.pumpAndSettle();
+        // Real Back at top level begins closing the sheet; a Cancel activation
+        // arriving in the same frame must not pop the Settings route underneath.
+        final cancel = t.widget<TextButton>(
+          find.widgetWithText(TextButton, 'Cancel'),
+        );
+        await t.binding.handlePopRoute();
+        cancel.onPressed!();
+        await t.pumpAndSettle();
+        expect(find.text('Settings route'), findsOneWidget);
+        expect(await result, isNull);
+      },
+    );
+
+    testWidgets(
+      'covered mid-await then uncovered closes once and returns the id',
+      (t) async {
+        useWindow(t, const Size(400, 800));
+        final write = Completer<bool>();
+        late BuildContext rootContext;
+        await t.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (c) {
+                rootContext = c;
+                return const Text('Base route');
+              },
+            ),
+          ),
+        );
+        final result = showKFolderPicker(
+          rootContext,
+          source: SyncSource(),
+          texts: folderTexts,
+          primaryLabel: (l) => 'Use ${l.title}',
+          primaryEnabled: (l) => l.id != 'all',
+          onChosen: (_, _) => write.future,
+        );
+        await t.pumpAndSettle();
+        await t.tap(tapRow('Music'));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Use Music'));
+        await t.pump();
+        // A covering route (e.g. a permission dialog) opens above the sheet.
+        Navigator.of(rootContext).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Cover route')),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(find.text('Cover route'), findsOneWidget);
+
+        write.complete(true);
+        await t.pumpAndSettle();
+        expect(
+          find.text('Cover route'),
+          findsOneWidget,
+          reason: 'completing while covered must not pop the cover',
+        );
+
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        expect(find.text('Cover route'), findsNothing);
+        expect(find.byType(KFolderPickerBody), findsNothing);
+        expect(await result, 'music');
+      },
+    );
   });
 
   group('focus and reveal', () {

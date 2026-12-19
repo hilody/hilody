@@ -34,14 +34,26 @@ void main() {
     });
   }
 
-  testWidgets('600 dp and wider uses a dialog', (tester) async {
-    useWindow(tester, const Size(700, 800));
-    await tester.pumpWidget(host(_opener()));
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsOneWidget);
-    expect(find.byType(BottomSheet), findsNothing);
-  });
+  testWidgets(
+    'wide mobile window stays a bottom sheet; desktop uses a dialog',
+    (tester) async {
+      useWindow(tester, const Size(700, 800));
+      await tester.pumpWidget(scaledHost(_opener()));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      useWindow(tester, const Size(1300, 800));
+      await tester.pumpWidget(scaledHost(_opener()));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNothing);
+    },
+  );
 
   testWidgets('scrim tap closes the sheet', (tester) async {
     useWindow(tester, const Size(400, 800));
@@ -101,16 +113,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('fixedHeight applies to the dialog branch', (tester) async {
-    useWindow(tester, const Size(700, 800));
+  testWidgets('fixedHeight applies only to bottom sheets; desktop honours '
+      'desktopMaxHeight', (tester) async {
+    useWindow(tester, const Size(1300, 800));
     await tester.pumpWidget(
-      host(
+      scaledHost(
         Builder(
           builder: (context) => TextButton(
             onPressed: () => showKSheet<void>(
               context,
               fixedHeight: true,
-              builder: (_) => const Text('short'),
+              builder: (_) => const Padding(
+                padding: EdgeInsets.all(KSpace.x4),
+                child: Text('short'),
+              ),
             ),
             child: const Text('open'),
           ),
@@ -119,20 +135,64 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .getSize(
-            find
-                .descendant(
-                  of: find.byType(Dialog),
-                  matching: find.byType(ConstrainedBox),
-                )
-                .last,
-          )
-          .height,
-      closeTo(680, 1),
+    final dialogCard = find
+        .descendant(of: find.byType(Dialog), matching: find.byType(Material))
+        .first;
+    expect(tester.getSize(dialogCard).height, lessThan(200));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(
+      scaledHost(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showKSheet<void>(
+              context,
+              desktopMaxHeight: 300,
+              builder: (_) =>
+                  const SizedBox(width: 400, height: 700, child: Text('tall')),
+            ),
+            child: const Text('open tall'),
+          ),
+        ),
+      ),
     );
+    await tester.tap(find.text('open tall'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(dialogCard).height, closeTo(300, 1));
   });
+
+  testWidgets(
+    'desktop dialog caps tall content at 85 % of window height by default',
+    (tester) async {
+      useWindow(tester, const Size(1300, 800));
+      await tester.pumpWidget(
+        scaledHost(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showKSheet<void>(
+                context,
+                builder: (_) => const SingleChildScrollView(
+                  child: SizedBox(
+                    width: 400,
+                    height: 1000,
+                    child: Text('tall'),
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final dialogCard = find
+          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
+          .first;
+      expect(tester.getSize(dialogCard).height, lessThanOrEqualTo(680));
+    },
+  );
 
   testWidgets('useRootNavigator shows the sheet on the root navigator', (
     tester,
@@ -165,7 +225,8 @@ void main() {
 
   for (final (width, expected) in [
     (400.0, KRowEdges.fullBleed),
-    (700.0, KRowEdges.inset),
+    (700.0, KRowEdges.fullBleed),
+    (1300.0, KRowEdges.inset),
   ]) {
     testWidgets('hosts rows with $expected at ${width}dp', (tester) async {
       useWindow(tester, Size(width, 800));

@@ -32,8 +32,8 @@ class KRowEdgesScope extends InheritedWidget {
 }
 
 /// Whether the surface around [context] is a bottom sheet (true) or a dialog /
-/// panel (false). Decided by the host, not the shell width: `showKSheet` turns
-/// into a dialog from 600 dp on any shell. Without a host the shell decides.
+/// panel (false). Decided by the host's [KRowEdgesScope] when present, else by
+/// [FormFactor].
 bool kHostIsSheet(BuildContext context) {
   final edges = KRowEdgesScope.maybeOf(context);
   if (edges != null) return edges == KRowEdges.fullBleed;

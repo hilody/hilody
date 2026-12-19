@@ -1065,4 +1065,116 @@ void main() {
       expect(find.text('sub'), findsOneWidget);
     });
   });
+
+  group('close-once activation guard', () {
+    testWidgets(
+      'two controls activated in the same frame run one effect and keep the route below',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        final log = <String>[];
+        late BuildContext rootContext;
+        await tester.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (c) {
+                rootContext = c;
+                return const Text('Base route');
+              },
+            ),
+          ),
+        );
+        Navigator.of(rootContext).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Column(
+                children: [
+                  const Text('Caller route'),
+                  _opener(_page(log: log), viaKeyboard: true),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _open(tester);
+        // Activate a row and a footer button in the same frame before the exit
+        // transition rebuilds and suppresses input.
+        final rowInk = tester.widget<InkWell>(
+          find.descendant(
+            of: find.widgetWithText(KMenuRowTile, 'Play'),
+            matching: find.byType(InkWell),
+          ),
+        );
+        final footerButton = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Play next'),
+        );
+        rowInk.onTap!();
+        footerButton.onPressed!();
+        await tester.pumpAndSettle();
+        expect(log, ['play']);
+        expect(find.text('Caller route'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'activating the same row twice in one frame runs its effect once and '
+      'keeps the route below',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        final log = <String>[];
+        late BuildContext rootContext;
+        await tester.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (c) {
+                rootContext = c;
+                return const Text('Base route');
+              },
+            ),
+          ),
+        );
+        Navigator.of(rootContext).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Column(
+                children: [
+                  const Text('Caller route'),
+                  _opener(_page(log: log), viaKeyboard: true),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _open(tester);
+        final rowInk = tester.widget<InkWell>(
+          find.descendant(
+            of: find.widgetWithText(KMenuRowTile, 'Play'),
+            matching: find.byType(InkWell),
+          ),
+        );
+        rowInk.onTap!();
+        rowInk.onTap!();
+        await tester.pumpAndSettle();
+        expect(log, ['play']);
+        expect(find.text('Caller route'), findsOneWidget);
+      },
+    );
+
+    testWidgets('opening a sub-page does not prevent activating a leaf row', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final log = <String>[];
+      await tester.pumpWidget(scaledHost(_opener(_page(log: log))));
+      await _open(tester);
+      await tester.tap(find.text('Advanced'));
+      await tester.pumpAndSettle();
+      expect(find.text('Deep'), findsOneWidget);
+      await tester.tap(find.text('Deep'));
+      await tester.pumpAndSettle();
+      expect(log, ['deep']);
+      expect(find.text('Deep'), findsNothing);
+    });
+  });
 }

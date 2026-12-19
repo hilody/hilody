@@ -81,6 +81,7 @@ abstract final class KBreakpoints {
   /// At or above: desktop form factor.
   static const double desktop = 1200;
 
-  /// Below: modals render as a bottom sheet, from here up as a dialog.
+  /// Width threshold for the mobile dock bar, preview split layout, and
+  /// `showKOverlayPage` (full-screen page below, centred box from here up).
   static const double compactSheet = 600;
 }

@@ -335,32 +335,37 @@ void main() {
       );
     });
 
-    testWidgets(
-      'head padding follows the host: 24 dp above the title in a '
-      'sheet turned into a dialog (mobile shell, 800 wide), none in a sheet',
-      (tester) async {
-        double titleGap() =>
-            tester.getRect(find.text('Ảnh bìa')).top -
-            tester.getRect(find.byType(CoverDialog)).top;
+    testWidgets('head padding follows the host: 24 dp above the title in a '
+        'desktop dialog, none in a mobile sheet (360 or 800 wide)', (
+      tester,
+    ) async {
+      double titleGap() =>
+          tester.getRect(find.text('Ảnh bìa')).top -
+          tester.getRect(find.byType(CoverDialog)).top;
 
-        await open(tester, size: const Size(800, 1280));
+      await open(tester, size: const Size(1280, 800));
+      expect(find.byType(Dialog), findsOneWidget);
+      final asDialog = titleGap();
+      expect(asDialog, greaterThanOrEqualTo(KSpace.x6));
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
+
+      for (final size in const [Size(800, 1280), Size(360, 800)]) {
+        await open(tester, size: size);
+        expect(find.byType(BottomSheet), findsOneWidget);
         expect(
           FormFactor.of(tester.element(find.byType(CoverDialog))),
           FormFactor.mobile,
         );
-        final asDialog = titleGap();
-        expect(asDialog, greaterThanOrEqualTo(KSpace.x6));
-        await tester.tapAt(const Offset(2, 2));
-        await tester.pumpAndSettle();
-
-        await open(tester, size: const Size(360, 800));
         expect(
           titleGap(),
           lessThan(asDialog),
-          reason: 'a real sheet has the grip above, no extra padding',
+          reason: 'a sheet has the grip above, no extra padding ($size)',
         );
-      },
-    );
+        await tester.tapAt(const Offset(2, 2));
+        await tester.pumpAndSettle();
+      }
+    });
 
     testWidgets('header: tonal pick button right of the titles, centred on '
         'them; the 36 dp Xem thêm is a text button', (tester) async {

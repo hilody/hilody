@@ -109,7 +109,8 @@ void main() {
       });
 
       testWidgets('dialog sheet, reduceMotion $reduce', (tester) async {
-        useWindow(tester, const Size(700, 800));
+        // Only the desktop shell opens showKSheet as a dialog.
+        useWindow(tester, const Size(1300, 800));
         await tester.pumpWidget(
           _app(
             _opener((c) => showKSheet<void>(c, builder: (_) => content)),
