@@ -1,8 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show ConsumerWidget, ProviderScope, WidgetRef;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
 import 'package:hilody/src/library/state/scan/music_folder_editor.dart';
 import 'package:hilody/src/library/state/scan/music_folder_editor_provider.dart';
 import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
@@ -178,7 +180,7 @@ void main() {
     expect(find.text('Use this folder'), findsOneWidget);
   });
 
-  testWidgets('picker failing to open shows a visible error snackbar', (
+  testWidgets('dialog picker failing to open shows a visible error snackbar', (
     tester,
   ) async {
     final catalog = _ThrowingPickerCatalog();
@@ -190,20 +192,44 @@ void main() {
   });
 
   testWidgets(
-    'editor provider failing before picker opens shows a visible error snackbar',
+    'Android sheet picker failing to open on addMusicFolders shows a visible error snackbar',
     (tester) async {
+      final catalog = FakeCatalog(android: true);
       await pumpFirstRun(
         tester,
-        child: ProviderScope(
-          overrides: [
-            musicFolderEditorProvider.overrideWith(
-              (ref) => throw StateError('editor unavailable'),
-            ),
-          ],
-          child: const FirstRunPage(),
+        android: true,
+        permission: perms(_ok, _ok),
+        catalog: catalog,
+        child: _AndroidSheetHost(
+          openSheet: (_, {required kind, required onChosen}) async =>
+              throw StateError('sheet failed to open'),
         ),
       );
-      await tester.tap(find.text('Add folder…'));
+      await tester.tap(find.text(_AndroidSheetHost.openAdd));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Could not load this section.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Android sheet picker failing to open on addExclusions shows a visible error snackbar',
+    (tester) async {
+      final catalog = FakeCatalog(android: true)
+        ..folders = const [AudioFolderSummary(path: _music, audioCount: 10)];
+      final h = await pumpFirstRun(
+        tester,
+        android: true,
+        permission: perms(_ok, _ok),
+        catalog: catalog,
+        child: _AndroidSheetHost(
+          openSheet: (_, {required kind, required onChosen}) async =>
+              throw StateError('exclude sheet failed to open'),
+        ),
+      );
+      await h.editor.addFolder(_music, fromCatalog: true);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(_AndroidSheetHost.openExclude));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('Could not load this section.'), findsOneWidget);
@@ -236,6 +262,60 @@ void main() {
       expect(state.busy, isFalse);
     },
   );
+
+  testWidgets(
+    'SetupBusy.whileBusy resets busy and accepts a later call after action throws',
+    (tester) async {
+      await tester.pumpWidget(const _BusyProbe());
+      final state = tester.state<_BusyProbeState>(find.byType(_BusyProbe));
+      var calls = 0;
+
+      await expectLater(
+        state.whileBusy(() async {
+          calls++;
+          throw StateError('boom');
+        }),
+        throwsStateError,
+      );
+      expect(calls, 1);
+      expect(state.busy, isFalse);
+
+      await state.whileBusy(() async {
+        calls++;
+      });
+      expect(calls, 2);
+      expect(state.busy, isFalse);
+    },
+  );
+}
+
+class _AndroidSheetHost extends ConsumerWidget {
+  const _AndroidSheetHost({required this.openSheet});
+
+  static const openAdd = 'open-android-add';
+  static const openExclude = 'open-android-exclude';
+
+  final FolderSheetOpener openSheet;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.watch(musicFoldersProvider);
+    return Scaffold(
+      body: Column(
+        children: [
+          TextButton(
+            onPressed: () =>
+                addMusicFolders(context, ref, openSheet: openSheet),
+            child: const Text(openAdd),
+          ),
+          TextButton(
+            onPressed: () => addExclusions(context, ref, openSheet: openSheet),
+            child: const Text(openExclude),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ThrowingPickerCatalog extends FakeCatalog {

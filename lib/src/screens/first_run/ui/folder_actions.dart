@@ -18,6 +18,13 @@ import 'folder_picker_sheet.dart';
 import 'setup_mode.dart';
 import '../../../foundation/path/posix_path.dart';
 
+/// Opens the Android folder picker sheet; injectable for tests.
+typedef FolderSheetOpener = Future<String?> Function(
+  BuildContext context, {
+  required FolderSheetKind kind,
+  required Future<bool> Function(BuildContext sheet, String path) onChosen,
+});
+
 final _log = Logger('screens.first_run');
 
 String baseName(String path) {
@@ -75,27 +82,20 @@ Future<void> addMusicFolders(
   BuildContext context,
   WidgetRef ref, {
   SetupMode mode = SetupMode.firstRun,
-}) async {
+  @visibleForTesting FolderSheetOpener openSheet = showFolderPickerSheet,
+}) {
   final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  final MusicFolderEditor editor;
-  final LibraryScanCommands scan;
-  try {
-    editor = ref.read(musicFolderEditorProvider);
-    scan = ref.read(libraryScanCommandsProvider);
-  } on Object catch (e, st) {
-    _log.warning('choosing a music folder failed', e, st);
-    if (messenger != null && messenger.mounted) {
-      showAppSnackBarOn(messenger, l10n.scanSetupLoadFailed);
-    }
-    return;
-  }
-  await _pickAndApply(
+  final messenger = ScaffoldMessenger.of(context);
+  final editor = ref.read(musicFolderEditorProvider);
+  final scan = ref.read(libraryScanCommandsProvider);
+  return _pickAndApply(
     context,
     ref,
+    scan: scan,
     mode: mode,
     kind: FolderSheetKind.add,
     logLabel: 'choosing a music folder failed',
+    openSheet: openSheet,
     apply: (path, {required fromCatalog}) async {
       final result = await editor.addFolder(path, fromCatalog: fromCatalog);
       return (result is FolderAdded, addRefusal(l10n, path, result));
@@ -104,20 +104,14 @@ Future<void> addMusicFolders(
     // keeps the plain "rescanning" one.
     settingsNotice: (paths, {required fromCatalog}) {
       if (!fromCatalog) {
-        if (messenger != null && messenger.mounted) {
-          _noticeRescanning(scan, messenger, l10n);
-        } else {
-          rescanInBackground(scan);
-        }
+        _noticeRescanning(scan, messenger, l10n);
         return;
       }
       rescanInBackground(scan);
-      if (messenger != null && messenger.mounted) {
-        showAppSnackBarOn(
-          messenger,
-          l10n.settingsLibraryAddedRescanning(baseName(paths.last)),
-        );
-      }
+      showAppSnackBarOn(
+        messenger,
+        l10n.settingsLibraryAddedRescanning(baseName(paths.last)),
+      );
     },
   );
 }
@@ -130,31 +124,23 @@ Future<void> addExclusions(
   BuildContext context,
   WidgetRef ref, {
   SetupMode mode = SetupMode.firstRun,
-}) async {
+  @visibleForTesting FolderSheetOpener openSheet = showFolderPickerSheet,
+}) {
   final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  final MusicFolderEditor editor;
-  final LibraryScanCommands scan;
-  final List<MusicFolder> folders;
-  try {
-    editor = ref.read(musicFolderEditorProvider);
-    scan = ref.read(libraryScanCommandsProvider);
-    folders = ref.read(musicFoldersProvider).value ?? const <MusicFolder>[];
-  } on Object catch (e, st) {
-    _log.warning('choosing an excluded folder failed', e, st);
-    if (messenger != null && messenger.mounted) {
-      showAppSnackBarOn(messenger, l10n.scanSetupLoadFailed);
-    }
-    return;
-  }
-  if (folders.isEmpty) return;
-  await _pickAndApply(
+  final messenger = ScaffoldMessenger.of(context);
+  final editor = ref.read(musicFolderEditorProvider);
+  final scan = ref.read(libraryScanCommandsProvider);
+  final folders = ref.read(musicFoldersProvider).value ?? const <MusicFolder>[];
+  if (folders.isEmpty) return Future.value();
+  return _pickAndApply(
     context,
     ref,
+    scan: scan,
     mode: mode,
     kind: FolderSheetKind.exclude,
     initialDirectory: folders.first.root,
     logLabel: 'choosing an excluded folder failed',
+    openSheet: openSheet,
     apply: (path, {required fromCatalog}) async {
       final result = await editor.excludeInAnyFolder(
         folders,
@@ -169,27 +155,19 @@ Future<void> addExclusions(
     settingsNotice: (paths, {required fromCatalog}) {
       final target = fromCatalog ? _exclusionTarget(folders, paths.last) : null;
       if (target == null) {
-        if (messenger != null && messenger.mounted) {
-          _noticeRescanning(scan, messenger, l10n);
-        } else {
-          rescanInBackground(scan);
-        }
+        _noticeRescanning(scan, messenger, l10n);
         return;
       }
       rescanInBackground(scan);
-      if (messenger != null && messenger.mounted) {
-        showAppSnackBarOn(
-          messenger,
-          l10n.settingsLibraryExcludedRescanning(baseName(paths.last)),
-          actionLabel: l10n.settingsLibraryExcludedUndo,
-          onAction: () async {
-            final ok = await editor.includeFolder(target.owner, target.key);
-            if (!ok && messenger.mounted) {
-              showAppSnackBarOn(messenger, l10n.scanSetupWriteFailed);
-            }
-          },
-        );
-      }
+      showAppSnackBarOn(
+        messenger,
+        l10n.settingsLibraryExcludedRescanning(baseName(paths.last)),
+        actionLabel: l10n.settingsLibraryExcludedUndo,
+        onAction: () async {
+          final ok = await editor.includeFolder(target.owner, target.key);
+          if (!ok) showAppSnackBarOn(messenger, l10n.scanSetupWriteFailed);
+        },
+      );
     },
   );
 }
@@ -241,6 +219,7 @@ void _noticeRescanning(
 Future<void> _pickAndApply(
   BuildContext context,
   WidgetRef ref, {
+  required LibraryScanCommands scan,
   required SetupMode mode,
   required FolderSheetKind kind,
   required String logLabel,
@@ -249,45 +228,29 @@ Future<void> _pickAndApply(
     required bool fromCatalog,
   })
   apply,
+  FolderSheetOpener openSheet = showFolderPickerSheet,
   String? initialDirectory,
   void Function(List<String> changed, {required bool fromCatalog})?
   settingsNotice,
 }) async {
   final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  final LibraryScanCommands scan;
-  final LocalAudioCatalog catalog;
-  try {
-    scan = ref.read(libraryScanCommandsProvider);
-    catalog = ref.read(localAudioCatalogProvider);
-  } on Object catch (e, st) {
-    _log.warning(logLabel, e, st);
-    if (messenger != null && messenger.mounted) {
-      showAppSnackBarOn(messenger, l10n.scanSetupLoadFailed);
-    }
-    return;
-  }
+  final messenger = ScaffoldMessenger.of(context);
+  final catalog = ref.read(localAudioCatalogProvider);
   final fromCatalog = catalog.folderChoice == FolderChoice.mediaStoreSheet;
   final changed = <String>[];
 
   Future<bool> applyOne(
     String path,
-    ScaffoldMessengerState? Function() target,
+    ScaffoldMessengerState Function() target,
   ) async {
     try {
       final (done, message) = await apply(path, fromCatalog: fromCatalog);
       if (done) changed.add(path);
-      final host = target();
-      if (message != null && host != null && host.mounted) {
-        showAppSnackBarOn(host, message);
-      }
+      if (message != null) showAppSnackBarOn(target(), message);
       return done;
     } on Object catch (e, st) {
       _log.warning(logLabel, e, st);
-      final host = target();
-      if (host != null && host.mounted) {
-        showAppSnackBarOn(host, l10n.scanSetupWriteFailed);
-      }
+      showAppSnackBarOn(target(), l10n.scanSetupWriteFailed);
       return false;
     }
   }
@@ -296,14 +259,14 @@ Future<void> _pickAndApply(
   try {
     switch (catalog.folderChoice) {
       case FolderChoice.mediaStoreSheet:
-        await showFolderPickerSheet(
+        await openSheet(
           context,
           kind: kind,
           // A write that ends after the sheet was dismissed reports on the
           // page, the sheet's own messenger is gone by then.
           onChosen: (sheet, path) => applyOne(
             path,
-            () => sheet.mounted ? ScaffoldMessenger.maybeOf(sheet) : messenger,
+            () => sheet.mounted ? ScaffoldMessenger.of(sheet) : messenger,
           ),
         );
         paths = const [];
@@ -316,7 +279,7 @@ Future<void> _pickAndApply(
     }
   } on Object catch (e, st) {
     _log.warning(logLabel, e, st);
-    if (messenger != null && messenger.mounted) {
+    if (messenger.mounted) {
       showAppSnackBarOn(messenger, l10n.scanSetupLoadFailed);
     }
     return;
@@ -327,10 +290,8 @@ Future<void> _pickAndApply(
   if (changed.isNotEmpty && mode == SetupMode.settings) {
     if (settingsNotice != null) {
       settingsNotice(changed, fromCatalog: fromCatalog);
-    } else if (messenger != null && messenger.mounted) {
-      _noticeRescanning(scan, messenger, l10n);
     } else {
-      rescanInBackground(scan);
+      _noticeRescanning(scan, messenger, l10n);
     }
   }
 }
