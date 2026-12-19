@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'k_seek_frozen_time.dart';
 import 'k_seek_skin.dart';
 
 /// Longest step one frame may advance the particles, in seconds.
@@ -72,6 +73,10 @@ class SkinParticles {
   /// Deterministically simulates particles from 0 to [targetTime] in
   /// [stepSize]-second steps (default [skinMaxStep] = 0.05 s) and sets
   /// [lastTime] to [targetTime].
+  ///
+  /// Throws [ArgumentError] if [targetTime] is non-finite, negative, or exceeds
+  /// [kSeekMaxFrozenTime], or if [stepSize] is non-finite or `<= 0`. Caps the
+  /// simulation to at most [kSeekMaxWarmUpSteps] steps.
   void warmUpTo(
     double targetTime,
     KSkinEmitter emitter, {
@@ -79,17 +84,30 @@ class SkinParticles {
     required double y,
     double stepSize = skinMaxStep,
   }) {
-    reset();
-    final end = math.max(0.0, targetTime);
-    final dt = stepSize.clamp(1e-6, skinMaxStep);
-    var elapsed = 0.0;
-    while (elapsed + dt < end - 1e-9) {
-      step(dt, emitter, spawn: true, x: x, y: y);
-      elapsed += dt;
+    final end = validateSeekFrozenTime(targetTime);
+    if (!stepSize.isFinite || stepSize <= 0) {
+      throw ArgumentError.value(stepSize, 'stepSize', 'Must be finite and > 0');
     }
-    final remaining = end - elapsed;
-    if (remaining > 1e-9) {
-      step(remaining, emitter, spawn: true, x: x, y: y);
+    reset();
+    if (end > 0) {
+      final dt = math.min(stepSize, skinMaxStep);
+      final fullSteps = (end / dt).floor();
+      if (fullSteps < kSeekMaxWarmUpSteps) {
+        var elapsed = 0.0;
+        for (var i = 0; i < fullSteps; i++) {
+          step(dt, emitter, spawn: true, x: x, y: y);
+          elapsed += dt;
+        }
+        final remaining = end - elapsed;
+        if (remaining > 1e-9) {
+          step(remaining, emitter, spawn: true, x: x, y: y);
+        }
+      } else {
+        final cappedDt = end / kSeekMaxWarmUpSteps;
+        for (var i = 0; i < kSeekMaxWarmUpSteps; i++) {
+          step(cappedDt, emitter, spawn: true, x: x, y: y);
+        }
+      }
     }
     lastTime = end;
     _warmedTime = end;
@@ -106,7 +124,7 @@ class SkinParticles {
     required double y,
     double stepSize = skinMaxStep,
   }) {
-    final end = math.max(0.0, targetTime);
+    final end = validateSeekFrozenTime(targetTime);
     if (_warmedTime == end &&
         _warmedX == x &&
         _warmedY == y &&

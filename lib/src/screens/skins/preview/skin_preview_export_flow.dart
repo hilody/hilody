@@ -30,6 +30,14 @@ void _toast(ScaffoldMessengerState messenger, String message) {
   if (messenger.mounted) showAppSnackBarOn(messenger, message);
 }
 
+Future<void> _safeDiscard(DocumentPicker picker, SaveTarget target) async {
+  try {
+    await picker.discard(target);
+  } on Object catch (e, st) {
+    _log.warning('Failed to discard preview export target', e, st);
+  }
+}
+
 /// Renders both Light and Dark 800×320 preview PNGs for the skin currently
 /// shown in Xem thử, packs them into one deterministic `.zip`
 /// (`preview/seekbar-light.png` + `preview/seekbar-dark.png`) before opening
@@ -52,6 +60,7 @@ Future<void> exportSkinPreviewZip(
   required SkinPreviewViewData data,
   SkinPackage? previewPackage,
   ui.FlutterView? view,
+  @visibleForTesting Widget Function(Widget frame)? wrapFrame,
 }) async {
   final draw = data.draw;
   final currentDecoded = data.decoded;
@@ -62,11 +71,22 @@ Future<void> exportSkinPreviewZip(
     return;
   }
 
+  // Capture all widget/provider dependencies synchronously before any await so
+  // popping or replacing the page never touches a disposed context/container.
   final root = Navigator.of(context, rootNavigator: true).context;
+  final route = ModalRoute.of(context);
   final container = ProviderScope.containerOf(context, listen: false);
   final l10n = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(root);
   final targetView = view ?? View.maybeOf(context);
+  final loader = container.read(seekSkinLoaderProvider);
+  final picker = container.read(documentPickerProvider);
+  final suggestedName = suggestedSkinPreviewZipName(
+    data.skinId ?? previewPackage?.manifest.id,
+  );
+
+  bool isOriginActive() =>
+      context.mounted && (route == null || route.isCurrent);
 
   final settled = currentDecoded.requireValue;
   if (settled.problems.isNotEmpty) {
@@ -77,7 +97,6 @@ Future<void> exportSkinPreviewZip(
     return;
   }
 
-  final loader = container.read(seekSkinLoaderProvider);
   final Future<DecodedSkin?> Function() decode;
   if (previewPackage != null) {
     decode = () => decodeSkin(
@@ -95,26 +114,38 @@ Future<void> exportSkinPreviewZip(
 
   final Uint8List zipBytes;
   try {
-    final pair = await renderSkinPreviewPair(
-      draw: draw,
-      decode: decode,
-      view: targetView,
-    );
-    zipBytes = buildSkinPreviewZip(lightPng: pair.light, darkPng: pair.dark);
+    final decoded = await decode();
+    if (decoded == null) {
+      if (!isOriginActive()) return;
+      throw StateError('Skin decode cancelled before preview capture');
+    }
+    try {
+      if (!isOriginActive()) return;
+      final pair = await captureSkinPreviewPairFromDecoded(
+        draw: draw,
+        decoded: decoded,
+        view: targetView,
+        wrapFrame: wrapFrame,
+      );
+      if (!isOriginActive()) return;
+      zipBytes = buildSkinPreviewZip(lightPng: pair.light, darkPng: pair.dark);
+    } finally {
+      decoded.dispose();
+    }
   } on SkinPreviewAssetException catch (e, st) {
+    if (!isOriginActive()) return;
     _log.warning('Skin preview export refused: broken asset', e, st);
     _toast(messenger, l10n.skinsPreviewExportBrokenAsset(e.firstAsset));
     return;
   } on Object catch (e, st) {
+    if (!isOriginActive()) return;
     _log.severe('Skin preview render failed before saving', e, st);
     _toast(messenger, l10n.skinsPreviewExportFailed);
     return;
   }
 
-  final picker = container.read(documentPickerProvider);
-  final suggestedName = suggestedSkinPreviewZipName(
-    data.skinId ?? previewPackage?.manifest.id,
-  );
+  if (!isOriginActive()) return;
+
   try {
     final exportFn = picker.exportDocument;
     if (exportFn != null) {
@@ -139,12 +170,19 @@ Future<void> exportSkinPreviewZip(
       );
       if (!replace) return;
     }
-    final written = await picker.write(target, zipBytes);
+    // Once a save target exists, finish writing it or discard it on any error.
+    final Result<void, DocumentError> written;
+    try {
+      written = await picker.write(target, zipBytes);
+    } on Object {
+      await _safeDiscard(picker, target);
+      rethrow;
+    }
     switch (written) {
       case Ok():
         _toast(messenger, l10n.skinsPreviewExportSaved(target.name));
       case Err():
-        await picker.discard(target);
+        await _safeDiscard(picker, target);
         _toast(messenger, l10n.skinsPreviewExportFailed);
     }
   } on DocumentPickerException catch (e, st) {

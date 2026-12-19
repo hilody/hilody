@@ -29,6 +29,10 @@ String suggestedSkinPreviewZipName(String? skinId) {
 /// Packs [lightPng] and [darkPng] into a deterministic zip archive matching
 /// the skin folder layout (`preview/seekbar-light.png` and
 /// `preview/seekbar-dark.png`).
+///
+/// Normalizes the DOS time/date header fields to UTC so output bytes are
+/// identical across all local time zones while keeping the fixed UTC epoch in
+/// extended timestamp metadata.
 Uint8List buildSkinPreviewZip({
   required Uint8List lightPng,
   required Uint8List darkPng,
@@ -43,13 +47,55 @@ Uint8List buildSkinPreviewZip({
       ..creationTime = skinPreviewZipTimestamp;
     archive.add(file);
   }
-  return Uint8List.fromList(
-    ZipEncoder().encodeBytes(
-      archive,
-      modified: DateTime.fromMillisecondsSinceEpoch(
-        skinPreviewZipTimestamp * 1000,
-        isUtc: true,
-      ),
-    ),
+  final utcModified = DateTime.fromMillisecondsSinceEpoch(
+    skinPreviewZipTimestamp * 1000,
+    isUtc: true,
   );
+  final raw = Uint8List.fromList(
+    ZipEncoder().encodeBytes(archive, modified: utcModified),
+  );
+  return normalizeZipDosTimestamp(raw, utcModified);
+}
+
+/// Rewrites DOS time and date fields in every Local File Header and Central
+/// Directory Header of [zipBytes] to [utcTime] (interpreted in UTC), returning
+/// normalized bytes without altering payloads or extended timestamp fields.
+Uint8List normalizeZipDosTimestamp(Uint8List zipBytes, DateTime utcTime) {
+  final t = utcTime.toUtc();
+  final year = t.year.clamp(1980, 2107);
+  final dosTime =
+      ((t.hour & 0x1f) << 11) |
+      ((t.minute & 0x3f) << 5) |
+      ((t.second ~/ 2) & 0x1f);
+  final dosDate =
+      (((year - 1980) & 0x7f) << 9) | ((t.month & 0x0f) << 5) | (t.day & 0x1f);
+
+  final out = Uint8List.fromList(zipBytes);
+  final data = ByteData.sublistView(out);
+  var offset = 0;
+  while (offset + 4 <= out.length) {
+    final sig = data.getUint32(offset, Endian.little);
+    if (sig == 0x04034b50) {
+      // Local File Header (30 bytes fixed).
+      if (offset + 30 > out.length) break;
+      data.setUint16(offset + 10, dosTime, Endian.little);
+      data.setUint16(offset + 12, dosDate, Endian.little);
+      final compressedSize = data.getUint32(offset + 18, Endian.little);
+      final nameLen = data.getUint16(offset + 26, Endian.little);
+      final extraLen = data.getUint16(offset + 28, Endian.little);
+      offset += 30 + nameLen + extraLen + compressedSize;
+    } else if (sig == 0x02014b50) {
+      // Central Directory File Header (46 bytes fixed).
+      if (offset + 46 > out.length) break;
+      data.setUint16(offset + 12, dosTime, Endian.little);
+      data.setUint16(offset + 14, dosDate, Endian.little);
+      final nameLen = data.getUint16(offset + 28, Endian.little);
+      final extraLen = data.getUint16(offset + 30, Endian.little);
+      final commentLen = data.getUint16(offset + 32, Endian.little);
+      offset += 46 + nameLen + extraLen + commentLen;
+    } else {
+      break;
+    }
+  }
+  return out;
 }

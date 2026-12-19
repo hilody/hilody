@@ -55,6 +55,92 @@ Future<({int width, int height, Color topLeft, Color bottomRight})> _inspectPng(
   }
 }
 
+class _ThrowingBuildWidget extends StatelessWidget {
+  const _ThrowingBuildWidget();
+
+  @override
+  Widget build(BuildContext context) => throw StateError('build boom');
+}
+
+class _ThrowingLayoutBox extends SingleChildRenderObjectWidget {
+  const _ThrowingLayoutBox();
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _ThrowingLayoutRenderBox();
+}
+
+class _ThrowingLayoutRenderBox extends RenderBox {
+  @override
+  void performLayout() {
+    throw StateError('layout boom');
+  }
+}
+
+class _ThrowingPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    throw StateError('paint boom');
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _ThrowingDisposeWidget extends StatefulWidget {
+  const _ThrowingDisposeWidget();
+
+  @override
+  State<_ThrowingDisposeWidget> createState() => _ThrowingDisposeWidgetState();
+}
+
+class _ThrowingDisposeWidgetState extends State<_ThrowingDisposeWidget> {
+  @override
+  void dispose() {
+    super.dispose();
+    throw StateError('dispose boom');
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      const ColoredBox(color: Color(0xFF112233));
+}
+
+List<({int signature, int dosTime, int dosDate})> _readZipDosHeaders(
+  Uint8List zipBytes,
+) {
+  final data = ByteData.sublistView(zipBytes);
+  final result = <({int signature, int dosTime, int dosDate})>[];
+  var offset = 0;
+  while (offset + 4 <= zipBytes.length) {
+    final sig = data.getUint32(offset, Endian.little);
+    if (sig == 0x04034b50) {
+      result.add((
+        signature: sig,
+        dosTime: data.getUint16(offset + 10, Endian.little),
+        dosDate: data.getUint16(offset + 12, Endian.little),
+      ));
+      final compressedSize = data.getUint32(offset + 18, Endian.little);
+      final nameLen = data.getUint16(offset + 26, Endian.little);
+      final extraLen = data.getUint16(offset + 28, Endian.little);
+      offset += 30 + nameLen + extraLen + compressedSize;
+    } else if (sig == 0x02014b50) {
+      result.add((
+        signature: sig,
+        dosTime: data.getUint16(offset + 12, Endian.little),
+        dosDate: data.getUint16(offset + 14, Endian.little),
+      ));
+      final nameLen = data.getUint16(offset + 28, Endian.little);
+      final extraLen = data.getUint16(offset + 30, Endian.little);
+      final commentLen = data.getUint16(offset + 32, Endian.little);
+      offset += 46 + nameLen + extraLen + commentLen;
+    } else {
+      break;
+    }
+  }
+  return result;
+}
+
 void main() {
   group('SkinPreviewFrame & off-screen capture', () {
     testWidgets(
@@ -262,15 +348,151 @@ void main() {
         });
       },
     );
+
+    testWidgets(
+      'captureWidgetPng aborts on build, layout, paint, and ErrorWidget '
+      'failures, forwards & restores FlutterError.onError, and stays healthy '
+      'on subsequent captures',
+      (tester) async {
+        const size = Size(120, 40);
+        const healthyWidget = ColoredBox(color: Color(0xFF336699));
+
+        await tester.runAsync(() async {
+          final cases = <(String, Widget, bool)>[
+            ('build throw', const _ThrowingBuildWidget(), true),
+            ('layout throw', const _ThrowingLayoutBox(), true),
+            (
+              'paint throw',
+              CustomPaint(size: size, painter: _ThrowingPainter()),
+              true,
+            ),
+            ('direct ErrorWidget', ErrorWidget('direct error'), false),
+          ];
+
+          for (final (label, badWidget, expectForwarded) in cases) {
+            final forwarded = <FlutterErrorDetails>[];
+            final prevHandler = FlutterError.onError;
+            void sentinelHandler(FlutterErrorDetails details) {
+              forwarded.add(details);
+            }
+
+            FlutterError.onError = sentinelHandler;
+            try {
+              await expectLater(
+                captureWidgetPng(
+                  badWidget,
+                  logicalSize: size,
+                  pixelRatio: 2.0,
+                  view: tester.view,
+                ),
+                throwsA(isA<StateError>()),
+                reason: '$label must fail capture instead of encoding',
+              );
+              expect(
+                identical(FlutterError.onError, sentinelHandler),
+                isTrue,
+                reason: '$label must restore FlutterError.onError',
+              );
+              if (expectForwarded) {
+                expect(
+                  forwarded,
+                  isNotEmpty,
+                  reason: '$label must forward error to previous handler',
+                );
+              }
+            } finally {
+              FlutterError.onError = prevHandler;
+            }
+          }
+
+          // Teardown error during dispose still cleans up outer resources.
+          final teardownForwarded = <FlutterErrorDetails>[];
+          final prevHandler = FlutterError.onError;
+          FlutterError.onError = teardownForwarded.add;
+          try {
+            final bytes = await captureWidgetPng(
+              const _ThrowingDisposeWidget(),
+              logicalSize: size,
+              pixelRatio: 2.0,
+              view: tester.view,
+            );
+            expect(bytes, isNotEmpty);
+          } finally {
+            FlutterError.onError = prevHandler;
+          }
+
+          // Subsequent healthy capture still succeeds and produces exact PNG.
+          final healthyBytes = await captureWidgetPng(
+            healthyWidget,
+            logicalSize: size,
+            pixelRatio: 2.0,
+            view: tester.view,
+          );
+          final info = await _inspectPng(healthyBytes);
+          expect(info.width, 240);
+          expect(info.height, 80);
+          expect(info.topLeft, const Color(0xFF336699));
+        });
+      },
+    );
   });
 
   group('buildSkinPreviewZip & suggestedSkinPreviewZipName', () {
-    test('builds deterministic zip with exact 2 entries', () {
+    test('builds deterministic zip with exact 2 entries and UTC-normalized DOS '
+        'timestamps across time zones', () {
       final light = Uint8List.fromList([1, 2, 3, 4]);
       final dark = Uint8List.fromList([5, 6, 7, 8, 9]);
       final zipA = buildSkinPreviewZip(lightPng: light, darkPng: dark);
       final zipB = buildSkinPreviewZip(lightPng: light, darkPng: dark);
       expect(zipA, equals(zipB));
+
+      // 2025-01-01 00:00:00 UTC -> DOS time 0x0000, DOS date 0x5A21.
+      final headers = _readZipDosHeaders(zipA);
+      expect(headers.length, 4); // 2 local + 2 central directory headers.
+      for (final h in headers) {
+        expect(h.dosTime, 0x0000);
+        expect(h.dosDate, 0x5A21);
+      }
+
+      // Simulate archives encoded with shifted local DOS fields (e.g. UTC+7
+      // 07:00 on 2025-01-01 and UTC-5 19:00 on 2024-12-31) and verify
+      // normalization restores byte-for-byte identical output.
+      final utcModified = DateTime.fromMillisecondsSinceEpoch(
+        skinPreviewZipTimestamp * 1000,
+        isUtc: true,
+      );
+      for (final (shiftedTime, shiftedDate) in [
+        (0x3800, 0x5A21), // 07:00:00, 2025-01-01 (UTC+7)
+        (0x9800, 0x599F), // 19:00:00, 2024-12-31 (UTC-5)
+      ]) {
+        final shifted = Uint8List.fromList(zipA);
+        final bd = ByteData.sublistView(shifted);
+        var offset = 0;
+        while (offset + 4 <= shifted.length) {
+          final sig = bd.getUint32(offset, Endian.little);
+          if (sig == 0x04034b50) {
+            bd.setUint16(offset + 10, shiftedTime, Endian.little);
+            bd.setUint16(offset + 12, shiftedDate, Endian.little);
+            offset +=
+                30 +
+                bd.getUint16(offset + 26, Endian.little) +
+                bd.getUint16(offset + 28, Endian.little) +
+                bd.getUint32(offset + 18, Endian.little);
+          } else if (sig == 0x02014b50) {
+            bd.setUint16(offset + 12, shiftedTime, Endian.little);
+            bd.setUint16(offset + 14, shiftedDate, Endian.little);
+            offset +=
+                46 +
+                bd.getUint16(offset + 28, Endian.little) +
+                bd.getUint16(offset + 30, Endian.little) +
+                bd.getUint16(offset + 32, Endian.little);
+          } else {
+            break;
+          }
+        }
+        expect(shifted, isNot(equals(zipA)));
+        expect(normalizeZipDosTimestamp(shifted, utcModified), equals(zipA));
+      }
 
       final decoded = ZipDecoder().decodeBytes(zipA);
       expect(decoded.map((f) => f.name).toList(), [
@@ -279,6 +501,8 @@ void main() {
       ]);
       expect(decoded[0].readBytes(), equals(light));
       expect(decoded[1].readBytes(), equals(dark));
+      expect(decoded[0].lastModTime, skinPreviewZipTimestamp);
+      expect(decoded[1].lastModTime, skinPreviewZipTimestamp);
     });
 
     test('sanitizes skin id into safe zip file name', () {

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
@@ -19,8 +20,27 @@ import 'package:hilody/src/plugins/domain/skins/skin_preview_archive.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_export_flow.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
-import 'package:material_ui/material_ui.dart' show FilledButton, OutlinedButton;
+import 'package:hilody/src/screens/skins/skin_paths.dart';
+import 'package:hilody/src/screens/skins/state/skin_preview_view_provider.dart';
+import 'package:material_ui/material_ui.dart'
+    show
+        BuildContext,
+        CustomPaint,
+        CustomPainter,
+        FilledButton,
+        FlutterError,
+        FlutterErrorDetails,
+        OutlinedButton,
+        RenderBox,
+        RenderObject,
+        SingleChildRenderObjectWidget,
+        Size,
+        SnackBar,
+        StatelessWidget,
+        Widget;
 
 import '../../../support/async_settle.dart';
 import '../support/skin_store_fixtures.dart';
@@ -54,6 +74,7 @@ class _FakeExportPicker implements DocumentPicker {
     this.createTarget,
     this.createError,
     this.writeResult = const Ok(null),
+    this.writeError,
   });
 
   final bool iosMode;
@@ -61,6 +82,7 @@ class _FakeExportPicker implements DocumentPicker {
   final SaveTarget? createTarget;
   final Object? createError;
   final Result<void, DocumentError> writeResult;
+  final Object? writeError;
 
   String? lastSuggestedName;
   DocumentFilter? lastFilter;
@@ -114,6 +136,9 @@ class _FakeExportPicker implements DocumentPicker {
     writeCalls++;
     writtenTarget = target;
     writtenBytes = bytes;
+    if (writeError != null) {
+      throw writeError!;
+    }
     if (writeResult is Ok) {
       _markSettled();
     }
@@ -146,6 +171,8 @@ Future<
 >
 _installedFirefly({
   bool dropEmitterAsset = false,
+  Future<Uint8List?> Function(String name, Map<String, Uint8List> assets)?
+  readAsset,
   _FakeExportPicker? picker,
 }) async {
   final pkg = _loadFixturePackage('firefly.zip');
@@ -166,7 +193,10 @@ _installedFirefly({
     author: pkg.manifest.author,
     description: pkg.manifest.description,
     spec: pkg.manifest.seekbar,
-    readAsset: (name) async => dropEmitterAsset ? null : pkg.assets[name],
+    readAsset: (name) async {
+      if (readAsset != null) return readAsset(name, pkg.assets);
+      return dropEmitterAsset ? null : pkg.assets[name];
+    },
   );
   final fixture = SkinStoreFixture(
     repos: const [_hilodyRepo],
@@ -219,6 +249,34 @@ Future<({int width, int height})> _pngSize(Uint8List bytes) async {
   }
 }
 
+class _ThrowingBuildFrame extends StatelessWidget {
+  const _ThrowingBuildFrame();
+
+  @override
+  Widget build(BuildContext context) => throw StateError('export build boom');
+}
+
+class _ThrowingLayoutFrame extends SingleChildRenderObjectWidget {
+  const _ThrowingLayoutFrame();
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _ThrowingLayoutFrameBox();
+}
+
+class _ThrowingLayoutFrameBox extends RenderBox {
+  @override
+  void performLayout() => throw StateError('export layout boom');
+}
+
+class _ThrowingPaintFramePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) => throw StateError('export paint boom');
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 void main() {
   group('SkinPreviewPage export button', () {
     testWidgets(
@@ -269,14 +327,19 @@ void main() {
           expect(darkSize.height, seekbarPreviewHeight);
         });
 
-        // Export a second time -> identical zip bytes.
+        // Export a second time -> require an actual second write with identical
+        // zip bytes.
+        picker.writtenBytes = null;
         picker.settled = Completer<void>();
         await _waitExportButtonEnabled(tester);
         await _tapExportAndWait(tester, picker, what: 'second export settles');
+        expect(picker.createCalls, 2);
+        expect(picker.writeCalls, 2);
         expect(picker.writtenBytes, equals(firstZip));
 
         // Xem thử live preview clock keeps advancing after export.
         // Pump multiple 50 ms frames (clock caps per-frame dt) to advance 2 s.
+        expect(find.text('1:12'), findsOneWidget);
         for (var i = 0; i < 40; i++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
@@ -401,6 +464,207 @@ void main() {
       expect(find.text("Couldn't export the preview images."), findsOneWidget);
     });
 
+    testWidgets('thrown write calls discard and shows failure snackbar', (
+      tester,
+    ) async {
+      final picker = _FakeExportPicker(
+        createTarget: const SaveTarget(
+          name: 'firefly-preview.zip',
+          handle: 'content://mock/throw',
+        ),
+        writeError: StateError('disk vanished'),
+      );
+      final setup = await _installedFirefly(picker: picker);
+
+      await pumpSkinPreview(
+        tester,
+        setup.fixture,
+        target: InstalledSkinPreviewTarget(setup.item.installId),
+        extraOverrides: [
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _InstalledRuntimeStyles(setup.styles),
+          ),
+          documentPickerSupportedProvider.overrideWithValue(true),
+        ],
+      );
+      await _waitExportButtonEnabled(tester);
+      await _tapExportAndWait(tester, picker, what: 'thrown write discards');
+
+      expect(picker.writeCalls, 1);
+      expect(picker.discardCalls, 1);
+      expect(picker.discardedTarget?.handle, 'content://mock/throw');
+      expect(find.text("Couldn't export the preview images."), findsOneWidget);
+    });
+
+    testWidgets(
+      'render errors in build, layout, or paint never open picker or write, '
+      'report failure, and a subsequent export succeeds',
+      (tester) async {
+        final picker = _FakeExportPicker(
+          createTarget: const SaveTarget(
+            name: 'firefly-preview.zip',
+            handle: 'content://mock/after-error',
+          ),
+        );
+        final setup = await _installedFirefly(picker: picker);
+        final target = InstalledSkinPreviewTarget(setup.item.installId);
+
+        await pumpSkinPreview(
+          tester,
+          setup.fixture,
+          target: target,
+          extraOverrides: [
+            installedSkinSeekStylesProvider.overrideWith(
+              () => _InstalledRuntimeStyles(setup.styles),
+            ),
+            documentPickerSupportedProvider.overrideWithValue(true),
+          ],
+        );
+        await _waitExportButtonEnabled(tester);
+
+        final pageContext = tester.element(find.byType(SkinPreviewPage));
+        final container = ProviderScope.containerOf(pageContext, listen: false);
+        final dpr = tester.view.devicePixelRatio;
+        final viewData = container.read(
+          skinPreviewViewProvider(SkinPreviewInput(target: target, dpr: dpr)),
+        );
+
+        final badWrappers = <(String, Widget Function(Widget))>[
+          ('build', (_) => const _ThrowingBuildFrame()),
+          ('layout', (_) => const _ThrowingLayoutFrame()),
+          (
+            'paint',
+            (_) => CustomPaint(
+              size: const Size(400, 160),
+              painter: _ThrowingPaintFramePainter(),
+            ),
+          ),
+        ];
+
+        for (final (label, wrapper) in badWrappers) {
+          final forwarded = <FlutterErrorDetails>[];
+          final prevOnError = FlutterError.onError;
+          FlutterError.onError = forwarded.add;
+          try {
+            await tester.runAsync(
+              () => exportSkinPreviewZip(
+                pageContext,
+                data: viewData,
+                view: tester.view,
+                wrapFrame: wrapper,
+              ),
+            );
+          } finally {
+            FlutterError.onError = prevOnError;
+          }
+          await tester.pump();
+          expect(
+            forwarded,
+            isNotEmpty,
+            reason: '$label error should forward to FlutterError.onError',
+          );
+          expect(
+            picker.createCalls,
+            0,
+            reason: '$label error must not open picker',
+          );
+          expect(
+            picker.writeCalls,
+            0,
+            reason: '$label error must not write any file',
+          );
+          expect(
+            find.text("Couldn't export the preview images."),
+            findsOneWidget,
+          );
+        }
+
+        // Subsequent normal export succeeds cleanly.
+        await _tapExportAndWait(tester, picker, what: 'healthy export settles');
+        expect(picker.createCalls, 1);
+        expect(picker.writeCalls, 1);
+        expect(picker.writtenBytes, isNotEmpty);
+        expect(find.text('Saved firefly-preview.zip'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'popping page during slow export decode suppresses save picker, '
+      'and a second export on a fresh preview page succeeds',
+      (tester) async {
+        final picker = _FakeExportPicker(
+          createTarget: const SaveTarget(
+            name: 'firefly-preview.zip',
+            handle: 'content://mock/second-page',
+          ),
+        );
+        Completer<void>? exportReadGate;
+        final gateReached = Completer<void>();
+
+        final setup = await _installedFirefly(
+          picker: picker,
+          readAsset: (name, assets) async {
+            final gate = exportReadGate;
+            if (gate != null) {
+              if (!gateReached.isCompleted) gateReached.complete();
+              await gate.future;
+            }
+            return assets[name];
+          },
+        );
+        final target = InstalledSkinPreviewTarget(setup.item.installId);
+
+        final harness = await pumpSkinPreview(
+          tester,
+          setup.fixture,
+          target: target,
+          extraOverrides: [
+            installedSkinSeekStylesProvider.overrideWith(
+              () => _InstalledRuntimeStyles(setup.styles),
+            ),
+            documentPickerSupportedProvider.overrideWithValue(true),
+          ],
+        );
+        await _waitExportButtonEnabled(tester);
+
+        // Hold DPR-2 export decode open, tap export, then pop the page before
+        // decode finishes.
+        exportReadGate = Completer<void>();
+        await tester.tap(
+          find.widgetWithText(OutlinedButton, 'Export preview images'),
+        );
+        await pumpUntil(
+          tester,
+          () => gateReached.isCompleted,
+          what: 'slow export read started',
+        );
+
+        harness.router.pop();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(SkinPreviewPage), findsNothing);
+
+        // Now complete the stale decode -> must NOT open picker or show toast.
+        exportReadGate.complete();
+        exportReadGate = null;
+        await settleIo(tester);
+        expect(picker.createCalls, 0);
+        expect(picker.writeCalls, 0);
+        expect(find.byType(SnackBar), findsNothing);
+
+        // Open a fresh preview page and export -> succeeds normally.
+        unawaited(harness.router.push(SkinPaths.preview, extra: target));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        await _waitExportButtonEnabled(tester);
+        await _tapExportAndWait(tester, picker, what: 'second page export');
+
+        expect(picker.createCalls, 1);
+        expect(picker.writeCalls, 1);
+        expect(find.text('Saved firefly-preview.zip'), findsOneWidget);
+      },
+    );
+
     for (final (label, makePicker, expectError) in [
       (
         'cancel fails silently',
@@ -439,10 +703,15 @@ void main() {
         await _waitExportButtonEnabled(tester);
         await _tapExportAndWait(tester, picker, what: '$label settles');
 
-        expect(
-          find.text("Couldn't export the preview images."),
-          expectError ? findsOneWidget : findsNothing,
-        );
+        if (expectError) {
+          expect(find.byType(SnackBar), findsOneWidget);
+          expect(
+            find.text("Couldn't export the preview images."),
+            findsOneWidget,
+          );
+        } else {
+          expect(find.byType(SnackBar), findsNothing);
+        }
       });
     }
 
@@ -499,20 +768,17 @@ void main() {
         await tester.tap(
           find.widgetWithText(OutlinedButton, 'Export preview images'),
         );
+        expect(pkg.manifest.seekbar.emitter!.image, 'assets/firefly.png');
+        const expectedMessage =
+            "This skin has a broken file (firefly.png), so it can't be exported.";
         await pumpUntil(
           tester,
-          () => find
-              .textContaining('This skin has a broken file (')
-              .evaluate()
-              .isNotEmpty,
+          () => find.text(expectedMessage).evaluate().isNotEmpty,
           what: 'broken asset snackbar shown',
         );
 
         expect(picker.createCalls, 0);
-        expect(
-          find.textContaining('This skin has a broken file ('),
-          findsOneWidget,
-        );
+        expect(find.text(expectedMessage), findsOneWidget);
       },
     );
 
@@ -559,6 +825,10 @@ void main() {
       decodeGate.complete(DecodedSkin());
       await tester.pump();
       await tester.pump();
+      final enabledBtn = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Export preview images'),
+      );
+      expect(enabledBtn.onPressed, isNotNull);
     });
   });
 }

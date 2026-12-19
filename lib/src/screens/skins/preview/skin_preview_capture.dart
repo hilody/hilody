@@ -38,12 +38,48 @@ class SkinPreviewAssetException implements Exception {
 /// Encoded light and dark 800×320 PNG bytes for one seekbar skin.
 typedef SkinPreviewPngPair = ({Uint8List light, Uint8List dark});
 
+bool _containsErrorWidget(Element root) {
+  var found = false;
+  void visit(Element element) {
+    if (found) return;
+    if (element.widget is ErrorWidget) {
+      found = true;
+      return;
+    }
+    element.visitChildren(visit);
+  }
+
+  visit(root);
+  return found;
+}
+
+bool _containsRenderErrorBox(RenderObject root) {
+  var found = false;
+  void visit(RenderObject object) {
+    if (found) return;
+    if (object is RenderErrorBox) {
+      found = true;
+      return;
+    }
+    object.visitChildren(visit);
+  }
+
+  visit(root);
+  return found;
+}
+
 /// Rasterises [widget] off-screen at [logicalSize] and [pixelRatio] into PNG
 /// bytes using an isolated [PipelineOwner], [BuildOwner], and [RenderView].
 ///
-/// Disposes both the rasterised [ui.Image] (audit 16-13) and the temporary
-/// element/render pipeline before returning, without touching the active UI
-/// tree or flashing anything on screen.
+/// Captures framework build/layout/paint errors (forwarding them to the
+/// existing [FlutterError.onError] and restoring it before any `await`) and
+/// rejects any subtree containing an [ErrorWidget] / [RenderErrorBox], so a
+/// broken render never encodes a partial image.
+///
+/// Disposes both the rasterised [ui.Image] (audit 16-13) and every temporary
+/// element/render pipeline resource via staged `finally` blocks before
+/// returning, without touching the active UI tree or flashing anything on
+/// screen.
 Future<Uint8List> captureWidgetPng(
   Widget widget, {
   required Size logicalSize,
@@ -54,59 +90,106 @@ Future<Uint8List> captureWidgetPng(
       view ??
       WidgetsBinding.instance.platformDispatcher.implicitView ??
       WidgetsBinding.instance.platformDispatcher.views.first;
+
   final repaintBoundary = RenderRepaintBoundary();
-  final renderView = RenderView(
-    view: targetView,
-    child: repaintBoundary,
-    configuration: ViewConfiguration(
-      logicalConstraints: BoxConstraints.tight(logicalSize),
-      physicalConstraints: BoxConstraints.tight(logicalSize * pixelRatio),
-      devicePixelRatio: pixelRatio,
-    ),
-  );
-  final pipelineOwner = PipelineOwner();
-  final focusManager = FocusManager();
-  final buildOwner = BuildOwner(focusManager: focusManager);
-
-  pipelineOwner.rootNode = renderView;
-  renderView.prepareInitialFrame();
-
-  final rootElement = RenderObjectToWidgetAdapter<RenderBox>(
-    container: repaintBoundary,
-    child: widget,
-  ).attachToRenderTree(buildOwner);
-
   try {
-    buildOwner
-      ..buildScope(rootElement)
-      ..finalizeTree();
-    pipelineOwner
-      ..flushLayout()
-      ..flushCompositingBits()
-      ..flushPaint();
-
-    final image = await repaintBoundary.toImage(pixelRatio: pixelRatio);
+    final renderView = RenderView(
+      view: targetView,
+      child: repaintBoundary,
+      configuration: ViewConfiguration(
+        logicalConstraints: BoxConstraints.tight(logicalSize),
+        physicalConstraints: BoxConstraints.tight(logicalSize * pixelRatio),
+        devicePixelRatio: pixelRatio,
+      ),
+    );
     try {
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (data == null) {
-        throw StateError('Failed to encode preview image as PNG');
+      final pipelineOwner = PipelineOwner();
+      try {
+        final focusManager = FocusManager();
+        try {
+          final buildOwner = BuildOwner(focusManager: focusManager);
+          pipelineOwner.rootNode = renderView;
+          try {
+            renderView.prepareInitialFrame();
+            RenderObjectToWidgetElement<RenderBox>? rootElement;
+            try {
+              final capturedErrors = <FlutterErrorDetails>[];
+              final previousOnError = FlutterError.onError;
+              FlutterError.onError = (details) {
+                capturedErrors.add(details);
+                previousOnError?.call(details);
+              };
+              try {
+                rootElement = RenderObjectToWidgetAdapter<RenderBox>(
+                  container: repaintBoundary,
+                  child: widget,
+                ).attachToRenderTree(buildOwner);
+                buildOwner
+                  ..buildScope(rootElement)
+                  ..finalizeTree();
+                pipelineOwner
+                  ..flushLayout()
+                  ..flushCompositingBits()
+                  ..flushPaint();
+              } finally {
+                FlutterError.onError = previousOnError;
+              }
+
+              if (capturedErrors.isNotEmpty) {
+                throw StateError(
+                  'Preview capture failed during rendering: '
+                  '${capturedErrors.first.exceptionAsString()}',
+                );
+              }
+              if (_containsErrorWidget(rootElement) ||
+                  _containsRenderErrorBox(repaintBoundary)) {
+                throw StateError('Preview capture produced an ErrorWidget');
+              }
+
+              final image = await repaintBoundary.toImage(
+                pixelRatio: pixelRatio,
+              );
+              try {
+                final data = await image.toByteData(
+                  format: ui.ImageByteFormat.png,
+                );
+                if (data == null) {
+                  throw StateError('Failed to encode preview image as PNG');
+                }
+                return data.buffer.asUint8List();
+              } finally {
+                image.dispose();
+              }
+            } finally {
+              if (rootElement != null) {
+                try {
+                  RenderObjectToWidgetAdapter<RenderBox>(
+                    container: repaintBoundary,
+                  ).attachToRenderTree(buildOwner, rootElement);
+                  buildOwner.buildScope(rootElement);
+                } finally {
+                  buildOwner.finalizeTree();
+                }
+              }
+            }
+          } finally {
+            pipelineOwner.rootNode = null;
+          }
+        } finally {
+          focusManager.dispose();
+        }
+      } finally {
+        pipelineOwner.dispose();
       }
-      return data.buffer.asUint8List();
     } finally {
-      image.dispose();
+      try {
+        renderView.child = null;
+      } finally {
+        renderView.dispose();
+      }
     }
   } finally {
-    RenderObjectToWidgetAdapter<RenderBox>(container: repaintBoundary)
-        .attachToRenderTree(buildOwner, rootElement);
-    buildOwner
-      ..buildScope(rootElement)
-      ..finalizeTree();
-    pipelineOwner.rootNode = null;
-    renderView.child = null;
     repaintBoundary.dispose();
-    renderView.dispose();
-    pipelineOwner.dispose();
-    focusManager.dispose();
   }
 }
 
@@ -120,28 +203,29 @@ Future<SkinPreviewPngPair> captureSkinPreviewPairFromDecoded({
   required DecodedSkin decoded,
   double frozenTime = skinPreviewFrozenTime,
   ui.FlutterView? view,
+  Widget Function(Widget frame)? wrapFrame,
 }) async {
   if (decoded.problems.isNotEmpty) {
     throw SkinPreviewAssetException(Map.unmodifiable(decoded.problems));
   }
-  final light = await captureWidgetPng(
-    SkinPreviewFrame(
+  Widget buildFrame(Brightness brightness) {
+    final frame = SkinPreviewFrame(
       draw: draw,
       decoded: decoded,
-      brightness: Brightness.light,
+      brightness: brightness,
       frozenTime: frozenTime,
-    ),
+    );
+    return wrapFrame != null ? wrapFrame(frame) : frame;
+  }
+
+  final light = await captureWidgetPng(
+    buildFrame(Brightness.light),
     logicalSize: skinPreviewLogicalSize,
     pixelRatio: skinPreviewPixelRatio,
     view: view,
   );
   final dark = await captureWidgetPng(
-    SkinPreviewFrame(
-      draw: draw,
-      decoded: decoded,
-      brightness: Brightness.dark,
-      frozenTime: frozenTime,
-    ),
+    buildFrame(Brightness.dark),
     logicalSize: skinPreviewLogicalSize,
     pixelRatio: skinPreviewPixelRatio,
     view: view,

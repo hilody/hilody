@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
+import 'k_seek_frozen_time.dart';
+
 /// How long a seek bar animation takes to fade in or out when playback
 /// starts or stops.
 const Duration seekEnergyFade = Duration(milliseconds: 300);
@@ -27,7 +29,7 @@ class SeekClock extends ChangeNotifier {
   SeekClock.frozen(double time, {this.energy = 1})
     : _frozen = true,
       _ticker = null,
-      time = math.max(0.0, time);
+      time = validateSeekFrozenTime(time);
 
   final bool _frozen;
   late final Ticker? _ticker;

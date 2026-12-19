@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 
 import 'flat_stroke_pattern.dart';
+import 'k_seek_frozen_time.dart';
 import 'seek_look.dart';
 import 'seek_thumb_painter.dart';
 import 'spark_pool.dart';
@@ -105,7 +106,7 @@ class FlatPaintCache {
     required double headY,
     required double emit,
   }) {
-    final end = math.max(0.0, time);
+    final end = validateSeekFrozenTime(time);
     if (_warmedTime == end &&
         _warmedHeadX == headX &&
         _warmedHeadY == headY &&

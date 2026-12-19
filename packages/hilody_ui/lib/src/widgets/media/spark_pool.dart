@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'k_seek_frozen_time.dart';
+
 /// Most particles alive at once.
 const int sparkPoolSize = 60;
 
@@ -50,6 +52,10 @@ class SparkPool {
 
   /// Deterministically simulates sparks from 0 to [targetTime] in [stepSize]
   /// increments (default 0.05 s).
+  ///
+  /// Throws [ArgumentError] if [targetTime] is non-finite, negative, or exceeds
+  /// [kSeekMaxFrozenTime], or if [stepSize] is non-finite or `<= 0`. Caps the
+  /// simulation to at most [kSeekMaxWarmUpSteps] steps.
   void warmUpTo(
     double targetTime, {
     required double headX,
@@ -57,17 +63,29 @@ class SparkPool {
     required double emit,
     double stepSize = 0.05,
   }) {
-    reset();
-    final end = math.max(0.0, targetTime);
-    final dt = stepSize.clamp(1e-6, 0.05);
-    var elapsed = 0.0;
-    while (elapsed + dt < end - 1e-9) {
-      step(dt, headX: headX, headY: headY, emit: emit);
-      elapsed += dt;
+    final end = validateSeekFrozenTime(targetTime);
+    if (!stepSize.isFinite || stepSize <= 0) {
+      throw ArgumentError.value(stepSize, 'stepSize', 'Must be finite and > 0');
     }
-    final remaining = end - elapsed;
-    if (remaining > 1e-9) {
-      step(remaining, headX: headX, headY: headY, emit: emit);
+    reset();
+    if (end == 0) return;
+    final dt = math.min(stepSize, 0.05);
+    final fullSteps = (end / dt).floor();
+    if (fullSteps < kSeekMaxWarmUpSteps) {
+      var elapsed = 0.0;
+      for (var i = 0; i < fullSteps; i++) {
+        step(dt, headX: headX, headY: headY, emit: emit);
+        elapsed += dt;
+      }
+      final remaining = end - elapsed;
+      if (remaining > 1e-9) {
+        step(remaining, headX: headX, headY: headY, emit: emit);
+      }
+    } else {
+      final cappedDt = end / kSeekMaxWarmUpSteps;
+      for (var i = 0; i < kSeekMaxWarmUpSteps; i++) {
+        step(cappedDt, headX: headX, headY: headY, emit: emit);
+      }
     }
   }
 

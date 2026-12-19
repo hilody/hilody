@@ -270,7 +270,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                         padding: desktop
                             ? _desktopHeaderActionPadding
                             : _mobileHeaderActionPadding,
-                        onPressed: _session.busyAction
+                        onPressed: _session.busyAction || _exporting
                             ? null
                             : () => unawaited(
                                 _removeInstalled(data.installId!, data.name),

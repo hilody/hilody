@@ -119,6 +119,127 @@ void main() {
         expect(a.radius(i), b.radius(i));
       }
     });
+
+    test('warm-up rejects non-finite, negative, and excessive durations '
+        'and caps step counts', () {
+      for (final badTime in [
+        double.infinity,
+        double.negativeInfinity,
+        double.nan,
+        -0.01,
+        kSeekMaxFrozenTime + 0.01,
+      ]) {
+        expect(
+          () => KSeekFrozenTime(time: badTime, child: const SizedBox.shrink()),
+          throwsArgumentError,
+          reason: 'KSeekFrozenTime should reject $badTime',
+        );
+        expect(
+          () => SeekClock.frozen(badTime),
+          throwsArgumentError,
+          reason: 'SeekClock.frozen should reject $badTime',
+        );
+        expect(
+          () => SkinParticles().warmUpTo(badTime, emitter, x: 100, y: 36),
+          throwsArgumentError,
+          reason: 'SkinParticles.warmUpTo should reject $badTime',
+        );
+        expect(
+          () => SparkPool().warmUpTo(badTime, headX: 100, headY: 36, emit: 1.0),
+          throwsArgumentError,
+          reason: 'SparkPool.warmUpTo should reject $badTime',
+        );
+      }
+
+      for (final badStep in [0.0, -0.05, double.nan, double.infinity]) {
+        expect(
+          () => SkinParticles().warmUpTo(
+            3.0,
+            emitter,
+            x: 100,
+            y: 36,
+            stepSize: badStep,
+          ),
+          throwsArgumentError,
+        );
+        expect(
+          () => SparkPool().warmUpTo(
+            3.0,
+            headX: 100,
+            headY: 36,
+            emit: 1.0,
+            stepSize: badStep,
+          ),
+          throwsArgumentError,
+        );
+      }
+
+      // Valid boundaries: 0 and kSeekMaxFrozenTime (10 s).
+      expect(
+        KSeekFrozenTime(time: 0.0, child: const SizedBox.shrink()).time,
+        0.0,
+      );
+      expect(
+        KSeekFrozenTime(
+          time: kSeekMaxFrozenTime,
+          child: const SizedBox.shrink(),
+        ).time,
+        kSeekMaxFrozenTime,
+      );
+      final zeroParticles = SkinParticles()
+        ..warmUpTo(0.0, emitter, x: 100, y: 36);
+      expect(zeroParticles.count, 0);
+      expect(zeroParticles.lastTime, 0.0);
+      final zeroSparks = SparkPool()
+        ..warmUpTo(0.0, headX: 100, headY: 36, emit: 1.0);
+      expect(zeroSparks.count, 0);
+
+      final maxParticles = SkinParticles()
+        ..warmUpTo(kSeekMaxFrozenTime, emitter, x: 100, y: 36);
+      expect(maxParticles.count, greaterThan(0));
+      expect(maxParticles.lastTime, kSeekMaxFrozenTime);
+      final maxSparks = SparkPool()
+        ..warmUpTo(kSeekMaxFrozenTime, headX: 100, headY: 36, emit: 1.0);
+      expect(maxSparks.count, greaterThanOrEqualTo(10));
+
+      // Tiny stepSize is capped to kSeekMaxWarmUpSteps integer iterations.
+      final tinyParticles = SkinParticles()
+        ..warmUpTo(3.0, emitter, x: 120, y: 36, stepSize: 1e-6);
+      final cappedParticles = SkinParticles()
+        ..warmUpTo(
+          3.0,
+          emitter,
+          x: 120,
+          y: 36,
+          stepSize: 3.0 / kSeekMaxWarmUpSteps,
+        );
+      expect(tinyParticles.count, cappedParticles.count);
+      expect(
+        tinyParticles.data.sublist(0, tinyParticles.count * skinParticleStride),
+        equals(
+          cappedParticles.data.sublist(
+            0,
+            cappedParticles.count * skinParticleStride,
+          ),
+        ),
+      );
+
+      final tinySparks = SparkPool()
+        ..warmUpTo(3.0, headX: 120, headY: 36, emit: 1.0, stepSize: 1e-6);
+      final cappedSparks = SparkPool()
+        ..warmUpTo(
+          3.0,
+          headX: 120,
+          headY: 36,
+          emit: 1.0,
+          stepSize: 3.0 / kSeekMaxWarmUpSteps,
+        );
+      expect(tinySparks.count, cappedSparks.count);
+      for (var i = 0; i < tinySparks.count; i++) {
+        expect(tinySparks.x(i), cappedSparks.x(i));
+        expect(tinySparks.y(i), cappedSparks.y(i));
+      }
+    });
   });
 
   group('KSeekFrozenTime scope & transientCallbackCount', () {
@@ -371,19 +492,30 @@ void main() {
           ),
         );
         final flatPainter = customPaint.painter! as FlatSeekPainter;
-        expect(flatPainter.cache.particles, greaterThan(0));
+        // 3 s of warm-up reaches steady-state density (~18-20 sparks), whereas
+        // a single unclamped/clamped live step spawns at most 1 spark.
+        expect(flatPainter.cache.particles, greaterThanOrEqualTo(10));
 
         // Does not drift after time passes.
         await tester.pump(const Duration(seconds: 1));
         final aAfter = await _captureBoundary(tester, boxKey);
         expect(aAfter, equals(a));
 
+        // Fresh mount at the same t -> identical bytes.
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpWidget(buildFlat(3.0, KFlatEffect.sparks));
+        final aRemount = await _captureBoundary(tester, boxKey);
+        expect(aRemount, equals(a));
+
         // Differs from effect off (sparks are actually visible).
+        await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpWidget(buildFlat(3.0, KFlatEffect.off));
         final plain = await _captureBoundary(tester, boxKey);
         expect(plain, isNot(equals(a)));
 
-        // Differs at a different t.
+        // Remount between t=3 and t=1.7 so carried-over state cannot hide
+        // a missing warm-up path.
+        await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpWidget(buildFlat(1.7, KFlatEffect.sparks));
         final b = await _captureBoundary(tester, boxKey);
         expect(b, isNot(equals(a)));
