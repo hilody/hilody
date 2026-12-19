@@ -162,6 +162,38 @@ void main() {
     expect(tester.getSize(dialogCard).height, closeTo(300, 1));
   });
 
+  testWidgets(
+    'desktop dialog caps tall content at 85 % of window height by default',
+    (tester) async {
+      useWindow(tester, const Size(1300, 800));
+      await tester.pumpWidget(
+        scaledHost(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showKSheet<void>(
+                context,
+                builder: (_) => const SingleChildScrollView(
+                  child: SizedBox(
+                    width: 400,
+                    height: 1000,
+                    child: Text('tall'),
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final dialogCard = find
+          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
+          .first;
+      expect(tester.getSize(dialogCard).height, lessThanOrEqualTo(680));
+    },
+  );
+
   testWidgets('useRootNavigator shows the sheet on the root navigator', (
     tester,
   ) async {

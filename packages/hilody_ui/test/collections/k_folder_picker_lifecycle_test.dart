@@ -269,14 +269,65 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.text('Use Music'));
         await t.pump();
-        // Start dismissing the sheet while onChosen is still awaiting; pump a
-        // short frame so the closing sheet stays mounted during its transition.
-        Navigator.of(rootContext).pop();
+        // Start dismissing the sheet via a real scrim tap while onChosen is
+        // still awaiting; pump a short frame so the closing sheet stays
+        // mounted during its transition.
+        await t.tapAt(const Offset(200, 20));
         await t.pump(const Duration(milliseconds: 20));
         write.complete(true);
         await t.pumpAndSettle();
         expect(find.text('Settings route'), findsOneWidget);
         expect(await result, 'music');
+      },
+    );
+
+    testWidgets(
+      'dismiss button after Back in the same frame does not pop the route below',
+      (t) async {
+        useWindow(t, const Size(400, 800));
+        late BuildContext rootContext;
+        late BuildContext pageContext;
+        await t.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (c) {
+                rootContext = c;
+                return const Text('Base route');
+              },
+            ),
+          ),
+        );
+        Navigator.of(rootContext).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Builder(
+                builder: (c) {
+                  pageContext = c;
+                  return const Text('Settings route');
+                },
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        final result = showKFolderPicker(
+          pageContext,
+          source: SyncSource(),
+          texts: folderTexts,
+          primaryLabel: (l) => 'Use ${l.title}',
+          primaryEnabled: (l) => l.id != 'all',
+        );
+        await t.pumpAndSettle();
+        // Real Back at top level begins closing the sheet; a Cancel activation
+        // arriving in the same frame must not pop the Settings route underneath.
+        final cancel = t.widget<TextButton>(
+          find.widgetWithText(TextButton, 'Cancel'),
+        );
+        await t.binding.handlePopRoute();
+        cancel.onPressed!();
+        await t.pumpAndSettle();
+        expect(find.text('Settings route'), findsOneWidget);
+        expect(await result, isNull);
       },
     );
 
@@ -326,7 +377,7 @@ void main() {
           reason: 'completing while covered must not pop the cover',
         );
 
-        Navigator.of(rootContext).pop();
+        await t.binding.handlePopRoute();
         await t.pumpAndSettle();
         expect(find.text('Cover route'), findsNothing);
         expect(find.byType(KFolderPickerBody), findsNothing);

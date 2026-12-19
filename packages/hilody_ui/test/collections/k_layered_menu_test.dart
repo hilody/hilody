@@ -1116,6 +1116,51 @@ void main() {
       },
     );
 
+    testWidgets(
+      'activating the same row twice in one frame runs its effect once and '
+      'keeps the route below',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        final log = <String>[];
+        late BuildContext rootContext;
+        await tester.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (c) {
+                rootContext = c;
+                return const Text('Base route');
+              },
+            ),
+          ),
+        );
+        Navigator.of(rootContext).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: Column(
+                children: [
+                  const Text('Caller route'),
+                  _opener(_page(log: log), viaKeyboard: true),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await _open(tester);
+        final rowInk = tester.widget<InkWell>(
+          find.descendant(
+            of: find.widgetWithText(KMenuRowTile, 'Play'),
+            matching: find.byType(InkWell),
+          ),
+        );
+        rowInk.onTap!();
+        rowInk.onTap!();
+        await tester.pumpAndSettle();
+        expect(log, ['play']);
+        expect(find.text('Caller route'), findsOneWidget);
+      },
+    );
+
     testWidgets('opening a sub-page does not prevent activating a leaf row', (
       tester,
     ) async {

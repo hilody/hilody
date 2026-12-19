@@ -987,4 +987,68 @@ void main() {
       },
     );
   });
+
+  group('close-once', () {
+    testWidgets(
+      'confirm completing while covered waits until uncovered and returns picks',
+      (tester) async {
+        useWindow(tester, _phone);
+        final gate = Completer<bool>();
+        late BuildContext rootContext;
+        late Future<Set<String>?> result;
+        await tester.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (context) {
+                rootContext = context;
+                return TextButton(
+                  onPressed: () {
+                    result = showMultiSelectionPicker<String>(
+                      context,
+                      title: const Text('Add to playlist'),
+                      options: _options,
+                      cancelLabel: 'Cancel',
+                      confirmLabel: (s) =>
+                          s.isEmpty ? 'Add' : 'Add ${s.length}',
+                      confirm: (_) => gate.future,
+                    );
+                  },
+                  child: const Text('open'),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.tap(_row('Rock'));
+        await tester.pump();
+        await tester.tap(find.text('Add 1'));
+        await tester.pump();
+        _expectBusy(tester);
+
+        Navigator.of(rootContext).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Cover route')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Cover route'), findsOneWidget);
+
+        gate.complete(true);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Cover route'),
+          findsOneWidget,
+          reason: 'confirm finishing while covered must not pop the cover',
+        );
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Cover route'), findsNothing);
+        expect(find.text('Add to playlist'), findsNothing);
+        expect(await result, {'Rock'});
+      },
+    );
+  });
 }
