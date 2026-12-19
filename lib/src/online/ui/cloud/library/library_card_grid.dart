@@ -49,6 +49,7 @@ class CloudAlbumTile extends StatelessWidget {
         subtitle: album.artist,
         coverRef: album.coverRef,
         albumArtist: album.artist,
+        year: album.year,
         isPlaylist: false,
         viaKeyboard: viaKeyboard,
       ),

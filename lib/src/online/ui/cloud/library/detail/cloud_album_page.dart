@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../l10n/gen/app_localizations.dart';
+import '../../../../../library/domain/cloud/browse/browse_result.dart';
 import '../../../../../library/state/cloud/browse/cloud_browse_providers.dart';
 import '../../../../../library/state/cloud/cloud_account_states_impl.dart';
 import '../../../../../library/ui/browse/library_labels.dart';
@@ -20,8 +22,11 @@ import '../../cloud_routes.dart';
 import '../cloud_cover.dart';
 import '../cloud_menus.dart';
 import '../cloud_play.dart';
+import '../cloud_saved_actions.dart';
 import '../cloud_song_row.dart';
 import 'cloud_detail_hero.dart';
+
+final _log = Logger('cloud.album_page');
 
 /// Detail page for a cloud library album.
 class CloudAlbumPage extends StatelessWidget {
@@ -58,7 +63,7 @@ class CloudAlbumPage extends StatelessWidget {
   }
 }
 
-class _CloudAlbumBody extends ConsumerWidget {
+class _CloudAlbumBody extends ConsumerStatefulWidget {
   const _CloudAlbumBody({
     required this.kind,
     required this.account,
@@ -72,12 +77,64 @@ class _CloudAlbumBody extends ConsumerWidget {
   final CloudAlbumCard? cardHint;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_CloudAlbumBody> createState() => _CloudAlbumBodyState();
+}
+
+class _CloudAlbumBodyState extends ConsumerState<_CloudAlbumBody> {
+  static const _maxRefreshesPerVisit = 2;
+
+  (CloudKind, String, String)? _trackedKey;
+  int _refreshCount = 0;
+  CloudAlbumDetail? _lastRefreshedDetail;
+
+  void _maybeRefresh(CloudAlbumDetail detail) {
+    if (widget.kind != CloudKind.subsonic) return;
+    if (detail.album.accountUid != widget.account.uid) return;
+    if (detail.songs.isEmpty) return;
+    if (_refreshCount >= _maxRefreshesPerVisit) return;
+    if (identical(_lastRefreshedDetail, detail)) return;
+    _refreshCount++;
+    _lastRefreshedDetail = detail;
+    final container = ProviderScope.containerOf(context, listen: false);
+    unawaited(
+      Future<void>.microtask(() async {
+        if (!mounted) return;
+        await refreshCloudSavedCollection(
+          container,
+          kind: widget.kind,
+          accountUid: widget.account.uid,
+          remoteId: widget.albumId,
+          isPlaylist: false,
+          title: detail.album.title,
+          artistLine: detail.album.artist?.trim() ?? '',
+          year: detail.album.year,
+          declaredSongCount: detail.album.songCount,
+          songs: detail.songs,
+          log: _log,
+        );
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final kind = widget.kind;
+    final account = widget.account;
+    final albumId = widget.albumId;
     final accountUid = account.uid;
     final accountName = account.name;
+    final visitKey = (kind, accountUid, albumId);
+    if (_trackedKey != visitKey) {
+      _trackedKey = visitKey;
+      _refreshCount = 0;
+      _lastRefreshedDetail = null;
+    }
     final provider = cloudAlbumDetailProvider((kind: kind.name, id: albumId));
     final asyncDetail = ref.watch(provider);
+    if (asyncDetail.value case BrowseItems<CloudAlbumDetail>(:final value)) {
+      _maybeRefresh(value);
+    }
     Future<void> refresh() => ref.read(provider.notifier).refresh();
     final listKey = 'cloud:album:$accountUid:$albumId';
 
@@ -87,7 +144,7 @@ class _CloudAlbumBody extends ConsumerWidget {
         kind: kind,
         accountUid: accountUid,
         accountName: accountName,
-        nameHint: cardHint?.title,
+        nameHint: widget.cardHint?.title,
         kindLabel: l10n.onlineKindAlbum,
         circle: false,
         numbered: true,
@@ -183,9 +240,14 @@ class _CloudAlbumBody extends ConsumerWidget {
                       : () => unawaited(
                           openCloudAddToMenu(
                             context,
+                            kind: kind,
                             accountUid: accountUid,
                             accountName: accountName,
+                            remoteId: album.id,
                             title: album.title,
+                            artistLine: album.artist,
+                            year: album.year,
+                            songCount: album.songCount,
                             isPlaylist: false,
                             songs: songs,
                           ),
