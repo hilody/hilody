@@ -39,22 +39,13 @@ Future<void> showLyricsPicker(
     use: use,
     followsPlaying: followsPlaying,
   );
-  if (FormFactor.of(context) == FormFactor.desktop) {
-    return showKDialog<void>(
-      context,
-      maxWidth: _dialogWidth,
-      builder: (context) => Dialog(
-        insetPadding: const EdgeInsets.symmetric(vertical: KSpace.x6),
-        clipBehavior: Clip.antiAlias,
-        child: content(context),
-      ),
-    );
-  }
   return showKSheet<void>(
     context,
+    maxWidth: _dialogWidth,
+    maxHeightFraction: 1,
+    desktopInsetPadding: const EdgeInsets.symmetric(vertical: KSpace.x6),
     useRootNavigator: true,
     fixedHeight: true,
-    maxHeightFraction: 1,
     builder: content,
   );
 }
@@ -108,7 +99,7 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
     final use =
         widget.use ??
         keepForTrack(ref, widget.trackId, notices: LyricsNotices.of(context));
-    if (requestModalClose()) runPickerUse(use, picked);
+    if (requestModalClose(picked)) runPickerUse(use, picked);
   }
 
   @override
