@@ -95,7 +95,9 @@ Future<void> _unhide(
 }
 
 /// Removes a source: tombstones it, disables its mount (cursor reset) and
-/// hides its files, keeping saved cloud songs as references. `remote` rows are untouched.
+/// retires its tracks. Cloud accounts drop their saved items and remove every
+/// song from the Library unless held by Favorites or a live user playlist;
+/// plugin `remote` rows are untouched.
 Future<void> removeSource(DatabaseConnectionUser db, int sourceId, int now) =>
     _atomically(db, () async {
       await db.customStatement(
@@ -105,7 +107,7 @@ Future<void> removeSource(DatabaseConnectionUser db, int sourceId, int now) =>
       await _setMount(db, sourceId, false);
       final kind = await _kind(db, sourceId);
       if (kind == SourceKind.webdav || kind == SourceKind.subsonic) {
-        await retireCloudTracks(db, sourceId, '', now);
+        await retireCloudAccount(db, sourceId, now);
       } else {
         await _hideTracks(db, sourceId, now);
       }

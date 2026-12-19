@@ -1425,11 +1425,32 @@ void main() {
   );
 
   testWidgets(
-    'detail page shows server busy notice with retry on rateLimited',
+    'detail page shows buttonless server busy notice on rateLimited and recovers via auto-reload',
     (tester) async {
+      var busy = true;
       final browse = _FakeDetailBrowse(
-        onAlbum: (id) async =>
-            const Err(SourceError(SourceErrorKind.rateLimited)),
+        onAlbum: (id) async {
+          if (busy) {
+            return const Err(
+              SourceError(
+                SourceErrorKind.rateLimited,
+                statusCode: 503,
+                retryAfter: Duration(seconds: 3),
+              ),
+            );
+          }
+          return Ok(
+            CloudAlbumDetail(
+              album: const CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-busy',
+                title: 'Busy Album',
+                artist: 'Ed Sheeran',
+              ),
+              songs: [_song('s-1', 'Recovered Track', 'Ed Sheeran')],
+            ),
+          );
+        },
       );
 
       await _pumpDetailRoute(
@@ -1439,7 +1460,13 @@ void main() {
       );
 
       expect(find.text('Navidrome Home đang bận'), findsOneWidget);
-      expect(find.text('Thử lại'), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
+
+      busy = false;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(find.text('Recovered Track'), findsOneWidget);
+      expect(find.text('Navidrome Home đang bận'), findsNothing);
     },
   );
 

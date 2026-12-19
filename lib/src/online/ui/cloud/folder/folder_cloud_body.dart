@@ -207,6 +207,13 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
         state.files.isEmpty &&
         !hasLoadedOnce;
 
+    final empty = state.folders.isEmpty && state.files.isEmpty;
+    final emptyBusy =
+        empty &&
+        !state.hasMore &&
+        !state.loading &&
+        state.error?.kind == SourceErrorKind.rateLimited;
+
     return PopScope(
       canPop: !state.canGoBack,
       onPopInvokedWithResult: (didPop, _) {
@@ -214,11 +221,18 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
           _goBack(state);
         }
       },
-      child: RefreshKeys(
-        onRefresh: () => unawaited(_refresh()),
-        child: isInitialRootLoad
-            ? const _FolderInitialSkeleton()
-            : _buildContent(context, state, liveKeys),
+      child: CloudBusyAutoReloader(
+        busy: emptyBusy,
+        hasContent: !empty,
+        retryAfter: state.error?.retryAfter,
+        scopeKey: (account.uid, state.currentFolderId),
+        onReload: () => unawaited(_refresh()),
+        child: RefreshKeys(
+          onRefresh: () => unawaited(_refresh()),
+          child: isInitialRootLoad
+              ? const _FolderInitialSkeleton()
+              : _buildContent(context, state, liveKeys),
+        ),
       ),
     );
   }
@@ -251,23 +265,20 @@ class _FolderCloudBodyState extends ConsumerState<FolderCloudBody> {
             children: [
               _header(context, state),
               Expanded(
-                child: Center(
-                  child: KErrorAction(
-                    label: AppLocalizations.of(context).onlineRetry,
-                    onPressed: () => unawaited(_refresh()),
-                  ),
+                child: CloudServerBusyView(
+                  kind: kind,
+                  accountName: account.name,
+                  onRefresh: _refresh,
+                  showNotice: false,
                 ),
               ),
             ],
           );
         }
-        return Align(
-          alignment: Alignment.topCenter,
-          child: CloudServerBusyNotice(
-            kind: kind,
-            accountName: account.name,
-            onRetry: () => unawaited(_refresh()),
-          ),
+        return CloudServerBusyView(
+          kind: kind,
+          accountName: account.name,
+          onRefresh: _refresh,
         );
       }
       if (state.error != null && state.trail.isEmpty) {

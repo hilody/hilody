@@ -149,6 +149,17 @@ final class SubsonicClient {
     );
   }
 
+  SourceError? _rateLimitError({Duration? maxWait}) {
+    final rl = _http.rateLimitOf(_address.uri);
+    if (rl == null) return null;
+    if (maxWait != null && rl.remaining <= maxWait) return null;
+    return SourceError(
+      SourceErrorKind.rateLimited,
+      statusCode: rl.statusCode,
+      retryAfter: rl.remaining,
+    );
+  }
+
   /// Lazily probes OpenSubsonic extensions once for restored clients whose
   /// negotiated flags were not persisted across restart.
   ///
@@ -166,8 +177,14 @@ final class SubsonicClient {
     if (cancel.isCancelled) {
       return Future.error(const SourceError(SourceErrorKind.cancelled));
     }
-    if (deadline != null && deadline <= Duration.zero) {
-      return Future.error(const SourceError(SourceErrorKind.timeout));
+    if (deadline != null) {
+      if (deadline <= Duration.zero) {
+        return Future.error(
+          _rateLimitError() ?? const SourceError(SourceErrorKind.timeout),
+        );
+      }
+      final paused = _rateLimitError(maxWait: deadline);
+      if (paused != null) return Future.error(paused);
     }
     var probe = _probe;
     if (probe == null || probe.cancel.isCancelled) {
@@ -191,12 +208,15 @@ final class SubsonicClient {
     active.waiters++;
     final waiter = Completer<void>();
     Timer? deadlineTimer;
+    void Function()? unlistenPause;
     var left = false;
     void leave({required bool cancelled, required bool timedOut}) {
       if (left) return;
       left = true;
       deadlineTimer?.cancel();
       deadlineTimer = null;
+      unlistenPause?.call();
+      unlistenPause = null;
       active.waiters--;
       if (cancelled && active.waiters <= 0) {
         if (timedOut && _needsNegotiation) {
@@ -218,11 +238,31 @@ final class SubsonicClient {
       }
     });
     if (deadline != null) {
+      final sw = !_customClock ? (Stopwatch()..start()) : null;
+      final startedAt = _customClock ? _now() : null;
+      Duration remainingBudget() {
+        final elapsed = sw != null ? sw.elapsed : _now().difference(startedAt!);
+        if (elapsed <= Duration.zero) return deadline;
+        final rem = deadline - elapsed;
+        return rem > Duration.zero ? rem : Duration.zero;
+      }
+
+      unlistenPause = _http.listenRateLimit(_address.uri, () {
+        if (left || waiter.isCompleted) return;
+        final paused = _rateLimitError(maxWait: remainingBudget());
+        if (paused == null) return;
+        unlink();
+        leave(cancelled: true, timedOut: false);
+        if (!waiter.isCompleted) waiter.completeError(paused);
+      });
       deadlineTimer = _timer(deadline, () {
         unlink();
-        leave(cancelled: true, timedOut: true);
+        final paused = _rateLimitError();
+        leave(cancelled: true, timedOut: paused == null);
         if (!waiter.isCompleted) {
-          waiter.completeError(const SourceError(SourceErrorKind.timeout));
+          waiter.completeError(
+            paused ?? const SourceError(SourceErrorKind.timeout),
+          );
         }
       });
     }
@@ -261,7 +301,7 @@ final class SubsonicClient {
         _probeRetryAt = null;
         return;
       }
-      if (!cancel.isCancelled) {
+      if (!cancel.isCancelled || e.kind == SourceErrorKind.rateLimited) {
         _probeRetryAt = _now().add(probeRetryCooldown);
         _log.fine('extensions probe failed (${e.kind.name}), using defaults');
       }
@@ -344,7 +384,7 @@ final class SubsonicClient {
           remaining = remaining - elapsed;
         }
         if (remaining <= Duration.zero) {
-          throw const SourceError(SourceErrorKind.timeout);
+          throw _rateLimitError() ?? const SourceError(SourceErrorKind.timeout);
         }
       }
     }

@@ -18,13 +18,9 @@ Future<void> deleteAccount(
 ) async {
   final l = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final int total;
-  final int leavingCount;
+  final CloudAccountDeleteCounts counts;
   try {
-    total = await ref.read(cloudSongCountProvider(account.uid).future);
-    leavingCount = await ref.read(
-      cloudLeavingSongCountProvider(account.uid).future,
-    );
+    counts = await ref.read(cloudDeleteSongCountsProvider(account.uid).future);
   } on Object catch (e) {
     _log.warning('cloud delete count failed: ${e.runtimeType}');
     if (messenger != null && messenger.mounted) {
@@ -33,6 +29,8 @@ Future<void> deleteAccount(
     return;
   }
   if (!context.mounted) return;
+  final total = counts.total;
+  final leavingCount = counts.leaving;
   final n = NumberFormat.decimalPattern(l.localeName).format(leavingCount);
   final leaving = account.kind == 'subsonic'
       ? l.cloudSubLeaving(n)

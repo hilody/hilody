@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/database.dart' show removeSource;
 import 'package:hilody/src/database/remote_library_folders.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
@@ -933,6 +935,7 @@ void main() {
               ...GlobalMaterialLocalizations.delegates,
             ],
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => Scaffold(body: child),
           ),
         ),
       );
@@ -1454,25 +1457,74 @@ void main() {
     );
   }
 
+  Future<void> addToSavedAlbum(int sourceId, String uid, int trackId) async {
+    final itemId = await f.db.customInsert(
+      "INSERT INTO saved_items(uid,kind,source_id,remote_id,snapshot_json,saved_at,updated_at) "
+      "VALUES(?,'album',?,'alb-1','{}',1,1)",
+      variables: [Variable(uid), Variable(sourceId)],
+    );
+    await f.db.customStatement(
+      'INSERT INTO saved_item_tracks(saved_item_id,track_id,position,kept,added_at) VALUES(?,?,0,0,1)',
+      [itemId, trackId],
+    );
+  }
+
+  Future<int> visibleLibraryRows(int sourceId) async =>
+      (await f.db
+              .customSelect(
+                'SELECT COUNT(*) AS n FROM tracks WHERE source_id=? AND lib=1',
+                variables: [Variable(sourceId)],
+              )
+              .getSingle())
+          .read<int>('n');
+
   testWidgets(
-    'WebDAV delete counts only songs not held by favorites or user playlists',
+    'WebDAV delete dialog count matches committed visible Library drop across held, saved-album, and one-by-one songs',
     (t) async {
       final uid = await f.add();
       final source = (await f.repo.accounts.live(uid)).source;
-      final ids = <int>[];
-      for (var i = 0; i < 8; i++) {
-        ids.add(await addTrack(f.db, source.id, locator: 'Music/s$i.mp3'));
-      }
-      // 2 favorites + 1 user playlist stay; 1 saved queue song still leaves.
-      await addToPlaylist(ids[0], 'fav', 'favorites');
-      await addToPlaylist(ids[1], 'fav', 'favorites');
-      await addToPlaylist(ids[2], 'user-pl', null);
-      await addToPlaylist(ids[3], 'saved-q', 'queue');
+      final favId = await addTrack(f.db, source.id, locator: 'Music/fav.mp3');
+      final plId = await addTrack(f.db, source.id, locator: 'Music/pl.mp3');
+      final queueId = await addTrack(f.db, source.id, locator: 'Music/q.mp3');
+      await addTrack(f.db, source.id, locator: 'Music/plain.mp3');
+      final presentInLib = await addTrack(
+        f.db,
+        source.id,
+        locator: 'Music/inlib.mp3',
+      );
+      await f.db.customStatement('UPDATE tracks SET in_library=1 WHERE id=?', [
+        presentInLib,
+      ]);
+      final singleRemote = await addTrack(
+        f.db,
+        source.id,
+        locator: 'Other/single.mp3',
+        status: 'remote',
+      );
+      final albumRemote = await addTrack(
+        f.db,
+        source.id,
+        locator: 'Other/album.mp3',
+        status: 'remote',
+      );
+      await f.db.customStatement(
+        'UPDATE tracks SET in_library=1 WHERE id IN (?,?)',
+        [singleRemote, albumRemote],
+      );
+      // 1 ♥ + 1 user playlist stay; saved queue, plain folder, in_library present,
+      // single-added remote, and saved-album-only remote all leave (5 total).
+      await addToPlaylist(favId, 'fav', 'favorites');
+      await addToPlaylist(plId, 'user-pl', null);
+      await addToPlaylist(queueId, 'saved-q', 'queue');
+      await addToSavedAlbum(source.id, 'dav-saved-alb', albumRemote);
+
+      final before = await visibleLibraryRows(source.id);
+      expect(before, 7);
 
       await start(t, kind: 'webdav', target: uid, realSongCount: true);
       await tap(t, 'Xoá tài khoản');
       expect(find.textContaining('5 bài rời thư viện'), findsOneWidget);
-      expect(find.textContaining('8 bài rời thư viện'), findsNothing);
+      expect(find.textContaining('7 bài rời thư viện'), findsNothing);
 
       await t.tap(
         find.descendant(
@@ -1482,6 +1534,19 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(find.textContaining('5 bài rời thư viện'), findsOneWidget);
+      final after = await visibleLibraryRows(source.id);
+      expect(before - after, 5);
+      expect(after, 2);
+      expect(
+        await f.db
+            .customSelect(
+              'SELECT COUNT(*) AS n FROM saved_items WHERE source_id=?',
+              variables: [Variable(source.id)],
+            )
+            .map((r) => r.read<int>('n'))
+            .getSingle(),
+        0,
+      );
       await t.pump(const Duration(milliseconds: 1));
     },
   );
@@ -1495,6 +1560,7 @@ void main() {
       final b = await addTrack(f.db, source.id, locator: 'Music/b.mp3');
       await addToPlaylist(a, 'fav', 'favorites');
       await addToPlaylist(b, 'fav', 'favorites');
+      final before = await visibleLibraryRows(source.id);
 
       await start(t, kind: 'webdav', target: uid, realSongCount: true);
       await tap(t, 'Xoá tài khoản');
@@ -1505,39 +1571,128 @@ void main() {
         ),
         findsOneWidget,
       );
+      await t.tap(
+        find.descendant(
+          of: find.byType(KDestructiveButton),
+          matching: find.text('Xoá tài khoản'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.textContaining('bài rời thư viện'), findsNothing);
+      expect(before - await visibleLibraryRows(source.id), 0);
+      await t.pump(const Duration(milliseconds: 1));
     },
   );
 
   testWidgets(
-    'Subsonic delete counts only unheld library songs and omits count when all are held',
+    'Subsonic delete dialog count matches committed visible Library drop across held, saved-album, and one-by-one songs',
     (t) async {
       final uid = await f.add('subsonic');
       final source = (await f.repo.accounts.live(uid)).source;
-      final ids = <int>[];
-      for (var i = 0; i < 5; i++) {
-        ids.add(
-          await addTrack(f.db, source.id, locator: 'sub-$i', status: 'remote'),
-        );
-      }
-      await f.db.customStatement(
-        'UPDATE tracks SET in_library=1 WHERE source_id=?',
-        [source.id],
+      final favId = await addTrack(
+        f.db,
+        source.id,
+        locator: 'sub-fav',
+        status: 'remote',
       );
-      await addToPlaylist(ids[0], 'fav', 'favorites');
-      await addToPlaylist(ids[1], 'fav', 'favorites');
-      await addToPlaylist(ids[2], 'user-pl', null);
+      final plId = await addTrack(
+        f.db,
+        source.id,
+        locator: 'sub-pl',
+        status: 'remote',
+      );
+      final albumOnlyId = await addTrack(
+        f.db,
+        source.id,
+        locator: 'sub-album',
+        status: 'remote',
+      );
+      final singleAddedId = await addTrack(
+        f.db,
+        source.id,
+        locator: 'sub-single',
+        status: 'remote',
+      );
+      final historyOnlyId = await addTrack(
+        f.db,
+        source.id,
+        locator: 'sub-history',
+        status: 'remote',
+      );
+      await f.db.customStatement(
+        'UPDATE tracks SET in_library=1 WHERE id IN (?,?,?,?)',
+        [favId, plId, albumOnlyId, singleAddedId],
+      );
+      await addToPlaylist(favId, 'fav', 'favorites');
+      await addToPlaylist(plId, 'user-pl', null);
+      await addToSavedAlbum(source.id, 'sub-saved-alb', albumOnlyId);
+
+      final before = await visibleLibraryRows(source.id);
+      expect(before, 4);
 
       await start(t, target: uid, realSongCount: true);
       await tap(t, 'Xoá tài khoản');
-      expect(find.textContaining('2 bài đã thêm'), findsOneWidget);
-      expect(find.textContaining('5 bài đã thêm'), findsNothing);
-      await tap(t, 'Huỷ');
+      expect(
+        find.textContaining('2 bài đã thêm vào Thư viện sẽ rời thư viện'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('4 bài đã thêm'), findsNothing);
 
-      // Hold the remaining two songs as well.
-      await addToPlaylist(ids[3], 'fav', 'favorites');
-      await addToPlaylist(ids[4], 'user-pl', null);
+      await t.tap(
+        find.descendant(
+          of: find.byType(KDestructiveButton),
+          matching: find.text('Xoá tài khoản'),
+        ),
+      );
       await t.pumpAndSettle();
+      expect(find.textContaining('2 bài rời thư viện'), findsOneWidget);
+      final after = await visibleLibraryRows(source.id);
+      expect(before - after, 2);
+      expect(after, 2);
+      expect(
+        await f.db
+            .customSelect(
+              'SELECT COUNT(*) AS n FROM saved_items WHERE source_id=?',
+              variables: [Variable(source.id)],
+            )
+            .map((r) => r.read<int>('n'))
+            .getSingle(),
+        0,
+      );
+      // Track rows remain so history keeps song names.
+      final keptForHistory = await (f.db.select(
+        f.db.tracks,
+      )..where((r) => r.id.isIn([singleAddedId, historyOnlyId]))).get();
+      expect(keptForHistory, hasLength(2));
+      await t.pump(const Duration(milliseconds: 1));
+    },
+  );
 
+  testWidgets(
+    'Subsonic delete omits leaving count when all added songs are held and shows empty copy when none added',
+    (t) async {
+      final heldUid = await f.add('subsonic', 'https://held.example/sub');
+      final heldSource = (await f.repo.accounts.live(heldUid)).source;
+      final a = await addTrack(
+        f.db,
+        heldSource.id,
+        locator: 'sub-h1',
+        status: 'remote',
+      );
+      final b = await addTrack(
+        f.db,
+        heldSource.id,
+        locator: 'sub-h2',
+        status: 'remote',
+      );
+      await f.db.customStatement(
+        'UPDATE tracks SET in_library=1 WHERE id IN (?,?)',
+        [a, b],
+      );
+      await addToPlaylist(a, 'fav', 'favorites');
+      await addToPlaylist(b, 'user-pl', null);
+
+      await start(t, target: heldUid, realSongCount: true);
       await tap(t, 'Xoá tài khoản');
       expect(find.textContaining('bài đã thêm'), findsNothing);
       expect(
@@ -1546,6 +1701,25 @@ void main() {
         ),
         findsOneWidget,
       );
+      await tap(t, 'Huỷ');
+
+      final emptyUid = await f.add('subsonic', 'https://empty.example/sub');
+      final emptySource = (await f.repo.accounts.live(emptyUid)).source;
+      // History-only remote track (in_library=0) is not in the Library.
+      await addTrack(
+        f.db,
+        emptySource.id,
+        locator: 'sub-hist',
+        status: 'remote',
+      );
+      unawaited(router.push('/online/cloud/subsonic/accounts/$emptyUid'));
+      await t.pumpAndSettle();
+      await tap(t, 'Xoá tài khoản');
+      expect(
+        find.text('Chưa có bài nào của tài khoản này trong Thư viện.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Bài đã ♥'), findsNothing);
     },
   );
 
@@ -1579,8 +1753,10 @@ void main() {
             (_, _) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
           ),
           cloudSongCountProvider.overrideWith((_, _) => Stream.value(0)),
-          cloudLeavingSongCountProvider.overrideWith(
-            (_, _) => Future<int>.error(StateError('count failed')),
+          cloudDeleteSongCountsProvider.overrideWith(
+            (_, _) => Future<CloudAccountDeleteCounts>.error(
+              StateError('count failed'),
+            ),
           ),
           cloudLibraryFoldersProvider.overrideWith(
             (_, _) => Stream.value(const []),
@@ -1600,6 +1776,7 @@ void main() {
               ...GlobalMaterialLocalizations.delegates,
             ],
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => Scaffold(body: child),
           ),
         ),
       );
@@ -1610,6 +1787,7 @@ void main() {
       await tap(t, 'Xoá tài khoản');
       expect(t.takeException(), isNull);
       expect(find.text('Xoá tài khoản “host”?'), findsNothing);
+      expect(find.text('Không thực hiện được thao tác'), findsOneWidget);
       expect(
         logs.any(
           (r) => r.level >= Level.WARNING && r.message.contains('StateError'),
@@ -1618,6 +1796,73 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'delete account logs warning when removal fails after the account has already left the list',
+    (t) async {
+      final logs = <LogRecord>[];
+      final sub = Logger('cloud.delete_account').onRecord.listen(logs.add);
+      addTearDown(sub.cancel);
+      final uid = await f.add();
+      final pruneEntered = Completer<void>();
+      final lateFail = Completer<void>();
+      addTearDown(() {
+        if (!lateFail.isCompleted) lateFail.complete();
+      });
+      final repo = _PostCommitFailRepo(f, pruneEntered, lateFail.future);
+
+      await start(
+        t,
+        kind: 'webdav',
+        target: uid,
+        repoOverride: repo,
+        realSongCount: true,
+      );
+      await tap(t, 'Xoá tài khoản');
+      await t.tap(
+        find.descendant(
+          of: find.byType(KDestructiveButton),
+          matching: find.text('Xoá tài khoản'),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.pump(const Duration(milliseconds: 10));
+      // Page already popped on commit while post-commit pruning is still running.
+      expect(find.text('Chỉnh sửa tài khoản'), findsNothing);
+      expect(f.stops, 1);
+      expect(pruneEntered.isCompleted, isTrue);
+
+      lateFail.completeError(StateError('late prune failure'));
+      await t.pump(const Duration(milliseconds: 1));
+      expect(t.takeException(), isNull);
+      expect(
+        logs.where(
+          (r) => r.level >= Level.WARNING && r.message.contains('StateError'),
+        ),
+        hasLength(1),
+      );
+    },
+  );
+}
+
+class _PostCommitFailRepo extends CloudAccountRepository {
+  _PostCommitFailRepo(Fixture f, this._entered, this._afterCommit)
+    : super(f.db, f.repo.factory, f, f);
+  final Completer<void> _entered;
+  final Future<void> _afterCommit;
+
+  @override
+  Future<void> remove(String uid) async {
+    await sync.exclusive(
+      uid,
+      () => db.transaction(() async {
+        final src = (await accounts.live(uid)).source;
+        await removeSource(db, src.id, DateTime.now().millisecondsSinceEpoch);
+      }),
+    );
+    if (!_entered.isCompleted) _entered.complete();
+    await _afterCommit;
+  }
 }
 
 class _SlowDuplicateRepo extends CloudAccountRepository {

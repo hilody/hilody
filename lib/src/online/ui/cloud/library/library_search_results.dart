@@ -12,6 +12,7 @@ import '../../../../library/ui/selection/selection_inset.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../rows/online_section.dart' show sectionTitleSliver;
+import '../../source/refresh_keys.dart';
 import '../../states/results_skeleton.dart';
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
@@ -42,7 +43,13 @@ class LibrarySearchResults extends ConsumerWidget {
     final provider = cloudLibrarySearchProvider(kind.name);
     final state = ref.watch(provider);
     void retry() => ref.read(provider.notifier).setQuery(query);
-    return switch (state) {
+    Future<void> refresh() => ref.read(provider.notifier).refresh(query);
+    final busyError =
+        state is CloudSearchFailure &&
+            state.error.kind == SourceErrorKind.rateLimited
+        ? state.error
+        : null;
+    final child = switch (state) {
       CloudSearchIdle() => const SizedBox.shrink(),
       CloudSearchLoading() => const ResultsSkeleton(),
       CloudSearchOffline() => CloudOfflineView(onRetry: retry),
@@ -54,12 +61,12 @@ class LibrarySearchResults extends ConsumerWidget {
         ),
       CloudSearchFailure(:final error)
           when error.kind == SourceErrorKind.rateLimited =>
-        Align(
-          alignment: Alignment.topCenter,
-          child: CloudServerBusyNotice(
+        RefreshKeys(
+          onRefresh: () => unawaited(refresh()),
+          child: CloudServerBusyView(
             kind: kind,
             accountName: account.name,
-            onRetry: retry,
+            onRefresh: refresh,
           ),
         ),
       CloudSearchFailure() => CloudUnreachableView(
@@ -79,6 +86,14 @@ class LibrarySearchResults extends ConsumerWidget {
         state: state,
       ),
     };
+    return CloudBusyAutoReloader(
+      busy: busyError != null,
+      hasContent: state is CloudSearchLibraryResults,
+      retryAfter: busyError?.retryAfter,
+      scopeKey: (account.uid, query.trim()),
+      onReload: () => unawaited(refresh()),
+      child: child,
+    );
   }
 }
 

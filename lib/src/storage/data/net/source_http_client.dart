@@ -85,6 +85,16 @@ class SourceHttpClient {
   /// Largest body [send] reads into memory when the call names no limit.
   final int maxApiBytes;
 
+  /// Remaining rate-limit pause and HTTP status for [url]'s host, or null
+  /// when no 429/503 pause is active or no limiter is attached.
+  ({Duration remaining, int? statusCode})? rateLimitOf(Uri url) =>
+      _limiter?.rateLimitOf(sourceHostKey(url));
+
+  /// Registers [onRateLimited] to fire when a 429 or 503 pause starts or
+  /// extends on [url]'s host. Returns an unsubscribe callback.
+  void Function() listenRateLimit(Uri url, void Function() onRateLimited) =>
+      _limiter?.listenRateLimit(sourceHostKey(url), onRateLimited) ?? () {};
+
   final _closing = CancelToken();
   bool _closed = false;
 

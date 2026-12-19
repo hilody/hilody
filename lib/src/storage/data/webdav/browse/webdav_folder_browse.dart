@@ -26,8 +26,6 @@ int _compareName(String a, String b) {
   return lower != 0 ? lower : a.compareTo(b);
 }
 
-const _browseDeadline = Duration(seconds: 9);
-
 /// WebDAV implementation of [FolderCloudBrowse].
 final class WebDavFolderBrowse implements FolderCloudBrowse {
   const WebDavFolderBrowse(this._provider, {this.accountUid = ''});
@@ -50,7 +48,7 @@ final class WebDavFolderBrowse implements FolderCloudBrowse {
       null,
       cancel,
       priority: SourcePriority.interactive,
-      deadline: _browseDeadline,
+      deadline: cloudBrowseRequestDeadline,
     );
     if (!page.complete) throw invalidDav;
     final folders = <CloudFolder>[];

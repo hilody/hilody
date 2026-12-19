@@ -32,6 +32,9 @@ User-added servers use `lib/src/storage/data/net/` exclusively (plugins keep
   includes queue/backoff wait); `openStream`/`openRange` unbounded (`openRange`
   requests identity). Pre-response drops retry once after 1 s (never `POST`);
   HTTP errors never retry; 429/503 -> `rateLimited` + `Retry-After`.
+  Interactive and `deadlineIncludesQueue` calls fail fast with `rateLimited`
+  when an active host 429/503 pause exceeds their deadline, or return
+  `rateLimited` if their deadline expires while queued behind a pause.
   Closing the client cancels its queued requests, including scans waiting for
   backoff, and releases permits granted during shutdown.
 - **`SourceNetError`:** `unreachable`, `timeout`, `offline`, `redirectRefused`,
@@ -41,8 +44,11 @@ User-added servers use `lib/src/storage/data/net/` exclusively (plugins keep
   (2 `metered`/`unknown` `NetworkCost`), `playback` 2, `interactive` 2;
   playback/interactive never wait behind scans. 429/503 or 3 consecutive timeouts
   (incl. connect) back off host (`Retry-After`, else 2 s doubling to 5 min);
-  scans/interactive wait, playback skips wait (still feeds backoff); normal
-  response clears backoff.
+  scans wait, interactive requests fail fast when an active 429/503 pause
+  exceeds their deadline, and playback skips wait (still feeds backoff). A
+  normal response resets the timeout streak and growing backoff level without
+  clearing an active 429/503 pause's reason until that pause expires; shorter
+  overlapping 429/503 responses do not overwrite a longer pause's status/expiry.
 - **iOS local network:** needs `NSLocalNetworkUsageDescription` in
   `ios/Runner/Info.plist`; refusal -> `unreachable`.
 
@@ -62,8 +68,15 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 - **Lifecycle (`CloudAccountRepository`):** connects before adding, writing
   normalized address/username, `sources`, and enabled `source_mounts` in one
   transaction. Live duplicate -> `AlreadyAdded`; matching tombstone revives
-  identity and library folders. Removal retires tracks, strips credentials, prunes
-  prefs (saved refs keep identity; `reAddPrefill` omits passwords).
+  identity and library folders. Removal (`retireCloudAccount`) drops all
+  `saved_items` of the account, retires every track from the Library (both
+  WebDAV folder/`in_library` tracks and Subsonic `remote` additions, including
+  songs held only by dropped saved albums/playlists) unless held by Favorites or
+  a live user playlist (`cloudAccountRetainedTrackSql`, which stays dimmed as a
+  `remote` reference; history keeps song titles), strips credentials, and prunes
+  prefs (`reAddPrefill` omits passwords). The delete dialog reads visible and
+  leaving counts in one snapshot (`cloudAccountDeleteCounts`) sharing the same
+  retention predicate.
 - **Credentials:** connect via `cloudAddressOf`; persist `ConnectionResult.auth`
   unchanged (`storedAuth` on restore, `password` on login). Only
   `lib/src/library/data/cloud/cloud_credentials.dart` touches top-level `auth`
@@ -186,7 +199,9 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   `SubsonicClient.restore` lazily negotiates extensions (`ensureExtensions`) on
   first eligible API/lyrics call at `SourcePriority.interactive` (`probeDeadline`
   10 s, `probeRetryCooldown` 1 min, per-waiter cancel, safe GET/legacy fallback
-  while `extensionsPending`). Stored auth (`{mode:"token",t,s}` /
+  while `extensionsPending`), checking the caller's deadline against active and
+  incoming host rate-limit pauses before and during the wait while keeping the
+  shared probe independently cancellable for other waiters. Stored auth (`{mode:"token",t,s}` /
   `{mode:"password",p}`) is secret — never log auth or URLs.
 - **Song identity, covers, refresh:** `buildSubsonicTrackRow`
   (`subsonic_row_builder.dart`, wrapped by `buildSubsonicRow`) sets opaque song ID
@@ -272,7 +287,10 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   `getArtists`/`getPlaylists`, `getTopSongs` -> `CloudArtistDetail.topSongs`,
   `albumId`/`artistId` on cards/tags, `search3` 5 first-page songs / 50 next / 20
   album & artist shelves) and `FolderCloudBrowse` (`WebDavFolderBrowse` via
-  `webDavDepth1`, `supportsServerSearch == false`). `browseFor(provider, uid)`
+  `webDavDepth1`, `supportsServerSearch == false`). Both interactive browse
+  adapters pass `cloudBrowseRequestDeadline` (9 s, under
+  `AccountBrowseRunner.defaultTimeout` 10 s) so long host pauses surface as
+  `rateLimited`. `browseFor(provider, uid)`
   maps adapters; callers check `is LibraryCloudBrowse` / `is FolderCloudBrowse`.
 - **`AccountBrowseRunner` (`account_browse_runner.dart`):** interactive browse
   (`SourcePriority.interactive`, 10 s `defaultTimeout`) for
@@ -331,7 +349,11 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   `showCloudAccountSheet` (`showSelectionPicker`, <= 3 recent via
   `recentCloudSheetAccounts`, viewed first, error line, `SelectionPickerAction.link`),
   whole-body states (`CloudEmptyAccountsView`, `CloudOfflineView`,
-  `CloudNeedsLoginView`, `CloudUnreachableView`, `CloudServerBusyNotice`).
+  `CloudNeedsLoginView`, `CloudUnreachableView`, buttonless
+  `CloudServerBusyNotice`, pull-to-refreshable `CloudServerBusyView`, and
+  one-shot `CloudBusyAutoReloader` capped at 5 min). Failed busy refreshes keep
+  existing items under a buttonless busy notice; empty busy surfaces stay
+  pull-to-refreshable / F5-refreshable and auto-reload once after `Retry-After`.
 - **Library body (`library/`):** `LibraryCloudBody` switches `LibraryCloudTabs`
   (4 `KSecondaryTabBar` tabs keyed by `account.uid`, `KMotion.goToPage`,
   `NearEndListener`, pull-to-refresh, F5 `RefreshKeys`), tab-0 failures, and

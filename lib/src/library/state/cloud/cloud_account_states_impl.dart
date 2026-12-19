@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 import '../../../database/database.dart' show RemoteLibraryFolder;
+import '../../../database/remote_library_folders.dart'
+    show CloudAccountDeleteCounts, cloudAccountDeleteCounts;
 import '../../../database/state/database_providers.dart';
 import '../../../database/track_visibility.dart';
 import '../../../foundation/async/cancel_token.dart';
@@ -32,11 +34,12 @@ import '../../data/cloud/cloud_address.dart';
 import '../../data/cloud/cloud_cover_redo.dart';
 import '../../data/cloud/cloud_credentials.dart';
 import '../../data/cloud/enrich_runner.dart';
-import '../../data/membership/saved_item_writes.dart' show playlistHolderSql;
 import 'cloud_accounts_providers.dart';
 import 'cloud_sync_controller.dart';
 
 export '../../../database/database.dart' show RemoteLibraryFolder;
+export '../../../database/remote_library_folders.dart'
+    show CloudAccountDeleteCounts;
 export '../../../foundation/async/cancel_token.dart';
 export '../../../foundation/result.dart';
 export '../../../storage/domain/cloud/source_error.dart';
@@ -134,23 +137,14 @@ final cloudSongCountProvider = StreamProvider.autoDispose.family<int, String>((
       )
       .watchSingle()
       .map((r) => r.read<int>('n'));
-}, retry: (_, _) => null);
+});
 
-/// Visible tracks of [uid] that are not held by Favorites or a user playlist
-/// and leave the Library when the account is deleted.
-final cloudLeavingSongCountProvider = FutureProvider.autoDispose
-    .family<int, String>((ref, uid) async {
+/// Visible Library track counts for [uid] read from one snapshot before
+/// deleting the account, using the same retention rule as `retireCloudAccount`.
+final cloudDeleteSongCountsProvider = FutureProvider.autoDispose
+    .family<CloudAccountDeleteCounts, String>((ref, uid) {
       final db = ref.watch(appDatabaseProvider);
-      final row = await db
-          .customSelect(
-            'SELECT COUNT(*) AS n FROM tracks t '
-            'JOIN sources s ON s.id=t.source_id '
-            "WHERE s.uid=? AND ${visibleTrackWhere('t')} "
-            "AND NOT ${playlistHolderSql('t.id')}",
-            variables: [Variable(uid)],
-          )
-          .getSingle();
-      return row.read<int>('n');
+      return cloudAccountDeleteCounts(db, uid);
     }, retry: (_, _) => null);
 
 final cloudLibraryFoldersProvider = StreamProvider.autoDispose

@@ -276,4 +276,111 @@ void main() {
       }
     },
   );
+
+  test('removeSource drops saved items and retires unheld remote and in_library rows in step with cloudAccountDeleteCounts', () async {
+    for (final kind in [SourceKind.subsonic, SourceKind.webdav]) {
+      final uid = 'acc-$kind';
+      final sid = await addSource(db, uid: uid, kind: kind);
+      await db.customStatement(
+        'INSERT INTO source_mounts(source_id,added_at) VALUES(?,1)',
+        [sid],
+      );
+      final favTrack = await seedFile(
+        db,
+        sid,
+        '$kind/fav',
+        status: kind == SourceKind.subsonic ? 'remote' : 'present',
+        saved: kind == SourceKind.subsonic,
+      );
+      final plTrack = await seedFile(
+        db,
+        sid,
+        '$kind/pl',
+        status: kind == SourceKind.subsonic ? 'remote' : 'present',
+        saved: kind == SourceKind.subsonic,
+      );
+      final albumOnly = await seedFile(
+        db,
+        sid,
+        '$kind/album',
+        status: 'remote',
+        saved: true,
+      );
+      final singleAdded = await seedFile(
+        db,
+        sid,
+        '$kind/single',
+        status: 'remote',
+        saved: true,
+      );
+      if (kind == SourceKind.webdav) {
+        await seedFile(db, sid, '$kind/folder-plain');
+        await seedFile(db, sid, '$kind/folder-inlib', saved: true);
+      }
+      await db.customStatement(
+        "INSERT OR IGNORE INTO playlists(uid,name,kind,created_at,updated_at) VALUES('favorites','Fav','favorites',1,1)",
+      );
+      await db.customStatement(
+        "INSERT OR IGNORE INTO playlists(uid,name,kind,created_at,updated_at) VALUES('user-pl','Mix',NULL,1,1)",
+      );
+      await db.customStatement(
+        "INSERT INTO playlist_entries(uid,playlist_id,track_id,sort_key,added_at,updated_at) "
+        "SELECT ?,id,?,'a0',2,2 FROM playlists WHERE uid='favorites'",
+        ['e-fav-$kind', favTrack],
+      );
+      await db.customStatement(
+        "INSERT INTO playlist_entries(uid,playlist_id,track_id,sort_key,added_at,updated_at) "
+        "SELECT ?,id,?,'a0',2,2 FROM playlists WHERE uid='user-pl'",
+        ['e-pl-$kind', plTrack],
+      );
+      final savedItemId = await db.customInsert(
+        "INSERT INTO saved_items(uid,kind,source_id,remote_id,snapshot_json,saved_at,updated_at) VALUES(?,?,?,?,'{}',1,1)",
+        variables: [
+          Variable('si-$kind'),
+          const Variable(SavedItemKind.album),
+          Variable(sid),
+          const Variable('alb-1'),
+        ],
+      );
+      await db.customStatement(
+        'INSERT INTO saved_item_tracks(saved_item_id,track_id,position,kept,added_at) VALUES(?,?,0,0,1)',
+        [savedItemId, albumOnly],
+      );
+
+      Future<int> visible() async =>
+          (await db
+                  .customSelect(
+                    'SELECT COUNT(*) AS n FROM tracks WHERE source_id=? AND lib=1',
+                    variables: [Variable(sid)],
+                  )
+                  .getSingle())
+              .read<int>('n');
+
+      final counts = await cloudAccountDeleteCounts(db, uid);
+      final before = await visible();
+      expect(counts.total, before);
+      expect(counts.leaving, kind == SourceKind.subsonic ? 2 : 4);
+
+      await removeSource(db, sid, 10);
+
+      final after = await visible();
+      expect(before - after, counts.leaving);
+      expect(after, 2);
+      final remainingItems = await db
+          .customSelect(
+            'SELECT COUNT(*) AS n FROM saved_items WHERE source_id=?',
+            variables: [Variable(sid)],
+          )
+          .getSingle();
+      expect(remainingItems.read<int>('n'), 0);
+      // Unheld single-added remote row keeps its track row (for history) with lib=0.
+      final singleRow = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(singleAdded))).getSingle();
+      expect(
+        (singleRow.status, singleRow.inLibrary, singleRow.lib),
+        ('remote', 0, 0),
+      );
+    }
+  });
 }

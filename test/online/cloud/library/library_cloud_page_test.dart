@@ -29,6 +29,7 @@ import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart'
     show cloudLibraryLocatorsProvider;
 import 'package:hilody/src/online/ui/cloud/page/cloud_page.dart';
+import 'package:hilody/src/online/ui/cloud/page/cloud_page_states.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -1327,7 +1328,7 @@ void main() {
   );
 
   testWidgets(
-    'browse and search rateLimited show server busy notice instead of unreachable',
+    'browse and search rateLimited show server busy notice without retry button instead of unreachable',
     (tester) async {
       final browse = _FakeLibraryBrowse(
         onNewest: (_) async =>
@@ -1346,6 +1347,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Navidrome Home đang bận'), findsOneWidget);
       expect(find.text('Không kết nối được Navidrome Home.'), findsNothing);
+      expect(find.text('Thử lại'), findsNothing);
     },
   );
 
@@ -1402,8 +1404,193 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Navidrome Home đang bận'), findsOneWidget);
-    expect(find.text('Thử lại'), findsOneWidget);
+    expect(find.text('Thử lại'), findsNothing);
   });
+
+  testWidgets(
+    'busy refresh keeps existing album cards under buttonless busy notice and recovers',
+    (tester) async {
+      var busy = false;
+      final browse = _FakeLibraryBrowse(
+        onNewest: (_) async {
+          if (busy) {
+            return const Err(
+              SourceError(
+                SourceErrorKind.rateLimited,
+                statusCode: 503,
+                retryAfter: Duration(seconds: 20),
+              ),
+            );
+          }
+          return const Ok(
+            BrowsePage(
+              items: [
+                CloudAlbumCard(
+                  accountUid: 'sub-1',
+                  id: 'al-1',
+                  title: 'After Hours',
+                  artist: 'The Weeknd',
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+      final env = await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      expect(find.text('After Hours'), findsOneWidget);
+
+      busy = true;
+      await env.container
+          .read(cloudNewestAlbumsProvider('subsonic').notifier)
+          .refresh();
+      await tester.pumpAndSettle();
+
+      expect(find.text('After Hours'), findsOneWidget);
+      expect(find.text('Navidrome Home đang bận'), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Navidrome Home đang bận')).dy,
+        lessThan(tester.getTopLeft(find.text('After Hours')).dy),
+      );
+
+      busy = false;
+      await env.container
+          .read(cloudNewestAlbumsProvider('subsonic').notifier)
+          .refresh();
+      await tester.pumpAndSettle();
+      expect(find.text('After Hours'), findsOneWidget);
+      expect(find.text('Navidrome Home đang bận'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'empty busy page recovers via pull-to-refresh and auto-reloads once after Retry-After capped at 5 min',
+    (tester) async {
+      // 1. Pull-to-refresh recovers while busy with no content yet.
+      var busy = true;
+      var calls = 0;
+      final browse = _FakeLibraryBrowse(
+        onNewest: (_) async {
+          calls++;
+          if (busy) {
+            return const Err(
+              SourceError(
+                SourceErrorKind.rateLimited,
+                statusCode: 503,
+                retryAfter: Duration(minutes: 10),
+              ),
+            );
+          }
+          return const Ok(
+            BrowsePage(
+              items: [
+                CloudAlbumCard(
+                  accountUid: 'sub-1',
+                  id: 'al-1',
+                  title: 'Recovered Album',
+                  artist: 'The Weeknd',
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+      await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      expect(find.text('Navidrome Home đang bận'), findsOneWidget);
+      expect(find.text('Thử lại'), findsNothing);
+      expect(calls, 1);
+
+      // 10 min Retry-After is capped at 5 min; at 4m59s nothing fired yet.
+      await tester.pump(const Duration(minutes: 4, seconds: 59));
+      expect(calls, 1);
+
+      // At 5 min, auto-reload fires once (still busy -> does not loop).
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(find.text('Navidrome Home đang bận'), findsOneWidget);
+
+      await tester.pump(const Duration(minutes: 6));
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+
+      // Server recovers; pull-to-refresh on the busy view loads content.
+      busy = false;
+      await tester.fling(
+        find.byType(CloudServerBusyNotice),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Recovered Album'), findsOneWidget);
+      expect(find.text('Navidrome Home đang bận'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'empty busy auto-reload succeeds once server is back and cancels when page is disposed',
+    (tester) async {
+      var busy = true;
+      var calls = 0;
+      final browse = _FakeLibraryBrowse(
+        onNewest: (_) async {
+          calls++;
+          if (busy) {
+            return const Err(
+              SourceError(
+                SourceErrorKind.rateLimited,
+                statusCode: 503,
+                retryAfter: Duration(seconds: 3),
+              ),
+            );
+          }
+          return const Ok(
+            BrowsePage(
+              items: [
+                CloudAlbumCard(
+                  accountUid: 'sub-1',
+                  id: 'al-2',
+                  title: 'Auto Reloaded',
+                  artist: 'Daft Punk',
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+      await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      expect(calls, 1);
+      busy = false;
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(find.text('Auto Reloaded'), findsOneWidget);
+      expect(find.text('Navidrome Home đang bận'), findsNothing);
+
+      // Dispose before timer fires -> timer is cancelled and no reload runs.
+      var disposedCalls = 0;
+      final disposeBrowse = _FakeLibraryBrowse(
+        onNewest: (_) async {
+          disposedCalls++;
+          return const Err(
+            SourceError(
+              SourceErrorKind.rateLimited,
+              statusCode: 503,
+              retryAfter: Duration(seconds: 4),
+            ),
+          );
+        },
+      );
+      await _pumpSubsonic(tester, adapters: {'sub-1': disposeBrowse});
+      expect(disposedCalls, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 10));
+      expect(disposedCalls, 1);
+    },
+  );
 
   testWidgets(
     'Subsonic album card menu saves, switches to Bỏ khỏi thư viện, shows stay note only when some songs stay, and Undo restores',

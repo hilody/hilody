@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -40,6 +41,13 @@ Map<String, Object?> _fixtureResponse(String name) {
 final class _RecordingHttp extends Fake implements SourceHttpClient {
   final requests = <SourceRequest>[];
   late SourceResponse Function(SourceRequest) handler;
+
+  @override
+  ({Duration remaining, int? statusCode})? rateLimitOf(Uri url) => null;
+
+  @override
+  void Function() listenRateLimit(Uri url, void Function() onRateLimited) =>
+      () {};
 
   @override
   Future<Result<SourceResponse, SourceNetError>> send(
@@ -697,5 +705,139 @@ void main() {
     expect(error.kind, SourceErrorKind.rateLimited);
     expect(error.statusCode, 503);
     expect(watch.elapsedMilliseconds, lessThan(3000));
+  });
+
+  test('restored browse returns rateLimited when pause remaining sits between browse and probe deadlines', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final limiter = HostLimiter();
+    final http = SourceHttpClient(limiter: limiter);
+    addTearDown(() async {
+      http.close();
+      await limiter.dispose();
+      await server.close(force: true);
+    });
+    var hits = 0;
+    server.listen((r) async {
+      hits++;
+      r.response
+        ..statusCode = HttpStatus.serviceUnavailable
+        ..headers.set('retry-after', '10');
+      await r.response.close();
+    });
+
+    final address =
+        (SourceAddress.parse('http://127.0.0.1:${server.port}') as Ok).value
+            as SourceAddress;
+    // Seed a ~9.5 s host pause: longer than browse's 9 s budget, shorter than
+    // the shared probe's 10 s deadline.
+    final permit = await limiter.acquire(
+      sourceHostKey(address.uri),
+      SourcePriority.scan,
+    );
+    permit
+      ..reportRateLimited(const Duration(milliseconds: 9500), statusCode: 503)
+      ..release();
+
+    final restored = SubsonicClient.restore(http, address, 'u', {
+      'auth': {
+        'mode': 'token',
+        's': '0123456789abcdef0123456789abcdef',
+        't': 'abcdef0123456789abcdef0123456789',
+      },
+    });
+    final browse = SubsonicLibraryBrowse(
+      SubsonicProvider(restored),
+      accountUid: 'sub-mid-pause',
+    );
+
+    final watch = Stopwatch()..start();
+    final error = _err(await browse.newest(cancel: cancel));
+    expect(error.kind, SourceErrorKind.rateLimited);
+    expect(error.statusCode, 503);
+    expect(watch.elapsedMilliseconds, lessThan(2000));
+    expect(hits, 0);
+  });
+
+  test('restored browse returns rateLimited when pause starts during negotiation without cancelling other probe waiters', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final limiter = HostLimiter(interactiveSlots: 1);
+    final http = SourceHttpClient(limiter: limiter);
+    final slotGate = Completer<void>();
+    addTearDown(() async {
+      if (!slotGate.isCompleted) slotGate.complete();
+      http.close();
+      await limiter.dispose();
+      await server.close(force: true);
+    });
+    final holderReached = Completer<void>();
+    server.listen((r) async {
+      if (r.uri.path == '/hold') {
+        if (!holderReached.isCompleted) holderReached.complete();
+        await slotGate.future;
+        r.response
+          ..statusCode = HttpStatus.serviceUnavailable
+          ..headers.set('retry-after', '20');
+        await r.response.close();
+        return;
+      }
+      r.response.statusCode = HttpStatus.serviceUnavailable;
+      await r.response.close();
+    });
+
+    final address =
+        (SourceAddress.parse('http://127.0.0.1:${server.port}') as Ok).value
+            as SourceAddress;
+    // Occupy the single interactive slot before starting negotiation.
+    final holderFuture = http.send(
+      SourceRequest(
+        url: address.uri.replace(path: '/hold'),
+        priority: SourcePriority.interactive,
+      ),
+    );
+    await holderReached.future;
+
+    final restored = SubsonicClient.restore(http, address, 'u', {
+      'auth': {
+        'mode': 'token',
+        's': '0123456789abcdef0123456789abcdef',
+        't': 'abcdef0123456789abcdef0123456789',
+      },
+    });
+    final browse = SubsonicLibraryBrowse(
+      SubsonicProvider(restored),
+      accountUid: 'sub-during-wait',
+    );
+
+    // Another caller shares the probe with no deadline and its own CancelToken.
+    final otherCancel = CancelToken();
+    final otherWaiter = restored.ensureExtensions(otherCancel);
+    var otherDone = false;
+    otherWaiter.then<void>((_) => otherDone = true, onError: (_) {});
+
+    final watch = Stopwatch()..start();
+    final browseFuture = browse.newest(cancel: cancel);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+
+    // The in-flight holder returns 503 Retry-After 20 while browse waits on probe.
+    slotGate.complete();
+    await holderFuture;
+
+    final error = _err(await browseFuture);
+    expect(error.kind, SourceErrorKind.rateLimited);
+    expect(error.statusCode, 503);
+    expect(watch.elapsedMilliseconds, lessThan(2000));
+    // The other caller's probe waiter is still alive and independently cancellable.
+    expect(otherDone, isFalse);
+    otherCancel.cancel();
+    await expectLater(
+      otherWaiter,
+      throwsA(
+        isA<SourceError>().having(
+          (e) => e.kind,
+          'kind',
+          SourceErrorKind.cancelled,
+        ),
+      ),
+    );
   });
 }

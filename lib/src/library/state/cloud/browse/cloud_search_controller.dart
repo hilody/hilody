@@ -181,6 +181,29 @@ final class CloudSearchController extends Notifier<CloudSearchState> {
   /// Clears the query and cancels any pending or in-flight search.
   void clear() => setQuery('');
 
+  /// Re-runs the active search query immediately (skipping debounce), used by
+  /// pull-to-refresh, F5, and busy auto-reload.
+  Future<void> refresh([String? rawQuery]) {
+    if (_disposed) return Future.value();
+    final uid = _accountUid;
+    final query =
+        (rawQuery ??
+                switch (state) {
+                  CloudSearchLoading(:final query) => query,
+                  CloudSearchLibraryResults(:final query) => query,
+                  CloudSearchFolderResults(:final query) => query,
+                  CloudSearchOffline(:final query) => query,
+                  CloudSearchFailure(:final query) => query,
+                  CloudSearchIdle() => '',
+                })
+            .trim();
+    if (query.isEmpty || uid == null) return Future.value();
+    _cancelPendingAndInFlight();
+    final gen = ++_requestGen;
+    state = CloudSearchLoading(query);
+    return _execute(uid, query, gen);
+  }
+
   /// Loads the next page of songs (library search) or folder hits (server-side
   /// folder search).
   Future<void> loadMore() async {

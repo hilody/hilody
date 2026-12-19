@@ -151,25 +151,116 @@ void main() {
     test('deadline expiring while queued behind a rate limit returns rateLimited instead of timeout', () async {
       final client = SourceHttpClient(limiter: limiter);
       addTearDown(client.close);
-      server.handler = (request, _) async {
-        request.response
-          ..statusCode = 503
-          ..headers.set('retry-after', '2');
+      final gate1 = Completer<void>();
+      final gate2 = Completer<void>();
+      hold.addAll([gate1, gate2]);
+      server.handler = (request, n) async {
+        if (n == 1) {
+          await gate1.future;
+          request.response
+            ..statusCode = 503
+            ..headers.set('retry-after', '20');
+          await request.response.close();
+          return;
+        }
+        await gate2.future;
         await request.response.close();
       };
 
-      expect(
-        errOf(await client.send(get('/first'))).kind,
-        SourceNetErrorKind.rateLimited,
+      // Fill both interactive slots before any 503 arrives so /third queues
+      // past the pre-acquire check and hits the deadline timer branch.
+      final slot1 = client.send(get('/slot-1'));
+      final slot2 = client.send(get('/slot-2'));
+      await until(() => server.requests.length == 2, what: 'both slots filled');
+
+      final queuedFuture = client.send(
+        get('/third'),
+        deadline: const Duration(milliseconds: 300),
       );
-      final queued = errOf(
-        await client.send(
-          get('/second'),
-          deadline: const Duration(milliseconds: 150),
-        ),
-      );
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      gate1.complete();
+      expect(errOf(await slot1).kind, SourceNetErrorKind.rateLimited);
+
+      final queued = errOf(await queuedFuture);
       expect(queued.kind, SourceNetErrorKind.rateLimited);
       expect(queued.statusCode, 503);
+      expect(queued.retryAfter, isNotNull);
+      expect(server.requests, hasLength(2));
+
+      gate2.complete();
+      expect(okOf(await slot2).status, 200);
+    });
+
+    test('overlapping playback success during 503 pause keeps rateLimited on both early-exit and queued-deadline paths', () async {
+      final client = SourceHttpClient(limiter: limiter);
+      addTearDown(client.close);
+      final gate1 = Completer<void>();
+      final gate2 = Completer<void>();
+      hold.addAll([gate1, gate2]);
+      server.handler = (request, _) async {
+        switch (request.uri.path) {
+          case '/slot-1':
+            await gate1.future;
+            request.response
+              ..statusCode = 503
+              ..headers.set('retry-after', '20');
+            await request.response.close();
+          case '/slot-2':
+            await gate2.future;
+            await request.response.close();
+          case '/play':
+            request.response.statusCode = 200;
+            await request.response.close();
+          default:
+            request.response.statusCode = 200;
+            await request.response.close();
+        }
+      };
+
+      // Fill both interactive slots, queue /queued before the pause, then
+      // trigger 503/20s AND a playback 200 during the pause.
+      final slot1 = client.send(get('/slot-1'));
+      final slot2 = client.send(get('/slot-2'));
+      await until(() => server.requests.length == 2, what: 'both slots filled');
+
+      final queuedFuture = client.send(
+        get('/queued'),
+        deadline: const Duration(milliseconds: 300),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      gate1.complete();
+      expect(errOf(await slot1).kind, SourceNetErrorKind.rateLimited);
+
+      // Playback bypasses the pause and succeeds while /queued is still waiting.
+      expect(
+        okOf(await client.send(get('/play', priority: SourcePriority.playback)))
+            .status,
+        200,
+      );
+
+      // Queued-deadline path (207-226) must still report rateLimited, not timeout.
+      final queued = errOf(await queuedFuture);
+      expect(queued.kind, SourceNetErrorKind.rateLimited);
+      expect(queued.statusCode, 503);
+
+      // Early-exit path (241-249) after playback 200 must also report rateLimited promptly.
+      final watch = Stopwatch()..start();
+      final early = errOf(
+        await client.send(
+          get('/after-play'),
+          deadline: const Duration(milliseconds: 200),
+        ),
+      );
+      expect(early.kind, SourceNetErrorKind.rateLimited);
+      expect(early.statusCode, 503);
+      expect(watch.elapsedMilliseconds, lessThan(1000));
+      expect(
+        server.requests.map((r) => r.uri.path),
+        unorderedEquals(['/slot-1', '/slot-2', '/play']),
+      );
+
+      gate2.complete();
+      expect(okOf(await slot2).status, 200);
     });
 
     test('a connect timeout is a timeout, tried once, and counted', () async {

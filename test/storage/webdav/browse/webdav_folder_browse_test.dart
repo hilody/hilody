@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/domain/cloud/remote_revision.dart';
+import 'package:hilody/src/storage/data/net/host_limiter.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/webdav/browse/webdav_folder_browse.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_client.dart';
 import 'package:hilody/src/storage/data/webdav/webdav_provider.dart';
+import 'package:hilody/src/storage/domain/cloud/browse/browse_page.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/folder_cloud_browse.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/library_cloud_browse.dart';
 import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
@@ -50,6 +52,7 @@ Future<WebDavClient> _serveAt(
 
 final class _RecordingHttp extends Fake implements SourceHttpClient {
   final requests = <SourceRequest>[];
+  final deadlines = <Duration?>[];
   late SourceStreamResponse Function(SourceRequest) handler;
 
   @override
@@ -59,6 +62,7 @@ final class _RecordingHttp extends Fake implements SourceHttpClient {
     Duration? deadline,
   }) async {
     requests.add(request);
+    deadlines.add(deadline);
     return Ok(handler(request));
   }
 }
@@ -338,6 +342,45 @@ void main() {
 
     _ok(await browse.level(null, cancel: cancel));
     expect(http.requests.single.priority, SourcePriority.interactive);
+    expect(http.deadlines.single, cloudBrowseRequestDeadline);
+  });
+
+  test('WebDAV browse returns rateLimited promptly under 9 s deadline when server replies 503 with long Retry-After', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final limiter = HostLimiter();
+    final http = SourceHttpClient(limiter: limiter);
+    addTearDown(() async {
+      http.close();
+      await limiter.dispose();
+      await server.close(force: true);
+    });
+    var calls = 0;
+    server.listen((req) async {
+      calls++;
+      req.response
+        ..statusCode = HttpStatus.serviceUnavailable
+        ..headers.set('retry-after', '20');
+      await req.response.close();
+    });
+
+    final address =
+        (SourceAddress.parse('http://127.0.0.1:${server.port}/dav') as Ok).value
+            as SourceAddress;
+    final browse = WebDavFolderBrowse(
+      WebDavProvider(WebDavClient(http, address, 'demo', 'pass')),
+      accountUid: 'dav-busy',
+    );
+
+    final first = _err(await browse.level(null, cancel: cancel));
+    expect(first.kind, SourceErrorKind.rateLimited);
+    expect(first.statusCode, 503);
+
+    final watch = Stopwatch()..start();
+    final second = _err(await browse.level(null, cancel: cancel));
+    expect(second.kind, SourceErrorKind.rateLimited);
+    expect(second.statusCode, 503);
+    expect(watch.elapsedMilliseconds, lessThan(3000));
+    expect(calls, 1);
   });
 
   test('failed WebDAV browse HTTP requests never log credentials or URLs', () async {
