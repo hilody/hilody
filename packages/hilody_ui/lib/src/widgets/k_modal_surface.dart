@@ -40,6 +40,8 @@ Future<T?> kShowDialogCard<T>(
       child: Dialog(
         shape: KShape.of(KRadius.xl, continuous: true),
         clipBehavior: Clip.antiAlias,
+        // Loose maxWidth unlike showKDialog's tight width: sheet and picker
+        // bodies stretch to fill the card width themselves.
         child: ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: maxWidth,

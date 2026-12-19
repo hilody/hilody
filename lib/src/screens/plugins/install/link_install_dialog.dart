@@ -43,7 +43,7 @@ bool isCatalogLink(String text) {
 Future<void> installFromLink(BuildContext context, InstallOps ops) async {
   final choice = await showKDialog<LinkChoice>(
     context,
-    maxWidth: KLayout.dialogWide - 100,
+    maxWidth: KLayout.dialog,
     builder: (_) => const LinkInstallDialog(),
   );
   if (choice == null || !context.mounted) return;

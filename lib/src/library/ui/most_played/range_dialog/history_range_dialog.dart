@@ -13,8 +13,8 @@ import 'history_range_source.dart';
 
 final _log = Logger('library.history');
 
-/// Widest the dialog's content gets (380) plus the dialog's inset (2 x 40).
-const _dialogCap = 460.0;
+/// Card width of the dialog (clamped to window minus 2 x 40 insets when narrow).
+const _dialogCap = 380.0;
 
 /// First and last day (local midnights) of a picked range.
 typedef HistoryDayRange = ({DateTime start, DateTime end});
@@ -53,8 +53,8 @@ Future<HistoryDayRange?> showHistoryRangeDialog(
   final bounds = pickerBounds(played, today);
   return showKDialog<HistoryDayRange>(
     context,
-    // The dialog's own 40 dp inset on each side comes off this: the content is
-    // at most 380 wide, 332 on a 412 dp phone.
+    // Card width is 380 dp, clamped to 332 on a 412 dp phone by the dialog's
+    // 40 dp side insets.
     maxWidth: _dialogCap,
     builder: (_) => Dialog(
       child: SizedBox(

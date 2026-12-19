@@ -18,7 +18,7 @@ Future<void> showAddRepositoryDialog(
   final l10n = AppLocalizations.of(context);
   final added = await showKDialog<({String name, int plugins, int skins})>(
     context,
-    maxWidth: KLayout.dialogWide - 100,
+    maxWidth: KLayout.dialog,
     builder: (_) => _AddRepositoryDialog(initialUrl: initialUrl),
   );
   if (added == null) return;

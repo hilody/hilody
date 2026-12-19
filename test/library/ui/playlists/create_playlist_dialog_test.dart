@@ -207,7 +207,19 @@ void main() {
       disableAnimations: true,
     );
     final result = await _open(t, h);
-    expect(t.getSize(find.byType(AlertDialog)).width, 440);
+    expect(
+      t
+          .getSize(
+            find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .width,
+      440,
+    );
     await t.enterText(_field(), 'Desk');
     await t.testTextInput.receiveAction(TextInputAction.done);
     await _awaitResult(t, result);

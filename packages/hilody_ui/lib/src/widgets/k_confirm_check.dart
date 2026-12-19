@@ -30,8 +30,7 @@ Future<({bool checked})?> confirmWithCheck(
   const inset = KSpace.x6;
   return showKDialog<({bool checked})>(
     context,
-    // AlertDialog applies its own inset inside the route's width cap.
-    maxWidth: KLayout.dialog + 2 * inset,
+    maxWidth: KLayout.dialog,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) {
         void confirm() => Navigator.of(context).pop((checked: checked));
@@ -62,7 +61,6 @@ Future<({bool checked})?> confirmWithCheck(
           policy: OrderedTraversalPolicy(),
           child: AlertDialog(
             insetPadding: const EdgeInsets.all(inset),
-            constraints: const BoxConstraints.tightFor(width: KLayout.dialog),
             scrollable: true,
             title: Text(title),
             content: Column(

@@ -11,6 +11,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../support/icon_button_finders.dart';
 import 'history_page_harness.dart';
 
+double _dialogCardWidth(WidgetTester tester) => tester
+    .getSize(
+      find
+          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
+          .first,
+    )
+    .width;
+
 void main() {
   group('recording-off notice', () {
     testWidgets('wide: spans the page above both columns', (tester) async {
@@ -58,10 +66,10 @@ void main() {
         showHistoryClearDialog(tester.element(find.byType(HistoryPage))),
       );
       await tester.pumpAndSettle();
-      expect(tester.getSize(find.byType(AlertDialog)).width, 440);
+      expect(_dialogCardWidth(tester), 440);
     });
 
-    testWidgets('jump dialog is 360 wide', (tester) async {
+    testWidgets('jump dialog is 280 wide', (tester) async {
       await pumpHistoryPage(
         tester,
         byYear: {
@@ -77,7 +85,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(tester.getSize(find.byType(Dialog)).width, 360);
+      expect(_dialogCardWidth(tester), 280);
     });
   });
 
@@ -93,12 +101,8 @@ void main() {
         showHistoryClearDialog(tester.element(find.byType(HistoryPage))),
       );
       await tester.pumpAndSettle();
-      // The app's default: the dialog's own size, within the window and
-      // never forced to the desktop cap.
-      expect(
-        tester.getSize(find.byType(AlertDialog)).width,
-        inInclusiveRange(280, 400),
-      );
+      // Window 400 minus 2x40 default horizontal insetPadding.
+      expect(_dialogCardWidth(tester), 320);
     });
 
     testWidgets('jump dialog', (tester) async {
@@ -116,10 +120,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        tester.getSize(find.byType(Dialog)).width,
-        inInclusiveRange(280, 360),
-      );
+      expect(_dialogCardWidth(tester), 280);
     });
   });
 

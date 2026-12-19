@@ -10,8 +10,9 @@ import 'k_destructive_button.dart';
 import 'k_icon_button.dart';
 import 'k_row_edges.dart';
 
-/// Centred dialog using the theme's soft shape, capped at [maxWidth]
-/// ([KLayout.dialog]; [KLayout.dialogWide] for the wide ones).
+/// Centred dialog using the theme's soft shape with a fixed card width of
+/// [maxWidth] ([KLayout.dialog]; [KLayout.dialogWide] for the wide ones),
+/// clamped to the window minus the dialog's inset padding on narrow screens.
 Future<T?> showKDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -21,14 +22,14 @@ Future<T?> showKDialog<T>(
   return showDialog<T>(
     context: context,
     animationStyle: KMotion.routeAnimationStyle(context),
-    // Center loosens the route's tight screen constraints, so the cap holds.
     builder: (context) => KRowEdgesScope(
       edges: KRowEdges.inset,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
-          child: builder(context),
-        ),
+      // Tight width inside Dialog's inset padding keeps AlertDialog from
+      // shrinking to its IntrinsicWidth; Dialog clamps it on narrow screens.
+      child: DialogTheme(
+        data: DialogTheme.of(context)
+            .copyWith(constraints: BoxConstraints.tightFor(width: maxWidth)),
+        child: Builder(builder: builder),
       ),
     ),
   );
