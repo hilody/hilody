@@ -437,6 +437,8 @@ String _failedText(AppLocalizations l10n, TrackFailed n) {
       l10n.playbackNoticeFailedLink(n.title, source, code),
     RemoteFailureCause.formatUnsupported when source != null =>
       l10n.playbackNoticeFailedFormat(n.title, source),
+    RemoteFailureCause.gone when source != null && n.count > 1 =>
+      l10n.playbackNoticeFailedGoneMany(n.title, '${n.count - 1}', source),
     RemoteFailureCause.gone when source != null =>
       l10n.playbackNoticeFailedGone(n.title, source),
     RemoteFailureCause.linkRefused || RemoteFailureCause.other

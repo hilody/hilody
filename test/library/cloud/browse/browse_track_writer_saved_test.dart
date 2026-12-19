@@ -4,16 +4,21 @@ import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide SavedItems;
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
+import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
+import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/data/membership/membership_writes.dart';
 import 'package:hilody/src/library/data/membership/saved_item_store.dart';
 import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/membership/saved_items.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../library/ui/membership/membership_invariant.dart';
+import '../../../storage/subsonic/server.dart';
 
 CloudSongItem _song(
   String accountUid,
@@ -22,16 +27,28 @@ CloudSongItem _song(
   String artist = 'The Weeknd',
   String album = 'After Hours',
   String? coverRef,
+  String? revision,
+  int? year,
+  int? trackNo,
+  String? genre,
+  int? bitrate,
+  String? codec,
 }) => CloudSongItem(
   accountUid: accountUid,
   locator: locator,
   relPath: '',
+  revision: revision,
   serverTags: CloudSongTags(
     title: title ?? 'Song $locator',
     artists: [artist],
     album: album,
     albumArtists: [artist],
+    genres: genre == null ? const [] : [genre],
     coverRef: coverRef,
+    year: year,
+    trackNo: trackNo,
+    bitrate: bitrate,
+    codec: codec,
     durationMs: 200000,
   ),
 );
@@ -758,5 +775,397 @@ void main() {
       await expectLibraryMembershipInvariant(db);
       await expectSavedItemInvariant(db);
     });
+
+    test('refreshSavedItem relinks a uniquely matched cloud_gone Subsonic track on the same account preserving id, favorites and playlists', () async {
+      final orig = _song(
+        accountUid,
+        'old-nav-id',
+        title: '1 Phút',
+        artist: 'Andiez',
+        album: '1 Phút',
+      );
+      await writer.saveItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-relink',
+        snapshot: _albumSnap,
+        songs: [orig],
+        complete: true,
+        capped: false,
+      );
+      final original = (await tracksByLocator())['old-nav-id']!;
+      final origId = TrackId(original.id);
+
+      await FavoritesRepository(db).setFavorite([origId], true);
+      final plUid = await PlaylistRepository(
+        db,
+        now: () => clock + 10,
+      ).createPlaylist(name: 'E2E Mine', tracks: [origId]);
+
+      // Server moved the file out -> stream/refresh marked the old row cloud_gone.
+      await (db.update(db.tracks)..where((t) => t.id.equals(original.id)))
+          .write(const TracksCompanion(scanError: Value('cloud_gone')));
+
+      // File restored on the same server under a new Subsonic id.
+      final restored = _song(
+        accountUid,
+        'new-nav-id',
+        title: '1 Phút',
+        artist: 'Andiez',
+        album: '1 Phút',
+      );
+      clock += 100;
+      await writer.refreshSavedItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-relink',
+        snapshot: _albumSnap,
+        songs: [restored],
+        complete: true,
+        capped: false,
+      );
+
+      final rows = await db.select(db.tracks).get();
+      expect(rows, hasLength(1));
+      final relinked = rows.single;
+      expect(relinked.id, original.id);
+      expect(relinked.uid, original.uid);
+      expect(relinked.locator, 'new-nav-id');
+      expect(relinked.scanError, isNull);
+      expect(relinked.inLibrary, 1);
+
+      final favDetail = await PlaylistRepository(db)
+          .loadPlaylist(PlaylistUids.favorites);
+      expect(favDetail!.entries.map((e) => e.info.id), [origId]);
+      final plDetail = await PlaylistRepository(db).loadPlaylist(plUid);
+      expect(plDetail!.entries.map((e) => e.info.id), [origId]);
+      await expectLibraryMembershipInvariant(db);
+      await expectSavedItemInvariant(db);
+    });
+
+    test('cloud_gone relinking never merges across accounts, skips ambiguous gone or incoming matches, and stays off ensureTrack', () async {
+      final otherSourceId = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        uid: 'sub-other',
+        name: 'Gonic',
+        root: 'http://192.168.1.10:4747',
+      );
+      await addMount(db, otherSourceId, root: 'http://192.168.1.10:4747');
+
+      // 1. Insert a cloud_gone track on sub-other with identical metadata.
+      final otherIds = await writer.ensureTrack('sub-other', [
+        _song(
+          'sub-other',
+          'other-old',
+          title: 'Bare',
+          artist: 'Fixture',
+          album: 'Bare',
+        ),
+      ]);
+      await (db.update(db.tracks)
+            ..where((t) => t.id.equals(otherIds.single.value)))
+          .write(const TracksCompanion(scanError: Value('cloud_gone')));
+
+      // Adding on accountUid must NOT touch sub-other's row.
+      await writer.addToLibrary(accountUid, [
+        _song(
+          accountUid,
+          'acc1-new',
+          title: 'Bare',
+          artist: 'Fixture',
+          album: 'Bare',
+        ),
+      ]);
+      final otherRow = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(otherIds.single.value))).getSingle();
+      expect(otherRow.locator, 'other-old');
+      expect(otherRow.scanError, 'cloud_gone');
+
+      // 2. Two cloud_gone rows with identical metadata on accountUid -> ambiguous, do not relink.
+      final dup1 = await writer.ensureTrack(accountUid, [
+        _song(
+          accountUid,
+          'amb-1',
+          title: 'Moon',
+          artist: 'Fixture',
+          album: 'Moon',
+        ),
+      ]);
+      final dup2 = await writer.ensureTrack(accountUid, [
+        _song(
+          accountUid,
+          'amb-2',
+          title: 'Moon',
+          artist: 'Fixture',
+          album: 'Moon',
+        ),
+      ]);
+      for (final id in [dup1.single, dup2.single]) {
+        await (db.update(db.tracks)..where((t) => t.id.equals(id.value))).write(
+          const TracksCompanion(scanError: Value('cloud_gone')),
+        );
+      }
+
+      await writer.addToLibrary(accountUid, [
+        _song(
+          accountUid,
+          'amb-new',
+          title: 'Moon',
+          artist: 'Fixture',
+          album: 'Moon',
+        ),
+      ]);
+      var rows = await tracksByLocator();
+      expect(rows['amb-1']!.scanError, 'cloud_gone');
+      expect(rows['amb-2']!.scanError, 'cloud_gone');
+      expect(rows['amb-new']!.scanError, isNull);
+
+      // 3. Two incoming items with identical metadata matching ONE cloud_gone
+      //    row -> ambiguous incoming, neither may claim the gone row.
+      final singleGone = await writer.ensureTrack(accountUid, [
+        _song(
+          accountUid,
+          'dup-in-old',
+          title: 'Twin',
+          artist: 'Fixture',
+          album: 'Twin',
+        ),
+      ]);
+      await (db.update(db.tracks)
+            ..where((t) => t.id.equals(singleGone.single.value)))
+          .write(const TracksCompanion(scanError: Value('cloud_gone')));
+
+      await writer.addToLibrary(accountUid, [
+        _song(
+          accountUid,
+          'dup-in-new-1',
+          title: 'Twin',
+          artist: 'Fixture',
+          album: 'Twin',
+        ),
+        _song(
+          accountUid,
+          'dup-in-new-2',
+          title: 'Twin',
+          artist: 'Fixture',
+          album: 'Twin',
+        ),
+      ]);
+      rows = await tracksByLocator();
+      expect(rows['dup-in-old']!.scanError, 'cloud_gone');
+      expect(rows['dup-in-new-1'], isNotNull);
+      expect(rows['dup-in-new-2'], isNotNull);
+
+      // 4. ensureTrack (playback start path) does not run optional relinking.
+      final playGone = await writer.ensureTrack(accountUid, [
+        _song(
+          accountUid,
+          'play-old',
+          title: 'Fast Start',
+          artist: 'Fixture',
+          album: 'Fast Start',
+        ),
+      ]);
+      await (db.update(db.tracks)
+            ..where((t) => t.id.equals(playGone.single.value)))
+          .write(const TracksCompanion(scanError: Value('cloud_gone')));
+      final ensured = await writer.ensureTrack(accountUid, [
+        _song(
+          accountUid,
+          'play-new',
+          title: 'Fast Start',
+          artist: 'Fixture',
+          album: 'Fast Start',
+        ),
+      ]);
+      expect(ensured.single, isNot(playGone.single));
+      rows = await tracksByLocator();
+      expect(rows['play-old']!.scanError, 'cloud_gone');
+      expect(rows['play-new']!.scanError, isNull);
+    });
+
+    test('relinking invalidates changed or removed artwork, updates browse tags, and allows the next detail refresh to write tags', () async {
+      final server = Server();
+      final detailSong = <String, Object>{
+        'id': 'new-id-1',
+        'title': 'Restored',
+        'artist': 'Artist',
+        'album': 'Album',
+        'year': 2025,
+        'track': 7,
+        'duration': 200,
+        'bitRate': 320,
+        'suffix': 'flac',
+        'coverArt': 'new-art',
+        'contributors': [
+          {
+            'role': 'composer',
+            'artist': {'name': 'Detail Composer'},
+          },
+        ],
+      };
+      await server.start((r) {
+        if (r.uri.path.endsWith('getCoverArt.view')) {
+          r.response
+            ..headers.set('content-type', 'image/png')
+            ..add([137, 80, 78, 71]);
+        } else {
+          respond(r, data: {'song': detailSong});
+        }
+      });
+
+      final coverImporter = _StubCoverImporter('fresh-art-key');
+      final subCovers = SubsonicCoverImport(
+        db,
+        'unused',
+        importer: coverImporter,
+      );
+      final relinkWriter = BrowseTrackWriter(
+        db,
+        covers: subCovers,
+        clientFor: (uid) => uid == accountUid ? server.client : null,
+        now: () => clock,
+      );
+
+      final orig = _song(
+        accountUid,
+        'old-id-1',
+        title: 'Restored',
+        artist: 'Artist',
+        album: 'Album',
+        coverRef: 'old-art',
+        year: 2020,
+        trackNo: 1,
+        genre: 'Pop',
+        bitrate: 128,
+        codec: 'mp3',
+      );
+      await relinkWriter.saveItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-art',
+        snapshot: _albumSnap,
+        songs: [orig],
+        complete: true,
+        capped: false,
+      );
+      final origRow = (await tracksByLocator())['old-id-1']!;
+      await (db.update(db.tracks)..where((t) => t.id.equals(origRow.id))).write(
+        const TracksCompanion(
+          scanError: Value('cloud_gone'),
+          coverKey: Value('old-key'),
+        ),
+      );
+
+      // Restore with new id, new artwork, and updated browse tags + revision.
+      final restored = _song(
+        accountUid,
+        'new-id-1',
+        title: 'Restored',
+        artist: 'Artist',
+        album: 'Album',
+        coverRef: 'new-art',
+        revision: 'browse-rev-1',
+        year: 2025,
+        trackNo: 7,
+        genre: 'Jazz',
+        bitrate: 320,
+        codec: 'flac',
+      );
+      await relinkWriter.refreshSavedItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-art',
+        snapshot: _albumSnap,
+        songs: [restored],
+        complete: true,
+        capped: false,
+      );
+      // Wait for background cover import to finish.
+      for (var i = 0; i < 30 && coverImporter.calls == 0; i++) {
+        await pumpEventQueue();
+      }
+
+      final afterRelink = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(origRow.id))).getSingle();
+      expect(afterRelink.locator, 'new-id-1');
+      expect(afterRelink.scanError, isNull);
+      expect(afterRelink.year, 2025);
+      expect(afterRelink.trackNo, 7);
+      expect(afterRelink.genre, 'Jazz');
+      expect(afterRelink.bitrate, 320);
+      expect(afterRelink.codec, 'flac');
+      expect(afterRelink.revision, isNull);
+      expect(afterRelink.coverKey, 'fresh-art-key');
+      final details = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(origRow.id))).getSingle();
+      expect(details.coverSrc, 'new-art');
+
+      // Next SubsonicSongRefresh does NOT skip writing detail-only tags.
+      final refresher = SubsonicSongRefresh(
+        db,
+        clientFor: (uid) => uid == accountUid ? server.client : null,
+        reportAuthFailed: (_) async {},
+        covers: subCovers,
+      );
+      await refresher.refresh(origRow.id);
+      final afterRefresh = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(origRow.id))).getSingle();
+      expect(afterRefresh.composer, 'Detail Composer');
+      expect(afterRefresh.revision, isNotNull);
+
+      // Relinking when artwork disappears must clear old cover_key and cover_src.
+      await (db.update(db.tracks)..where((t) => t.id.equals(origRow.id))).write(
+        const TracksCompanion(scanError: Value('cloud_gone')),
+      );
+      await relinkWriter.refreshSavedItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-art',
+        snapshot: _albumSnap,
+        songs: [
+          _song(
+            accountUid,
+            'new-id-2',
+            title: 'Restored',
+            artist: 'Artist',
+            album: 'Album',
+            coverRef: null,
+          ),
+        ],
+        complete: true,
+        capped: false,
+      );
+      final afterNoArt = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(origRow.id))).getSingle();
+      expect(afterNoArt.locator, 'new-id-2');
+      expect(afterNoArt.coverKey, isNull);
+      final noArtDetails = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(origRow.id))).getSingle();
+      expect(noArtDetails.coverSrc, isNull);
+    });
   });
+}
+
+class _StubCoverImporter implements CoverImporter {
+  _StubCoverImporter(this.key);
+  final String key;
+  int calls = 0;
+
+  @override
+  Future<CoverImportResult> import({
+    required String path,
+    required String outDir,
+    Object? crop,
+  }) async {
+    calls++;
+    return CoverImportResult.done(key: key);
+  }
 }

@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../database/app_database.dart';
 import '../../database/tables.dart' show SourceKind, TrackStatus;
 import '../../media/domain/track_id.dart';
+import '../../storage/domain/cloud/webdav_sidecar_match.dart';
 import '../domain/lyrics_facts.dart';
 import '../domain/online/source_item.dart';
 import 'lyrics_choice_store.dart';
@@ -84,8 +85,10 @@ SourceItem? _itemOf(QueryRow row) {
 }
 
 /// The cloud lyrics target of a live Subsonic or WebDAV row (`present` or
-/// `remote`). WebDAV only yields an item when `track_details.lrc_locator` is
-/// already known so no speculative requests are sent.
+/// `remote`). Scanned WebDAV (`present`) rows only yield an item when
+/// `track_details.lrc_locator` is already known so no speculative requests are
+/// sent; unscanned browsed WebDAV (`remote`) rows fall back to the sibling
+/// `<stem>.lrc` path when `lrc_locator` has not been recorded yet.
 CloudLyricsItem? _cloudItemOf(QueryRow row) {
   if (row.readNullable<int>('source_deleted_at') != null) return null;
   final status = row.readNullable<String>('status');
@@ -107,13 +110,29 @@ CloudLyricsItem? _cloudItemOf(QueryRow row) {
   }
   if (kind == SourceKind.webdav) {
     final lrc = row.readNullable<String>('lrc_locator');
-    if (lrc == null || lrc.isEmpty) return null;
-    return CloudLyricsItem(
-      sourceUid: uid,
-      kind: kind!,
-      locator: lrc,
-      revision: row.readNullable<String>('lrc_revision'),
-    );
+    if (lrc != null && lrc.isNotEmpty) {
+      return CloudLyricsItem(
+        sourceUid: uid,
+        kind: kind!,
+        locator: lrc,
+        revision: row.readNullable<String>('lrc_revision'),
+      );
+    }
+    if (status == TrackStatus.remote) {
+      final locator = row.readNullable<String>('locator');
+      final derived = locator == null || locator.isEmpty
+          ? null
+          : derivedWebDavLrcLocator(locator);
+      if (derived != null) {
+        return CloudLyricsItem(
+          sourceUid: uid,
+          kind: kind!,
+          locator: derived,
+          revision: row.readNullable<String>('revision'),
+        );
+      }
+    }
+    return null;
   }
   return null;
 }

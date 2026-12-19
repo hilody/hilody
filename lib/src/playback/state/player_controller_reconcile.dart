@@ -165,8 +165,15 @@ extension _Reconcile on PlayerController {
     // are resolved in windows of 50, one query each.
     final cache = <int, Playable>{};
     Playable? playable;
-    TrackId? firstSkipped;
-    UnplayableReason? firstReason;
+    final skippedEntries =
+        <
+          ({
+            int entryId,
+            TrackId trackId,
+            UnplayableReason reason,
+            RemoteOrigin? origin,
+          })
+        >[];
     var skipped = 0;
     while (true) {
       final item = _queue.currentItem!;
@@ -183,15 +190,21 @@ extension _Reconcile on PlayerController {
       }
       skipped++;
       if (!bad) {
-        firstSkipped ??= item.trackId;
-        if (resolved case Unplayable(:final reason)) firstReason ??= reason;
+        if (resolved case Unplayable(:final reason, :final origin)) {
+          skippedEntries.add((
+            entryId: item.entryId,
+            trackId: item.trackId,
+            reason: reason,
+            origin: origin,
+          ));
+        }
       }
       final i = skipped >= _queue.length
           ? null
           : nextIndex(_queue, auto: false);
       if (i == null || i == _queue.current) {
         _intent = PlayIntent.stopped;
-        _notice(const QueueEnd());
+        if (_firstGone == null) _notice(const QueueEnd());
         break;
       }
       _queue = _queue.withCurrent(i, _queue.playNextRunIds);
@@ -199,10 +212,51 @@ extension _Reconcile on PlayerController {
       _rewind();
       _forceReload = true;
     }
-    if (firstSkipped != null) {
-      final title = await _titles.titleOf(firstSkipped);
-      if (_abandoned) return;
-      _notice(TrackSkipped(title, firstReason!, skipped));
+    if (skippedEntries.isNotEmpty) {
+      final priorGone = _firstGone;
+      final allMissing = skippedEntries.every(
+        (e) => e.reason == UnplayableReason.missing,
+      );
+      if (priorGone != null && allMissing) {
+        final sameOrigin =
+            priorGone.origin != null &&
+            priorGone.sourceName != null &&
+            skippedEntries.every((e) => e.origin == priorGone.origin);
+        for (final entry in skippedEntries) {
+          priorGone.entryIds.add(entry.entryId);
+        }
+        final total = priorGone.entryIds.length;
+        if (sameOrigin) {
+          _notice(
+            TrackFailed(
+              priorGone.title,
+              sourceName: priorGone.sourceName,
+              cause: RemoteFailureCause.gone,
+              code: 'gone',
+              count: total,
+            ),
+          );
+        } else {
+          // Mixed origins (local missing or another account): keep the first
+          // skipped title with neutral wording instead of blaming one account.
+          _firstGone = (
+            title: priorGone.title,
+            origin: null,
+            sourceName: null,
+            entryIds: priorGone.entryIds,
+          );
+          _notice(
+            TrackSkipped(priorGone.title, UnplayableReason.missing, total),
+          );
+        }
+      } else {
+        _firstGone = null;
+        final first = skippedEntries.first;
+        final title = await _titles.titleOf(first.trackId);
+        if (_abandoned) return;
+        final count = {for (final e in skippedEntries) e.entryId}.length;
+        _notice(TrackSkipped(title, first.reason, count));
+      }
     }
     if (playable is! LocalFile && playable is! RemoteStream) {
       if (_loaded != null || _focusKept) await _halt();

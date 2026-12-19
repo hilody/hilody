@@ -1,11 +1,14 @@
 import '../../../../foundation/async/cancel_token.dart';
+import '../../../../foundation/path/posix_path.dart';
 import '../../../../foundation/result.dart';
 import '../../../domain/cloud/browse/browse_page.dart';
 import '../../../domain/cloud/browse/cloud_cards.dart';
 import '../../../domain/cloud/browse/folder_cloud_browse.dart';
 import '../../../domain/cloud/cloud_folder.dart';
+import '../../../domain/cloud/remote_entry.dart';
 import '../../../domain/cloud/remote_revision.dart';
 import '../../../domain/cloud/source_error.dart';
+import '../../../domain/cloud/webdav_sidecar_match.dart';
 import '../../../domain/net/source_priority.dart';
 import '../propfind_parser.dart';
 import '../webdav_depth1.dart';
@@ -52,7 +55,8 @@ final class WebDavFolderBrowse implements FolderCloudBrowse {
     );
     if (!page.complete) throw invalidDav;
     final folders = <CloudFolder>[];
-    final files = <CloudSongItem>[];
+    final audioItems = <DavItem>[];
+    final sidecars = <String, RemoteEntry>{};
     for (final item in page.children) {
       if (!scanKey(item.key)) continue;
       if (item.folder) {
@@ -65,17 +69,34 @@ final class WebDavFolderBrowse implements FolderCloudBrowse {
           ),
         );
       } else if (audioKey(item.key)) {
-        files.add(
-          CloudSongItem(
+        audioItems.add(item);
+      } else if (RegExp(
+        r'\.(lrc|jpg|jpeg|png)$',
+        caseSensitive: false,
+      ).hasMatch(item.key)) {
+        sidecars[item.entry.name.toLowerCase()] = item.entry;
+      }
+    }
+    final files = <CloudSongItem>[
+      for (final item in audioItems)
+        () {
+          final stem = fileStemOf(item.key).toLowerCase();
+          final lrc = sidecars['$stem.lrc'];
+          final cover = matchWebDavSidecarCover(sidecars, stem);
+          return CloudSongItem(
             accountUid: accountUid,
             locator: item.key,
             relPath: item.key,
             revision: encodeRemoteRevision(item.entry),
             sizeBytes: item.entry.size,
-          ),
-        );
-      }
-    }
+            lrcLocator: lrc?.locator,
+            lrcRevision: lrc == null ? null : encodeRemoteRevision(lrc),
+            coverLocator: cover?.locator,
+            coverRevision: cover == null ? null : encodeRemoteRevision(cover),
+            sidecarsListed: true,
+          );
+        }(),
+    ];
     folders.sort((a, b) => _compareName(a.name, b.name));
     files.sort(
       (a, b) =>

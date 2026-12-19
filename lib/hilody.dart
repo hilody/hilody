@@ -152,6 +152,14 @@ final cloudSubsonicRefreshOverride = cloudSubsonicSongRefreshProvider
       (ref) => ref.read(cloudPlayTouchProvider).refreshSubsonicSong,
     );
 
+/// Tapping a dimmed gone Subsonic row checks the server in the background under
+/// the same 30 s per-track throttle so a restored song clears its gone state.
+final cloudGoneRetryOverride = cloudGoneRetryProvider.overrideWith(
+  (ref) =>
+      (id, uid) =>
+          ref.read(cloudPlayTouchProvider).refreshSubsonicSong(id, uid: uid),
+);
+
 /// Resolves cloud account availability for track rows without per-row SQL.
 final cloudAccountStatesAppOverride = cloudAccountStatesOverride(
   (track) => track.cloudSourceUid == null
@@ -184,6 +192,7 @@ final List<Override> cloudAppOverrides = [
   cloudRemotePlaybackOverride,
   cloudLyricsOverride,
   cloudSubsonicRefreshOverride,
+  cloudGoneRetryOverride,
   cloudAccountStatesAppOverride,
   openCloudAccountOverride,
   openCloudAccountNoticeOverride,

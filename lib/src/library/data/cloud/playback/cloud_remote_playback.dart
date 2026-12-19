@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Variable;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
@@ -207,6 +208,34 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       status: row.read<String>('status'),
       scanError: row.readNullable<String>('scan_error'),
     );
+  }
+
+  @visibleForTesting
+  Future<void> markCloudGoneForTest(String uid, int trackId, String locator) =>
+      _markCloudGone(uid, trackId, locator);
+
+  Future<void> _markCloudGone(String uid, int trackId, String locator) async {
+    if (_closed) return;
+    try {
+      await db.customUpdate(
+        "UPDATE tracks SET scan_error = 'cloud_gone', updated_at = ? "
+        'WHERE id = ? AND locator = ? '
+        "AND status IN ('${TrackStatus.present}', '${TrackStatus.remote}') "
+        "AND (scan_error IS NULL OR scan_error != 'cloud_gone') "
+        'AND EXISTS (SELECT 1 FROM sources '
+        "WHERE id = tracks.source_id AND uid = ? AND kind = '${SourceKind.subsonic}' "
+        'AND deleted_at IS NULL)',
+        variables: [
+          Variable.withInt(clock.now().millisecondsSinceEpoch),
+          Variable.withInt(trackId),
+          Variable.withString(locator),
+          Variable.withString(uid),
+        ],
+        updates: {db.tracks},
+      );
+    } on Object catch (e) {
+      _log.fine('mark cloud_gone failed (${e.runtimeType})');
+    }
   }
 
   @override
@@ -541,6 +570,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         ),
       );
     }
+    var trackGone = false;
     final opener = CloudUpstreamOpener(
       provider: provider,
       locator: record.locator,
@@ -549,6 +579,7 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       limits: limits,
       clock: clock,
       onAuthFailed: sessions.reportAuthFailed,
+      onTrackGone: () => trackGone = true,
       knownSize: record.sizeBytes,
       isOffline: _isOffline,
     );
@@ -559,6 +590,9 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       cancel: p.token,
       deadline: left(),
     );
+    if (trackGone) {
+      await _markCloudGone(account.uid, p.trackId, record.locator);
+    }
     final ChunkOpen open;
     switch (chunk) {
       case Err(:final error):
@@ -791,6 +825,8 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
         limits: limits,
         clock: clock,
         onAuthFailed: sessions.reportAuthFailed,
+        onTrackGone: () =>
+            unawaited(_markCloudGone(uid, playthrough.trackId, locator)),
         knownSize: playthrough.knownSize,
         isOffline: _isOffline,
       ),

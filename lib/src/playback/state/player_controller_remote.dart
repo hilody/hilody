@@ -191,23 +191,26 @@ extension _Remote on PlayerController {
       _forceReload = true;
       return;
     }
-    final count = _trackFails?.origin == info.origin
-        ? _trackFails!.count + 1
-        : 1;
-    _trackFails = (origin: info.origin, count: count);
-    if (count >= 3) {
-      // A plugin failing every track: stop spending runs on it.
-      return _pauseAt(
-        token,
-        RemoteFailure(
-          RemoteFailureKind.busy,
-          origin: info.origin,
-          sourceName: info.sourceName,
-        ),
-      );
+    if (f?.cause != RemoteFailureCause.gone) {
+      final count = _trackFails?.origin == info.origin
+          ? _trackFails!.count + 1
+          : 1;
+      _trackFails = (origin: info.origin, count: count);
+      if (count >= 3) {
+        // A plugin failing every track: stop spending runs on it.
+        return _pauseAt(
+          token,
+          RemoteFailure(
+            RemoteFailureKind.busy,
+            origin: info.origin,
+            sourceName: info.sourceName,
+          ),
+        );
+      }
     }
     await _skipFailed(
       token,
+      origin: f?.origin ?? info.origin,
       notice: (title) => TrackFailed(
         title,
         sourceName: f?.sourceName ?? info.sourceName,

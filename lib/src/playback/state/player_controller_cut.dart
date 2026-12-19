@@ -180,14 +180,14 @@ extension _Cut on PlayerController {
       }
       if (_abandoned) return;
       _bad.add(c.entryId);
-      _notice(notice(title));
+      _emitTrackFailureNotice(c.entryId, notice(title), origin: info.origin);
       await _promote(next, natural: false);
       return;
     }
     _generation++;
     _handedNext = null;
     _handedSkip = null;
-    await _skipFailed(c, notice: notice);
+    await _skipFailed(c, origin: info.origin, notice: notice);
   }
 
   Future<String> _titleOfEntry(int entryId) async {

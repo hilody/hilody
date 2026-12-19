@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
@@ -11,8 +12,10 @@ import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart' as media;
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:hilody/src/storage/domain/net/source_address.dart';
 import 'package:hilody/src/storage/domain/net/source_http_types.dart';
 import 'package:hilody/src/storage/domain/net/source_net_error.dart';
 import 'package:hilody/src/storage/domain/net/source_priority.dart';
@@ -375,5 +378,181 @@ void main() {
       ).load(source, 'art-1', server.client, CancelToken()),
       throwsStateError,
     );
+  });
+
+  test(
+    'unchanged revision still imports missing artwork when cover_key is null',
+    () async {
+      song['coverArt'] = 'art-same';
+      final failingRefresh = SubsonicSongRefresh(
+        db,
+        clientFor: (uid) => uid == 'account' ? client : null,
+        reportAuthFailed: (_) async {},
+        covers: SubsonicCoverImport(
+          db,
+          'unused',
+          importer: _Importer(error: const FileSystemException('transient')),
+        ),
+      );
+      await failingRefresh.refresh(id);
+      expect((await track(id)).coverKey, isNull);
+      expect((await track(id)).revision, isNotNull);
+
+      await refresh.refresh(id);
+      expect((await track(id)).coverKey, 'new-key');
+    },
+  );
+
+  test('refresh runs library album grouping pass for old and new albums when album changes', () async {
+    final passedKeys = <Set<String>>[];
+    final groupingRefresh = SubsonicSongRefresh(
+      db,
+      clientFor: (uid) => uid == 'account' ? client : null,
+      reportAuthFailed: (_) async {},
+      covers: SubsonicCoverImport(db, 'unused', importer: importer),
+      runLibraryPasses: (keys) async => passedKeys.add(keys),
+    );
+
+    song['album'] = 'First Album';
+    await groupingRefresh.refresh(id);
+    expect(passedKeys.last, contains(groupKey('First Album')));
+
+    song['album'] = 'Second Album';
+    await groupingRefresh.refresh(id);
+    expect(
+      passedKeys.last,
+      containsAll([groupKey('First Album'), groupKey('Second Album')]),
+    );
+  });
+
+  test('concurrent artwork import during getSong preserves both title edit and gone mark', () async {
+    Future<
+      ({
+        SubsonicSongRefresh refresher,
+        Completer<void> started,
+        Completer<void> release,
+        SubsonicClient heldClient,
+      })
+    >
+    makeHeld({int? errorCode, required String title, String? coverArt}) async {
+      final started = Completer<void>();
+      final release = Completer<void>();
+      final httpServer = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final http = SourceHttpClient();
+      addTearDown(() async {
+        if (!release.isCompleted) release.complete();
+        http.close();
+        await httpServer.close(force: true);
+      });
+      httpServer.listen((r) async {
+        if (r.uri.path.endsWith('getSong.view')) {
+          if (!started.isCompleted) started.complete();
+          await release.future;
+          respond(
+            r,
+            code: errorCode,
+            data: {
+              'song': {
+                'id': 'abc',
+                'title': title,
+                'artist': 'Alice',
+                'coverArt': ?coverArt,
+              },
+            },
+          );
+        } else if (r.uri.path.endsWith('getCoverArt.view')) {
+          r.response
+            ..headers.set('content-type', 'image/png')
+            ..add([137, 80, 78, 71]);
+        } else {
+          respond(r);
+        }
+        await r.response.close();
+      });
+      final addr =
+          (SourceAddress.parse(
+                'http://127.0.0.1:${httpServer.port}/music',
+              ) as Ok).value
+              as SourceAddress;
+      final heldClient = SubsonicClient.login(http, addr, 'u', 'p');
+      final refresher = SubsonicSongRefresh(
+        db,
+        clientFor: (uid) => uid == 'account' ? heldClient : null,
+        reportAuthFailed: (_) async {},
+        covers: SubsonicCoverImport(db, 'unused', importer: importer),
+      );
+      return (
+        refresher: refresher,
+        started: started,
+        release: release,
+        heldClient: heldClient,
+      );
+    }
+
+    // 1. Hold getSong returning updated title 'Fresh'; while in flight, import
+    //    artwork for the same track. Both title and cover_key must survive.
+    await upsertTrackDetails(
+      db,
+      TrackDetailsCompanion(trackId: Value(id), coverSrc: const Value('art-1')),
+    );
+    final editRun = await makeHeld(title: 'Fresh', coverArt: 'art-1');
+    final editFuture = editRun.refresher.refresh(id);
+    await editRun.started.future;
+
+    await editRun.refresher.covers.load(
+      source,
+      'art-1',
+      editRun.heldClient,
+      CancelToken(),
+    );
+    expect((await track(id)).coverKey, 'new-key');
+
+    editRun.release.complete();
+    await editFuture;
+    final afterEdit = await track(id);
+    expect(afterEdit.title, 'Fresh');
+    expect(afterEdit.coverKey, 'new-key');
+
+    // 2. Hold getSong returning error 70; while in flight, populate cover_key.
+    //    Both scan_error = 'cloud_gone' and the imported cover_key must survive.
+    await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(coverKey: Value(null)),
+    );
+    final goneRun = await makeHeld(errorCode: 70, title: 'Fresh');
+    final goneFuture = goneRun.refresher.refresh(id);
+    await goneRun.started.future;
+
+    await goneRun.refresher.covers.load(
+      source,
+      'art-1',
+      goneRun.heldClient,
+      CancelToken(),
+    );
+    expect((await track(id)).coverKey, 'new-key');
+
+    goneRun.release.complete();
+    await goneFuture;
+    final afterGone = await track(id);
+    expect(afterGone.scanError, 'cloud_gone');
+    expect(afterGone.coverKey, 'new-key');
+
+    // 3. Genuine stale-version protection still rejects writes when revision
+    //    changes concurrently while getSong is in flight.
+    await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(scanError: Value(null), revision: Value('rev-old')),
+    );
+    final staleRun = await makeHeld(title: 'Stale Title');
+    final staleFuture = staleRun.refresher.refresh(id);
+    await staleRun.started.future;
+
+    await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(
+        title: Value('Newer Write'),
+        revision: Value('rev-new'),
+      ),
+    );
+    staleRun.release.complete();
+    await staleFuture;
+    expect((await track(id)).title, 'Newer Write');
   });
 }

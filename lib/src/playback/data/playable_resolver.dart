@@ -72,7 +72,13 @@ Playable decidePlayable(PlayableRow? row) {
   if ((row.sourceKind == SourceKind.webdav ||
           row.sourceKind == SourceKind.subsonic) &&
       row.scanError == 'cloud_gone') {
-    return const Unplayable(UnplayableReason.missing);
+    final uid = row.sourceUid;
+    return Unplayable(
+      UnplayableReason.missing,
+      origin: uid != null && uid.isNotEmpty
+          ? CloudOrigin(uid, kind: row.sourceKind)
+          : null,
+    );
   }
   switch (row.status) {
     case TrackStatus.missing:

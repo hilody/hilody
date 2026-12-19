@@ -1598,6 +1598,16 @@ abstract class AppLocalizations {
   /// **'Skipped “{title}”: no longer on {source}'**
   String playbackNoticeFailedGone(String title, String source);
 
+  /// No description provided for @playbackNoticeFailedGoneMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped “{title}” and {others} more: no longer on {source}'**
+  String playbackNoticeFailedGoneMany(
+    String title,
+    String others,
+    String source,
+  );
+
   /// No description provided for @playbackNoticeFailedCode.
   ///
   /// In en, this message translates to:

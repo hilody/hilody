@@ -300,6 +300,20 @@
       }
     }
   },
+  "playbackNoticeFailedGoneMany": "Skipped “{title}” and {others} more: no longer on {source}",
+  "@playbackNoticeFailedGoneMany": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "others": {
+        "type": "String"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "playbackNoticeFailedCode": "Could not play “{title}” ({code})",
   "@playbackNoticeFailedCode": {
     "placeholders": {

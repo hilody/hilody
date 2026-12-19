@@ -13,6 +13,7 @@ extension _Events on PlayerController {
         _storeRemoteDuration(token, duration);
         _loadedOk = true;
         _failuresInRow = 0;
+        _firstGone = null;
         _trackFails = null;
         _reresolveEntry = null;
         // The restored file opened: the saved session is real.
@@ -245,16 +246,71 @@ extension _Events on PlayerController {
     await _skipFailed(token, notice: TrackFailed.new);
   }
 
+  /// Records and emits a track-level failure notice, grouping consecutive
+  /// gone failures under the first skipped title (or neutral wording when
+  /// origins mix).
+  void _emitTrackFailureNotice(
+    int entryId,
+    TrackFailed built, {
+    RemoteOrigin? origin,
+  }) {
+    final PlaybackNotice emitted;
+    if (built.cause == RemoteFailureCause.gone &&
+        built.sourceName != null &&
+        origin != null) {
+      final prev = _firstGone;
+      if (prev == null) {
+        _firstGone = (
+          title: built.title,
+          origin: origin,
+          sourceName: built.sourceName,
+          entryIds: {entryId},
+        );
+        emitted = built;
+      } else {
+        prev.entryIds.add(entryId);
+        if (prev.origin == origin && prev.sourceName != null) {
+          emitted = TrackFailed(
+            prev.title,
+            sourceName: prev.sourceName,
+            cause: built.cause,
+            code: built.code,
+            count: prev.entryIds.length,
+            retry: built.retry,
+          );
+        } else {
+          // Mixed origins keep the first skipped title with neutral wording.
+          _firstGone = (
+            title: prev.title,
+            origin: null,
+            sourceName: null,
+            entryIds: prev.entryIds,
+          );
+          emitted = TrackSkipped(
+            prev.title,
+            UnplayableReason.missing,
+            prev.entryIds.length,
+          );
+        }
+      }
+    } else {
+      _firstGone = null;
+      emitted = built;
+    }
+    _notice(emitted);
+  }
+
   /// The track-level failure path: one [TrackFailed] notice, the entry is
   /// marked bad and the queue moves on (the same for files and remote tracks).
   Future<void> _skipFailed(
     EngineToken token, {
+    RemoteOrigin? origin,
     required TrackFailed Function(String title) notice,
   }) async {
     final item = _queue.items.where((i) => i.entryId == token.entryId);
     final title = item.isEmpty ? '' : await _titles.titleOf(item.first.trackId);
     if (_abandoned) return;
-    _notice(notice(title));
+    _emitTrackFailureNotice(token.entryId, notice(title), origin: origin);
     _failuresInRow++;
     _bad.add(token.entryId);
     if (_failuresInRow >= _queue.length) {
@@ -273,7 +329,6 @@ extension _Events on PlayerController {
       if (_abandoned) return;
       if (i == null) {
         _intent = PlayIntent.stopped;
-        _notice(const QueueEnd());
         return;
       }
       _jump(i, user: false, notifyRepeatDrop: false);

@@ -7,6 +7,7 @@ import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/data/playable_resolver.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
+import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/state/playback_data_providers.dart';
 
@@ -258,9 +259,15 @@ void main() {
       await (db.update(db.tracks)..where((t) => t.id.equals(davRemote))).write(
         const TracksCompanion(scanError: Value('cloud_gone')),
       );
+      final davUid = (await (db.select(
+        db.sources,
+      )..where((s) => s.id.equals(dav))).getSingle()).uid;
       expect(
         (await cloudResolver.resolve([TrackId(davRemote)]))[TrackId(davRemote)],
-        const Unplayable(UnplayableReason.missing),
+        Unplayable(
+          UnplayableReason.missing,
+          origin: CloudOrigin(davUid, kind: SourceKind.webdav),
+        ),
       );
       expect(cloudPort.calls, 3);
 

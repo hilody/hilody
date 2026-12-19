@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart' show BuildContext, Widget;
+
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../../media/domain/track_art.dart';
@@ -15,6 +17,7 @@ MenuHeader songMenuHeader(
   AppLocalizations l10n, {
   required String title,
   required TrackArt art,
+  Widget Function(BuildContext context, double side)? leadingBuilder,
   String? artist,
   String? album,
   bool remote = false,
@@ -32,6 +35,7 @@ MenuHeader songMenuHeader(
         album,
       ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
       art: art,
+      leadingBuilder: leadingBuilder,
     );
   }
   final source = sourceName == null || sourceName.isEmpty ? null : sourceName;
@@ -50,5 +54,6 @@ MenuHeader songMenuHeader(
     subtitle: artistText ?? l10n.libraryInfoUnknownArtist,
     note: note,
     art: art,
+    leadingBuilder: leadingBuilder,
   );
 }

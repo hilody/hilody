@@ -95,19 +95,21 @@ class RemoteStream extends Playable {
 }
 
 class Unplayable extends Playable {
-  const Unplayable(this.reason);
+  const Unplayable(this.reason, {this.origin});
 
   final UnplayableReason reason;
+  final RemoteOrigin? origin;
 
   @override
   bool operator ==(Object other) =>
-      other is Unplayable && other.reason == reason;
+      other is Unplayable && other.reason == reason && other.origin == origin;
 
   @override
-  int get hashCode => reason.hashCode;
+  int get hashCode => Object.hash(reason, origin);
 
   @override
-  String toString() => 'Unplayable($reason)';
+  String toString() =>
+      origin == null ? 'Unplayable($reason)' : 'Unplayable($reason, $origin)';
 }
 
 /// Turns track ids into files. Ids missing from the result were not asked.

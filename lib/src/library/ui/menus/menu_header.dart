@@ -110,6 +110,10 @@ class MenuHeaderView extends StatelessWidget {
   }
 
   Widget _image(BuildContext context, double side) {
+    final custom = header.leadingBuilder;
+    if (custom != null) {
+      return ExcludeSemantics(child: custom(context, side));
+    }
     final radius = BorderRadius.circular(12);
     final art = header.art;
     // A plugin item (a song, album, artist or playlist card) has no library

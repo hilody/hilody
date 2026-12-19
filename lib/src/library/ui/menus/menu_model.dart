@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/widgets.dart' show IconData;
+import 'package:flutter/widgets.dart' show BuildContext, IconData, Widget;
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_art.dart';
@@ -198,6 +198,7 @@ class MenuHeader {
     this.subtitle,
     this.itemKey = '',
     this.art,
+    this.leadingBuilder,
     this.tileIcon,
     this.autoCovers = const [],
     this.note,
@@ -214,6 +215,10 @@ class MenuHeader {
   /// The picture: a track's or plugin item's art, the local cover of an album
   /// or artist, or the seed of a tile's colours; null = none.
   final TrackArt? art;
+
+  /// Optional custom leading picture (e.g. a remote cloud browse cover when no
+  /// local cover key exists yet). Wins over [art] when provided.
+  final Widget Function(BuildContext context, double side)? leadingBuilder;
 
   /// Icon of a [MenuImage.tile].
   final IconData? tileIcon;

@@ -11,6 +11,47 @@ import '../playback/cloud_account_sessions.dart';
 
 final _log = Logger('cloud.lyrics');
 
+/// Session-scoped LRU cache of known-missing cloud lyrics lookups, keyed by
+/// `(sourceUid, locator, revision)` so both Depth-1 WebDAV browse and lazy
+/// lyrics fetches share "no .lrc" knowledge without extra network requests.
+class CloudLyricsMissCache {
+  CloudLyricsMissCache({this.maxEntries = 512});
+
+  final int maxEntries;
+  final _entries = <(String, String, String?), bool>{};
+
+  int get length => _entries.length;
+
+  bool hit(String sourceUid, String locator, {String? revision}) {
+    final key = (sourceUid, locator, revision);
+    final found = _entries.remove(key);
+    if (found == null) return false;
+    _entries[key] = true;
+    return true;
+  }
+
+  void mark(String sourceUid, String locator, {String? revision}) {
+    if (maxEntries <= 0 || sourceUid.isEmpty || locator.isEmpty) return;
+    final key = (sourceUid, locator, revision);
+    _entries.remove(key);
+    if (_entries.length >= maxEntries) {
+      _entries.remove(_entries.keys.first);
+    }
+    _entries[key] = true;
+  }
+
+  void clearLocator(String sourceUid, String locator) {
+    if (sourceUid.isEmpty || locator.isEmpty) return;
+    _entries.removeWhere((key, _) => key.$1 == sourceUid && key.$2 == locator);
+  }
+
+  void clearAccount(String sourceUid) {
+    _entries.removeWhere((key, _) => key.$1 == sourceUid);
+  }
+
+  void clear() => _entries.clear();
+}
+
 /// Fetches cloud lyrics through [StorageProvider.fetchLyrics] and remembers
 /// "no lyrics" answers in an in-memory per-session LRU cache.
 class CloudLyricsImpl implements CloudLyrics {
@@ -19,17 +60,20 @@ class CloudLyricsImpl implements CloudLyrics {
     required this.kindOf,
     required this.reportAuthFailed,
     this.maxMissed = 512,
-  });
+    CloudLyricsMissCache? misses,
+  }) : _missed = misses ?? CloudLyricsMissCache(maxEntries: maxMissed);
 
   factory CloudLyricsImpl.fromSessions(
     CloudAccountSessions sessions, {
     int maxMissed = 512,
+    CloudLyricsMissCache? misses,
   }) {
     final impl = CloudLyricsImpl(
       providerFor: sessions.providerFor,
       kindOf: (uid) => sessions.live(uid)?.kind,
       reportAuthFailed: sessions.reportAuthFailed,
       maxMissed: maxMissed,
+      misses: misses,
     );
     impl._unlisten = sessions.addDropListener(impl.clearAccount);
     return impl;
@@ -40,15 +84,29 @@ class CloudLyricsImpl implements CloudLyrics {
   final void Function(String uid) reportAuthFailed;
   final int maxMissed;
 
-  final _missed = <(String, String, String?), bool>{};
+  final CloudLyricsMissCache _missed;
   final _inFlight = <String, Set<CancelToken>>{};
   void Function()? _unlisten;
   bool _disposed = false;
 
   int get missedCount => _missed.length;
 
+  /// Records a known-missing lyrics sidecar (for example from a WebDAV Depth-1
+  /// browse listing that found no `<stem>.lrc`) so playing the song does not
+  /// send a failed request during this session.
+  void markMissed(String sourceUid, String locator, {String? revision}) {
+    if (_disposed) return;
+    _missed.mark(sourceUid, locator, revision: revision);
+  }
+
+  /// Drops any cached "no lyrics" entries for [sourceUid] and [locator] so a
+  /// later re-browse that discovers or updates the sidecar can fetch it.
+  void clearMissed(String sourceUid, String locator) {
+    _missed.clearLocator(sourceUid, locator);
+  }
+
   void clearAccount(String sourceUid) {
-    _missed.removeWhere((key, _) => key.$1 == sourceUid);
+    _missed.clearAccount(sourceUid);
     final active = _inFlight.remove(sourceUid);
     if (active != null) {
       for (final token in active.toList()) {
@@ -70,22 +128,6 @@ class CloudLyricsImpl implements CloudLyrics {
     }
   }
 
-  bool _isMissed((String, String, String?) key) {
-    final hit = _missed.remove(key);
-    if (hit == null) return false;
-    _missed[key] = true;
-    return true;
-  }
-
-  void _rememberMiss((String, String, String?) key) {
-    if (maxMissed <= 0) return;
-    _missed.remove(key);
-    if (_missed.length >= maxMissed) {
-      _missed.remove(_missed.keys.first);
-    }
-    _missed[key] = true;
-  }
-
   @override
   Future<LyricsText?> fetch(
     String sourceUid,
@@ -99,8 +141,7 @@ class CloudLyricsImpl implements CloudLyrics {
         cancel.isCancelled) {
       return null;
     }
-    final key = (sourceUid, locator, revision);
-    if (_isMissed(key)) return null;
+    if (_missed.hit(sourceUid, locator, revision: revision)) return null;
     final provider = providerFor(sourceUid);
     if (provider == null) return null;
     // Capture negotiation state at lookup entry: if cooldown expires during a
@@ -129,13 +170,17 @@ class CloudLyricsImpl implements CloudLyrics {
     switch (result) {
       case Ok(:final value):
         if (value == null || value.trim().isEmpty) {
-          if (canRememberMiss) _rememberMiss(key);
+          if (canRememberMiss) {
+            _missed.mark(sourceUid, locator, revision: revision);
+          }
           return null;
         }
         return LyricsText(value, fromSidecar: kind == SourceKind.webdav);
       case Err(:final error):
         if (error.kind == SourceErrorKind.notFound) {
-          if (canRememberMiss) _rememberMiss(key);
+          if (canRememberMiss) {
+            _missed.mark(sourceUid, locator, revision: revision);
+          }
         } else if (error.kind == SourceErrorKind.authFailed ||
             error.kind == SourceErrorKind.authUnsupported) {
           reportAuthFailed(sourceUid);

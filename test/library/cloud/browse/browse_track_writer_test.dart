@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart'
     show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
@@ -18,6 +19,7 @@ import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_row_builder.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/cloud/webdav/webdav_browse_cover_import.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart'
     as library_passes;
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
@@ -2598,7 +2600,343 @@ void main() {
       )..where((a) => a.trackId.equals(r2020.id))).get();
       expect(artists.map((a) => a.artistName), ['Alpha', 'Beta']);
     });
+
+    test('ensureTrack imports Subsonic covers for new and existing tracks missing cover_key', () async {
+      final server = Server();
+      await server.start((r) {
+        if (r.uri.path.endsWith('getCoverArt.view')) {
+          r.response
+            ..headers.set('content-type', 'image/png')
+            ..add([137, 80, 78, 71]);
+        } else {
+          respond(r, data: const {});
+        }
+      });
+
+      final importer = _FakeCoverImporter();
+      final covers = _CountingCoverImport(
+        db,
+        'unused-out-dir',
+        importer: importer,
+      );
+      final coverWriter = BrowseTrackWriter(
+        db,
+        now: () => clock,
+        covers: covers,
+        clientFor: (uid) => uid == subsonicUid ? server.client : null,
+      );
+
+      // 1. New browsed track played via ensureTrack imports its cover.
+      final ids1 = await coverWriter.ensureTrack(subsonicUid, [
+        _subsonicItem(
+          subsonicUid,
+          'play-cov-1',
+          title: 'Played Song',
+          coverRef: 'al-play-1',
+        ),
+      ]);
+      await covers.waitForDispatches(1);
+      await Future.wait(covers.loads);
+      expect(covers.dispatchedRefs, ['al-play-1']);
+      expect((await trackById(ids1.single.value)).coverKey, 'cov-key-1');
+
+      // 2. Existing row missing cover_key and cover_src gets backfilled and imported.
+      final existingId = await addTrack(
+        db,
+        subsonicSourceId,
+        locator: 'play-cov-existing',
+        status: TrackStatus.remote,
+      );
+      final ids2 = await coverWriter.ensureTrack(subsonicUid, [
+        _subsonicItem(
+          subsonicUid,
+          'play-cov-existing',
+          title: 'Existing Song',
+          coverRef: 'al-play-2',
+        ),
+      ]);
+      expect(ids2.single.value, existingId);
+      await covers.waitForDispatches(2);
+      await Future.wait(covers.loads);
+      expect(covers.dispatchedRefs, ['al-play-1', 'al-play-2']);
+      expect((await trackById(existingId)).coverKey, 'cov-key-2');
+    });
+
+    test('ensureTrack persists WebDAV sidecar lrc and imports browsed sidecar cover', () async {
+      final importer = _FakeCoverImporter();
+      final fetchedCovers = <String>[];
+      final provider = _FakeWebDavCoverProvider((locator) async {
+        fetchedCovers.add(locator);
+        return Ok(Uint8List.fromList([137, 80, 78, 71]));
+      });
+      final webDavCovers = WebDavBrowseCoverImport(
+        db,
+        'unused-out-dir',
+        importer: importer,
+      );
+      final davWriter = BrowseTrackWriter(
+        db,
+        now: () => clock,
+        webDavCovers: webDavCovers,
+        webDavProviderFor: (uid) => uid == webDavUid ? provider : null,
+      );
+
+      final item = CloudSongItem(
+        accountUid: webDavUid,
+        locator: 'Gapless/Part 1.flac',
+        relPath: 'Gapless/Part 1.flac',
+        revision: '["fid-1",4096,"etag-1",1000]',
+        sizeBytes: 4096,
+        lrcLocator: 'Gapless/Part 1.lrc',
+        lrcRevision: '["lrc-1",120,"etag-lrc",1000]',
+        coverLocator: 'Gapless/cover.jpg',
+        coverRevision: '["cov-1",2048,"etag-cov",1000]',
+      );
+      final ids = await davWriter.ensureTrack(webDavUid, [item]);
+      await pumpEventQueue();
+      for (var i = 0; i < 20 && importer.completed == 0; i++) {
+        await pumpEventQueue();
+      }
+
+      final row = await trackById(ids.single.value);
+      final details = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(row.id))).getSingle();
+      expect(details.lrcLocator, 'Gapless/Part 1.lrc');
+      expect(details.lrcRevision, '["lrc-1",120,"etag-lrc",1000]');
+      expect(details.coverSrc, contains('Gapless/cover.jpg'));
+      expect(fetchedCovers, ['Gapless/cover.jpg']);
+      expect(row.coverKey, 'cov-key-1');
+    });
+
+    test('ensureTrack backfills missing sidecars on existing WebDAV row, refreshes changed remote sidecars, and preserves scanned present ownership', () async {
+      final importer = _FakeCoverImporter();
+      var returnBytes = false;
+      final fetchedCovers = <String>[];
+      final clearedLrc = <(String, String)>[];
+      final provider = _FakeWebDavCoverProvider((locator) async {
+        fetchedCovers.add(locator);
+        if (!returnBytes) return const Ok(null);
+        return Ok(Uint8List.fromList([137, 80, 78, 71]));
+      });
+      final webDavCovers = WebDavBrowseCoverImport(
+        db,
+        'unused-out-dir',
+        importer: importer,
+      );
+      final davWriter = BrowseTrackWriter(
+        db,
+        now: () => clock,
+        webDavCovers: webDavCovers,
+        webDavProviderFor: (uid) => uid == webDavUid ? provider : null,
+        onWebDavLrcUpdated: (uid, loc) => clearedLrc.add((uid, loc)),
+      );
+
+      // 1. Existing remote WebDAV row initially has no sidecars at all.
+      final existingId = await addTrack(
+        db,
+        webDavSourceId,
+        locator: 'Loose/existing.flac',
+        status: TrackStatus.remote,
+      );
+
+      // Re-browse 1: backfills sidecars at rev-1, cover download returns empty.
+      await davWriter.ensureTrack(webDavUid, [
+        const CloudSongItem(
+          accountUid: webDavUid,
+          locator: 'Loose/existing.flac',
+          relPath: 'Loose/existing.flac',
+          revision: 'rev-audio-1',
+          lrcLocator: 'Loose/existing.lrc',
+          lrcRevision: 'lrc-rev-1',
+          coverLocator: 'Loose/cover.jpg',
+          coverRevision: 'cov-rev-1',
+          sidecarsListed: true,
+        ),
+      ]);
+      await pumpEventQueue();
+      for (var i = 0; i < 10 && fetchedCovers.isEmpty; i++) {
+        await pumpEventQueue();
+      }
+      var details = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(existingId))).getSingle();
+      expect(details.lrcLocator, 'Loose/existing.lrc');
+      expect(details.lrcRevision, 'lrc-rev-1');
+      expect(details.coverSrc, contains('cov-rev-1'));
+      expect((await trackById(existingId)).coverKey, isNull);
+
+      // Re-browse 2: cover rev-2 returns valid bytes + lyrics rev-2 updates.
+      returnBytes = true;
+      await davWriter.ensureTrack(webDavUid, [
+        const CloudSongItem(
+          accountUid: webDavUid,
+          locator: 'Loose/existing.flac',
+          relPath: 'Loose/existing.flac',
+          revision: 'rev-audio-1',
+          lrcLocator: 'Loose/existing.lrc',
+          lrcRevision: 'lrc-rev-2',
+          coverLocator: 'Loose/cover.jpg',
+          coverRevision: 'cov-rev-2',
+          sidecarsListed: true,
+        ),
+      ]);
+      for (var i = 0; i < 30 && importer.completed == 0; i++) {
+        await pumpEventQueue();
+      }
+      details = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(existingId))).getSingle();
+      expect(details.lrcRevision, 'lrc-rev-2');
+      expect(details.coverSrc, contains('cov-rev-2'));
+      expect((await trackById(existingId)).coverKey, 'cov-key-1');
+      expect(clearedLrc, contains((webDavUid, 'Loose/existing.lrc')));
+
+      // Re-browse 3: cover rev-3 invalidates the old cover_key and imports new art.
+      await davWriter.ensureTrack(webDavUid, [
+        const CloudSongItem(
+          accountUid: webDavUid,
+          locator: 'Loose/existing.flac',
+          relPath: 'Loose/existing.flac',
+          revision: 'rev-audio-1',
+          lrcLocator: 'Loose/existing.lrc',
+          lrcRevision: 'lrc-rev-2',
+          coverLocator: 'Loose/cover.jpg',
+          coverRevision: 'cov-rev-3',
+          sidecarsListed: true,
+        ),
+      ]);
+      for (var i = 0; i < 30 && importer.completed < 2; i++) {
+        await pumpEventQueue();
+      }
+      expect((await trackById(existingId)).coverKey, 'cov-key-2');
+
+      // Re-browse 4: removing both cover and lrc sidecars clears track_details
+      // and invalidates cover_key atomically.
+      await davWriter.ensureTrack(webDavUid, [
+        const CloudSongItem(
+          accountUid: webDavUid,
+          locator: 'Loose/existing.flac',
+          relPath: 'Loose/existing.flac',
+          revision: 'rev-audio-1',
+          lrcLocator: null,
+          coverLocator: null,
+          sidecarsListed: true,
+        ),
+      ]);
+      details = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(existingId))).getSingle();
+      expect(details.lrcLocator, isNull);
+      expect(details.lrcRevision, isNull);
+      expect(details.coverSrc, isNull);
+      expect((await trackById(existingId)).coverKey, isNull);
+
+      // 2. Scanned present Library row keeps its scanned sidecar ownership.
+      await addRemoteLibraryFolder(db, webDavSourceId, 'Lib', 'Lib', 1000);
+      final scannedId = await addTrack(
+        db,
+        webDavSourceId,
+        locator: 'Lib/scanned.flac',
+        status: TrackStatus.present,
+      );
+      await (db.update(db.tracks)..where((t) => t.id.equals(scannedId))).write(
+        const TracksCompanion(coverKey: Value('scanned-key')),
+      );
+      await upsertTrackDetails(
+        db,
+        TrackDetailsCompanion(
+          trackId: Value(scannedId),
+          lrcLocator: const Value('Lib/scanned.lrc'),
+          lrcRevision: const Value('scan-lrc-rev'),
+          coverSrc: const Value('["Lib/cover.jpg","scan-cov-rev"]'),
+        ),
+      );
+
+      await davWriter.ensureTrack(webDavUid, [
+        const CloudSongItem(
+          accountUid: webDavUid,
+          locator: 'Lib/scanned.flac',
+          relPath: 'Lib/scanned.flac',
+          revision: 'rev-scanned',
+          lrcLocator: 'Lib/scanned.lrc',
+          lrcRevision: 'browse-lrc-rev',
+          coverLocator: 'Lib/cover.jpg',
+          coverRevision: 'browse-cov-rev',
+          sidecarsListed: true,
+        ),
+      ]);
+      await pumpEventQueue();
+      final scannedDetails = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(scannedId))).getSingle();
+      expect(scannedDetails.lrcRevision, 'scan-lrc-rev');
+      expect(scannedDetails.coverSrc, '["Lib/cover.jpg","scan-cov-rev"]');
+      expect((await trackById(scannedId)).coverKey, 'scanned-key');
+    });
+
+    test('ensureTrack cover cap always prioritizes the selected priorityIndex song', () async {
+      final importer = _FakeCoverImporter();
+      final fetchedCovers = <String>[];
+      final provider = _FakeWebDavCoverProvider((locator) async {
+        fetchedCovers.add(locator);
+        return Ok(Uint8List.fromList([137, 80, 78, 71]));
+      });
+      final webDavCovers = WebDavBrowseCoverImport(
+        db,
+        'unused-out-dir',
+        importer: importer,
+      );
+      final davWriter = BrowseTrackWriter(
+        db,
+        now: () => clock,
+        webDavCovers: webDavCovers,
+        webDavProviderFor: (uid) => uid == webDavUid ? provider : null,
+      );
+
+      final items = [
+        for (var i = 0; i < 20; i++)
+          CloudSongItem(
+            accountUid: webDavUid,
+            locator: 'Many/track-$i.flac',
+            relPath: 'Many/track-$i.flac',
+            coverLocator: 'Many/cover-$i.jpg',
+            coverRevision: 'rev-$i',
+            sidecarsListed: true,
+          ),
+      ];
+
+      final ids = await davWriter.ensureTrack(
+        webDavUid,
+        items,
+        priorityIndex: 17,
+      );
+      for (
+        var i = 0;
+        i < 60 && importer.completed < maxBrowseEnsureCoverImports;
+        i++
+      ) {
+        await pumpEventQueue();
+      }
+
+      expect(fetchedCovers, hasLength(maxBrowseEnsureCoverImports));
+      expect(fetchedCovers, contains('Many/cover-17.jpg'));
+      expect((await trackById(ids[17].value)).coverKey, isNotNull);
+    });
   });
+}
+
+class _FakeWebDavCoverProvider extends Fake implements StorageProvider {
+  _FakeWebDavCoverProvider(this._onCover);
+
+  final Future<Result<Uint8List?, SourceError>> Function(String locator)
+  _onCover;
+
+  @override
+  Future<Result<Uint8List?, SourceError>> fetchCover(
+    String locator, {
+    required CancelToken cancel,
+  }) => _onCover(locator);
 }
 
 class _DetailInsertCounter extends QueryInterceptor {

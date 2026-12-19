@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
 
+import '../../../../database/tables.dart' show SourceKind;
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../../foundation/result.dart';
 import '../../../../playback/data/remote_open_coordinator.dart' show OpenClock;
@@ -39,6 +40,7 @@ RemoteFailure? failureOfCloudError(
   required String sourceName,
   required DateTime now,
   required void Function(String uid) onAuthFailed,
+  void Function()? onTrackGone,
   bool Function()? isOffline,
 }) {
   final offline = isOffline?.call() ?? false;
@@ -55,6 +57,9 @@ RemoteFailure? failureOfCloudError(
         code: error.statusCode == null ? null : codeHttp(error.statusCode!),
       );
     case SourceErrorKind.notFound:
+      if (origin.kind == SourceKind.subsonic && error.statusCode == 70) {
+        onTrackGone?.call();
+      }
       return RemoteFailure(
         RemoteFailureKind.track,
         origin: origin,
@@ -125,6 +130,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
     required this.limits,
     required this.clock,
     required this.onAuthFailed,
+    this.onTrackGone,
     this.knownSize,
     this.isOffline,
   });
@@ -136,6 +142,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
   final ProxyLimits limits;
   final OpenClock clock;
   final void Function(String uid) onAuthFailed;
+  final void Function()? onTrackGone;
   final int? knownSize;
   final bool Function()? isOffline;
 
@@ -148,6 +155,7 @@ class CloudUpstreamOpener implements UpstreamOpener {
     sourceName: sourceName,
     now: clock.now(),
     onAuthFailed: onAuthFailed,
+    onTrackGone: onTrackGone,
     isOffline: isOffline,
   );
 

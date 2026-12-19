@@ -1043,6 +1043,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String playbackNoticeFailedGoneMany(
+    String title,
+    String others,
+    String source,
+  ) {
+    return 'Skipped “$title” and $others more: no longer on $source';
+  }
+
+  @override
   String playbackNoticeFailedCode(String title, String code) {
     return 'Could not play “$title” ($code)';
   }

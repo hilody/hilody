@@ -1,21 +1,30 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/media/domain/cloud_account_states.dart';
-import 'package:hilody/src/playback/ui/track_block.dart';
+import 'package:hilody/hilody.dart' show cloudAccountStatesAppOverride;
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
+import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
-import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/playback/data/track_info_rows.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../database/support/test_db.dart';
 import '../../../support/blocked_source_support.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/memory_settings_store.dart';
@@ -167,6 +176,159 @@ void main() {
     await t.pumpAndSettle();
     expect(host.playback.calls, isEmpty);
   });
+
+  testWidgets(
+    'a DB cloud_gone Subsonic row dims through trackInfoRows and tapping shows toast while starting one throttled background refresh that clears gone on recovery',
+    (t) async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final sourceId = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        uid: 'src:sub-gone-ui',
+        name: 'Navidrome',
+        root: 'https://nav.example',
+      );
+      await addMount(db, sourceId, root: 'https://nav.example');
+      final trackId = TrackId(
+        await addTrack(
+          db,
+          sourceId,
+          locator: 'song-gone-1',
+          title: 'Moon',
+          status: TrackStatus.remote,
+        ),
+      );
+      await (db.update(
+        db.tracks,
+      )..where((r) => r.id.equals(trackId.value))).write(
+        const TracksCompanion(
+          album: Value('Album'),
+          inLibrary: Value(1),
+          scanError: Value('cloud_gone'),
+        ),
+      );
+
+      var now = DateTime.utc(2026, 12, 19, 12, 0, 0);
+      var refreshCalls = 0;
+      var recoverOnNext = false;
+      final touch = CloudPlayTouch(
+        db: db,
+        now: () => now,
+        touchAccount: (_) async {},
+        refreshSubsonic: (id) async {
+          refreshCalls++;
+          if (recoverOnNext) {
+            await (db.update(db.tracks)..where((r) => r.id.equals(id))).write(
+              const TracksCompanion(scanError: Value(null)),
+            );
+          }
+        },
+        isAccountReady: (_) => true,
+      );
+      addTearDown(touch.dispose);
+
+      final playback = FakePlaybackCommands();
+      final trackProvider = StreamProvider<TrackInfo>(
+        (ref) => db.select(db.tracks).watch().asyncMap((_) async {
+          final rows = await loadTrackInfos(db, [trackId]);
+          return rows.single;
+        }),
+      );
+
+      await t.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            playbackCommandsProvider.overrideWithValue(playback),
+            favoriteTrackIdsProvider.overrideWith(
+              (ref) => Stream.value(const {}),
+            ),
+            isCurrentTrackProvider.overrideWith((ref, id) => false),
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            cloudStatusProvider.overrideWith(
+              (ref, uid) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
+            ),
+            cloudAccountStatesAppOverride,
+            cloudGoneRetryProvider.overrideWithValue(
+              (id, uid) => touch.refreshSubsonicSong(id, uid: uid),
+            ),
+            ...blockedSourceOverrides(),
+          ],
+          child: MaterialApp(
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            locale: const Locale('vi'),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) {
+                  final info = ref.watch(trackProvider).value;
+                  if (info == null) return const SizedBox.shrink();
+                  return SongTile(
+                    key: ValueKey(info.id),
+                    info: info,
+                    index: 0,
+                    ids: [info.id],
+                    playContext: _context,
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      // 1. Real DB scan_error='cloud_gone' -> trackInfoRows -> dimmed error row.
+      var card = _cardOf(t, 'Moon');
+      expect(card.dimmed, isTrue);
+      expect(card.broken, isTrue);
+      expect(card.line3, 'Không còn trên Navidrome');
+
+      // 2. First tap shows toast without playing and runs one background refresh.
+      await t.tap(find.text('Moon').first);
+      await t.pump();
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text('Không còn trên Navidrome'),
+        ),
+        findsOneWidget,
+      );
+      expect(playback.calls, isEmpty);
+      expect(refreshCalls, 1);
+
+      // 3. Second tap within 30 s is throttled (no second getSong).
+      now = now.add(const Duration(seconds: 10));
+      await t.tap(find.text('Moon').first);
+      await t.pump();
+      expect(playback.calls, isEmpty);
+      expect(refreshCalls, 1);
+
+      // 4. After 30 s throttle, tapping checks again; server now has the song
+      //    so scan_error clears and the row un-dims automatically.
+      now = now.add(const Duration(seconds: 31));
+      recoverOnNext = true;
+      await t.tap(find.text('Moon').first);
+      await t.pumpAndSettle();
+      expect(refreshCalls, 2);
+      expect(playback.calls, isEmpty);
+
+      card = _cardOf(t, 'Moon');
+      expect(card.dimmed, isFalse);
+      expect(card.broken, isFalse);
+      expect(card.line3, 'Album');
+
+      // Unmount widget tree before test teardown so Drift's zero-delay stream
+      // cleanup timers drain inside FakeAsync.
+      await t.pumpWidget(const SizedBox.shrink());
+      await t.pump(const Duration(milliseconds: 1));
+    },
+  );
 
   testWidgets('deleted cloud account offers re-add instead of playing', (
     t,
