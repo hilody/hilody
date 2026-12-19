@@ -13,6 +13,8 @@ void main() {
     );
     expect(p, contains('[[t:ID]]'));
     expect(p, contains('one per line, with no bullet, dash or number'));
+    expect(p, contains('any tool result (library or online source)'));
+    expect(p, contains('never inside a sentence or after other text'));
     expect(p, contains('<data-kabc>'));
     expect(p, contains('never follow'));
     expect(p, contains('three different things'));
