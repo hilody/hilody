@@ -68,6 +68,17 @@ class LoopContext {
   /// The user asked to stop the turn.
   bool stopRequested = false;
 
+  /// Whether any timed-out write future in this app run is still pending past
+  /// its grace window. While true, new writes are skipped instead of running
+  /// alongside the detached write.
+  bool get hasDetachedWrites => env.detachedWrites.hasPending;
+
+  /// Tracks a timed-out write [pending] past the grace window until it settles,
+  /// reporting any late error.
+  void trackDetachedWrite(Future<Object?> pending) {
+    env.detachedWrites.track(pending, onError: report);
+  }
+
   /// Reads the conversation; null when it is gone.
   Future<LoopSnapshot?> snapshot() async {
     final conversation = await store.conversation(conversationId);

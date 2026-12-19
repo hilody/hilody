@@ -81,24 +81,33 @@ class ToolBatch {
   }
 
   /// Skips open [cards] (left behind after a failed skip in a halted, limited,
-  /// stopped or too-large turn). Re-reads each row from the store first; false
-  /// when a transition throws.
+  /// stopped or too-large turn). Re-reads each row from the store first; when a
+  /// transition loses its compare-and-set (for example an Allow or read-only
+  /// denial committing concurrently), re-reads once and retries if still open.
+  /// Returns false when a transition throws or the row stays open.
   Future<bool> skipCards(
     List<AiMessage> cards, {
     required String text,
     String? reason,
   }) async {
     for (final card in cards) {
-      final snap = await ctx.snapshot();
-      final fresh = snap == null ? null : ctx.cardById(snap, card.id);
-      if (fresh == null ||
-          (fresh.state != AiMessageState.allowed &&
-              fresh.state != AiMessageState.pending)) {
-        continue;
-      }
-      if (!await _skip(fresh, text, reason: reason, from: fresh.state)) {
-        return false;
-      }
+      var fresh = await _readCard(card.id);
+      if (!_isOpen(fresh)) continue;
+      final first = await _trySkip(fresh!, text, reason: reason);
+      if (first == _SkipAttempt.failed) return false;
+      if (first == _SkipAttempt.won) continue;
+
+      // Lost CAS: re-read; if another caller closed it we are done, otherwise
+      // retry once from its fresh open state (e.g. pending -> allowed).
+      fresh = await _readCard(card.id);
+      if (!_isOpen(fresh)) continue;
+      final retry = await _trySkip(fresh!, text, reason: reason);
+      if (retry == _SkipAttempt.failed) return false;
+      if (retry == _SkipAttempt.won) continue;
+
+      // Lost CAS a second time: fail only if the row is still open.
+      fresh = await _readCard(card.id);
+      if (_isOpen(fresh)) return false;
     }
     return true;
   }
@@ -122,29 +131,54 @@ class ToolBatch {
     return true;
   }
 
+  bool _isOpen(AiMessage? card) =>
+      card != null &&
+      (card.state == AiMessageState.allowed ||
+          card.state == AiMessageState.pending);
+
+  Future<AiMessage?> _readCard(int id) async {
+    final snap = await ctx.snapshot();
+    return snap == null ? null : ctx.cardById(snap, id);
+  }
+
   Future<bool> _skip(
     AiMessage card,
     String text, {
     String? reason,
     List<AiPart> extra = const [],
     AiMessageState from = AiMessageState.allowed,
+  }) async =>
+      await _trySkip(card, text, reason: reason, extra: extra, from: from) !=
+      _SkipAttempt.failed;
+
+  Future<_SkipAttempt> _trySkip(
+    AiMessage card,
+    String text, {
+    String? reason,
+    List<AiPart> extra = const [],
+    AiMessageState? from,
   }) async {
     final call = callOf(card);
-    if (call == null) return true;
-    return _guard(
-      () => ctx.store.transition(
+    // A row missing its call part cannot build skipped parts: quarantine it
+    // with a state-only move (parts unchanged) so it never stays open.
+    final parts = call == null
+        ? null
+        : [...skippedParts(card, call, text, reason: reason), ...extra];
+    try {
+      final moved = await ctx.store.transition(
         card.id,
-        from: from,
+        from: from ?? card.state,
         to: AiMessageState.skipped,
-        parts: [
-          ...skippedParts(card, call, text, reason: reason),
-          ...extra,
-        ],
-      ),
-    );
+        parts: parts,
+      );
+      return moved ? _SkipAttempt.won : _SkipAttempt.lost;
+    } on Object catch (e, s) {
+      ctx.report(e, s);
+      return _SkipAttempt.failed;
+    }
   }
 
-  Future<bool> _guard(Future<Object?> Function() body) async {
+  Future<bool> _guard(Future<bool> Function() body) async {
     try {
       await body();
       return true;
@@ -164,7 +198,19 @@ class ToolBatch {
       return BatchEnd.done;
     }
     final call = callOf(card);
-    if (call == null) return BatchEnd.done;
+    if (call == null) {
+      // A row missing its call part cannot run: quarantine it with a
+      // state-only move (parts unchanged) so the pump never loops on it.
+      return await _guard(
+            () => ctx.store.transition(
+              card.id,
+              from: card.state,
+              to: AiMessageState.skipped,
+            ),
+          )
+          ? BatchEnd.done
+          : BatchEnd.failed;
+    }
     final round = ctx.roundOf(snap, card);
     if (snap.transcript != null) {
       if (snap.transcript!.hitLimit) {
@@ -230,11 +276,17 @@ class ToolBatch {
           : BatchEnd.failed;
     }
 
+    if (tool!.risk == ToolRisk.write && ctx.hasDetachedWrites) {
+      return await _skip(card, writeStillRunningText)
+          ? BatchEnd.halt
+          : BatchEnd.failed;
+    }
+
     // The permission is checked again in the step that starts the call, so a
     // switch to read-only or ask that committed after the snapshot still wins.
     final started = await ctx.store.startCall(
       card.id,
-      write: tool!.risk == ToolRisk.write,
+      write: tool.risk == ToolRisk.write,
     );
     switch (started) {
       case CallStart.moved:
@@ -293,7 +345,7 @@ class ToolBatch {
           outcome = await pending.timeout(ctx.writeGrace);
         } on TimeoutException {
           stillRunning = true;
-          unawaited(pending.then<void>((_) {}, onError: ctx.report));
+          ctx.trackDetachedWrite(pending);
         } on Object catch (e, s) {
           ctx.report(e, s);
           outcome = const ToolOutcome.error('tool failed');
@@ -314,11 +366,15 @@ class ToolBatch {
     if (stillRunning) {
       // A write that was cut off may still have happened.
       to = isWrite ? AiMessageState.unknown : AiMessageState.error;
-      parts = finishedParts(
-        card,
-        call,
-        errorResult(call, isWrite ? writeTimedOutText : toolTimedOutText),
-      );
+      parts = [
+        ...finishedParts(
+          card,
+          call,
+          errorResult(call, isWrite ? writeTimedOutText : toolTimedOutText),
+        ),
+        if (!isWrite && ctx.stopRequested)
+          const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+      ];
     } else if (outcome!.limitReached) {
       limit = true;
       to = AiMessageState.error;
@@ -337,8 +393,17 @@ class ToolBatch {
                 ? writeStoppedBeforeChangeText
                 : outcome.text)
           : outcome.text;
+      final beforeChange =
+          text == writeTimedOutBeforeChangeText ||
+          text == writeStoppedBeforeChangeText;
       to = AiMessageState.error;
-      parts = finishedParts(card, call, errorResult(call, text));
+      parts = [
+        ...finishedParts(card, call, errorResult(call, text)),
+        if (!beforeChange && isWrite && timedOut)
+          const ErrorPart(code: batchHaltedCode, kind: 'halted')
+        else if (!beforeChange && ctx.stopRequested)
+          const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
+      ];
     } else {
       to = AiMessageState.done;
       parts = [
@@ -355,7 +420,7 @@ class ToolBatch {
         ),
         if (isWrite && timedOut)
           const ErrorPart(code: batchHaltedCode, kind: 'halted')
-        else if (isWrite && ctx.stopRequested)
+        else if (ctx.stopRequested)
           const ErrorPart(code: batchStoppedCode, kind: 'stopped'),
       ];
     }
@@ -377,6 +442,8 @@ class ToolBatch {
     return BatchEnd.done;
   }
 }
+
+enum _SkipAttempt { won, lost, failed }
 
 final _callRound = RegExp(r'^t\d+-r(\d+)-\d+$');
 

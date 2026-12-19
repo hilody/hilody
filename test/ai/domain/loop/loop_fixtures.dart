@@ -6,6 +6,7 @@ import 'package:hilody/src/ai/data/loop_store_adapter.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_conversation.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/chat_loop.dart';
 import 'package:hilody/src/ai/domain/loop/loop_driver.dart';
 import 'package:hilody/src/ai/domain/loop/loop_ports.dart';
 import 'package:hilody/src/ai/domain/permission.dart';
@@ -151,14 +152,24 @@ class FakeEnv implements LoopEnvironment {
   final AiToolRegistry registry;
   @override
   ToolEnv toolEnv = fakeEnv();
+  @override
+  final DetachedWriteTracker detachedWrites = DetachedWriteTracker();
+  @override
+  final StopDebtTracker stopDebt = StopDebtTracker();
   LoopSettings current = const LoopSettings();
   LoopPlugin? installed = pluginOf();
 
   /// Runs when the loop asks for the plugin (between reading and writing).
   Future<void> Function()? onPlugin;
 
+  /// Runs when the loop reads settings (between snapshot and decision).
+  Future<void> Function()? onSettings;
+
   @override
-  Future<LoopSettings> settings() async => current;
+  Future<LoopSettings> settings() async {
+    await onSettings?.call();
+    return current;
+  }
 
   @override
   Future<LoopPlugin?> plugin(AiConversation conversation) async {
@@ -221,18 +232,26 @@ class Rig {
 
   /// A fresh driver on the same data, like the app after a restart.
   LoopDriver newDriver({
+    int? conversationId,
+    LoopStore? store,
     Duration toolTimeout = const Duration(seconds: 30),
     Duration writeGrace = const Duration(seconds: 5),
+    bool recoveryPending = false,
+    void Function()? onRecovered,
+    ChatLoop loop = const ChatLoop(),
   }) => LoopDriver(
-    conversationId: conv.id,
-    store: LoopStoreAdapter(store),
+    conversationId: conversationId ?? conv.id,
+    store: store ?? LoopStoreAdapter(this.store),
     runner: runner,
     env: env,
     now: () => clock(),
     toolTimeout: toolTimeout,
     writeGrace: writeGrace,
     newBoundary: () => 'kfixedbound',
+    recoveryPending: recoveryPending,
+    onRecovered: onRecovered,
     onInternalError: (e, s) => errors.add(e),
+    loop: loop,
   );
 
   Future<List<AiMessage>> rows() async => [
@@ -287,6 +306,82 @@ class Rig {
       ],
     );
     return cards();
+  }
+
+  /// Stores a user message, a completed assistant round carrying a valid
+  /// [ToolCallPart], and a tool row whose stored `tool_call` part is damaged
+  /// (missing `args`/`rawArgs`, so `decodeParts` reads it as [UnknownPart] and
+  /// `callOf` is null), in [state]. Optionally appends extra valid sibling tool
+  /// rows ([extraCalls]). Returns the turn id and the damaged tool row.
+  Future<({int turnId, AiMessage card})> seedDamagedCallRound({
+    AiMessageState state = AiMessageState.allowed,
+    String toolName = 'read_a',
+    bool confirm = false,
+    List<({String name, AiMessageState state, bool confirm})> extraCalls =
+        const [],
+  }) async {
+    final user = await store.append(
+      NewAiMessage(
+        conversationId: conv.id,
+        role: AiMessageRole.user,
+        parts: const [TextPart('go')],
+      ),
+    );
+    final callId = 't${user.message.id}-r1-0';
+    final assistantCalls = [
+      ToolCallPart.parsed(id: callId, name: toolName, args: const {}),
+      for (var i = 0; i < extraCalls.length; i++)
+        ToolCallPart.parsed(
+          id: 't${user.message.id}-r1-${i + 1}',
+          name: extraCalls[i].name,
+          args: const {},
+        ),
+    ];
+    final assistant = await store.append(
+      NewAiMessage(
+        conversationId: conv.id,
+        role: AiMessageRole.assistant,
+        state: AiMessageState.streaming,
+        installId: 'plug',
+        installGeneration: 1,
+        pluginVersion: 3,
+        model: 'm1',
+      ),
+    );
+    await store.completeRound(
+      messageId: assistant.message.id,
+      finalParts: [const TextPart('x'), ...assistantCalls],
+      blob: '{"blob":1}',
+    );
+    final damaged = await store.append(
+      NewAiMessage(
+        conversationId: conv.id,
+        role: AiMessageRole.tool,
+        state: state,
+        parts: [
+          UnknownPart({'t': 'tool_call', 'id': callId, 'name': toolName}),
+          if (confirm)
+            ConfirmPart(callId: callId, status: ConfirmStatus.pending),
+        ],
+      ),
+    );
+    for (var i = 0; i < extraCalls.length; i++) {
+      final extra = extraCalls[i];
+      final call = assistantCalls[i + 1];
+      await store.append(
+        NewAiMessage(
+          conversationId: conv.id,
+          role: AiMessageRole.tool,
+          state: extra.state,
+          parts: [
+            call,
+            if (extra.confirm)
+              ConfirmPart(callId: call.id, status: ConfirmStatus.pending),
+          ],
+        ),
+      );
+    }
+    return (turnId: user.message.id, card: damaged.message);
   }
 
   Future<void> send(String text) async {

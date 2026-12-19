@@ -15,7 +15,8 @@ class TurnInspector {
     required this.ctx,
     required this.loop,
     required this.cards,
-    required this.busy,
+    required this.blocked,
+    required this.epoch,
     required this.setState,
     required this.setView,
     required this.report,
@@ -25,23 +26,35 @@ class TurnInspector {
   final ChatLoop loop;
   final CardAnswers cards;
 
-  /// Whether a flight runs (it owns the state then).
-  final bool Function() busy;
+  /// Whether a flight, recovery, uncommitted Stop, queued Stop, or disposal
+  /// owns the state now.
+  final bool Function() blocked;
+
+  /// Monotonic counter incremented on every flight start, Stop, or disposal so
+  /// an inspection whose snapshot was taken earlier discards its publication.
+  final int Function() epoch;
   final void Function(TurnState state) setState;
   final void Function(ChatOutcomeView? view) setView;
   final void Function(Object error, StackTrace stack) report;
 
+  bool _stale(int startEpoch) => blocked() || epoch() != startEpoch;
+
   /// Sets the turn state from the store. Cards past 24 hours are marked
-  /// expired. Returns what a tap could do next; null while a turn runs.
+  /// expired. Returns what a tap could do next; null when blocked or
+  /// superseded by a flight or Stop.
   Future<LoopAction?> inspect() async {
-    if (busy()) return null;
+    if (blocked()) return null;
+    final startEpoch = epoch();
     try {
-      var action = await _peek();
+      var action = await _peek(startEpoch);
+      if (action == null) return null;
       if (action is ExpireCards) {
         final snap = await ctx.snapshot();
-        if (snap != null && !busy()) {
+        if (_stale(startEpoch)) return null;
+        if (snap != null) {
           await cards.expire(snap, action.cardIds);
-          action = await _peek();
+          if (_stale(startEpoch)) return null;
+          action = await _peek(startEpoch);
         }
       }
       return action;
@@ -51,15 +64,19 @@ class TurnInspector {
     }
   }
 
-  Future<LoopAction> _peek() async {
+  Future<LoopAction?> _peek(int startEpoch) async {
     final snap = await ctx.snapshot();
+    if (_stale(startEpoch)) return null;
     final transcript = snap?.transcript;
     if (snap == null || transcript == null) {
-      if (!busy()) setState(TurnState.idle);
+      if (_stale(startEpoch)) return null;
+      setState(TurnState.idle);
       return const Done();
     }
     final plugin = await ctx.env.plugin(snap.conversation);
+    if (_stale(startEpoch)) return null;
     final settings = await ctx.env.settings();
+    if (_stale(startEpoch)) return null;
     final action = loop.next(
       transcript,
       settings,
@@ -68,21 +85,20 @@ class TurnInspector {
       now: ctx.now(),
     );
     final last = transcript.assistants.lastOrNull;
-    if (!busy()) {
-      if (action is Done && action.limitReached) {
-        setView(limitReachedView);
-        setState(TurnState.error);
-      } else if (action is Done && action.tooLarge) {
-        setView(tooLargeView);
-        setState(TurnState.error);
-      } else {
-        setState(switch (action) {
-          AwaitConfirms() => TurnState.awaitingConfirm,
-          _ when last != null && last.state == AiMessageState.error =>
-            TurnState.error,
-          _ => TurnState.idle,
-        });
-      }
+    if (_stale(startEpoch)) return null;
+    if (action is Done && action.limitReached) {
+      setView(limitReachedView);
+      setState(TurnState.error);
+    } else if (action is Done && action.tooLarge) {
+      setView(tooLargeView);
+      setState(TurnState.error);
+    } else {
+      setState(switch (action) {
+        AwaitConfirms() => TurnState.awaitingConfirm,
+        _ when last != null && last.state == AiMessageState.error =>
+          TurnState.error,
+        _ => TurnState.idle,
+      });
     }
     return action;
   }

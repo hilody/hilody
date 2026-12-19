@@ -99,8 +99,22 @@ so swaps are seamless:
     Mobile: Enter inserts newline (send button submits).
 - **Cards (`lib/src/ai/ui/cards/`):**
   - `ConfirmCard`, `DoneCard`, `ErrorCard`, `LimitCard`, `SkippedCard`,
-    `UnknownResultCard`. `SkippedCard` derives its reason/refusal via
-    `skipFromResultText` (`skipped_card.dart`).
+    `UnknownResultCard`, `TurnNoticeCard`. `SkippedCard` derives its
+    reason/refusal via `skipFromResultText` (`skipped_card.dart`) and
+    distinguishes prior-action interruption from D5/D6 app-close interruption.
+  - `TurnNoticeCard` (`ChatTurnNoticeItem`, derived by `turnNoticeOf` /
+    `chatTurnNoticeProvider` outside `stored_error_card.dart`) appends a
+    trailing `[Thử lại]` notice on the newest non-flattened tool round for
+    app-close interruption, mid-batch save failure, or a failed Stop (without
+    changing `turnEdgesOf` or existing card keys). `ErrorCard` and
+    `TurnNoticeCard` both reset `_retrying` by awaiting `DriverStarted.done` in
+    `try/finally`.
+  - `UnknownResultCard` picks wording by cause (timeout, live interruption, or
+    app close), `ToolCard` drops its spinner and delegates to
+    `UnknownResultCard` for a `running` row when `turnState != runningTools`,
+    and `ConfirmCard` renders halted/Auto-mode `allowed` rows as skipped while
+    disabling Allow / Deny while `chatCardSettlementPendingProvider` (Stop debt
+    or restart recovery) is true.
   - Only cards of the latest turn are live (buttons, countdown, retry,
     `replayQueue`); older cards render read-only (event rows such as
     plugin/model switches do not start a newer turn, and an earlier `ErrorCard`

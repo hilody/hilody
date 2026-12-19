@@ -8864,6 +8864,14 @@
   "@aiChatCardWhyLimit": {
     "description": "Reason line of a call skipped because of the item limit."
   },
+  "aiChatCardWhyInterrupted": "An earlier action in this turn was interrupted.",
+  "@aiChatCardWhyInterrupted": {
+    "description": "Reason line of a call skipped after an earlier action in the same turn was interrupted."
+  },
+  "aiChatCardWhyClosed": "This turn was interrupted when Hilody closed.",
+  "@aiChatCardWhyClosed": {
+    "description": "Reason line of an allowed call skipped because Hilody closed before it started."
+  },
   "aiChatCardUnknownTitle": "Result unknown: {action}",
   "@aiChatCardUnknownTitle": {
     "description": "Title of a card whose write was cut off.",
@@ -8880,6 +8888,10 @@
   "aiChatCardUnknownTimedOut": "This took too long, so it is not known whether it finished.",
   "@aiChatCardUnknownTimedOut": {
     "description": "First sentence of the unknown-result card."
+  },
+  "aiChatCardUnknownInterrupted": "This action was interrupted, so it is not known whether it finished.",
+  "@aiChatCardUnknownInterrupted": {
+    "description": "First sentence of the unknown-result card when interrupted while Hilody stayed open."
   },
   "aiChatCardLookQueue": "Check the queue before asking the AI to do it again.",
   "@aiChatCardLookQueue": {
@@ -9100,6 +9112,11 @@
   "aiChatErrCutOffTitle": "The answer was cut off when Hilody closed",
   "aiChatErrCutOffBody": "What was received stays above. Hilody does not resend when it opens; tap Try again to let the AI go on.",
   "aiChatErrCutOffBodyEmpty": "Nothing of the answer had arrived when Hilody closed. Hilody does not resend when it opens; tap Try again to let the AI answer.",
+  "aiChatErrCutOffBodyActions": "The remaining actions did not run. Hilody does not resend when it opens; tap Try again to let the AI go on.",
+  "aiChatErrSaveFailedTitle": "Hilody could not save the result of the last action",
+  "aiChatErrSaveFailedBody": "The remaining actions did not run. Tap Try again to let the AI go on.",
+  "aiChatErrStopSaveFailedTitle": "Hilody could not save the Stop",
+  "aiChatErrStopSaveFailedBody": "The remaining actions did not run. Tap Try again to save it again.",
   "aiChatActionOpenPlugin": "Open plugin",
   "@aiChatActionOpenPlugin": {
     "description": "Button of the broken-plugin error card."

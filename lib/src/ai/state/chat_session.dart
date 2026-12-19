@@ -15,8 +15,10 @@ import '../../plugins/data/store/plugin_row_types.dart';
 import '../data/chat_turn_runner.dart';
 import '../data/conversation_store.dart';
 import '../data/loop_store_adapter.dart';
+import '../domain/loop/card_results.dart' show internalErrorView;
 import '../domain/loop/loop_driver.dart';
 import '../domain/loop/loop_state.dart';
+import '../domain/loop/stop_debt.dart';
 import '../domain/output/chat_readiness.dart';
 import '../domain/permission.dart';
 import '../domain/variables/title_rule.dart';
@@ -51,10 +53,16 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   final SerialChain _queue = SerialChain();
   Map<String, int>? _knownInstalls;
   bool _swept = false;
+  final Set<int> _recoveredConversations = {};
+  final Set<int> _liveSaveFailedConversations = {};
+  late StopDebtTracker _stopDebt;
 
   @override
   ChatSessionState build() {
+    _stopDebt = ref.read(aiStopDebtProvider);
+    _stopDebt.addListener(_syncSessionState);
     ref.onDispose(() {
+      _stopDebt.removeListener(_syncSessionState);
       unawaited(_closeDriver(notify: false));
       unawaited(_live.close());
     });
@@ -140,6 +148,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     final wasOpen = state.conversationId == id;
     if (wasOpen) await _closeDriver();
     await _store.delete(id);
+    _recoveredConversations.remove(id);
+    _liveSaveFailedConversations.remove(id);
+    _stopDebt.clear(id);
     if (wasOpen) await _openNew();
   });
 
@@ -148,6 +159,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
   Future<void> deleteAll() => _exclusive(() async {
     await _closeDriver();
     await _store.deleteAll();
+    _recoveredConversations.clear();
+    _liveSaveFailedConversations.clear();
+    _stopDebt.clearAll();
     for (final row in await installedChatRows(ref)) {
       try {
         await ref.read(pluginLogOpsProvider).clear(row.installId);
@@ -307,7 +321,9 @@ class ChatSessionController extends Notifier<ChatSessionState> {
 
   ConversationStore get _store => ref.read(aiConversationStoreProvider);
 
-  late final SessionEnvironment _env = SessionEnvironment(ref);
+  /// Built per call so each driver binds to the current [ref] and captures
+  /// app-scoped trackers while [ref] is valid.
+  SessionEnvironment get _env => SessionEnvironment(ref);
 
   /// Runs [op] while the driver runs no turn step and starts none; without a
   /// driver, just runs it.
@@ -348,25 +364,53 @@ class ChatSessionController extends Notifier<ChatSessionState> {
         _log.warning('startup sweep failed: ${e.runtimeType}', e, s);
       }
     }
+    final needsRecovery = !_recoveredConversations.contains(id);
     final driver = LoopDriver(
       conversationId: id,
       store: LoopStoreAdapter(ref.read(aiConversationStoreProvider)),
       runner: ChatTurnRunner(
         runner: ref.read(pluginRunnerProvider),
         idleTimeout: _idleTimeout,
-        onStatus: (s) => ref.read(chatStreamStatusProvider.notifier).set(s),
+        onStatus: (s) {
+          if (ref.mounted) ref.read(chatStreamStatusProvider.notifier).set(s);
+        },
       ),
       env: _env,
+      recoveryPending: needsRecovery,
+      onRecovered: () {
+        if (!ref.mounted) return;
+        _recoveredConversations.add(id);
+        _syncSessionState();
+      },
       onInternalError: (e, s) =>
           _log.warning('chat loop failure: ${e.runtimeType}', e, s),
     );
+    if (needsRecovery) {
+      await driver.recoverAfterRestart();
+    } else if (_stopDebt.hasDebt(id)) {
+      await driver.settlePendingStop();
+    }
+    if (!ref.mounted) {
+      await driver.dispose();
+      return;
+    }
+    if (identical(driver.lastView, internalErrorView)) {
+      _liveSaveFailedConversations.add(id);
+    }
     _driver = driver;
     _stateSub = driver.states.listen(_onTurnState);
     _liveSub = driver.liveText.listen((e) {
       _lastLive = e;
       if (!_live.isClosed) _live.add(e);
     });
-    state = ChatSessionState(conversationId: id);
+    state = ChatSessionState(
+      conversationId: id,
+      turnState: driver.turnState,
+      lastView: driver.lastView,
+      hasStopDebt: _stopDebt.hasDebt(id),
+      recoveryPending: driver.recoveryPending,
+      liveSaveFailed: _liveSaveFailedConversations.contains(id),
+    );
     await driver.inspect();
   }
 
@@ -375,11 +419,43 @@ class ChatSessionController extends Notifier<ChatSessionState> {
     if (turn != TurnState.streaming) {
       ref.read(chatStreamStatusProvider.notifier).clear();
     }
+    final driver = _driver;
+    final id = state.conversationId;
+    if (id != null && driver != null) {
+      if (identical(driver.lastView, internalErrorView)) {
+        _liveSaveFailedConversations.add(id);
+      } else if (turn == TurnState.streaming ||
+          (turn == TurnState.idle &&
+              driver.lastView == null &&
+              !_stopDebt.hasDebt(id) &&
+              !driver.recoveryPending)) {
+        _liveSaveFailedConversations.remove(id);
+      }
+    }
     state = ChatSessionState(
-      conversationId: state.conversationId,
+      conversationId: id,
       turnState: turn,
-      lastView: _driver?.lastView,
+      lastView: driver?.lastView,
+      hasStopDebt: id != null && _stopDebt.hasDebt(id),
+      recoveryPending: driver?.recoveryPending ?? false,
+      liveSaveFailed: id != null && _liveSaveFailedConversations.contains(id),
     );
+  }
+
+  void _syncSessionState() {
+    if (!ref.mounted) return;
+    final driver = _driver;
+    final id = state.conversationId;
+    if (driver == null || id == null || driver.conversationId != id) return;
+    final next = ChatSessionState(
+      conversationId: id,
+      turnState: driver.turnState,
+      lastView: driver.lastView,
+      hasStopDebt: _stopDebt.hasDebt(id),
+      recoveryPending: driver.recoveryPending,
+      liveSaveFailed: _liveSaveFailedConversations.contains(id),
+    );
+    if (next != state) state = next;
   }
 
   /// Stops the turn and waits for it, then drops the driver.

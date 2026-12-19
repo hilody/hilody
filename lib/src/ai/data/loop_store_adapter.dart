@@ -159,6 +159,23 @@ class LoopStoreAdapter implements LoopStore {
   );
 
   @override
+  Future<int?> closeOpenCards(
+    int conversationId, {
+    required List<AiPart>? Function(AiMessage card) skipParts,
+    List<AiPart>? appendUser,
+  }) async {
+    try {
+      return await store.closeOpenCards(
+        conversationId,
+        skipParts: skipParts,
+        appendUser: appendUser,
+      );
+    } on AiStoreTooLarge catch (e) {
+      throw LoopStoreTooLarge(e.what);
+    }
+  }
+
+  @override
   Future<void> endTurn(int turnId) async {
     await store.endTurn(turnId);
   }

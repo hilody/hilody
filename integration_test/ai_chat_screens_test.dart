@@ -5,12 +5,14 @@ import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/domain/output/chat_readiness.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_draft.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_inputs.dart';
 import 'package:hilody/src/ai/state/chat_view/composer_view.dart';
+import 'package:hilody/src/ai/ui/cards/turn_notice_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../test/ai/ui/cards/card_harness.dart'
@@ -83,6 +85,33 @@ AiMessage _skippedRow(String text, ConfirmStatus? status) => toolRow(
     _createCall,
     if (status != null) ConfirmPart(callId: _createCall.id, status: status),
     errorResult(_createCall, text),
+  ],
+);
+
+final _queueCall = writeCall('queue_tracks', {
+  'trackIds': [100, 101, 102, 103, 104],
+}, id: 't1-r1-1');
+
+final _playlistCall = writeCall('create_playlist', {
+  'name': 'Giống Lạc trôi',
+  'trackIds': [100, 101, 102, 103, 104, 105],
+}, id: 't1-r1-2');
+
+final _playCall = writeCall('play_tracks', {
+  'trackIds': [100, 101, 102],
+}, id: 't1-r1-3');
+
+AiMessage _doneWrite(int id, ToolCallPart call, {int added = 5}) => toolRow(
+  id,
+  state: AiMessageState.done,
+  parts: [
+    call,
+    ToolResultPart(
+      id: call.id,
+      name: call.name,
+      content: const [TextPart('{"ok":true}')],
+    ),
+    DonePart(callId: call.id, added: songsOf(added)),
   ],
 );
 
@@ -598,6 +627,289 @@ void main() {
       expect(find.text('Thử lại sau 28 giây'), findsOneWidget);
       expect(c.session.calls, isNot(contains('retry')));
       await c.shot('19-error-rate-limit');
+    });
+  });
+
+  group('interrupted turns', () {
+    perShell('crash after restart with dropped actions', (tester, shell) async {
+      final c = await openChat(tester, shell);
+      await c.messages([
+        _user(1, 'Thêm 5 bài vào hàng đợi, tạo playlist rồi phát luôn nhé'),
+        _answer(2, [_queueCall, _playlistCall, _playCall]),
+        toolRow(3, state: AiMessageState.unknown, parts: [_queueCall]),
+        toolRow(
+          4,
+          state: AiMessageState.skipped,
+          parts: [
+            _playlistCall,
+            errorResult(_playlistCall, interruptedSkippedText),
+          ],
+        ),
+        toolRow(
+          5,
+          state: AiMessageState.skipped,
+          parts: [_playCall, errorResult(_playCall, interruptedSkippedText)],
+        ),
+      ]);
+      expect(
+        find.text('Không rõ kết quả: thêm 5 bài vào hàng đợi'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Hilody bị đóng khi việc này đang chạy nên không biết đã xong chưa. '
+          'Xem Hàng đợi trước khi nhờ AI làm lại.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Không chạy'), findsNWidgets(2));
+      expect(
+        find.text('Việc trước trong lượt này bị gián đoạn.'),
+        findsNWidgets(2),
+      );
+      expect(find.byType(TurnNoticeCard), findsOneWidget);
+      expect(find.text('Lượt trả lời bị ngắt khi đóng Hilody'), findsOneWidget);
+      expect(
+        find.text(
+          'Các việc còn lại không chạy. Hilody không tự gửi lại khi mở; '
+          'bấm Thử lại để AI làm tiếp.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Thử lại'), findsOneWidget);
+      await c.shot('20-cut-close-dropped');
+    });
+
+    perShell('crash on the last/only call keeps the 25/11 body', (
+      tester,
+      shell,
+    ) async {
+      final c = await openChat(tester, shell);
+      await c.messages([
+        _user(1, 'Thêm 5 bài vào hàng đợi giúp mình'),
+        _answer(2, [_queueCall]),
+        toolRow(3, state: AiMessageState.unknown, parts: [_queueCall]),
+      ]);
+      expect(
+        find.text('Không rõ kết quả: thêm 5 bài vào hàng đợi'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Hilody bị đóng khi việc này đang chạy nên không biết đã xong chưa. '
+          'Xem Hàng đợi trước khi nhờ AI làm lại.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Không chạy'), findsNothing);
+      expect(find.byType(TurnNoticeCard), findsOneWidget);
+      expect(find.text('Lượt trả lời bị ngắt khi đóng Hilody'), findsOneWidget);
+      expect(
+        find.text(
+          'Phần đã nhận vẫn ở trên. Hilody không tự gửi lại khi mở; '
+          'bấm Thử lại để AI làm tiếp.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Các việc còn lại không chạy'), findsNothing);
+      expect(find.text('Thử lại'), findsOneWidget);
+      await c.shot('21-cut-close-last-call');
+    });
+
+    perShell('D5: allowed never-started card skipped with close reason', (
+      tester,
+      shell,
+    ) async {
+      final c = await openChat(tester, shell);
+      await c.messages([
+        _user(1, 'Thêm 5 bài vào hàng đợi rồi tạo playlist'),
+        _answer(2, [_queueCall, _playlistCall]),
+        _doneWrite(3, _queueCall),
+        toolRow(
+          4,
+          state: AiMessageState.skipped,
+          parts: [
+            _playlistCall,
+            ConfirmPart(
+              callId: _playlistCall.id,
+              status: ConfirmStatus.denied,
+              reason: 'interrupted',
+            ),
+            errorResult(_playlistCall, interruptedSkippedText),
+          ],
+        ),
+      ]);
+      expect(find.text('Đã làm: thêm 5 bài vào hàng đợi'), findsOneWidget);
+      expect(find.text('Không chạy'), findsOneWidget);
+      expect(
+        find.text(
+          'Tạo playlist “Giống Lạc trôi” · 6 bài · không có gì thay đổi',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Lượt bị gián đoạn khi đóng Hilody.'), findsOneWidget);
+      expect(find.byType(TurnNoticeCard), findsOneWidget);
+      expect(find.text('Lượt trả lời bị ngắt khi đóng Hilody'), findsOneWidget);
+      expect(
+        find.text(
+          'Các việc còn lại không chạy. Hilody không tự gửi lại khi mở; '
+          'bấm Thử lại để AI làm tiếp.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Thử lại'), findsOneWidget);
+      await c.shot('22-cut-close-never-started');
+    });
+
+    perShell('save failure while open: live error, no spinner, Auto skipped', (
+      tester,
+      shell,
+    ) async {
+      final c = await openChat(tester, shell);
+      c.container
+          .read(fakeChatBindingProvider.notifier)
+          .set(permission: AiPermission.auto);
+      c.session.setTurn(TurnState.error);
+      c.session.setView(internalErrorView);
+      await c.messages([
+        _user(1, 'Thêm 5 bài vào hàng đợi rồi tạo playlist'),
+        _answer(2, [_queueCall, _playlistCall]),
+        toolRow(3, state: AiMessageState.running, parts: [_queueCall]),
+        toolRow(4, state: AiMessageState.allowed, parts: [_playlistCall]),
+      ]);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(
+        find.text('Không rõ kết quả: thêm 5 bài vào hàng đợi'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Việc này bị gián đoạn, không rõ đã xong chưa. '
+          'Xem Hàng đợi trước khi nhờ AI làm lại.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Không chạy'), findsOneWidget);
+      expect(
+        find.text(
+          'Tạo playlist “Giống Lạc trôi” · 6 bài · không có gì thay đổi',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Việc trước trong lượt này bị gián đoạn.'),
+        findsOneWidget,
+      );
+      expect(find.byType(TurnNoticeCard), findsOneWidget);
+      expect(
+        find.text('Hilody chưa lưu được kết quả của việc vừa làm'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Các việc còn lại không chạy. Bấm Thử lại để AI làm tiếp.'),
+        findsOneWidget,
+      );
+      expect(find.text('Thử lại'), findsOneWidget);
+      await c.shot('23-save-failed');
+    });
+
+    perShell('stop save failed: Stop notice and Allow / Deny disabled', (
+      tester,
+      shell,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final call = writeCall('create_playlist', {
+        'name': 'Giống Lạc trôi',
+        'trackIds': [100, 101, 102],
+      }, id: 't1-r1-1');
+      final c = await openChat(
+        tester,
+        shell,
+        preview: ToolPreview(summary: 'Giống Lạc trôi', tracks: songsOf(3)),
+      );
+      c.session.setTurn(TurnState.error);
+      c.session.setView(internalErrorView);
+      c.session.setStopDebt(true);
+      await c.messages([
+        _user(1, 'Tạo playlist giống Lạc trôi giúp mình'),
+        _answer(2, [call]),
+        toolRow(
+          3,
+          state: AiMessageState.pending,
+          parts: [
+            call,
+            ConfirmPart(callId: call.id, status: ConfirmStatus.pending),
+          ],
+        ),
+      ]);
+      expect(
+        find.text('Tạo playlist “Giống Lạc trôi” · 3 bài'),
+        findsOneWidget,
+      );
+      expect(find.byType(TurnNoticeCard), findsOneWidget);
+      expect(find.text('Hilody chưa lưu được lệnh Dừng'), findsOneWidget);
+      expect(
+        find.text('Các việc còn lại không chạy. Bấm Thử lại để lưu lại.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('AI làm tiếp'), findsNothing);
+      expect(find.text('Thử lại'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('Cho phép')),
+        isSemantics(isEnabled: false),
+      );
+      expect(
+        tester.getSemantics(find.text('Từ chối')),
+        isSemantics(isEnabled: false),
+      );
+      await c.shot('24-stop-save-failed');
+      handle.dispose();
+    });
+
+    perShell('control: Ask-mode read allowed card next to pending write (F1)', (
+      tester,
+      shell,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final readCall = writeCall('search_library', {
+        'query': 'synth-pop',
+      }, id: 't1-r1-1');
+      final writeSibling = writeCall('queue_tracks', {
+        'trackIds': [100, 101, 102],
+      }, id: 't1-r1-2');
+      final c = await openChat(tester, shell);
+      c.session.setTurn(TurnState.awaitingConfirm);
+      await c.messages([
+        _user(1, 'Tìm bài synth-pop rồi thêm vào hàng đợi'),
+        _answer(2, [readCall, writeSibling]),
+        toolRow(3, state: AiMessageState.allowed, parts: [readCall]),
+        toolRow(
+          4,
+          state: AiMessageState.pending,
+          parts: [
+            writeSibling,
+            ConfirmPart(callId: writeSibling.id, status: ConfirmStatus.pending),
+          ],
+        ),
+      ]);
+      expect(find.text('Tìm trong thư viện'), findsOneWidget);
+      expect(find.text('Thêm 3 bài vào hàng đợi'), findsOneWidget);
+      expect(find.text('Không chạy'), findsNothing);
+      expect(
+        find.text('Việc trước trong lượt này bị gián đoạn.'),
+        findsNothing,
+      );
+      expect(find.byType(TurnNoticeCard), findsNothing);
+      expect(
+        tester.getSemantics(find.text('Cho phép')),
+        isSemantics(isEnabled: true),
+      );
+      expect(
+        tester.getSemantics(find.text('Từ chối')),
+        isSemantics(isEnabled: true),
+      );
+      await c.shot('25-ask-read-allowed-control');
+      handle.dispose();
     });
   });
 }

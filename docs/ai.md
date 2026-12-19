@@ -138,16 +138,47 @@ refuse them.
     `Done(limitReached: true)`, `TurnInspector` reports `TurnState.error` with
     the limit card, and `retry` never starts a model round or runs open calls
     (a new user message starts a new turn normally).
-  - **Failed skip / result transition safety (`tool_batch.dart`, `chat_loop.dart`):**
+  - **Failed skip / result transition safety (`tool_batch.dart`, `chat_loop.dart`, `card_results.dart`, `loop_driver.dart`):**
     If a sibling skip or a result transition throws, `ToolBatch` stops the batch
     immediately (`BatchEnd.failed`, no further calls run) and the turn ends in
-    `TurnState.error`. On a later retry, open `allowed` / `pending` rows in a
-    halted, limited, stopped, or too-large round are skipped first (`SkipCards`
-    and re-check in `ToolBatch._runOne`) and never executed; `done` writes that
-    settled during grace or after Stop — and `ToolBatch` stop-skipped rows —
-    persist `ErrorPart(batchHaltedCode)` / `ErrorPart(batchStoppedCode)` so a
-    fresh driver still recognizes the halt.
-  - **Tool timeouts and cooperative write cancellation (`tool_batch.dart`, `write_tool_base.dart`, `tool_env.dart`):**
+    `TurnState.error` (`internalErrorView`; a failing `HealRunning` transition
+    also sets `internalErrorView` and goes through `_finish(TurnState.error)`).
+    **Fail-closed barrier:** any tool row of the round left `unknown` or `error`
+    without a `ToolResultPart` (healed from `running`, swept after a crash, or
+    marked `error(too_large)` when result parts exceeded the row cap), or
+    already `skipped` with `reason == 'interrupted'` / `interruptedSkippedText`
+    (for instance after a partly completed restart recovery), blocks all
+    remaining `allowed` siblings: `haltedRoundSkip` skips them with
+    `interruptedSkippedText` (`reason: 'interrupted'`) instead of running them,
+    and `_missingResultText` maps result-less `running` and `error` rows (like
+    `unknown`) to unknown-result wording (never "did not run" or "The tool
+    failed"). For flights started by `send`, `allow`, or `deny`,
+    that barrier skip halts the turn (`haltTurn: true`); for flights started by
+    `retry()`, it uses `haltTurn: false` (preserved across a wake in the same
+    pump until the first model attempt) so the loop closes the remaining cards
+    as interrupted and asks the model again with what happened. On a later retry
+    in a halted, limited, stopped, or too-large round, open `allowed` / `pending`
+    rows are still skipped first (`SkipCards` and re-check in `ToolBatch._runOne`)
+    and never executed: timed-out writes that settle in grace (`done`, or plain
+    `error` other than `*BeforeChange`) persist `ErrorPart(batchHaltedCode)`, and
+    any row finished while `stopRequested` (`done`, `error`, or timed-out read,
+    unless a higher-priority limit/halted/timeout/`*BeforeChange` marker is
+    already written) — plus `ToolBatch` stop-skipped rows — persists
+    `ErrorPart(batchStoppedCode)` so a fresh driver still recognizes the halt.
+    `_isToolCard` checks `isLimitToolRow` (not any `ErrorPart`) so `error` tool
+    rows carrying those markers stay visible as `ChatToolItem`, `ToolCard`
+    renders a stray `running` row as `UnknownResultCard` with no spinner when
+    `turnState != TurnState.runningTools`, `SkippedCard` maps
+    `SkipReason.interrupted` (from `confirm.reason == 'interrupted'` or
+    `interruptedSkippedText`, checked before `ConfirmStatus.denied`) to the
+    generic skipped label with its interruption/closed reason, and
+    `ConfirmCard` renders waiting Auto-mode / halted `allowed` cards as skipped
+    while disabling Allow / Deny whenever Stop debt or restart recovery is
+    pending (`chatCardSettlementPendingProvider`). A trailing
+    `ChatTurnNoticeItem` (`TurnNoticeCard`, outside `stored_error_card.dart`)
+    is derived from the newest non-flattened tool round by `turnNoticeOf` /
+    `chatTurnNoticeProvider` for crash, save-failure, and failed-Stop notices.
+  - **Tool timeouts and cooperative write cancellation (`tool_batch.dart`, `write_tool_base.dart`, `tool_env.dart`, `loop_context.dart`):**
     Each tool run gets a cooperative `ToolEnv.cancelled` flag (`timedOut ||
     stopRequested`) checked by `WriteTool.call` after `plan()` and before
     `execute()`. Pressing Stop cancels a write that has not started writing
@@ -165,23 +196,92 @@ refuse them.
     the turn ends as a limit, like any limit (`BatchEnd.limit`). When a Stop
     came before the timeout, a cancelled write keeps the stop wording. A hung
     `execute()` past the grace cannot be killed in Dart — only kept from
-    running anything after it in the turn. The wait for the tool itself is
-    bounded by `toolTimeout + writeGrace` (35 s); `stop()` / `dispose()` /
-    `runExclusive` also wait for the store writes around it and, in ask mode,
-    for a write's preview, which have no deadline of their own.
-- **Single flight and concurrency (`loop_driver.dart`, `flight_gate.dart`, `model_round.dart`):**
+    running anything after it in the turn; **detached-write guard:** an
+    app-scoped `DetachedWriteTracker` (`aiDetachedWritesProvider`, passed via
+    `LoopEnvironment.detachedWrites`) tracks detached timed-out write futures
+    across every conversation and driver disposal until each settles (value or
+    error); driver `dispose()` drops only subscriptions and stops the active
+    flight. While any detached write is unsettled, reads before a guarded write
+    still run, and when a write reaches `ToolBatch._runOne` it is skipped with
+    `writeStillRunningText` and halts the batch (`BatchEnd.halt`), so every
+    later card in that batch — later reads included — is skipped with
+    `writeStillRunningText`. A timed-out write that never settles blocks AI
+    writes in every conversation until the app restarts (D4); the user sees each
+    refused write (and later cards in its batch) as a skipped card
+    (`SkippedCard`, carrying `writeStillRunningText` for the model) and the turn
+    ends idle with no separate banner. The wait for the tool itself is bounded by `toolTimeout + writeGrace`
+    (35 s); `stop()` / `dispose()` / `runExclusive` also wait for the store
+    writes around it and, in ask mode, for a write's preview, which have no
+    deadline of their own.
+- **Single flight, atomic `send`, and durable Stop (`loop_driver.dart`, `flight_gate.dart`, `stop_debt.dart`, `card_answers.dart`, `model_round.dart`):**
   at most one in-flight turn; `send` / `retry` while it runs return `DriverBusy`
   (dropped, never queued). Allow and Deny are compare-and-set answers on the
-  stored card, so they work during a flight and two Allows run the tool once. A
-  model round starts only via `ConversationStore.appendIfLatest(expectedSeq:)`
-  in one transaction, so a round never starts on a transcript that moved; one
-  lost compare re-reads, and a second lost compare in a row ends the turn in
-  `error` with an error card (never silently). Plugin and model switches run
-  under `runExclusive` (stop and await the flight first). A user Stop always
-  wins (`FlightGate.userStopPending` is checked on every release: open cards
-  denied, turn ends). Switching to `readOnly` denies pending or allowed write
-  calls at once (`applyPermission`). A call in the final round, an unknown tool,
-  or unparsed arguments gets an error result and never runs.
+  stored card (`CardAnswers.answer` distinguishes `won`, `moved`, and `failed`:
+  `deny` and `expire` re-read via `openCards` only on `moved`, never on a store
+  failure, and a failing `ExpireCards` step ends in `TurnState.error` with
+  `internalErrorView`), so they
+  work during a flight and two Allows run the tool once. **Loop progress &
+  damaged-call quarantine (`tool_batch.dart`, `card_answers.dart`,
+  `loop_driver.dart`):** a tool card whose call part decoded as `UnknownPart`
+  (`callOf == null`) is quarantined with a state-only transition to `skipped`
+  (leaving `UnknownPart` intact; model input fills `'This call did not run.'`
+  via `wireTurn`, `flattenTurnIn` accepts it, and `SkippedCard` renders it) in
+  `ToolBatch._trySkip`, `ToolBatch._runOne`, `CardAnswers.expire`,
+  `CardAnswers.skipAllowed`, and `ConversationStore.closeOpenCards`. In
+  addition, `LoopDriver._pump` computes a progress fingerprint `(action kind,
+  snap.revision, sorted id:state of every latest-turn row)` for `ExpireCards`,
+  `HealRunning`, `SkipCards`, and `RunTools` (excluding `AwaitConfirms` and
+  `RunModel`, which is bounded by `_lostInARow`): seeing the same fingerprint
+  twice in a row reports once and ends in `TurnState.error`
+  (`internalErrorView`) instead of spinning. `send` closes all open
+  (`pending` / `allowed`) cards with `newMessageText`, moves any stray `running`
+  rows to `unknown`, and appends the user message atomically in one
+  `ConversationStore.closeOpenCards` transaction (size-checking `appendUser` up
+  front so failures roll back everything and report `NoticeSendFailed`; rows
+  missing a `ToolCallPart` or whose encoded skip parts exceed `partsJsonBytes`
+  fall back to state-only quarantine). A model round starts only via
+  `ConversationStore.appendIfLatest(expectedSeq:)` in one transaction, so a
+  round never starts on a transcript that moved; one lost compare re-reads, and
+  a second lost compare in a row ends the turn in `error` with an error card
+  (never silently). Plugin and model switches run under `runExclusive` (stop and
+  await the flight first; switch cleanup skips only `allowed` cards with bare
+  `stoppedByUserText` so `pending` cards stay approvable, and `runExclusive`
+  preserves `TurnState.error` + `_lastView` if switch cleanup fails). A user
+  Stop always wins (`FlightGate.userStopPending` is checked on every release)
+  and closes all open cards + heals `running -> unknown` atomically via
+  `closeOpenCards` with `stoppedByUserText`, `reason: 'stopped'`, and
+  `ErrorPart(batchStoppedCode)`. A queued Stop (`_endPendingUserStop`) preserves
+  the finished flight's `TurnState.error` + view when that flight ended in
+  error, while a parked Stop after an older error ends `idle` when it succeeds.
+  **Session-scoped Stop latch (`StopDebtTracker` / `aiStopDebtProvider`):**
+  captured while `Ref` is valid (so provider invalidation during an in-flight
+  Stop never reads a disposed `Ref`) and registered synchronously with an
+  ownership token when a Stop close begins (a successful close clears only its
+  own token, so a stale completion cannot clear newer debt or resurrect settled
+  debt). If a user Stop cannot commit (including Stop arriving during a paused
+  unmarked result write or a failed prerequisite recovery read / `send` early
+  return), the latch stays set across driver replacement and is enforced both
+  at the top of `_pump` (every flight/kick route) and at entry points (`allow`,
+  `deny`, `retry`, `applyPermission`): they retry the Stop close first and end
+  in `TurnState.error` (`internalErrorView`) while it still fails without
+  reaching `RunTools` or `RunModel`. Opening a conversation settles pending
+  Stop debt (`recoverAfterRestart` / `settlePendingStop`) before publishing or
+  inspecting the driver, and `TurnInspector` discards stale publications or
+  card expiries if a flight, Stop, recovery, or Stop debt superseded its
+  snapshot. `allow` / `deny` observe active and queued user Stops
+  (`_stopEpoch`, `_stopClosing`, `userStopPending`) so an answer racing a
+  queued or in-flight Stop never kicks a model round after a clean Stop (and
+  still routes through `_pump` while debt remains). `retry` with Stop debt
+  commits the Stop close; when an interrupted barrier is present it closes open
+  siblings as `interrupted` and asks the model once (D4), while a Stop-only
+  round ends `idle` with no model round. A failed `send` without a queued Stop
+  preserves/re-kicks a queued Allow waiting on a switch. Debt clears only when
+  the matching Stop close, a new `send`, or a conversation `delete` /
+  `deleteAll` commits (after the store delete, before plugin log cleanup;
+  restart gap: in-memory only; D5 restart recovery closes `allowed` cards after
+  a restart anyway). Switching to `readOnly` denies pending or allowed write
+  calls at once (`applyPermission`). A call in the final round, an unknown
+  tool, or unparsed arguments gets an error result and never runs.
 - **Streaming runner (`lib/src/ai/data/chat_turn_runner.dart`):**
   Runs one `PluginKind.aiChat` streaming script per round with
   `chatRunTimeout = 300 s` and manifest `chat.idleTimeoutSec`. A monotonic
@@ -250,15 +350,37 @@ refuse them.
     error text.
   - `changes` stream coalesces notifications once per microtask (never firing on
     `live_text` flushes).
-- **Turn flattening & crash recovery (`conversation_maintenance.dart`):**
-  - `flattenTurnIn` strips tool call/result parts and `provider_json` together
-    (never leaving an orphan call without its provider blob) while retaining
-    `DonePart`, `ConfirmPart`, and `ErrorPart` so UI cards and `TurnItemUsage`
-    caps survive. Refuses to flatten a turn with any live state
-    (`streaming`, `pending`, `allowed`, `running`).
+- **Turn flattening & crash recovery (`conversation_maintenance.dart`, `chat_session.dart`, `loop_driver.dart`):**
+  - `flattenTurnIn` strips tool call/result parts, `provider_json`, and internal
+    barrier markers (`ErrorPart(batchHaltedCode)` / `ErrorPart(batchStoppedCode)`)
+    together (never leaving an orphan call without its provider blob; a tool row
+    left empty is deleted) while retaining `DonePart`, `ConfirmPart`, and
+    `limitReachedCode` `ErrorPart` so UI cards and `TurnItemUsage` caps survive.
+    Refuses to flatten a turn with any live state (`streaming`, `pending`,
+    `allowed`, `running`).
   - `ConversationStore.sweepAfterCrash()` runs once, on the first chat open
-    (`ChatSession._start`): stray `streaming` rows become `stopped` (live text
-    kept, capped at `liveTextBytes`, plus an `ErrorPart` with code
+    (`ChatSessionController._start`): stray `streaming` rows become `stopped`
+    (live text kept, capped at `liveTextBytes`, plus an `ErrorPart` with code
     `cutOffByClose`), and stray `running` tool calls become `unknown`. Provider
     blobs stay; nothing calls the model. An `unknown` write is **never**
     automatically re-executed because side effects may already have committed.
+  - **Restart recovery for unstarted allowed cards (D5 / D6):** once per app run
+    per conversation (`ChatSessionController._recoveredConversations`), before
+    the driver is exposed for any armed action, `LoopDriver.recoverAfterRestart()`
+    checks the latest round: when it has at least one unstarted `allowed` (or
+    `running`) card or an interrupted barrier from a partial recovery, **all**
+    open cards of that round (`allowed` and `pending`) are closed atomically in
+    one transaction via `ConversationStore.closeOpenCards` as interrupted
+    (`interruptedSkippedText`, `reason: 'interrupted'`, or the round's existing
+    limit/too-large/halt skip wording if already set; any `running` rows of the
+    conversation become `unknown`; a row missing its `ToolCallPart` or whose
+    encoded skip parts exceed `partsJsonBytes` is quarantined via a state-only
+    move to `skipped`, parts unchanged; any error rolls back everything). A round with only `pending` cards stays untouched so
+    the user can approve or let them expire normally. Recovery succeeds when the
+    transaction commits (or no close was needed); on failure, `LoopDriver` keeps
+    recovery pending and ends in `TurnState.error` (`internalErrorView`), gating
+    every armed operation (`retry`, `allow`, `deny`, `send`), `stop`, and
+    read-only permission cleanup (`applyPermission` — the permission itself is
+    persisted immediately, while `denyOpenWrites` waits behind recovery and runs
+    only after recovery succeeds) so no old call can ever execute or have its
+    interruption evidence erased.

@@ -423,6 +423,45 @@ void main() {
     );
   });
 
+  test(
+    'a running tool row without a result maps to unknown-result wording',
+    () {
+      final running = row(AiMessageRole.tool, [
+        callPart('t1-r1-0'),
+      ], state: AiMessageState.running);
+      final history = [
+        user('go'),
+        row(AiMessageRole.assistant, [callPart('t1-r1-0')], blob: '{"s":1}'),
+        running,
+      ];
+      final tool = messagesOf(build(history)).last;
+      final parts = (tool['parts']! as List).cast<Map<String, Object?>>();
+      final text =
+          ((parts.single['content']! as List).single as Map)['text']! as String;
+      expect(text, contains('The result is unknown'));
+      expect(text, isNot(contains('did not run')));
+    },
+  );
+
+  test('a result-less error tool row (oversize after running) maps to '
+      'unknown-result wording, not "The tool failed"', () {
+    final oversizeError = row(AiMessageRole.tool, [
+      callPart('t1-r1-0'),
+    ], state: AiMessageState.error);
+    final history = [
+      user('go'),
+      row(AiMessageRole.assistant, [callPart('t1-r1-0')], blob: '{"s":1}'),
+      oversizeError,
+    ];
+    final tool = messagesOf(build(history)).last;
+    final parts = (tool['parts']! as List).cast<Map<String, Object?>>();
+    final text =
+        ((parts.single['content']! as List).single as Map)['text']! as String;
+    expect(text, contains('The result is unknown'));
+    expect(text, isNot(contains('The tool failed')));
+    expect(text, isNot(contains('did not run')));
+  });
+
   test('an oversize marker or unreadable blob flattens an older turn', () {
     List<HistoryRow> older(String blob) => [
       user('go'),

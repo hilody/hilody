@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../database/database.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/conversation/parts_codec.dart';
+import '../domain/loop/card_results.dart';
 import 'conversation_rows.dart';
 
 // Turns, flattening, blob caps and the startup sweep of the conversation
@@ -93,7 +94,11 @@ Future<void> _flattenTool(AppDatabase db, AiMessageRow r) async {
   try {
     kept = [
       for (final p in decodeParts(r.partsJson))
-        if (p is! ToolCallPart && p is! ToolResultPart) p,
+        if (p is! ToolCallPart &&
+            p is! ToolResultPart &&
+            !(p is ErrorPart &&
+                (p.code == batchHaltedCode || p.code == batchStoppedCode)))
+          p,
     ];
   } on AiPartsException {
     // Nothing readable to keep.

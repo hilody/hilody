@@ -1,18 +1,30 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KCappedList;
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/conversation/track_ref_snapshot.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/loop/driver_results.dart';
+import 'package:hilody/src/ai/domain/loop/loop_state.dart';
+import 'package:hilody/src/ai/domain/permission.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/state/chat_messages_provider.dart';
+import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/state/chat_view/card_view.dart';
+import 'package:hilody/src/ai/ui/cards/turn_notice_card.dart';
+import 'package:hilody/src/ai/ui/message_list.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../support/async_settle.dart';
 import '../../../support/hilody_ui_finders.dart';
+import '../../state/chat_harness.dart';
 import '../support/chat_list_harness.dart';
+import '../support/chat_ui_support.dart';
 import 'card_harness.dart';
 
 final _call = writeCall('create_playlist', {
@@ -490,4 +502,551 @@ void main() {
     expect(find.text('Mở hàng đợi'), findsOneWidget);
     expectButtonAtEnd(tester, 'Mở hàng đợi');
   });
+
+  group('interrupted / unsettled state (state 5 and req 7)', () {
+    testWidgets(
+      'F1: Ask-mode mixed round read card (allowed, no ConfirmPart) stays '
+      'normal while a write sibling is pending',
+      (tester) async {
+        final readCall = writeCall('search_library', {
+          'query': 'synth-pop',
+        }, id: 't1-r1-1');
+        final writeSibling = writeCall('queue_tracks', {
+          'trackIds': [1, 2],
+        }, id: 't1-r1-2');
+        final assistant = chatMessage(
+          2,
+          role: AiMessageRole.assistant,
+          state: AiMessageState.complete,
+          parts: [readCall, writeSibling],
+        );
+        final allowedRead = toolRow(
+          3,
+          state: AiMessageState.allowed,
+          parts: [readCall],
+        );
+        final pendingWrite = toolRow(
+          4,
+          state: AiMessageState.pending,
+          parts: [
+            writeSibling,
+            ConfirmPart(callId: writeSibling.id, status: ConfirmStatus.pending),
+          ],
+        );
+        final setup = await pumpCard(
+          tester,
+          allowedRead,
+          messages: [userRow(1), assistant, allowedRead, pendingWrite],
+        );
+        setup.session.setTurn(TurnState.awaitingConfirm);
+        await settle(tester);
+
+        expect(find.text('Tìm trong thư viện'), findsOneWidget);
+        expect(find.text('Không chạy'), findsNothing);
+        expect(
+          find.text('Việc trước trong lượt này bị gián đoạn.'),
+          findsNothing,
+        );
+        final card = tester.widget<KActionCard>(find.byType(KActionCard));
+        expect(card.tone, KActionCardTone.normal);
+      },
+    );
+
+    testWidgets(
+      'F1: Auto-mode allowed card during streaming commit window stays normal',
+      (tester) async {
+        final call = writeCall('create_playlist', {
+          'name': 'Dua Lipa mix',
+          'trackIds': [1, 2, 3, 4, 5],
+        }, id: 't1-r1-1');
+        final assistant = chatMessage(
+          2,
+          role: AiMessageRole.assistant,
+          state: AiMessageState.complete,
+          parts: [call],
+        );
+        final autoAllowed = toolRow(
+          3,
+          state: AiMessageState.allowed,
+          parts: [call],
+        );
+        final setup = await pumpCard(
+          tester,
+          autoAllowed,
+          messages: [userRow(1), assistant, autoAllowed],
+        );
+        setup.session.setTurn(TurnState.streaming);
+        await settle(tester);
+
+        expect(
+          find.text('Tạo playlist “Dua Lipa mix” · 5 bài'),
+          findsOneWidget,
+        );
+        expect(find.text('Tự động · Tạo playlist'), findsOneWidget);
+        expect(find.text('Không chạy'), findsNothing);
+        expect(
+          find.text('Việc trước trong lượt này bị gián đoạn.'),
+          findsNothing,
+        );
+        final card = tester.widget<KActionCard>(find.byType(KActionCard));
+        expect(card.tone, KActionCardTone.normal);
+      },
+    );
+
+    testWidgets(
+      'auto-mode allowed waiting card after error renders as skipped (state 5)',
+      (tester) async {
+        final firstCall = writeCall('queue_tracks', {
+          'trackIds': [1, 2, 3, 4, 5],
+        }, id: 't1-r1-1');
+        final secondCall = writeCall('create_playlist', {
+          'name': 'Dua Lipa mix',
+          'trackIds': [1, 2, 3, 4, 5],
+        }, id: 't1-r1-2');
+        final assistant = chatMessage(
+          2,
+          role: AiMessageRole.assistant,
+          state: AiMessageState.complete,
+          parts: [firstCall, secondCall],
+        );
+        final running = toolRow(
+          3,
+          state: AiMessageState.running,
+          parts: [firstCall],
+        );
+        // Auto mode: no ConfirmPart, state stays allowed when earlier save failed.
+        final autoAllowed = toolRow(
+          4,
+          state: AiMessageState.allowed,
+          parts: [secondCall],
+        );
+        final setup = await pumpCard(
+          tester,
+          autoAllowed,
+          messages: [userRow(1), assistant, running, autoAllowed],
+          view: internalErrorView,
+        );
+        setup.session.setTurn(TurnState.error);
+        await settle(tester);
+
+        expect(find.text('Không chạy'), findsOneWidget);
+        expect(
+          find.text(
+            'Tạo playlist “Dua Lipa mix” · 5 bài · không có gì thay đổi',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Việc trước trong lượt này bị gián đoạn.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Bạn đã cho phép'), findsNothing);
+        expectNoButtons();
+        final card = tester.widget<KActionCard>(find.byType(KActionCard));
+        expect(card.tone, KActionCardTone.finished);
+      },
+    );
+
+    testWidgets(
+      'F1: auto-mode allowed card renders state 5 on failed save or pending '
+      'recovery without a prior barrier row',
+      (tester) async {
+        final call = writeCall('create_playlist', {
+          'name': 'Dua Lipa mix',
+          'trackIds': [1, 2, 3, 4, 5],
+        }, id: 't1-r1-1');
+        final assistant = chatMessage(
+          2,
+          role: AiMessageRole.assistant,
+          state: AiMessageState.complete,
+          parts: [call],
+        );
+        final autoAllowed = toolRow(
+          3,
+          state: AiMessageState.allowed,
+          parts: [call],
+        );
+        final setup = await pumpCard(
+          tester,
+          autoAllowed,
+          messages: [userRow(1), assistant, autoAllowed],
+          view: internalErrorView,
+        );
+        setup.session.setTurn(TurnState.error);
+        await settle(tester);
+
+        expect(find.text('Không chạy'), findsOneWidget);
+        expect(
+          find.text('Việc trước trong lượt này bị gián đoạn.'),
+          findsOneWidget,
+        );
+
+        setup.session.setView(null);
+        setup.session.setTurn(TurnState.idle);
+        setup.session.setRecoveryPending(true);
+        await settle(tester);
+
+        expect(find.text('Không chạy'), findsOneWidget);
+        expect(find.text('Lượt bị gián đoạn khi đóng Hilody.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Allow and Deny stay enabled during in-flight Stop and disable only on '
+      'failed Stop debt or pending recovery',
+      (tester) async {
+        final setup = await pumpCard(tester, _row(), preview: _preview(2));
+        final allow = find.text('Cho phép');
+        final deny = find.text('Từ chối');
+
+        expect(tester.getSemantics(allow), isSemantics(isEnabled: true));
+        expect(tester.getSemantics(deny), isSemantics(isEnabled: true));
+
+        // Bare Stop debt (in-flight normal Stop, no error/internalErrorView):
+        // buttons must stay enabled.
+        setup.session.setStopDebt(true);
+        await settle(tester);
+        expect(tester.getSemantics(allow), isSemantics(isEnabled: true));
+        expect(tester.getSemantics(deny), isSemantics(isEnabled: true));
+
+        // Failed Stop (Stop debt + error + internalErrorView): disabled.
+        setup.session.setTurn(TurnState.error);
+        setup.session.setView(internalErrorView);
+        await settle(tester);
+        expect(tester.getSemantics(allow), isSemantics(isEnabled: false));
+        expect(tester.getSemantics(deny), isSemantics(isEnabled: false));
+        await tester.tap(allow, warnIfMissed: false);
+        await tester.tap(deny, warnIfMissed: false);
+        await settle(tester);
+        expect(_answers(setup), isEmpty);
+
+        setup.session.setStopDebt(false);
+        setup.session.setTurn(TurnState.awaitingConfirm);
+        setup.session.setView(null);
+        await settle(tester);
+        expect(tester.getSemantics(allow), isSemantics(isEnabled: true));
+        expect(tester.getSemantics(deny), isSemantics(isEnabled: true));
+
+        setup.session.setRecoveryPending(true);
+        await settle(tester);
+        expect(tester.getSemantics(allow), isSemantics(isEnabled: false));
+        expect(tester.getSemantics(deny), isSemantics(isEnabled: false));
+
+        setup.session.setRecoveryPending(false);
+        await settle(tester);
+        expect(tester.getSemantics(allow), isSemantics(isEnabled: true));
+        expect(tester.getSemantics(deny), isSemantics(isEnabled: true));
+      },
+    );
+
+    testWidgets(
+      'F2: normal Stop with closeOpenCards held shows no notice and does not '
+      'dim Allow/Deny; failing it and reopening shows notice and dims buttons',
+      (tester) async {
+        late _FailingCloseStore flakyStore;
+        late ChatHarness harness;
+        late int conv1;
+        await tester.runAsync(() async {
+          harness = await ChatHarness.create(
+            makeStore: (db) => flakyStore = _FailingCloseStore(db),
+          );
+          conv1 = await harness.session.newConversation();
+          await harness.store.setPermission(conv1, AiPermission.ask);
+          harness.engine.rounds.add(
+            ScriptedRound.calls([
+              {
+                'id': 'c1',
+                'name': 'queue_tracks',
+                'args': {
+                  'trackIds': [1, 2],
+                },
+              },
+            ]),
+          );
+          await harness.sendAndWait('thêm 2 bài');
+        });
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox());
+          await tester.runAsync(() => harness.dispose());
+        });
+
+        Widget buildChatView() => UncontrolledProviderScope(
+          container: harness.container,
+          child: MaterialApp(
+            locale: const Locale('vi'),
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            localizationsDelegates: [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) {
+                  final msgs = ref.watch(chatMessagesProvider(conv1)).value;
+                  if (msgs == null || msgs.messages.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return ChatMessageList(conversationId: conv1, messages: msgs);
+                },
+              ),
+            ),
+          ),
+        );
+
+        await tester.pumpWidget(buildChatView());
+        await pumpUntil(
+          tester,
+          () =>
+              find.text('Cho phép').evaluate().isNotEmpty &&
+              isSemantics(isEnabled: true)
+                  .matches(tester.getSemantics(find.text('Cho phép')), {}),
+          what:
+              'pending confirm card Allow button to finish preview and enable',
+        );
+
+        // Hold closeOpenCards on a completer while Stop is in flight.
+        final holdClose = Completer<void>();
+        final reachedClose = Completer<void>();
+        addTearDown(() {
+          if (!holdClose.isCompleted) holdClose.complete();
+        });
+        flakyStore.holdClose = holdClose;
+        flakyStore.reachedClose = reachedClose;
+        late Future<void> stopFuture;
+        await tester.runAsync(() async {
+          stopFuture = harness.session.stop();
+          await reachedClose.future;
+        });
+        await settle(tester);
+
+        // Stop debt is marked in flight, but close has not failed yet:
+        // no notice and Allow/Deny are not dimmed.
+        expect(harness.container.read(chatSessionProvider).hasStopDebt, isTrue);
+        expect(find.byType(TurnNoticeCard), findsNothing);
+        expect(
+          tester.getSemantics(find.text('Cho phép')),
+          isSemantics(isEnabled: true),
+        );
+        expect(
+          tester.getSemantics(find.text('Từ chối')),
+          isSemantics(isEnabled: true),
+        );
+
+        // Now fail the held close write: notice appears and Allow/Deny dim.
+        await tester.runAsync(() async {
+          flakyStore.failClose = true;
+          holdClose.complete();
+          await stopFuture;
+        });
+        await pumpUntil(
+          tester,
+          () => find.byType(TurnNoticeCard).evaluate().isNotEmpty,
+          what: 'TurnNoticeCard after Stop close fails',
+        );
+
+        expect(find.byType(TurnNoticeCard), findsOneWidget);
+        expect(find.text('Hilody chưa lưu được lệnh Dừng'), findsOneWidget);
+        expect(
+          tester.getSemantics(find.text('Cho phép')),
+          isSemantics(isEnabled: false),
+        );
+        expect(
+          tester.getSemantics(find.text('Từ chối')),
+          isSemantics(isEnabled: false),
+        );
+
+        // Switch away and reopen conv1 while storage still fails: notice and
+        // dimmed buttons stay.
+        var reopened = false;
+        Object? reopenError;
+        await tester.runAsync(() async {
+          unawaited(
+            (() async {
+              try {
+                final conv2 = await harness.session.newConversation();
+                expect(conv2, isNot(conv1));
+                expect(await harness.session.open(conv1), isTrue);
+                reopened = true;
+              } catch (e) {
+                reopenError = e;
+              }
+            })(),
+          );
+        });
+        await pumpUntil(
+          tester,
+          () => reopened || reopenError != null,
+          what: 'switch away and reopen conv1',
+        );
+        expect(reopenError, isNull);
+        await pumpUntil(
+          tester,
+          () => find.byType(TurnNoticeCard).evaluate().isNotEmpty,
+          what: 'TurnNoticeCard after reopening conv1 with failing storage',
+        );
+
+        expect(find.byType(TurnNoticeCard), findsOneWidget);
+        expect(find.text('Hilody chưa lưu được lệnh Dừng'), findsOneWidget);
+        expect(
+          tester.getSemantics(find.text('Cho phép')),
+          isSemantics(isEnabled: false),
+        );
+        expect(
+          tester.getSemantics(find.text('Từ chối')),
+          isSemantics(isEnabled: false),
+        );
+      },
+    );
+
+    testWidgets(
+      'req 7: reopening a conversation with an unsaved Stop while storage '
+      'still fails keeps Allow/Deny disabled and shows Stop notice until retry '
+      'commits',
+      (tester) async {
+        late _FailingCloseStore flakyStore;
+        late ChatHarness harness;
+        late int conv1;
+        await tester.runAsync(() async {
+          harness = await ChatHarness.create(
+            makeStore: (db) => flakyStore = _FailingCloseStore(db),
+          );
+          conv1 = await harness.session.newConversation();
+          await harness.store.setPermission(conv1, AiPermission.ask);
+          harness.engine.rounds.add(
+            ScriptedRound.calls([
+              {
+                'id': 'c1',
+                'name': 'queue_tracks',
+                'args': {
+                  'trackIds': [1, 2],
+                },
+              },
+            ]),
+          );
+          await harness.sendAndWait('thêm 2 bài');
+          expect(harness.engine.inputs, hasLength(1));
+
+          // Stop fails to commit to SQLite: Stop debt stays set.
+          flakyStore.failClose = true;
+          await harness.session.stop();
+          expect(
+            harness.container.read(chatSessionProvider).hasStopDebt,
+            isTrue,
+          );
+
+          // Switch away to a new conversation, then reopen conv1 while storage
+          // is STILL failing.
+          final conv2 = await harness.session.newConversation();
+          expect(conv2, isNot(conv1));
+          expect(await harness.session.open(conv1), isTrue);
+          expect(
+            harness.container.read(chatSessionProvider).hasStopDebt,
+            isTrue,
+          );
+        });
+        addTearDown(() async {
+          await tester.pumpWidget(const SizedBox());
+          await tester.runAsync(() => harness.dispose());
+        });
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: harness.container,
+            child: MaterialApp(
+              locale: const Locale('vi'),
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              localizationsDelegates: [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Consumer(
+                  builder: (context, ref, _) {
+                    final msgs = ref.watch(chatMessagesProvider(conv1)).value;
+                    if (msgs == null || msgs.messages.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    return ChatMessageList(
+                      conversationId: conv1,
+                      messages: msgs,
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+        await pumpUntil(
+          tester,
+          () => find.byType(TurnNoticeCard).evaluate().isNotEmpty,
+          what: 'TurnNoticeCard after reopening with unsaved Stop',
+        );
+
+        final allow = find.text('Cho phép');
+        final deny = find.text('Từ chối');
+        expect(allow, findsOneWidget);
+        expect(deny, findsOneWidget);
+        expect(tester.getSemantics(allow), isSemantics(isEnabled: false));
+        expect(tester.getSemantics(deny), isSemantics(isEnabled: false));
+
+        // Stop save-failure notice (req 6) is rendered with [Thử lại].
+        expect(find.byType(TurnNoticeCard), findsOneWidget);
+        expect(find.text('Hilody chưa lưu được lệnh Dừng'), findsOneWidget);
+        expect(
+          find.text('Các việc còn lại không chạy. Bấm Thử lại để lưu lại.'),
+          findsOneWidget,
+        );
+
+        // Storage recovers; tapping [Thử lại] saves the Stop and ends idle
+        // without asking the model again.
+        flakyStore.failClose = false;
+        await tester.tap(find.text('Thử lại'));
+        await pumpUntil(
+          tester,
+          () =>
+              !harness.container.read(chatSessionProvider).hasStopDebt &&
+              find.text('Không chạy: bạn đã dừng').evaluate().isNotEmpty,
+          what: 'Stop retry to commit and clear notice',
+        );
+
+        expect(find.byType(TurnNoticeCard), findsNothing);
+        expect(find.text('Không chạy: bạn đã dừng'), findsOneWidget);
+        expect(harness.engine.inputs, hasLength(1));
+      },
+    );
+  });
+}
+
+class _FailingCloseStore extends ConversationStore {
+  _FailingCloseStore(super.db);
+
+  bool failClose = false;
+  Completer<void>? holdClose;
+  Completer<void>? reachedClose;
+
+  @override
+  Future<int?> closeOpenCards(
+    int conversationId, {
+    required List<AiPart>? Function(AiMessage card) skipParts,
+    List<AiPart>? appendUser,
+  }) async {
+    if (appendUser == null) {
+      final hold = holdClose;
+      if (hold != null) {
+        holdClose = null;
+        reachedClose?.complete();
+        await hold.future;
+      }
+      if (failClose) {
+        throw StateError('injected closeOpenCards failure');
+      }
+    }
+    return super.closeOpenCards(
+      conversationId,
+      skipParts: skipParts,
+      appendUser: appendUser,
+    );
+  }
 }
