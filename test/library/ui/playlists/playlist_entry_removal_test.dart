@@ -1,17 +1,29 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart'
+    show purgeRemovedPlaylistEntries, removedEntryGraceMs;
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/playlists/playlist_page_controller.dart';
 import 'package:hilody/src/library/ui/playlists/page/playlist_entry_removal.dart';
+import 'package:hilody/src/library/ui/playlists/page/playlist_page_actions.dart';
 import 'package:hilody/src/library/ui/playlists/playlist_removal_toasts.dart';
 import 'package:hilody/src/library/ui/playlists/page/playlist_row_shell.dart';
+import 'package:hilody/src/library/ui/playlists/playlist_page.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KDestructiveButton, SelectionRow;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../database/support/test_db.dart';
 import '../../../support/icon_button_finders.dart';
+import '../membership/membership_invariant.dart';
 import 'support/playlist_page_support.dart';
 import 'support/playlist_ui_harness.dart'
     show PlaylistUiHarness, eventuallyLive, tapUndo, pumpLiveUntil;
@@ -421,6 +433,305 @@ void main() {
       await settlePlaylistPage(t);
       expect(rowOrder(t, _titles), _titles);
     });
+
+    pageTest(
+      'online song on Favorites page: Cancel keeps row & restores focus; check off keeps library; check on removes & Undo restores position',
+      (t) async {
+        final h = await pumpPlaylistPage(
+          t,
+          uid: PlaylistUids.favorites,
+          width: 1400,
+          overrides: [
+            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+          ],
+        );
+        late int remoteId;
+        late int otherPlaylist;
+        await t.runAsync(() async {
+          final alpha = await h.fixture.track('Alpha');
+          final remoteSrc = await addSource(
+            h.fixture.db,
+            kind: SourceKind.plugin,
+            name: 'Audius',
+            root: 'audius',
+          );
+          remoteId = await addTrack(
+            h.fixture.db,
+            remoteSrc,
+            locator: 'fav-r1',
+            title: 'Blinding Lights',
+            status: TrackStatus.remote,
+          );
+          final cello = await h.fixture.track('Cello');
+          await h.fixture.repo.addToPlaylists(
+            tracks: [alpha, TrackId(remoteId), cello],
+            playlistUids: [PlaylistUids.favorites],
+          );
+          otherPlaylist = await addPlaylist(
+            h.fixture.db,
+            uid: 'pl-keep',
+            name: 'Chill',
+          );
+          await addEntry(
+            h.fixture.db,
+            otherPlaylist,
+            remoteId,
+            sortKey: 'a0',
+            uid: 'e-keep',
+          );
+        });
+        await settlePlaylistPage(t);
+        final l10n = pageL10n(t);
+
+        await t.tap(byAnyIconButton(l10n.plScreensEditList));
+        await settlePlaylistPage(t);
+
+        // 1) Delete key on remote row -> Cancel restores focus and keeps row.
+        await _focusRow(t, 'Blinding Lights');
+        _expectRowFocus('Blinding Lights');
+        await t.sendKeyEvent(LogicalKeyboardKey.delete);
+        await settlePlaylistPage(t);
+        expect(find.text(l10n.libraryUnfavoriteTitleOne), findsOneWidget);
+        await t.tap(find.text('Cancel'));
+        await settlePlaylistPage(t);
+        expect(rowOrder(t, ['Alpha', 'Blinding Lights', 'Cello']), [
+          'Alpha',
+          'Blinding Lights',
+          'Cello',
+        ]);
+        _expectRowFocus('Blinding Lights');
+
+        // 2) Delete key -> check OFF -> removes via page with Undo, stays in Library & Chill.
+        await t.sendKeyEvent(LogicalKeyboardKey.delete);
+        await settlePlaylistPage(t);
+        await t.tap(find.text(l10n.libraryFavoriteRemove));
+        await _untilGone(t, h, PlaylistUids.favorites, 'Blinding Lights');
+        await settlePlaylistPage(t);
+        expect(
+          find.text(l10n.playlistRemovedFavorite('Blinding Lights')),
+          findsOneWidget,
+        );
+        var trackRow = await t.runAsync(
+          () => (h.fixture.db.select(
+            h.fixture.db.tracks,
+          )..where((r) => r.id.equals(remoteId))).getSingle(),
+        );
+        expect(trackRow!.inLibrary, 1);
+
+        // Undo puts it back at the middle position.
+        await tapUndo(t, l10n);
+        await eventuallyLive(
+          t,
+          h,
+          PlaylistUids.favorites,
+          (tracks) => tracks.length == 3,
+        );
+        await settlePlaylistPage(t);
+        expect(rowOrder(t, ['Alpha', 'Blinding Lights', 'Cello']), [
+          'Alpha',
+          'Blinding Lights',
+          'Cello',
+        ]);
+
+        // 3) Swipe -> check ON -> drops row from open Favorites page, removes from library & Chill; Undo brings back at same position.
+        await _swipe(t, 'Blinding Lights', -0.85);
+        await t.tap(find.byType(SelectionRow));
+        await t.pumpAndSettle();
+        await t.tap(find.byType(KDestructiveButton));
+        await _untilGone(t, h, PlaylistUids.favorites, 'Blinding Lights');
+        await settlePlaylistPage(t);
+
+        expect(find.text('Blinding Lights'), findsNothing);
+        expect(
+          find.text(l10n.libraryUnfavoritedAndRemovedOne('Blinding Lights')),
+          findsOneWidget,
+        );
+        trackRow = await t.runAsync(
+          () => (h.fixture.db.select(
+            h.fixture.db.tracks,
+          )..where((r) => r.id.equals(remoteId))).getSingle(),
+        );
+        expect(trackRow!.inLibrary, 0);
+        await t.runAsync(() => expectLibraryMembershipInvariant(h.fixture.db));
+
+        await tapUndo(t, l10n);
+        await eventuallyLive(
+          t,
+          h,
+          PlaylistUids.favorites,
+          (tracks) => tracks.length == 3,
+        );
+        await settlePlaylistPage(t);
+        expect(rowOrder(t, ['Alpha', 'Blinding Lights', 'Cello']), [
+          'Alpha',
+          'Blinding Lights',
+          'Cello',
+        ]);
+        trackRow = await t.runAsync(
+          () => (h.fixture.db.select(
+            h.fixture.db.tracks,
+          )..where((r) => r.id.equals(remoteId))).getSingle(),
+        );
+        expect(trackRow!.inLibrary, 1);
+        await t.runAsync(() => expectLibraryMembershipInvariant(h.fixture.db));
+      },
+    );
+
+    pageTest(
+      'online song on Favorites page: second copy added while dialog is open re-asks; long dialog plus GC keeps Undo working',
+      (t) async {
+        final h = await pumpPlaylistPage(
+          t,
+          uid: PlaylistUids.favorites,
+          width: 1400,
+          overrides: [
+            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+          ],
+        );
+        late int remoteId;
+        late int chillPlaylist;
+        await t.runAsync(() async {
+          final alpha = await h.fixture.track('Alpha');
+          final remoteSrc = await addSource(
+            h.fixture.db,
+            kind: SourceKind.plugin,
+            name: 'Audius',
+            root: 'audius',
+          );
+          remoteId = await addTrack(
+            h.fixture.db,
+            remoteSrc,
+            locator: 'fav-r-guard',
+            title: 'Blinding Lights',
+            status: TrackStatus.remote,
+          );
+          await h.fixture.db.customStatement(
+            'UPDATE tracks SET in_library = 1, added_at = 777 WHERE id = ?',
+            [remoteId],
+          );
+          final cello = await h.fixture.track('Cello');
+          await h.fixture.repo.addToPlaylists(
+            tracks: [alpha, TrackId(remoteId), cello],
+            playlistUids: [PlaylistUids.favorites],
+          );
+          chillPlaylist = await addPlaylist(
+            h.fixture.db,
+            uid: 'pl-fav-guard',
+            name: 'Chill',
+          );
+          await addEntry(
+            h.fixture.db,
+            chillPlaylist,
+            remoteId,
+            sortKey: 'a0',
+            uid: 'e-fav-1',
+            now: 1200,
+          );
+        });
+        await settlePlaylistPage(t);
+        final l10n = pageL10n(t);
+
+        Future<List<(String, String)>> chillLive() async {
+          final rows = (await t.runAsync(
+            () => h.fixture.db
+                .customSelect(
+                  'SELECT uid, sort_key FROM playlist_entries '
+                  'WHERE playlist_id = ? AND deleted_at IS NULL '
+                  'ORDER BY sort_key, uid',
+                  variables: [Variable.withInt(chillPlaylist)],
+                )
+                .get(),
+          ))!;
+          return [
+            for (final r in rows)
+              (r.read<String>('uid'), r.read<String>('sort_key')),
+          ];
+        }
+
+        final pageCtx = t.element(find.byType(PlaylistPage));
+        final entry = shownDetail(
+          h,
+          PlaylistUids.favorites,
+        )!.entries.singleWhere((e) => e.info.title == 'Blinding Lights');
+        var clock = 3000;
+
+        // Open dialog through the Favorites page removal path.
+        final removal = removeEntryOnPage(
+          pageCtx,
+          PlaylistUids.favorites,
+          entry,
+          now: () => clock,
+        );
+        await settlePlaylistPage(t);
+        expect(find.text(l10n.libraryUnfavoriteTitleOne), findsOneWidget);
+
+        // 1) Add a second copy to Chill while the dialog is open -> must re-ask without writing.
+        await t.runAsync(
+          () => addEntry(
+            h.fixture.db,
+            chillPlaylist,
+            remoteId,
+            sortKey: 'a1',
+            uid: 'e-fav-2',
+            now: 1500,
+          ),
+        );
+        await t.tap(find.byType(SelectionRow));
+        await t.pumpAndSettle();
+        await t.tap(find.byType(KDestructiveButton));
+        await settlePlaylistPage(t);
+
+        expect(find.text(l10n.libraryUnfavoriteTitleOne), findsOneWidget);
+        expect(await chillLive(), [('e-fav-1', 'a0'), ('e-fav-2', 'a1')]);
+        var trackRow = await t.runAsync(
+          () => (h.fixture.db.select(
+            h.fixture.db.tracks,
+          )..where((r) => r.id.equals(remoteId))).getSingle(),
+        );
+        expect(trackRow!.inLibrary, 1);
+
+        // 2) Dialog stays open past GC grace -> timestamp taken after confirm protects Undo.
+        clock += 2 * removedEntryGraceMs;
+        await t.tap(find.byType(SelectionRow));
+        await t.pumpAndSettle();
+        await t.tap(find.byType(KDestructiveButton));
+        await _untilGone(t, h, PlaylistUids.favorites, 'Blinding Lights');
+        await settlePlaylistPage(t);
+        expect(await removal, PageRemoval.removed);
+        expect(await chillLive(), isEmpty);
+
+        final purged = (await t.runAsync(
+          () => purgeRemovedPlaylistEntries(
+            h.fixture.db,
+            before: clock - removedEntryGraceMs,
+          ),
+        ))!;
+        expect(purged, 0);
+
+        await tapUndo(t, l10n);
+        await eventuallyLive(
+          t,
+          h,
+          PlaylistUids.favorites,
+          (tracks) => tracks.length == 3,
+        );
+        await settlePlaylistPage(t);
+        expect(rowOrder(t, ['Alpha', 'Blinding Lights', 'Cello']), [
+          'Alpha',
+          'Blinding Lights',
+          'Cello',
+        ]);
+        expect(await chillLive(), [('e-fav-1', 'a0'), ('e-fav-2', 'a1')]);
+        trackRow = await t.runAsync(
+          () => (h.fixture.db.select(
+            h.fixture.db.tracks,
+          )..where((r) => r.id.equals(remoteId))).getSingle(),
+        );
+        expect(trackRow!.inLibrary, 1);
+        expect(trackRow.addedAt, 777);
+        await t.runAsync(() => expectLibraryMembershipInvariant(h.fixture.db));
+      },
+    );
   });
 
   group('the shell of a row', () {

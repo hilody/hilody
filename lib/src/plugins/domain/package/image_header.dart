@@ -41,35 +41,74 @@ const _pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 /// at load, where the part that uses it is dropped. [fileName] (`t.png`) must
 /// end in the extension that matches the data.
 ImageHeader readImageHeader(String fileName, Uint8List bytes) {
+  final parsed = _parseHeader(bytes);
+  if (parsed.problem != null) return parsed.header;
+  if (!fileName.endsWith('.${parsed.type}')) {
+    return const ImageHeader.refused(ImageProblem.extension);
+  }
+  return parsed.header;
+}
+
+/// Reads the dimensions of a preview image [bytes] from its header only
+/// (static PNG or WebP, `1..maxSeekbarImageSide` per side), without checking
+/// a file name extension. Used for catalog preview downloads whose URL may
+/// have query parameters or no file extension.
+ImageHeader readPreviewImageHeader(Uint8List bytes) =>
+    _parseHeader(bytes).header;
+
+({ImageHeader header, String? type, String? problem}) _parseHeader(
+  Uint8List bytes,
+) {
   final String type;
   final int width;
   final int height;
   if (_isPng(bytes)) {
     type = 'png';
     final dims = _pngDimensions(bytes);
-    if (dims == null) return const ImageHeader.refused(ImageProblem.format);
+    if (dims == null) {
+      return (
+        header: const ImageHeader.refused(ImageProblem.format),
+        type: null,
+        problem: ImageProblem.format,
+      );
+    }
     if (_pngIsAnimated(bytes)) {
-      return const ImageHeader.refused(ImageProblem.animated);
+      return (
+        header: const ImageHeader.refused(ImageProblem.animated),
+        type: null,
+        problem: ImageProblem.animated,
+      );
     }
     (width, height) = dims;
   } else if (_isWebp(bytes)) {
     type = 'webp';
     final parsed = _webp(bytes);
-    if (parsed is String) return ImageHeader.refused(parsed);
+    if (parsed is String) {
+      return (header: ImageHeader.refused(parsed), type: null, problem: parsed);
+    }
     (width, height) = parsed as (int, int);
   } else {
-    return const ImageHeader.refused(ImageProblem.format);
-  }
-  if (!fileName.endsWith('.$type')) {
-    return const ImageHeader.refused(ImageProblem.extension);
+    return (
+      header: const ImageHeader.refused(ImageProblem.format),
+      type: null,
+      problem: ImageProblem.format,
+    );
   }
   if (width < 1 ||
       height < 1 ||
       width > maxSeekbarImageSide ||
       height > maxSeekbarImageSide) {
-    return ImageHeader.refused(ImageProblem.size, width: width, height: height);
+    return (
+      header: ImageHeader.refused(
+        ImageProblem.size,
+        width: width,
+        height: height,
+      ),
+      type: type,
+      problem: ImageProblem.size,
+    );
   }
-  return ImageHeader.ok(width, height);
+  return (header: ImageHeader.ok(width, height), type: type, problem: null);
 }
 
 bool _isPng(Uint8List b) {

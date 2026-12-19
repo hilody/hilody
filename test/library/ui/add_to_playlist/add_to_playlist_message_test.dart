@@ -168,6 +168,33 @@ void main() {
         en.playlistAddFailed,
       );
     });
+
+    test('one playlist with new online library addition names library; many stay unchanged', () {
+      expect(
+        addToPlaylistMessage(en, _s(), addedToLibrary: true),
+        'Added to “Chill” and library',
+      );
+      expect(
+        addToPlaylistMessage(en, _s(songs: 3, added: 3), addedToLibrary: true),
+        'Added 3 songs to “Chill” and library',
+      );
+      expect(
+        addToPlaylistMessage(
+          en,
+          _s(songs: 3, playlists: 2),
+          addedToLibrary: true,
+        ),
+        'Added 3 songs to 2 playlists',
+      );
+      expect(
+        addToPlaylistMessage(
+          en,
+          _s(added: 0, nothingNew: true),
+          addedToLibrary: true,
+        ),
+        'Every song is already in “Chill”',
+      );
+    });
   });
 
   group('vietnamese', () {
@@ -182,6 +209,25 @@ void main() {
       expect(
         msg(_s(songs: 3, playlists: 2, skipped: 2)),
         'Đã thêm 3 bài vào 2 playlist, bỏ qua 2',
+      );
+    });
+
+    test('one playlist with new online library addition matches 05b; many unchanged', () {
+      expect(
+        addToPlaylistMessage(vi, _s(), addedToLibrary: true),
+        'Đã thêm vào “Chill” và Thư viện',
+      );
+      expect(
+        addToPlaylistMessage(vi, _s(songs: 3, added: 3), addedToLibrary: true),
+        'Đã thêm 3 bài vào “Chill” và Thư viện',
+      );
+      expect(
+        addToPlaylistMessage(
+          vi,
+          _s(songs: 3, playlists: 2),
+          addedToLibrary: true,
+        ),
+        'Đã thêm 3 bài vào 2 playlist',
       );
     });
 

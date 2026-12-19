@@ -43,8 +43,8 @@ class KCustomiseSheetFrame extends StatelessWidget {
          'onReset needs a resetTooltip',
        ),
        assert(
-         (removeTooltip == null) == (onRemove == null),
-         'removeTooltip and onRemove are set together',
+         onRemove == null || removeTooltip != null,
+         'onRemove needs a removeTooltip',
        );
 
   final String title;
@@ -165,7 +165,7 @@ class KCustomiseSheetFrame extends StatelessWidget {
                     ),
                   ),
                 ...children,
-                if (onRemove != null) ...[
+                if (removeTooltip != null) ...[
                   const KGap(KSpace.x3),
                   Align(
                     alignment: AlignmentDirectional.centerEnd,

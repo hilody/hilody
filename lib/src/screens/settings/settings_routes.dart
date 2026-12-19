@@ -6,12 +6,14 @@ import 'package:hilody_ui/hilody_ui.dart';
 import '../../ai/ui/ai_settings_link.dart';
 import '../../lyrics/ui/lyrics_settings_link.dart';
 import '../plugins/plugin_routes.dart';
+import '../skins/skin_routes.dart';
 import 'ui/about/about_settings_page.dart';
 import 'state/ai_prompt_editor_guard.dart';
 import 'ui/ai/ai_settings_page.dart';
 import 'ui/ai/prompt_editor_page.dart';
 import 'ui/appearance/appearance_settings_page.dart';
 import 'ui/appearance/fonts/fonts_settings_page.dart';
+import 'ui/appearance/seek_bar_skins_page.dart';
 import 'ui/appearance/seek_bar_style_page.dart';
 import 'ui/library/album_grouping_page.dart';
 import 'ui/library/artist_split_page.dart';
@@ -31,6 +33,7 @@ abstract final class SettingsPaths {
   static const appearance = '/settings/appearance';
   static const fonts = '/settings/appearance/fonts';
   static const seekBar = '/settings/appearance/seek-bar';
+  static const seekBarSkins = '/settings/appearance/seek-bar-skins';
   static const library = '/settings/library';
   static const artistSplit = '/settings/library/artist-split';
   static const genreSplit = '/settings/library/genre-split';
@@ -62,6 +65,10 @@ GoRoute buildSettingsRoute() => GoRoute(
         GoRoute(
           path: 'seek-bar',
           pageBuilder: (_, s) => _page(s, const SeekBarStylePage()),
+        ),
+        GoRoute(
+          path: 'seek-bar-skins',
+          pageBuilder: (_, s) => _page(s, const SeekBarSkinsPage()),
         ),
       ],
     ),
@@ -123,6 +130,7 @@ GoRoute buildSettingsRoute() => GoRoute(
       pageBuilder: (_, s) => _page(s, const AboutSettingsPage()),
     ),
     buildPluginsRoute(),
+    buildSkinsRoute(),
   ],
 );
 

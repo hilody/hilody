@@ -42,6 +42,45 @@ Future<RemoteAdd> addRemoteWrite(
   );
 }
 
+/// True when [current] would remove a remote library song, a Favorite, or a
+/// writable-playlist membership that was not part of [confirmed].
+bool hasUnconfirmedLoss(MembershipImpact current, MembershipImpact confirmed) {
+  for (final id in current.remoteInLibrary) {
+    if (!confirmed.remoteInLibrary.contains(id)) return true;
+  }
+  for (final id in current.favoriteRemote) {
+    if (!confirmed.favoriteRemote.contains(id)) return true;
+  }
+  for (final entry in current.playlistsByTrack.entries) {
+    final allowed = confirmed.playlistsByTrack[entry.key];
+    if (allowed == null) return true;
+    final allowedUids = {for (final p in allowed) p.uid};
+    for (final p in entry.value) {
+      if (!allowedUids.contains(p.uid)) return true;
+    }
+  }
+  for (final entryUid in current.writableEntryUids) {
+    if (!confirmed.writableEntryUids.contains(entryUid)) return true;
+  }
+  return false;
+}
+
+/// Removes online [ids] only if their current loss is within [confirmed];
+/// otherwise writes nothing and returns [RemovalImpactChanged].
+Future<ConfirmedRemoval<RemoteRemoval>> removeRemoteConfirmedWrite(
+  AppDatabase db,
+  Iterable<TrackId> ids,
+  int now, {
+  required MembershipImpact confirmed,
+}) async {
+  final selected = ids.toSet();
+  final current = await impactQuery(db, selected);
+  if (hasUnconfirmedLoss(current, confirmed)) {
+    return RemovalImpactChanged(current);
+  }
+  return RemovalApplied(await removeRemoteWrite(db, selected, now));
+}
+
 Future<RemoteRemoval> removeRemoteWrite(
   AppDatabase db,
   Iterable<TrackId> ids,

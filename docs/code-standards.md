@@ -204,12 +204,13 @@ unused ARB keys.
   `toString()`.
 - **Schema and tables:** place tables in
   `lib/src/database/tables/<module>_<group>_tables.dart` and SQL-only objects
-  (FTS5, triggers, seeds) in sibling `.drift` files. `schemaVersion` stays `1`
-  until the first release (edit in place; debug builds guard schema drift).
-  Every schema change must update [docs/database.md](database.md)
-  (`test/database/schema_doc_test.dart` verifies every
-  table, index, and trigger is named there). From the first release on, bump
-  `schemaVersion` and add a migration step instead of editing in place.
+  (FTS5, triggers, seeds) in sibling `.drift` files. Every schema change bumps
+  `schemaVersion` and adds an `onUpgrade` migration step (plus a migration test
+  opening a real database file from the previous version) instead of editing
+  tables in place; `beforeOpen` guards schema drift after migration. Every
+  schema change must update [docs/database.md](database.md)
+  (`test/database/schema_doc_test.dart` verifies every table, index, and trigger
+  is named there).
 - **Track integrity:** every foreign key into `tracks` must explicitly specify
   `ON DELETE RESTRICT` (never `NO ACTION`, `CASCADE`, or `SET NULL`). Never use
   `INSERT OR REPLACE` on `tracks` or `play_log`; use `ON CONFLICT` helpers

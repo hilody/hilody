@@ -36,6 +36,7 @@ Future<MembershipImpact> impactQuery(
   final members = <TrackId>{};
   final favorites = <TrackId>{};
   final lists = <TrackId, List<AffectedPlaylist>>{};
+  final entryUids = <String>{};
   final rows = await db
       .customSelect(
         'SELECT id, status, in_library FROM tracks WHERE id IN $jsonEach',
@@ -52,21 +53,27 @@ Future<MembershipImpact> impactQuery(
     }
   }
   if (members.isNotEmpty) {
+    final seenPlaylists = <TrackId, Set<String>>{};
     final entries = await db
         .customSelect(
-          'SELECT DISTINCT e.track_id, p.uid, p.name, p.kind $writableEntries ORDER BY p.name, p.uid',
+          'SELECT e.uid AS entry_uid, e.track_id, p.uid, p.name, p.kind '
+          '$writableEntries ORDER BY p.name, p.uid, e.uid',
           variables: [jsonList(members.map((id) => id.value))],
         )
         .get();
     for (final row in entries) {
+      entryUids.add(row.read<String>('entry_uid'));
       final id = TrackId(row.read<int>('track_id'));
       if (row.readNullable<String>('kind') == PlaylistKind.favorites) {
         favorites.add(id);
       } else {
-        (lists[id] ??= []).add((
-          uid: row.read<String>('uid'),
-          name: row.read<String>('name'),
-        ));
+        final playlistUid = row.read<String>('uid');
+        if ((seenPlaylists[id] ??= {}).add(playlistUid)) {
+          (lists[id] ??= []).add((
+            uid: playlistUid,
+            name: row.read<String>('name'),
+          ));
+        }
       }
     }
   }
@@ -76,6 +83,7 @@ Future<MembershipImpact> impactQuery(
     remoteInLibrary: members,
     favoriteRemote: favorites,
     playlistsByTrack: lists,
+    writableEntryUids: entryUids,
   );
 }
 

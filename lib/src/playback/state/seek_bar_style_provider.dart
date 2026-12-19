@@ -19,6 +19,16 @@ final seekFallbackChoiceProvider = settingNotifierProvider(
   seekFallbackChoiceSetting,
 );
 
+/// Whether random seek bar skin per song is turned on
+/// (`playback.seek_skin_random`, default off).
+final seekSkinRandomProvider = settingNotifierProvider(seekSkinRandomSetting);
+
+/// The style choice stored before random-per-song was turned on
+/// (`playback.seek_skin_before_random`), restored when random turns off.
+final seekSkinBeforeRandomProvider = settingNotifierProvider(
+  seekSkinBeforeRandomSetting,
+);
+
 /// Holds the per-style tuning. Writers use [update], which reads the state at
 /// call time, so two quick writes to different styles both survive.
 class SeekStyleTuningNotifier extends SettingNotifier<SeekStyleTuning> {

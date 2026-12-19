@@ -10,6 +10,7 @@ import '../../../../playback/domain/seek_style_draw.dart';
 import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
+import '../../../../playback/state/seek_skin_random_provider.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_draw_views.dart';
 import 'seek_bar_preview_draw.dart';
@@ -143,6 +144,7 @@ class SeekPreviewCard extends ConsumerWidget {
     super.key,
     required this.clock,
     required this.onCustomise,
+    this.useRandomSkins = false,
   });
 
   final SeekPreviewClock clock;
@@ -150,22 +152,39 @@ class SeekPreviewCard extends ConsumerWidget {
   /// Opens the sheet of the style in use.
   final VoidCallback onCustomise;
 
+  /// When true (the hidden skins page), follows [seekRandomResolvedStyleProvider]
+  /// so random-per-song picks preview live without touching the live page.
+  final bool useRandomSkins;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final resolved = ref.watch(resolvedSeekStyleProvider);
-    final draw = ref.watch(seekPreviewDrawProvider);
+    final resolved = ref.watch(
+      useRandomSkins
+          ? seekRandomResolvedStyleProvider
+          : resolvedSeekStyleProvider,
+    );
+    final draw = ref.watch(
+      useRandomSkins ? seekSkinsPreviewDrawProvider : seekPreviewDrawProvider,
+    );
     // Pending (a stored plugin while the plugins load): no name, no notice.
     final pending = resolved.mainPending || draw.draw == null;
     final name = seekBarDrawnTitle(l10n, resolved.shownMain);
     final unreadable = resolved.unreadableMain;
+    final unreadableSkin = resolved.unreadableSkinMain;
     final notices = <(IconData, String, String?)>[
       if (!pending && unreadable != null)
         (
           KIcons.errorCircle,
           l10n.settingsSeekBarNoticeUnreadable(unreadable.name),
           unreadable.name,
+        ),
+      if (!pending && unreadableSkin != null)
+        (
+          KIcons.errorCircle,
+          l10n.skinsSeekBarNoticeUnreadable(unreadableSkin.name),
+          unreadableSkin.name,
         ),
       if (MediaQuery.disableAnimationsOf(context))
         (KIcons.info, l10n.settingsSeekBarNoticeReduceMotion, null),

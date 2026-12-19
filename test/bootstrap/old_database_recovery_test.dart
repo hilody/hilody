@@ -10,6 +10,7 @@ import 'package:hilody/src/platform/data/json_settings_store.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/platform/domain/settings_store.dart';
 import 'package:hilody/src/playback/domain/playback_settings.dart';
+import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 import '../support/test_app_paths.dart';
 
@@ -79,12 +80,257 @@ void main() {
     expect(file.existsSync(), isTrue);
   });
 
+  test(
+    'a database from a newer Hilody build bypasses recovery and stays intact',
+    () async {
+      final db = AppDatabase.file(file);
+      await db.openedConnection();
+      await db.close();
+
+      final raw = sqlite.sqlite3.open(file.path);
+      try {
+        raw
+          ..execute('CREATE TABLE future_v3 (id INTEGER PRIMARY KEY)')
+          ..execute('INSERT INTO future_v3 (id) VALUES (7)')
+          ..execute('PRAGMA user_version = 3');
+      } finally {
+        raw.close();
+      }
+
+      await expectLater(
+        start(recover: recoverOldDatabase),
+        throwsA(
+          allOf(
+            predicate(isNewerSchemaError, 'isNewerSchemaError'),
+            predicate((Object e) => !isOldSchemaError(e), '!isOldSchemaError'),
+          ),
+        ),
+      );
+      expect(oldFolders(), isEmpty);
+      expect(file.existsSync(), isTrue);
+
+      final check = sqlite.sqlite3.open(file.path);
+      try {
+        expect(check.select('PRAGMA user_version').first['user_version'], 3);
+        expect(check.select('SELECT id FROM future_v3').first['id'], 7);
+      } finally {
+        check.close();
+      }
+    },
+  );
+
+  test('a migrated database with a dropped index repairs it and survives a second bootstrap without recovery', () async {
+    final schemaSql = File('test/database/fixtures/schema_v1.sql')
+        .readAsStringSync();
+    final raw = sqlite.sqlite3.open(file.path);
+    try {
+      configureConnection(raw);
+      raw
+        ..execute(schemaSql)
+        ..execute(
+          'INSERT INTO sources (uid, kind, name, added_at, updated_at) '
+          "VALUES ('src:sentinel', 'local', 'Music', 1, 1)",
+        )
+        ..execute(
+          'INSERT INTO tracks (uid, source_id, locator, rel_path, title, '
+          'added_at, updated_at) '
+          "VALUES ('trk:sentinel', 1, 'keep.flac', 'keep.flac', 'Keep', 1, 1)",
+        )
+        ..execute('DROP INDEX tracks_language')
+        ..execute('PRAGMA user_version = 1');
+    } finally {
+      raw.close();
+    }
+    final companion = File('${paths.dataDir.path}/skins/s1/skin.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"id":"sentinel"}');
+
+    // Launch 1: repairs missing v1 index, upgrades to v2, keeps data.
+    final first = await start(recover: recoverOldDatabase);
+    expect(oldFolders(), isEmpty);
+    expect(
+      (await first.database.customSelect('PRAGMA user_version').getSingle())
+          .read<int>('user_version'),
+      2,
+    );
+    expect(
+      (await first.database.select(first.database.tracks).getSingle()).uid,
+      'trk:sentinel',
+    );
+    expect(companion.readAsStringSync(), '{"id":"sentinel"}');
+    await first.database.close();
+
+    // Launch 2: same-version schema guard passes; no recovery triggered.
+    final second = await start(recover: recoverOldDatabase);
+    addTearDown(second.database.close);
+    expect(oldFolders(), isEmpty);
+    expect(
+      (await second.database.select(second.database.tracks).getSingle()).uid,
+      'trk:sentinel',
+    );
+    expect(companion.readAsStringSync(), '{"id":"sentinel"}');
+  });
+
+  test('an incompatible v1 database is refused before stamping v2 without recovery', () async {
+    final schemaSql = File('test/database/fixtures/schema_v1.sql')
+        .readAsStringSync();
+    final raw = sqlite.sqlite3.open(file.path);
+    try {
+      configureConnection(raw);
+      raw
+        ..execute(schemaSql)
+        ..execute(
+          'INSERT INTO sources (uid, kind, name, added_at, updated_at) '
+          "VALUES ('src:old', 'local', 'Music', 1, 1)",
+        )
+        ..execute('DROP TABLE remote_scan_nodes')
+        ..execute('DROP TABLE remote_library_folders')
+        ..execute('PRAGMA user_version = 1');
+    } finally {
+      raw.close();
+    }
+    final companion = File('${paths.dataDir.path}/skins/s1/skin.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"id":"keep"}');
+
+    await expectLater(
+      start(recover: recoverOldDatabase),
+      throwsA(
+        allOf(
+          predicate(
+            isIncompatibleMigrationError,
+            'isIncompatibleMigrationError',
+          ),
+          predicate((Object e) => !isOldSchemaError(e), '!isOldSchemaError'),
+          predicate(
+            (Object e) => !isNewerSchemaError(e),
+            '!isNewerSchemaError',
+          ),
+        ),
+      ),
+    );
+    expect(oldFolders(), isEmpty);
+    expect(companion.readAsStringSync(), '{"id":"keep"}');
+
+    final check = sqlite.sqlite3.open(file.path);
+    try {
+      expect(check.select('PRAGMA user_version').first['user_version'], 1);
+      expect(
+        check.select(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'skins'",
+        ),
+        isEmpty,
+      );
+      expect(check.select('SELECT uid FROM sources').first['uid'], 'src:old');
+    } finally {
+      check.close();
+    }
+  });
+
+  test('a populated v1 database with a case-colliding Skins table is refused '
+      'across two bootstraps without recovery', () async {
+    final schemaSql = File('test/database/fixtures/schema_v1.sql')
+        .readAsStringSync();
+    final raw = sqlite.sqlite3.open(file.path);
+    late List<Map<String, Object?>> schemaBefore;
+    try {
+      raw
+        ..execute(schemaSql)
+        ..execute(
+          'INSERT INTO sources (uid, kind, name, added_at, updated_at) '
+          "VALUES ('src:collide', 'local', 'Music', 1, 1)",
+        )
+        ..execute(
+          'INSERT INTO tracks (uid, source_id, locator, rel_path, title, '
+          'added_at, updated_at) '
+          "VALUES ('trk:collide', 1, 'keep.flac', 'keep.flac', 'Keep', 1, 1)",
+        )
+        ..execute('CREATE TABLE Skins (repo_url TEXT, id TEXT)')
+        ..execute(
+          "INSERT INTO Skins (repo_url, id) VALUES ('https://r.example.com', 'legacy')",
+        )
+        ..execute('PRAGMA user_version = 1')
+        ..execute('PRAGMA journal_mode = DELETE');
+      schemaBefore = [
+        for (final r in raw.select(
+          'SELECT type, name, tbl_name, sql FROM sqlite_master '
+          'ORDER BY type, name',
+        ))
+          {
+            'type': r['type'],
+            'name': r['name'],
+            'tbl_name': r['tbl_name'],
+            'sql': r['sql'],
+          },
+      ];
+    } finally {
+      raw.close();
+    }
+    final companion = File('${paths.dataDir.path}/skins/s1/skin.json')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('{"id":"keep-collision"}');
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await expectLater(
+        start(recover: recoverOldDatabase),
+        throwsA(
+          allOf(
+            predicate(
+              isIncompatibleMigrationError,
+              'isIncompatibleMigrationError',
+            ),
+            predicate((Object e) => !isOldSchemaError(e), '!isOldSchemaError'),
+            predicate(
+              (Object e) => !isNewerSchemaError(e),
+              '!isNewerSchemaError',
+            ),
+          ),
+        ),
+        reason: 'bootstrap attempt ${attempt + 1}',
+      );
+      expect(oldFolders(), isEmpty);
+      expect(companion.readAsStringSync(), '{"id":"keep-collision"}');
+      expect(File('${file.path}-wal').existsSync(), isFalse);
+
+      final check = sqlite.sqlite3.open(file.path);
+      try {
+        expect(
+          (check.select('PRAGMA journal_mode').first['journal_mode']! as String)
+              .toLowerCase(),
+          'delete',
+        );
+        expect(check.select('PRAGMA user_version').first['user_version'], 1);
+        final schemaAfter = [
+          for (final r in check.select(
+            'SELECT type, name, tbl_name, sql FROM sqlite_master '
+            'ORDER BY type, name',
+          ))
+            {
+              'type': r['type'],
+              'name': r['name'],
+              'tbl_name': r['tbl_name'],
+              'sql': r['sql'],
+            },
+        ];
+        expect(schemaAfter, schemaBefore);
+        expect(check.select('SELECT id FROM Skins').first['id'], 'legacy');
+        expect(
+          check.select('SELECT uid FROM tracks').first['uid'],
+          'trk:collide',
+        );
+      } finally {
+        check.close();
+      }
+    }
+  });
+
   test('files only the old database knows move with it', () async {
     await writeOldDatabase();
     final files = [
       'custom_covers/covers/a.jpg',
       'plugins/x/plugin.json',
       'plugin-logs/x.log',
+      'skins/x/skin.json',
     ];
     for (final f in files) {
       File('${paths.dataDir.path}/$f')

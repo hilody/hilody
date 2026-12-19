@@ -11,9 +11,9 @@ import '../../../media/domain/track_id.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../state/browse/selection_providers.dart';
-import '../../state/favorites_providers.dart';
 import '../../state/folder_exclusion_providers.dart';
 import '../browse/library_navigation.dart';
+import '../membership/favorite_flows.dart';
 import '../router_top_location.dart';
 import '../add_to_playlist/add_to_playlist.dart';
 import '../browse/play_actions.dart';
@@ -42,10 +42,19 @@ class MenuActionRunner {
   /// `MenuAction.run` calls still running; [settled] waits for them.
   final List<Future<void>> _running = [];
 
-  /// Completes when every caller-supplied action started so far has finished.
+  /// Completes when every tracked action started so far has finished.
   Future<void> settled() async {
     while (_running.isNotEmpty) {
       await Future.wait(List.of(_running));
+    }
+  }
+
+  Future<void> _track(Future<void> action) async {
+    _running.add(action);
+    try {
+      await action;
+    } finally {
+      _running.remove(action);
     }
   }
 
@@ -71,11 +80,11 @@ class MenuActionRunner {
           }
         }
       case FavoriteAction(:final ids, :final on):
-        await _guard('setting favorites', _l10n.libraryFavoriteFailed, () {
-          return _container
-              .read(favoritesControllerProvider)
-              .setFavorite(ids, on);
-        });
+        await _track(
+          on
+              ? favoriteAndSay(_context, ids, container: _container)
+              : unfavoriteAndSay(_context, ids, container: _container),
+        );
       case ExcludeAction(:final folder, :final folderKey, :final displayPath):
         final exclusions = _container.read(folderExclusionsProvider);
         final done = await _guard(
@@ -129,17 +138,13 @@ class MenuActionRunner {
       case RunAction(:final run):
         // The caller's own code: run with the root context. It reports its
         // own failures; one that escapes is logged and toasted here.
-        final running = _guard(
-          'running a menu action',
-          _l10n.libraryActionFailed,
-          () => run(_context),
+        await _track(
+          _guard(
+            'running a menu action',
+            _l10n.libraryActionFailed,
+            () => run(_context),
+          ),
         );
-        _running.add(running);
-        try {
-          await running;
-        } finally {
-          _running.remove(running);
-        }
       case RunOverAction():
         // Reached only when a row (not a header) carries it: the menu has
         // closed, so there is nothing left to keep open.

@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../domain/browse/folder_tree.dart';
 import 'folder_locations.dart';
 import 'folder_place.dart';
 import 'folder_tile.dart';
@@ -11,8 +12,9 @@ import 'folder_tile.dart';
 /// jumps back to it ([jump]); the last is the open level and has no tap.
 ///
 /// - Several music folders: `All folders › <music folder> › … › <level>`.
-/// - One music folder: it starts with where it lives (desktop `~/Music`;
-///   mobile `Internal storage › Music`).
+/// - One music folder: desktop starts with where it lives (`~/Music`); mobile
+///   starts with the music folder itself (the header's small line names the
+///   volume).
 /// - A folder opened from the flat list: `All folders › <folder>`.
 ///
 /// A music folder whose name another one shares is told apart by its location.
@@ -45,21 +47,30 @@ List<KBreadcrumbSegment> folderSegments(
           : root.relativeKey(node.key).split('/');
       final segments = <KBreadcrumbSegment>[];
       final atRoot = parts.isEmpty;
-      final location = root.folder == null
-          ? root.source.accountName
-          : folderLocationLabel(l10n, root.folder!, mobile: mobile);
+      String location() => switch (root.source) {
+        LocalFolderRoot(:final local) => folderLocationLabel(
+          l10n,
+          local,
+          mobile: mobile,
+        ),
+        CloudFolderRoot(:final accountName, :final isWholeAccount) =>
+          mobile || isWholeAccount
+              ? accountName
+              : '$accountName · ${root.node.name}',
+      };
       if (multiRoot) {
         segments.add(seg(l10n.libraryFoldersAll, FolderLocation.top));
         final label = root.ambiguous
-            ? (mobile ? '$location · ${root.node.name}' : location)
+            ? (mobile ? '${location()} · ${root.node.name}' : location())
             : root.node.name;
         segments.add(seg(label, atRoot ? null : at(root.node.key)));
-      } else if (mobile) {
-        segments
-          ..add(seg(location, atRoot ? null : at(root.node.key)))
-          ..add(seg(root.node.name, atRoot ? null : at(root.node.key)));
       } else {
-        segments.add(seg(location, atRoot ? null : at(root.node.key)));
+        segments.add(
+          seg(
+            mobile ? root.node.name : location(),
+            atRoot ? null : at(root.node.key),
+          ),
+        );
       }
       for (var i = 0; i < parts.length; i++) {
         final key = root.fullKey(parts.sublist(0, i + 1).join('/'));

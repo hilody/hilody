@@ -85,6 +85,7 @@
   "libraryUnitGenres": "thể loại",
   "libraryUnitLanguages": "ngôn ngữ",
   "libraryUnitFolders": "thư mục",
+  "libraryUnitMusicFolders": "thư mục nhạc",
   "libraryPlayAll": "Phát",
   "libraryShuffle": "Phát ngẫu nhiên",
   "libraryPlayAlbum": "Phát cả album",
@@ -353,6 +354,9 @@
     }
   },
   "libraryFolderNoSubfolders": "Không có thư mục con",
+  "libraryFolderNoMatch": "Không có thư mục hay bài nào khớp trong thư mục này.",
+  "libraryFoldersNoMatch": "Không có thư mục nào khớp.",
+  "libraryFolderSearchAll": "Tìm trong mọi thư mục",
   "libraryMenuExcludeNamed": "Loại trừ “{name}” khỏi thư viện",
   "@libraryMenuExcludeNamed": {
     "placeholders": {
@@ -1036,5 +1040,262 @@
       }
     }
   },
-  "libraryHideFailed": "Không loại được bài"
+  "libraryHideFailed": "Không loại được bài",
+  "libraryMenuAddToLibrary": "Thêm vào thư viện",
+  "libraryMenuRemoveFromLibrary": "Bỏ khỏi thư viện",
+  "libraryMenuOnlineSongsNote": "{count, plural, other{{count} bài trực tuyến}}",
+  "@libraryMenuOnlineSongsNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMenuMixedHideNote": "{local} bài trong máy: giữ tệp · {remote} bài trực tuyến: bỏ hẳn",
+  "@libraryMenuMixedHideNote": {
+    "placeholders": {
+      "local": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "remote": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveTitleOne": "Bỏ khỏi thư viện?",
+  "libraryRemoveTitleMany": "{count, plural, other{Bỏ {count} bài khỏi thư viện?}}",
+  "@libraryRemoveTitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveBodyOne": "“{title}” sẽ không còn trong Thư viện.",
+  "@libraryRemoveBodyOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoveBodyGroup": "{count, plural, other{{count} bài của “{name}” sẽ không còn trong Thư viện.}}",
+  "@libraryRemoveBodyGroup": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoveBodySelection": "{count, plural, other{{count} bài sẽ không còn trong Thư viện.}}",
+  "@libraryRemoveBodySelection": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossOneBoth": "Bài cũng bị bỏ khỏi Yêu thích và playlist, nhưng vẫn còn trong Lịch sử.",
+  "libraryRemoveLossOnePlaylist": "Bài cũng bị bỏ khỏi playlist, nhưng vẫn còn trong Lịch sử.",
+  "libraryRemoveLossOneFavorite": "Bài cũng bị bỏ khỏi Yêu thích, nhưng vẫn còn trong Lịch sử.",
+  "libraryRemoveLossManyBoth": "{favorites} bài cũng bị bỏ khỏi Yêu thích, {playlists} bài bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử.",
+  "@libraryRemoveLossManyBoth": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossManyFavorite": "{favorites, plural, other{{favorites} bài cũng bị bỏ khỏi Yêu thích; các bài vẫn còn trong Lịch sử.}}",
+  "@libraryRemoveLossManyFavorite": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossManyPlaylist": "{playlists, plural, other{{playlists} bài cũng bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử.}}",
+  "@libraryRemoveLossManyPlaylist": {
+    "placeholders": {
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveConfirmMany": "{count, plural, other{Bỏ {count} bài}}",
+  "@libraryRemoveConfirmMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedToLibrary": "Đã thêm vào thư viện",
+  "libraryAddToLibraryFailed": "Không thêm được bài vào thư viện",
+  "libraryRemovedOne": "Đã bỏ “{title}” khỏi thư viện",
+  "@libraryRemovedOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemovedMany": "{count, plural, other{Đã bỏ {count} bài khỏi thư viện}}",
+  "@libraryRemovedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveFailed": "Không bỏ được bài khỏi thư viện",
+  "libraryMixedHideTitle": "{count, plural, other{Loại {count} bài khỏi thư viện?}}",
+  "@libraryMixedHideTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedHideLocal": "{count, plural, other{{count} bài trong máy vào Đã loại; tệp giữ nguyên, đưa lại được ở Cài đặt › Thư viện › Đã loại.}}",
+  "@libraryMixedHideLocal": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedHideRemote": "{count, plural, other{{count} bài trực tuyến bị bỏ khỏi Thư viện.}}",
+  "@libraryMixedHideRemote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossBoth": "{favorites} bài cũng bị bỏ khỏi Yêu thích, {playlists} bài bị bỏ khỏi playlist.",
+  "@libraryMixedLossBoth": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossFavorite": "{favorites, plural, other{{favorites} bài cũng bị bỏ khỏi Yêu thích.}}",
+  "@libraryMixedLossFavorite": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossPlaylist": "{playlists, plural, other{{playlists} bài cũng bị bỏ khỏi playlist.}}",
+  "@libraryMixedLossPlaylist": {
+    "placeholders": {
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedHideConfirm": "{count, plural, other{Loại {count} bài}}",
+  "@libraryMixedHideConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteTitleOne": "Bỏ khỏi Yêu thích?",
+  "libraryUnfavoriteTitleMany": "{count, plural, other{Bỏ {count} bài khỏi Yêu thích?}}",
+  "@libraryUnfavoriteTitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteBodyOne": "“{title}” sẽ không còn trong Yêu thích.",
+  "@libraryUnfavoriteBodyOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnfavoriteBodyMany": "{count, plural, other{{count} bài sẽ không còn trong Yêu thích.}}",
+  "@libraryUnfavoriteBodyMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteAlsoRemoveOne": "Bỏ luôn khỏi thư viện",
+  "libraryUnfavoriteAlsoRemoveMany": "{count, plural, other{Bỏ luôn {count} bài trực tuyến khỏi thư viện}}",
+  "@libraryUnfavoriteAlsoRemoveMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoritedMany": "{count, plural, other{Đã bỏ {count} bài khỏi Yêu thích}}",
+  "@libraryUnfavoritedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoritedAndRemovedOne": "Đã bỏ “{title}” khỏi Yêu thích và thư viện",
+  "@libraryUnfavoritedAndRemovedOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnfavoritedAndRemovedMany": "{count, plural, other{Đã bỏ {count} bài khỏi Yêu thích và thư viện}}",
+  "@libraryUnfavoritedAndRemovedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryFavoriteAddedWithLibrary": "Đã thêm vào Yêu thích và Thư viện"
 }

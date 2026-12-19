@@ -887,6 +887,7 @@
   "libraryUnitGenres": "thể loại",
   "libraryUnitLanguages": "ngôn ngữ",
   "libraryUnitFolders": "thư mục",
+  "libraryUnitMusicFolders": "thư mục nhạc",
   "libraryPlayAll": "Phát",
   "libraryShuffle": "Phát ngẫu nhiên",
   "libraryPlayAlbum": "Phát cả album",
@@ -1155,6 +1156,9 @@
     }
   },
   "libraryFolderNoSubfolders": "Không có thư mục con",
+  "libraryFolderNoMatch": "Không có thư mục hay bài nào khớp trong thư mục này.",
+  "libraryFoldersNoMatch": "Không có thư mục nào khớp.",
+  "libraryFolderSearchAll": "Tìm trong mọi thư mục",
   "libraryMenuExcludeNamed": "Loại trừ “{name}” khỏi thư viện",
   "@libraryMenuExcludeNamed": {
     "placeholders": {
@@ -1839,6 +1843,263 @@
     }
   },
   "libraryHideFailed": "Không loại được bài",
+  "libraryMenuAddToLibrary": "Thêm vào thư viện",
+  "libraryMenuRemoveFromLibrary": "Bỏ khỏi thư viện",
+  "libraryMenuOnlineSongsNote": "{count, plural, other{{count} bài trực tuyến}}",
+  "@libraryMenuOnlineSongsNote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMenuMixedHideNote": "{local} bài trong máy: giữ tệp · {remote} bài trực tuyến: bỏ hẳn",
+  "@libraryMenuMixedHideNote": {
+    "placeholders": {
+      "local": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "remote": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveTitleOne": "Bỏ khỏi thư viện?",
+  "libraryRemoveTitleMany": "{count, plural, other{Bỏ {count} bài khỏi thư viện?}}",
+  "@libraryRemoveTitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveBodyOne": "“{title}” sẽ không còn trong Thư viện.",
+  "@libraryRemoveBodyOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoveBodyGroup": "{count, plural, other{{count} bài của “{name}” sẽ không còn trong Thư viện.}}",
+  "@libraryRemoveBodyGroup": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoveBodySelection": "{count, plural, other{{count} bài sẽ không còn trong Thư viện.}}",
+  "@libraryRemoveBodySelection": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossOneBoth": "Bài cũng bị bỏ khỏi Yêu thích và playlist, nhưng vẫn còn trong Lịch sử.",
+  "libraryRemoveLossOnePlaylist": "Bài cũng bị bỏ khỏi playlist, nhưng vẫn còn trong Lịch sử.",
+  "libraryRemoveLossOneFavorite": "Bài cũng bị bỏ khỏi Yêu thích, nhưng vẫn còn trong Lịch sử.",
+  "libraryRemoveLossManyBoth": "{favorites} bài cũng bị bỏ khỏi Yêu thích, {playlists} bài bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử.",
+  "@libraryRemoveLossManyBoth": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossManyFavorite": "{favorites, plural, other{{favorites} bài cũng bị bỏ khỏi Yêu thích; các bài vẫn còn trong Lịch sử.}}",
+  "@libraryRemoveLossManyFavorite": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossManyPlaylist": "{playlists, plural, other{{playlists} bài cũng bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử.}}",
+  "@libraryRemoveLossManyPlaylist": {
+    "placeholders": {
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveConfirmMany": "{count, plural, other{Bỏ {count} bài}}",
+  "@libraryRemoveConfirmMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryAddedToLibrary": "Đã thêm vào thư viện",
+  "libraryAddToLibraryFailed": "Không thêm được bài vào thư viện",
+  "libraryRemovedOne": "Đã bỏ “{title}” khỏi thư viện",
+  "@libraryRemovedOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemovedMany": "{count, plural, other{Đã bỏ {count} bài khỏi thư viện}}",
+  "@libraryRemovedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveFailed": "Không bỏ được bài khỏi thư viện",
+  "libraryMixedHideTitle": "{count, plural, other{Loại {count} bài khỏi thư viện?}}",
+  "@libraryMixedHideTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedHideLocal": "{count, plural, other{{count} bài trong máy vào Đã loại; tệp giữ nguyên, đưa lại được ở Cài đặt › Thư viện › Đã loại.}}",
+  "@libraryMixedHideLocal": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedHideRemote": "{count, plural, other{{count} bài trực tuyến bị bỏ khỏi Thư viện.}}",
+  "@libraryMixedHideRemote": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossBoth": "{favorites} bài cũng bị bỏ khỏi Yêu thích, {playlists} bài bị bỏ khỏi playlist.",
+  "@libraryMixedLossBoth": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossFavorite": "{favorites, plural, other{{favorites} bài cũng bị bỏ khỏi Yêu thích.}}",
+  "@libraryMixedLossFavorite": {
+    "placeholders": {
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossPlaylist": "{playlists, plural, other{{playlists} bài cũng bị bỏ khỏi playlist.}}",
+  "@libraryMixedLossPlaylist": {
+    "placeholders": {
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedHideConfirm": "{count, plural, other{Loại {count} bài}}",
+  "@libraryMixedHideConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteTitleOne": "Bỏ khỏi Yêu thích?",
+  "libraryUnfavoriteTitleMany": "{count, plural, other{Bỏ {count} bài khỏi Yêu thích?}}",
+  "@libraryUnfavoriteTitleMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteBodyOne": "“{title}” sẽ không còn trong Yêu thích.",
+  "@libraryUnfavoriteBodyOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnfavoriteBodyMany": "{count, plural, other{{count} bài sẽ không còn trong Yêu thích.}}",
+  "@libraryUnfavoriteBodyMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoriteAlsoRemoveOne": "Bỏ luôn khỏi thư viện",
+  "libraryUnfavoriteAlsoRemoveMany": "{count, plural, other{Bỏ luôn {count} bài trực tuyến khỏi thư viện}}",
+  "@libraryUnfavoriteAlsoRemoveMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoritedMany": "{count, plural, other{Đã bỏ {count} bài khỏi Yêu thích}}",
+  "@libraryUnfavoritedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryUnfavoritedAndRemovedOne": "Đã bỏ “{title}” khỏi Yêu thích và thư viện",
+  "@libraryUnfavoritedAndRemovedOne": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryUnfavoritedAndRemovedMany": "{count, plural, other{Đã bỏ {count} bài khỏi Yêu thích và thư viện}}",
+  "@libraryUnfavoritedAndRemovedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryFavoriteAddedWithLibrary": "Đã thêm vào Yêu thích và Thư viện",
   "playlistFavoritesName": "Yêu thích",
   "playlistDefaultName": "Playlist mới",
   "playlistCopyName": "{name} (bản sao)",
@@ -2388,6 +2649,19 @@
   "plAddAddedToOne": "Đã thêm {count, plural, other{{count} bài}} vào “{name}”",
   "@plAddAddedToOne": {
     "description": "Toast: songs added to one playlist.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "plAddAddedToOneWithLibrary": "{count, plural, =1{Đã thêm vào “{name}” và Thư viện} other{Đã thêm {count} bài vào “{name}” và Thư viện}}",
+  "@plAddAddedToOneWithLibrary": {
+    "description": "Toast: songs added to one playlist, with at least one online song also added to the library.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -5910,6 +6184,25 @@
       }
     }
   },
+  "pluginsRepoSkinCount": "{count, plural, other{{count} skin}}",
+  "@pluginsRepoSkinCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pluginsRepoCounts": "{plugins} · {skins}",
+  "@pluginsRepoCounts": {
+    "placeholders": {
+      "plugins": {
+        "type": "String"
+      },
+      "skins": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsRepoLastError": "Lần tải gần nhất bị lỗi: {reason}",
   "@pluginsRepoLastError": {
     "placeholders": {
@@ -5934,11 +6227,11 @@
   "pluginsAddDialogConfirm": "Thêm",
   "pluginsAddDialogLoading": "Đang tải…",
   "pluginsCancel": "Huỷ",
-  "pluginsAddedRepo": "{count, plural, other{Đã thêm {name} · {count} plugin}}",
+  "pluginsAddedRepo": "Đã thêm {name} · {counts}",
   "@pluginsAddedRepo": {
     "placeholders": {
-      "count": {
-        "type": "int"
+      "counts": {
+        "type": "String"
       },
       "name": {
         "type": "String"
@@ -9996,5 +10289,679 @@
       }
     }
   },
-  "cloudRootFolder": "Thư mục gốc"
+  "cloudRootFolder": "Thư mục gốc",
+  "skinsStoreButton": "Cửa hàng",
+  "skinsAddCardLabel": "Thêm",
+  "skinsAddCardSemantics": "Thêm skin từ Cửa hàng",
+  "skinsStateHasUpdate": "Có bản mới",
+  "skinsStateShowingOnTrack": "Đang hiện ở bài này",
+  "skinsStateUnreadable": "Không đọc được",
+  "skinsRandomSwitchTitle": "Đổi ngẫu nhiên theo từng bài",
+  "skinsRandomSwitchSubtitle": "Mỗi bài một skin trong {count} skin đã cài.",
+  "@skinsRandomSwitchSubtitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsRandomSwitchNeedTwo": "Cần ít nhất 2 skin đã cài.",
+  "skinsSeekBarUsing": "Đang dùng {style}.",
+  "@skinsSeekBarUsing": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarUsingRandomOff": "Đang dùng {style}. Đã tắt đổi ngẫu nhiên.",
+  "@skinsSeekBarUsingRandomOff": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarNoticeUnreadable": "{skin} không đọc được nên đang dùng Vạch. Khi skin đọc lại được, thanh tua tự quay về {skin}.",
+  "@skinsSeekBarNoticeUnreadable": {
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarFallbackPickerCaption": "Khi bài chưa có dạng sóng, kiểu sóng (Vạch, Chấm, Đường, Phản chiếu và skin dựa trên chúng) được thay bằng kiểu này. Kiểu đang chọn không đổi.",
+  "skinsSeekBarFallbackSub": "Skin · nền {base}",
+  "@skinsSeekBarFallbackSub": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarSubline": "Skin · nền {base}",
+  "@skinsSeekBarSubline": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarSublineBy": "Skin · nền {base} · {author}",
+  "@skinsSeekBarSublineBy": {
+    "placeholders": {
+      "base": {
+        "type": "String"
+      },
+      "author": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarResetTooltip": "Đặt lại {style} về gốc của skin",
+  "@skinsSeekBarResetTooltip": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarResetDone": "Đã đặt {style} về gốc của skin.",
+  "@skinsSeekBarResetDone": {
+    "placeholders": {
+      "style": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarColourOwn": "Của skin",
+  "skinsSeekBarColourOwnDesc": "Giữ màu skin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
+  "skinsSeekBarColourRoleOnly": "Skin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
+  "skinsSeekBarRemove": "Gỡ skin",
+  "skinsSeekBarLockedImage": "Ảnh của skin",
+  "skinsSeekBarLockedLottie": "Lottie của skin",
+  "skinsSeekBarLockedWaveEffect": "Luôn tắt với skin: hiệu ứng là của skin.",
+  "skinsSeekBarLockedFlatEffect": "Luôn tắt với skin: hiệu ứng (con trỏ, hạt, toả sáng) là của skin.",
+  "skinsSeekBarLockedImageReason": "Skin dùng con trỏ ảnh riêng.",
+  "skinsSeekBarLockedLottieReason": "Skin dùng con trỏ Lottie riêng.",
+  "skinsSeekBarUnreadableTitle": "Không đọc được skin.",
+  "skinsSeekBarUnreadableBroken": "skin.json hoặc ảnh của skin không đọc được.",
+  "skinsSeekBarUnreadablePackageMissing": "Gói của skin không còn trên máy. Cài lại từ Cửa hàng skin.",
+  "skinsSeekBarUnreadableReinstall": "Gói của skin không còn trên máy. Chọn lại tệp gói để cài.",
+  "skinsSeekBarUnreadableHeld": "Thanh tua đang dùng Vạch thay thế. Lựa chọn {skin} vẫn được giữ: khi skin đọc lại được, thanh tua tự quay về.",
+  "@skinsSeekBarUnreadableHeld": {
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsSeekBarUnreadableNotUsable": "Skin này chưa dùng được cho tới khi đọc lại được.",
+  "skinsStoreTitle": "Cửa hàng skin",
+  "skinsSearchHint": "Tìm tên, tác giả, repository",
+  "skinsSearchClear": "Xoá",
+  "skinsFilterTooltip": "Lọc",
+  "skinsFilterDiffersLabel": "Lọc, đang lọc khác mặc định",
+  "skinsMenuTooltip": "Tùy chọn khác",
+  "skinsMenuInstallFile": "Cài từ tệp .zip…",
+  "skinsSectionUpdates": "Cập nhật ({count})",
+  "@skinsSectionUpdates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsSectionInstalled": "Đã cài ({count})",
+  "@skinsSectionInstalled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsSectionNotInstalled": "Chưa cài ({count})",
+  "@skinsSectionNotInstalled": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsUpdateAll": "Cập nhật tất cả ({count})",
+  "@skinsUpdateAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsFooterNote": "Skin chỉ là dữ liệu (skin.json và ảnh), không chạy mã. Ảnh ở danh sách lấy từ gói, app không vẽ.",
+  "skinsFooterNewer": "{count} skin cần Hilody mới hơn",
+  "@skinsFooterNewer": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsNoMatch": "Không có skin khớp.",
+  "skinsLoadFailed": "Không tải được danh sách skin.",
+  "skinsOfflineBanner": "Không có mạng. Chỉ hiện skin đã cài.",
+  "skinsInUse": "Đang dùng",
+  "skinsFromRepo": "Từ {repo}",
+  "@skinsFromRepo": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsCardUpdateTooltip": "Cập nhật {name}",
+  "@skinsCardUpdateTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsCardRemoveTooltip": "Gỡ {name}",
+  "@skinsCardRemoveTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsCardInstallTooltip": "Cài {name}",
+  "@skinsCardInstallTooltip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsCardSemantics": "{name}, {state}. Xem thử",
+  "@skinsCardSemantics": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "state": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsStateInstalled": "Đã cài",
+  "skinsStateNotInstalled": "Chưa cài",
+  "skinsStateUpdatable": "Có bản cập nhật",
+  "skinsFilterGroupKind": "Loại skin",
+  "skinsFilterKindSeekbar": "Thanh tua",
+  "skinsFilterShowing": "Hiện {count} skin",
+  "@skinsFilterShowing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsFilterReset": "Đặt lại",
+  "skinsNoRepoBody": "Skin đến từ repository: danh sách skin do người làm skin đăng. Thêm repository bạn tin, hoặc thêm gợi ý dưới đây.",
+  "skinsSuggestHilodyTitle": "Hilody skin",
+  "skinsSuggestHilodySubtitle": "Gợi ý · skin do Hilody làm",
+  "skinsSuggestHilodySemantics": "Thêm repository Hilody skin",
+  "skinsAddedHilodyRepo": "Đã thêm repository Hilody.",
+  "skinsPreviewTitle": "Xem thử",
+  "skinsPreviewLoading": "Đang tải skin · {size}",
+  "@skinsPreviewLoading": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsPreviewLoadingFile": "Đang đọc tệp skin…",
+  "skinsPreviewLoadFailed": "Không tải được skin để xem thử.",
+  "skinsPreviewFromFile": "Từ tệp {file}",
+  "@skinsPreviewFromFile": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsPreviewMetaVersion": "bản {version}",
+  "@skinsPreviewMetaVersion": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsPreviewInstallAndUse": "Cài và dùng",
+  "skinsPreviewInstalling": "Đang cài…",
+  "skinsPreviewUse": "Dùng",
+  "skinsPreviewUpdateTo": "Cập nhật lên bản {version}",
+  "@skinsPreviewUpdateTo": {
+    "placeholders": {
+      "version": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsPreviewUpdating": "Đang cập nhật…",
+  "skinsPreviewInUse": "Đang dùng",
+  "skinsPreviewThemeLabel": "Theme xem thử",
+  "skinsPreviewThemeLight": "Sáng",
+  "skinsPreviewThemeDark": "Tối",
+  "skinsPreviewWaveLabel": "Dạng sóng",
+  "skinsPreviewWaveYes": "Có sóng",
+  "skinsPreviewWaveNo": "Chưa có",
+  "skinsPreviewFullscreen": "Xem toàn màn hình",
+  "skinsPreviewExitFullscreen": "Thu nhỏ",
+  "skinsPreviewPrevTrack": "Bài trước",
+  "skinsPreviewNextTrack": "Bài mẫu khác",
+  "skinsWarningsLine": "{count} giá trị sai trong skin.json",
+  "@skinsWarningsLine": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsWarningsView": "Xem",
+  "skinsWarningsIntro": "App dùng giá trị thay thế ở từng dòng, skin vẫn xem thử và cài được.",
+  "skinsWarningsMore": "và {count} mục khác",
+  "@skinsWarningsMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsWarnMissing": "{path}: thiếu giá trị, {fallback}",
+  "@skinsWarnMissing": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnEmpty": "{path}: giá trị rỗng, {fallback}",
+  "@skinsWarnEmpty": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnTruncated": "{path}: dài {length} ký tự, cắt còn {limit}",
+  "@skinsWarnTruncated": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "length": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsWarnWrongType": "{path}: sai kiểu (cần {expected}), {fallback}",
+  "@skinsWarnWrongType": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "expected": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnOutOfRange": "{path}: vượt mức ({min}–{max}), {fallback}",
+  "@skinsWarnOutOfRange": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnReversedRange": "{path}: khoảng bị đảo ngược, {fallback}",
+  "@skinsWarnReversedRange": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnUnknownValue": "{path}: không có giá trị này, {fallback}",
+  "@skinsWarnUnknownValue": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnInvalidColor": "{path}: không phải mã màu, {fallback}",
+  "@skinsWarnInvalidColor": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnInvalidPath": "{path}: đường dẫn không hợp lệ, {fallback}",
+  "@skinsWarnInvalidPath": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnDroppedPart": "{path}: không hợp lệ, bỏ phần {part}",
+  "@skinsWarnDroppedPart": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "part": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewNotFound": "{path}: không có ảnh này trong gói, {fallback}",
+  "@skinsWarnPreviewNotFound": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewTooLarge": "{path}: ảnh quá {limit} KB, {fallback}",
+  "@skinsWarnPreviewTooLarge": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "int"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewUnreadable": "{path}: không đọc được ảnh preview, {fallback}",
+  "@skinsWarnPreviewUnreadable": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewInvalidFormat": "{path}: không phải ảnh PNG/WebP hợp lệ, {fallback}",
+  "@skinsWarnPreviewInvalidFormat": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewAnimated": "{path}: không hỗ trợ ảnh động làm preview, {fallback}",
+  "@skinsWarnPreviewAnimated": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewWrongExtension": "{path}: đuôi tệp không khớp định dạng ảnh, {fallback}",
+  "@skinsWarnPreviewWrongExtension": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewDimTooLarge": "{path}: cỡ ảnh {width}×{height} quá {limit} px, {fallback}",
+  "@skinsWarnPreviewDimTooLarge": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "limit": {
+        "type": "int"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnPreviewDimUnexpected": "{path}: cỡ ảnh {width}×{height} (nên là {expectedWidth}×{expectedHeight}), {fallback}",
+  "@skinsWarnPreviewDimUnexpected": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "expectedWidth": {
+        "type": "int"
+      },
+      "expectedHeight": {
+        "type": "int"
+      },
+      "fallback": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnTypeString": "chữ",
+  "skinsWarnTypeNumber": "số",
+  "skinsWarnTypeInteger": "số nguyên",
+  "skinsWarnTypeBoolean": "đúng/sai",
+  "skinsWarnTypeObject": "đối tượng",
+  "skinsWarnTypeNumberPair": "cặp số",
+  "skinsWarnTypePreviewSpec": "ảnh preview",
+  "skinsWarnTypePausedFrame": "khung tạm dừng",
+  "skinsWarnFallbackValue": "dùng {value}",
+  "@skinsWarnFallbackValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsWarnFallbackEmpty": "để trống",
+  "skinsWarnFallbackEmptyPreview": "hiện ô trống",
+  "skinsWarnFallbackCenterCrop": "cắt giữa cho vừa thẻ",
+  "skinsWarnFallbackDefault": "dùng mặc định",
+  "skinsWarnFallbackDropped": "bỏ phần này",
+  "skinsProblemTitle": "Không cài được skin",
+  "skinsProblemFileBody": "Tệp {file} không phải skin hợp lệ.",
+  "@skinsProblemFileBody": {
+    "placeholders": {
+      "file": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsProblemSkinBody": "{skin} không thể cài được.",
+  "@skinsProblemSkinBody": {
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsProblemNewerBody": "{skin} cần Hilody bản mới hơn.",
+  "@skinsProblemNewerBody": {
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsReasonMissingManifest": "Trong tệp không có skin.json.",
+  "skinsReasonDecodeFailed": "Không giải mã được {asset} ({reason}).",
+  "@skinsReasonDecodeFailed": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsReasonOtherOrigin": "Skin này đã được cài từ nguồn khác. Gỡ bản hiện có trước khi cài.",
+  "skinsReasonSameVersion": "Skin này đã được cài ở cùng phiên bản.",
+  "skinsReasonOlderVersion": "Gói này cũ hơn bản đã cài.",
+  "skinsReasonFileReadFailed": "Không đọc được tệp gói skin.",
+  "skinsReasonFileTooLarge": "Tệp gói skin quá lớn (tối đa 1 MB).",
+  "skinsReasonFileTimedOut": "Đọc tệp gói skin quá lâu.",
+  "skinsMismatchBody": "Gói {skin} tải từ {repo} không khớp với danh sách của repository.",
+  "@skinsMismatchBody": {
+    "placeholders": {
+      "skin": {
+        "type": "String"
+      },
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsMismatchFieldId": "Mã skin (id)",
+  "skinsMismatchFieldSchema": "Phiên bản định dạng (schema)",
+  "skinsMismatchFieldParts": "Loại skin (parts)",
+  "skinsUpdated": "Đã cập nhật {name}.",
+  "@skinsUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUpdateFailed": "Không cập nhật được {name}: {reason}",
+  "@skinsUpdateFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsUpdateAllDone": "Đã cập nhật {count} skin.",
+  "@skinsUpdateAllDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsUpdateAllFailed": "{count} skin lỗi",
+  "@skinsUpdateAllFailed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skinsRemoveTitle": "Gỡ {name}?",
+  "@skinsRemoveTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsRemoveBody": "Skin bị xoá khỏi máy.",
+  "skinsRemoveConfirm": "Gỡ",
+  "skinsRemoved": "Đã gỡ {name}.",
+  "@skinsRemoved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsRemovedNote": "Đã gỡ {name}. {note}",
+  "@skinsRemovedNote": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsRemoveFailed": "Không gỡ được {name}.",
+  "@skinsRemoveFailed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsReposFooter": "Trang dùng chung với Kho plugin. Gỡ một repository thì plugin và skin đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa."
 }

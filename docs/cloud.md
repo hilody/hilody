@@ -92,8 +92,9 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
 - **Library folders (WebDAV):** the account edit page lists them
   (`online/ui/cloud/accounts/library_section.dart`: rows like Settings › Music
   folders, × with the shared remove dialog, "Thêm thư mục" through the shared
-  picker; the whole-account row is titled with the account name); Subsonic has
-  none. Listing reads live roots/run; empty key covers
+  picker; the whole-account row is titled with the account name); live library
+  folders appear as roots in Library › Folders (`docs/library.md`); Subsonic
+  has none. Listing reads live roots/run; empty key covers
   whole account. Adding parent absorbs children and returns undo receipt;
   `coverOf` checks opaque ids + trail; DB scope uses `libraryFolderTracks` indexed
   ranges. Mutations cancel + drain account queue first: removal hides ordinary
@@ -343,7 +344,15 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   `CloudArtistTopSongsPage` (`›` when > 5), `loadCloudArtistSongs` (cap
   `maxPagedRows`), `CloudCover` (local hints -> `cloudBrowseCoverProvider`).
   `playCloudSongs`, `CloudFavoriteButton`, queueing, and saving playlists (deduped,
-  cap `maxPagedRows`) call `browseTrackWriterProvider.ensureTrack`.
+  cap `maxPagedRows`) call `browseTrackWriterProvider.ensureTrack`. On Subsonic
+  song menus (`openCloudSongMenu`), group 1 adds an Add / Remove from library
+  row (`MenuItemId.library`) driven by `OnlineLibraryLocators.read`
+  (`cloudLibraryLocatorsProvider` in `cloud_play.dart`): adding calls
+  `browseTrackWriterProvider.addToLibrary` with a plain toast, removing runs
+  `removeFromLibraryAndSay`. Both `CloudFavoriteButton` and `openCloudSongMenu`
+  route favorites through `favoriteAndSay` and `unfavoriteAndSay` (clearing
+  `CloudFavoriteButton`'s optimistic state if the un-favorite dialog is
+  cancelled).
 - **Routes (`lib/src/online/ui/cloud/cloud_routes.dart`, `cloudRoutes()`):**
   under `/online` (unknown `:kind` -> `/online`): `cloud/:kind/accounts`
   (`CloudAccountListPage`), `.../add` (`CloudAccountFormPage`, `AccountPrefill`/

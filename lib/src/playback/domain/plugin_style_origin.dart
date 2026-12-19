@@ -60,56 +60,78 @@ class PluginStyleOrigin {
   // The one way to read and write the tuning of a plugin style: the origin
   // and the locks always travel together, so no caller can forget them.
 
-  /// The tuning key of the plugin [installId].
-  static String tuningId(String installId) => '$seekPluginPrefix$installId';
+  /// The tuning key of a plugin (`plugin:<installId>`) or skin
+  /// (`skin:<installId>`).
+  static String tuningId(String installId, {bool skin = false}) =>
+      '${skin ? seekSkinPrefix : seekPluginPrefix}$installId';
 
   /// Whether the plugin has own colours (`colour` is one of its keys).
   bool get ownColours => values.containsKey('colour');
 
-  /// Wave options of the plugin: origin, the user's changes, locks applied.
-  /// Defaults when the base is not a wave kind.
-  WaveSeekOptions waveOptions(SeekStyleTuning tuning, String installId) =>
-      tuning.waveOptions(
-        tuningId(installId),
-        origin: wave ?? WaveSeekOptions.defaults,
-        locked: locked,
-      );
+  /// Wave options of the plugin or skin: origin, the user's changes, locks
+  /// applied. Defaults when the base is not a wave kind.
+  WaveSeekOptions waveOptions(
+    SeekStyleTuning tuning,
+    String installId, {
+    bool skin = false,
+  }) => tuning.waveOptions(
+    tuningId(installId, skin: skin),
+    origin: wave ?? WaveSeekOptions.defaults,
+    locked: locked,
+  );
 
   SquiggleSeekOptions squiggleOptions(
     SeekStyleTuning tuning,
-    String installId,
-  ) => tuning.squiggleOptions(
-    tuningId(installId),
+    String installId, {
+    bool skin = false,
+  }) => tuning.squiggleOptions(
+    tuningId(installId, skin: skin),
     origin: squiggle ?? SquiggleSeekOptions.defaults,
     locked: locked,
   );
 
-  StrandsSeekOptions strandsOptions(SeekStyleTuning tuning, String installId) =>
-      tuning.strandsOptions(
-        tuningId(installId),
-        origin: strands ?? StrandsSeekOptions.defaults,
-        locked: locked,
-      );
+  StrandsSeekOptions strandsOptions(
+    SeekStyleTuning tuning,
+    String installId, {
+    bool skin = false,
+  }) => tuning.strandsOptions(
+    tuningId(installId, skin: skin),
+    origin: strands ?? StrandsSeekOptions.defaults,
+    locked: locked,
+  );
 
-  FlatSeekOptions flatOptions(SeekStyleTuning tuning, String installId) =>
-      tuning.flatOptions(
-        tuningId(installId),
-        origin: flat ?? FlatSeekOptions.defaults,
-        locked: locked,
-      );
+  FlatSeekOptions flatOptions(
+    SeekStyleTuning tuning,
+    String installId, {
+    bool skin = false,
+  }) => tuning.flatOptions(
+    tuningId(installId, skin: skin),
+    origin: flat ?? FlatSeekOptions.defaults,
+    locked: locked,
+  );
 
-  /// True when the user chose "Màu của tôi" and the plugin has own colours.
-  bool usesMyColour(SeekStyleTuning tuning, String installId) =>
-      tuning.colourOf(tuningId(installId), ownColours: ownColours) == 'mine';
+  /// True when the user chose "Màu của tôi" and the style has own colours.
+  bool usesMyColour(
+    SeekStyleTuning tuning,
+    String installId, {
+    bool skin = false,
+  }) =>
+      tuning.colourOf(
+        tuningId(installId, skin: skin),
+        ownColours: ownColours,
+      ) ==
+      'mine';
 
-  /// [tuning] with [key] set for the plugin (a locked key changes nothing).
+  /// [tuning] with [key] set for the plugin or skin (a locked key changes
+  /// nothing).
   SeekStyleTuning withValue(
     SeekStyleTuning tuning,
     String installId,
     String key,
-    String value,
-  ) => tuning.withValue(
-    tuningId(installId),
+    String value, {
+    bool skin = false,
+  }) => tuning.withValue(
+    tuningId(installId, skin: skin),
     key,
     value,
     origin: values,
@@ -120,17 +142,25 @@ class PluginStyleOrigin {
   SeekStyleTuning withoutKey(
     SeekStyleTuning tuning,
     String installId,
-    String key,
-  ) => tuning.withoutKey(
-    tuningId(installId),
+    String key, {
+    bool skin = false,
+  }) => tuning.withoutKey(
+    tuningId(installId, skin: skin),
     key,
     origin: values,
     locked: locked,
   );
 
   /// The keys the user changed, sorted.
-  List<String> changedKeys(SeekStyleTuning tuning, String installId) =>
-      tuning.changedKeys(tuningId(installId), values, locked: locked);
+  List<String> changedKeys(
+    SeekStyleTuning tuning,
+    String installId, {
+    bool skin = false,
+  }) => tuning.changedKeys(
+    tuningId(installId, skin: skin),
+    values,
+    locked: locked,
+  );
 }
 
 /// The origin of the plugin style described by [seekbar]. An absent `track`

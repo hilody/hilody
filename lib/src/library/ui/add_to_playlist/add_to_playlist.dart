@@ -6,9 +6,11 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_id.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/browse/song_list_providers.dart';
+import '../../state/membership/membership_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
 import 'add_to_playlist_confirm.dart';
 import 'add_to_playlist_message.dart';
@@ -109,6 +111,12 @@ Future<void> _flow(
     return;
   }
 
+  final remoteOutsideLibrary = await _remoteOutsideLibrary(
+    container,
+    request.tracks,
+    limit,
+  );
+
   // The root navigator's context outlives the page that asked.
   if (!root.mounted) return;
   final step = AddConfirmStep(
@@ -153,12 +161,59 @@ Future<void> _flow(
     namesByUid: content.namesByUid,
     newNames: outcome.newNames,
   );
-  showAppSnackBarOn(messenger, addToPlaylistMessage(l10n, summary));
+  final addedToLibrary =
+      remoteOutsideLibrary.isNotEmpty &&
+      summary.playlists == 1 &&
+      !summary.failed &&
+      !summary.nothingNew &&
+      await _anyInLibrary(container, remoteOutsideLibrary, limit);
+  showAppSnackBarOn(
+    messenger,
+    addToPlaylistMessage(l10n, summary, addedToLibrary: addedToLibrary),
+  );
   // Songs were added: the selection has done its job. Nothing added (all
   // already there, or every target gone) keeps it, so the user can pick
   // another playlist.
   if (request.fromSelection && !summary.failed && !summary.nothingNew) {
     _endSelection(container, request);
+  }
+}
+
+Future<Set<TrackId>> _remoteOutsideLibrary(
+  ProviderContainer container,
+  List<TrackId> tracks,
+  Duration limit,
+) async {
+  try {
+    final impact = await container
+        .read(libraryMembershipProvider)
+        .impactOf(tracks)
+        .timeout(limit);
+    return impact.remoteIds.difference(impact.remoteInLibrary);
+  } on Object catch (e) {
+    _log.warning(
+      'reading library membership before add-to-playlist failed: ${e.runtimeType}',
+    );
+    return const {};
+  }
+}
+
+Future<bool> _anyInLibrary(
+  ProviderContainer container,
+  Set<TrackId> candidates,
+  Duration limit,
+) async {
+  try {
+    final nowIn = await container
+        .read(libraryMembershipProvider)
+        .inLibraryOf(candidates)
+        .timeout(limit);
+    return nowIn.isNotEmpty;
+  } on Object catch (e) {
+    _log.warning(
+      'checking library membership after add-to-playlist failed: ${e.runtimeType}',
+    );
+    return false;
   }
 }
 

@@ -87,10 +87,49 @@ trio). Readers always use stored columns and never recompute keys. Changing
     playlists/Favorites, sets `in_library = 0`, bumps `updated_at` (GC grace),
     returning `RemoteRemoval` (`undoRemoteWrite` restores `added_at` before
     reviving entries; `commitRemoteWrite` finalises tombstones).
+    `removeRemoteConfirmedWrite` and `excludeOrRemoveConfirmed` verify
+    `hasUnconfirmedLoss` (comparing `remoteInLibrary`, `favoriteRemote`,
+    `playlistsByTrack`, and per-entry `writableEntryUids`) inside the
+    transaction so nothing unwarned is removed if loss grew while a dialog was
+    open.
   - Local exclusions: `excludeWrite` sets `excluded_at` on non-remote rows,
     returning `Exclusion` (changed ids + timestamp checked by `restoreWrite`).
     `excludeAndSay` (`exclude_flow.dart`) hides immediately (no confirm), clears
     ids from `librarySelectionProvider`, shows SnackBar Undo.
+  - Online & mixed UI flows (`lib/src/library/ui/membership/`):
+    `membership_texts.dart` holds pure text builders
+    (`removeFromLibraryDialogText`, `mixedHideDialogText`,
+    `removeFromLibraryDoneText`, `onlineSongsSubtitle`, `mixedHideSubtitle`,
+    `unfavoriteDialogText`, `unfavoritedToastText`,
+    `unfavoritedAndRemovedToastText`).
+    `addToLibraryAndSay` (`remove_from_library_flow.dart`) adds online rows with
+    a plain toast; `removeFromLibraryAndSay` confirms through `confirmAction`
+    (destructive only when Favorites or playlists lose entries), takes the
+    timestamp after confirm, drops removed ids from `librarySelectionProvider`,
+    shows SnackBar Undo, and commits tombstones via `onClosedWithoutAction`;
+    `excludeOrRemoveAndSay` confirms and applies mixed local+online removal with
+    one Undo SnackBar and commits remote tombstones on close.
+  - Favorite flows (`favorite_flows.dart`): `favoriteAndSay` announces "Added to
+    Favorites and library" when any online song was newly added to the library
+    (optional `fallbackToast` otherwise); `unfavoriteAndSay` asks via
+    `confirmWithCheck` (unchecked by default) whenever targets include favorited
+    online songs in the library — off un-favorites with a plain toast, on runs
+    `removeRemoteConfirmed` (re-asking on expanded impact, timestamp after
+    confirm) before un-favoriting remaining songs (with rollback on error) and
+    offers Undo restoring both. `confirmAndRemoveRemoteFavorite` backs
+    `removeEntryOnPage` (`playlist_page_actions.dart`) on the Favorites page
+    (Cancel restores edit-mode focus; off keeps the page removal with Undo; on
+    removes directly via `removeRemoteConfirmed`). A confirmed removal from the
+    library closes menus, sheets, and Song info above the page, then shows Undo
+    on the root messenger; plain and failure toasts show on the layer that is
+    open (falling back to root). `MenuActionRunner`
+    (`FavoriteAction`), `FavoriteToggle` (`favorite_toggle.dart` ->
+    `SongFavoriteButton` / `FavoriteButton`), and `clearFavoritesFlow`
+    (`playlist_confirm_flows.dart`, checking online rows via `confirmWithCheck`
+    and undoing remote removal before Favorites entries) route through these
+    flows. `runAddToPlaylist` (`add_to_playlist.dart` /
+    `add_to_playlist_message.dart`) appends "and library" for a single target
+    playlist when an online song newly enters the library.
   - **Removed songs:** `excludedSongsProvider`/`excludedCountProvider`
     (`membership_providers.dart`) list `present` excluded rows via
     `tracks_excluded`. Settings -> Library mounts `RemovedBlock` ->
@@ -134,9 +173,42 @@ trio). Readers always use stored columns and never recompute keys. Changing
   no owner rows. Folder trees (`folder_tree.dart`, `folder_rows_query.dart`)
   combine `LocalFolderRoot` and live WebDAV `cloudFolderRoots`
   (`remote_library_folders`; `docs/cloud.md`). Each WebDAV root shows only its
-  display-path subtree; folder identity is `(sourceId, folderKey)`.
+  display-path subtree; folder identity is `(sourceId, folderKey)`. In
+  `RootsPlace`, each cloud root uses `RootIcon.cloud()`, shows the account on
+  mobile or `host › displayPath` on desktop (host only for a whole-account
+  root, `cloudRootLocationLabel`), and maps `cloudStatusProvider`
+  (`CloudSyncStatus`) via `cloudRootLine` to a `cloudListing` prefix or dimmed
+  `cloudOffline` / `cloudLogin` line. At a cloud root the mobile header
+  (`folderHeaderModel`) puts the account (or host for a whole account) on the
+  small line and sets `KFolderKind.cloud` (shown when it is the top); deeper
+  mobile headers and `flatFolders` paths start with the account name (once for
+  whole-account roots), desktop `folderSegments` keep `account · folder`, and
+  `buildFolderMenu` omits Exclude and Reveal for cloud folders.
   `compactFoldersProvider` (`library.compact_folders`, default `true`) merges
   single-subfolder chains in rows only (Back/header climb real folders).
+  - *Folder sort & play:* songs inside a folder level or a folder opened from
+    the flat list sort by title in the list bar's primary direction
+    (`folderSongSort`); folder Play (row ▶ via `playFolder`, menu via
+    `folderMenuSpec`) always plays title ascending.
+  - *Folder filter:* filtering a level stays within that level; while the
+    filter has text, the count reads `x / N folders · y / M songs` with
+    zero-total halves dropped (`folderFilterCounts`, `FolderFilterCount`
+    holding the last song count while a new filter loads), or `x / N music
+    folders` on "All folders" (`RootsPlace`) — shown in the bar on mobile and
+    under the filter field on desktop (`FoldersBarLeading`,
+    `folderCountSliver`); `FolderSongsHeader` hides its heading when zero songs
+    match. `FolderNoMatch` appears only when nothing matches at that place,
+    offering "Search all folders" on levels and `RootsPlace` (not in the flat
+    list) to switch to `FolderView.flat` (`switchFolderView`, persisted like
+    the view switch). Moving between levels clears the filter text while
+    keeping the field open (`LibraryListFrame.filterScope`); the view switch
+    and "Search all folders" keep it (`FolderRouteExtra.keepFilter`).
+  - *Mobile "Go to folder":* with one music folder, `folderSegments` /
+    `showGoToFolder` starts at the music folder itself rather than its storage
+    location (the location shows only in the header's small line at the root);
+    long-pressing `FolderHeaderRow` opens the sheet from any level including a
+    single music folder's root (listing that folder selected), while
+    `RootsPlace` ("All folders") has no jump sheet.
 - **Track search and lookup (`lib/src/library/data/search/`):**
   - `TrackSearchQuery` (`trackSearchProvider`): FTS5 `track_search` with
     `ftsPrefixQuery(searchForm(query))` + `visibleTrackWhere`, ranked by
@@ -191,9 +263,19 @@ trio). Readers always use stored columns and never recompute keys. Changing
   `selectionSummaryProvider` runs through `throttledQuery`. The expanded panel
   uses a `TrackWindow` alive only while expanded.
 - **Menus and cross-module seams (`lib/src/library/ui/menus/`):** menus load a
-  snapshot once on open (`menu_queries.dart`). `openSongMenu` (`song_menu.dart`)
-  is shared by library lists, Now Playing (`openNowPlayingSongMenu`), and queue
-  rows (`queue_row_menu.dart`).
+  snapshot once on open (`menu_queries.dart`, `menu_loaders.dart`).
+  `openSongMenu` (`open_menu.dart`) is shared by library lists, Now Playing
+  (`openNowPlayingSongMenu`), and queue rows (`queue_row_menu.dart`).
+  - Online song menu (`buildOnlineSongMenuSpec`, `online_song_menu_spec.dart`):
+    four groups — go-to (`songAlbumRow` / `songArtistRow` from `link_rows.dart`
+    when `inLibrary`, omitting missing album; plugin pages when not in Library;
+    none for non-plugin cloud rows outside the Library), lyrics source, actions
+    (`playlist`, `favorite`, `MenuItemId.library` Add/Remove, `select`), and
+    plugin web links (shown disabled when the plugin is removed and a link is
+    known; never shown for non-plugin cloud rows). `songMenuSpec` queries
+    `inLibraryOf` only for `TrackAvailability.remote` rows; `_first` bounds
+    stream subscriptions inside `try`/`finally` (`_foldersWait`,
+    `menuLoadLimit`) and `loadMenuEnv` logs folder load errors by type only.
   - `AskAiEntry` (`askAiEntryProvider`): wired in `lib/hilody.dart`; `askAiRow`
     is live without a Pro badge.
   - `SongLyricsEntry` (`songLyricsEntryProvider`): "Lyrics source" subtitle (no
@@ -202,9 +284,15 @@ trio). Readers always use stored columns and never recompute keys. Changing
     watched online links without running plugins or network calls.
   - `ExtensionRegistry.songDetailSections`: `LyricsExtension` registers
     `SongDetailSection(id: 'lyrics')` on song info (`songDetailsProvider`).
-  - `removeRows`: live `excludeAndSay` (file delete stays `soonRow`).
-    `library/ui` never touches the platform file manager directly; "Open in file
-    manager" uses `FileManager` ([platform.md](platform.md)).
+  - `removeRows` (`menu_items.dart`): single builder shared by song, album,
+    artist, and selection menus — local-only uses `excludeAndSay` (file delete
+    stays `soonRow`), mixed uses `excludeOrRemoveAndSay` with
+    `mixedHideSubtitle` and `kinds.local` file count, online-only shows one
+    `MenuItemId.library` row (`removeFromLibraryAndSay`, no file-delete row;
+    `buildAlbumMenu` also omits `edit`). `selectionMenuSpec` counts
+    `remoteInLibrary` for remote kinds. `library/ui` never touches the platform
+    file manager directly; "Open in file manager" uses `FileManager`
+    ([platform.md](platform.md)).
 - **Cover tint (`shown_cover_provider.dart`, `detail_tint.dart`):**
   `shownCoverProvider` emits `ShownCoverLoading`, `ShownCustomCover`, or
   `ShownAutomaticCover` via `customCoverIndexProvider(kind)` (one set stream per

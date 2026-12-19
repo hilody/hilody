@@ -19,6 +19,7 @@ void resetSeekStyle(
   required String tuningId,
   required String name,
   required bool plugin,
+  bool skin = false,
 }) {
   final l10n = AppLocalizations.of(context);
   // The snack bar outlives the sheet: undo reads through the container.
@@ -28,7 +29,9 @@ void resetSeekStyle(
   notifier.update((t) => t.withoutStyle(tuningId));
   KSheetToastHost.show(
     context,
-    plugin
+    skin
+        ? l10n.skinsSeekBarResetDone(name)
+        : plugin
         ? l10n.settingsSeekBarResetPluginDone(name)
         : l10n.settingsSeekBarResetDone(name),
     actionLabel: l10n.settingsSeekBarColourUndo,

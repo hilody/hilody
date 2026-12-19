@@ -8,9 +8,11 @@ import '../../domain/browse/list_sort.dart';
 import '../../domain/browse/sort_order.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../state/browse/song_list_providers.dart';
+import '../../state/cloud/cloud_account_states_impl.dart';
 import '../browse/library_fast_scroll.dart';
 import '../browse/library_list_scaffold.dart';
 import '../menus/open_menu.dart';
+import 'cloud_root_status.dart';
 import 'folder_locations.dart';
 import 'folder_place.dart';
 import 'folder_play.dart';
@@ -19,9 +21,10 @@ import 'folder_tile.dart';
 /// Moves the page to another level (a replace that keeps the entry level).
 typedef FolderNavigator = void Function(FolderLocation to);
 
-/// Sort of the songs listed inside a folder: by title, whatever the sort of
-/// the folders above them.
-final folderSongSort = SortOrder.by(SortCriterion.title);
+/// Sort of the songs listed inside a folder: by title, in the direction of the
+/// list's sort bar (whatever criterion the folders above them use).
+SortOrder folderSongSort(SortOrder bar) =>
+    SortOrder.by(SortCriterion.title, descending: bar.primary.descending);
 
 /// Rows of folders (and music folders) as a fixed-extent sliver with the
 /// row gutter; [target] makes it a list the fast scroller covers.
@@ -118,37 +121,97 @@ Widget rootsSliver(
     count: roots.length,
     builder: (context, i) {
       final root = roots[i];
-      return FolderTile(
-        title: root.node.name,
-        dimLine: root.folder == null
-            ? root.source.accountName
-            : folderLocationLabel(l10n, root.folder!, mobile: mobile),
-        countLine: folderCounts(l10n, root.node),
-        leading: root.folder == null
-            ? const Icon(KIcons.folders)
-            : RootIcon(volume: root.folder!.volume),
-        onPlay: () => playFolder(
-          ref,
-          context,
-          folder: root.source,
-          key: root.node.key,
-          name: root.node.name,
+      return switch (root.source) {
+        CloudFolderRoot cloud => _CloudRootTile(
+          root: root,
+          cloud: cloud,
+          mobile: mobile,
+          open: open,
         ),
-        playEnabled: root.node.deepSongs > 0,
-        onMenu: ({bool viaKeyboard = false}) => openFolderMenu(
-          context,
-          folder: root.source,
-          key: root.node.key,
-          name: root.node.name,
-          subfolders: root.node.subfolders,
-          viaKeyboard: viaKeyboard,
+        LocalFolderRoot(:final local) => FolderTile(
+          title: root.node.name,
+          dimLine: folderLocationLabel(l10n, local, mobile: mobile),
+          countLine: folderCounts(l10n, root.node),
+          leading: RootIcon(volume: local.volume),
+          onPlay: () => playFolder(
+            ref,
+            context,
+            folder: root.source,
+            key: root.node.key,
+            name: root.node.name,
+          ),
+          playEnabled: root.node.deepSongs > 0,
+          onMenu: ({bool viaKeyboard = false}) => openFolderMenu(
+            context,
+            folder: root.source,
+            key: root.node.key,
+            name: root.node.name,
+            subfolders: root.node.subfolders,
+            viaKeyboard: viaKeyboard,
+          ),
+          onTap: () => open(
+            FolderLocation(
+              sourceUid: root.source.sourceUid,
+              key: root.node.key,
+            ),
+          ),
         ),
-        onTap: () => open(
-          FolderLocation(sourceUid: root.source.sourceUid, key: root.node.key),
-        ),
-      );
+      };
     },
   );
+}
+
+class _CloudRootTile extends ConsumerWidget {
+  const _CloudRootTile({
+    required this.root,
+    required this.cloud,
+    required this.mobile,
+    required this.open,
+  });
+
+  final FolderRoot root;
+  final CloudFolderRoot cloud;
+  final bool mobile;
+  final FolderNavigator open;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final displayState = ref.watch(
+      cloudStatusProvider(cloud.sourceUid)
+          .select((async) => cloudRootState(async.value)),
+    );
+    final state = cloudRootLineFor(
+      l10n,
+      displayState,
+      folderCounts(l10n, root.node),
+    );
+    return FolderTile(
+      title: root.node.name,
+      dimLine: cloudRootLocationLabel(cloud, mobile: mobile),
+      countLine: state.line,
+      dimmed: state.dimmed,
+      leading: const RootIcon.cloud(),
+      onPlay: () => playFolder(
+        ref,
+        context,
+        folder: root.source,
+        key: root.node.key,
+        name: root.node.name,
+      ),
+      playEnabled: root.node.deepSongs > 0,
+      onMenu: ({bool viaKeyboard = false}) => openFolderMenu(
+        context,
+        folder: root.source,
+        key: root.node.key,
+        name: root.node.name,
+        subfolders: root.node.subfolders,
+        viaKeyboard: viaKeyboard,
+      ),
+      onTap: () =>
+          open(FolderLocation(sourceUid: cloud.sourceUid, key: root.node.key)),
+    );
+  }
 }
 
 /// One row per folder with songs of its own (the flat view): name, the
@@ -221,12 +284,14 @@ class FolderSongsHeader extends ConsumerWidget {
   const FolderSongsHeader({
     super.key,
     required this.scope,
+    required this.sort,
     required this.filter,
     required this.direct,
     this.pathLine,
   });
 
   final SongScope scope;
+  final SortOrder sort;
   final String filter;
 
   /// A level of the flat view: the title says subfolders are not included.
@@ -240,11 +305,10 @@ class FolderSongsHeader extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final count = ref
-        .watch(
-          songIdsProvider((scope: scope, sort: folderSongSort, filter: filter)),
-        )
+        .watch(songIdsProvider((scope: scope, sort: sort, filter: filter)))
         .value
         ?.length;
+    if (count == 0 && pathLine == null) return const SizedBox.shrink();
     final title = count == null
         ? ''
         : direct
@@ -262,8 +326,57 @@ class FolderSongsHeader extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: scheme.onSurfaceVariant),
             ),
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
+          if (count != 0)
+            Text(title, style: Theme.of(context).textTheme.titleSmall),
         ],
+      ),
+    );
+  }
+}
+
+/// Empty filter state for a folder level, root list or flat list.
+class FolderNoMatch extends StatelessWidget {
+  const FolderNoMatch({super.key, required this.message, this.onSearchAll});
+
+  final String message;
+
+  /// Offered on a level or roots list to jump to the flat list keeping the
+  /// filter; null in the flat list itself.
+  final VoidCallback? onSearchAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final search = onSearchAll;
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          vertical: KSpace.x6,
+          horizontal: KSpace.x4,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ),
+            if (search != null) ...[
+              const SizedBox(height: KSpace.x2),
+              TextButton.icon(
+                onPressed: search,
+                icon: const Icon(KIcons.search, size: KIconSize.sm),
+                label: Text(l10n.libraryFolderSearchAll),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

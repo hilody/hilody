@@ -23,6 +23,7 @@ class SetupSection extends StatelessWidget {
     this.hintTitle,
     this.action,
     this.inlineAction = false,
+    this.headingGap = KSpace.x2,
   }) : assert(
          hint == null || hintTooltip != null,
          'a hint needs the accessible name of its icon',
@@ -56,6 +57,9 @@ class SetupSection extends StatelessWidget {
   /// False when [children] bring their own card (the permission card).
   final bool card;
 
+  /// Vertical space between the heading row (or [subtitle]) and [children].
+  final double headingGap;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -83,7 +87,7 @@ class SetupSection extends StatelessWidget {
             ),
           ),
         ],
-        const KGap(KSpace.x2),
+        if (headingGap > 0) KGap(headingGap),
         if (card)
           _pulsing(context, SetupCard(children: children))
         else

@@ -64,7 +64,7 @@ class SeekStyleRender {
       );
 
   KStrandsLook strands(SeekStyleDraw draw, {bool asFallback = false}) {
-    final specSeekbar = draw.plugin?.spec;
+    final specSeekbar = draw.plugin?.spec ?? draw.skin?.spec;
     final track = specSeekbar?.track;
     final pinch =
         (track is spec.StrandsTrack && track.pinch) ||
@@ -93,9 +93,8 @@ SeekStyleRender renderSeekStyle(
   AsyncValue<DecodedSkin>? decoded,
 }) {
   final page = seekColoursOf(paint, scheme);
-  final plugin = draw.plugin;
-  final seekbar = plugin?.spec;
-  if (plugin == null || seekbar == null) {
+  final seekbar = draw.plugin?.spec ?? draw.skin?.spec;
+  if (seekbar == null) {
     return SeekStyleRender._(paint, page, null);
   }
   final images = decoded != null && decoded.hasValue && !decoded.isLoading

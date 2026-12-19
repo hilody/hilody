@@ -75,6 +75,18 @@ void main() {
     },
   );
 
+  test(
+    'removeFavorites returns only ids that actually lost a live favorite entry',
+    () async {
+      final a = await track('a'), b = await track('b'), d = await track('d');
+      await controller().setFavorite([b, d], true);
+      final removed = await controller().removeFavorites([a, b, d, b]);
+      expect(removed, [b, d]);
+      expect(await entryTracks(), isEmpty);
+      expect(await controller().removeFavorites([a, b]), isEmpty);
+    },
+  );
+
   test('an unknown track changes nothing', () async {
     final a = await track('a');
     await expectLater(

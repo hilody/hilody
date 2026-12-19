@@ -44,6 +44,7 @@ class StoreFrame extends StatefulWidget {
     this.refreshOfflineMessage,
     this.refreshFailedMessage,
     this.loading = false,
+    this.loadingSliver,
     this.errorMessage,
     this.emptyCard,
     this.noMatch = false,
@@ -123,6 +124,10 @@ class StoreFrame extends StatefulWidget {
   final String? refreshFailedMessage;
 
   final bool loading;
+
+  /// Optional custom sliver shown while [loading] is true (for example, the
+  /// skin store's placeholder card grid). Defaults to a centred spinner.
+  final Widget? loadingSliver;
   final String? errorMessage;
   final Widget? emptyCard;
   final bool noMatch;
@@ -277,13 +282,14 @@ class _StoreFrameState extends State<StoreFrame> {
 
   List<Widget> _bodySlivers() {
     if (widget.loading) {
-      return const [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: KSpace.x7),
-            child: Center(child: CircularProgressIndicator()),
-          ),
-        ),
+      return [
+        widget.loadingSliver ??
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: KSpace.x7),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            ),
       ];
     }
     if (widget.errorMessage != null) {

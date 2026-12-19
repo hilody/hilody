@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/domain/membership/library_membership.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -129,4 +130,105 @@ void main() {
       );
     },
   );
+
+  test('removeRemoteConfirmed rejects unconfirmed favorite or playlist growth without writing', () async {
+    await repo.addRemote([remote], 1000);
+    final confirmed = await repo.impactOf([remote]);
+    expect(confirmed.favoriteRemote, isEmpty);
+
+    // Favorite added after impactOf: must write nothing and return fresh impact.
+    await FavoritesRepository(db, now: () => 1500).setFavorite([remote], true);
+    final favChanged = await repo.removeRemoteConfirmed(
+      [remote],
+      2000,
+      confirmed: confirmed,
+    );
+    expect(favChanged, isA<RemovalImpactChanged<RemoteRemoval>>());
+    final freshFav = (favChanged as RemovalImpactChanged<RemoteRemoval>).impact;
+    expect(freshFav.favoriteRemote, {remote});
+    expect((await read(remote)).inLibrary, 1);
+
+    // Playlist added after freshFav: still rejected without writing.
+    final pl = await addPlaylist(db, uid: 'pl-new', name: 'New');
+    await addEntry(db, pl, remote.value, sortKey: 'a0', uid: 'e-new');
+    final plChanged = await repo.removeRemoteConfirmed(
+      [remote],
+      2500,
+      confirmed: freshFav,
+    );
+    expect(plChanged, isA<RemovalImpactChanged<RemoteRemoval>>());
+    final freshPl = (plChanged as RemovalImpactChanged<RemoteRemoval>).impact;
+    expect(freshPl.playlistsByTrack[remote]?.map((p) => p.uid), ['pl-new']);
+    expect((await read(remote)).inLibrary, 1);
+
+    // Shrinking loss (unfavoriting) is allowed when confirmed with favorite.
+    await FavoritesRepository(db, now: () => 2600).setFavorite([remote], false);
+    final applied = await repo.removeRemoteConfirmed(
+      [remote],
+      3000,
+      confirmed: freshPl,
+    );
+    expect(applied, isA<RemovalApplied<RemoteRemoval>>());
+    expect((await read(remote)).inLibrary, 0);
+  });
+
+  test('excludeOrRemoveConfirmed writes neither local nor remote when remote loss grew', () async {
+    await repo.addRemote([remote], 1000);
+    final confirmed = await repo.impactOf([local, remote]);
+
+    await FavoritesRepository(db, now: () => 1500).setFavorite([remote], true);
+    final changed = await repo.excludeOrRemoveConfirmed(
+      [local, remote],
+      2000,
+      confirmed: confirmed,
+    );
+    expect(changed, isA<RemovalImpactChanged<MembershipRemoval>>());
+    expect((await read(local)).excludedAt, isNull);
+    expect((await read(remote)).inLibrary, 1);
+
+    final fresh = (changed as RemovalImpactChanged<MembershipRemoval>).impact;
+    final applied = await repo.excludeOrRemoveConfirmed(
+      [local, remote],
+      2500,
+      confirmed: fresh,
+    );
+    expect(applied, isA<RemovalApplied<MembershipRemoval>>());
+    expect((await read(local)).excludedAt, 2500);
+    expect((await read(remote)).inLibrary, 0);
+  });
+
+  test('removeRemoteConfirmed rejects a second copy added to the same playlist without writing', () async {
+    final pl = await addPlaylist(db, uid: 'pl-dup', name: 'Chill');
+    await addEntry(db, pl, remote.value, sortKey: 'a0', uid: 'e-copy-1');
+    final confirmed = await repo.impactOf([remote]);
+    expect(confirmed.playlistsByTrack[remote]?.map((p) => p.uid), ['pl-dup']);
+
+    // Second copy added to the SAME playlist after impactOf.
+    await addEntry(db, pl, remote.value, sortKey: 'a1', uid: 'e-copy-2');
+    final changed = await repo.removeRemoteConfirmed(
+      [remote],
+      2000,
+      confirmed: confirmed,
+    );
+    expect(changed, isA<RemovalImpactChanged<RemoteRemoval>>());
+    expect((await read(remote)).inLibrary, 1);
+    final liveBefore = await (db.select(
+      db.playlistEntries,
+    )..where((e) => e.deletedAt.isNull())).get();
+    expect(liveBefore.map((e) => e.uid), ['e-copy-1', 'e-copy-2']);
+
+    // Re-confirming with the fresh impact removes both copies.
+    final fresh = (changed as RemovalImpactChanged<RemoteRemoval>).impact;
+    final applied = await repo.removeRemoteConfirmed(
+      [remote],
+      2500,
+      confirmed: fresh,
+    );
+    expect(applied, isA<RemovalApplied<RemoteRemoval>>());
+    expect((await read(remote)).inLibrary, 0);
+    final liveAfter = await (db.select(
+      db.playlistEntries,
+    )..where((e) => e.deletedAt.isNull())).get();
+    expect(liveAfter, isEmpty);
+  });
 }

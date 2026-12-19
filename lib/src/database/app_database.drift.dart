@@ -27,8 +27,9 @@ import 'package:hilody/src/database/tables/lyrics_translation_tables.drift.dart'
     as i14;
 import 'package:hilody/src/database/tables/song_speed_tables.drift.dart' as i15;
 import 'package:hilody/src/database/tables/plugin_tables.drift.dart' as i16;
-import 'package:hilody/src/database/tables/ai_tables.drift.dart' as i17;
-import 'package:drift/internal/modular.dart' as i18;
+import 'package:hilody/src/database/tables/skin_tables.drift.dart' as i17;
+import 'package:hilody/src/database/tables/ai_tables.drift.dart' as i18;
+import 'package:drift/internal/modular.dart' as i19;
 
 abstract class $AppDatabase extends i0.GeneratedDatabase {
   $AppDatabase(i0.QueryExecutor e) : super(e);
@@ -78,11 +79,12 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
   late final i16.$PluginReposTable pluginRepos = i16.$PluginReposTable(this);
   late final i16.$PluginsTable plugins = i16.$PluginsTable(this);
   late final i16.$PluginDataTable pluginData = i16.$PluginDataTable(this);
-  late final i17.$AiConversationsTable aiConversations = i17
+  late final i17.$SkinsTable skins = i17.$SkinsTable(this);
+  late final i18.$AiConversationsTable aiConversations = i18
       .$AiConversationsTable(this);
-  late final i17.$AiMessagesTable aiMessages = i17.$AiMessagesTable(this);
+  late final i18.$AiMessagesTable aiMessages = i18.$AiMessagesTable(this);
   i1.PlaybackStatsDrift get playbackStatsDrift =>
-      i18.ReadDatabaseContainer(this)
+      i19.ReadDatabaseContainer(this)
           .accessor<i1.PlaybackStatsDrift>(i1.PlaybackStatsDrift.new);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
@@ -165,13 +167,15 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     pluginRepos,
     plugins,
     pluginData,
+    skins,
     aiConversations,
     aiMessages,
     i12.remoteFolderKey,
     i14.lyricsTranslationsLookup,
     i16.pluginsRepoEntry,
-    i17.aiConversationsLastMessage,
-    i17.aiMessagesConversationSeq,
+    i17.skinsRepoEntry,
+    i18.aiConversationsLastMessage,
+    i18.aiMessagesConversationSeq,
   ];
   @override
   i0.StreamQueryUpdateRules
@@ -388,8 +392,10 @@ class $AppDatabaseManager {
       i16.$$PluginsTableTableManager(_db, _db.plugins);
   i16.$$PluginDataTableTableManager get pluginData =>
       i16.$$PluginDataTableTableManager(_db, _db.pluginData);
-  i17.$$AiConversationsTableTableManager get aiConversations =>
-      i17.$$AiConversationsTableTableManager(_db, _db.aiConversations);
-  i17.$$AiMessagesTableTableManager get aiMessages =>
-      i17.$$AiMessagesTableTableManager(_db, _db.aiMessages);
+  i17.$$SkinsTableTableManager get skins =>
+      i17.$$SkinsTableTableManager(_db, _db.skins);
+  i18.$$AiConversationsTableTableManager get aiConversations =>
+      i18.$$AiConversationsTableTableManager(_db, _db.aiConversations);
+  i18.$$AiMessagesTableTableManager get aiMessages =>
+      i18.$$AiMessagesTableTableManager(_db, _db.aiMessages);
 }

@@ -294,7 +294,9 @@ class SongTile extends ConsumerWidget {
               top: duration == null
                   ? null
                   : Text(formatClock(Duration(milliseconds: duration))),
-              bottom: plain ? SongFavoriteButton(trackId: info.id) : null,
+              bottom: plain
+                  ? SongFavoriteButton(trackId: info.id, title: info.title)
+                  : null,
               onAction: unavailable && edit == null ? onRemove : null,
               actionIcon: KIcons.close,
               actionLabel: removeLabel,
@@ -412,9 +414,10 @@ class SongTile extends ConsumerWidget {
 /// The ♥ of a song row: filled for a favourite, toggles on press. Watches
 /// only its own answer. A press while a write runs is ignored.
 class SongFavoriteButton extends ConsumerStatefulWidget {
-  const SongFavoriteButton({super.key, required this.trackId});
+  const SongFavoriteButton({super.key, required this.trackId, this.title});
 
   final TrackId trackId;
+  final String? title;
 
   @override
   ConsumerState<SongFavoriteButton> createState() => _SongFavoriteButtonState();
@@ -433,7 +436,7 @@ class _SongFavoriteButtonState extends ConsumerState<SongFavoriteButton>
     final favorite = ref.watch(isFavoriteProvider(widget.trackId));
     return FavoriteHeartButton(
       favorite: favorite,
-      onPressed: () => toggleFavorite(widget.trackId),
+      onPressed: () => toggleFavorite(widget.trackId, title: widget.title),
     );
   }
 }

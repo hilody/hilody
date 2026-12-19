@@ -47,10 +47,15 @@ List<String> _names(List<Enum> values) => [for (final v in values) v.name];
 /// Whether [id] names a plugin style (`plugin:<installId>`, id shape checked).
 bool isPluginTuningId(String id) => seekPluginIdOf(id) != null;
 
+/// Whether [id] names a skin style (`skin:<installId>`, id shape checked).
+bool isSkinTuningId(String id) => seekSkinIdOf(id) != null;
+
+bool _isCustomTuningId(String id) => isPluginTuningId(id) || isSkinTuningId(id);
+
 /// The option keys (with their valid value names) of the style [id], or null
 /// when [id] is no style this build knows.
 Map<String, List<String>>? seekOptionKeysOf(String id) {
-  if (isPluginTuningId(id)) return _pluginKeys;
+  if (_isCustomTuningId(id)) return _pluginKeys;
   for (final s in SeekBarStyle.values) {
     if (s.name != id) continue;
     return switch (s) {
@@ -70,7 +75,7 @@ Map<String, List<String>>? seekOptionKeysOf(String id) {
 /// null for an unknown id. A plugin style has no app default: its origin is
 /// `pluginOrigin(spec).values`, passed by the caller.
 Map<String, String>? seekOriginOf(String id) {
-  if (isPluginTuningId(id)) return null;
+  if (_isCustomTuningId(id)) return null;
   for (final s in SeekBarStyle.values) {
     if (s.name != id) continue;
     final json = switch (s) {
@@ -215,13 +220,13 @@ class SeekStyleTuning {
   ) {
     final keys = seekOptionKeysOf(id);
     if (keys == null || entry == null) return null;
-    final plugin = isPluginTuningId(id);
+    final custom = _isCustomTuningId(id);
     final kept = <String, String>{
       for (final e in entry.entries)
         if ((keys[e.key]?.contains(e.value) ?? false) &&
             origin[e.key] != e.value &&
             !locked.contains(e.key) &&
-            (!plugin || origin.containsKey(e.key)))
+            (!custom || origin.containsKey(e.key)))
           e.key: e.value,
     };
     return kept.isEmpty ? null : kept;
@@ -239,7 +244,7 @@ class SeekStyleTuning {
   ) {
     final stored = _styles[id];
     if (stored == null) return origin;
-    if (!isPluginTuningId(id) && !identical(seekOptionKeysOf(id), keys)) {
+    if (!_isCustomTuningId(id) && !identical(seekOptionKeysOf(id), keys)) {
       return origin;
     }
     return {
@@ -249,11 +254,11 @@ class SeekStyleTuning {
     };
   }
 
-  /// The stored `colour` of the plugin style [id] (`plugin` | `mine`); null
-  /// when the user set none. Only meaningful for a plugin with own colours:
-  /// callers pass [hasOwnColours] so the value is dropped for the others.
+  /// The stored `colour` of a plugin or skin style [id] (`plugin` | `mine`);
+  /// null when the user set none. Only meaningful for a style with own colours:
+  /// callers pass [ownColours] so the value is dropped for the others.
   String? colourOf(String id, {required bool ownColours}) {
-    if (!ownColours || !isPluginTuningId(id)) return null;
+    if (!ownColours || !_isCustomTuningId(id)) return null;
     final entry = _styles[id];
     return entry == null ? null : entry['colour'];
   }

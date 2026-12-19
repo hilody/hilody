@@ -16,6 +16,12 @@ enum NetPolicy {
   /// An icon a catalog points to.
   icon(maxBytes: maxIconBytes, fromCatalog: true),
 
+  /// A skin zip a catalog points to (1 MiB cap).
+  skinPackage(maxBytes: maxSeekbarPackageBytes, fromCatalog: true),
+
+  /// A skin preview image a catalog points to (100 KiB cap).
+  skinPreview(maxBytes: maxSkinPreviewBytes, fromCatalog: true),
+
   /// A link the user opens to install a package: the package rules, but the
   /// address is the user's own choice.
   link(maxBytes: maxPackageBytes, fromCatalog: false);

@@ -45,6 +45,7 @@ class PluginServices {
     required this.icons,
     required this.held,
     required this.catalogs,
+    required this.guard,
     required this.runGate,
     required this._startupRestore,
   });
@@ -56,6 +57,7 @@ class PluginServices {
   final PluginIconCache icons;
   final HeldPackages held;
   final CatalogCache catalogs;
+  final RepoAddressGuard guard;
 
   /// Keeps plugin runs and package switches apart (install-over, update,
   /// repair, remove). One per process: runs and switches must meet in the
@@ -136,6 +138,7 @@ final pluginServicesProvider = Provider<PluginServices>((ref) {
     queue: queue,
     sweeper: sweeper,
     catalogs: catalogs,
+    guard: guard,
     refresher: refresher,
     repos: PluginRepositories(
       rows: repoRows,

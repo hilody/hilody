@@ -43,10 +43,11 @@ Future<void> presentMenu(
         trash: desktop,
       ).timeout(menuLoadLimit);
       final spec = await build(container, env).timeout(menuLoadLimit);
-      live = favoriteOf == null
+      final liveFavorite = favoriteOf != null && !spec.favoriteClosesMenu;
+      live = !liveFavorite
           ? null
           : ValueNotifier(container.read(isFavoriteProvider(favoriteOf)));
-      watching = favoriteOf == null
+      watching = !liveFavorite
           ? null
           : container.listen<bool>(
               isFavoriteProvider(favoriteOf),

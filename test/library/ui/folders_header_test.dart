@@ -129,7 +129,15 @@ void main() {
       await tester.longPress(find.text('Music › V-Pop › Singles'));
       await tester.pumpAndSettle();
       expect(find.text('Go to folder'), findsOneWidget);
-      for (final level in ['~/Music', 'V-Pop', 'Singles', 'Deep']) {
+      expect(find.byType(SelectionRow), findsNWidgets(4));
+      expect(
+        find.descendant(
+          of: find.byType(SelectionRow),
+          matching: find.text('~/Music'),
+        ),
+        findsNothing,
+      );
+      for (final level in ['Music', 'V-Pop', 'Singles', 'Deep']) {
         expect(
           find.descendant(
             of: find.byType(SelectionRow),
@@ -285,15 +293,30 @@ void main() {
       await unmountApp(tester);
     });
 
-    testWidgets('one music folder at its root: a long press has no sheet', (
-      tester,
-    ) async {
-      await _single(tester);
-      await tester.longPress(find.text('Music'));
-      await tester.pumpAndSettle();
-      expect(find.text('Go to folder'), findsNothing);
-      await unmountApp(tester);
-    });
+    testWidgets(
+      'one music folder at its root: a long press opens the sheet with the music folder only',
+      (tester) async {
+        final (h, _) = await _single(tester);
+        await tester.longPress(find.text('Music'));
+        await tester.pumpAndSettle();
+        expect(find.text('Go to folder'), findsOneWidget);
+        final rows = tester
+            .widgetList<SelectionRow>(find.byType(SelectionRow))
+            .toList();
+        expect(rows, hasLength(1));
+        expect(rows.single.selected, isTrue);
+        final rowMusic = find.descendant(
+          of: find.byType(SelectionRow),
+          matching: find.text('Music'),
+        );
+        expect(rowMusic, findsOneWidget);
+        await tester.tap(rowMusic);
+        await h.settle(tester, rounds: 4);
+        expect(find.text('Go to folder'), findsNothing);
+        expect(h.location, '/library/folders');
+        await unmountApp(tester);
+      },
+    );
 
     testWidgets('a jump up from the flat view reveals the folder in the list', (
       tester,

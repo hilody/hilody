@@ -63,6 +63,19 @@
       }
     }
   },
+  "plAddAddedToOneWithLibrary": "{count, plural, =1{Đã thêm vào “{name}” và Thư viện} other{Đã thêm {count} bài vào “{name}” và Thư viện}}",
+  "@plAddAddedToOneWithLibrary": {
+    "description": "Toast: songs added to one playlist, with at least one online song also added to the library.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "plAddNothingNewOne": "Mọi bài đã có trong “{name}”",
   "@plAddNothingNewOne": {
     "description": "Toast: nothing was added because the one playlist held every song.",

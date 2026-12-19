@@ -63,7 +63,7 @@ void main() {
   }
 
   test(
-    'one music folder starts at its location: desktop path, mobile volume',
+    'one music folder starts at its location on desktop, its name on mobile',
     () {
       final one = [_folder(1, 'Music', '/home/u/Music', _home)];
       const at = FolderLocation(sourceUid: 'uid1', key: 'V-Pop/Singles');
@@ -72,11 +72,15 @@ void main() {
         'V-Pop',
         'Singles',
       ]);
+      expect(_labels(segments(one, at, mobile: true)), [
+        'Music',
+        'V-Pop',
+        'Singles',
+      ]);
       final phone = [
         _folder(1, 'Music', '/storage/emulated/0/Music', _internal),
       ];
       expect(_labels(segments(phone, at, mobile: true)), [
-        'Internal storage',
         'Music',
         'V-Pop',
         'Singles',
@@ -245,17 +249,202 @@ void main() {
     final rows = tester
         .widgetList<SelectionRow>(find.byType(SelectionRow))
         .toList();
-    expect(rows, hasLength(4));
+    expect(rows, hasLength(3));
     expect(
       find.descendant(
         of: find.byType(SelectionRow),
         matching: find.text('Internal storage'),
       ),
-      findsOneWidget,
+      findsNothing,
     );
-    expect([for (final r in rows) r.selected], [false, false, false, true]);
+    expect([for (final r in rows) r.selected], [false, false, true]);
     await tester.tap(find.text('Music'));
     await tester.pumpAndSettle();
     expect(jumps.single, const FolderLocation(sourceUid: 'uid1'));
+  });
+
+  testWidgets(
+    '"Go to folder" on mobile for one cloud music folder starts at its folder name',
+    (tester) async {
+      const subCloud = CloudFolderRoot(
+        sourceId: 1,
+        sourceUid: 'cloud1',
+        kind: 'webdav',
+        accountName: 'My Drive',
+        folderKey: 'Music',
+        displayPath: 'Music',
+      );
+      final subRoots = buildSourceTrees(
+        [subCloud],
+        [_row(1, 'Music/V-Pop/Singles/a.flac')],
+      );
+      final jumps = <FolderLocation>[];
+      final s = folderSegments(
+        _l10n,
+        resolveFolderPlace(
+          subRoots,
+          const FolderLocation(sourceUid: 'cloud1', key: 'Music/V-Pop/Singles'),
+          FolderView.tree,
+        ),
+        mobile: true,
+        jump: jumps.add,
+      );
+      expect(_labels(s), ['Music', 'V-Pop', 'Singles']);
+
+      const wholeCloud = CloudFolderRoot(
+        sourceId: 2,
+        sourceUid: 'cloud2',
+        kind: 'webdav',
+        accountName: 'My Drive',
+        folderKey: '',
+        displayPath: '',
+      );
+      final wholeRoots = buildSourceTrees(
+        [wholeCloud],
+        [_row(2, 'V-Pop/a.flac')],
+      );
+      final wholeSegs = folderSegments(
+        _l10n,
+        resolveFolderPlace(
+          wholeRoots,
+          const FolderLocation(sourceUid: 'cloud2', key: 'V-Pop'),
+          FolderView.tree,
+        ),
+        mobile: true,
+        jump: (_) {},
+      );
+      expect(_labels(wholeSegs), ['My Drive', 'V-Pop']);
+
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 800);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showGoToFolder(context, all: s),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final rows = tester
+          .widgetList<SelectionRow>(find.byType(SelectionRow))
+          .toList();
+      expect(rows, hasLength(3));
+      expect(
+        find.descendant(
+          of: find.byType(SelectionRow),
+          matching: find.text('My Drive'),
+        ),
+        findsNothing,
+      );
+      expect([for (final r in rows) r.selected], [false, false, true]);
+      await tester.tap(find.text('Music'));
+      await tester.pumpAndSettle();
+      expect(
+        jumps.single,
+        const FolderLocation(sourceUid: 'cloud1', key: 'Music'),
+      );
+    },
+  );
+
+  test('desktop breadcrumb keeps the folder name of a cloud root and drops it for a whole account', () {
+    const subCloud = CloudFolderRoot(
+      sourceId: 1,
+      sourceUid: 'cloud1',
+      kind: 'webdav',
+      accountName: 'Nextcloud',
+      host: '192.168.1.20',
+      folderKey: 'Music/Albums',
+      displayPath: 'Music/Albums',
+    );
+    const wholeCloud = CloudFolderRoot(
+      sourceId: 2,
+      sourceUid: 'cloud2',
+      kind: 'webdav',
+      accountName: 'Nextcloud',
+      host: '192.168.1.20',
+      folderKey: '',
+      displayPath: '',
+    );
+    final localAlbums = LocalFolderRoot(
+      _folder(3, 'Albums', '/home/u/Albums', _home),
+    );
+    final localNextcloud = LocalFolderRoot(
+      _folder(4, 'Nextcloud', '/home/u/Nextcloud', _home),
+    );
+    final cloudRows = [
+      _row(1, 'Music/Albums/Adele/21/a.flac'),
+      _row(2, 'Adele/b.flac'),
+      _row(3, 'c.flac'),
+      _row(4, 'd.flac'),
+    ];
+
+    List<KBreadcrumbSegment> desktopSegs(
+      List<FolderRootSource> sources,
+      FolderLocation at, {
+      void Function(FolderLocation)? jump,
+    }) => folderSegments(
+      _l10n,
+      resolveFolderPlace(
+        buildSourceTrees(sources, cloudRows),
+        at,
+        FolderView.tree,
+      ),
+      mobile: false,
+      jump: jump ?? (_) {},
+    );
+
+    // One cloud folder root: account · folder name, then subfolders.
+    final jumps = <FolderLocation>[];
+    final single = desktopSegs(
+      [subCloud],
+      const FolderLocation(sourceUid: 'cloud1', key: 'Music/Albums/Adele/21'),
+      jump: jumps.add,
+    );
+    expect(_labels(single), ['Nextcloud · Albums', 'Adele', '21']);
+    single.first.onTap!();
+    expect(
+      jumps.single,
+      const FolderLocation(sourceUid: 'cloud1', key: 'Music/Albums'),
+    );
+
+    // Multi-root with an ambiguous cloud folder root keeps the folder name.
+    expect(
+      _labels(
+        desktopSegs(
+          [localAlbums, subCloud],
+          const FolderLocation(sourceUid: 'cloud1', key: 'Music/Albums/Adele'),
+        ),
+      ),
+      ['All folders', 'Nextcloud · Albums', 'Adele'],
+    );
+
+    // Whole-account cloud root uses only the account name (single & multi-root).
+    expect(
+      _labels(
+        desktopSegs([
+          wholeCloud,
+        ], const FolderLocation(sourceUid: 'cloud2', key: 'Adele')),
+      ),
+      ['Nextcloud', 'Adele'],
+    );
+    expect(
+      _labels(
+        desktopSegs([
+          localNextcloud,
+          wholeCloud,
+        ], const FolderLocation(sourceUid: 'cloud2', key: 'Adele')),
+      ),
+      ['All folders', 'Nextcloud', 'Adele'],
+    );
   });
 }

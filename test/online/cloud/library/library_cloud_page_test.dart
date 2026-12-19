@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
@@ -14,7 +13,12 @@ import 'package:hilody/src/library/state/cloud/browse/cloud_search_controller.da
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
+import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart'
+    show menuLoadLimit;
+import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_kinds.dart';
+import 'package:hilody/src/online/ui/cloud/library/cloud_play.dart'
+    show cloudLibraryLocatorsProvider;
 import 'package:hilody/src/online/ui/cloud/page/cloud_page.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
@@ -26,6 +30,8 @@ import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/browse_page.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/library_cloud_browse.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -69,6 +75,20 @@ CloudSongItem _song(
     coverRef: coverRef,
   ),
 );
+
+class _StubLibraryLocators implements OnlineLibraryLocators {
+  _StubLibraryLocators(this._onRead);
+
+  final Future<Set<String>> Function(
+    String sourceUid,
+    Iterable<String> locators,
+  )
+  _onRead;
+
+  @override
+  Future<Set<String>> read(String sourceUid, Iterable<String> locators) =>
+      _onRead(sourceUid, locators);
+}
 
 class _FakePluginRows extends Fake implements PluginRows {}
 
@@ -223,6 +243,7 @@ Future<_Env> _pumpSubsonic(
   List<CloudAccountView>? accounts,
   Stream<List<CloudAccountView>>? accountsStream,
   required Map<String, _FakeLibraryBrowse> adapters,
+  OnlineLibraryLocators? libraryLocators,
   double width = 412,
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -258,6 +279,8 @@ Future<_Env> _pumpSubsonic(
   final container = ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
+      if (libraryLocators != null)
+        cloudLibraryLocatorsProvider.overrideWithValue(libraryLocators),
       settingsStoreProvider.overrideWithValue(settings),
       networkCostProvider.overrideWithValue(network),
       cloudSyncProvider.overrideWithValue(sync),
@@ -652,6 +675,272 @@ void main() {
       expect(find.text('Sao chép liên kết'), findsNothing);
       expect(find.text('Phát radio từ bài này'), findsNothing);
       expect(find.text('Thêm vào thư viện'), findsNothing);
+      expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Subsonic song menu adds never-written song to library and removes with Undo',
+    (tester) async {
+      final song = _song(
+        'sub-1',
+        'song-lib',
+        'Blinding Lights',
+        'The Weeknd',
+        durationMs: 200000,
+      );
+      final browse = _FakeLibraryBrowse(
+        onSearch: (query, token) async => Ok(
+          CloudLibrarySearchResult(
+            songs: BrowsePage(items: [song]),
+            albums: const BrowsePage(items: []),
+            artists: const BrowsePage(items: []),
+          ),
+        ),
+      );
+
+      final env = await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      await tester.enterText(find.byType(TextField), 'Blinding');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+
+      // Song was never written to DB -> menu shows "Thêm vào thư viện".
+      expect(await env.db.select(env.db.tracks).get(), isEmpty);
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thêm vào thư viện'), findsOneWidget);
+      expect(find.text('Bỏ khỏi thư viện'), findsNothing);
+
+      // Tap Add -> persists row with in_library = 1 and shows toast.
+      await tester.tap(find.text('Thêm vào thư viện'));
+      await tester.pumpAndSettle();
+      var rows = await env.db.select(env.db.tracks).get();
+      expect(rows, hasLength(1));
+      expect(rows.single.inLibrary, 1);
+      expect(find.text('Đã thêm vào thư viện'), findsOneWidget);
+
+      // Reopen menu -> shows "Bỏ khỏi thư viện".
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
+      expect(find.text('Thêm vào thư viện'), findsNothing);
+
+      // Tap Remove -> opens confirmation dialog, confirm removes, Undo restores.
+      await tester.tap(find.text('Bỏ khỏi thư viện'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ khỏi thư viện?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Bỏ khỏi thư viện'));
+      await tester.pumpAndSettle();
+
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 0);
+      expect(
+        find.text('Đã bỏ “Blinding Lights” khỏi thư viện'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Hoàn tác'));
+      await tester.pumpAndSettle();
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 1);
+    },
+  );
+
+  testWidgets(
+    'Subsonic heart button and song menu route un-favorite through confirmation flow',
+    (tester) async {
+      final song = _song(
+        'sub-1',
+        'song-fav',
+        'Shape of You',
+        'Ed Sheeran',
+        durationMs: 233000,
+      );
+      final browse = _FakeLibraryBrowse(
+        onSearch: (query, token) async => Ok(
+          CloudLibrarySearchResult(
+            songs: BrowsePage(items: [song]),
+            albums: const BrowsePage(items: []),
+            artists: const BrowsePage(items: []),
+          ),
+        ),
+      );
+
+      final env = await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+      await tester.enterText(find.byType(TextField), 'Shape');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+
+      // 1) Row heart ON on new song -> sets favorite + in_library = 1 + library toast.
+      await tester.tap(byIconButton('Thêm vào Yêu thích'));
+      await tester.pumpAndSettle();
+      expect(byIconButton('Bỏ khỏi Yêu thích'), findsOneWidget);
+      expect(find.text('Đã thêm vào Yêu thích và Thư viện'), findsOneWidget);
+      var rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 1);
+
+      // 2) Row heart OFF -> Cancel keeps heart filled and song in Favorites + Library.
+      await tester.tap(byIconButton('Bỏ khỏi Yêu thích'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ khỏi Yêu thích?'), findsOneWidget);
+      await tester.tap(find.byType(TextButton));
+      await tester.pumpAndSettle();
+      expect(byIconButton('Bỏ khỏi Yêu thích'), findsOneWidget);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 1);
+
+      // 3) Row heart OFF with check ON -> removes from Favorites and Library; Undo restores.
+      await tester.tap(byIconButton('Bỏ khỏi Yêu thích'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SelectionRow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Bỏ khỏi thư viện'));
+      await tester.pumpAndSettle();
+      expect(byIconButton('Thêm vào Yêu thích'), findsOneWidget);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 0);
+      expect(
+        find.text('Đã bỏ “Shape of You” khỏi Yêu thích và thư viện'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Hoàn tác'));
+      await tester.pumpAndSettle();
+      expect(byIconButton('Bỏ khỏi Yêu thích'), findsOneWidget);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 1);
+
+      // 4) Song menu OFF with check OFF -> unfavorites only, keeps in Library.
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bỏ khỏi Yêu thích'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ khỏi Yêu thích?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Bỏ khỏi Yêu thích'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đã bỏ khỏi Yêu thích'), findsOneWidget);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(rows.single.inLibrary, 1);
+
+      // 5) Song menu ON when already in Library -> plain "Đã thêm vào Yêu thích" toast.
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thêm vào Yêu thích'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đã thêm vào Yêu thích'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Subsonic library lookup error hides Thêm/Bỏ row for an in-library song and logs only the error type',
+    (tester) async {
+      final song = _song(
+        'sub-1',
+        'song-in-lib',
+        'Blinding Lights',
+        'The Weeknd',
+        durationMs: 200000,
+      );
+      final browse = _FakeLibraryBrowse(
+        onSearch: (query, token) async => Ok(
+          CloudLibrarySearchResult(
+            songs: BrowsePage(items: [song]),
+            albums: const BrowsePage(items: []),
+            artists: const BrowsePage(items: []),
+          ),
+        ),
+      );
+      final records = <LogRecord>[];
+      final sub = Logger('cloud.menus').onRecord.listen(records.add);
+      addTearDown(sub.cancel);
+
+      final env = await _pumpSubsonic(
+        tester,
+        adapters: {'sub-1': browse},
+        libraryLocators: _StubLibraryLocators(
+          (_, _) => Future.error(StateError('secret-db-detail')),
+        ),
+      );
+      await env.container.read(browseTrackWriterProvider).addToLibrary(
+        'sub-1',
+        [song],
+      );
+
+      await tester.enterText(find.byType(TextField), 'Blinding');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(find.text('Thêm vào thư viện'), findsNothing);
+      expect(find.text('Bỏ khỏi thư viện'), findsNothing);
+      expect(
+        records.any(
+          (r) =>
+              r.message.contains('StateError') &&
+              !r.message.contains('secret-db-detail') &&
+              r.error == null,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets(
+    'Subsonic library lookup timeout hides Thêm/Bỏ row for an in-library song and logs only TimeoutException',
+    (tester) async {
+      final song = _song(
+        'sub-1',
+        'song-timeout',
+        'Blinding Lights',
+        'The Weeknd',
+        durationMs: 200000,
+      );
+      final browse = _FakeLibraryBrowse(
+        onSearch: (query, token) async => Ok(
+          CloudLibrarySearchResult(
+            songs: BrowsePage(items: [song]),
+            albums: const BrowsePage(items: []),
+            artists: const BrowsePage(items: []),
+          ),
+        ),
+      );
+      final records = <LogRecord>[];
+      final sub = Logger('cloud.menus').onRecord.listen(records.add);
+      addTearDown(sub.cancel);
+
+      final env = await _pumpSubsonic(
+        tester,
+        adapters: {'sub-1': browse},
+        libraryLocators: _StubLibraryLocators(
+          (_, _) => Completer<Set<String>>().future,
+        ),
+      );
+      await env.container.read(browseTrackWriterProvider).addToLibrary(
+        'sub-1',
+        [song],
+      );
+
+      await tester.enterText(find.byType(TextField), 'Blinding');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+
+      await tester.tap(byIconButton('Tùy chọn khác'));
+      await tester.pump();
+      await tester.pump(menuLoadLimit + const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(find.text('Thêm vào thư viện'), findsNothing);
+      expect(find.text('Bỏ khỏi thư viện'), findsNothing);
+      expect(
+        records.any(
+          (r) => r.message.contains('TimeoutException') && r.error == null,
+        ),
+        isTrue,
+      );
     },
   );
 

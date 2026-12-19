@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
+import '../package/skin_warning.dart';
 import 'skin_manifest.dart';
-import 'skin_warning.dart';
 
 /// Validated preview image bytes for one skin part from a package zip.
 ///

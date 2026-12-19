@@ -58,6 +58,14 @@ class FakeFavorites implements FavoritesController {
     }
     if (failure != null) throw failure!;
     calls.add((List.of(tracks), favorite));
+    final gate = this.gate;
+    if (gate != null) await gate.future;
+  }
+
+  @override
+  Future<List<TrackId>> removeFavorites(List<TrackId> tracks) async {
+    await setFavorite(tracks, false);
+    return List.of(tracks);
   }
 
   @override

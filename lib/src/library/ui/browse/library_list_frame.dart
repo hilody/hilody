@@ -45,6 +45,8 @@ class LibraryListFrame extends ConsumerStatefulWidget {
     required this.builder,
     this.viewBuilder,
     this.headerBuilder,
+    this.filterScope,
+    this.keepFilter = false,
   });
 
   final BrowseList list;
@@ -64,6 +66,11 @@ class LibraryListFrame extends ConsumerStatefulWidget {
   /// or a null result = none.
   final Widget? Function(BuildContext context, LibraryListInput input)?
   headerBuilder;
+
+  /// When [filterScope] changes the filter text clears and the field stays as
+  /// it was, unless [keepFilter].
+  final Object? filterScope;
+  final bool keepFilter;
 
   @override
   ConsumerState<LibraryListFrame> createState() => _LibraryListFrameState();
@@ -88,6 +95,16 @@ class _LibraryListFrameState extends ConsumerState<LibraryListFrame> {
   void initState() {
     super.initState();
     _filter.addListener(_onFilterChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant LibraryListFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.filterScope != oldWidget.filterScope &&
+        !widget.keepFilter &&
+        (_filter.text.isNotEmpty || _filter.controller.text.isNotEmpty)) {
+      _filter.restore((open: _filter.open, text: ''));
+    }
   }
 
   @override

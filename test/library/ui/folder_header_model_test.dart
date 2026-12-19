@@ -224,4 +224,139 @@ void main() {
     );
     expect(_model(const [], const [], FolderLocation.top), isNull);
   });
+
+  group('cloud roots', () {
+    FolderHeaderModel? cloudModel(
+      List<FolderRootSource> sources,
+      List<FolderRow> rows,
+      FolderLocation at, {
+      FolderView view = FolderView.tree,
+    }) => folderHeaderModel(
+      resolveFolderPlace(buildSourceTrees(sources, rows), at, view),
+      allFolders: 'All folders',
+      locationOf: _locationOf,
+    );
+
+    const albumsCloud = CloudFolderRoot(
+      sourceId: 10,
+      sourceUid: 'dav1',
+      kind: 'webdav',
+      accountName: 'Nextcloud',
+      host: '192.168.1.20',
+      folderKey: 'Music/Albums',
+      displayPath: 'Music/Albums',
+    );
+    const wholeCloud = CloudFolderRoot(
+      sourceId: 11,
+      sourceUid: 'dav2',
+      kind: 'webdav',
+      accountName: 'Nextcloud',
+      host: '192.168.1.20',
+      folderKey: '',
+      displayPath: '',
+    );
+    final cloudRows = [
+      _row(10, 'Music/Albums/Adele/21/a.flac'),
+      _row(11, 'Adele/21/b.flac'),
+    ];
+
+    test('single cloud folder root: cloud kind, account as parent, no up', () {
+      final m = cloudModel([albumsCloud], cloudRows, FolderLocation.top)!;
+      expect(m.title, 'Albums');
+      expect(m.parents, ['Nextcloud']);
+      expect(m.parentPath, 'Nextcloud');
+      expect(m.spokenParents, 'Nextcloud');
+      expect(m.kind, KFolderKind.cloud);
+      expect(m.up, isNull);
+      expect(m.canJump, isTrue);
+    });
+
+    test('cloud folder root with multiple roots keeps account as parent and plain folder title', () {
+      final localAlbums = LocalFolderRoot(
+        _folder(1, '/storage/emulated/0/Albums', _internal),
+      );
+      final rows = [_row(1, 'x.flac'), ...cloudRows];
+      final m = cloudModel(
+        [localAlbums, albumsCloud],
+        rows,
+        const FolderLocation(sourceUid: 'dav1', key: 'Music/Albums'),
+      )!;
+      expect(m.title, 'Albums');
+      expect(m.parents, ['Nextcloud']);
+      expect(m.kind, KFolderKind.cloud);
+      expect(m.up, FolderLocation.top);
+    });
+
+    test('deeper under a cloud folder root: parents start with account then root name', () {
+      final localAlbums = LocalFolderRoot(
+        _folder(1, '/storage/emulated/0/Albums', _internal),
+      );
+      final rows = [_row(1, 'x.flac'), ...cloudRows];
+      final child = cloudModel(
+        [localAlbums, albumsCloud],
+        rows,
+        const FolderLocation(sourceUid: 'dav1', key: 'Music/Albums/Adele'),
+      )!;
+      expect(child.title, 'Adele');
+      expect(child.parents, ['Nextcloud', 'Albums']);
+      expect(child.parentPath, 'Nextcloud › Albums');
+      expect(child.spokenParents, 'Nextcloud, Albums');
+
+      final deep = cloudModel(
+        [localAlbums, albumsCloud],
+        rows,
+        const FolderLocation(sourceUid: 'dav1', key: 'Music/Albums/Adele/21'),
+      )!;
+      expect(deep.title, '21');
+      expect(deep.parents, ['Nextcloud', 'Albums', 'Adele']);
+      expect(deep.parentPath, 'Nextcloud › Albums › Adele');
+      expect(deep.spokenParents, 'Nextcloud, Albums, Adele');
+      expect(deep.spokenParents, isNot(contains('›')));
+      expect(
+        deep.up,
+        const FolderLocation(sourceUid: 'dav1', key: 'Music/Albums/Adele'),
+      );
+    });
+
+    test('whole-account cloud root uses host at root and account below', () {
+      final root = cloudModel([wholeCloud], cloudRows, FolderLocation.top)!;
+      expect(root.title, 'Nextcloud');
+      expect(root.parents, ['192.168.1.20']);
+      expect(root.kind, KFolderKind.cloud);
+      expect(root.up, isNull);
+
+      final child = cloudModel(
+        [wholeCloud],
+        cloudRows,
+        const FolderLocation(sourceUid: 'dav2', key: 'Adele'),
+      )!;
+      expect(child.title, 'Adele');
+      expect(child.parents, ['Nextcloud']);
+      expect(child.spokenParents, 'Nextcloud');
+
+      final deep = cloudModel(
+        [wholeCloud],
+        cloudRows,
+        const FolderLocation(sourceUid: 'dav2', key: 'Adele/21'),
+      )!;
+      expect(deep.title, '21');
+      expect(deep.parents, ['Nextcloud', 'Adele']);
+      expect(deep.spokenParents, 'Nextcloud, Adele');
+
+      const noHost = CloudFolderRoot(
+        sourceId: 12,
+        sourceUid: 'dav3',
+        kind: 'webdav',
+        accountName: 'Nextcloud',
+        folderKey: '',
+        displayPath: '',
+      );
+      final fallback = cloudModel(
+        [noHost],
+        [_row(12, 'a.flac')],
+        FolderLocation.top,
+      )!;
+      expect(fallback.parents, ['Nextcloud']);
+    });
+  });
 }

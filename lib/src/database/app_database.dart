@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart';
+import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
-import 'package:sqlite3/common.dart' show CommonDatabase;
+import 'package:sqlite3/common.dart'
+    show CommonDatabase, SqlError, SqlExtendedError, SqliteException;
 
 import 'app_database.drift.dart';
 import 'schema_guard.dart';
@@ -16,18 +18,42 @@ import 'tables.dart';
 /// opens, but WAL itself comes only from here, so every production connection
 /// must pass it.
 ///
-/// Order matters: `busy_timeout` comes first because switching to WAL needs a
-/// lock another process (a second desktop instance) may hold. WAL with
-/// `synchronous = NORMAL` makes a commit cost a log append instead of two
-/// fsyncs. Trade-off: after a power loss or OS crash the last commits may be
+/// Order matters: `busy_timeout` comes first because reading `user_version`
+/// and switching to WAL may wait on a lock another process holds. `user_version`
+/// is checked BEFORE any persistent pragma (`journal_mode = WAL`) so a database
+/// from a newer Hilody build is refused before anything is written to the file.
+/// For older pre-migration databases (`0 < user_version < currentSchemaVersion`),
+/// switching to WAL is deferred until migration compatibility and DDL commit
+/// succeed so refused files are never written.
+/// WAL with `synchronous = NORMAL` makes a commit cost a log append instead of
+/// two fsyncs. Trade-off: after a power loss or OS crash the last commits may be
 /// lost (the file stays consistent); an app crash or kill loses nothing.
 /// `journal_mode` is persistent in the file and reports `memory` for in-memory
 /// databases. `journal_size_limit` shrinks the `-wal` file back to 8 MiB after
 /// a big transaction.
 void configureConnection(CommonDatabase db) {
+  db.execute('PRAGMA busy_timeout = 5000');
+  final versionRows = db.select('PRAGMA user_version');
+  final userVersion = versionRows.isEmpty
+      ? 0
+      : (versionRows.first.values.first as int? ?? 0);
+  if (userVersion > AppDatabase.currentSchemaVersion) {
+    throw StateError(
+      '$newerSchemaMessage '
+      '(database is v$userVersion, this build supports up to '
+      'v${AppDatabase.currentSchemaVersion})',
+    );
+  }
+  if (userVersion == 0 || userVersion == AppDatabase.currentSchemaVersion) {
+    final modeRows = db.select('PRAGMA journal_mode');
+    final mode = modeRows.isEmpty
+        ? ''
+        : ((modeRows.first.values.first as String?) ?? '').toLowerCase();
+    if (mode != 'wal' && mode != 'memory') {
+      db.execute('PRAGMA journal_mode = WAL');
+    }
+  }
   db
-    ..execute('PRAGMA busy_timeout = 5000')
-    ..execute('PRAGMA journal_mode = WAL')
     ..execute('PRAGMA synchronous = NORMAL')
     ..execute('PRAGMA journal_size_limit = 8388608')
     ..execute('PRAGMA foreign_keys = ON')
@@ -68,6 +94,7 @@ void configureConnection(CommonDatabase db) {
     PluginRepos,
     Plugins,
     PluginData,
+    Skins,
     AiConversations,
     AiMessages,
   ],
@@ -83,6 +110,11 @@ class AppDatabase extends $AppDatabase {
 
   AppDatabase._(super.executor, {required bool isReference})
     : _isReferenceDatabase = isReference;
+
+  /// Current schema version supported by this build; shared with
+  /// [configureConnection] so newer databases are refused before persistent
+  /// pragmas run.
+  static const int currentSchemaVersion = 2;
 
   final bool _isReferenceDatabase;
 
@@ -166,12 +198,141 @@ class AppDatabase extends $AppDatabase {
     );
   }
 
+  /// Verifies this database file's schema against a fresh reference database.
+  /// Called automatically by the schema guard when no migration ran, and
+  /// explicitly by migration tests right after each migration step.
+  @visibleForTesting
+  Future<void> verifySchemaMatchesReference() =>
+      verifyDevSchema(this, openReference: _ReferenceAppDatabase.new);
+
+  static String _indexIfNotExistsSql(String createSql) {
+    final normalized = createSql.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (RegExp(
+      r'^CREATE\s+(?:UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\b',
+      caseSensitive: false,
+    ).hasMatch(normalized)) {
+      return normalized;
+    }
+    return normalized.replaceFirstMapped(
+      RegExp(r'^(CREATE\s+(?:UNIQUE\s+)?INDEX)\s+', caseSensitive: false),
+      (m) => '${m[1]} IF NOT EXISTS ',
+    );
+  }
+
+  static bool _isUniqueConstraintError(Object error) {
+    Object? current = error;
+    for (var i = 0; i < 4 && current != null; i++) {
+      if (current is SqliteException) {
+        return current.extendedResultCode ==
+                SqlExtendedError.SQLITE_CONSTRAINT_UNIQUE ||
+            current.resultCode == SqlError.SQLITE_CONSTRAINT;
+      }
+      if (current is DriftRemoteException) {
+        current = current.remoteCause;
+      } else {
+        break;
+      }
+    }
+    return false;
+  }
+
+  /// Verifies that `sqlite_master` holds the expected [type] + [name] object
+  /// with both matching owner table (`tbl_name`) and normalized SQL.
+  Future<void> _verifySchemaObject(
+    String type,
+    String name,
+    SchemaObject expected,
+  ) async {
+    final existing = await customSelect(
+      'SELECT tbl_name, sql FROM sqlite_master WHERE type = ? AND name = ?',
+      variables: [Variable.withString(type), Variable.withString(name)],
+    ).getSingleOrNull();
+    final actualTable = existing?.read<String?>('tbl_name');
+    final actualSql = existing
+        ?.read<String?>('sql')
+        ?.replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (actualTable != expected.table || actualSql != expected.sql) {
+      throw StateError(
+        '$incompatibleMigrationBaselineMessage: '
+        '$type $name does not match expected shape',
+      );
+    }
+  }
+
+  /// Atomically creates [name] with `IF NOT EXISTS`, classifies uniqueness
+  /// conflicts as an incompatible baseline (keeping transient I/O and busy
+  /// errors distinct), and verifies both owner table and SQL in
+  /// `sqlite_master`.
+  Future<void> _ensureIndex(String name, SchemaObject expected) async {
+    try {
+      await customStatement(_indexIfNotExistsSql(expected.sql));
+    } on Object catch (error) {
+      if (_isUniqueConstraintError(error)) {
+        throw StateError(
+          '$incompatibleMigrationBaselineMessage: '
+          'index $name failed uniqueness constraint',
+        );
+      }
+      rethrow;
+    }
+    await _verifySchemaObject('index', name, expected);
+  }
+
+  Future<void> _ensureWalMode() async {
+    final row = await customSelect('PRAGMA journal_mode').getSingleOrNull();
+    final mode = (row?.read<String?>('journal_mode') ?? '').toLowerCase();
+    if (mode != 'wal' && mode != 'memory') {
+      await customStatement('PRAGMA journal_mode = WAL');
+    }
+  }
+
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => currentSchemaVersion;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from > to) {
+        throw StateError(
+          '$newerSchemaMessage '
+          '(database is v$from, this build supports up to v$to)',
+        );
+      }
+      if (from < 2) {
+        final referenceSchema = await loadReferenceSchema(
+          _ReferenceAppDatabase.new,
+        );
+        // Fast read-only preflight before taking a write lock or changing
+        // persistent database settings.
+        await preflightV1Baseline(
+          this,
+          openReference: _ReferenceAppDatabase.new,
+          expectedSchema: referenceSchema,
+        );
+        // Recheck under write serialization (BEGIN IMMEDIATE) and run all
+        // additive repairs + skin DDL + verification in one rollback-capable
+        // transaction so any failure leaves the v1 file unchanged.
+        await transaction(() async {
+          final plan = await preflightV1Baseline(
+            this,
+            openReference: _ReferenceAppDatabase.new,
+            expectedSchema: referenceSchema,
+          );
+          for (final index in plan.missingIndexes) {
+            await _ensureIndex(index.name, index.expected);
+          }
+          await m.createTable(skins);
+          await _verifySchemaObject('table', 'skins', plan.skinsTable);
+          await _ensureIndex(
+            skinsRepoEntry.entityName,
+            plan.skinsRepoEntryIndex,
+          );
+        });
+        await _ensureWalMode();
+      }
+    },
     beforeOpen: (details) async {
       // `journal_mode` is a property of the file, set once by
       // [configureConnection]; only per-connection pragmas repeat here.
@@ -180,11 +341,11 @@ class AppDatabase extends $AppDatabase {
       await customStatement('PRAGMA journal_size_limit = 8388608');
       await customStatement('PRAGMA foreign_keys = ON');
       await customStatement('PRAGMA recursive_triggers = ON');
-      // Pre-release guard: schema v1 changes in place, so a file from an older
-      // build is refused. After the first schema bump migrations take over and
-      // a migrated file no longer matches a fresh schema text for text, so the
-      // guard switches itself off there.
-      if (!_isReferenceDatabase && schemaVersion == 1) {
+      // Schema guard: runs only on opens where no migration ran (same-version
+      // reopen), so a completed migration never triggers old-schema recovery.
+      // Migration tests assert verifySchemaMatchesReference() explicitly.
+      if (!_isReferenceDatabase &&
+          details.versionBefore == details.versionNow) {
         await verifyDevSchema(this, openReference: _ReferenceAppDatabase.new);
       }
       // No transaction is in flight at open, so a set switch is stale

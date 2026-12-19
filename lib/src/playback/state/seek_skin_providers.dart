@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -5,11 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart' show KLottieThumb;
 import 'package:logging/logging.dart';
 
+import '../../plugins/domain/package/image_header.dart';
 import '../../plugins/domain/package/seekbar_assets.dart';
 import '../../plugins/domain/package/seekbar_spec.dart';
+import '../../plugins/domain/skins/skin_limits.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../data/seek_skin_loader.dart';
 import '../domain/plugin_seek_style.dart';
+import '../domain/skin_seek_style.dart';
+import 'installed_skin_seek_styles_provider.dart';
 import 'seek_skin_queue.dart';
 
 final _log = Logger('seek_skin');
@@ -271,6 +276,142 @@ final seekSkinProvider = FutureProvider.autoDispose
           isCancelled: isCancelled,
         );
       });
+    }, retry: _noRetry);
+
+/// Whether [skin] still has a failure after the single timeout retry (decode,
+/// parse, header, missing asset, or a final timeout).
+bool hasSkinDecodeFailure(DecodedSkin skin) => skin.problems.isNotEmpty;
+
+/// What identifies one decoded installed skin: the skin style (equality covers
+/// installId, version, sha256 and revision, so an update or reinstall is a new
+/// key) and the normalised pixel density.
+typedef SeekSkinStyleKey = ({InstalledSkinSeekStyle style, double dpr});
+
+/// The key for an installed skin [style] at screen [dpr] (rounded to 0.25 and
+/// clamped to 1..4). Equality includes [style.installId], [style.version],
+/// [style.sha256], [style.revision] and normalised [dpr].
+SeekSkinStyleKey seekSkinStyleKey(InstalledSkinSeekStyle style, double dpr) =>
+    (style: style, dpr: normalizeSkinDpr(dpr));
+
+/// The decoded images of an installed seek bar skin, read through
+/// [InstalledSkinSeekStyle.readAsset].
+///
+/// Uses the same concurrency queue (at most two decodes at once), single
+/// timeout retry, and disposal contract as [seekSkinProvider]. Each asset read
+/// is bounded by [SeekSkinLoader.timeBox], routing expiry or a reader
+/// [TimeoutException] through the timeout retry path so hung reads cannot
+/// starve the queue. Stamps already in [skinDecodeFailuresProvider] short-
+/// circuit without re-decoding. Any failure remaining after the retry (decode,
+/// missing asset, or a final timeout) is recorded in
+/// [skinDecodeFailuresProvider] without modifying
+/// [installedSkinSeekStylesProvider], so the resolver falls back without a
+/// rebuild loop.
+final seekSkinStyleProvider = FutureProvider.autoDispose
+    .family<DecodedSkin, SeekSkinStyleKey>((ref, key) async {
+      final style = key.style;
+      final spec = style.spec;
+      if (spec == null || !style.isReadable) {
+        return DecodedSkin();
+      }
+      if (ref.read(skinDecodeFailuresProvider).isFailed(style)) {
+        return DecodedSkin();
+      }
+      final loader = ref.read(seekSkinLoaderProvider);
+      final dpr = normalizeSkinDpr(key.dpr);
+      var disposed = false;
+      ref.onDispose(() => disposed = true);
+      final skin = await _decodeQueued(ref, (isCancelled) async {
+        final assets = <String, Uint8List>{};
+        final reader = style.readAsset;
+        for (final path in referencedAssets(spec)) {
+          if (isCancelled()) return null;
+          final name = assetNameOf(path);
+          if (name == null) continue;
+          Uint8List? bytes;
+          if (reader != null) {
+            try {
+              bytes = await Future.sync(() => reader(name))
+                  .timeout(loader.timeBox);
+            } on TimeoutException {
+              _log.warning('A skin asset read timed out');
+              if (isCancelled()) return null;
+              return DecodedSkin(problems: {name: 'timeout'});
+            } on Object catch (e) {
+              // Any read failure is a missing asset, never an error state.
+              _log.warning('A skin asset read failed: ${e.runtimeType}');
+            }
+          }
+          if (isCancelled()) return null;
+          if (bytes == null) {
+            _log.warning('A skin asset could not be read');
+          } else {
+            assets[name] = bytes;
+          }
+        }
+        return decodeSkin(
+          spec,
+          assets,
+          dpr,
+          loader: loader,
+          isCancelled: isCancelled,
+        );
+      });
+      if (!disposed && hasSkinDecodeFailure(skin)) {
+        _log.warning(
+          'A skin failed to decode and is marked unreadable: '
+          '${skin.problems.values.toSet().join(', ')}',
+        );
+        ref.read(skinDecodeFailuresProvider.notifier).markFailed(style);
+      }
+      return skin;
+    }, retry: _noRetry);
+
+/// What identifies one skin preview image load: the installed skin and theme
+/// brightness.
+typedef SkinPreviewKey = ({InstalledSkinSeekStyle style, bool dark});
+
+/// Header-validated `preview.seekbar` image of an installed skin: the encoded
+/// PNG/WebP [bytes] and pixel [intrinsicSize] read from its header.
+typedef SkinPreviewImage = ({Uint8List bytes, ui.Size intrinsicSize});
+
+/// Reads and header-validates the `preview.seekbar` image of an installed skin
+/// through [InstalledSkinSeekStyle.readAsset] (never draws the skin).
+///
+/// Refuses files over [maxSkinPreviewBytes] or failing [readImageHeader] (non-
+/// static, wrong extension, or side > 2048 px) before decoding, returning null so
+/// the card shows an empty tile while remaining usable. Never enters
+/// [skinDecodeFailuresProvider].
+final skinPreviewImageProvider = FutureProvider.autoDispose
+    .family<SkinPreviewImage?, SkinPreviewKey>((ref, key) async {
+      final style = key.style;
+      final path = style.previewAssetFor(dark: key.dark);
+      final reader = style.readAsset;
+      if (path == null || path.isEmpty || reader == null) return null;
+      final timeBox = ref.read(seekSkinLoaderProvider).timeBox;
+      Uint8List? bytes;
+      try {
+        bytes = await Future.sync(() => reader(path)).timeout(timeBox);
+      } on Object catch (e) {
+        _log.warning('A skin preview read failed: ${e.runtimeType}');
+        return null;
+      }
+      if (bytes == null ||
+          bytes.isEmpty ||
+          bytes.length > maxSkinPreviewBytes) {
+        return null;
+      }
+      final fileName = path.split('/').last;
+      final header = readImageHeader(fileName, bytes);
+      if (header.problem != null) {
+        return null;
+      }
+      return (
+        bytes: bytes,
+        intrinsicSize: ui.Size(
+          header.width.toDouble(),
+          header.height.toDouble(),
+        ),
+      );
     }, retry: _noRetry);
 
 /// A package the user is about to install: its spec and checked assets

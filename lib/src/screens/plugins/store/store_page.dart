@@ -80,6 +80,7 @@ class _StorePageState extends ConsumerState<StorePage> {
     final l10n = AppLocalizations.of(context);
     final view = ref.watch(storeViewProvider);
     final repos = ref.watch(repoViewsProvider).value ?? const <RepoView>[];
+    final bannerRepos = ref.watch(pluginStoreBannerReposProvider);
     final filter = ref.watch(storeFilterProvider);
     final actions = ref.watch(storeActionsProvider);
     watchPluginRestore(ref);
@@ -120,10 +121,10 @@ class _StorePageState extends ConsumerState<StorePage> {
               ),
             );
           },
-      bannerBuilder: repos.any((r) => r.errorKind != null)
+      bannerBuilder: bannerRepos.any((r) => r.errorKind != null)
           ? (_, {required triggerRefreshAll, required triggerRefreshRepo}) =>
                 StoreRepoBanner(
-                  repos: repos,
+                  repos: bannerRepos,
                   onRetryAll: triggerRefreshAll,
                   onRetryRepo: triggerRefreshRepo,
                 )

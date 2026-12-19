@@ -2,8 +2,10 @@ import 'plugin_seek_style.dart';
 import 'seek_bar_options.dart';
 import 'seek_bar_style.dart';
 import 'seek_style_choice.dart';
+import 'skin_seek_style.dart';
 
-/// A style the seek bar draws: a built-in kind or a readable plugin.
+/// A style the seek bar draws: a built-in kind, a readable plugin, or a
+/// readable skin.
 sealed class DrawnSeekStyle {
   const DrawnSeekStyle();
 }
@@ -34,6 +36,18 @@ final class DrawnPlugin extends DrawnSeekStyle {
   int get hashCode => Object.hash(DrawnPlugin, plugin);
 }
 
+final class DrawnSkin extends DrawnSeekStyle {
+  const DrawnSkin(this.skin);
+
+  final InstalledSkinSeekStyle skin;
+
+  @override
+  bool operator ==(Object other) => other is DrawnSkin && other.skin == skin;
+
+  @override
+  int get hashCode => Object.hash(DrawnSkin, skin);
+}
+
 /// What the stored choices come to at render time.
 ///
 /// [main] and [fallback] are the stored choices, never rewritten. [shownMain]
@@ -50,6 +64,8 @@ class ResolvedSeekStyles {
     required this.shownFallback,
     this.unreadableMain,
     this.unreadableFallback,
+    this.unreadableSkinMain,
+    this.unreadableSkinFallback,
   });
 
   final SeekStyleChoice main;
@@ -62,12 +78,18 @@ class ResolvedSeekStyles {
   final InstalledSeekStyle? unreadableMain;
   final InstalledSeekStyle? unreadableFallback;
 
-  /// The main style is a stored plugin and the installed plugins still load:
-  /// Now Playing holds its band on this alone.
+  /// The stored skin that still exists but cannot be drawn (package unreadable
+  /// or in the runtime decode-failure set, reported with
+  /// [UnreadableReason.broken]); null when missing, readable, or not a skin.
+  final InstalledSkinSeekStyle? unreadableSkinMain;
+  final InstalledSkinSeekStyle? unreadableSkinFallback;
+
+  /// The main style is a stored plugin or skin and its installed list still
+  /// loads: Now Playing holds its band on this alone.
   bool get mainPending => shownMain == null;
 
-  /// The ★ is a stored plugin and the plugins still load: only matters while
-  /// a song has no waveform; never holds the band.
+  /// The ★ is a stored plugin or skin and its installed list still loads: only
+  /// matters while a song has no waveform; never holds the band.
   bool get fallbackPending => shownFallback == null;
 
   @override
@@ -78,7 +100,9 @@ class ResolvedSeekStyles {
       other.shownMain == shownMain &&
       other.shownFallback == shownFallback &&
       other.unreadableMain == unreadableMain &&
-      other.unreadableFallback == unreadableFallback;
+      other.unreadableFallback == unreadableFallback &&
+      other.unreadableSkinMain == unreadableSkinMain &&
+      other.unreadableSkinFallback == unreadableSkinFallback;
 
   @override
   int get hashCode => Object.hash(
@@ -88,21 +112,28 @@ class ResolvedSeekStyles {
     shownFallback,
     unreadableMain,
     unreadableFallback,
+    unreadableSkinMain,
+    unreadableSkinFallback,
   );
 }
 
 const _vach = DrawnBuiltin(SeekBarStyle.bars);
 const _flat = DrawnBuiltin(SeekBarStyle.flat);
 
-/// Resolves the stored [main] and [fallback] against [installed] (by install
-/// id). [installed] null means the installed plugins are still loading.
+/// Resolves the stored [main] and [fallback] against [installed] plugins and
+/// [installedSkins] (by install id). A null map means that installed list is
+/// still loading (pending). Skins matching [skinDecodeFailures] fall back and
+/// report [UnreadableReason.broken] without mutating [installedSkins].
 ResolvedSeekStyles resolveSeekStyle(
   SeekStyleChoice main,
   SeekFallbackChoice fallback,
-  Map<String, InstalledSeekStyle>? installed,
-) {
+  Map<String, InstalledSeekStyle>? installed, {
+  Map<String, InstalledSkinSeekStyle>? installedSkins = const {},
+  SkinDecodeFailures? skinDecodeFailures,
+}) {
   DrawnSeekStyle? shownMain;
   InstalledSeekStyle? unreadableMain;
+  InstalledSkinSeekStyle? unreadableSkinMain;
   switch (main) {
     case BuiltinSeekStyle(:final style):
       shownMain = DrawnBuiltin(style);
@@ -118,9 +149,24 @@ ResolvedSeekStyles resolveSeekStyle(
           unreadableMain = plugin;
         }
       }
+    case SkinSeekStyle(:final installId):
+      if (installedSkins == null) {
+        shownMain = null;
+      } else {
+        final skin = installedSkins[installId]?.applyingFailures(
+          skinDecodeFailures,
+        );
+        if (skin != null && skin.isReadable) {
+          shownMain = DrawnSkin(skin);
+        } else {
+          shownMain = _vach;
+          unreadableSkinMain = skin;
+        }
+      }
   }
   DrawnSeekStyle? shownFallback;
   InstalledSeekStyle? unreadableFallback;
+  InstalledSkinSeekStyle? unreadableSkinFallback;
   switch (fallback) {
     case BuiltinFallback(:final fallback):
       shownFallback = DrawnBuiltin(switch (fallback) {
@@ -142,6 +188,22 @@ ResolvedSeekStyles resolveSeekStyle(
           if (plugin != null && !plugin.isReadable) unreadableFallback = plugin;
         }
       }
+    case SkinFallback(:final installId):
+      if (installedSkins == null) {
+        shownFallback = null;
+      } else {
+        final skin = installedSkins[installId]?.applyingFailures(
+          skinDecodeFailures,
+        );
+        if (skin != null && skin.isReadable && skin.canBeFallback) {
+          shownFallback = DrawnSkin(skin);
+        } else {
+          shownFallback = _flat;
+          // An unreadable skin is reported; a readable one on a wave base
+          // is simply not eligible.
+          if (skin != null && !skin.isReadable) unreadableSkinFallback = skin;
+        }
+      }
   }
   return ResolvedSeekStyles(
     main: main,
@@ -150,15 +212,16 @@ ResolvedSeekStyles resolveSeekStyle(
     shownFallback: shownFallback,
     unreadableMain: unreadableMain,
     unreadableFallback: unreadableFallback,
+    unreadableSkinMain: unreadableSkinMain,
+    unreadableSkinFallback: unreadableSkinFallback,
   );
 }
 
 /// Whether the waveform has to be decoded for [drawn]: the wave kinds, a
-/// squiggle while its motion follows the music, a plugin on such a base.
-/// [squiggle] are the options the squiggle is drawn with (a plugin's origin
-/// and tuning for a plugin base). Pending (null) needs nothing. A flat bar
-/// never does. The squiggle used as ★ never does either: callers do not ask
-/// for the ★.
+/// squiggle or strands style while its motion follows the music, or a plugin
+/// or skin on such a base. [squiggle] and [strands] are the options drawn with
+/// (origin and tuning applied). Pending (null) needs nothing. A flat bar never
+/// does. Styles used as ★ never do either: callers do not ask for the ★.
 bool drawnNeedsWaveform(
   DrawnSeekStyle? drawn,
   SquiggleSeekOptions squiggle,
@@ -167,4 +230,5 @@ bool drawnNeedsWaveform(
   null => false,
   DrawnBuiltin(:final style) => needsWaveform(style, squiggle, strands),
   DrawnPlugin(:final plugin) => needsWaveform(plugin.base, squiggle, strands),
+  DrawnSkin(:final skin) => needsWaveform(skin.base, squiggle, strands),
 };

@@ -37,11 +37,11 @@ class CatalogSkinEntry {
     required this.schema,
     required this.parts,
     required this.path,
+    required this.size,
+    required this.sha256,
     this.author = '',
     this.description = '',
     this.license = '',
-    this.size,
-    this.sha256,
     this.preview = const {},
   });
 
@@ -62,11 +62,11 @@ class CatalogSkinEntry {
   /// Absolute address of the skin zip, resolved against the catalog URL.
   final Uri path;
 
-  /// Size of the zip in bytes, when given.
-  final int? size;
+  /// Size of the zip in bytes.
+  final int size;
 
-  /// Lower-case hex SHA-256 of the zip, when given.
-  final String? sha256;
+  /// Lower-case hex SHA-256 of the zip.
+  final String sha256;
 
   /// Resolved preview image addresses keyed by part name.
   final Map<String, CatalogSkinPreview> preview;

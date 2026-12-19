@@ -8,6 +8,7 @@ import 'package:hilody/src/library/ui/menus/artist_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
 import 'menu_fixtures.dart';
 
@@ -120,7 +121,7 @@ void main() {
   });
 
   test(
-    'hide row is live for local-only artist and soon when remote present',
+    'Advanced rows adapt for local-only, mixed, and online-only artists',
     () {
       final local = _menu();
       expect(rowOf(local, MenuItemId.hide).soon, isFalse);
@@ -128,8 +129,29 @@ void main() {
       expect(rowOf(local, MenuItemId.hide).action, isA<RunAction>());
 
       final mixed = _menu(kinds: (local: 8, remote: 2));
-      expect(rowOf(mixed, MenuItemId.hide).soon, isTrue);
-      expect(rowOf(mixed, MenuItemId.hide).active, isFalse);
+      expect(rowIds(mixed.advanced), [
+        MenuItemId.split,
+        MenuItemId.hide,
+        MenuItemId.delete,
+      ]);
+      expect(rowOf(mixed, MenuItemId.hide).active, isTrue);
+      expect(
+        rowOf(mixed, MenuItemId.hide).subtitle,
+        '8 local songs: keep files · 2 online songs: remove',
+      );
+      expect(rowOf(mixed, MenuItemId.delete).subtitle, '8 files');
+
+      final onlineOnly = _menu(kinds: (local: 0, remote: 4));
+      expect(rowIds(onlineOnly.advanced), [
+        MenuItemId.split,
+        MenuItemId.library,
+      ]);
+      final remove = rowOf(onlineOnly, MenuItemId.library);
+      expect(remove.title, 'Remove from library');
+      expect(remove.subtitle, '4 online songs');
+      expect(remove.icon, KIcons.removeFromLibrary);
+      expect(remove.active, isTrue);
+      expect(hasRow(onlineOnly, MenuItemId.delete), isFalse);
     },
   );
 }
