@@ -94,27 +94,32 @@ class _CloudAlbumBodyState extends ConsumerState<_CloudAlbumBody> {
     _refresher.trackVisit(kind, accountUid, albumId);
     final provider = cloudAlbumDetailProvider((kind: kind.name, id: albumId));
     final asyncDetail = ref.watch(provider);
-    if (asyncDetail.value case BrowseItems<CloudAlbumDetail>(:final value)) {
-      final controller = ref.read(provider.notifier);
-      _refresher.maybeRefresh(
-        context,
-        isMounted: () => mounted,
-        detail: value,
-        kind: kind,
-        accountUid: accountUid,
-        remoteId: albumId,
-        responseAccountUid: value.album.accountUid,
-        responseId: value.album.id,
-        isPlaylist: false,
-        title: value.album.title,
-        artistLine: value.album.artist?.trim() ?? '',
-        year: value.album.year,
-        declaredSongCount: value.album.songCount,
-        songs: value.songs,
-        fromCache: controller.servedFromCache,
-        onRefreshStale: controller.refreshInBackground,
-        log: _log,
-      );
+    if (!asyncDetail.isLoading) {
+      if (asyncDetail.value case BrowseItems<CloudAlbumDetail>(:final value)) {
+        final controller = ref.read(provider.notifier);
+        final bgToken = controller.backgroundRefreshToken;
+        _refresher.maybeRefresh(
+          context,
+          isMounted: () => mounted,
+          detail: value,
+          kind: kind,
+          accountUid: accountUid,
+          remoteId: albumId,
+          responseAccountUid: value.album.accountUid,
+          responseId: value.album.id,
+          isPlaylist: false,
+          title: value.album.title,
+          artistLine: value.album.artist?.trim() ?? '',
+          year: value.album.year,
+          declaredSongCount: value.album.songCount,
+          songs: value.songs,
+          fromCache: controller.servedFromCache,
+          shouldRefreshCache: bgToken != null,
+          onRefreshStale: () =>
+              controller.refreshInBackground(expectedToken: bgToken),
+          log: _log,
+        );
+      }
     }
     Future<void> refresh() => ref.read(provider.notifier).refresh();
     final listKey = 'cloud:album:$accountUid:$albumId';

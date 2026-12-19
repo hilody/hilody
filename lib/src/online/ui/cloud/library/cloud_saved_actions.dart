@@ -269,6 +269,7 @@ final class CloudSavedDetailRefresher {
     int? declaredSongCount,
     required List<CloudSongItem> songs,
     required bool fromCache,
+    bool shouldRefreshCache = true,
     required Future<void> Function() onRefreshStale,
     required Logger log,
   }) {
@@ -276,18 +277,23 @@ final class CloudSavedDetailRefresher {
     if (responseAccountUid != accountUid || responseId != remoteId) return;
     final savedKind = cloudSavedItemKind(kind, isPlaylist: isPlaylist);
     if (savedKind == null) return;
+    final visitKey = (kind, accountUid, remoteId);
     if (fromCache) {
-      if (_bgRefreshRequested) return;
+      if (!shouldRefreshCache || _bgRefreshRequested) return;
       _bgRefreshRequested = true;
       final container = ProviderScope.containerOf(context, listen: false);
       unawaited(
         Future<void>.microtask(() async {
-          if (!isMounted()) return;
+          if (!isMounted() || _trackedKey != visitKey) return;
           try {
             final savedIds = await container
                 .read(savedItemsProvider)
                 .savedRemoteIds(accountUid, savedKind, [remoteId]);
-            if (!isMounted() || !savedIds.contains(remoteId)) return;
+            if (!isMounted() ||
+                _trackedKey != visitKey ||
+                !savedIds.contains(remoteId)) {
+              return;
+            }
             await onRefreshStale();
           } on Object catch (e) {
             log.warning(
@@ -306,7 +312,7 @@ final class CloudSavedDetailRefresher {
     final container = ProviderScope.containerOf(context, listen: false);
     unawaited(
       Future<void>.microtask(() async {
-        if (!isMounted()) return;
+        if (!isMounted() || _trackedKey != visitKey) return;
         await refreshCloudSavedCollection(
           container,
           kind: kind,
