@@ -30,6 +30,7 @@ import '../../../plugins/data/store_test_support.dart';
 import '../../tracks/tracks_test_support.dart';
 import '../online_ui_support.dart' show audius, sourceId;
 import '../menus/menu_support.dart' show CountingWriter;
+import '../../../../integration_test/support/online_rig_favorites.dart';
 
 const _card = OnlineCard(
   kind: OnlineCardKind.track,
@@ -509,6 +510,48 @@ void main() {
         await tester.pump();
         expect(writer.written, isEmpty);
         expect(favorites.calls, isEmpty);
+      },
+    );
+  });
+
+  group('OnlineRigFavorites self-check rig helper', () {
+    testWidgets(
+      'heart presses flow through favoritesControllerProvider and unfavorite dialog',
+      (tester) async {
+        final rig = OnlineRigFavorites();
+        addTearDown(rig.close);
+        final handle = tester.ensureSemantics();
+        try {
+          await _pumpButton(
+            tester,
+            installId: sourceId,
+            overrides: [
+              installedPluginProvider(sourceId)
+                  .overrideWithValue(AsyncData(audius())),
+              ...rig.overrides,
+            ],
+          );
+          expect(_heartOff, findsOneWidget);
+
+          await tester.tap(find.byType(KIconButton));
+          await tester.pumpAndSettle();
+          expect(rig.calls, [(id: _card.id, favorite: true)]);
+          expect(rig.has(_card.id), isTrue);
+          expect(rig.inLibrary(_card.id), isTrue);
+          expect(_heartOn, findsOneWidget);
+
+          await tester.tap(find.byType(KIconButton));
+          await tester.pumpAndSettle();
+          expect(find.text(_en.libraryUnfavoriteTitleOne), findsOneWidget);
+
+          await tester.tap(find.text(_en.libraryFavoriteRemove));
+          await tester.pumpAndSettle();
+          expect(rig.calls.last, (id: _card.id, favorite: false));
+          expect(rig.has(_card.id), isFalse);
+          expect(_heartOff, findsOneWidget);
+        } finally {
+          handle.dispose();
+        }
       },
     );
   });

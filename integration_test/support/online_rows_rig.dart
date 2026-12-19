@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../test/online/ui/online_ui_support.dart';
 import '../../test/support/memory_settings_store.dart';
+import 'online_rig_favorites.dart';
 import 'online_rows_expect.dart' show viL10n;
 import 'online_rows_overrides.dart';
 import 'online_rows_script.dart';
@@ -46,7 +47,7 @@ class RowsRig {
   final GoRouter router;
   final RowsScript script;
   final RowsPlayer play;
-  final RowsFavourites favourites;
+  final OnlineRigFavorites favourites;
   final ValueNotifier<KRowNumberStyle> style;
   final ValueNotifier<double> textScale;
 
@@ -144,7 +145,7 @@ Future<RowsRig> openRowsRig(
   await applyRowsView(tester, view);
   final script = RowsScript();
   final play = RowsPlayer();
-  final favourites = RowsFavourites();
+  final favourites = OnlineRigFavorites();
   addTearDown(play.close);
   addTearDown(favourites.close);
   final messenger =

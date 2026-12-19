@@ -6,12 +6,9 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
-import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/online/data/run/online_browse_client.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
-import 'package:hilody/src/online/state/actions/online_favorite.dart';
-import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
 import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
 import 'package:hilody/src/online/state/online_browse_providers.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
@@ -32,15 +29,14 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../test/online/ui/menus/menu_support.dart' show CountingWriter;
 import '../../test/online/ui/menus/save_support.dart' show FakeSavePlaylist;
 import '../../test/online/ui/online_ui_support.dart';
-import '../../test/support/fake_favorites.dart';
 import '../../test/support/fake_playback_commands.dart';
 import '../../test/support/memory_settings_store.dart';
-import 'online_detail_rig.dart' show FavoriteRecorder, PlayRecorder;
+import 'online_detail_rig.dart' show PlayRecorder;
 import 'online_playlist_genre_data.dart';
 import 'online_playlist_genre_fixture.dart';
+import 'online_rig_favorites.dart';
 import 'online_search_shots.dart';
 
 /// The scripted source, the fakes the actions write to, and the router.
@@ -51,7 +47,7 @@ class PgRig {
   final PgScript script;
   final PlayRecorder play;
   final FakeSavePlaylist saver;
-  final FavoriteRecorder favorite;
+  final OnlineRigFavorites favorite;
 
   int runs(String s) => script.runs(s);
 
@@ -86,7 +82,8 @@ Future<PgRig> openPgRig(
   final play = PlayRecorder();
   addTearDown(play.close);
   final saver = FakeSavePlaylist();
-  final favorite = FavoriteRecorder();
+  final favorite = OnlineRigFavorites();
+  addTearDown(favorite.close);
   tester.view.physicalSize = shell.size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -116,9 +113,6 @@ Future<PgRig> openPgRig(
       pluginConfigStatusProvider.overrideWith(
         (ref, id) => ref.watch(testConfigStatus),
       ),
-      onlineFavoriteLocatorsProvider.overrideWith(
-        (ref, installId) => Stream.value(const <String>{}),
-      ),
       pluginRunnerProvider.overrideWithValue(script.runner),
       // No isolate: it needs the real event loop the widget binding owns.
       onlineBrowseClientProvider.overrideWith(
@@ -133,9 +127,7 @@ Future<PgRig> openPgRig(
           .overrideWithValue(OnlineCapabilities.fromScripts(scripts.keys)),
       nowPlayingProvider.overrideWith((ref) => play.nowPlaying),
       onlinePlayActionProvider.overrideWithValue(play),
-      onlineTrackWriterProvider.overrideWithValue(CountingWriter()),
-      onlineFavoriteActionProvider.overrideWithValue(favorite),
-      favoritesControllerProvider.overrideWithValue(FakeFavorites.recording()),
+      ...favorite.overrides,
       copyableLinkProvider.overrideWith((ref, key) async => true),
       playbackCommandsProvider.overrideWithValue(FakePlaybackCommands()),
       onlineSavePlaylistProvider.overrideWithValue(saver),
