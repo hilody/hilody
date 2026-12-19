@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
 import '../tokens/k_modal.dart';
 import '../tokens/k_motion.dart';
+import 'k_busy_modal_scope.dart';
 import 'k_icon_button.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_modal_surface.dart';
@@ -41,6 +43,7 @@ Future<T?> showKSideSheet<T>(
   bool rowArrows = false,
   bool useRootNavigator = true,
   FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
@@ -63,30 +66,34 @@ Future<T?> showKSideSheet<T>(
         child: child,
       );
     },
-    pageBuilder: (context, _, _) => KModalEscScope(
-      child: Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: SizedBox(
-          width: width ?? _shellWidth(context),
-          height: double.infinity,
-          child: Material(
-            color: KModal.sideSurface(Theme.of(context).colorScheme),
-            elevation: 6,
-            shadowColor: Theme.of(context).colorScheme.shadow,
-            shape: KModal.sideShape(Directionality.of(context)),
-            clipBehavior: Clip.antiAlias,
-            child: SafeArea(
-              child: KRowEdgesScope(
-                edges: KRowEdges.inset,
-                child: rowArrows
-                    ? _RowArrows(child: builder(context))
-                    : builder(context),
+    pageBuilder: (context, _, _) {
+      final scoped = KModalEscScope(
+        child: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: SizedBox(
+            width: width ?? _shellWidth(context),
+            height: double.infinity,
+            child: Material(
+              color: KModal.sideSurface(Theme.of(context).colorScheme),
+              elevation: 6,
+              shadowColor: Theme.of(context).colorScheme.shadow,
+              shape: KModal.sideShape(Directionality.of(context)),
+              clipBehavior: Clip.antiAlias,
+              child: SafeArea(
+                child: KRowEdgesScope(
+                  edges: KRowEdges.inset,
+                  child: rowArrows
+                      ? _RowArrows(child: Builder(builder: builder))
+                      : Builder(builder: builder),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    ),
+      );
+      if (busy == null) return scoped;
+      return KBusyModalScope(busy: busy, child: scoped);
+    },
   );
   return kReturnFocusAfter<T>(result, returnFocus);
 }
@@ -106,6 +113,7 @@ Future<T?> showKAdaptiveSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   if (FormFactor.of(context) == FormFactor.desktop) {
     return showKSideSheet<T>(
@@ -113,16 +121,16 @@ Future<T?> showKAdaptiveSheet<T>(
       builder: builder,
       width: _adaptiveSideWidth,
       returnFocus: returnFocus,
+      busy: busy,
     );
   }
-  return kReturnFocusAfter<T>(
-    kShowBottomSheet<T>(
-      context,
-      builder: builder,
-      maxHeightFraction: _adaptiveSheetHeight,
-      useRootNavigator: true,
-    ),
-    returnFocus,
+  return kShowBottomSheet<T>(
+    context,
+    builder: builder,
+    maxHeightFraction: _adaptiveSheetHeight,
+    useRootNavigator: true,
+    returnFocus: returnFocus,
+    busy: busy,
   );
 }
 

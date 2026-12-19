@@ -3,15 +3,18 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens/k_modal.dart';
 import '../tokens/k_motion.dart';
 import 'anchored_panel_layout.dart';
+import 'k_modal_esc_scope.dart';
+import 'k_modal_surface.dart';
 import 'k_row_edges.dart';
 
 /// Opens [child] as the desktop panel anchored to [anchor] (a global rect, see
 /// [AnchoredPanelLayout.rectOf]): tonal surface, large squircle corners,
 /// elevation 3, placed under the anchor (flipped above when there is no
 /// room, or with [stayBelow] always under it, shortened to the room there so
-/// the content scrolls), no barrier tint. A tap outside and Esc close it. [child] sets its
-/// own width. [insetRows] gives rows inside the rounded, inset tint of a
-/// panel; false leaves them as the caller built them.
+/// the content scrolls), no barrier tint. A tap outside and Esc close it, and
+/// [returnFocus] gets focus after it closes. [child] sets its own width.
+/// [insetRows] gives rows inside the rounded, inset tint of a panel; false
+/// leaves them as the caller built them.
 ///
 /// The one place that builds this panel: pickers, dropdowns and popovers call
 /// it, a screen never builds its own.
@@ -22,9 +25,10 @@ Future<T?> showKAnchoredPanel<T>(
   KAnchorAlign align = KAnchorAlign.start,
   bool insetRows = true,
   bool stayBelow = false,
+  FocusNode? returnFocus,
 }) {
   // reuse-ok: kui-raw-dialog: modal surface owner: anchored panel route
-  return showDialog<T>(
+  final result = showDialog<T>(
     context: context,
     animationStyle: KMotion.routeAnimationStyle(context),
     // The panel is placed in global coordinates; the route's safe area would
@@ -44,11 +48,14 @@ Future<T?> showKAnchoredPanel<T>(
         ),
         child: kAnchoredPanelMaterial(context, builder(context)),
       );
-      return insetRows
-          ? KRowEdgesScope(edges: KRowEdges.inset, child: panel)
-          : panel;
+      return KModalEscScope(
+        child: insetRows
+            ? KRowEdgesScope(edges: KRowEdges.inset, child: panel)
+            : panel,
+      );
     },
   );
+  return kReturnFocusAfter<T>(result, returnFocus);
 }
 
 /// The anchored panel surface: tonal, large squircle, elevation 3. Shared by

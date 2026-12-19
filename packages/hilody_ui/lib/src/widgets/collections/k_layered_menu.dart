@@ -38,6 +38,7 @@ Future<void> showKLayeredMenu(
   required KMenuPage root,
   String? backTooltip,
   bool viaKeyboard = false,
+  FocusNode? returnFocus,
 }) {
   Widget body(BuildContext _) =>
       _MenuBody(root: root, backTooltip: backTooltip, viaKeyboard: viaKeyboard);
@@ -50,6 +51,7 @@ Future<void> showKLayeredMenu(
       // gestures): the gap keeps the last row off the gesture area.
       bottomGap: KSpace.x6,
       keyboardAware: false,
+      returnFocus: returnFocus,
     );
   }
   return kShowDialogCard<void>(
@@ -57,6 +59,7 @@ Future<void> showKLayeredMenu(
     builder: body,
     maxWidth: KLayeredMenu.desktopWidth,
     maxHeight: KLayeredMenu.desktopMaxHeight,
+    returnFocus: returnFocus,
   );
 }
 
@@ -280,11 +283,7 @@ class _MenuBodyState extends State<_MenuBody> {
         if (!didPop && sub) _back();
       },
       child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              Navigator.of(context).maybePop(),
-          ...kMenuHeaderBindings(page: page, sub: sub),
-        },
+        bindings: kMenuHeaderBindings(page: page, sub: sub),
         child: Focus(
           focusNode: _wrapper,
           autofocus: !_keyboard,

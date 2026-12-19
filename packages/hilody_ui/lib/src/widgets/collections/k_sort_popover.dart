@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
@@ -10,6 +9,8 @@ import '../../tokens/k_modal.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import '../k_anchored_panel.dart';
+import '../k_modal_esc_scope.dart';
+import '../k_modal_surface.dart';
 import '../selection_row.dart';
 import 'k_sort_pick.dart';
 import '../k_row_edges.dart';
@@ -38,6 +39,7 @@ Future<KSortPick<T>?> showKSortPopover<T>(
   required T selected,
   String? advancedLabel,
   ValueChanged<Route<dynamic>>? onRoute,
+  FocusNode? returnFocus,
 }) {
   final box = anchor.currentContext?.findRenderObject();
   final rect = box is RenderBox && box.attached
@@ -54,17 +56,19 @@ Future<KSortPick<T>?> showKSortPopover<T>(
       Theme.of(context).colorScheme,
       KModalScrim.none,
     ),
-    builder: (context) => KRowEdgesScope(
-      edges: KRowEdges.inset,
-      child: CustomSingleChildLayout(
-        delegate: _PopoverLayout(rect),
-        child: kAnchoredPanelMaterial(
-          context,
-          IntrinsicWidth(
-            child: _PopoverBody<T>(
-              criteria: criteria,
-              selected: selected,
-              advancedLabel: advancedLabel,
+    builder: (context) => KModalEscScope(
+      child: KRowEdgesScope(
+        edges: KRowEdges.inset,
+        child: CustomSingleChildLayout(
+          delegate: _PopoverLayout(rect),
+          child: kAnchoredPanelMaterial(
+            context,
+            IntrinsicWidth(
+              child: _PopoverBody<T>(
+                criteria: criteria,
+                selected: selected,
+                advancedLabel: advancedLabel,
+              ),
             ),
           ),
         ),
@@ -72,7 +76,7 @@ Future<KSortPick<T>?> showKSortPopover<T>(
     ),
   );
   onRoute?.call(route);
-  return navigator.push(route);
+  return kReturnFocusAfter<KSortPick<T>>(navigator.push(route), returnFocus);
 }
 
 /// Under the anchor, horizontally centred on it (symmetric, so RTL needs no
@@ -146,70 +150,64 @@ class _PopoverBody<T> extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     // The chosen row takes keyboard focus; the first row when none is chosen.
     final hasSelected = criteria.any((c) => c.value == selected);
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): () =>
-            Navigator.of(context).maybePop(),
-      },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (advancedLabel != null) ...[
-            Padding(
-              padding: const EdgeInsets.only(top: KSpace.x2),
-              child: SelectionRow(
-                dense: true,
-                autofocus: !hasSelected,
-                leading: const Icon(KIcons.sortAdvanced, size: KIconSize.sm),
-                title: _RowText(advancedLabel!),
-                selected: false,
-                onTap: () => Navigator.of(context).pop(KSortAdvanced<T>()),
-              ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (advancedLabel != null) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: KSpace.x2),
+            child: SelectionRow(
+              dense: true,
+              autofocus: !hasSelected,
+              leading: const Icon(KIcons.sortAdvanced, size: KIconSize.sm),
+              title: _RowText(advancedLabel!),
+              selected: false,
+              onTap: () => Navigator.of(context).pop(KSortAdvanced<T>()),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KSpace.x2,
-                vertical: KSpace.x1,
-              ),
-              child: Divider(
-                height: 1,
-                thickness: 1,
-                color: scheme.outlineVariant,
-              ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.x2,
+              vertical: KSpace.x1,
             ),
-          ],
-          // SingleChildScrollView (not a ListView) so the dropdown can size to
-          // its content: a viewport has no intrinsic width.
-          Flexible(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.only(
-                top: advancedLabel == null ? KSpace.x2 : 0,
-                bottom: KSpace.x2,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < criteria.length; i++) ...[
-                    SelectionRow(
-                      dense: true,
-                      autofocus: criteria[i].value == selected,
-                      leading: criteria[i].icon == null
-                          ? null
-                          : Icon(criteria[i].icon, size: KIconSize.sm),
-                      title: _RowText(criteria[i].label),
-                      selected: criteria[i].value == selected,
-                      onTap: () =>
-                          Navigator.of(context)
-                              .pop(KSortPicked<T>(criteria[i].value)),
-                    ),
-                  ],
-                ],
-              ),
+            child: Divider(
+              height: 1,
+              thickness: 1,
+              color: scheme.outlineVariant,
             ),
           ),
         ],
-      ),
+        // SingleChildScrollView (not a ListView) so the dropdown can size to
+        // its content: a viewport has no intrinsic width.
+        Flexible(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.only(
+              top: advancedLabel == null ? KSpace.x2 : 0,
+              bottom: KSpace.x2,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < criteria.length; i++) ...[
+                  SelectionRow(
+                    dense: true,
+                    autofocus: criteria[i].value == selected,
+                    leading: criteria[i].icon == null
+                        ? null
+                        : Icon(criteria[i].icon, size: KIconSize.sm),
+                    title: _RowText(criteria[i].label),
+                    selected: criteria[i].value == selected,
+                    onTap: () =>
+                        Navigator.of(context)
+                            .pop(KSortPicked<T>(criteria[i].value)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

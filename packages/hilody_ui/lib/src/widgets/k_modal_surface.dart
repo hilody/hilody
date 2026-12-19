@@ -1,22 +1,28 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_layout.dart';
 import '../tokens/k_modal.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_space.dart';
+import 'k_busy_modal_scope.dart';
+import 'k_modal_esc_scope.dart';
 import 'k_row_edges.dart';
 import 'k_sheet_grip.dart';
 
 /// Shared centred-dialog route of hilody_ui: dim scrim ([KModalScrim.dim]),
-/// captured inherited themes, safe area, and fade + scale 96 -> 100 % over
-/// [KMotion.dialogIn] (instant with no scale when reduced motion is active).
+/// captured inherited themes, safe area, [KModalEscScope], and fade + scale
+/// 96 -> 100 % over [KMotion.dialogIn] (instant with no scale when reduced
+/// motion is active). [returnFocus] gets focus after the route closes.
 /// Internal to hilody_ui (not exported).
 Future<T?> kShowDialogRoute<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool useRootNavigator = true,
+  FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
@@ -28,7 +34,7 @@ Future<T?> kShowDialogRoute<T>(
     end: 1,
   ).chain(fade);
   // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
-  return showGeneralDialog<T>(
+  final result = showGeneralDialog<T>(
     context: context,
     useRootNavigator: useRootNavigator,
     barrierDismissible: true,
@@ -42,9 +48,15 @@ Future<T?> kShowDialogRoute<T>(
         child: ScaleTransition(scale: animation.drive(grow), child: child),
       );
     },
-    pageBuilder: (context, _, _) =>
-        SafeArea(child: themes.wrap(Builder(builder: builder))),
+    pageBuilder: (context, _, _) {
+      Widget body = KModalEscScope(child: Builder(builder: builder));
+      if (busy != null) {
+        body = KBusyModalScope(busy: busy, child: body);
+      }
+      return SafeArea(child: themes.wrap(body));
+    },
   );
+  return kReturnFocusAfter<T>(result, returnFocus);
 }
 
 /// The one centred dialog card of hilody_ui: [Dialog] with [KModal.dialogShape],
@@ -65,6 +77,8 @@ Future<T?> kShowDialogCard<T>(
   double minHeight = 0,
   bool fixedHeight = false,
   bool useRootNavigator = true,
+  FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   assert(
     maxHeight == null || maxHeightFraction == null,
@@ -73,6 +87,8 @@ Future<T?> kShowDialogCard<T>(
   return kShowDialogRoute<T>(
     context,
     useRootNavigator: useRootNavigator,
+    returnFocus: returnFocus,
+    busy: busy,
     builder: (context) {
       final height = maxHeightFraction == null
           ? maxHeight
@@ -128,10 +144,12 @@ Future<T?> kShowBottomSheet<T>(
   double bottomGap = KSpace.x2,
   bool useRootNavigator = true,
   bool keyboardAware = true,
+  FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   final scheme = Theme.of(context).colorScheme;
   // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
-  return showModalBottomSheet<T>(
+  final result = showModalBottomSheet<T>(
     context: context,
     sheetAnimationStyle: KMotion.routeAnimationStyle(context),
     useRootNavigator: useRootNavigator,
@@ -143,74 +161,99 @@ Future<T?> kShowBottomSheet<T>(
     shape: KModal.sheetShape,
     constraints: const BoxConstraints(maxWidth: KLayout.sheet),
     builder: (context) {
-      final windowHeight = MediaQuery.sizeOf(context).height;
-      final maxHeight = math.max(0.0, windowHeight * maxHeightFraction);
-      // The keyboard shrinks the room the content may use.
-      if (!keyboardAware) {
-        // The route's safe area leaves the bottom alone: the last row must
-        // clear the system navigation area. Gesture navigation reports it
-        // differently per phone (padding, view padding or gesture insets,
-        // and MIUI full-screen gestures report none at all), so take the
-        // largest and keep [bottomGap] as the floor.
-        final media = MediaQuery.of(context);
-        final system = math.max(
-          media.padding.bottom,
-          math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
-        );
-        return KRowEdgesScope(
-          edges: KRowEdges.fullBleed,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxHeight),
-            child: Padding(
-              padding: EdgeInsets.only(bottom: system + bottomGap),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  KSheetGrip(dismissible: draggable),
-                  Flexible(child: _withoutBottomInset(context, builder)),
-                ],
-              ),
-            ),
-          ),
-        );
-      }
-      final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-      // The route's safe area leaves the bottom alone, so the content clears
-      // the system navigation area here. Zero while the keyboard covers it.
-      final system = MediaQuery.paddingOf(context).bottom;
-      final paddingBottom = keyboard + system + bottomGap;
-      final available = math.max(
-        0.0,
-        math.min(maxHeight, windowHeight) - paddingBottom,
-      );
-      return KRowEdgesScope(
-        edges: KRowEdges.fullBleed,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: Padding(
-            padding: EdgeInsets.only(bottom: paddingBottom),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: available,
-                minHeight: fixedHeight ? available : 0,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  KSheetGrip(dismissible: draggable),
-                  Flexible(
-                    fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
-                    child: _withoutBottomInset(context, builder),
-                  ),
-                ],
-              ),
-            ),
-          ),
+      final scoped = KModalEscScope(
+        child: _buildBottomSheetContent(
+          context,
+          builder: builder,
+          maxHeightFraction: maxHeightFraction,
+          fixedHeight: fixedHeight,
+          draggable: draggable,
+          bottomGap: bottomGap,
+          keyboardAware: keyboardAware,
         ),
       );
+      if (busy == null) return scoped;
+      return KBusyModalScope(busy: busy, blockDrag: true, child: scoped);
     },
+  );
+  return kReturnFocusAfter<T>(result, returnFocus);
+}
+
+Widget _buildBottomSheetContent(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  required double maxHeightFraction,
+  required bool fixedHeight,
+  required bool draggable,
+  required double bottomGap,
+  required bool keyboardAware,
+}) {
+  final windowHeight = MediaQuery.sizeOf(context).height;
+  final maxHeight = math.max(0.0, windowHeight * maxHeightFraction);
+  // The keyboard shrinks the room the content may use.
+  if (!keyboardAware) {
+    // The route's safe area leaves the bottom alone: the last row must
+    // clear the system navigation area. Gesture navigation reports it
+    // differently per phone (padding, view padding or gesture insets,
+    // and MIUI full-screen gestures report none at all), so take the
+    // largest and keep [bottomGap] as the floor.
+    final media = MediaQuery.of(context);
+    final system = math.max(
+      media.padding.bottom,
+      math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
+    );
+    return KRowEdgesScope(
+      edges: KRowEdges.fullBleed,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: system + bottomGap),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KSheetGrip(dismissible: draggable),
+              Flexible(child: _withoutBottomInset(context, builder)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+  final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+  // The route's safe area leaves the bottom alone, so the content clears
+  // the system navigation area here. Zero while the keyboard covers it.
+  final system = MediaQuery.paddingOf(context).bottom;
+  final paddingBottom = keyboard + system + bottomGap;
+  final available = math.max(
+    0.0,
+    math.min(maxHeight, windowHeight) - paddingBottom,
+  );
+  return KRowEdgesScope(
+    edges: KRowEdges.fullBleed,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: paddingBottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: available,
+            minHeight: fixedHeight ? available : 0,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              KSheetGrip(dismissible: draggable),
+              Flexible(
+                fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
+                child: _withoutBottomInset(context, builder),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
   );
 }
 
@@ -230,7 +273,9 @@ Future<T?> kReturnFocusAfter<T>(Future<T?> result, FocusNode? node) {
   if (node == null) return result;
   return result.whenComplete(() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (node.context?.mounted == true) node.requestFocus();
+      if (node.context?.mounted == true && node.canRequestFocus) {
+        node.requestFocus();
+      }
     });
   });
 }

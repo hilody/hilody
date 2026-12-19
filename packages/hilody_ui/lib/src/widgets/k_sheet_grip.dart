@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_space.dart';
+import 'k_busy_modal_scope.dart';
 
 /// The grip at the top of every mobile bottom sheet: a 32 x 4 pill, `outline`
 /// at 60 %, 14 dp under the sheet top, in a [height] band (24 dp) that content
@@ -49,8 +50,10 @@ class KSheetGrip extends StatelessWidget {
         ),
       ),
     );
-    // A sheet that cannot be dragged away has no dismiss action: no button.
-    if (!dismissible) return ExcludeSemantics(child: band);
+    // A sheet that cannot be dragged away or is busy has no dismiss action.
+    if (!dismissible || KBusyModalScope.of(context)) {
+      return ExcludeSemantics(child: band);
+    }
     return Semantics(
       label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       container: true,

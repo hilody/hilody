@@ -29,9 +29,10 @@ class _ProbeState extends State<_Probe> with KModalCloseOnce<_Probe> {
 }
 
 class _Rig {
-  _Rig(this.navigator, this.state);
+  _Rig(this.navigator, this.state, this.result);
   final NavigatorState navigator;
   final _ProbeState state;
+  final Future<Object?> result;
 }
 
 /// A home page, a page below the modal, and the modal on top.
@@ -55,16 +56,14 @@ Future<_Rig> _pump(WidgetTester tester) async {
     ),
   );
   await tester.pumpAndSettle();
-  unawaited(
-    nav.currentState!.push(
-      PageRouteBuilder<void>(
-        opaque: false,
-        pageBuilder: (_, _, _) => _Probe(onState: (s) => probe = s),
-      ),
+  final result = nav.currentState!.push<Object?>(
+    PageRouteBuilder<Object?>(
+      opaque: false,
+      pageBuilder: (_, _, _) => _Probe(onState: (s) => probe = s),
     ),
   );
   await tester.pumpAndSettle();
-  return _Rig(nav.currentState!, probe);
+  return _Rig(nav.currentState!, probe, result);
 }
 
 void main() {
@@ -127,4 +126,120 @@ void main() {
     expect(find.text('below'), findsOneWidget);
     expect(find.text('modal'), findsNothing);
   });
+
+  testWidgets('a second cover before the deferred pop retries when uncovered', (
+    tester,
+  ) async {
+    final rig = await _pump(tester);
+    unawaited(
+      rig.navigator.push(
+        PageRouteBuilder<void>(pageBuilder: (_, _, _) => const Text('cover 1')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(rig.state.requestModalClose(), isTrue);
+
+    // Cover 1 leaves, making the modal current during build, then cover 2
+    // pushes in an earlier post-frame callback before the deferred pop runs.
+    rig.navigator.pop();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        rig.navigator.push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => const Text('cover 2'),
+          ),
+        ),
+      );
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('cover 2'), findsOneWidget);
+    expect(rig.state.closings, 0);
+
+    // Cover 2 leaves: the pending close must retry and pop the modal once.
+    rig.navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('modal'), findsNothing);
+    expect(find.text('below'), findsOneWidget);
+    expect(rig.state.closings, 1);
+  });
+
+  testWidgets('forwards result on immediate close and ignores second close', (
+    tester,
+  ) async {
+    final rig = await _pump(tester);
+    expect(rig.state.requestModalClose('saved'), isTrue);
+    expect(rig.state.requestModalClose('ignored'), isFalse);
+    await tester.pumpAndSettle();
+    expect(await rig.result, 'saved');
+    expect(rig.state.closings, 1);
+    expect(find.text('below'), findsOneWidget);
+  });
+
+  testWidgets('forwards result when uncovered after a second cover', (
+    tester,
+  ) async {
+    final rig = await _pump(tester);
+    unawaited(
+      rig.navigator.push(
+        PageRouteBuilder<void>(pageBuilder: (_, _, _) => const Text('cover 1')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(rig.state.requestModalClose('deferred'), isTrue);
+    expect(rig.state.requestModalClose('second'), isFalse);
+
+    rig.navigator.pop();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(
+        rig.navigator.push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => const Text('cover 2'),
+          ),
+        ),
+      );
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('cover 2'), findsOneWidget);
+    expect(rig.state.closings, 0);
+
+    rig.navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('modal'), findsNothing);
+    expect(find.text('below'), findsOneWidget);
+    expect(rig.state.closings, 1);
+    expect(await rig.result, 'deferred');
+  });
+
+  testWidgets('dismissed modal while covered does not pop route below', (
+    tester,
+  ) async {
+    final rig = await _pump(tester);
+    final modalRoute = ModalRoute.of(rig.state.context)!;
+    unawaited(
+      rig.navigator.push(
+        PageRouteBuilder<void>(pageBuilder: (_, _, _) => const Text('cover')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(rig.state.requestModalClose('stale'), isTrue);
+    rig.navigator.removeRoute(modalRoute);
+    await tester.pumpAndSettle();
+    rig.navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('below'), findsOneWidget);
+    expect(rig.state.closings, 0);
+  });
+
+  testWidgets(
+    'requestModalClose after dispose returns false without throwing',
+    (tester) async {
+      final rig = await _pump(tester);
+      rig.navigator.pop();
+      await tester.pumpAndSettle();
+      expect(rig.state.mounted, isFalse);
+      expect(rig.state.requestModalClose('late'), isFalse);
+      expect(rig.state.closings, 0);
+      expect(find.text('below'), findsOneWidget);
+    },
+  );
 }

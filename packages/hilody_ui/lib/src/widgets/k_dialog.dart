@@ -14,14 +14,19 @@ import 'k_row_edges.dart';
 /// [maxWidth] ([KLayout.dialog]; [KLayout.dialogWide] for the wide ones),
 /// clamped to the window minus the dialog's inset padding on narrow screens.
 /// A `Dialog` returned by [builder] with its own `constraints` ignores
-/// [maxWidth].
+/// [maxWidth]. Esc closes and is consumed here; [returnFocus] gets focus after
+/// the route closes.
 Future<T?> showKDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   double maxWidth = KLayout.dialog,
+  FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   return kShowDialogRoute<T>(
     context,
+    returnFocus: returnFocus,
+    busy: busy,
     builder: (context) => KRowEdgesScope(
       edges: KRowEdges.inset,
       // Tight width inside Dialog's inset padding keeps AlertDialog from
@@ -50,6 +55,7 @@ Future<bool> confirmAction(
   required String confirmLabel,
   String? cancelLabel,
   bool destructive = false,
+  FocusNode? returnFocus,
 }) async {
   return await chooseAction(
         context,
@@ -59,6 +65,7 @@ Future<bool> confirmAction(
         confirmLabel: confirmLabel,
         cancelLabel: cancelLabel,
         destructive: destructive,
+        returnFocus: returnFocus,
       ) ??
       false;
 }
@@ -73,9 +80,11 @@ Future<bool?> chooseAction(
   required String confirmLabel,
   String? cancelLabel,
   bool destructive = false,
+  FocusNode? returnFocus,
 }) {
   return showKDialog<bool>(
     context,
+    returnFocus: returnFocus,
     builder: (context) {
       void confirm() => Navigator.of(context).pop(true);
       return AlertDialog(
