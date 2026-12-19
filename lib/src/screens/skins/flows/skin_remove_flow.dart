@@ -3,7 +3,9 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../playback/domain/seek_skin_random.dart';
 import '../../../playback/domain/seek_style_choice.dart';
+import '../../../playback/state/installed_skin_seek_styles_provider.dart';
 import '../../../playback/state/seek_bar_style_provider.dart';
 import '../../../plugins/state/skins/skin_ops.dart';
 import '../../settings/ui/appearance/seek_bar_removal_reset.dart';
@@ -53,7 +55,12 @@ Future<bool> _removeFlow(
     chosen: chosenBefore,
     fallback: fallbackBefore,
   );
-  final bodyParts = [l10n.skinsRemoveBody, ?previewNote];
+  final randomWillTurnOff = _wouldTurnOffRandomOnRemoval(container, installId);
+  final bodyParts = [
+    l10n.skinsRemoveBody,
+    ?previewNote,
+    if (randomWillTurnOff) l10n.skinsRemoveRandomOff,
+  ];
   final confirmed = await confirmAction(
     context,
     title: l10n.skinsRemoveTitle(name),
@@ -88,4 +95,22 @@ Future<bool> _removeFlow(
     note == null ? l10n.skinsRemoved(name) : l10n.skinsRemovedNote(name, note),
   );
   return true;
+}
+
+bool _wouldTurnOffRandomOnRemoval(
+  ProviderContainer container,
+  String installId,
+) {
+  if (!container.read(seekSkinRandomProvider)) return false;
+  final installedAsync = container.read(installedSkinSeekStylesProvider);
+  if (!installedAsync.hasValue || installedAsync.hasError) return false;
+  final installed = installedAsync.requireValue;
+  final failures = container
+      .read(skinDecodeFailuresProvider)
+      .reconciled(installed.byId);
+  final remaining = readableRandomSkins(
+    installed,
+    failures,
+  ).where((s) => s.installId != installId).length;
+  return remaining < minReadableSkinsForRandom;
 }

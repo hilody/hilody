@@ -13409,6 +13409,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get skinsRemoveBody => 'Skin bị xoá khỏi máy.';
 
   @override
+  String get skinsRemoveRandomOff =>
+      'Đổi ngẫu nhiên sẽ tự tắt vì còn dưới 2 skin đọc được.';
+
+  @override
   String get skinsRemoveConfirm => 'Gỡ';
 
   @override

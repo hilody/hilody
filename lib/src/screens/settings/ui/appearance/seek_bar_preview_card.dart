@@ -152,8 +152,8 @@ class SeekPreviewCard extends ConsumerWidget {
   /// Opens the sheet of the style in use.
   final VoidCallback onCustomise;
 
-  /// When true (the hidden skins page), follows [seekRandomResolvedStyleProvider]
-  /// so random-per-song picks preview live without touching the live page.
+  /// When true (`SeekBarSkinsPage`), follows [seekRandomResolvedStyleProvider]
+  /// so random-per-song picks preview live.
   final bool useRandomSkins;
 
   @override

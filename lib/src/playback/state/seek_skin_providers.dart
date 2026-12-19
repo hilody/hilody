@@ -375,7 +375,8 @@ typedef SkinPreviewKey = ({InstalledSkinSeekStyle style, bool dark});
 typedef SkinPreviewImage = ({Uint8List bytes, ui.Size intrinsicSize});
 
 /// Reads and header-validates the `preview.seekbar` image of an installed skin
-/// through [InstalledSkinSeekStyle.readAsset] (never draws the skin).
+/// through [InstalledSkinSeekStyle.readPreview] (falling back to
+/// [InstalledSkinSeekStyle.readAsset]) without drawing the skin.
 ///
 /// Refuses files over [maxSkinPreviewBytes] or failing [readImageHeader] (non-
 /// static, wrong extension, or side > 2048 px) before decoding, returning null so

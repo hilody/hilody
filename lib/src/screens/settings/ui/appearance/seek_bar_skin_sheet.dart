@@ -17,7 +17,7 @@ import '../../../../plugins/domain/package/seekbar_spec.dart' as spec;
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_skin_actions.dart';
-import 'seek_bar_skins_page.dart' show retrySkinDecode;
+import 'seek_bar_skin_retry.dart';
 import 'seek_bar_style_labels.dart';
 import 'seek_bar_style_reset.dart';
 import 'seek_bar_style_rows.dart';

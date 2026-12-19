@@ -14396,6 +14396,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skinsRemoveBody => 'The skin will be removed from this device.';
 
   @override
+  String get skinsRemoveRandomOff =>
+      'Random skin will turn off with fewer than 2 readable skins left.';
+
+  @override
   String get skinsRemoveConfirm => 'Remove';
 
   @override

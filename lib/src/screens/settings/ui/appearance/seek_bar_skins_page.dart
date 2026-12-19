@@ -14,7 +14,6 @@ import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/domain/skin_seek_style.dart';
 import '../../../../playback/state/installed_skin_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
-import '../../../../playback/state/seek_skin_providers.dart';
 import '../../../../playback/state/seek_skin_random_provider.dart';
 import '../../../../playback/ui/seek_bar_look.dart' show seekColoursOf;
 import '../../settings_routes.dart';
@@ -26,16 +25,16 @@ import 'seek_bar_previews.dart';
 import 'seek_bar_skin_actions.dart';
 import 'seek_bar_skin_fallback_picker.dart';
 import 'seek_bar_skin_preview_tile.dart';
+import 'seek_bar_skin_retry.dart';
 import 'seek_bar_skin_sheet.dart';
 import 'seek_bar_style_labels.dart';
 import 'seek_bar_style_sheet.dart';
 
 final _log = Logger('seek_bar_skins_page');
 
-/// Skins-backed Seek bar sub-page of Appearance (hidden until phase 6 swaps
-/// routes): live preview, one unified grid of built-ins followed by all
-/// installed skins (no cap), description of the style in use, ★ fallback row,
-/// and the shared Colour section.
+/// Skins-backed Seek bar sub-page of Appearance: live preview, one unified
+/// grid of built-ins followed by all installed skins (no cap), description of
+/// the style in use, ★ fallback row, and the shared Colour section.
 class SeekBarSkinsPage extends ConsumerStatefulWidget {
   const SeekBarSkinsPage({super.key});
 
@@ -480,29 +479,4 @@ class _ChoiceToastProbeState extends State<_ChoiceToastProbe> {
   @override
   Widget build(BuildContext context) =>
       widget.stale() ? const SizedBox.shrink() : widget.child;
-}
-
-/// Clears a session runtime decode failure for [raw] from
-/// [skinDecodeFailuresProvider], invalidates cached decodes/previews, and
-/// immediately re-reads its assets once.
-void retrySkinDecode(BuildContext context, InstalledSkinSeekStyle raw) {
-  final container = ProviderScope.containerOf(context, listen: false);
-  final dpr = MediaQuery.devicePixelRatioOf(context);
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  container
-      .read(skinDecodeFailuresProvider.notifier)
-      .clearFailure(raw.installId);
-  final key = seekSkinStyleKey(raw, dpr);
-  container.invalidate(seekSkinStyleProvider(key));
-  container.invalidate(skinPreviewImageProvider((style: raw, dark: dark)));
-  unawaited(() async {
-    final sub = container.listen(seekSkinStyleProvider(key), (_, _) {});
-    try {
-      await container.read(seekSkinStyleProvider(key).future);
-    } on Object {
-      // Decode failures are recorded by `seekSkinStyleProvider` itself.
-    } finally {
-      sub.close();
-    }
-  }());
 }

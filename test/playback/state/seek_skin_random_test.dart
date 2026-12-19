@@ -203,6 +203,35 @@ class _TrackingLoader extends SeekSkinLoader {
   }
 }
 
+class _ReplayQueue {
+  QueueView? _latest;
+  final _controller = StreamController<QueueView>.broadcast();
+
+  void add(QueueView view) {
+    _latest = view;
+    if (!_controller.isClosed) _controller.add(view);
+  }
+
+  Stream<QueueView> get stream {
+    late StreamController<QueueView> out;
+    StreamSubscription<QueueView>? sub;
+    out = StreamController<QueueView>(
+      onListen: () {
+        if (_latest != null) out.add(_latest!);
+        sub = _controller.stream.listen(
+          out.add,
+          onError: out.addError,
+          onDone: out.close,
+        );
+      },
+      onCancel: () => sub?.cancel(),
+    );
+    return out.stream;
+  }
+
+  Future<void> close() => _controller.close();
+}
+
 void main() {
   group('settings codecs', () {
     test(
@@ -247,7 +276,7 @@ void main() {
   group('queue transitions and retention rules', () {
     test('pause/seek/repeat-one/counted-repeat keep skin; next/prev/jump/repeat-all/shuffle pick new skin without immediate repeat and without writing seek_bar_style', () async {
       final store = _RecordingStore();
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final s1 = _skin(1, name: 'Alpha');
@@ -277,6 +306,7 @@ void main() {
       await pumpEventQueue();
 
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
+      await pumpEventQueue();
       store.writtenKeys.clear();
 
       final on10 = container.read(seekRandomStyleProvider)!;
@@ -374,7 +404,7 @@ void main() {
 
     test('never repeats the skin just shown across 20 track switches with 2 skins even with constant picker', () async {
       final store = MemorySettingsStore();
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final s1 = _skin(1, name: 'Alpha');
@@ -413,7 +443,7 @@ void main() {
 
     test('skips package-unreadable and runtime decode-failed skins; never picks built-ins', () async {
       final store = MemorySettingsStore();
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final ok1 = _skin(1, name: 'Alpha');
@@ -479,7 +509,7 @@ void main() {
       final store = MemorySettingsStore();
       var playerCreated = false;
       var queueBuilds = 0;
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
       final phase = NotifierProvider<_BoolNotifier, bool>(_BoolNotifier.new);
 
@@ -527,7 +557,7 @@ void main() {
 
     test('entry change during skin list reload goes pending, promotes matching next, and never keeps old skin on multi-jump, queue replace, or removed next', () async {
       final store = MemorySettingsStore();
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final s1 = _skin(1, name: 'Alpha');
@@ -635,7 +665,7 @@ void main() {
 
     test('queue edit during skin list reload updates next entry link so advancing promotes the pre-picked skin', () async {
       final store = MemorySettingsStore();
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final s1 = _skin(1, name: 'Alpha');
@@ -689,7 +719,7 @@ void main() {
     test('same entry drops to pending during reload when current skin fails decode by stamp', () async {
       final store = MemorySettingsStore();
       await store.write('playback.seek_bar_style', 'dots');
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final sA = _skin(1, name: 'Alpha');
@@ -757,7 +787,7 @@ void main() {
 
     test('queue edits (Play next / remove upcoming) keep the decoded next skin without re-decoding', () async {
       final store = MemorySettingsStore();
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final validPng = pngBytes(16, 16);
@@ -850,7 +880,7 @@ void main() {
   group('preload, keepAlive, dpr, and broken next replacement', () {
     test('pre-decodes next entry before switch at normalized dpr, keeps alive through switch, and disposes previous skin', () async {
       final store = MemorySettingsStore();
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final validPng = pngBytes(16, 16);
@@ -944,7 +974,7 @@ void main() {
       Future<
         ({
           ProviderContainer container,
-          StreamController<QueueView> queue,
+          _ReplayQueue queue,
           _FakeInstalledSkins fakeSkins,
           _TrackingLoader loader,
           InstalledSkinSeekStyle s1,
@@ -958,7 +988,7 @@ void main() {
       >
       setupPendingSwitch({List<int> entries = const [10, 20]}) async {
         final store = MemorySettingsStore();
-        final queue = StreamController<QueueView>.broadcast();
+        final queue = _ReplayQueue();
         addTearDown(queue.close);
 
         final codecFactory = FakeCodecFactory();
@@ -1119,7 +1149,7 @@ void main() {
 
     test('broken pick for next entry fails preload decode -> immediately picks and preloads another skin', () async {
       final store = MemorySettingsStore();
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final validPng = pngBytes(16, 16);
@@ -1202,7 +1232,7 @@ void main() {
 
     test('preload decode AsyncError logs warning and marks failed by stamp; cancelled decode error is ignored', () async {
       final store = MemorySettingsStore();
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final validPng = pngBytes(16, 16);
@@ -1293,7 +1323,7 @@ void main() {
         ),
         readAsset: (_) => pending.future,
       );
-      final cancelQueue = StreamController<QueueView>.broadcast();
+      final cancelQueue = _ReplayQueue();
       addTearDown(cancelQueue.close);
       final cancelContainer = ProviderContainer(
         overrides: [
@@ -1352,7 +1382,7 @@ void main() {
         ),
         readAsset: (_) async => validPng,
       );
-      final microQueue = StreamController<QueueView>.broadcast();
+      final microQueue = _ReplayQueue();
       addTearDown(microQueue.close);
       final microContainer = ProviderContainer(
         overrides: [
@@ -1630,7 +1660,7 @@ void main() {
 
       final waveSkin = _skin(1, name: 'WaveSkin', spec: _spriteSpec);
       final flatSkin = _skin(2, name: 'FlatSkin', spec: _flatSpec);
-      final queueController = StreamController<QueueView>.broadcast();
+      final queueController = _ReplayQueue();
       addTearDown(queueController.close);
 
       final container = ProviderContainer(

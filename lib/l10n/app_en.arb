@@ -11407,6 +11407,10 @@
   "@skinsRemoveBody": {
     "description": "Body of the confirmation dialog to remove an installed skin."
   },
+  "skinsRemoveRandomOff": "Random skin will turn off with fewer than 2 readable skins left.",
+  "@skinsRemoveRandomOff": {
+    "description": "Extra warning in the remove skin dialog when random mode is on and removing the skin leaves fewer than 2 readable skins."
+  },
   "skinsRemoveConfirm": "Remove",
   "@skinsRemoveConfirm": {
     "description": "Confirm button label in the remove skin dialog."

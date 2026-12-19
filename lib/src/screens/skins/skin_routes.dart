@@ -7,8 +7,7 @@ import 'preview/skin_preview_page.dart';
 import 'preview/skin_preview_target.dart';
 import 'store/skin_store_page.dart';
 
-/// Hidden `skins` sub-tree of the Settings branch (D10: no live entry points
-/// until phase 6 wires them).
+/// `skins` sub-tree of the Settings branch (store, repositories, preview).
 GoRoute buildSkinsRoute() => GoRoute(
   path: 'skins',
   pageBuilder: (_, state) => _page(state, const SkinStorePage()),

@@ -14,7 +14,6 @@ import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
 import '../../playback/state/player_ready.dart';
 import '../../playback/state/playing_cover_colors.dart';
-import '../../playback/state/seek_skin_random_provider.dart';
 import '../../screens/now_playing/now_playing_path.dart';
 import '../state/nav_history.dart';
 import '../state/right_panel.dart';
@@ -195,8 +194,6 @@ class _AppShellState extends ConsumerState<AppShell> {
     ref.listen(nowPlayingPanelProvider.select((s) => s.open), (_, _) {
       _syncChatPageLocation(mobile: mobile);
     });
-    // Keep random-skin reconciliation alive while the shell is mounted.
-    ref.listen(seekRandomStateProvider, (_, _) {});
     return AiPlayContextLabelSync(
       child: PlaybackNoticeListener(
         key: _notices,

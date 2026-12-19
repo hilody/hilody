@@ -1,12 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../playback/domain/seek_style_choice.dart';
 import '../../../playback/domain/seek_style_draw.dart';
 import '../../../playback/domain/seek_style_resolver.dart';
 import '../../../playback/domain/seek_style_tuning.dart';
 import '../../../playback/domain/skin_seek_style.dart';
 import '../../../playback/state/installed_skin_seek_styles_provider.dart';
-import '../../../playback/state/seek_bar_style_provider.dart';
 import '../../../playback/state/seek_skin_providers.dart' as playback_skin;
 import '../../../playback/state/seek_skin_random_provider.dart';
 import '../../../plugins/domain/package/skin_warning.dart';
@@ -113,18 +111,14 @@ class SkinPreviewInput {
 /// installed list, the in-memory `previewPackage` bridges the frame cleanly.
 final skinPreviewViewProvider = Provider.autoDispose
     .family<SkinPreviewViewData, SkinPreviewInput>((ref, input) {
-      final choice = ref.watch(seekStyleChoiceProvider);
-      final randomActive = ref.watch(
-        seekRandomStateProvider.select((s) => s.active),
-      );
+      final selectedSkinId = ref.watch(manuallySelectedSeekSkinIdProvider);
       final installedId = input.installedId;
       return installedId != null
           ? _resolveInstalled(
               ref,
               input,
               installedId: installedId,
-              choice: choice,
-              randomActive: randomActive,
+              selectedSkinId: selectedSkinId,
             )
           : _resolveUninstalled(ref, input);
     });
@@ -148,8 +142,7 @@ SkinPreviewViewData _resolveInstalled(
   Ref ref,
   SkinPreviewInput input, {
   required String installedId,
-  required SeekStyleChoice choice,
-  required bool randomActive,
+  required String? selectedSkinId,
 }) {
   final storeItems = ref.watch(skinStoreItemsProvider).value ?? const [];
   final storeItem = storeItems
@@ -201,7 +194,7 @@ SkinPreviewViewData _resolveInstalled(
   return SkinPreviewViewData(
     installId: installedId,
     isInstalled: true,
-    inUse: !randomActive && choice == SkinSeekStyle(installedId),
+    inUse: isManuallySelectedSeekSkin(selectedSkinId, installedId),
     hasUpdate: hasUpdate,
     updateVersion: hasUpdate ? storeItem?.version : null,
     name:

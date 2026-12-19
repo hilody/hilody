@@ -56,7 +56,10 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   bool _previewDark = false;
   bool _hasWaveform = true;
   bool _fullscreen = false;
+  bool _committingInstall = false;
   int _trackIndex = 0;
+
+  bool get _backBlocked => _committingInstall || _session.busyAction;
 
   @override
   void initState() {
@@ -133,6 +136,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   }
 
   void _handleBack() {
+    if (_backBlocked) return;
     if (_fullscreen) {
       setState(() => _fullscreen = false);
       return;
@@ -141,20 +145,32 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
   }
 
   Future<void> _installAndUse() async {
-    final outcome = await _session.installHeld(onReadyInstall: _installAndUse);
-    if (outcome == null || !mounted) return;
-    final (result, name) = outcome;
-    switch (result) {
-      case SkinInstalled(:final installId):
-        useSkinFromPreview(context, installId: installId, name: name!);
-      case SkinInstallRefused():
-        await showRefusedSkinInstallDialog(
-          context,
-          result,
-          target: widget.target,
-        );
-      case SkinInstallPrepareFailed():
-        break;
+    if (_committingInstall) return;
+    if (!_session.hasHeld) {
+      await _session.installHeld(onReadyInstall: _installAndUse);
+      return;
+    }
+    setState(() => _committingInstall = true);
+    try {
+      final outcome = await _session.installHeld(
+        onReadyInstall: _installAndUse,
+      );
+      if (outcome == null || !mounted) return;
+      final (result, name) = outcome;
+      switch (result) {
+        case SkinInstalled(:final installId):
+          useSkinFromPreview(context, installId: installId, name: name!);
+        case SkinInstallRefused():
+          await showRefusedSkinInstallDialog(
+            context,
+            result,
+            target: widget.target,
+          );
+        case SkinInstallPrepareFailed():
+          break;
+      }
+    } finally {
+      if (mounted) setState(() => _committingInstall = false);
     }
   }
 
@@ -220,6 +236,7 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
                 child: PageHeader(
                   title: l10n.skinsPreviewTitle,
                   onBack: _handleBack,
+                  backEnabled: !_backBlocked,
                   backTooltip: l10n.tooltipBack,
                   actions: [
                     if (data.isInstalled && data.installId != null)
@@ -273,9 +290,10 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage>
           );
 
     return PopScope(
-      canPop: !_fullscreen,
+      canPop: !_fullscreen && !_backBlocked,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _fullscreen) setState(() => _fullscreen = false);
+        if (didPop || _backBlocked) return;
+        if (_fullscreen) setState(() => _fullscreen = false);
       },
       child: CallbackShortcuts(
         bindings: {

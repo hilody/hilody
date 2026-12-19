@@ -60,6 +60,7 @@ class SkinPreviewSession extends ChangeNotifier {
   bool get preparing => _preparing;
   bool get downloadFailed => _downloadFailed;
   bool get busyAction => _busyAction;
+  bool get hasHeld => _held != null;
   bool get canInstall => _held != null || _previewPackage != null;
 
   bool get needsPrepare {

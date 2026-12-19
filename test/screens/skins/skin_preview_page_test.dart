@@ -22,8 +22,10 @@ import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
+import 'package:hilody/src/screens/skins/store/skin_store_card.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart' show FilledButton;
+import 'package:material_ui/material_ui.dart'
+    show FilledButton, Navigator, TextButton;
 
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
@@ -837,13 +839,15 @@ void main() {
         );
         final store = MemorySettingsStore();
         await store.write(seekSkinRandomSetting.key, true);
+        // Start with the previewed skin (`neon`) already stored as the manual
+        // choice so dropping the `!randomActive` guard on `inUse` turns red.
         await store.write(
           seekStyleChoiceSetting.key,
-          const BuiltinSeekStyle(SeekBarStyle.squiggle).wire,
+          SkinSeekStyle(neon.installId).wire,
         );
         await store.write(
           seekSkinBeforeRandomSetting.key,
-          const BuiltinSeekStyle(SeekBarStyle.squiggle).wire,
+          SkinSeekStyle(neon.installId).wire,
         );
         final fixture = SkinStoreFixture(
           repos: const [_hilodyRepo],
@@ -881,7 +885,7 @@ void main() {
         expect(harness.container.read(seekSkinRandomProvider), isTrue);
         expect(
           harness.container.read(seekStyleChoiceProvider),
-          const BuiltinSeekStyle(SeekBarStyle.squiggle),
+          SkinSeekStyle(neon.installId),
         );
       },
     );
@@ -993,6 +997,226 @@ void main() {
           find.widgetWithText(FilledButton, 'Use'),
         );
         expect(useBtn.onPressed, isNull);
+      },
+    );
+
+    testWidgets(
+      'blocks Back (PopScope, Escape, and disabled header Back) while Install and use is in flight so chooseStyle always runs',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final aurora = skinStoreItemOf(
+          3,
+          id: 'aurora',
+          name: 'Aurora',
+          state: SkinStoreItemState.notInstalled,
+        );
+        final store = MemorySettingsStore();
+        await store.write(seekSkinRandomSetting.key, true);
+        await store.write(
+          seekStyleChoiceSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.flat).wire,
+        );
+        await store.write(
+          seekSkinBeforeRandomSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.flat).wire,
+        );
+        final held = sampleHeldSkin(
+          token: 'tok-delayed',
+          installId: aurora.installId,
+          package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+        );
+        final installGate = Completer<SkinInstallResult>();
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl, aurora],
+        );
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held);
+        fixture.skinOps.onInstall = (_) => installGate.future;
+
+        final harness = await pumpSkinPreview(
+          tester,
+          fixture,
+          target: CatalogSkinPreviewTarget(aurora),
+          store: store,
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        // Start delayed install.
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pump();
+
+        // Header back button stays visible but disabled while install is in flight.
+        final backBtn = tester.widget<KIconButton>(byIconButton('Back'));
+        expect(backBtn.onPressed, isNull);
+
+        // Attempt system/navigator back and Escape while install is pending.
+        await Navigator.of(tester.element(find.byType(SkinPreviewPage)))
+            .maybePop();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pump();
+        expect(find.byType(SkinPreviewPage), findsOneWidget);
+
+        // Complete the install -> chooseStyle runs and turns random off.
+        installGate.complete(
+          SkinInstalled(aurora.installId, InstallOutcome.installed),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(harness.container.read(seekSkinRandomProvider), isFalse);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          SkinSeekStyle(aurora.installId),
+        );
+        expect(
+          find.text('Using Aurora. Random skin turned off.'),
+          findsOneWidget,
+        );
+
+        // Back is re-enabled once the install + choose completes.
+        final backAfter = tester.widget<KIconButton>(byIconButton('Back'));
+        expect(backAfter.onPressed, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'store and preview agree on In use when skin A is selected and random mode is on',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final store = MemorySettingsStore();
+        await store.write(
+          seekStyleChoiceSetting.key,
+          SkinSeekStyle(neon.installId).wire,
+        );
+        await store.write(
+          seekSkinBeforeRandomSetting.key,
+          SkinSeekStyle(neon.installId).wire,
+        );
+        await store.write(seekSkinRandomSetting.key, true);
+
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl],
+        );
+        await pumpSkinStore(tester, fixture, store: store, reduceMotion: true);
+        await tester.pumpAndSettle();
+
+        // Store: while random is active, neither A (stored) nor B shows In use.
+        final neonStoreCard = tester.widget<SkinStoreCard>(
+          find.byWidgetPredicate(
+            (w) => w is SkinStoreCard && w.item.installId == neon.installId,
+          ),
+        );
+        final vinylStoreCard = tester.widget<SkinStoreCard>(
+          find.byWidgetPredicate(
+            (w) => w is SkinStoreCard && w.item.installId == vinyl.installId,
+          ),
+        );
+        expect(neonStoreCard.inUse, isFalse);
+        expect(vinylStoreCard.inUse, isFalse);
+        expect(find.text('In use'), findsNothing);
+
+        // Preview of A agrees: offers Use button instead of In use.
+        await tester.tap(find.text('Neon'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(find.byType(SkinPreviewPage), findsOneWidget);
+        expect(find.widgetWithText(FilledButton, 'Use'), findsOneWidget);
+        expect(find.text('In use'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'removal confirmation warns that random mode will turn off when <2 readable skins remain (cancel and confirm)',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final store = MemorySettingsStore();
+        await store.write(seekSkinRandomSetting.key, true);
+        await store.write(
+          seekStyleChoiceSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.bars).wire,
+        );
+        await store.write(
+          seekSkinBeforeRandomSetting.key,
+          const BuiltinSeekStyle(SeekBarStyle.bars).wire,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl],
+        );
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          store: store,
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        // Tap remove -> dialog includes the random-off warning.
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove Neon?'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'Random skin will turn off with fewer than 2 readable skins left.',
+          ),
+          findsOneWidget,
+        );
+
+        // Cancel -> nothing removed, stays on preview.
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.pumpAndSettle();
+        expect(fixture.skinOps.removedIds, isEmpty);
+        expect(find.byType(SkinPreviewPage), findsOneWidget);
+
+        // Tap remove again and confirm -> skin is removed.
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining(
+            'Random skin will turn off with fewer than 2 readable skins left.',
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+        await tester.pumpAndSettle();
+        expect(fixture.skinOps.removedIds, [neon.installId]);
       },
     );
   });

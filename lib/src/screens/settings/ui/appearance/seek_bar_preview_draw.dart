@@ -77,9 +77,9 @@ final seekPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>(
   (ref) => _previewDrawFor(ref, ref.watch(seekMainDrawProvider)),
 );
 
-/// Variant of [seekPreviewDrawProvider] for the hidden skins page (phase 4b /
-/// 5a) that follows random-per-song picks while leaving the live page and Now
-/// Playing untouched until phase 6.
+/// Variant of [seekPreviewDrawProvider] for `SeekBarSkinsPage` that follows
+/// random-per-song picks while waiting for player creation before touching the
+/// waveform stream.
 final seekSkinsPreviewDrawProvider = Provider.autoDispose<SeekPreviewDraw>(
   (ref) => _previewDrawFor(
     ref,

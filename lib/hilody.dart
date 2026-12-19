@@ -62,15 +62,20 @@ import 'src/platform/state/edge_to_edge_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
 import 'src/playback/data/routed_remote_playback.dart';
+import 'src/playback/domain/plugin_seek_style.dart';
+import 'src/playback/domain/skin_seek_style.dart';
 import 'src/playback/state/cloud_account_resolver.dart';
+import 'src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'src/playback/state/playback_data_providers.dart';
 import 'src/playback/state/seek_skin_random_provider.dart';
+import 'src/plugins/data/skins/skin_files.dart';
+import 'src/plugins/domain/skins/skin_store_models.dart';
+import 'src/plugins/state/skins/installed_skin_seek_source.dart';
 import 'src/plugins/state/source_lyrics_port_provider.dart';
 import 'src/router/state/router_provider.dart';
 import 'src/router/ui/hilody_app.dart';
 import 'src/screens/screens_extension.dart';
 import 'src/screens/settings/state/appearance_settings.dart';
-import 'src/shell/state/installed_skin_seek_styles_adapter.dart';
 import 'src/shell/ui/ask_ai_entry_shell.dart';
 import 'src/shell/ui/chat_host_shell.dart';
 import 'src/shell/ui/playback_notice_listener.dart' as notice_listener;
@@ -194,6 +199,71 @@ final remoteCoversOverride = remoteCoversProvider.overrideWith(
 final remoteCoverColorsOverride = remoteCoverColorsSourceProvider.overrideWith(
   (ref) => ref.read(onlineRemoteCoverColorsProvider),
 );
+
+InstalledSkinSeekStyles _toInstalledSkinSeekStyles(
+  List<InstalledSeekbarSkinRecord> records,
+) => InstalledSkinSeekStyles([
+  for (final r in records)
+    InstalledSkinSeekStyle(
+      installId: r.installId,
+      name: r.name,
+      version: r.version,
+      sha256: r.sha256,
+      revision: r.revision,
+      author: r.author,
+      description: r.description,
+      spec: r.spec,
+      readAsset: r.readAsset,
+      readPreview: r.readPreview,
+      unreadable: switch (r.unreadableReason) {
+        SkinUnreadableReason.broken => UnreadableReason.broken,
+        SkinUnreadableReason.packageMissing => UnreadableReason.packageMissing,
+        SkinUnreadableReason.reinstallFromFile =>
+          UnreadableReason.reinstallFromFile,
+        null => null,
+      },
+      previewLight: r.previewLight,
+      previewDark: r.previewDark,
+      hasUpdate: r.hasUpdate,
+    ),
+]);
+
+/// Maps installed skin store [views] into playback [InstalledSkinSeekStyles]
+/// using the skin-store validator and bounded readers in
+/// `plugins/state/skins/installed_skin_seek_source.dart`.
+InstalledSkinSeekStyles buildInstalledSkinSeekStyles(
+  Iterable<InstalledSkinView> views, {
+  required Set<String> updateIds,
+  required SkinFiles files,
+  Duration readTimeout = defaultSkinFileReadTimeout,
+}) => _toInstalledSkinSeekStyles(
+  buildInstalledSeekbarSkinRecords(
+    views,
+    updateIds: updateIds,
+    files: files,
+    readTimeout: readTimeout,
+  ),
+);
+
+class _InstalledSkinSeekStylesAdapter extends InstalledSkinSeekStylesNotifier {
+  List<InstalledSeekbarSkinRecord>? _lastRecords;
+  InstalledSkinSeekStyles? _lastStyles;
+
+  @override
+  AsyncValue<InstalledSkinSeekStyles> build() =>
+      ref.watch(installedSeekbarSkinsSourceProvider).whenData((records) {
+        if (identical(records, _lastRecords) && _lastStyles != null) {
+          return _lastStyles!;
+        }
+        _lastRecords = records;
+        return _lastStyles = _toInstalledSkinSeekStyles(records);
+      });
+}
+
+/// Composition-root override wiring [installedSkinSeekStylesProvider] to the
+/// live skin store in `plugins/state/skins/`.
+final installedSkinSeekStylesOverride = installedSkinSeekStylesProvider
+    .overrideWith(_InstalledSkinSeekStylesAdapter.new);
 
 /// Builds the root [ProviderScope] widget mounted by [runHilody].
 ///

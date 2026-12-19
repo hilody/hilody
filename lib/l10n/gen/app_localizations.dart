@@ -19976,6 +19976,12 @@ abstract class AppLocalizations {
   /// **'The skin will be removed from this device.'**
   String get skinsRemoveBody;
 
+  /// Extra warning in the remove skin dialog when random mode is on and removing the skin leaves fewer than 2 readable skins.
+  ///
+  /// In en, this message translates to:
+  /// **'Random skin will turn off with fewer than 2 readable skins left.'**
+  String get skinsRemoveRandomOff;
+
   /// Confirm button label in the remove skin dialog.
   ///
   /// In en, this message translates to:
