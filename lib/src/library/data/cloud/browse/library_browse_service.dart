@@ -23,7 +23,9 @@ final class LibraryBrowseService {
     required this._cache,
     required this._browseFor,
     required this._touch,
-  }) {
+    DateTime Function()? now,
+    this.backgroundRefreshCooldown = defaultBackgroundRefreshCooldown,
+  }) : _now = now ?? DateTime.now {
     _removeCacheListener = _cache.addRemovalListener(
       cacheKind,
       _onCacheEntryRemoved,
@@ -31,15 +33,22 @@ final class LibraryBrowseService {
   }
 
   static const String cacheKind = 'library';
+  static const Duration defaultBackgroundRefreshCooldown = Duration(
+    seconds: 30,
+  );
 
   final AccountBrowseRunner _runner;
   final BrowseSessionCache _cache;
   final FutureOr<LibraryCloudBrowse?> Function(String uid, CancelToken cancel)
   _browseFor;
   final FutureOr<void> Function(String uid) _touch;
+  final DateTime Function() _now;
+  final Duration backgroundRefreshCooldown;
   final _pageGenerations = <(String, String), int>{};
   final _pendingFirstPageGen = <(String, String), int>{};
   final _pendingPageOps = <(String, String), int>{};
+  final _detailFetchedAt = <(String, _LibraryDetailKey), DateTime>{};
+  final _detailBgAttemptAt = <(String, _LibraryDetailKey), DateTime>{};
   int _nextPageGen = 0;
   late final void Function() _removeCacheListener;
 
@@ -52,6 +61,8 @@ final class LibraryBrowseService {
     _pageGenerations.clear();
     _pendingFirstPageGen.clear();
     _pendingPageOps.clear();
+    _detailFetchedAt.clear();
+    _detailBgAttemptAt.clear();
   }
 
   Future<BrowseResult<BrowsePage<CloudAlbumCard>>> newest(
@@ -130,11 +141,13 @@ final class LibraryBrowseService {
     String uid,
     String id, {
     bool refresh = false,
+    bool revalidate = false,
     required CancelToken cancel,
   }) => _detail<CloudAlbumDetail>(
     uid: uid,
     cacheKey: (detailKind: 'album', id: id),
     refresh: refresh,
+    revalidate: revalidate,
     cancel: cancel,
     fetch: (browse, token) => browse.album(id, cancel: token),
   );
@@ -156,14 +169,40 @@ final class LibraryBrowseService {
     String uid,
     String id, {
     bool refresh = false,
+    bool revalidate = false,
     required CancelToken cancel,
   }) => _detail<CloudPlaylistDetail>(
     uid: uid,
     cacheKey: (detailKind: 'playlist', id: id),
     refresh: refresh,
+    revalidate: revalidate,
     cancel: cancel,
     fetch: (browse, token) => browse.playlist(id, cancel: token),
   );
+
+  /// True when the album detail for `(uid, id)` is currently in the session cache.
+  bool hasCachedAlbum(String uid, String id) => _cache.hasEntryWhere(
+    cacheKind,
+    uid,
+    (key) => key == (detailKind: 'album', id: id),
+  );
+
+  /// True when the playlist detail for `(uid, id)` is currently in the session cache.
+  bool hasCachedPlaylist(String uid, String id) => _cache.hasEntryWhere(
+    cacheKind,
+    uid,
+    (key) => key == (detailKind: 'playlist', id: id),
+  );
+
+  /// True when the cached album detail for `(uid, id)` is past
+  /// [backgroundRefreshCooldown] and eligible for background revalidation.
+  bool canBackgroundRefreshAlbum(String uid, String id) =>
+      _canBackgroundRefreshDetail(uid, (detailKind: 'album', id: id));
+
+  /// True when the cached playlist detail for `(uid, id)` is past
+  /// [backgroundRefreshCooldown] and eligible for background revalidation.
+  bool canBackgroundRefreshPlaylist(String uid, String id) =>
+      _canBackgroundRefreshDetail(uid, (detailKind: 'playlist', id: id));
 
   /// Invalidates the cached album detail for `(uid, id)`.
   void invalidateAlbum(String uid, String id) =>
@@ -221,7 +260,30 @@ final class LibraryBrowseService {
   void _onCacheEntryRemoved(String uid, Object call) {
     if (call is _LibraryPageKey) {
       _pruneGenerationIfUnused((uid, call.listKind));
+    } else if (call is _LibraryDetailKey) {
+      _detailFetchedAt.remove((uid, call));
+      _detailBgAttemptAt.remove((uid, call));
     }
+  }
+
+  bool _canBackgroundRefreshDetail(String uid, _LibraryDetailKey cacheKey) {
+    final hasCached = _cache.hasEntryWhere(
+      cacheKind,
+      uid,
+      (key) => key == cacheKey,
+    );
+    if (!hasCached) return false;
+    final key = (uid, cacheKey);
+    final fetchedAt = _detailFetchedAt[key];
+    final attemptAt = _detailBgAttemptAt[key];
+    final last = switch ((fetchedAt, attemptAt)) {
+      (final f?, final a?) => f.isAfter(a) ? f : a,
+      (final f?, null) => f,
+      (null, final a?) => a,
+      (null, null) => null,
+    };
+    if (last == null) return true;
+    return _now().difference(last) >= backgroundRefreshCooldown;
   }
 
   void _beginPageOp((String, String) genKey) {
@@ -371,6 +433,7 @@ final class LibraryBrowseService {
     required String uid,
     required _LibraryDetailKey cacheKey,
     required bool refresh,
+    bool revalidate = false,
     required CancelToken cancel,
     required Future<Result<T, SourceError>> Function(
       LibraryCloudBrowse browse,
@@ -389,20 +452,24 @@ final class LibraryBrowseService {
       return const BrowseFailure(SourceError(SourceErrorKind.authFailed));
     }
 
-    if (refresh) {
+    if (refresh && !revalidate) {
       _cache.invalidate(cacheKind, uid, cacheKey);
     }
 
-    final cached = _cache.get<T>(cacheKind, uid, cacheKey);
-    if (cached != null) {
-      if (_isStale(uid, gen, cancel)) {
-        return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+    if (!revalidate) {
+      final cached = _cache.get<T>(cacheKind, uid, cacheKey);
+      if (cached != null) {
+        if (_isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
+        await _touch(uid);
+        if (_isStale(uid, gen, cancel)) {
+          return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
+        }
+        return BrowseItems(cached);
       }
-      await _touch(uid);
-      if (_isStale(uid, gen, cancel)) {
-        return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
-      }
-      return BrowseItems(cached);
+    } else {
+      _detailBgAttemptAt[(uid, cacheKey)] = _now();
     }
 
     final result = await _runner.run<T>(
@@ -426,6 +493,7 @@ final class LibraryBrowseService {
           return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
         }
         _cache.put(cacheKind, uid, cacheKey, value);
+        _detailFetchedAt[(uid, cacheKey)] = _now();
         if (_isStale(uid, gen, cancel)) {
           return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
         }

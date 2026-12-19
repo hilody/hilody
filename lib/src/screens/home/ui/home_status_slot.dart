@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../library/domain/scan_status.dart';
+import '../../../library/state/music_folders_providers.dart';
 import '../../../library/state/scan_providers.dart';
 import '../../../library/ui/scan/scan_progress_card.dart';
 import '../../../platform/domain/media_permissions.dart';
@@ -55,8 +56,12 @@ class _HomeStatusSlotState extends ConsumerState<HomeStatusSlot> {
       }
     });
     final permission = ref.watch(mediaPermissionStateProvider).value;
+    final audioBlocked = permission != null && permission.audioBlocked;
+    final hasLocalFolders =
+        audioBlocked &&
+        (ref.watch(musicFoldersProvider).value?.isNotEmpty ?? false);
     final later = ref.watch(homePermissionLaterProvider);
-    if (permission != null && permission.audioBlocked && !later) {
+    if (hasLocalFolders && !later) {
       return Padding(
         padding: const EdgeInsets.only(bottom: KSpace.x3),
         child: HomePermissionCard(
@@ -64,13 +69,11 @@ class _HomeStatusSlotState extends ConsumerState<HomeStatusSlot> {
         ),
       );
     }
-    // The user put the missing permission off: a scan that failed for that
-    // very reason is not news, and Try again cannot fix it.
+    // The user put the missing permission off (or never added a local folder):
+    // a scan that failed for that very reason is not news, and Try again cannot
+    // fix it.
     final status = ref.watch(scanStatusProvider).value;
-    if (permission != null &&
-        permission.audioBlocked &&
-        status is ScanFailed &&
-        status.kind == 'permission') {
+    if (audioBlocked && status is ScanFailed && status.kind == 'permission') {
       return const SizedBox.shrink();
     }
     return const ScanProgressCard();

@@ -336,6 +336,11 @@ final accountBrowseRunnerProvider =
       return runner;
     });
 
+/// Clock used by cloud browse services for cache revalidation cooldowns.
+final cloudBrowseClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
 /// Structured music-library browse service for [kind].
 final libraryBrowseServiceProvider =
     Provider.family<LibraryBrowseService, String>((ref, kind) {
@@ -343,6 +348,7 @@ final libraryBrowseServiceProvider =
       final cache = ref.watch(browseSessionCacheProvider);
       final lookup = ref.watch(cloudBrowseLookupProvider);
       final touch = ref.watch(cloudBrowseTouchProvider);
+      final now = ref.watch(cloudBrowseClockProvider);
       final service = LibraryBrowseService(
         runner: runner,
         cache: cache,
@@ -351,6 +357,7 @@ final libraryBrowseServiceProvider =
           return adapter is LibraryCloudBrowse ? adapter : null;
         },
         touch: touch,
+        now: now,
       );
       ref.onDispose(service.dispose);
       return service;

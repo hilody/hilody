@@ -3,28 +3,35 @@ import 'dart:convert' show base64Decode;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:hilody/src/database/database.dart' hide CoverColors;
+import 'package:hilody/src/database/database.dart' hide CoverColors, SavedItems;
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
+import 'package:hilody/src/library/data/membership/membership_writes.dart';
+import 'package:hilody/src/library/data/membership/saved_item_store.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/data/scan/native_cover_maker.dart';
 import 'package:hilody/src/library/domain/covers/cover_choice.dart';
+import 'package:hilody/src/library/domain/membership/saved_items.dart';
 import 'package:hilody/src/library/domain/scan/cover_read.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_prefs_provider.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
+import 'package:hilody/src/library/state/membership/membership_providers.dart';
+import 'package:logging/logging.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
 import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/state/remote_cover_colors_provider.dart';
 import 'package:hilody/src/online/data/cache/online_cover_colors.dart';
+import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
 import 'package:hilody/src/online/state/online_cover_providers.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/online/ui/detail/detail_states.dart'
@@ -118,6 +125,7 @@ class _FakeDetailBrowse implements LibraryCloudBrowse {
     this.onAlbumWithCancel,
     this.onArtist,
     this.onPlaylist,
+    this.onPlaylistWithCancel,
     this.onCover,
   });
 
@@ -132,6 +140,11 @@ class _FakeDetailBrowse implements LibraryCloudBrowse {
   onArtist;
   final Future<Result<CloudPlaylistDetail, SourceError>> Function(String id)?
   onPlaylist;
+  final Future<Result<CloudPlaylistDetail, SourceError>> Function(
+    String id,
+    CancelToken cancel,
+  )?
+  onPlaylistWithCancel;
   final Future<Result<Uint8List?, SourceError>> Function(String coverRef)?
   onCover;
 
@@ -182,9 +195,12 @@ class _FakeDetailBrowse implements LibraryCloudBrowse {
   Future<Result<CloudPlaylistDetail, SourceError>> playlist(
     String id, {
     required CancelToken cancel,
-  }) async => onPlaylist != null
-      ? onPlaylist!(id)
-      : const Err(SourceError(SourceErrorKind.notFound));
+  }) async {
+    if (onPlaylistWithCancel != null) return onPlaylistWithCancel!(id, cancel);
+    return onPlaylist != null
+        ? onPlaylist!(id)
+        : const Err(SourceError(SourceErrorKind.notFound));
+  }
 
   @override
   Future<Result<CloudLibrarySearchResult, SourceError>> search(
@@ -214,6 +230,7 @@ class _DetailEnv {
     required this.router,
     required this.commands,
     required this.coverRequests,
+    required this.advanceClock,
   });
 
   final AppDatabase db;
@@ -221,6 +238,31 @@ class _DetailEnv {
   final GoRouter router;
   final FakePlaybackCommands commands;
   final List<CloudBrowseCoverRequest> coverRequests;
+  final void Function(Duration delta) advanceClock;
+}
+
+class _GatedSavedItems implements SavedItems {
+  _GatedSavedItems(this._inner);
+
+  final SavedItems _inner;
+  Completer<void>? gate;
+
+  @override
+  Future<Set<String>> savedRemoteIds(
+    String sourceUid,
+    String kind,
+    Iterable<String> remoteIds,
+  ) async {
+    final active = gate;
+    if (active != null) {
+      gate = null;
+      await active.future;
+    }
+    return _inner.savedRemoteIds(sourceUid, kind, remoteIds);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _FakeCoverImporter implements CoverImporter {
@@ -318,6 +360,7 @@ Future<_DetailEnv> _pumpDetailRoute(
     await db.close();
   });
 
+  var now = DateTime.utc(2026, 12, 20);
   final container = ProviderContainer(
     overrides: [
       appDatabaseProvider.overrideWithValue(db),
@@ -325,6 +368,7 @@ Future<_DetailEnv> _pumpDetailRoute(
       networkCostProvider.overrideWithValue(network),
       cloudSyncProvider.overrideWithValue(sync),
       cloudAccountsProvider.overrideWith((ref) => Stream.value(list)),
+      cloudBrowseClockProvider.overrideWithValue(() => now),
       cloudBrowseLookupProvider.overrideWithValue(
         (uid, cancel) async => byUid[uid],
       ),
@@ -387,6 +431,7 @@ Future<_DetailEnv> _pumpDetailRoute(
     router: router,
     commands: commands,
     coverRequests: coverRequests,
+    advanceClock: (delta) => now = now.add(delta),
   );
 }
 
@@ -1652,6 +1697,825 @@ void main() {
       expect(albumFetches, 2);
       final call = env.commands.calls.single as PlayTracksCall;
       expect(call.tracks, hasLength(1000));
+    },
+  );
+
+  testWidgets(
+    'reopening a saved Subsonic playlist shows cached songs at once, refreshes in background, and adds new server songs to Library',
+    (tester) async {
+      var loads = 0;
+      Completer<Result<CloudPlaylistDetail, SourceError>>? secondGate;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          if (loads == 1) {
+            return Ok(
+              CloudPlaylistDetail(
+                playlist: const CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: 'pl-saved',
+                  name: 'E2E Playlist',
+                  songCount: 2,
+                ),
+                songs: [
+                  _song('s-1', 'Shape of You', 'Ed Sheeran'),
+                  _song('s-2', 'Blinding Lights', 'The Weeknd'),
+                ],
+              ),
+            );
+          }
+          return secondGate!.future;
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-saved');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      expect(loads, 1);
+      expect(find.text('Shape of You'), findsOneWidget);
+      expect(find.text('Blinding Lights'), findsOneWidget);
+      expect(find.text('Playlist · Navidrome Home · 2 bài'), findsOneWidget);
+
+      // Save the playlist to the Library via the page's "Thêm vào…" menu.
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
+
+      final initialTracks = await env.db.select(env.db.tracks).get();
+      expect(
+        initialTracks.where((t) => t.inLibrary == 1).map((t) => t.locator),
+        unorderedEquals(['s-1', 's-2']),
+      );
+
+      // Leave the playlist page so the detail provider disposes while the
+      // session cache keeps the 2-song detail.
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      expect(find.text('other-page'), findsOneWidget);
+
+      // Advance past the reopen cooldown; server adds a 3rd song. Gate the
+      // second fetch to verify instant cache display.
+      env.advanceClock(const Duration(seconds: 31));
+      secondGate = Completer<Result<CloudPlaylistDetail, SourceError>>();
+      addTearDown(() {
+        if (!secondGate!.isCompleted) {
+          secondGate.complete(
+            const Err(SourceError(SourceErrorKind.cancelled)),
+          );
+        }
+      });
+      env.router.go(path);
+      await tester.pump();
+      await tester.pump();
+
+      // Cached 2 songs render immediately without a loading skeleton.
+      expect(find.byType(DetailSkeleton), findsNothing);
+      expect(find.text('Shape of You'), findsOneWidget);
+      expect(find.text('Blinding Lights'), findsOneWidget);
+      expect(find.text('Playlist · Navidrome Home · 2 bài'), findsOneWidget);
+
+      // Complete the background refresh with the new 3rd song.
+      secondGate.complete(
+        Ok(
+          CloudPlaylistDetail(
+            playlist: const CloudPlaylistCard(
+              accountUid: 'sub-1',
+              id: 'pl-saved',
+              name: 'E2E Playlist',
+              songCount: 3,
+            ),
+            songs: [
+              _song('s-1', 'Shape of You', 'Ed Sheeran'),
+              _song('s-2', 'Blinding Lights', 'The Weeknd'),
+              _song('s-3', 'Levitating', 'Dua Lipa'),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('Playlist · Navidrome Home · 3 bài'), findsOneWidget);
+      expect(find.text('Levitating'), findsOneWidget);
+
+      final updatedTracks = await env.db.select(env.db.tracks).get();
+      expect(
+        updatedTracks.where((t) => t.inLibrary == 1).map((t) => t.locator),
+        unorderedEquals(['s-1', 's-2', 's-3']),
+      );
+    },
+  );
+
+  testWidgets(
+    'reopening an unsaved Subsonic playlist uses the session cache with zero extra requests',
+    (tester) async {
+      var loads = 0;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          return Ok(
+            CloudPlaylistDetail(
+              playlist: const CloudPlaylistCard(
+                accountUid: 'sub-1',
+                id: 'pl-unsaved',
+                name: 'Unsaved Mix',
+                songCount: 1,
+              ),
+              songs: [_song('u-1', 'Shape of You', 'Ed Sheeran')],
+            ),
+          );
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-unsaved');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      expect(loads, 1);
+
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.advanceClock(const Duration(seconds: 31));
+      env.router.go(path);
+      await tester.pumpAndSettle();
+
+      expect(loads, 1);
+      expect(find.text('Shape of You'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'reopening a saved Subsonic playlist keeps cached content across later reopens if background refresh fails and logs a warning',
+    (tester) async {
+      final warnings = <LogRecord>[];
+      final sub = Logger('cloud.detail_controller').onRecord.listen((r) {
+        if (r.level >= Level.WARNING) warnings.add(r);
+      });
+      addTearDown(sub.cancel);
+
+      var loads = 0;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          if (loads == 1) {
+            return Ok(
+              CloudPlaylistDetail(
+                playlist: const CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: 'pl-offline',
+                  name: 'Offline Mix',
+                  songCount: 1,
+                ),
+                songs: [_song('o-1', 'Shape of You', 'Ed Sheeran')],
+              ),
+            );
+          }
+          return const Err(SourceError(SourceErrorKind.unreachable));
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-offline');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
+
+      // Reopen 1 (past cooldown): background refresh fails, cache stays visible.
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.advanceClock(const Duration(seconds: 31));
+      env.router.go(path);
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('Shape of You'), findsOneWidget);
+      expect(find.textContaining('Không kết nối được'), findsNothing);
+      expect(warnings.any((r) => r.message.contains('unreachable')), isTrue);
+
+      // Reopen 2 (cache must still be intact, not evicted by failed refresh).
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.router.go(path);
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('Shape of You'), findsOneWidget);
+      expect(find.textContaining('Không kết nối được'), findsNothing);
+
+      // Reopen 3 (past cooldown again, server still unreachable): still serves
+      // cached song immediately instead of error page.
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.advanceClock(const Duration(seconds: 31));
+      env.router.go(path);
+      await tester.pumpAndSettle();
+
+      expect(loads, 3);
+      expect(find.text('Shape of You'), findsOneWidget);
+      expect(find.textContaining('Không kết nối được'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'leaving while a saved playlist background refresh is in flight keeps the cache for the next reopen',
+    (tester) async {
+      var loads = 0;
+      Completer<Result<CloudPlaylistDetail, SourceError>>? inFlightGate;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          if (loads == 1) {
+            return Ok(
+              CloudPlaylistDetail(
+                playlist: const CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: 'pl-cancel',
+                  name: 'Cancel Mix',
+                  songCount: 1,
+                ),
+                songs: [_song('c-1', 'Shape of You', 'Ed Sheeran')],
+              ),
+            );
+          }
+          if (loads == 2) {
+            return inFlightGate!.future;
+          }
+          return const Err(SourceError(SourceErrorKind.unreachable));
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-cancel');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
+
+      // Reopen past cooldown: background refresh starts and stays in flight.
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.advanceClock(const Duration(seconds: 31));
+      inFlightGate = Completer<Result<CloudPlaylistDetail, SourceError>>();
+      addTearDown(() {
+        if (!inFlightGate!.isCompleted) {
+          inFlightGate.complete(
+            const Err(SourceError(SourceErrorKind.cancelled)),
+          );
+        }
+      });
+      env.router.go(path);
+      await tester.pump();
+      await tester.pump();
+      expect(loads, 2);
+
+      // Navigate away while the background refresh is still in flight.
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+
+      // Reopen with the server now unreachable: cached song must still appear.
+      env.advanceClock(const Duration(seconds: 31));
+      env.router.go(path);
+      await tester.pumpAndSettle();
+
+      expect(loads, 3);
+      expect(find.text('Shape of You'), findsOneWidget);
+      expect(find.textContaining('Không kết nối được'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'reopening a saved Subsonic playlist repeatedly within the 30s cooldown does not send extra requests, while pull-to-refresh bypasses cooldown',
+    (tester) async {
+      var loads = 0;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          return Ok(
+            CloudPlaylistDetail(
+              playlist: CloudPlaylistCard(
+                accountUid: 'sub-1',
+                id: 'pl-cool',
+                name: 'Cooldown Mix',
+                songCount: loads,
+              ),
+              songs: [
+                for (var i = 1; i <= loads; i++)
+                  _song('cl-$i', 'Track $i', 'Artist'),
+              ],
+            ),
+          );
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-cool');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      expect(loads, 1);
+
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
+
+      // Reopen twice within 30s: zero background requests.
+      for (final step in [
+        const Duration(seconds: 5),
+        const Duration(seconds: 10),
+      ]) {
+        env.router.go('/online/other');
+        await tester.pumpAndSettle();
+        env.advanceClock(step);
+        env.router.go(path);
+        await tester.pumpAndSettle();
+        expect(loads, 1);
+      }
+
+      // Past 30s total: one background refresh runs.
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.advanceClock(const Duration(seconds: 20));
+      env.router.go(path);
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+      expect(find.text('Track 2'), findsOneWidget);
+
+      // Reopen again immediately after refresh: cooldown blocks extra requests.
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.advanceClock(const Duration(seconds: 10));
+      env.router.go(path);
+      await tester.pumpAndSettle();
+      expect(loads, 2);
+
+      // Explicit pull-to-refresh bypasses the cooldown.
+      await env.container
+          .read(
+            cloudPlaylistDetailProvider((kind: 'subsonic', id: 'pl-cool'))
+                .notifier,
+          )
+          .refresh();
+      await tester.pumpAndSettle();
+      expect(loads, 3);
+      expect(find.text('Track 3'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'delayed saved-check microtask during pull-to-refresh does not cancel the active build',
+    (tester) async {
+      late _GatedSavedItems gatedSaved;
+      var loads = 0;
+      CancelToken? pullToken;
+      Completer<Result<CloudPlaylistDetail, SourceError>>? pullGate;
+      final browse = _FakeDetailBrowse(
+        onPlaylistWithCancel: (id, cancel) async {
+          loads++;
+          if (loads == 1) {
+            return Ok(
+              CloudPlaylistDetail(
+                playlist: const CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: 'pl-race',
+                  name: 'Race Mix',
+                  songCount: 1,
+                ),
+                songs: [_song('r-1', 'Initial Track', 'Artist')],
+              ),
+            );
+          }
+          pullToken = cancel;
+          return pullGate!.future;
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-race');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+        extraOverrides: (db) => [
+          savedItemsProvider.overrideWithValue(
+            gatedSaved = _GatedSavedItems(SavedItemStore(db)),
+          ),
+        ],
+      );
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
+
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.advanceClock(const Duration(seconds: 31));
+
+      // Gate savedRemoteIds on the reopen visit so pull-to-refresh starts first.
+      final savedGate = Completer<void>();
+      gatedSaved.gate = savedGate;
+      env.router.go(path);
+      await tester.pump();
+      await tester.pump();
+      expect(loads, 1);
+
+      // Start an explicit pull-to-refresh while savedRemoteIds is still pending.
+      pullGate = Completer<Result<CloudPlaylistDetail, SourceError>>();
+      addTearDown(() {
+        if (!savedGate.isCompleted) savedGate.complete();
+        if (!pullGate!.isCompleted) {
+          pullGate.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+        }
+      });
+      final refreshFuture = env.container
+          .read(
+            cloudPlaylistDetailProvider((kind: 'subsonic', id: 'pl-race'))
+                .notifier,
+          )
+          .refresh();
+      await tester.pump();
+      expect(loads, 2);
+      expect(pullToken, isNotNull);
+
+      // Now let the stale savedRemoteIds microtask finish while build() is in flight.
+      savedGate.complete();
+      await tester.pump();
+      await tester.pump();
+
+      // The active pull-to-refresh token must NOT have been cancelled, and no
+      // 3rd request may have been dispatched.
+      expect(pullToken!.isCancelled, isFalse);
+      expect(loads, 2);
+
+      pullGate.complete(
+        Ok(
+          CloudPlaylistDetail(
+            playlist: const CloudPlaylistCard(
+              accountUid: 'sub-1',
+              id: 'pl-race',
+              name: 'Race Mix',
+              songCount: 2,
+            ),
+            songs: [
+              _song('r-1', 'Initial Track', 'Artist'),
+              _song('r-2', 'Pull Fresh Track', 'Artist'),
+            ],
+          ),
+        ),
+      );
+      await refreshFuture;
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('Pull Fresh Track'), findsOneWidget);
+      expect(find.textContaining('Không kết nối được'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'late background refresh completing after pull-to-refresh does not overwrite newer songs',
+    (tester) async {
+      var loads = 0;
+      Completer<Result<CloudPlaylistDetail, SourceError>>? bgGate;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          if (loads == 1) {
+            return Ok(
+              CloudPlaylistDetail(
+                playlist: const CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: 'pl-stale',
+                  name: 'Stale Guard Mix',
+                  songCount: 1,
+                ),
+                songs: [_song('sg-1', 'Cached Track', 'Artist')],
+              ),
+            );
+          }
+          if (loads == 2) {
+            return bgGate!.future;
+          }
+          return Ok(
+            CloudPlaylistDetail(
+              playlist: const CloudPlaylistCard(
+                accountUid: 'sub-1',
+                id: 'pl-stale',
+                name: 'Stale Guard Mix',
+                songCount: 2,
+              ),
+              songs: [
+                _song('sg-1', 'Cached Track', 'Artist'),
+                _song('sg-3', 'Newer Pull Track', 'Artist'),
+              ],
+            ),
+          );
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-stale');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
+
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.advanceClock(const Duration(seconds: 31));
+      bgGate = Completer<Result<CloudPlaylistDetail, SourceError>>();
+      addTearDown(() {
+        if (!bgGate!.isCompleted) {
+          bgGate.complete(const Err(SourceError(SourceErrorKind.cancelled)));
+        }
+      });
+
+      env.router.go(path);
+      await tester.pump();
+      await tester.pump();
+      expect(loads, 2);
+
+      // Pull to refresh resolves with the newer server response first.
+      await env.container
+          .read(
+            cloudPlaylistDetailProvider((kind: 'subsonic', id: 'pl-stale'))
+                .notifier,
+          )
+          .refresh();
+      await tester.pumpAndSettle();
+      expect(loads, 3);
+      expect(find.text('Newer Pull Track'), findsOneWidget);
+
+      // Late completion of the older background fetch must not overwrite it.
+      bgGate.complete(
+        Ok(
+          CloudPlaylistDetail(
+            playlist: const CloudPlaylistCard(
+              accountUid: 'sub-1',
+              id: 'pl-stale',
+              name: 'Stale Guard Mix',
+              songCount: 2,
+            ),
+            songs: [
+              _song('sg-1', 'Cached Track', 'Artist'),
+              _song('sg-2', 'Stale Background Track', 'Artist'),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Newer Pull Track'), findsOneWidget);
+      expect(find.text('Stale Background Track'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'reopening a saved Subsonic album refreshes in background and adds new songs to Library',
+    (tester) async {
+      var loads = 0;
+      final browse = _FakeDetailBrowse(
+        onAlbum: (id) async {
+          loads++;
+          return Ok(
+            CloudAlbumDetail(
+              album: CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-saved',
+                title: 'After Hours',
+                artist: 'The Weeknd',
+                songCount: loads == 1 ? 1 : 2,
+              ),
+              songs: [
+                _song('a-1', 'Blinding Lights', 'The Weeknd'),
+                if (loads >= 2) _song('a-2', 'Save Your Tears', 'The Weeknd'),
+              ],
+            ),
+          );
+        },
+      );
+
+      final path = cloudAlbumPath('subsonic', 'sub-1', 'al-saved');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
+
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.advanceClock(const Duration(seconds: 31));
+      env.router.go(path);
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('Save Your Tears'), findsOneWidget);
+      final updatedTracks = await env.db.select(env.db.tracks).get();
+      expect(
+        updatedTracks.where((t) => t.inLibrary == 1).map((t) => t.locator),
+        unorderedEquals(['a-1', 'a-2']),
+      );
+    },
+  );
+
+  testWidgets(
+    'reopening an already-saved Subsonic playlist adds new songs to Library, keeps user-removed songs out, and preserves already-in-Library songs',
+    (tester) async {
+      final keepSong = _song('p-keep', 'Thờ Ơ (part 1)', 'Gapless Test');
+      final removedSong = _song('p-removed', 'Thờ Ơ (part 2)', 'Gapless Test');
+      final existingSong = _song('p-existing', 'Moon', 'Fixture');
+      final newSong = _song('p-new', 'Levitating', 'Dua Lipa');
+
+      var loads = 0;
+      Completer<Result<CloudPlaylistDetail, SourceError>>? reopenGate;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          if (loads == 1) {
+            return Ok(
+              CloudPlaylistDetail(
+                playlist: const CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: 'pl-reopen-guard',
+                  name: 'E2E Playlist',
+                  songCount: 2,
+                ),
+                songs: [keepSong, removedSong],
+              ),
+            );
+          }
+          return reopenGate!.future;
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-reopen-guard');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+        seedDb: (db, _) async {
+          final writer = BrowseTrackWriter(db, now: () => 1000);
+          await writer.saveItem(
+            'sub-1',
+            kind: SavedItemKind.playlistRemote,
+            remoteId: 'pl-reopen-guard',
+            snapshot: const SavedItemSnapshot(
+              title: 'E2E Playlist',
+              artistLine: '',
+              trackCount: 2,
+              capped: false,
+            ),
+            songs: [keepSong, removedSong],
+            complete: true,
+            capped: false,
+          );
+          // Song already in Library independently before being added to the
+          // playlist on the server.
+          await writer.addToLibrary('sub-1', [existingSong]);
+        },
+      );
+
+      expect(loads, 1);
+      expect(find.text('Playlist · Navidrome Home · 2 bài'), findsOneWidget);
+
+      final afterFirstOpen = await env.db.select(env.db.tracks).get();
+      expect(
+        afterFirstOpen
+            .where((t) => t.inLibrary == 1 && t.lib == 1)
+            .map((t) => t.locator),
+        unorderedEquals(['p-keep', 'p-removed', 'p-existing']),
+      );
+
+      // Leave the page so the detail provider disposes while keeping cache.
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      expect(find.text('other-page'), findsOneWidget);
+
+      // User removes p-removed from the Library -> tombstones its hold in
+      // saved_item_tracks so the reopen refresh must not bring it back.
+      final removedId = TrackId(
+        afterFirstOpen.singleWhere((t) => t.locator == 'p-removed').id,
+      );
+      await env.db.transaction(
+        () => removeRemoteWrite(env.db, [removedId], 2000),
+      );
+
+      // Wait past the 30s cooldown; server now lists the original songs, a
+      // brand-new song, and the song that was already in Library.
+      env.advanceClock(const Duration(seconds: 31));
+      reopenGate = Completer<Result<CloudPlaylistDetail, SourceError>>();
+      addTearDown(() {
+        if (!reopenGate!.isCompleted) {
+          reopenGate.complete(
+            const Err(SourceError(SourceErrorKind.cancelled)),
+          );
+        }
+      });
+      env.router.go(path);
+      await tester.pump();
+      await tester.pump();
+
+      // Cached songs appear immediately while background refresh runs.
+      expect(find.byType(DetailSkeleton), findsNothing);
+      expect(find.text('Playlist · Navidrome Home · 2 bài'), findsOneWidget);
+
+      reopenGate.complete(
+        Ok(
+          CloudPlaylistDetail(
+            playlist: const CloudPlaylistCard(
+              accountUid: 'sub-1',
+              id: 'pl-reopen-guard',
+              name: 'E2E Playlist',
+              songCount: 4,
+            ),
+            songs: [keepSong, removedSong, newSong, existingSong],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('Playlist · Navidrome Home · 4 bài'), findsOneWidget);
+      expect(find.text('Levitating'), findsOneWidget);
+      expect(find.text('Moon'), findsOneWidget);
+
+      final tracks = {
+        for (final t in await env.db.select(env.db.tracks).get()) t.locator: t,
+      };
+      // Brand-new song joined the Library.
+      expect(tracks['p-new']?.inLibrary, 1);
+      expect(tracks['p-new']?.lib, 1);
+      // Original saved song stays in the Library.
+      expect(tracks['p-keep']?.inLibrary, 1);
+      expect(tracks['p-keep']?.lib, 1);
+      // User-removed song stayed out of the Library.
+      expect(tracks['p-removed']?.inLibrary, 0);
+      expect(tracks['p-removed']?.lib, 0);
+      // Already-in-Library song stayed in the Library with its original date.
+      expect(tracks['p-existing']?.inLibrary, 1);
+      expect(tracks['p-existing']?.lib, 1);
+      expect(tracks['p-existing']?.addedAt, 1000);
+
+      // Online song menu lookup agrees with Library membership.
+      final inLibraryLocators = await OnlineLibraryLocators(env.db)
+          .read('sub-1', ['p-keep', 'p-removed', 'p-new', 'p-existing']);
+      expect(
+        inLibraryLocators,
+        unorderedEquals(['p-keep', 'p-new', 'p-existing']),
+      );
+
+      // saved_item_tracks keeps the tombstone on p-removed and pins p-existing.
+      final holdRows = await env.db
+          .customSelect(
+            'SELECT t.locator, sit.kept, sit.deleted_at '
+            'FROM saved_item_tracks sit '
+            'JOIN saved_items si ON si.id = sit.saved_item_id '
+            'JOIN tracks t ON t.id = sit.track_id '
+            'WHERE si.uid = ?',
+            variables: [
+              Variable.withString(
+                savedItemUid(
+                  'sub-1',
+                  SavedItemKind.playlistRemote,
+                  'pl-reopen-guard',
+                ),
+              ),
+            ],
+          )
+          .get();
+      final holdsByLocator = {
+        for (final r in holdRows)
+          r.read<String>('locator'): (
+            kept: r.read<int>('kept'),
+            deletedAt: r.readNullable<int>('deleted_at'),
+          ),
+      };
+      expect(holdsByLocator['p-new'], (kept: 0, deletedAt: null));
+      expect(holdsByLocator['p-existing'], (kept: 1, deletedAt: null));
+      expect(holdsByLocator['p-removed']?.deletedAt, 2000);
     },
   );
 }

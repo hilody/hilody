@@ -59,6 +59,23 @@ void main() {
       await endHome(tester, host);
     });
 
+    testWidgets(
+      'is not drawn for a cloud-only user with no local music folders',
+      (tester) async {
+        final host = await pumpHome(
+          tester,
+          store: _store(),
+          permissions: FakeMediaPermissions(FakeMediaPermissions.missing),
+          musicFolders: const [],
+          scanStatus: const ScanFailed('permission'),
+        );
+        expect(find.byType(ProgressNoticeCard), findsNothing);
+        expect(find.text(_missingTitle), findsNothing);
+        expect(find.byType(ScanProgressCard), findsNothing);
+        await endHome(tester, host);
+      },
+    );
+
     testWidgets('"Not now" hides it until the app starts again', (
       tester,
     ) async {

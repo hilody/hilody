@@ -94,23 +94,33 @@ class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
       id: playlistId,
     ));
     final asyncDetail = ref.watch(provider);
-    if (asyncDetail.value case BrowseItems<CloudPlaylistDetail>(:final value)) {
-      _refresher.maybeRefresh(
-        context,
-        isMounted: () => mounted,
-        detail: value,
-        kind: kind,
-        accountUid: accountUid,
-        remoteId: playlistId,
-        responseAccountUid: value.playlist.accountUid,
-        responseId: value.playlist.id,
-        isPlaylist: true,
-        title: value.playlist.name,
-        artistLine: '',
-        declaredSongCount: value.playlist.songCount,
-        songs: value.songs,
-        log: _log,
-      );
+    if (!asyncDetail.isLoading) {
+      if (asyncDetail.value case BrowseItems<CloudPlaylistDetail>(
+        :final value,
+      )) {
+        final controller = ref.read(provider.notifier);
+        final bgToken = controller.backgroundRefreshToken;
+        _refresher.maybeRefresh(
+          context,
+          isMounted: () => mounted,
+          detail: value,
+          kind: kind,
+          accountUid: accountUid,
+          remoteId: playlistId,
+          responseAccountUid: value.playlist.accountUid,
+          responseId: value.playlist.id,
+          isPlaylist: true,
+          title: value.playlist.name,
+          artistLine: '',
+          declaredSongCount: value.playlist.songCount,
+          songs: value.songs,
+          fromCache: controller.servedFromCache,
+          shouldRefreshCache: bgToken != null,
+          onRefreshStale: () =>
+              controller.refreshInBackground(expectedToken: bgToken),
+          log: _log,
+        );
+      }
     }
     Future<void> refresh() => ref.read(provider.notifier).refresh();
     final listKey = 'cloud:playlist:$accountUid:$playlistId';

@@ -4,13 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/home/home_store_provider.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
 import 'package:hilody/src/library/state/scan/scan_startup.dart';
 import 'package:hilody/src/library/state/scan_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/domain/media_permissions.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 import 'package:hilody/src/platform/state/media_permissions_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -94,6 +97,17 @@ class HomeHost {
   int startups = 0;
 }
 
+const _defaultHomeFolder = MusicFolder(
+  sourceId: 1,
+  sourceUid: 'local-1',
+  root: '/storage/emulated/0/Music',
+  volume: StorageVolume(
+    root: '/storage/emulated/0',
+    kind: StorageVolumeKind.internal,
+  ),
+  name: 'Music',
+);
+
 /// Home over a fake store in a router whose only real page is Home: any other
 /// location shows `page <location>`, so a test reads where a tap went.
 Future<HomeHost> pumpHome(
@@ -104,6 +118,7 @@ Future<HomeHost> pumpHome(
   double textScale = 1,
   Brightness brightness = Brightness.light,
   FakeMediaPermissions? permissions,
+  List<MusicFolder> musicFolders = const [_defaultHomeFolder],
   ScanStatus scanStatus = const ScanIdle(),
   Set<TrackId> current = const {},
   DateTime Function()? clock,
@@ -138,6 +153,7 @@ Future<HomeHost> pumpHome(
       scanStatusProvider.overrideWith((ref) => Stream.value(scanStatus)),
       scanStartupWorkProvider.overrideWithValue(() => host.startups++),
       mediaPermissionsProvider.overrideWithValue(perms),
+      musicFoldersProvider.overrideWith((ref) => Stream.value(musicFolders)),
       favoriteTrackIdsProvider.overrideWith((ref) => Stream.value(const {})),
       isCurrentTrackProvider.overrideWith((ref, id) => current.contains(id)),
       settingsStoreProvider.overrideWithValue(MemorySettingsStore()),

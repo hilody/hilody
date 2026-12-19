@@ -694,4 +694,47 @@ void main() {
       expect(find.text('Billie Jean'), findsOneWidget);
     },
   );
+
+  testWidgets('empty search message on WebDAV uses approved mockup wording', (
+    tester,
+  ) async {
+    final localBrowse = FakeFolderBrowse(
+      supportsServerSearch: false,
+      onLevel: (folderId, pageToken, cancel) async => const Ok(
+        FolderBrowsePage(
+          folders: [CloudFolder(id: 'Albums', name: 'Albums')],
+          files: [],
+        ),
+      ),
+    );
+    await pumpFolderCloudPage(tester, adapters: {'dav-1': localBrowse});
+
+    await tester.enterText(find.byType(TextField), 'Phut');
+    await tester.pump(CloudSearchController.debounceDuration);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Không có kết quả cho “Phut”.'), findsOneWidget);
+    expect(find.text('Đã tìm trên Nextcloud.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'empty search message on server-search folder accounts uses approved mockup wording',
+    (tester) async {
+      final serverBrowse = FakeFolderBrowse(
+        supportsServerSearch: true,
+        onLevel: (folderId, pageToken, cancel) async =>
+            const Ok(FolderBrowsePage(folders: [], files: [])),
+        onSearch: (query, pageToken, cancel) async =>
+            const Ok(FolderBrowsePage(folders: [], files: [])),
+      );
+      await pumpFolderCloudPage(tester, adapters: {'dav-1': serverBrowse});
+
+      await tester.enterText(find.byType(TextField), 'Phut');
+      await tester.pump(CloudSearchController.debounceDuration);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Không có kết quả cho “Phut”.'), findsOneWidget);
+      expect(find.text('Đã tìm trên Nextcloud.'), findsOneWidget);
+    },
+  );
 }
