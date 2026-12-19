@@ -8,7 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart' show ConfirmStatus;
-import '../../domain/loop/card_results.dart' show callOf, confirmOf;
+import '../../domain/loop/card_results.dart'
+    show callOf, confirmOf, internalErrorView;
 import '../../domain/loop/driver_results.dart';
 import '../../domain/loop/loop_state.dart';
 import '../../state/chat_messages_provider.dart';
@@ -66,15 +67,28 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
     final call = callOf(message);
     final pending = message.state == AiMessageState.pending;
     final confirm = confirmOf(message);
+    final inLatestTurn = ref.watch(
+      chatCardLiveProvider((
+        conversationId: message.conversationId,
+        seq: message.seq,
+      )),
+    );
     if (!pending) {
-      final runningTools = ref.watch(
+      final session = ref.watch(
         chatSessionProvider.select(
-          (s) =>
-              s.conversationId == message.conversationId &&
-              s.turnState == TurnState.runningTools,
+          (s) => s.conversationId == message.conversationId
+              ? (
+                  runningTools: s.turnState == TurnState.runningTools,
+                  saveFailed:
+                      s.turnState == TurnState.error &&
+                      identical(s.lastView, internalErrorView),
+                  hasStopDebt: s.hasStopDebt,
+                  recoveryPending: s.recoveryPending,
+                )
+              : null,
         ),
       );
-      if (!runningTools) {
+      if (session?.runningTools != true) {
         final interruption = ref.watch(
           chatMessagesProvider(message.conversationId).select(
             (m) => cardRoundInterruptionOf(
@@ -83,33 +97,25 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
             ),
           ),
         );
-        final stopDebt = ref.watch(
-          chatSessionProvider.select(
-            (s) => s.conversationId == message.conversationId && s.hasStopDebt,
-          ),
-        );
-        final recoveryPending = ref.watch(
-          chatSessionProvider.select(
-            (s) =>
-                s.conversationId == message.conversationId && s.recoveryPending,
-          ),
-        );
+        final saveFailed = inLatestTurn && (session?.saveFailed ?? false);
+        final stopFailed = saveFailed && (session?.hasStopDebt ?? false);
+        final recoveryPending =
+            inLatestTurn && (session?.recoveryPending ?? false);
         final haltedReason = switch (interruption) {
           CardRoundInterruption.priorCall => SkipReason.interrupted,
           CardRoundInterruption.closedWithoutPriorCall =>
             SkipReason.interrupted,
-          CardRoundInterruption.none when stopDebt => SkipReason.stopped,
+          CardRoundInterruption.none when stopFailed => SkipReason.stopped,
           CardRoundInterruption.none when recoveryPending =>
             SkipReason.interrupted,
-          CardRoundInterruption.none when confirm == null =>
-            SkipReason.interrupted,
+          CardRoundInterruption.none when saveFailed => SkipReason.interrupted,
           CardRoundInterruption.none => null,
         };
         if (haltedReason != null) {
           final closedByApp =
               interruption == CardRoundInterruption.closedWithoutPriorCall ||
               (interruption == CardRoundInterruption.none &&
-                  !stopDebt &&
+                  !stopFailed &&
                   recoveryPending);
           return buildSkippedActionCard(
             l10n,
@@ -120,14 +126,7 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
         }
       }
     }
-    final live =
-        pending &&
-        ref.watch(
-          chatCardLiveProvider((
-            conversationId: message.conversationId,
-            seq: message.seq,
-          )),
-        );
+    final live = pending && inLatestTurn;
     final settlementPending =
         live &&
         ref.watch(chatCardSettlementPendingProvider(message.conversationId));

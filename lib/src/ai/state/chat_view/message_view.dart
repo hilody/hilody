@@ -5,7 +5,13 @@ import 'package:flutter/foundation.dart' show listEquals;
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
 import '../../domain/loop/card_results.dart'
-    show isInterruptedBarrier, isLimitToolRow, isTooLargeRow, resultTextOf;
+    show
+        confirmOf,
+        interruptedSkippedText,
+        isInterruptedBarrier,
+        isLimitToolRow,
+        isTooLargeRow,
+        resultTextOf;
 import '../../domain/tools/tool_rows.dart';
 
 /// One thing the message list draws, derived from the stored rows. Cards for
@@ -48,8 +54,13 @@ final class ChatSwitchItem extends ChatItem {
 
 /// Why the newest turn shows a trailing recovery notice.
 enum TurnNoticeKind {
-  /// Hilody closed while tools were running or waiting (D1, D5, D6).
+  /// Hilody closed while the last/only tool ran and no later action was
+  /// dropped (keeps the 25/11 cut-off body).
   interruptedByClose,
+
+  /// Hilody closed while tools were running or waiting and remaining actions
+  /// did not run (D1, D5, D6).
+  interruptedByCloseWithDropped,
 
   /// A store write failed mid-batch or during recovery while Hilody stayed open.
   saveFailed,
@@ -196,12 +207,21 @@ TurnNoticeKind? turnNoticeOf(
     (c) => isInterruptedBarrier(c) || c.state == AiMessageState.running,
   );
   if (hasBarrier) {
-    return (saveFailed || liveSaveFailed)
-        ? TurnNoticeKind.saveFailed
+    if (saveFailed || liveSaveFailed) return TurnNoticeKind.saveFailed;
+    final hasDropped = roundCards.any(
+      (c) =>
+          (c.state == AiMessageState.skipped &&
+              (confirmOf(c)?.reason == 'interrupted' ||
+                  resultTextOf(c) == interruptedSkippedText)) ||
+          c.state == AiMessageState.allowed ||
+          c.state == AiMessageState.pending,
+    );
+    return hasDropped
+        ? TurnNoticeKind.interruptedByCloseWithDropped
         : TurnNoticeKind.interruptedByClose;
   }
 
-  if (hasStopDebt) return TurnNoticeKind.stopSaveFailed;
+  if (hasStopDebt && saveFailed) return TurnNoticeKind.stopSaveFailed;
 
   final hasOpen = roundCards.any(
     (c) =>

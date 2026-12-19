@@ -89,27 +89,34 @@ final chatTurnNoticeProvider = Provider.autoDispose
       );
       final session = ref.watch(chatSessionProvider);
       final isOpen = session.conversationId == conversationId;
+      final saveFailed =
+          isOpen &&
+          session.turnState == TurnState.error &&
+          identical(session.lastView, internalErrorView);
       return turnNoticeOf(
         messages,
         runningTools: isOpen && session.turnState == TurnState.runningTools,
         streaming: isOpen && session.turnState == TurnState.streaming,
-        saveFailed: isOpen && identical(session.lastView, internalErrorView),
+        saveFailed: saveFailed,
         hasStopDebt: isOpen && session.hasStopDebt,
         recoveryPending: isOpen && session.recoveryPending,
         liveSaveFailed: isOpen && session.liveSaveFailed,
       );
     });
 
-/// Whether [conversationId] has an uncommitted user Stop or pending restart
-/// recovery, so confirmation cards must keep Allow / Deny disabled until it
-/// settles.
+/// Whether [conversationId] has a failed uncommitted user Stop or pending
+/// restart recovery, so confirmation cards must keep Allow / Deny disabled
+/// until it settles.
 final chatCardSettlementPendingProvider = Provider.autoDispose
     .family<bool, int>((ref, conversationId) {
       return ref.watch(
         chatSessionProvider.select(
           (s) =>
               s.conversationId == conversationId &&
-              (s.hasStopDebt || s.recoveryPending),
+              (s.recoveryPending ||
+                  (s.hasStopDebt &&
+                      s.turnState == TurnState.error &&
+                      identical(s.lastView, internalErrorView))),
         ),
       );
     });

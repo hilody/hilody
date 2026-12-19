@@ -53,6 +53,11 @@ class _TurnNoticeCardState extends ConsumerState<TurnNoticeCard> {
       TurnNoticeKind.interruptedByClose => (
         KIcons.refresh,
         l10n.aiChatErrCutOffTitle,
+        l10n.aiChatErrCutOffBody,
+      ),
+      TurnNoticeKind.interruptedByCloseWithDropped => (
+        KIcons.refresh,
+        l10n.aiChatErrCutOffTitle,
         l10n.aiChatErrCutOffBodyActions,
       ),
       TurnNoticeKind.saveFailed => (

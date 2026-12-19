@@ -83,10 +83,19 @@ void main() {
       final notice = items.last as ChatTurnNoticeItem;
       expect(notice.kind, TurnNoticeKind.interruptedByClose);
       expect(notice.message.id, 3);
+
+      // Crash on the last call of a multi-call round also drops no later action.
+      final lastOfTwo = [
+        userRow(1),
+        _roundAssistant(2, [queueCall, playlistCall]),
+        _doneWrite(3, queueCall),
+        toolRow(4, state: AiMessageState.unknown, parts: [playlistCall]),
+      ];
+      expect(turnNoticeOf(lastOfTwo), TurnNoticeKind.interruptedByClose);
     });
 
     test(
-      'D5/D6 interrupted skipped card produces interruptedByClose notice',
+      'D5/D6 interrupted skipped card produces interruptedByCloseWithDropped',
       () {
         final messages = [
           userRow(1),
@@ -106,7 +115,10 @@ void main() {
             ],
           ),
         ];
-        expect(turnNoticeOf(messages), TurnNoticeKind.interruptedByClose);
+        expect(
+          turnNoticeOf(messages),
+          TurnNoticeKind.interruptedByCloseWithDropped,
+        );
       },
     );
 
@@ -128,7 +140,8 @@ void main() {
       },
     );
 
-    test('failed Stop with no interrupted barrier produces stopSaveFailed', () {
+    test('failed Stop with no interrupted barrier produces stopSaveFailed, '
+        'while in-flight Stop without failure produces no notice (F2)', () {
       final messages = [
         userRow(1),
         _roundAssistant(2, [queueCall]),
@@ -141,6 +154,7 @@ void main() {
           ],
         ),
       ];
+      expect(turnNoticeOf(messages, hasStopDebt: true), isNull);
       expect(
         turnNoticeOf(messages, saveFailed: true, hasStopDebt: true),
         TurnNoticeKind.stopSaveFailed,
@@ -342,24 +356,40 @@ void main() {
       expect(find.byType(TurnNoticeCard), findsNothing);
     });
 
-    testWidgets('last-call crash after restart shows the notice (RC-10)', (
-      tester,
-    ) async {
-      final setup = await pumpChatList(tester, locale: _vi);
-      await setup.setMessages(tester, [
-        userRow(1),
-        _roundAssistant(2, [queueCall]),
-        toolRow(3, state: AiMessageState.unknown, parts: [queueCall]),
-      ]);
+    testWidgets(
+      'last-call crash after restart keeps the 25/11 cut-off body when no '
+      'action was dropped (RC-10, F4)',
+      (tester) async {
+        final setup = await pumpChatList(tester, locale: _vi);
+        await setup.setMessages(tester, [
+          userRow(1),
+          _roundAssistant(2, [queueCall]),
+          toolRow(3, state: AiMessageState.unknown, parts: [queueCall]),
+        ]);
 
-      expect(
-        find.text('Không rõ kết quả: thêm 5 bài vào hàng đợi'),
-        findsOneWidget,
-      );
-      expect(find.byType(TurnNoticeCard), findsOneWidget);
-      expect(find.text('Lượt trả lời bị ngắt khi đóng Hilody'), findsOneWidget);
-      expect(find.text('Thử lại'), findsOneWidget);
-    });
+        expect(
+          find.text('Không rõ kết quả: thêm 5 bài vào hàng đợi'),
+          findsOneWidget,
+        );
+        expect(find.byType(TurnNoticeCard), findsOneWidget);
+        expect(
+          find.text('Lượt trả lời bị ngắt khi đóng Hilody'),
+          findsOneWidget,
+        );
+        expect(
+          find.text(
+            'Phần đã nhận vẫn ở trên. Hilody không tự gửi lại khi mở; '
+            'bấm Thử lại để AI làm tiếp.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Các việc còn lại không chạy'),
+          findsNothing,
+        );
+        expect(find.text('Thử lại'), findsOneWidget);
+      },
+    );
 
     testWidgets('D5 restart shows Hilody-closed reason and crash notice', (
       tester,

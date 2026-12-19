@@ -6,6 +6,8 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
 import '../../domain/loop/card_results.dart';
+import '../../domain/tools/ai_tool.dart' show ToolRisk;
+import '../../state/chat_providers.dart';
 import '../../state/chat_session.dart';
 import '../../state/chat_view/card_view.dart';
 import 'card_texts.dart';
@@ -50,7 +52,13 @@ class UnknownResultCard extends ConsumerWidget {
         : interruptedLive
         ? l10n.aiChatCardUnknownInterrupted
         : l10n.aiChatCardUnknownClosed;
-    final look = asked.isWriteTool
+    final toolRisk = ref.watch(
+      aiToolRegistryProvider.select((r) => r.byName(asked.tool)?.risk),
+    );
+    final isWrite =
+        toolRisk == ToolRisk.write ||
+        (toolRisk == null && confirmOf(message) != null);
+    final look = isWrite
         ? ' ${asked.isPlaylistTool ? l10n.aiChatCardLookPlaylist : l10n.aiChatCardLookQueue}'
         : '';
     return KActionCard(
