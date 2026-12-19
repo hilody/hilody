@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,7 +16,12 @@ void testModalSizes(
     (const Size(400, 800), BottomSheet, Size(400, portraitHeight)),
     (const Size(800, 392), BottomSheet, Size(640, landscapeHeight)),
     (const Size(1300, 800), Dialog, desktop),
-    (const Size(1300, 1000), Dialog, desktop),
+    // At 600 dp the dialog's two 24 dp insets leave 552 dp for the card.
+    (
+      const Size(1300, 600),
+      Dialog,
+      Size(desktop.width, min(desktop.height, 552.0)),
+    ),
   ]) {
     testWidgets('modal size $name $window', (tester) async {
       await open(tester, window);

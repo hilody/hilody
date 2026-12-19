@@ -240,6 +240,51 @@ void main() {
     },
   );
 
+  for (final action in ['Back', 'Use']) {
+    testWidgets('A → B → A in preview then $action closes the picker', (
+      tester,
+    ) async {
+      final picker = await _open(tester);
+      await tester.tap(find.text('Song b'));
+      await tester.pumpAndSettle();
+      picker.play(2);
+      await tester.pumpAndSettle();
+      picker.play(1);
+      await tester.pumpAndSettle();
+      expect(find.byType(PickerPreviewPage), findsOneWidget);
+      expect(picker.online.calls, isEmpty);
+      if (action == 'Back') {
+        await _back(tester);
+        expect(picker.online.calls, isEmpty);
+      } else {
+        await tester.tap(_use());
+        await tester.pumpAndSettle();
+        expect(picker.online.calls, ['keep:1:lrclib:b:LRCLIB']);
+      }
+      expect(find.byType(PickerPreviewPage), findsNothing);
+      expect(find.text('Choose lyrics'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+      expect(picker.log, isEmpty);
+    });
+  }
+
+  testWidgets('an initial playback mismatch waits for a track change', (
+    tester,
+  ) async {
+    final picker = await _open(tester);
+    picker.play(2);
+    await tester.pumpAndSettle();
+    // Reopen for track 1 while track 2 is already playing.
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose lyrics'), findsOneWidget);
+    picker.play(3);
+    await tester.pumpAndSettle();
+    expect(find.text('Choose lyrics'), findsNothing);
+    expect(picker.online.calls, isEmpty);
+    expect(picker.log, isEmpty);
+  });
+
   testWidgets('following the playing song closes the picker over the open '
       'preview too', (tester) async {
     final picker = await _open(tester);
