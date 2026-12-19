@@ -228,7 +228,23 @@ tiles, top result, menus).
   tap wins, [library.md](library.md#navigation-play-request-contract-layers-menus-and-cover-tint)),
   writes a 200-card `playWindow`, sets `onlinePlayContext` (`ref = null`), and
   tracks playing rows (`OnlineListKey`, `playedIdsProvider`). Hearts stream from
-  `onlineFavoriteLocatorsProvider`; menus (`OnlineSongEntry`, `OnlineCardActions`,
+  `onlineFavoriteLocatorsProvider` (stays loading while `installedPluginProvider`
+  loads and surfaces plugin-load errors; loaded missing/non-streaming plugins
+  yield `{}`), so `OnlineFavoriteButton` stays disabled until favourite state is
+  known and `openOnlineSongMenu` awaits the first value within `menuLoadLimit`
+  (disabling the favourite row on timeout/error). `onlineCardInLibrary` /
+  `onlineLibraryLocatorsProvider` / `pluginSourceUid`
+  (`state/actions/online_library_state.dart`, shared with
+  `cloudLibraryLocatorsProvider` in `cloud_play.dart`) check library membership
+  for `buildOnlineSongMenu` (falling back to Add to library on failure/timeout);
+  group 1 renders `[favorite, playlist, library]` (`MenuItemId.library`), and
+  `menuArtistOf` skips `ownArtistId` to pick the next artist with an id.
+  `OnlineFavoriteButton` and `OnlineMenuActions.setFavorite` upsert via
+  `OnlineTrackWriter.upsertCards` and route through `favoriteAndSay` /
+  `unfavoriteAndSay` (cancel restores the row heart with no write);
+  `OnlineMenuActions.addToLibrary` calls `OnlineTrackWriter.addToLibrary` and
+  `OnlineMenuActions.removeFromLibrary` routes through `removeFromLibraryAndSay`.
+  Menus (`OnlineSongEntry`, `OnlineCardActions`,
   `OnlineSavePlaylist`/`SaveAllLoader`, `OnlineRadio`) write DB only on action
   and gate copy/open via `copyableLinkProvider` (`persistableCoverUrl`).
 - **Song links (`OnlineSongEntry`, `state/song_info/compose_song_links.dart`).**

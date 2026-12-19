@@ -17,7 +17,8 @@ import '../../../../media/domain/track_id.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../data/lookup/online_favorite_locators.dart';
-import '../../../data/lookup/online_library_locators.dart';
+import '../../../state/actions/online_library_state.dart'
+    show onlineLibraryLocatorsProvider;
 
 final _log = Logger('cloud.play');
 
@@ -32,9 +33,7 @@ final cloudFavoriteLocatorsProvider = StreamProvider.autoDispose
     );
 
 /// One-shot lookup of which song locators for a cloud source are in the library.
-final cloudLibraryLocatorsProvider = Provider<OnlineLibraryLocators>(
-  (ref) => OnlineLibraryLocators(ref.watch(appDatabaseProvider)),
-);
+final cloudLibraryLocatorsProvider = onlineLibraryLocatorsProvider;
 
 /// Maps song locator to persisted [TrackId] for the last playback started on a
 /// cloud list, so the currently playing row can highlight itself.

@@ -13,13 +13,14 @@ import '../../../library/domain/playlists/playlist_models.dart';
 import '../../../library/ui/add_to_playlist/add_to_playlist.dart';
 import '../../../library/ui/info/song_info_web_actions.dart'
     show openSongInfoLink;
+import '../../../library/ui/membership/favorite_flows.dart';
+import '../../../library/ui/membership/remove_from_library_flow.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/state/link_opener_provider.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/source_scripts.dart';
-import '../../state/actions/online_favorite.dart';
 import '../../state/actions/online_radio.dart';
 import '../../state/actions/online_queue_actions.dart';
 import '../../state/online_browse_providers.dart';
@@ -41,28 +42,83 @@ class OnlineMenuActions {
   final ProviderContainer container;
   final String installId;
 
-  /// Adds [card] to Favorites or takes it out, then says so.
+  /// Adds [card] to Favorites or takes it out through the library flows.
   Future<void> setFavorite(
     BuildContext context,
     OnlineCard card, {
     required bool on,
   }) async {
     final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final List<TrackId> ids;
     try {
-      await container
-          .read(onlineFavoriteActionProvider)
-          .set(installId, card, favorite: on);
+      ids = await container.read(onlineTrackWriterProvider).upsertCards(
+        installId,
+        [card],
+      );
     } on Object catch (e) {
       _log.warning('favourite failed: ${e.runtimeType}');
-      if (context.mounted) showAppSnackBar(context, l10n.libraryFavoriteFailed);
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, l10n.libraryFavoriteFailed);
+      }
       return;
     }
-    if (context.mounted) {
-      showAppSnackBar(
+    if (!context.mounted) return;
+    if (on) {
+      await favoriteAndSay(
         context,
-        on ? l10n.onlineFavoriteAdded : l10n.onlineFavoriteRemoved,
+        ids,
+        fallbackToast: l10n.onlineFavoriteAdded,
+        container: container,
+      );
+    } else {
+      await unfavoriteAndSay(
+        context,
+        ids,
+        singleTitle: card.title,
+        container: container,
       );
     }
+  }
+
+  /// Adds [card] to the library and announces it when newly added.
+  Future<void> addToLibrary(BuildContext context, OnlineCard card) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    try {
+      final result = await container
+          .read(onlineTrackWriterProvider)
+          .addToLibrary(installId, [card]);
+      if (result.added > 0 && messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, l10n.libraryAddedToLibrary);
+      }
+    } on Object catch (e) {
+      _log.warning('add to library failed: ${e.runtimeType}');
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, l10n.libraryAddToLibraryFailed);
+      }
+    }
+  }
+
+  /// Confirms and removes [card] from the library through the library flow.
+  Future<void> removeFromLibrary(BuildContext context, OnlineCard card) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final List<TrackId> ids;
+    try {
+      ids = await container.read(onlineTrackWriterProvider).upsertCards(
+        installId,
+        [card],
+      );
+    } on Object catch (e) {
+      _log.warning('remove from library failed: ${e.runtimeType}');
+      if (messenger != null && messenger.mounted) {
+        showAppSnackBarOn(messenger, l10n.libraryRemoveFailed);
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    await removeFromLibraryAndSay(context, ids, singleTitle: card.title);
   }
 
   /// Writes the row of [card], then opens the playlist picker for it. A

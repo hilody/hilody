@@ -1,12 +1,18 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/row_uids.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/online/data/lookup/online_favorite_locators.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
 import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../database/support/test_db.dart';
 import '../../plugins/data/store_test_support.dart';
@@ -117,5 +123,121 @@ void main() {
       <String>{},
       {'a'},
     ]);
+  });
+
+  group('onlineFavoriteLocatorsProvider', () {
+    test('stays loading with no value while plugin row is loading', () async {
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          installedPluginProvider(one)
+              .overrideWithValue(const AsyncLoading<PluginRow?>()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(
+        onlineFavoriteLocatorsProvider(one),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
+
+      final state = sub.read();
+      expect(state.hasValue, isFalse);
+      expect(state.hasError, isFalse);
+      expect(state.isLoading, isTrue);
+    });
+
+    test('exposes error when plugin row failed to load', () async {
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          installedPluginProvider(one).overrideWithValue(
+            AsyncError<PluginRow?>(StateError('db error'), StackTrace.empty),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(
+        onlineFavoriteLocatorsProvider(one),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
+
+      final state = sub.read();
+      expect(state.hasError, isTrue);
+      expect(state.hasValue, isFalse);
+    });
+
+    test(
+      'emits empty set for loaded missing or non-streaming plugin',
+      () async {
+        final lyricsId = testInstallId(9);
+        final (_, lyricsRow) = await rows.installOrRevive(
+          lyricsId,
+          draftOf(packageOf()),
+          const PluginSource.file('lyrics.zip'),
+        );
+        final container = ProviderContainer(
+          retry: (_, _) => null,
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            installedPluginProvider(one)
+                .overrideWithValue(const AsyncData<PluginRow?>(null)),
+            installedPluginProvider(lyricsId)
+                .overrideWithValue(AsyncData<PluginRow?>(lyricsRow)),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final missingSub = container.listen(
+          onlineFavoriteLocatorsProvider(one),
+          (_, _) {},
+        );
+        final lyricsSub = container.listen(
+          onlineFavoriteLocatorsProvider(lyricsId),
+          (_, _) {},
+        );
+        addTearDown(missingSub.close);
+        addTearDown(lyricsSub.close);
+        await pumpEventQueue();
+
+        expect(missingSub.read().value, isEmpty);
+        expect(lyricsSub.read().value, isEmpty);
+      },
+    );
+
+    test('emits favourites once plugin row loads', () async {
+      final pluginRow = await installStreaming(rows, installId: one);
+      await favorite(one, 'a');
+
+      final pluginsStream = StreamController<List<PluginRow>>();
+      addTearDown(pluginsStream.close);
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          installedPluginsProvider.overrideWith((ref) => pluginsStream.stream),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final sub = container.listen(
+        onlineFavoriteLocatorsProvider(one),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      expect(sub.read().hasValue, isFalse);
+
+      pluginsStream.add([pluginRow]);
+      await pumpEventQueue(times: 5);
+      expect(sub.read().value, {'a'});
+    });
   });
 }

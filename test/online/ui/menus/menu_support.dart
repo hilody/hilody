@@ -6,14 +6,17 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/domain/membership/library_membership.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/state/actions/online_copy_link.dart';
-import 'package:hilody/src/online/state/actions/online_favorite.dart';
 import 'package:hilody/src/online/state/actions/online_favorite_locators_provider.dart';
+import 'package:hilody/src/online/state/actions/online_library_state.dart';
 import 'package:hilody/src/online/state/online_browse_providers.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/platform/state/link_opener_provider.dart';
@@ -30,9 +33,23 @@ import '../../state/browse/browse_test_support.dart' show testScripts;
 import '../../state/detail/detail_support.dart' show FakeDetailBrowse;
 import '../online_ui_support.dart' show audius, sourceId;
 
-/// Gives every card the next track id and keeps what it was asked to write.
+/// Gives every card a stable track id and keeps what it was asked to write.
 class CountingWriter implements OnlineTrackWriter {
   final written = <List<String>>[];
+  final addedToLibrary = <List<String>>[];
+  final _idsByLocator = <String, TrackId>{};
+  final _locatorsById = <TrackId, String>{};
+  Completer<void>? gate;
+  Object? failure;
+  int? addResultAdded;
+
+  TrackId idOf(String locator) => _idsByLocator.putIfAbsent(locator, () {
+    final id = TrackId(100 + _idsByLocator.length);
+    _locatorsById[id] = locator;
+    return id;
+  });
+
+  String? locatorOf(TrackId id) => _locatorsById[id];
 
   @override
   Future<List<TrackId>> upsertCards(
@@ -40,28 +57,119 @@ class CountingWriter implements OnlineTrackWriter {
     List<OnlineCard> cards,
   ) async {
     written.add([for (final c in cards) c.id]);
-    return [for (var i = 0; i < cards.length; i++) TrackId(100 + i)];
+    await gate?.future;
+    if (failure != null) throw failure!;
+    return [for (final c in cards) idOf(c.id)];
+  }
+
+  @override
+  Future<RemoteAdd> addToLibrary(
+    String installId,
+    List<OnlineCard> cards,
+  ) async {
+    addedToLibrary.add([for (final c in cards) c.id]);
+    await gate?.future;
+    if (failure != null) throw failure!;
+    final added = addResultAdded ?? cards.length;
+    return (added: added, already: cards.length - added, notRemote: 0);
   }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-/// The favourite write of a test: records, can wait on [gate] and fail.
-class FakeFavoriteAction implements OnlineFavoriteAction {
-  final calls = <({String id, bool favorite})>[];
-  Completer<void>? gate;
+/// Stub for [OnlineLibraryLocators]: returns matching ids from [inLibrary],
+/// waits on [gate] or throws [failure].
+class FakeLibraryLocators implements OnlineLibraryLocators {
+  Set<String> inLibrary = {};
+  Completer<Set<String>>? gate;
   Object? failure;
 
   @override
-  Future<void> set(
-    String installId,
-    OnlineCard card, {
-    required bool favorite,
-  }) async {
-    calls.add((id: card.id, favorite: favorite));
-    await gate?.future;
+  Future<Set<String>> read(String sourceUid, Iterable<String> locators) async {
+    final waiting = gate;
+    if (waiting != null) return waiting.future;
     if (failure != null) throw failure!;
+    return {
+      for (final locator in locators)
+        if (inLibrary.contains(locator)) locator,
+    };
+  }
+}
+
+/// In-memory [LibraryMembership] backed by [MenuRig]'s library/favourite sets.
+class FakeMenuMembership implements LibraryMembership {
+  FakeMenuMembership(this._rig);
+
+  final MenuRig _rig;
+  final removed = <Set<TrackId>>[];
+  final undone = <RemoteRemoval>[];
+  final committed = <RemoteRemoval>[];
+  Object? failure;
+
+  @override
+  Future<MembershipImpact> impactOf(Iterable<TrackId> ids) async {
+    if (failure != null) throw failure!;
+    final idSet = ids.toSet();
+    final inLib = <TrackId>{};
+    final favs = <TrackId>{};
+    for (final id in idSet) {
+      final locator = _rig.writer.locatorOf(id);
+      if (locator != null && _rig.libraryLocators.inLibrary.contains(locator)) {
+        inLib.add(id);
+      }
+      if (locator != null && _rig._favorites.contains(locator)) {
+        favs.add(id);
+      }
+    }
+    return MembershipImpact(
+      localIds: const {},
+      remoteIds: idSet,
+      remoteInLibrary: inLib,
+      favoriteRemote: favs,
+      playlistsByTrack: const {},
+    );
+  }
+
+  @override
+  Future<ConfirmedRemoval<RemoteRemoval>> removeRemoteConfirmed(
+    Iterable<TrackId> ids,
+    int now, {
+    required MembershipImpact confirmed,
+  }) async {
+    if (failure != null) throw failure!;
+    final targets = ids.toSet();
+    removed.add(targets);
+    final nextLib = Set<String>.of(_rig.libraryLocators.inLibrary);
+    final nextFav = Set<String>.of(_rig._favorites);
+    for (final id in targets) {
+      final locator = _rig.writer.locatorOf(id);
+      if (locator != null) {
+        nextLib.remove(locator);
+        nextFav.remove(locator);
+      }
+    }
+    _rig.libraryLocators.inLibrary = nextLib;
+    _rig.setFavorites(nextFav);
+    return RemovalApplied(
+      RemoteRemoval({for (final id in targets) id: 1000}, const []),
+    );
+  }
+
+  @override
+  Future<void> undoRemoteRemoval(RemoteRemoval receipt, int now) async {
+    undone.add(receipt);
+    final nextLib = Set<String>.of(_rig.libraryLocators.inLibrary);
+    for (final id in receipt.oldAddedAt.keys) {
+      final locator = _rig.writer.locatorOf(id);
+      if (locator != null) nextLib.add(locator);
+    }
+    _rig.libraryLocators.inLibrary = nextLib;
+  }
+
+  @override
+  Future<void> commitRemoteRemoval(RemoteRemoval receipt) async {
+    committed.add(receipt);
   }
 
   @override
@@ -75,16 +183,23 @@ class MenuRig {
     this.capabilities = const OnlineCapabilities(album: true, artist: true),
     this.copyable = true,
     this.customWriter,
-  });
+    this.favoritesStream,
+  }) {
+    membership = FakeMenuMembership(this);
+  }
 
   /// Replaces [writer] as the track writer when a test needs to wait or fail.
   final OnlineTrackWriter? customWriter;
 
+  /// Replaces the default favourites stream (for loading / error tests).
+  final Stream<Set<String>>? favoritesStream;
+
   OnlineCapabilities capabilities;
   bool copyable;
   final writer = CountingWriter();
-  final favoriteAction = FakeFavoriteAction();
-  final favorites = FakeFavorites();
+  final libraryLocators = FakeLibraryLocators();
+  late final FakeMenuMembership membership;
+  final favorites = FakeFavorites(set: true);
   final commands = FakePlaybackCommands();
   final client = FakeDetailBrowse();
   final clipboard = <String>[];
@@ -101,6 +216,11 @@ class MenuRig {
     _more.add(ids);
   }
 
+  /// The track ids the library lookup says are in the library.
+  void setInLibrary(Set<String> ids) {
+    libraryLocators.inLibrary = ids;
+  }
+
   Stream<Set<String>> _stream() async* {
     yield _favorites;
     yield* _more.stream;
@@ -109,9 +229,11 @@ class MenuRig {
   List<Override> get overrides => [
     installedPluginProvider(sourceId).overrideWithValue(AsyncData(audius())),
     onlineCapabilitiesProvider(sourceId).overrideWithValue(capabilities),
-    onlineFavoriteLocatorsProvider(sourceId).overrideWith((ref) => _stream()),
+    onlineFavoriteLocatorsProvider(sourceId)
+        .overrideWith((ref) => favoritesStream ?? _stream()),
+    onlineLibraryLocatorsProvider.overrideWithValue(libraryLocators),
+    libraryMembershipProvider.overrideWithValue(membership),
     onlineTrackWriterProvider.overrideWithValue(customWriter ?? writer),
-    onlineFavoriteActionProvider.overrideWithValue(favoriteAction),
     favoritesControllerProvider.overrideWithValue(favorites),
     copyableLinkProvider.overrideWith((ref, key) async => copyable),
     linkOpenerProvider.overrideWithValue(opener),
@@ -129,6 +251,7 @@ class MenuRig {
     WidgetTester tester,
     Widget host, {
     double width = 412,
+    double textScale = 1.0,
     List<Override> extra = const [],
     List<RouteBase> routes = const [],
   }) async {
@@ -169,11 +292,17 @@ class MenuRig {
     addTearDown(router.dispose);
     await tester.pumpWidget(
       ProviderScope(
+        retry: (_, _) => null,
         overrides: [...overrides, ...extra],
         child: MaterialApp.router(
           theme: buildHilodyTheme(brightness: Brightness.light),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!,
+          ),
           routerConfig: router,
         ),
       ),

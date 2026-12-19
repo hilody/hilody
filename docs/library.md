@@ -182,7 +182,10 @@ trio). Readers always use stored columns and never recompute keys. Changing
     on the root messenger; plain and failure toasts show on the layer that is
     open (falling back to root). `MenuActionRunner`
     (`FavoriteAction`), `FavoriteToggle` (`favorite_toggle.dart` ->
-    `SongFavoriteButton` / `FavoriteButton`), and `clearFavoritesFlow`
+    `SongFavoriteButton` / `FavoriteButton`), `OnlineFavoriteButton`
+    (`online_favorite_button.dart`), `OnlineMenuActions.setFavorite`
+    (`online_menu_actions.dart`; `OnlineMenuActions.removeFromLibrary` calls
+    `removeFromLibraryAndSay`), and `clearFavoritesFlow`
     (`playlist_confirm_flows.dart`, checking online rows via `confirmWithCheck`
     and undoing remote removal before Favorites entries) route through these
     flows. `runAddToPlaylist` (`add_to_playlist.dart` /

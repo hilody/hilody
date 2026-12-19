@@ -89,7 +89,12 @@ void main() {
       );
       await tester.tap(_label(_en.libraryFavoriteLabel));
       await tester.pumpAndSettle();
-      expect(rig.favoriteAction.calls, [(id: 'top', favorite: true)]);
+      expect(rig.writer.written, [
+        ['top'],
+      ]);
+      expect(rig.favorites.calls, hasLength(1));
+      expect(rig.favorites.calls.single.$1, [rig.writer.idOf('top')]);
+      expect(rig.favorites.calls.single.$2, isTrue);
       expect(plays, isEmpty);
     });
 

@@ -58,12 +58,19 @@ void main() {
       'value at once', (tester) async {
     final handle = tester.ensureSemantics();
     final rig = await _pump(tester);
-    rig.favoriteAction.gate = Completer<void>();
+    rig.writer.gate = Completer<void>();
     await tester.tap(find.byType(KIconButton));
     await tester.pump();
-    expect(rig.favoriteAction.calls, [(id: _card.id, favorite: true)]);
+    expect(rig.writer.written, [
+      [_card.id],
+    ]);
     expect(_on, findsOneWidget);
-    rig.favoriteAction.gate!.complete();
+    rig.writer.gate!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(rig.favorites.calls, hasLength(1));
+    expect(rig.favorites.calls.single.$1, [rig.writer.idOf(_card.id)]);
+    expect(rig.favorites.calls.single.$2, isTrue);
     rig.setFavorites({_card.id});
     await tester.pumpAndSettle();
     expect(_on, findsOneWidget);
@@ -75,7 +82,13 @@ void main() {
     final rig = await _pump(tester, favorites: {_card.id});
     await tester.tap(find.byType(KIconButton));
     await tester.pump();
-    expect(rig.favoriteAction.calls, [(id: _card.id, favorite: false)]);
+    await tester.pump();
+    expect(rig.writer.written, [
+      [_card.id],
+    ]);
+    expect(rig.favorites.calls, hasLength(1));
+    expect(rig.favorites.calls.single.$1, [rig.writer.idOf(_card.id)]);
+    expect(rig.favorites.calls.single.$2, isFalse);
     expect(_off, findsOneWidget);
     rig.setFavorites(const {});
     await tester.pump();
@@ -87,22 +100,25 @@ void main() {
     tester,
   ) async {
     final rig = await _pump(tester);
-    rig.favoriteAction.gate = Completer<void>();
+    rig.writer.gate = Completer<void>();
     await tester.tap(find.byType(KIconButton));
     await tester.tap(find.byType(KIconButton));
     await tester.pump();
-    rig.favoriteAction.gate!.complete();
+    rig.writer.gate!.complete();
+    rig.writer.gate = null;
+    await tester.pump();
     await tester.pump();
     rig.setFavorites({_card.id});
     await tester.pump();
     await tester.tap(find.byType(KIconButton));
     await tester.pump();
+    await tester.pump();
     // The second tap before the stream agreed was dropped; this one is the
     // next, honest change.
-    expect(rig.favoriteAction.calls, [
-      (id: _card.id, favorite: true),
-      (id: _card.id, favorite: false),
-    ]);
+    expect(
+      [for (final c in rig.favorites.calls) (c.$1.single, c.$2)],
+      [(rig.writer.idOf(_card.id), true), (rig.writer.idOf(_card.id), false)],
+    );
   });
 
   testWidgets('a write that finished but whose stream lags keeps the new '
@@ -115,7 +131,7 @@ void main() {
     expect(_on, findsOneWidget);
     await tester.tap(find.byType(KIconButton));
     await tester.pump();
-    expect(rig.favoriteAction.calls, hasLength(1));
+    expect(rig.favorites.calls, hasLength(1));
     rig.setFavorites({_card.id});
     await tester.pumpAndSettle();
     expect(_on, findsOneWidget);
@@ -138,7 +154,7 @@ void main() {
   testWidgets('a failed write goes back and says so', (tester) async {
     final handle = tester.ensureSemantics();
     final rig = await _pump(tester);
-    rig.favoriteAction.failure = StateError('disk');
+    rig.writer.failure = StateError('disk');
     await tester.tap(find.byType(KIconButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -151,7 +167,7 @@ void main() {
       'favourite', (tester) async {
     final handle = tester.ensureSemantics();
     final rig = await _pump(tester);
-    rig.favoriteAction.failure = const OnlineWriteRefused('plugin gone');
+    rig.writer.failure = const OnlineWriteRefused('plugin gone');
     await tester.tap(find.byType(KIconButton));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -178,14 +194,14 @@ void main() {
       ),
     );
     await tester.pump();
-    rig.favoriteAction.gate = Completer<void>();
-    rig.favoriteAction.failure = StateError('disk');
+    rig.writer.gate = Completer<void>();
+    rig.writer.failure = StateError('disk');
     await tester.tap(find.byType(KIconButton));
     await tester.pump();
     shown.value = false;
     await tester.pump();
     expect(find.byType(OnlineFavoriteButton), findsNothing);
-    rig.favoriteAction.gate!.complete();
+    rig.writer.gate!.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text(_en.libraryFavoriteFailed), findsOneWidget);
