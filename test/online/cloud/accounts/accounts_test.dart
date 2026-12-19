@@ -1547,7 +1547,6 @@ void main() {
             .getSingle(),
         0,
       );
-      await t.pump(const Duration(milliseconds: 1));
     },
   );
 
@@ -1580,7 +1579,6 @@ void main() {
       await t.pumpAndSettle();
       expect(find.textContaining('bài rời thư viện'), findsNothing);
       expect(before - await visibleLibraryRows(source.id), 0);
-      await t.pump(const Duration(milliseconds: 1));
     },
   );
 
@@ -1664,7 +1662,6 @@ void main() {
         f.db.tracks,
       )..where((r) => r.id.isIn([singleAddedId, historyOnlyId]))).get();
       expect(keptForHistory, hasLength(2));
-      await t.pump(const Duration(milliseconds: 1));
     },
   );
 

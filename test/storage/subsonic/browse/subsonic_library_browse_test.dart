@@ -816,7 +816,7 @@ void main() {
 
     final watch = Stopwatch()..start();
     final browseFuture = browse.newest(cancel: cancel);
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await pumpEventQueue();
 
     // The in-flight holder returns 503 Retry-After 20 while browse waits on probe.
     slotGate.complete();

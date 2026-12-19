@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
@@ -21,7 +22,15 @@ const caps = ScanCapabilities(
 
 class Fixture extends FakeScanProvider implements AccountEvents, AccountSync {
   Fixture() : super(files: {}, probes: {});
-  final db = AppDatabase(NativeDatabase.memory());
+  // Close Drift query streams synchronously so widget tests inside FakeAsync
+  // never deadlock in db.close() waiting on a zero-delay stream-cache timer
+  // that was scheduled inside FakeAsync before an assertion failed.
+  final db = AppDatabase(
+    DatabaseConnection(
+      NativeDatabase.memory(),
+      closeStreamsSynchronously: true,
+    ),
+  );
   late final repo = CloudAccountRepository(
     db,
     (kind, address, user, {password, storedAuth}) {

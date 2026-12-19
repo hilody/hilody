@@ -177,7 +177,7 @@ void main() {
         get('/third'),
         deadline: const Duration(milliseconds: 300),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await pumpEventQueue();
       gate1.complete();
       expect(errOf(await slot1).kind, SourceNetErrorKind.rateLimited);
 
@@ -227,7 +227,7 @@ void main() {
         get('/queued'),
         deadline: const Duration(milliseconds: 300),
       );
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await pumpEventQueue();
       gate1.complete();
       expect(errOf(await slot1).kind, SourceNetErrorKind.rateLimited);
 

@@ -1471,6 +1471,80 @@ void main() {
   );
 
   testWidgets(
+    'detail page keeps loaded content under buttonless busy notice when refresh is rateLimited',
+    (tester) async {
+      var loadCount = 0;
+      var busy = false;
+      final browse = _FakeDetailBrowse(
+        onAlbum: (id) async {
+          loadCount++;
+          if (busy) {
+            return const Err(
+              SourceError(
+                SourceErrorKind.rateLimited,
+                statusCode: 503,
+                retryAfter: Duration(seconds: 10),
+              ),
+            );
+          }
+          return Ok(
+            CloudAlbumDetail(
+              album: const CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-keep',
+                title: 'After Hours',
+                artist: 'The Weeknd',
+              ),
+              songs: [_song('t-keep', 'Blinding Lights', 'The Weeknd')],
+            ),
+          );
+        },
+      );
+
+      await _pumpDetailRoute(
+        tester,
+        initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-keep'),
+        browse: browse,
+      );
+
+      expect(loadCount, 1);
+      expect(find.text('After Hours'), findsWidgets);
+      expect(find.text('Blinding Lights'), findsOneWidget);
+      expect(find.text('Navidrome Home đang bận'), findsNothing);
+
+      busy = true;
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(loadCount, 2);
+      expect(find.text('Navidrome Home đang bận'), findsOneWidget);
+      expect(find.text('Blinding Lights'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Navidrome Home đang bận')).dy,
+        lessThan(tester.getTopLeft(find.text('Blinding Lights')).dy),
+      );
+      expect(find.text('Thử lại'), findsNothing);
+      final notice = find.byType(KInlineNotice);
+      expect(notice, findsOneWidget);
+      expect(
+        find.descendant(of: notice, matching: find.byType(TextButton)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: notice, matching: find.byType(FilledButton)),
+        findsNothing,
+      );
+      // Kept-content busy state does not auto-reload.
+      await tester.pump(const Duration(seconds: 15));
+      expect(loadCount, 2);
+    },
+  );
+
+  testWidgets(
     'saving a playlist over 1000 songs caps at 1000 and shows capped snackbar',
     (tester) async {
       final songs = [
