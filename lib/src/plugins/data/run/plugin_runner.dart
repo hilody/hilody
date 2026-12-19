@@ -346,7 +346,7 @@ class PluginRunner {
         deadlineHit.future.then((_) => null),
       ]);
       final contactedHosts = context.contactedHosts;
-      final hostsMore = context.requestsCapped;
+      final hostsMore = context.hostsMore;
       final outcome = result == null
           ? RunFailed(
               RunFailReason.timeout,

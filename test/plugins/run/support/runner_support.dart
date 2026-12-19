@@ -58,6 +58,7 @@ class RunnerHarness {
     this.h, {
     FakePluginEngine? engine,
     RecordingFetchHandler? handler,
+    PluginFetchHandler? fetchHandler,
     Duration spacing = Duration.zero,
     Duration grace = const Duration(milliseconds: 80),
     int slots = 4,
@@ -75,7 +76,7 @@ class RunnerHarness {
        streamAdmission = streamAdmission ?? RunAdmission(slots: 1) {
     runner = PluginRunner(
       engine: this.engine,
-      handler: this.handler,
+      handler: fetchHandler ?? this.handler,
       gate: h.runGate,
       pauses: pauses,
       rows: h.rows,

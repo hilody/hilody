@@ -4,6 +4,7 @@ import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/title_language.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/plugins/data/store/plugin_config_store.dart';
@@ -316,5 +317,45 @@ void main() {
     final row2 = await trackRow(upsertedIds.single.value);
     expect(row2['cover_url'], isNull);
     expect(row2['web_url'], 'https://cdn.example.com/ok/page');
+  });
+
+  test('race: concurrent save between outer and in-transaction read keeps saved row untouched and single', () async {
+    await installStreaming(rows);
+    late List<TrackId> racedIds;
+    config.before = () async {
+      racedIds = await writer.upsertCards(id, [
+        track(
+          's1',
+          title: 'Racer Title',
+          artist: 'Racer Artist',
+          artists: const [CardRef(id: 'racer-ar', name: 'Racer Artist')],
+          album: const CardRef(id: 'racer-al', name: 'Racer Album'),
+        ),
+      ]);
+      clock = 5000;
+    };
+
+    final ids = await writer.insertMissingCards(id, [
+      track(
+        's1',
+        title: 'AI Title',
+        artist: 'AI Artist',
+        artists: const [CardRef(id: 'ai-ar', name: 'AI Artist')],
+        album: const CardRef(id: 'ai-al', name: 'AI Album'),
+      ),
+    ]);
+
+    expect(ids, racedIds);
+    expect((await counts(db)).tracks, 1);
+    final row = await trackRow(racedIds.single.value);
+    expect(row['title'], 'Racer Title');
+    expect(row['artist'], 'Racer Artist');
+    expect(row['album'], 'Racer Album');
+    expect(row['updated_at'], 1000);
+    final artists = await db.select(db.trackArtists).get();
+    expect(artists.map((a) => a.artistName), ['Racer Artist']);
+    final details = await db.select(db.trackDetails).get();
+    expect(details.single.extraTags, contains('racer-al'));
+    expect(details.single.extraTags, isNot(contains('ai-al')));
   });
 }

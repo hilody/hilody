@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:logging/logging.dart';
+
 import '../../../plugins/data/run/plugin_runner.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../../plugins/domain/run/run_outcome.dart';
@@ -5,6 +9,12 @@ import '../../../plugins/domain/run/run_request.dart';
 import '../../domain/failure/online_failure.dart';
 import 'install_run_queue.dart';
 import 'run_finish.dart';
+
+final _log = Logger('online.run');
+
+/// Maximum time [AiRunOptions.onStart] may take before timing out as `false`
+/// (abandoned) and releasing the install queue slot.
+const onStartTimeout = Duration(seconds: 5);
 
 /// Optional per-call controls for AI source runs on `StreamingRunClient` and
 /// `OnlineBrowseClient`. Passing `null` keeps the default Online-tab behaviour.
@@ -27,12 +37,17 @@ class AiRunOptions {
   /// When false, skips the fire-and-forget album refresh in `finishOnlineRun`.
   final bool refreshAlbums;
 
-  /// Awaited at the queue turn after the lock check and right before
-  /// `PluginRunner.run`. Returning `false` or throwing aborts the call as
-  /// `OnlineAbandoned` without dispatching the runner or retrying.
+  /// Awaited at the queue turn after the lock check and right before the
+  /// post-gate lock recheck and `PluginRunner.run`. Bounded by
+  /// [onStartTimeout]; returning `false`, throwing, timing out, or turn
+  /// cancellation settles immediately as `OnlineAbandoned` without dispatching
+  /// the runner or retrying.
   final Future<bool> Function(PluginRunRequest request)? onStart;
 
-  /// Called with the raw [RunOutcome] right after `PluginRunner.run` returns.
+  /// Synchronous observer called with the raw [RunOutcome] right after
+  /// `PluginRunner.run` returns. Must be synchronous (async closures are not
+  /// awaited); thrown errors are caught and logged by type only without
+  /// changing the run outcome or queue retry.
   final void Function(RunOutcome outcome)? onFinish;
 }
 
@@ -52,9 +67,31 @@ Future<bool> isInstallLocked(
 
 typedef _TurnOutcome = ({RunOutcome outcome, bool aborted});
 
+Future<bool> _awaitOnStart(
+  Future<bool> Function(PluginRunRequest request) onStart,
+  PluginRunRequest request,
+  RunCancel turn,
+) {
+  if (turn.isCancelled) return Future<bool>.value(false);
+  final done = Completer<bool>();
+  void finish(bool allowed) {
+    if (!done.isCompleted) done.complete(allowed);
+  }
+
+  final timer = Timer(onStartTimeout, () => finish(false));
+  final unlisten = turn.listen(() => finish(false));
+  Future<bool>.sync(() => onStart(request))
+      .then(finish, onError: (Object _) => finish(false));
+  return done.future.whenComplete(() {
+    timer.cancel();
+    unlisten();
+  });
+}
+
 /// Runs [request] on [queue] with optional fail-closed [lockedIds] check at
-/// the turn and optional [aiOptions]. Handles `QueueWaitExceeded` as `busy`
-/// and `onStart` refusal/throw as `OnlineAbandoned`.
+/// the turn (and again after [AiRunOptions.onStart]) and optional [aiOptions].
+/// Handles `QueueWaitExceeded` as `busy` and `onStart` refusal/throw/timeout
+/// as `OnlineAbandoned`.
 Future<OnlineResult<T>> runQueuedOnline<T>({
   required InstallRunQueue queue,
   required PluginRunner runner,
@@ -96,30 +133,38 @@ Future<OnlineResult<T>> runQueuedOnline<T>({
         }
         final onStart = aiOptions?.onStart;
         if (onStart != null) {
-          final bool allowed;
-          try {
-            allowed = await onStart(request);
-          } on Object {
+          final allowed = await _awaitOnStart(onStart, request, turn);
+          if (!allowed || turn.isCancelled) {
             return (
               outcome: const RunCancelled(RunCancelReason.caller),
               aborted: true,
             );
           }
-          if (!allowed) {
-            return (
-              outcome: const RunCancelled(RunCancelReason.caller),
-              aborted: true,
-            );
-          }
-          if (turn.isCancelled) {
-            return (
-              outcome: const RunCancelled(RunCancelReason.caller),
-              aborted: false,
-            );
+          // Recheck lock after the asynchronous gate (fail closed), then cancel.
+          if (lockedIds != null) {
+            if (await isInstallLocked(lockedIds, installId)) {
+              return (
+                outcome: const RunUnavailable(RunUnavailableReason.noScript),
+                aborted: false,
+              );
+            }
+            if (turn.isCancelled) {
+              return (
+                outcome: const RunCancelled(RunCancelReason.caller),
+                aborted: false,
+              );
+            }
           }
         }
         final outcome = await runner.run(request, cancel: turn);
-        aiOptions?.onFinish?.call(outcome);
+        final onFinish = aiOptions?.onFinish;
+        if (onFinish != null) {
+          try {
+            onFinish(outcome);
+          } on Object catch (error) {
+            _log.warning('onFinish observer failed: ${error.runtimeType}');
+          }
+        }
         return (outcome: outcome, aborted: false);
       },
       preemptedIf: (r) => !r.aborted && endedByCaller(r.outcome),

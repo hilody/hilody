@@ -78,13 +78,14 @@ class FetchFailureInfo {
 sealed class RunOutcome {
   const RunOutcome({this.contactedHosts = const [], this.hostsMore = false});
 
-  /// Distinct hosts of non-blocked requests this run made, in first-seen
-  /// order (from the same request list the run log keeps). Empty when nothing
-  /// ran or no host was contacted.
+  /// Distinct hosts of requests actually sent in this run, in first-seen
+  /// order (recorded in the transport right before bytes go out; wildcard
+  /// manifest rules are reported as `*.base`). Empty when nothing ran or no
+  /// request reached the wire.
   final List<String> contactedHosts;
 
-  /// True when the run made more requests than the per-run cap, so additional
-  /// hosts may have been contacted beyond [contactedHosts].
+  /// True when the run contacted more distinct hosts than the per-run cap, so
+  /// additional hosts were contacted beyond [contactedHosts].
   final bool hostsMore;
 }
 

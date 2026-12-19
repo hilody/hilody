@@ -538,11 +538,17 @@ class _LateClient extends PluginHttpStreamClient {
     required Duration deadline,
     CancelToken? cancel,
     Duration? lifetime,
+    void Function()? onSending,
   }) async {
     entered.complete();
     // reuse-ok: test-real-sleep: simulated-latency: a transport that finishes the open after the job was cancelled
     await Future<void>.delayed(const Duration(milliseconds: 100));
-    return super.open(request, deadline: deadline, lifetime: lifetime);
+    return super.open(
+      request,
+      deadline: deadline,
+      lifetime: lifetime,
+      onSending: onSending,
+    );
   }
 }
 
@@ -557,6 +563,7 @@ class _FailingOpenClient extends PluginHttpStreamClient {
     required Duration deadline,
     CancelToken? cancel,
     Duration? lifetime,
+    void Function()? onSending,
   }) async => Err(failure);
 }
 
@@ -569,5 +576,6 @@ class _ThrowingClient extends PluginHttpStreamClient {
     required Duration deadline,
     CancelToken? cancel,
     Duration? lifetime,
+    void Function()? onSending,
   }) => throw StateError('client');
 }

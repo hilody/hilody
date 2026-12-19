@@ -78,23 +78,34 @@ class JobContext {
   /// or body), refused ones included.
   final List<RunLogRequest> requests = [];
 
-  /// True when the run made more requests than [_maxRecordedRequests], so
-  /// [requests] (and [contactedHosts]) is capped.
-  bool requestsCapped = false;
+  /// Most distinct hosts [contactedHosts] keeps for one run.
+  static const maxContactedHosts = 32;
 
-  /// Distinct non-empty hosts of non-blocked requests recorded in this run,
-  /// in first-seen order.
-  List<String> get contactedHosts {
-    final hosts = <String>[];
-    final seen = <String>{};
-    for (final r in requests) {
-      if (r.blocked) continue;
-      final host = r.host.toLowerCase();
-      if (host.isEmpty) continue;
-      if (seen.add(host)) hosts.add(host);
+  final List<String> _contactedHosts = [];
+  final Set<String> _contactedHostSet = {};
+
+  /// True when more than [maxContactedHosts] distinct hosts were actually sent
+  /// requests in this run.
+  bool hostsMore = false;
+
+  /// Records [host] as actually contacted (called from the transport right
+  /// before request bytes go out). Normalizes to lower-case, ignores empty
+  /// values, deduplicates in first-seen order, and caps at [maxContactedHosts].
+  void recordContactedHost(String host) {
+    final normalized = host.toLowerCase();
+    if (normalized.isEmpty || _contactedHostSet.contains(normalized)) return;
+    if (_contactedHosts.length >= maxContactedHosts) {
+      hostsMore = true;
+      return;
     }
-    return hosts.isEmpty ? const [] : List.unmodifiable(hosts);
+    _contactedHostSet.add(normalized);
+    _contactedHosts.add(normalized);
   }
+
+  /// Distinct non-empty hosts (or wildcard manifest patterns) of requests
+  /// actually sent in this run, in first-seen order.
+  List<String> get contactedHosts =>
+      _contactedHosts.isEmpty ? const [] : List.unmodifiable(_contactedHosts);
 }
 
 /// Most requests one run's record keeps.
@@ -113,6 +124,7 @@ final class AllowedFetch extends FetchJudgement {
     required this.headers,
     required this.body,
     required this.timeLeft,
+    required this.reportedHost,
   });
 
   /// Upper-case `GET` or `POST`.
@@ -125,6 +137,11 @@ final class AllowedFetch extends FetchJudgement {
 
   /// What is left of the request's deadline after the spacing wait.
   final Duration timeLeft;
+
+  /// Host to record as contacted when bytes go out: exact host for exact
+  /// manifest entries and user-saved endpoints, or the `*.base` pattern for
+  /// wildcard manifest matches.
+  final String reportedHost;
 }
 
 /// The request is not sent; [outcome] is the answer the script gets.
@@ -213,6 +230,7 @@ Future<FetchJudgement> judgeFetch(
     headers: requested.headers,
     body: request.body,
     timeLeft: left,
+    reportedHost: judged.reportedHost ?? url.host.toLowerCase(),
   );
 }
 
@@ -255,7 +273,6 @@ void recordFetch(
   int ms,
 ) {
   if (context.requests.length >= _maxRecordedRequests) {
-    context.requestsCapped = true;
     return;
   }
   final uri = Uri.tryParse(request.url);

@@ -91,11 +91,15 @@ scripts.
   by any priority waiter including non-urgent prefetch), `maxWait` (queue wait
   cap -> `busy`, applied to retry waits too when yielding), `refreshAlbums:
   false` (skips the fire-and-forget album refresh in `finishOnlineRun`),
-  `onStart` (awaited at the queue turn after the lock check and right before
-  `PluginRunner.run`; `false` or a throw aborts as `OnlineAbandoned` without
-  running or retrying, and `turn.isCancelled` is rechecked after the await),
-  and `onFinish` (receives the raw `RunOutcome`, carrying `contactedHosts` and
-  `hostsMore`).
+  `onStart` (awaited at the queue turn after the lock check and bounded by
+  `onStartTimeout` = 5 s; `false`, a throw, timeout, or turn cancellation
+  settles immediately as `OnlineAbandoned` without dispatching or retrying, no
+  failure report, and any late completion never dispatches; after `true`, the
+  Free lock is rechecked fail-closed and `turn.isCancelled` is rechecked before
+  `PluginRunner.run`), and `onFinish` (synchronous `void Function(RunOutcome)`
+  observer receiving the raw `RunOutcome` carrying `contactedHosts` and
+  `hostsMore`; thrown errors are caught and logged by error type only without
+  changing the run outcome or queue retry).
 - **Isolate output reading (`run_reads.dart`).** Outputs > 64 KiB parse on a
   worker isolate using top-level functions (never capturing client/DB closures).
   Rejected outputs call `reportRejectedOutput` with fixed reasons; `reportProxyFailure`

@@ -62,7 +62,7 @@ class StreamingRunClient {
     String? filter,
     RunCancel? cancel,
     AiRunOptions? aiOptions,
-  }) {
+  }) async {
     final request = PluginRunRequest(
       installId: installId,
       script: 'search',

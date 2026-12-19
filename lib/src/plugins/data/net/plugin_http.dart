@@ -93,10 +93,13 @@ class PluginHttpClient {
   /// Sends [request]; ends within [deadline] (the connect step is bounded by
   /// the connect limit as well). A script `user-agent` replaces
   /// [defaultUserAgent], which is sent only when the script set none.
+  /// [onSending] fires once the connection passes address checks and right
+  /// before request bytes are written.
   Future<Result<PluginHttpResponse, PluginHttpFailure>> send(
     PluginHttpRequest request, {
     required Duration deadline,
     CancelToken? cancel,
+    void Function()? onSending,
   }) {
     final session = newSession(request);
 
@@ -114,7 +117,7 @@ class PluginHttpClient {
     final timer = Timer(deadline, () => abort(session.timeoutKind));
     final unlisten = cancel?.listen(() => abort(PluginHttpFailure.cancelled));
     if (!result.isCompleted) {
-      _exchange(session, request).then(
+      _exchange(session, request, onSending: onSending).then(
         (ok) {
           if (!result.isCompleted) result.complete(Ok(ok));
         },
@@ -179,9 +182,10 @@ class PluginHttpClient {
 
   Future<PluginHttpResponse> _exchange(
     PluginHttpSession session,
-    PluginHttpRequest request,
-  ) async {
-    final response = await session.start(request);
+    PluginHttpRequest request, {
+    void Function()? onSending,
+  }) async {
+    final response = await session.start(request, onSending: onSending);
     final body = await readCappedBody(
       response,
       pluginMaxResponseBytes,
@@ -239,9 +243,14 @@ class PluginHttpSession {
   }
 
   /// Sends [request] and returns once the response head is in; redirects are
-  /// not followed and the connection is not kept alive.
-  Future<HttpClientResponse> start(PluginHttpRequest request) async {
+  /// not followed and the connection is not kept alive. [onSending] fires once
+  /// the pinned connection is ready and right before request bytes go out.
+  Future<HttpClientResponse> start(
+    PluginHttpRequest request, {
+    void Function()? onSending,
+  }) async {
     final call = await _client.openUrl(request.method, request.url);
+    ensureActive();
     call
       ..followRedirects = false
       ..persistentConnection = false;
@@ -252,7 +261,10 @@ class PluginHttpSession {
     }
     if (request.method == 'POST') {
       call.contentLength = request.body.length;
-      if (request.body.isNotEmpty) call.add(request.body);
+    }
+    onSending?.call();
+    if (request.method == 'POST' && request.body.isNotEmpty) {
+      call.add(request.body);
     }
     final response = await call.close();
     ensureActive();
