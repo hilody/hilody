@@ -138,7 +138,9 @@ trio). Readers always use stored columns and never recompute keys. Changing
       fields only, no URLs); `effectiveCapped = capped || snapshot.capped`
       normalizes persisted `snapshot_json`, `SavedItemSave.capped`, and drop
       suppression (`effectiveCapped` forces `complete = false`) to one source of
-      truth. Saving a
+      truth. A partial, uncapped refresh keeps the saved `trackCount` and
+      `capped` of the snapshot; a complete or capped refresh writes the new
+      totals. Saving a
       non-saved item uses `insertOrRevive` (`reviveColumns: {'snapshot_json',
       'saved_at'}`), clears old `saved_item_tracks` rows/tombstones, and inserts
       fresh rows. Saving or refreshing an already-saved item preserves

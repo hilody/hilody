@@ -265,8 +265,11 @@ tiles, top result, menus).
   `unsaveItemAndSay`. Opening an album or playlist detail page
   (`OnlineDetailPage` in `detail_page.dart`) fires unawaited
   `OnlineTrackWriter.refreshSavedItem` on the first `DetailLoaded` and at most
-  once more when paging reaches `next == null` (`complete: loaded.next == null
-  && !loaded.capped`; failures logged by `runtimeType` only).
+  once more when paging reaches `next == null` (`complete` only when
+  `next == null`, the list is not capped and has at most 1,000 tracks; a page
+  over 1,000 tracks refreshes as capped; failures logged by `runtimeType`
+  only). A paged save whose loader stopped early (repeated token or page
+  limit) passes `complete: false`.
   Menus (`OnlineSongEntry`, `OnlineCardActions`,
   `OnlineSavePlaylist`/`SaveAllLoader`, `OnlineRadio`) write DB only on action
   and gate copy/open via `copyableLinkProvider` (`persistableCoverUrl`).
