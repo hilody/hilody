@@ -13,6 +13,8 @@ import 'k_row_edges.dart';
 /// Centred dialog using the theme's soft shape with a fixed card width of
 /// [maxWidth] ([KLayout.dialog]; [KLayout.dialogWide] for the wide ones),
 /// clamped to the window minus the dialog's inset padding on narrow screens.
+/// A `Dialog` returned by [builder] with its own `constraints` ignores
+/// [maxWidth].
 Future<T?> showKDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,

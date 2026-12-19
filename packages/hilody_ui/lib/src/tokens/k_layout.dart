@@ -25,7 +25,7 @@ abstract final class KLayout {
   static const double settingsWide = 760;
   static const double dialog = 440;
 
-  /// Wide dialog: playlist Edit, song info.
+  /// Wide dialog / overlay box: custom cover picker, song info, full lyrics.
   static const double dialogWide = 620;
   static const double sheet = 640;
 

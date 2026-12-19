@@ -30,9 +30,11 @@ import 'package:material_ui/material_ui.dart'
     show
         AlertDialog,
         Brightness,
+        Dialog,
         FilledButton,
         ListView,
         Locale,
+        Material,
         MaterialApp,
         Scaffold,
         TextButton,
@@ -366,6 +368,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('https://raw.example.org/plugins.json'), findsOneWidget);
       expect(tester.widget<FilledButton>(_addButton).onPressed, isNotNull);
+    });
+
+    testWidgets('wide window keeps the add-repository card at 440 dp', (
+      tester,
+    ) async {
+      await pumpPlugins(
+        tester,
+        _fixture(),
+        location: _path,
+        size: const Size(1300, 900),
+      );
+      await _openAdd(tester);
+      final cardWidth = tester
+          .getSize(
+            find
+                .descendant(
+                  of: find.byType(Dialog),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .width;
+      expect(cardWidth, KLayout.dialog);
     });
   });
 

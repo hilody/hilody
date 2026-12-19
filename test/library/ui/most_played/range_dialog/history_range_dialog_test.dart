@@ -567,7 +567,10 @@ void main() {
         find.widgetWithText(TextButton, 'Cancel'),
       );
       final saveRect = tester.getRect(find.widgetWithText(TextButton, 'Save'));
-      expect(footerRect.right, moreOrLessEquals(pickerRect.right - 16, epsilon: 1));
+      expect(
+        footerRect.right,
+        moreOrLessEquals(pickerRect.right - 16, epsilon: 1),
+      );
       expect(saveRect.right, moreOrLessEquals(footerRect.right, epsilon: 1));
       expect(cancelRect.right, lessThan(saveRect.left));
       expect(cancelRect.left, greaterThan(footerRect.left));
@@ -589,11 +592,34 @@ void main() {
       // If wrapped onto two lines, Cancel is also right-aligned; if on one line,
       // Cancel sits just left of Save (still away from the left edge).
       if (cancelRect.bottom <= saveRect.top + 1) {
-        expect(cancelRect.right, moreOrLessEquals(footerRect.right, epsilon: 1));
+        expect(
+          cancelRect.right,
+          moreOrLessEquals(footerRect.right, epsilon: 1),
+        );
       } else {
         expect(cancelRect.right, lessThan(saveRect.left));
       }
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('wide window keeps the range dialog card at 380 dp', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1300, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await _open(tester);
+    final cardWidth = tester
+        .getSize(
+          find
+              .descendant(
+                of: find.byType(Dialog),
+                matching: find.byType(Material),
+              )
+              .first,
+        )
+        .width;
+    expect(cardWidth, 380);
   });
 }
