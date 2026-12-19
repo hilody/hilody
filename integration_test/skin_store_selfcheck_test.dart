@@ -137,6 +137,10 @@ void main() {
         () => field.evaluate().isNotEmpty,
         what: 'SkinStorePage search TextField',
       );
+      // Tap first: after a round trip to Xem thử the field has lost its text
+      // input connection and enterText alone changes nothing.
+      await tester.tap(field.first);
+      await tester.pump();
       await tester.enterText(field.first, query);
       await app.pumpUntil(
         () => container.read(skinStoreFilterProvider).query == query,
