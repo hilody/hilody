@@ -8,27 +8,11 @@ import '../../../domain/cloud/cloud_folder.dart';
 import '../../../domain/cloud/remote_entry.dart';
 import '../../../domain/cloud/remote_revision.dart';
 import '../../../domain/cloud/source_error.dart';
+import '../../../domain/cloud/webdav_sidecar_match.dart';
 import '../../../domain/net/source_priority.dart';
 import '../propfind_parser.dart';
 import '../webdav_depth1.dart';
 import '../webdav_provider.dart';
-
-const _maxBrowseSidecarCoverBytes = 32 * 1024 * 1024;
-
-RemoteEntry? _matchSidecarCover(
-  Map<String, RemoteEntry> siblings,
-  String stem,
-) {
-  for (final name in [stem, 'cover', 'folder', 'front']) {
-    for (final ext in const ['jpg', 'jpeg', 'png']) {
-      final entry = siblings['$name.$ext'];
-      if (entry != null && (entry.size ?? 0) <= _maxBrowseSidecarCoverBytes) {
-        return entry;
-      }
-    }
-  }
-  return null;
-}
 
 Future<Result<T, SourceError>> _result<T>(Future<T> Function() run) async {
   try {
@@ -98,7 +82,7 @@ final class WebDavFolderBrowse implements FolderCloudBrowse {
         () {
           final stem = fileStemOf(item.key).toLowerCase();
           final lrc = sidecars['$stem.lrc'];
-          final cover = _matchSidecarCover(sidecars, stem);
+          final cover = matchWebDavSidecarCover(sidecars, stem);
           return CloudSongItem(
             accountUid: accountUid,
             locator: item.key,
@@ -109,6 +93,7 @@ final class WebDavFolderBrowse implements FolderCloudBrowse {
             lrcRevision: lrc == null ? null : encodeRemoteRevision(lrc),
             coverLocator: cover?.locator,
             coverRevision: cover == null ? null : encodeRemoteRevision(cover),
+            sidecarsListed: true,
           );
         }(),
     ];

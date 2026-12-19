@@ -147,7 +147,9 @@ Audio file / .lrc ──► Rust read_embedded_lyrics / lrc_file_read
     WebDAV rows only when `track_details.lrc_locator` is non-empty so missing
     sidecars incur no network request, while unscanned browsed `remote` WebDAV
     rows fall back to the sibling `<stem>.lrc` path when `lrc_locator` is not
-    yet recorded). Audio path and playability come exclusively from
+    yet recorded, with known-absent sidecars from Depth-1 browse and 404 misses
+    cached per song for the session in `CloudLyricsImpl`). Audio path and
+    playability come exclusively from
     `PlayableResolver`.
   - `lyrics_choice_store.dart` / `lyricsChoiceCommandsProvider` expose
     `setOff`, `setFile`, `clear`, and `toggle` on `track_lyrics_choices`.

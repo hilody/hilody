@@ -250,37 +250,51 @@ extension _Events on PlayerController {
   /// marked bad and the queue moves on (the same for files and remote tracks).
   Future<void> _skipFailed(
     EngineToken token, {
+    RemoteOrigin? origin,
     required TrackFailed Function(String title) notice,
   }) async {
     final item = _queue.items.where((i) => i.entryId == token.entryId);
     final title = item.isEmpty ? '' : await _titles.titleOf(item.first.trackId);
     if (_abandoned) return;
     final built = notice(title);
-    final TrackFailed emitted;
-    if (built.cause == RemoteFailureCause.gone && built.sourceName != null) {
+    final PlaybackNotice emitted;
+    if (built.cause == RemoteFailureCause.gone &&
+        built.sourceName != null &&
+        origin != null) {
       final prev = _firstGone;
-      if (prev != null && prev.sourceName == built.sourceName) {
-        final total = prev.count + 1;
-        _firstGone = (
-          title: prev.title,
-          sourceName: prev.sourceName,
-          count: total,
-        );
-        emitted = TrackFailed(
-          prev.title,
-          sourceName: prev.sourceName,
-          cause: built.cause,
-          code: built.code,
-          count: total,
-          retry: built.retry,
-        );
-      } else {
+      if (prev == null) {
         _firstGone = (
           title: built.title,
+          origin: origin,
           sourceName: built.sourceName,
-          count: 1,
+          entryIds: {token.entryId},
         );
         emitted = built;
+      } else {
+        prev.entryIds.add(token.entryId);
+        if (prev.origin == origin && prev.sourceName != null) {
+          emitted = TrackFailed(
+            prev.title,
+            sourceName: prev.sourceName,
+            cause: built.cause,
+            code: built.code,
+            count: prev.entryIds.length,
+            retry: built.retry,
+          );
+        } else {
+          // Mixed origins keep the first skipped title with neutral wording.
+          _firstGone = (
+            title: prev.title,
+            origin: null,
+            sourceName: null,
+            entryIds: prev.entryIds,
+          );
+          emitted = TrackSkipped(
+            prev.title,
+            UnplayableReason.missing,
+            prev.entryIds.length,
+          );
+        }
       }
     } else {
       _firstGone = null;
@@ -305,7 +319,6 @@ extension _Events on PlayerController {
       if (_abandoned) return;
       if (i == null) {
         _intent = PlayIntent.stopped;
-        _notice(const QueueEnd());
         return;
       }
       _jump(i, user: false, notifyRepeatDrop: false);

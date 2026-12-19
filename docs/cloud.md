@@ -175,9 +175,13 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   updating `cloud.accounts` via `touch(uid)` (`touchThrottle` 1 min/account), and
   for live signed-in Subsonic accounts schedules unawaited
   `SubsonicSongRefresh.refresh(trackId)` deduplicated in-flight and throttled
-  per track (`refreshThrottle` 30 s, bounded 512-entry LRU; errors swallowed,
-  logged by kind/type only); `songDetailsProvider` shares this via
-  `cloudSubsonicSongRefreshProvider`. WebDAV never refreshes on demand.
+  per track (`refreshThrottle` 30 s, bounded 512-entry LRU; metadata auth and
+  network errors stay on the metadata path without invalidating active playback,
+  logged by kind/type only); `songDetailsProvider` (`cloudSubsonicSongRefreshProvider`)
+  and tapping a dimmed gone Subsonic row (`cloudGoneRetryProvider`) share this
+  throttle. For WebDAV rows missing `cover_key` with a stored `cover_src`,
+  playback start imports the sidecar cover on demand via the shared
+  `webDavBrowseCoverImportProvider`. WebDAV never refreshes tags on demand.
 - **`CloudLyrics` (`lib/src/library/domain/cloud/cloud_lyrics.dart`, `cloud_lyrics_impl.dart`):**
   `CloudLyricsImpl` (`cloudLyricsServiceProvider` -> `cloudLyricsProvider`) calls
   `StorageProvider.fetchLyrics` (Subsonic or WebDAV `.lrc`), keeps 512-entry
@@ -211,14 +215,15 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   stores image ID in `track_details.cover_src`, dedupes `(source, coverRef)`,
   rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB, and writes
   `cover_colors` with `cover_key`.
-  `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`
-  and `songDetailsProvider`) runs coalesced refresh (10 s scan deadline with
-  `deadlineIncludesQueue`, unchanged-revision skip while still importing a
-  missing cover, code 70 -> `cloud_gone`, keeps membership/ratings/status,
-  notifies `TrackNameTable` updates and resolves affected album grouping on
-  write). Subsonic stream error 70 in `CloudRemotePlayback` also marks the track
-  `cloud_gone` before failing open so the row dims immediately while staying in
-  the Library.
+  `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`,
+  `songDetailsProvider`, and `cloudGoneRetryProvider`) runs coalesced refresh
+  (10 s scan deadline with `deadlineIncludesQueue`, unchanged-revision skip
+  while still importing a missing cover, metadata-version CAS that merges
+  concurrent artwork writes inside the transaction, code 70 -> `cloud_gone`,
+  keeps membership/ratings/status, notifies `TrackNameTable` updates and
+  resolves affected album grouping on write). Subsonic stream error 70 in
+  `CloudRemotePlayback` also marks the track `cloud_gone` before failing open
+  or mid-stream so the row dims immediately while staying in the Library.
 
 ## WebDAV adapter and range tags
 
@@ -324,12 +329,19 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   metered; caches non-image/empty as no-cover, never transient errors).
 - **`BrowseTrackWriter` (`browseTrackWriterProvider`):** `ensureTrack` inserts/promotes
   `CloudSongItem`s in one tx (never downgrades `present`->`remote` or overwrites
-  tags; clears `cloud_gone`; backfills missing cover/sidecar refs; safely
-  relinks uniquely matched same-account `cloud_gone` Subsonic rows by exact
-  title/artist/album/duration via `relocateTrack`; Subsonic:
-  `buildSubsonicTrackRow`; WebDAV: `present` in live folders else `remote`), and
-  imports up to `maxBrowseEnsureCoverImports` (16) missing Subsonic or WebDAV
-  sidecar covers asynchronously off the playback path. `addToLibrary` (1..1000 `maxBrowseLibraryAdd`,
+  tags; clears `cloud_gone`; refreshes changed WebDAV sidecar refs and invalidates
+  obsolete art on remote rows while preserving scanned `present` ownership;
+  Subsonic: `buildSubsonicTrackRow`; WebDAV: `present` in live folders else
+  `remote`), caches known-absent WebDAV `.lrc` sidecars in `CloudLyricsImpl` for
+  the session, and imports up to `maxBrowseEnsureCoverImports` (16) missing
+  Subsonic or WebDAV sidecar covers asynchronously off the playback path,
+  prioritizing `priorityIndex` (the selected track) via shared cover importers.
+  Saved refreshes and library-save paths (`refreshSavedItem`, `saveItem`,
+  `addToLibrary`, `saveAsNewPlaylist`) also safely relink uniquely matched
+  same-account `cloud_gone` Subsonic rows by exact title/artist/album/duration
+  via `relocateTrack`, refreshing browse tags, invalidating changed/removed
+  artwork, and leaving `revision` unset so the next detail `getSong` still runs.
+  `addToLibrary` (1..1000 `maxBrowseLibraryAdd`,
   outside tx) batches `track_details.cover_src` conflict updates, adds
   membership, resolves affected album grouping via `albumGroupingRunnerProvider`
   wired onto `browseTrackWriterProvider` (logging operational pass failures

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:drift/drift.dart' show Variable;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 
 import '../../../../database/database.dart';
@@ -208,6 +209,10 @@ class CloudRemotePlayback implements RemotePlayback, CloudRouteHub {
       scanError: row.readNullable<String>('scan_error'),
     );
   }
+
+  @visibleForTesting
+  Future<void> markCloudGoneForTest(String uid, int trackId, String locator) =>
+      _markCloudGone(uid, trackId, locator);
 
   Future<void> _markCloudGone(String uid, int trackId, String locator) async {
     if (_closed) return;

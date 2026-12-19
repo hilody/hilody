@@ -70,6 +70,7 @@ final class CloudSongItem {
     this.lrcRevision,
     this.coverLocator,
     this.coverRevision,
+    this.sidecarsListed = false,
   });
 
   final String accountUid;
@@ -82,6 +83,10 @@ final class CloudSongItem {
   final String? lrcRevision;
   final String? coverLocator;
   final String? coverRevision;
+
+  /// True when a folder listing already checked sibling sidecars for this item,
+  /// so null [lrcLocator] / [coverLocator] means the sidecar is absent.
+  final bool sidecarsListed;
 
   /// Returns a snapshot whose nested tag lists cannot be mutated by the caller.
   CloudSongItem frozen() {
@@ -97,6 +102,7 @@ final class CloudSongItem {
       lrcRevision: lrcRevision,
       coverLocator: coverLocator,
       coverRevision: coverRevision,
+      sidecarsListed: sidecarsListed,
       serverTags: tags.frozen(),
     );
   }

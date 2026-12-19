@@ -105,6 +105,14 @@ final class SubsonicSongRefresh {
     );
   }
 
+  bool _sameTrackVersion(_Target a, _Target b) =>
+      a.sourceId == b.sourceId &&
+      a.uid == b.uid &&
+      a.locator == b.locator &&
+      a.revision == b.revision &&
+      a.error == b.error &&
+      a.albumBaseTitleKey == b.albumBaseTitleKey;
+
   Future<void> _refresh(int id, CancelToken cancel) async {
     final old = await _target(id);
     if (old == null || cancel.isCancelled) return;
@@ -126,7 +134,8 @@ final class SubsonicSongRefresh {
           e.statusCode == 70 &&
           old.error != 'cloud_gone') {
         await db.transaction(() async {
-          if (await _target(id) == old && current()) {
+          final latest = await _target(id);
+          if (latest != null && _sameTrackVersion(latest, old) && current()) {
             await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
               const TracksCompanion(scanError: Value('cloud_gone')),
             );
@@ -141,32 +150,53 @@ final class SubsonicSongRefresh {
     if (!current()) return;
     final ref = song.coverRef?.trim();
     final hasCoverRef = ref != null && ref.isNotEmpty;
+    final nextCoverRef = hasCoverRef ? ref : null;
     if (song.revision == old.revision && old.error == null) {
-      if (hasCoverRef && old.coverKey == null) {
-        if (old.coverRef != ref) {
-          await db.transaction(() async {
-            if (await _target(id) == old && current()) {
-              await upsertTrackDetails(
-                db,
-                TrackDetailsCompanion(trackId: Value(id), coverSrc: Value(ref)),
+      if (hasCoverRef) {
+        final needsCover = await db.transaction(() async {
+          final latest = await _target(id);
+          if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
+            return false;
+          }
+          if (latest.coverRef != nextCoverRef) {
+            await upsertTrackDetails(
+              db,
+              TrackDetailsCompanion(
+                trackId: Value(id),
+                coverSrc: Value(nextCoverRef),
+              ),
+            );
+            if (latest.coverKey != null) {
+              await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+                const TracksCompanion(
+                  coverKey: Value(null),
+                  coverScanVersion: Value(0),
+                  coverError: Value(null),
+                ),
               );
             }
-          });
-        }
-        if (current()) {
+            return true;
+          }
+          return latest.coverKey == null;
+        });
+        if (needsCover && current()) {
           await covers.load(old.sourceId, ref, client, cancel);
         }
       }
       return;
     }
-    final changed = old.coverRef != song.coverRef;
     final affectedAlbums = <String>{?old.albumBaseTitleKey};
+    var needsCoverLoad = false;
     final written = await db.transaction(() async {
-      if (await _target(id) != old || !current()) return false;
+      final latest = await _target(id);
+      if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
+        return false;
+      }
+      final coverChanged = latest.coverRef != nextCoverRef;
       final built = buildSubsonicRow(
         song,
-        sourceId: old.sourceId,
-        sourceUid: old.uid,
+        sourceId: latest.sourceId,
+        sourceUid: latest.uid,
         now: DateTime.now().millisecondsSinceEpoch,
         readRules: readRules?.call(),
       );
@@ -174,9 +204,9 @@ final class SubsonicSongRefresh {
         affectedAlbums.add(nextKey);
       }
       final row = built.row.copyWith(
-        coverKey: changed ? const Value(null) : const Value.absent(),
-        coverScanVersion: changed ? const Value(0) : const Value.absent(),
-        coverError: changed ? const Value(null) : const Value.absent(),
+        coverKey: coverChanged ? const Value(null) : const Value.absent(),
+        coverScanVersion: coverChanged ? const Value(0) : const Value.absent(),
+        coverError: coverChanged ? const Value(null) : const Value.absent(),
       );
       await upsertTrackSnapshot(
         db,
@@ -185,15 +215,16 @@ final class SubsonicSongRefresh {
         statusPolicy: SnapshotStatusPolicy.remoteRef,
       );
       await writeTrackNames(db, id, built.names, fresh: false);
-      if (changed) {
+      if (coverChanged) {
         await upsertTrackDetails(
           db,
           TrackDetailsCompanion(
             trackId: Value(id),
-            coverSrc: Value(song.coverRef),
+            coverSrc: Value(nextCoverRef),
           ),
         );
       }
+      needsCoverLoad = hasCoverRef && (coverChanged || latest.coverKey == null);
       return true;
     });
     if (written) {
@@ -210,11 +241,8 @@ final class SubsonicSongRefresh {
         }
       }
     }
-    if (written &&
-        hasCoverRef &&
-        (changed || old.coverKey == null) &&
-        current()) {
-      await covers.load(old.sourceId, ref, client, cancel);
+    if (written && needsCoverLoad && current()) {
+      await covers.load(old.sourceId, ref!, client, cancel);
     }
   }
 }

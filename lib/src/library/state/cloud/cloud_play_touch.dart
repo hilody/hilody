@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart';
 import '../../../database/state/database_providers.dart';
+import '../../../foundation/async/cancel_token.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/state/network_cost_provider.dart';
 import '../../../platform/state/platform_providers.dart';
@@ -17,6 +18,8 @@ import '../../data/cloud/playback/cloud_account_sessions.dart';
 import '../../data/cloud/playback/cloud_remote_playback.dart';
 import '../../data/cloud/subsonic/subsonic_cover_import.dart';
 import '../../data/cloud/subsonic/subsonic_song_refresh.dart';
+import '../../data/cloud/webdav/webdav_browse_cover_import.dart';
+import '../../data/cloud/webdav/webdav_sidecars.dart';
 import '../../domain/scan/read_rules.dart';
 import '../scan/album_grouping_settings.dart';
 import '../scan/read_rules_settings.dart';
@@ -55,15 +58,42 @@ final cloudPlaybackProvider = Provider<CloudRemotePlayback>((ref) {
   return playback;
 });
 
+/// Session-scoped LRU cache of known-missing cloud lyrics shared between
+/// Depth-1 WebDAV browse writes and [cloudLyricsServiceProvider].
+final cloudLyricsMissCacheProvider = Provider<CloudLyricsMissCache>((ref) {
+  final cache = CloudLyricsMissCache();
+  ref.onDispose(cache.clear);
+  return cache;
+});
+
 /// Cloud lyrics reader plugged into `cloudLyricsProvider` at the composition
 /// root.
 final cloudLyricsServiceProvider = Provider<CloudLyricsImpl>((ref) {
   final service = CloudLyricsImpl.fromSessions(
     ref.watch(cloudAccountSessionsProvider),
+    misses: ref.watch(cloudLyricsMissCacheProvider),
   );
   ref.onDispose(service.dispose);
   return service;
 });
+
+/// Shared Subsonic artwork importer so browse writes and playback refreshes
+/// share one in-flight download map.
+final subsonicCoverImportProvider = Provider<SubsonicCoverImport>(
+  (ref) => SubsonicCoverImport(
+    ref.watch(appDatabaseProvider),
+    ref.watch(appPathsProvider).cacheDir.path,
+  ),
+);
+
+/// Shared WebDAV sidecar artwork importer so browse writes and playback
+/// transitions share one in-flight download map.
+final webDavBrowseCoverImportProvider = Provider<WebDavBrowseCoverImport>(
+  (ref) => WebDavBrowseCoverImport(
+    ref.watch(appDatabaseProvider),
+    ref.watch(appPathsProvider).cacheDir.path,
+  ),
+);
 
 /// Optional hook triggered when opening Song Info for a Subsonic track.
 /// Inert by default so widget tests run without cloud services; overridden at
@@ -81,6 +111,7 @@ class CloudPlayTouch {
     required this.touchAccount,
     required this.refreshSubsonic,
     required this.isAccountReady,
+    this.importWebDavCover,
     this.onError,
     DateTime Function()? now,
     this.touchThrottle = const Duration(minutes: 1),
@@ -92,6 +123,13 @@ class CloudPlayTouch {
   final Future<void> Function(String uid) touchAccount;
   final Future<void> Function(int trackId) refreshSubsonic;
   final bool Function(String uid) isAccountReady;
+  final Future<void> Function(
+    int sourceId,
+    String uid,
+    String coverLocator,
+    String coverSrc,
+  )?
+  importWebDavCover;
   final void Function(Object error, StackTrace stackTrace)? onError;
   final DateTime Function() _now;
   final Duration touchThrottle;
@@ -138,6 +176,51 @@ class CloudPlayTouch {
     if (_disposed) return;
     if (source.kind == SourceKind.subsonic) {
       refreshSubsonicSong(id, uid: source.uid);
+    } else if (source.kind == SourceKind.webdav) {
+      _maybeImportWebDavCover(id.value, source.uid);
+    }
+  }
+
+  void _maybeImportWebDavCover(int trackId, String uid) {
+    final runImport = importWebDavCover;
+    if (_disposed || runImport == null || !isAccountReady(uid)) return;
+    unawaited(_runWebDavCover(trackId, uid, runImport));
+  }
+
+  Future<void> _runWebDavCover(
+    int trackId,
+    String uid,
+    Future<void> Function(
+      int sourceId,
+      String uid,
+      String coverLocator,
+      String coverSrc,
+    )
+    runImport,
+  ) async {
+    try {
+      if (_disposed) return;
+      final row = await db
+          .customSelect(
+            'SELECT t.source_id, t.cover_key, td.cover_src '
+            'FROM tracks t '
+            'JOIN sources s ON s.id = t.source_id '
+            'LEFT JOIN track_details td ON td.track_id = t.id '
+            "WHERE t.id = ? AND s.uid = ? AND s.kind = '${SourceKind.webdav}' "
+            'AND s.deleted_at IS NULL',
+            variables: [Variable.withInt(trackId), Variable.withString(uid)],
+          )
+          .getSingleOrNull();
+      if (_disposed || row == null) return;
+      if (row.readNullable<String>('cover_key') != null) return;
+      final coverSrc = row.readNullable<String>('cover_src');
+      if (coverSrc == null || coverSrc.isEmpty) return;
+      final coverLocator = WebDavSidecars.coverPath(coverSrc);
+      if (coverLocator.isEmpty) return;
+      await runImport(row.read<int>('source_id'), uid, coverLocator, coverSrc);
+    } on Object catch (e, st) {
+      _log.fine('webdav play cover import failed (${e.runtimeType})');
+      if (!_disposed) onError?.call(e, st);
     }
   }
 
@@ -254,14 +337,15 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
   final sessions = ref.watch(cloudAccountSessionsProvider);
   final sync = ref.watch(cloudSyncProvider);
   final albumGrouping = ref.watch(albumGroupingRunnerProvider);
-  final covers = SubsonicCoverImport(
-    db,
-    ref.watch(appPathsProvider).cacheDir.path,
-  );
+  final covers = ref.watch(subsonicCoverImportProvider);
+  final webDavCovers = ref.watch(webDavBrowseCoverImportProvider);
   final refresher = SubsonicSongRefresh(
     db,
     clientFor: sessions.subsonicClientFor,
-    reportAuthFailed: (uid) async => sessions.reportAuthFailed(uid),
+    // Metadata 401 stays on the metadata path so active playback sessions are
+    // never invalidated by a background getSong failure.
+    reportAuthFailed: (_) async =>
+        _log.fine('subsonic song refresh auth failed'),
     covers: covers,
     readRules: () =>
         ref.mounted ? ref.read(currentReadRulesProvider) : LibraryReadRules(),
@@ -277,6 +361,19 @@ final cloudPlayTouchProvider = Provider<CloudPlayTouch>((ref) {
       await sessions.ready;
       if (!ref.mounted) return;
       await refresher.refresh(trackId);
+    },
+    importWebDavCover: (sourceId, uid, coverLocator, coverSrc) async {
+      await sessions.ready;
+      if (!ref.mounted) return;
+      final provider = sessions.providerFor(uid);
+      if (provider == null) return;
+      await webDavCovers.load(
+        sourceId,
+        coverLocator: coverLocator,
+        coverSrc: coverSrc,
+        provider: provider,
+        cancel: CancelToken(),
+      );
     },
     isAccountReady: (uid) =>
         ref.mounted && sync.status(uid).phase != SyncPhase.needsLogin,

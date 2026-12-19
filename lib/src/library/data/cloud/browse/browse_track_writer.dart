@@ -14,6 +14,7 @@ import '../../../../media/domain/track_id.dart';
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../../storage/domain/cloud/storage_provider.dart';
+import '../../../../storage/domain/cloud/webdav_sidecar_match.dart';
 import '../../../domain/membership/library_membership.dart';
 import '../../../domain/membership/saved_items.dart';
 import '../../../domain/scan/read_rules.dart';
@@ -44,11 +45,13 @@ final _log = Logger('library.cloud.browse_track_writer');
 typedef _ExistingRow = ({
   int id,
   String status,
+  String? revision,
   String? scanError,
   String? albumBaseTitleKey,
   String? coverKey,
   String? coverSrc,
   String? lrcLocator,
+  String? lrcRevision,
 });
 
 typedef _GoneCandidate = ({
@@ -70,6 +73,15 @@ typedef _RelinkKey = ({
   int durationMs,
 });
 
+typedef _WebDavSidecarRow = ({
+  int trackId,
+  String? lrcLocator,
+  String? lrcRevision,
+  String? coverSrc,
+});
+
+typedef _NoLrcHint = ({String locator, String? revision});
+
 typedef _EnsureOutcome = ({
   List<TrackId> ids,
   int sourceId,
@@ -78,6 +90,8 @@ typedef _EnsureOutcome = ({
   bool wroteNames,
   Set<String> affectedAlbumBaseTitles,
   List<CloudSongItem> missingCoverItems,
+  List<_NoLrcHint> noWebDavLrc,
+  Set<String> updatedWebDavLrc,
 });
 
 /// Receipt returned by [BrowseTrackWriter.saveAsNewPlaylist] so Undo can
@@ -104,6 +118,8 @@ class BrowseTrackWriter {
     this.clientFor,
     this.webDavCovers,
     this.webDavProviderFor,
+    this.onNoWebDavLrc,
+    this.onWebDavLrcUpdated,
     int Function()? now,
     this.readRules,
     this.runLibraryPasses,
@@ -114,6 +130,9 @@ class BrowseTrackWriter {
   final FutureOr<SubsonicClient?> Function(String uid)? clientFor;
   final WebDavBrowseCoverImport? webDavCovers;
   final FutureOr<StorageProvider?> Function(String uid)? webDavProviderFor;
+  final void Function(String uid, String lrcLocator, {String? revision})?
+  onNoWebDavLrc;
+  final void Function(String uid, String lrcLocator)? onWebDavLrcUpdated;
   final int Function() _now;
   final LibraryReadRules Function()? readRules;
   final Future<void> Function(Set<String> baseTitleKeys)? runLibraryPasses;
@@ -123,17 +142,19 @@ class BrowseTrackWriter {
   ///
   /// Runs in one transaction, reading live library folders inside it. Existing
   /// `present`/`remote` rows are kept untouched (except clearing a stale
-  /// `cloud_gone` error and backfilling missing cover/sidecar refs);
+  /// `cloud_gone` error and updating remote cover/sidecar refs);
   /// `hidden`/`missing` rows are promoted to `present` (WebDAV inside a live
   /// folder) or `remote` without touching tags or user columns.
   ///
   /// After commit, asynchronously imports missing covers (bounded to
-  /// [maxBrowseEnsureCoverImports] distinct covers) off the playback path so
-  /// Now Playing and the mini player display artwork for browsed songs.
+  /// [maxBrowseEnsureCoverImports] distinct covers, prioritizing
+  /// [priorityIndex] when given) off the playback path so Now Playing and the
+  /// mini player display artwork for browsed songs.
   Future<List<TrackId>> ensureTrack(
     String accountUid,
-    List<CloudSongItem> items,
-  ) async {
+    List<CloudSongItem> items, {
+    int? priorityIndex,
+  }) async {
     final snapshot = _snapshotItems(items);
     if (snapshot.isEmpty) return const [];
     _validateItems(accountUid, snapshot);
@@ -142,11 +163,19 @@ class BrowseTrackWriter {
       () => _ensureInTx(accountUid, snapshot, stamp),
     );
     _notifyAfterCommit(outcome);
+    _syncWebDavLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
+    final priorityLocator =
+        priorityIndex != null &&
+            priorityIndex >= 0 &&
+            priorityIndex < snapshot.length
+        ? snapshot[priorityIndex].locator
+        : null;
     _importMissingCovers(
       outcome,
       accountUid,
       maxRefs: maxBrowseEnsureCoverImports,
+      priorityLocator: priorityLocator,
     );
     return outcome.ids;
   }
@@ -168,10 +197,16 @@ class BrowseTrackWriter {
     final stamp = _now();
     late _EnsureOutcome outcome;
     final added = await _db.transaction(() async {
-      outcome = await _ensureInTx(accountUid, snapshot, stamp);
+      outcome = await _ensureInTx(
+        accountUid,
+        snapshot,
+        stamp,
+        relinkGone: true,
+      );
       return addRemoteWrite(_db, outcome.ids, stamp);
     });
     _notifyAfterCommit(outcome);
+    _syncWebDavLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
     if (outcome.sourceKind == SourceKind.subsonic) {
       _importCovers(outcome.sourceId, accountUid, snapshot);
@@ -201,7 +236,7 @@ class BrowseTrackWriter {
     final stamp = _now();
     late _EnsureOutcome outcome;
     final saved = await _db.transaction(() async {
-      outcome = await _ensureInTx(accountUid, unique, stamp);
+      outcome = await _ensureInTx(accountUid, unique, stamp, relinkGone: true);
       return (await saveItemWrite(
         _db,
         sourceId: outcome.sourceId,
@@ -217,6 +252,7 @@ class BrowseTrackWriter {
       ))!;
     });
     _notifyAfterCommit(outcome);
+    _syncWebDavLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
     if (outcome.sourceKind == SourceKind.subsonic) {
       _importCovers(outcome.sourceId, accountUid, unique);
@@ -250,7 +286,12 @@ class BrowseTrackWriter {
     _EnsureOutcome? outcome;
     final saved = await _db.transaction(() async {
       if (!await isSavedQuery(_db, ref)) return null;
-      final ensured = await _ensureInTx(accountUid, unique, stamp);
+      final ensured = await _ensureInTx(
+        accountUid,
+        unique,
+        stamp,
+        relinkGone: true,
+      );
       final result = await saveItemWrite(
         _db,
         sourceId: ensured.sourceId,
@@ -270,6 +311,7 @@ class BrowseTrackWriter {
     if (saved == null || outcome == null) return null;
     final committed = outcome!;
     _notifyAfterCommit(committed);
+    _syncWebDavLyricsCache(committed, accountUid);
     await _resolveAlbums(committed.affectedAlbumBaseTitles);
     if (committed.sourceKind == SourceKind.subsonic) {
       _importCovers(committed.sourceId, accountUid, unique);
@@ -292,7 +334,7 @@ class BrowseTrackWriter {
     final stamp = _now();
     late _EnsureOutcome outcome;
     final saved = await _db.transaction(() async {
-      outcome = await _ensureInTx(accountUid, unique, stamp);
+      outcome = await _ensureInTx(accountUid, unique, stamp, relinkGone: true);
       final notInLibrary = await _db
           .customSelect(
             "SELECT id FROM tracks WHERE status = 'remote' AND in_library = 0 "
@@ -314,6 +356,7 @@ class BrowseTrackWriter {
       );
     });
     _notifyAfterCommit(outcome);
+    _syncWebDavLyricsCache(outcome, accountUid);
     await _resolveAlbums(outcome.affectedAlbumBaseTitles);
     if (outcome.sourceKind == SourceKind.subsonic) {
       _importCovers(outcome.sourceId, accountUid, unique);
@@ -370,8 +413,9 @@ class BrowseTrackWriter {
   Future<_EnsureOutcome> _ensureInTx(
     String accountUid,
     List<CloudSongItem> items,
-    int now,
-  ) async {
+    int now, {
+    bool relinkGone = false,
+  }) async {
     final account = await CloudAccountsQuery(_db).live(accountUid);
     final source = account.source;
     final isWebDav = source.kind == SourceKind.webdav;
@@ -399,24 +443,45 @@ class BrowseTrackWriter {
     final newPresent = <CloudSongItem>[];
     final newRemote = <CloudSongItem>[];
     final missingCoverItems = <CloudSongItem>[];
-    final existingCoverRefs = <({int trackId, String coverSrc})>[];
-    final existingWebDavDetails =
-        <
-          ({
-            int trackId,
-            String? lrcLocator,
-            String? lrcRevision,
-            String? coverSrc,
-          })
-        >[];
+    final missingCoverLocators = <String>{};
+    final existingCoverRefs = <({int trackId, String? coverSrc})>[];
+    final backfillPresentWebDavDetails = <_WebDavSidecarRow>[];
+    final replaceRemoteWebDavDetails = <_WebDavSidecarRow>[];
+    final resetWebDavCoverIds = <int>[];
+    final noWebDavLrc = <_NoLrcHint>[];
+    final updatedWebDavLrc = <String>{};
+
+    void enqueueMissingCover(CloudSongItem item) {
+      if (missingCoverLocators.add(item.locator)) {
+        missingCoverItems.add(item);
+      }
+    }
+
+    void recordWebDavLyricsHint(CloudSongItem item, String? trackRevision) {
+      final lrc = item.lrcLocator;
+      if (lrc != null && lrc.isNotEmpty) {
+        updatedWebDavLrc.add(lrc);
+      } else if (item.sidecarsListed) {
+        final derived = derivedWebDavLrcLocator(item.locator);
+        if (derived != null) {
+          noWebDavLrc.add((locator: derived, revision: trackRevision));
+        }
+      }
+    }
 
     for (final item in uniqueItems) {
       final row = existing[item.locator];
       if (row != null) {
         idByLocator[item.locator] = row.id;
+        final willBePresent =
+            row.status == TrackStatus.present ||
+            ((row.status == TrackStatus.hidden ||
+                    row.status == TrackStatus.missing) &&
+                isWebDav &&
+                _inLiveFolder(item.locator, ranges));
         if (row.status == TrackStatus.hidden ||
             row.status == TrackStatus.missing) {
-          if (isWebDav && _inLiveFolder(item.locator, ranges)) {
+          if (willBePresent) {
             promoteToPresent.add(row.id);
           } else {
             promoteToRemote.add(row.id);
@@ -425,7 +490,7 @@ class BrowseTrackWriter {
           clearGone.add(row.id);
         }
         if (row.coverKey == null) {
-          missingCoverItems.add(item);
+          enqueueMissingCover(item);
           if (!isWebDav) {
             final coverRef = item.serverTags?.coverRef?.trim();
             if (coverRef != null &&
@@ -436,30 +501,67 @@ class BrowseTrackWriter {
           }
         }
         if (isWebDav) {
-          final lrc =
-              row.lrcLocator == null &&
-                  item.lrcLocator != null &&
-                  item.lrcLocator!.isNotEmpty
-              ? item.lrcLocator
-              : null;
-          final coverSrc = row.coverKey == null && row.coverSrc == null
-              ? _webDavCoverSrc(item)
-              : null;
-          if (lrc != null || coverSrc != null) {
-            existingWebDavDetails.add((
-              trackId: row.id,
-              lrcLocator: lrc,
-              lrcRevision: lrc == null ? null : item.lrcRevision,
-              coverSrc: coverSrc,
-            ));
+          if (willBePresent) {
+            // Preserve scanned Library ownership: only backfill null sidecars.
+            final lrc =
+                row.lrcLocator == null &&
+                    item.lrcLocator != null &&
+                    item.lrcLocator!.isNotEmpty
+                ? item.lrcLocator
+                : null;
+            final coverSrc = row.coverKey == null && row.coverSrc == null
+                ? _webDavCoverSrc(item)
+                : null;
+            if (lrc != null || coverSrc != null) {
+              backfillPresentWebDavDetails.add((
+                trackId: row.id,
+                lrcLocator: lrc,
+                lrcRevision: lrc == null ? null : item.lrcRevision,
+                coverSrc: coverSrc,
+              ));
+            }
+          } else {
+            // Browsed remote WebDAV row: refresh changed/removed sidecars.
+            final hasExplicitLrc =
+                item.lrcLocator != null && item.lrcLocator!.isNotEmpty;
+            final nextLrc = hasExplicitLrc
+                ? item.lrcLocator
+                : (item.sidecarsListed ? null : row.lrcLocator);
+            final nextLrcRev = hasExplicitLrc
+                ? item.lrcRevision
+                : (item.sidecarsListed ? null : row.lrcRevision);
+            final itemCoverSrc = _webDavCoverSrc(item);
+            final nextCoverSrc =
+                itemCoverSrc ?? (item.sidecarsListed ? null : row.coverSrc);
+            final lrcChanged =
+                nextLrc != row.lrcLocator || nextLrcRev != row.lrcRevision;
+            final coverChanged = nextCoverSrc != row.coverSrc;
+            if (lrcChanged || coverChanged) {
+              replaceRemoteWebDavDetails.add((
+                trackId: row.id,
+                lrcLocator: nextLrc,
+                lrcRevision: nextLrcRev,
+                coverSrc: nextCoverSrc,
+              ));
+            }
+            if (coverChanged) {
+              resetWebDavCoverIds.add(row.id);
+              if (nextCoverSrc != null) {
+                enqueueMissingCover(item);
+              }
+            }
+            recordWebDavLyricsHint(item, row.revision);
           }
         }
       } else {
-        missingCoverItems.add(item);
+        enqueueMissingCover(item);
         if (isWebDav && _inLiveFolder(item.locator, ranges)) {
           newPresent.add(item);
         } else {
           newRemote.add(item);
+          if (isWebDav) {
+            recordWebDavLyricsHint(item, item.revision);
+          }
         }
       }
     }
@@ -470,8 +572,14 @@ class BrowseTrackWriter {
     if (existingCoverRefs.isNotEmpty) {
       await _writeCoverRefs(existingCoverRefs);
     }
-    if (existingWebDavDetails.isNotEmpty) {
-      await _writeWebDavSidecars(existingWebDavDetails);
+    if (backfillPresentWebDavDetails.isNotEmpty) {
+      await _backfillWebDavSidecars(backfillPresentWebDavDetails);
+    }
+    if (replaceRemoteWebDavDetails.isNotEmpty) {
+      await _replaceWebDavSidecars(replaceRemoteWebDavDetails);
+    }
+    if (resetWebDavCoverIds.isNotEmpty) {
+      await _resetWebDavCovers(resetWebDavCoverIds, now);
     }
 
     final rules = readRules?.call();
@@ -482,15 +590,17 @@ class BrowseTrackWriter {
     };
 
     var remainingNewRemote = newRemote;
-    if (!isWebDav && newRemote.isNotEmpty) {
+    final skipCoverLocators = <String>{};
+    if (relinkGone && !isWebDav && newRemote.isNotEmpty) {
       remainingNewRemote = await _relinkGoneSubsonic(
         source: source,
         items: newRemote,
         now: now,
         rules: rules,
         idByLocator: idByLocator,
+        nameEntries: nameEntries,
         affectedAlbumBaseTitles: affectedAlbumBaseTitles,
-        missingCoverItems: missingCoverItems,
+        skipCoverLocators: skipCoverLocators,
       );
     }
 
@@ -521,6 +631,13 @@ class BrowseTrackWriter {
       await _writeNames(nameEntries);
     }
 
+    final filteredMissingCovers = skipCoverLocators.isEmpty
+        ? missingCoverItems
+        : [
+            for (final item in missingCoverItems)
+              if (!skipCoverLocators.contains(item.locator)) item,
+          ];
+
     return (
       ids: [for (final item in items) TrackId(idByLocator[item.locator]!)],
       sourceId: source.id,
@@ -528,7 +645,9 @@ class BrowseTrackWriter {
       sourceKind: source.kind,
       wroteNames: nameEntries.isNotEmpty,
       affectedAlbumBaseTitles: affectedAlbumBaseTitles,
-      missingCoverItems: missingCoverItems,
+      missingCoverItems: filteredMissingCovers,
+      noWebDavLrc: noWebDavLrc,
+      updatedWebDavLrc: updatedWebDavLrc,
     );
   }
 
@@ -544,8 +663,9 @@ class BrowseTrackWriter {
       final part = locators.sublist(from, end);
       final rows = await _db
           .customSelect(
-            'SELECT t.id, t.locator, t.status, t.scan_error, '
-            't.album_base_title_key, t.cover_key, td.cover_src, td.lrc_locator '
+            'SELECT t.id, t.locator, t.status, t.revision, t.scan_error, '
+            't.album_base_title_key, t.cover_key, td.cover_src, '
+            'td.lrc_locator, td.lrc_revision '
             'FROM tracks t '
             'LEFT JOIN track_details td ON td.track_id = t.id '
             'WHERE t.source_id = ? '
@@ -561,11 +681,13 @@ class BrowseTrackWriter {
         out[r.read<String>('locator')] = (
           id: r.read<int>('id'),
           status: r.read<String>('status'),
+          revision: r.readNullable<String>('revision'),
           scanError: r.readNullable<String>('scan_error'),
           albumBaseTitleKey: r.readNullable<String>('album_base_title_key'),
           coverKey: r.readNullable<String>('cover_key'),
           coverSrc: r.readNullable<String>('cover_src'),
           lrcLocator: r.readNullable<String>('lrc_locator'),
+          lrcRevision: r.readNullable<String>('lrc_revision'),
         );
       }
     }
@@ -578,52 +700,17 @@ class BrowseTrackWriter {
     required int now,
     required LibraryReadRules? rules,
     required Map<String, int> idByLocator,
+    required List<TrackNamesEntry> nameEntries,
     required Set<String> affectedAlbumBaseTitles,
-    required List<CloudSongItem> missingCoverItems,
+    required Set<String> skipCoverLocators,
   }) async {
-    final goneRows = await _db
-        .customSelect(
-          'SELECT t.id, t.locator, t.title, t.artist, t.album, t.duration_ms, '
-          't.album_base_title_key, t.cover_key, td.cover_src '
-          'FROM tracks t '
-          'LEFT JOIN track_details td ON td.track_id = t.id '
-          "WHERE t.source_id = ? AND t.scan_error = 'cloud_gone' "
-          "AND t.status = '${TrackStatus.remote}'",
-          variables: [Variable<int>(source.id)],
-          readsFrom: {_db.tracks, _db.trackDetails},
-        )
-        .get();
-    if (goneRows.isEmpty) return items;
-
-    final goneByKey = <_RelinkKey, List<_GoneCandidate>>{};
-    for (final r in goneRows) {
-      final candidate = (
-        id: r.read<int>('id'),
-        locator: r.read<String>('locator'),
-        title: r.read<String>('title'),
-        artist: r.readNullable<String>('artist'),
-        album: r.readNullable<String>('album'),
-        durationMs: r.readNullable<int>('duration_ms'),
-        albumBaseTitleKey: r.readNullable<String>('album_base_title_key'),
-        coverKey: r.readNullable<String>('cover_key'),
-        coverSrc: r.readNullable<String>('cover_src'),
-      );
-      final key = _relinkKey(
-        title: candidate.title,
-        artist: candidate.artist,
-        album: candidate.album,
-        durationMs: candidate.durationMs,
-      );
-      if (key != null) {
-        (goneByKey[key] ??= []).add(candidate);
-      }
-    }
-    if (goneByKey.isEmpty) return items;
-
+    final builtByItem = <CloudSongItem, BuiltTrack>{};
     final itemKeys = <CloudSongItem, _RelinkKey?>{};
     final incomingCounts = <_RelinkKey, int>{};
+    final candidateTitles = <String>{};
     for (final item in items) {
       final built = _buildSubsonicBrowseRow(item, source, now, rules);
+      builtByItem[item] = built;
       final key = _relinkKey(
         title: built.row.title.value,
         artist: built.row.artist.value,
@@ -633,11 +720,61 @@ class BrowseTrackWriter {
       itemKeys[item] = key;
       if (key != null) {
         incomingCounts[key] = (incomingCounts[key] ?? 0) + 1;
+        candidateTitles.add(key.title);
       }
     }
+    if (candidateTitles.isEmpty) return items;
+
+    final titleList = candidateTitles.toList();
+    final goneByKey = <_RelinkKey, List<_GoneCandidate>>{};
+    for (var from = 0; from < titleList.length; from += _sqlChunk) {
+      final end = from + _sqlChunk > titleList.length
+          ? titleList.length
+          : from + _sqlChunk;
+      final part = titleList.sublist(from, end);
+      final goneRows = await _db
+          .customSelect(
+            'SELECT t.id, t.locator, t.title, t.artist, t.album, t.duration_ms, '
+            't.album_base_title_key, t.cover_key, td.cover_src '
+            'FROM tracks t '
+            'LEFT JOIN track_details td ON td.track_id = t.id '
+            "WHERE t.source_id = ? AND t.scan_error = 'cloud_gone' "
+            "AND t.status = '${TrackStatus.remote}' "
+            'AND t.title IN (${List.filled(part.length, '?').join(', ')})',
+            variables: [
+              Variable<int>(source.id),
+              for (final title in part) Variable<String>(title),
+            ],
+            readsFrom: {_db.tracks, _db.trackDetails},
+          )
+          .get();
+      for (final r in goneRows) {
+        final candidate = (
+          id: r.read<int>('id'),
+          locator: r.read<String>('locator'),
+          title: r.read<String>('title'),
+          artist: r.readNullable<String>('artist'),
+          album: r.readNullable<String>('album'),
+          durationMs: r.readNullable<int>('duration_ms'),
+          albumBaseTitleKey: r.readNullable<String>('album_base_title_key'),
+          coverKey: r.readNullable<String>('cover_key'),
+          coverSrc: r.readNullable<String>('cover_src'),
+        );
+        final key = _relinkKey(
+          title: candidate.title,
+          artist: candidate.artist,
+          album: candidate.album,
+          durationMs: candidate.durationMs,
+        );
+        if (key != null) {
+          (goneByKey[key] ??= []).add(candidate);
+        }
+      }
+    }
+    if (goneByKey.isEmpty) return items;
 
     final remaining = <CloudSongItem>[];
-    final relinkedCoverRefs = <({int trackId, String coverSrc})>[];
+    final relinkedCoverRefs = <({int trackId, String? coverSrc})>[];
     for (final item in items) {
       final key = itemKeys[item];
       final matches = key == null ? null : goneByKey[key];
@@ -661,29 +798,42 @@ class BrowseTrackWriter {
         remaining.add(item);
         continue;
       }
-      await _db.customUpdate(
-        'UPDATE tracks SET scan_error = NULL, revision = ?, size_bytes = ?, '
-        'updated_at = ? WHERE id = ?',
-        variables: [
-          Variable<String>(item.revision),
-          Variable<int>(item.sizeBytes),
-          Variable<int>(now),
-          Variable<int>(candidate.id),
-        ],
-        updates: {_db.tracks},
+      final built = builtByItem[item]!;
+      final rawCoverRef = item.serverTags?.coverRef?.trim();
+      final nextCoverRef = rawCoverRef != null && rawCoverRef.isNotEmpty
+          ? rawCoverRef
+          : null;
+      final coverChanged = candidate.coverSrc != nextCoverRef;
+      // Refresh all browse tags and invalidate obsolete artwork while leaving
+      // revision unset so the next detail getSong still runs a full tag write.
+      final relinkedRow = built.row.copyWith(
+        revision: const Value(null),
+        coverKey: coverChanged ? const Value(null) : const Value.absent(),
+        coverScanVersion: coverChanged ? const Value(0) : const Value.absent(),
+        coverError: coverChanged ? const Value(null) : const Value.absent(),
       );
+      await upsertTrackSnapshot(
+        _db,
+        _db.tracks,
+        relinkedRow,
+        statusPolicy: SnapshotStatusPolicy.remoteRef,
+      );
+      nameEntries.add((
+        trackId: candidate.id,
+        names: built.names,
+        fresh: false,
+      ));
       idByLocator[item.locator] = candidate.id;
       if (candidate.albumBaseTitleKey case final base?) {
         affectedAlbumBaseTitles.add(base);
       }
-      final coverRef = item.serverTags?.coverRef?.trim();
-      if (coverRef != null &&
-          coverRef.isNotEmpty &&
-          candidate.coverSrc != coverRef) {
-        relinkedCoverRefs.add((trackId: candidate.id, coverSrc: coverRef));
+      if (built.row.albumBaseTitleKey.value case final nextBase?) {
+        affectedAlbumBaseTitles.add(nextBase);
       }
-      if (candidate.coverKey != null) {
-        missingCoverItems.remove(item);
+      if (coverChanged) {
+        relinkedCoverRefs.add((trackId: candidate.id, coverSrc: nextCoverRef));
+      } else if (candidate.coverKey != null) {
+        skipCoverLocators.add(item.locator);
       }
     }
     if (relinkedCoverRefs.isNotEmpty) {
@@ -762,24 +912,16 @@ class BrowseTrackWriter {
       for (final built in builtTracks) built.row,
     ], statusPolicy: statusPolicy);
 
-    final coverRefs = <({int trackId, String coverSrc})>[];
-    final webDavSidecars =
-        <
-          ({
-            int trackId,
-            String? lrcLocator,
-            String? lrcRevision,
-            String? coverSrc,
-          })
-        >[];
+    final coverRefs = <({int trackId, String? coverSrc})>[];
+    final webDavSidecars = <_WebDavSidecarRow>[];
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
       final id = ids[i];
       idByLocator[item.locator] = id;
       nameEntries.add((trackId: id, names: builtTracks[i].names, fresh: true));
       if (!isWebDav) {
-        final coverRef = item.serverTags?.coverRef;
-        if (coverRef != null && coverRef.trim().isNotEmpty) {
+        final coverRef = item.serverTags?.coverRef?.trim();
+        if (coverRef != null && coverRef.isNotEmpty) {
           coverRefs.add((trackId: id, coverSrc: coverRef));
         }
       } else {
@@ -800,16 +942,11 @@ class BrowseTrackWriter {
       await _writeCoverRefs(coverRefs);
     }
     if (webDavSidecars.isNotEmpty) {
-      await _writeWebDavSidecars(webDavSidecars);
+      await _backfillWebDavSidecars(webDavSidecars);
     }
   }
 
-  Future<void> _writeWebDavSidecars(
-    List<
-      ({int trackId, String? lrcLocator, String? lrcRevision, String? coverSrc})
-    >
-    entries,
-  ) async {
+  Future<void> _backfillWebDavSidecars(List<_WebDavSidecarRow> entries) async {
     for (var from = 0; from < entries.length; from += _webDavDetailsChunk) {
       final end = from + _webDavDetailsChunk > entries.length
           ? entries.length
@@ -836,8 +973,51 @@ class BrowseTrackWriter {
     }
   }
 
+  Future<void> _replaceWebDavSidecars(List<_WebDavSidecarRow> entries) async {
+    for (var from = 0; from < entries.length; from += _webDavDetailsChunk) {
+      final end = from + _webDavDetailsChunk > entries.length
+          ? entries.length
+          : from + _webDavDetailsChunk;
+      final part = entries.sublist(from, end);
+      await _db.customInsert(
+        'INSERT INTO track_details (track_id, lrc_locator, lrc_revision, cover_src) VALUES '
+        '${List.filled(part.length, '(?, ?, ?, ?)').join(', ')} '
+        'ON CONFLICT (track_id) DO UPDATE SET '
+        'lrc_locator = excluded.lrc_locator, '
+        'lrc_revision = excluded.lrc_revision, '
+        'cover_src = excluded.cover_src',
+        variables: [
+          for (final entry in part) ...[
+            Variable<int>(entry.trackId),
+            Variable<String>(entry.lrcLocator),
+            Variable<String>(entry.lrcRevision),
+            Variable<String>(entry.coverSrc),
+          ],
+        ],
+        updates: {_db.trackDetails},
+      );
+    }
+  }
+
+  Future<void> _resetWebDavCovers(List<int> ids, int now) async {
+    for (var from = 0; from < ids.length; from += _sqlChunk) {
+      final end = from + _sqlChunk > ids.length ? ids.length : from + _sqlChunk;
+      final part = ids.sublist(from, end);
+      await _db.customUpdate(
+        'UPDATE tracks SET cover_key = NULL, cover_scan_version = 0, '
+        'cover_error = NULL, updated_at = ? '
+        'WHERE id IN (${List.filled(part.length, '?').join(', ')})',
+        variables: [
+          Variable<int>(now),
+          for (final id in part) Variable<int>(id),
+        ],
+        updates: {_db.tracks},
+      );
+    }
+  }
+
   Future<void> _writeCoverRefs(
-    List<({int trackId, String coverSrc})> refs,
+    List<({int trackId, String? coverSrc})> refs,
   ) async {
     for (var from = 0; from < refs.length; from += _coverRefChunk) {
       final end = from + _coverRefChunk > refs.length
@@ -944,27 +1124,53 @@ class BrowseTrackWriter {
     }
   }
 
+  void _syncWebDavLyricsCache(_EnsureOutcome outcome, String accountUid) {
+    if (outcome.sourceKind != SourceKind.webdav) return;
+    final clear = onWebDavLrcUpdated;
+    if (clear != null) {
+      for (final locator in outcome.updatedWebDavLrc) {
+        clear(accountUid, locator);
+      }
+    }
+    final mark = onNoWebDavLrc;
+    if (mark != null) {
+      for (final hint in outcome.noWebDavLrc) {
+        mark(accountUid, hint.locator, revision: hint.revision);
+      }
+    }
+  }
+
   void _importMissingCovers(
     _EnsureOutcome outcome,
     String accountUid, {
     int? maxRefs,
+    String? priorityLocator,
   }) {
     if (outcome.missingCoverItems.isEmpty) return;
+    final ordered = _prioritizeCoverItems(
+      outcome.missingCoverItems,
+      priorityLocator,
+    );
     if (outcome.sourceKind == SourceKind.subsonic) {
-      _importCovers(
-        outcome.sourceId,
-        accountUid,
-        outcome.missingCoverItems,
-        maxRefs: maxRefs,
-      );
+      _importCovers(outcome.sourceId, accountUid, ordered, maxRefs: maxRefs);
     } else if (outcome.sourceKind == SourceKind.webdav) {
       _importWebDavCovers(
         outcome.sourceId,
         accountUid,
-        outcome.missingCoverItems,
+        ordered,
         maxRefs: maxRefs,
       );
     }
+  }
+
+  List<CloudSongItem> _prioritizeCoverItems(
+    List<CloudSongItem> items,
+    String? priorityLocator,
+  ) {
+    if (priorityLocator == null) return items;
+    final idx = items.indexWhere((item) => item.locator == priorityLocator);
+    if (idx <= 0) return items;
+    return [...items.sublist(idx), ...items.sublist(0, idx)];
   }
 
   void _importCovers(

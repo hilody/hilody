@@ -16,6 +16,7 @@ import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/cloud_credentials.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.dart';
+import 'package:hilody/src/library/data/cloud/playback/cloud_proxy_paths.dart';
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
@@ -25,6 +26,7 @@ import 'package:hilody/src/playback/data/remote_open_coordinator.dart'
 import 'package:hilody/src/playback/data/routed_remote_playback.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_limits.dart';
 import 'package:hilody/src/playback/data/stream_proxy/proxy_refusal.dart';
+import 'package:hilody/src/playback/data/stream_proxy/upstream_opener.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
@@ -306,12 +308,15 @@ void main() {
       needsLoginUids.clear();
       expect((await resolver.resolve([track]))[track], isA<RemoteStream>());
 
-      // scan_error = 'cloud_gone' resolves to Unplayable(missing).
+      // scan_error = 'cloud_gone' resolves to Unplayable(missing) with origin.
       await (db.update(db.tracks)..where((t) => t.id.equals(track.value)))
           .write(const TracksCompanion(scanError: Value('cloud_gone')));
       expect(
         (await resolver.resolve([track]))[track],
-        const Unplayable(UnplayableReason.missing),
+        Unplayable(
+          UnplayableReason.missing,
+          origin: CloudOrigin(sub.uid, kind: SourceKind.subsonic),
+        ),
       );
 
       // Clearing cloud_gone makes it playable again.
@@ -1753,10 +1758,13 @@ void main() {
     expect(subRow.inLibrary, 1);
     expect(subRow.status, TrackStatus.remote);
 
-    // Next resolve treats it as Unplayable(missing) without hitting server.
+    // Next resolve treats it as Unplayable(missing) with the account origin.
     expect(
       (await resolver.resolve([subTrack]))[subTrack],
-      const Unplayable(UnplayableReason.missing),
+      Unplayable(
+        UnplayableReason.missing,
+        origin: CloudOrigin(sub.uid, kind: SourceKind.subsonic),
+      ),
     );
     expect(subCalls, 1);
 
@@ -1770,4 +1778,155 @@ void main() {
     )..where((t) => t.id.equals(davTrack.value))).getSingle();
     expect(davRow.scanError, isNull);
   });
+
+  test(
+    'mid-stream Subsonic error 70 through connectionFor marks track cloud_gone',
+    () async {
+      final sub = await addCloudAccount(
+        kind: SourceKind.subsonic,
+        name: 'Navidrome',
+        user: 'sub-mid-gone',
+      );
+      final audio = mp3Stream(4096);
+      final track = TrackId(
+        await addTrack(
+          db,
+          sub.id,
+          locator: 'mid-gone-song',
+          status: TrackStatus.remote,
+        ),
+      );
+      await (db.update(
+        db.tracks,
+      )..where((t) => t.id.equals(track.value))).write(
+        TracksCompanion(
+          inLibrary: const Value(1),
+          sizeBytes: Value(audio.length),
+        ),
+      );
+
+      var openCount = 0;
+      providers['subsonic:sub-mid-gone'] = _FakeCloudProvider((
+        locator,
+        start,
+        end,
+        cancel,
+      ) async {
+        openCount++;
+        if (openCount == 1) {
+          final sliceEnd = (end != null && end < audio.length)
+              ? end
+              : audio.length - 1;
+          final slice = audio.sublist(start, sliceEnd + 1);
+          return Ok(
+            SourceStreamResponse(
+              status: 206,
+              headers: {
+                'content-type': 'audio/mpeg',
+                'content-range': 'bytes $start-$sliceEnd/${audio.length}',
+                'content-length': '${slice.length}',
+              },
+              body: Stream.value(slice),
+              close: () {},
+            ),
+          );
+        }
+        return const Err(SourceError(SourceErrorKind.notFound, statusCode: 70));
+      });
+
+      final stream = (await resolver.resolve([track]))[track]! as RemoteStream;
+      final abandoned = Completer<void>();
+      addTearDown(() {
+        if (!abandoned.isCompleted) abandoned.complete();
+      });
+      final options = await cloud.openOptionsFor(
+        stream.uri,
+        abandoned: abandoned.future,
+      );
+      expect(options?.format, 'mp3');
+
+      final playthrough = cloud.lookup(canonicalCloudProxyUrl(stream.uri)!);
+      expect(playthrough, isNotNull);
+      final conn = cloud.connectionFor(playthrough!);
+      expect(conn, isNotNull);
+
+      final second = await conn!.opener.open(
+        conn.target,
+        2048,
+        audio.length - 1,
+        cancel: CancelToken(),
+        deadline: const Duration(seconds: 5),
+      );
+      expect(second, isA<Err<ChunkResult, RemoteFailure?>>());
+      await until(
+        () async =>
+            (await (db.select(
+              db.tracks,
+            )..where((t) => t.id.equals(track.value))).getSingle()).scanError ==
+            'cloud_gone',
+        what: 'mid-stream error 70 persists cloud_gone',
+      );
+      final row = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(track.value))).getSingle();
+      expect(row.scanError, 'cloud_gone');
+      expect(row.inLibrary, 1);
+    },
+  );
+
+  test(
+    '_markCloudGone enforces live Subsonic kind, uid, and locator guards',
+    () async {
+      final sub = await addCloudAccount(
+        kind: SourceKind.subsonic,
+        name: 'Navidrome',
+        user: 'sub-guard',
+      );
+      final dav = await addCloudAccount(
+        kind: SourceKind.webdav,
+        name: 'NAS',
+        user: 'dav-guard',
+      );
+      final subId = await addTrack(
+        db,
+        sub.id,
+        locator: 'sub-loc',
+        status: TrackStatus.remote,
+      );
+      final davId = await addTrack(
+        db,
+        dav.id,
+        locator: 'dav-loc',
+        status: TrackStatus.remote,
+      );
+
+      // WebDAV row must never be marked cloud_gone even when called directly.
+      await cloud.markCloudGoneForTest(dav.uid, davId, 'dav-loc');
+      expect(
+        (await (db.select(
+          db.tracks,
+        )..where((t) => t.id.equals(davId))).getSingle()).scanError,
+        isNull,
+      );
+
+      // Wrong locator or wrong uid on Subsonic must not mark the row.
+      await cloud.markCloudGoneForTest(sub.uid, subId, 'wrong-loc');
+      await cloud.markCloudGoneForTest(dav.uid, subId, 'sub-loc');
+      expect(
+        (await (db.select(
+          db.tracks,
+        )..where((t) => t.id.equals(subId))).getSingle()).scanError,
+        isNull,
+      );
+
+      // Matching Subsonic uid + locator marks the row cloud_gone.
+      await cloud.markCloudGoneForTest(sub.uid, subId, 'sub-loc');
+      expect(
+        (await (db.select(
+          db.tracks,
+        )..where((t) => t.id.equals(subId))).getSingle()).scanError,
+        'cloud_gone',
+      );
+    },
+  );
 }

@@ -297,7 +297,8 @@ class PlayerController implements PlaybackCommands {
   /// Tracks whose measured length was handed to [_durations] in this session.
   final Set<TrackId> _durationOffered = {};
   int _failuresInRow = 0;
-  ({String title, String? sourceName, int count})? _firstGone;
+  ({String title, RemoteOrigin? origin, String? sourceName, Set<int> entryIds})?
+  _firstGone;
   final Set<int> _bad = {};
   int? _savedCurrent;
   List<int> _savedRun = const [];

@@ -107,7 +107,11 @@ Future<void> playCloudSongs(
   final writer = container.read(browseTrackWriterProvider);
   final commands = container.read(playbackCommandsProvider);
   try {
-    final ids = await writer.ensureTrack(accountUid, items);
+    final ids = await writer.ensureTrack(
+      accountUid,
+      items,
+      priorityIndex: startIndex,
+    );
     if (!requests.isNewest(request)) return;
     if (listKey != null && ids.length == items.length) {
       container.read(cloudPlayedIdsProvider(listKey).notifier).record({

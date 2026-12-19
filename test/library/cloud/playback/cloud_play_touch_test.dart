@@ -12,9 +12,11 @@ import 'package:hilody/src/library/data/cloud/playback/cloud_account_sessions.da
 import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
 import 'package:hilody/src/library/state/info/song_details_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/playback/data/routed_remote_playback.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
@@ -22,20 +24,21 @@ import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
-import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/storage/data/net/host_limiter.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_auth.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_provider.dart';
-import 'package:hilody/src/storage/domain/cloud/source_error.dart';
-import 'package:hilody/src/storage/domain/net/source_address.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../online/proxy/support/sniff_bytes.dart';
 import '../../../playback/support/controller_harness.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/memory_settings_store.dart';
+import '../../../support/test_app_paths.dart';
+
+import 'package:hilody/src/platform/state/settings_providers.dart';
 
 Future<int> _insertSource(
   AppDatabase db, {
@@ -1018,6 +1021,265 @@ void main() {
     await h.settle();
     await until(() => refreshed.length == 1, what: 'bootstrap refresh');
     expect(refreshed, [subTrack.value]);
+  });
+
+  test('metadata 401 on getSong keeps active playback URL serving 200 while real stream 401 marks needsLogin', () async {
+    final audio = mp3Stream(2048);
+    final getSong401 = Completer<void>();
+    var failStreamAuth = false;
+
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((req) async {
+      final path = req.uri.path;
+      if (path.endsWith('/getOpenSubsonicExtensions.view')) {
+        req.response.statusCode = 200;
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(
+          jsonEncode({
+            'subsonic-response': {
+              'status': 'ok',
+              'version': '1.16.1',
+              'openSubsonic': true,
+              'openSubsonicExtensions': [
+                {
+                  'name': 'formPost',
+                  'versions': [1],
+                },
+              ],
+            },
+          }),
+        );
+        await req.response.close();
+        return;
+      }
+      if (path.endsWith('/getSong.view') || path.endsWith('/getSong')) {
+        req.response.statusCode = 401;
+        await req.response.close();
+        if (!getSong401.isCompleted) getSong401.complete();
+        return;
+      }
+      if (path.endsWith('/stream.view') || path.endsWith('/stream')) {
+        if (failStreamAuth) {
+          req.response.statusCode = 401;
+          await req.response.close();
+          return;
+        }
+        req.response.statusCode = 206;
+        req.response.headers.contentType = ContentType('audio', 'mpeg');
+        req.response.headers.set(
+          'content-range',
+          'bytes 0-${audio.length - 1}/${audio.length}',
+        );
+        req.response.headers.contentLength = audio.length;
+        req.response.add(audio);
+        await req.response.close();
+        return;
+      }
+      req.response.statusCode = 404;
+      await req.response.close();
+    });
+
+    final db = openTestDb();
+    addTearDown(db.close);
+    final tempDir = await Directory.systemTemp.createTemp('cloud-touch-401-');
+    addTearDown(() => tempDir.delete(recursive: true));
+
+    final hostUrl = 'http://127.0.0.1:${server.port}';
+    final auth = SubsonicAuth.ldap('secret-pass').toJson();
+    final sourceId = await _insertSource(
+      db,
+      uid: 'src:sub-meta-401',
+      kind: SourceKind.subsonic,
+      name: 'Navidrome',
+      root: hostUrl,
+      account: 'alice',
+      configJson: cloudConfig('{}', auth),
+    );
+    final track1 = TrackId(
+      await _insertTrack(
+        db,
+        sourceId: sourceId,
+        uid: 'trk:meta-401-1',
+        locator: 's-1',
+        title: 'Track One',
+        sizeBytes: audio.length,
+      ),
+    );
+    final track2 = TrackId(
+      await _insertTrack(
+        db,
+        sourceId: sourceId,
+        uid: 'trk:meta-401-2',
+        locator: 's-2',
+        title: 'Track Two',
+        sizeBytes: audio.length,
+      ),
+    );
+
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        appPathsProvider.overrideWithValue(TestAppPaths.single(tempDir)),
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        cloudServicesOverride(
+          decode: (_, _) => throw UnsupportedError('unused'),
+          saveCover: (_) async => '',
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final sessions = container.read(cloudAccountSessionsProvider);
+    final sync = container.read(cloudSyncProvider);
+    final playback = container.read(cloudPlaybackProvider);
+    final touch = container.read(cloudPlayTouchProvider);
+    await sessions.ready;
+
+    // 1. Open track1 stream through the production loopback proxy.
+    final stream1 = await playback.urlFor(
+      RemoteTrackRef(
+        sourceId: sourceId,
+        origin: const CloudOrigin(
+          'src:sub-meta-401',
+          kind: SourceKind.subsonic,
+        ),
+        account: 'alice',
+        locator: 's-1',
+        trackId: track1.value,
+        durationMs: 180000,
+      ),
+    ) as RemoteStream;
+    final abandon1 = Completer<void>();
+    addTearDown(() {
+      if (!abandon1.isCompleted) abandon1.complete();
+    });
+    final options1 = await playback.openOptionsFor(
+      stream1.uri,
+      abandoned: abandon1.future,
+    );
+    expect(options1?.format, 'mp3');
+
+    // 2. Trigger production CloudPlayTouch; getSong replies 401.
+    touch.onOpenedPlaying((entryId: 1, trackId: track1, loadId: 1));
+    await getSong401.future.timeout(const Duration(seconds: 2));
+    await pumpEventQueue();
+
+    // Active playback URL must keep serving 200 and session must stay live.
+    expect(sync.status('src:sub-meta-401').phase, isNot(SyncPhase.needsLogin));
+    expect(sessions.providerFor('src:sub-meta-401'), isNotNull);
+
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final req1 = await client.getUrl(stream1.uri);
+    final res1 = await req1.close();
+    final body1 = await res1.expand((b) => b).toList();
+    expect(res1.statusCode, 200);
+    expect(body1, audio);
+    abandon1.complete();
+
+    // 3. Real stream 401 still marks the account needsLogin.
+    failStreamAuth = true;
+    final stream2 = await playback.urlFor(
+      RemoteTrackRef(
+        sourceId: sourceId,
+        origin: const CloudOrigin(
+          'src:sub-meta-401',
+          kind: SourceKind.subsonic,
+        ),
+        account: 'alice',
+        locator: 's-2',
+        trackId: track2.value,
+        durationMs: 180000,
+      ),
+    ) as RemoteStream;
+    final abandon2 = Completer<void>();
+    addTearDown(() {
+      if (!abandon2.isCompleted) abandon2.complete();
+    });
+    expect(
+      await playback.openOptionsFor(stream2.uri, abandoned: abandon2.future),
+      isNull,
+    );
+    expect(sync.status('src:sub-meta-401').phase, SyncPhase.needsLogin);
+    abandon2.complete();
+  });
+
+  test('WebDAV playback open imports missing cover on demand using stored cover_src', () async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final davId = await _insertSource(
+      db,
+      uid: 'src:dav-cov',
+      kind: SourceKind.webdav,
+      name: 'NAS',
+      root: 'https://dav.example/',
+    );
+    final missingCoverId = await _insertTrack(
+      db,
+      sourceId: davId,
+      uid: 'trk:dav-cov-1',
+      locator: 'Album/track17.flac',
+      title: 'Track 17',
+    );
+    final hasCoverId = await _insertTrack(
+      db,
+      sourceId: davId,
+      uid: 'trk:dav-cov-2',
+      locator: 'Album/track18.flac',
+      title: 'Track 18',
+    );
+    await (db.update(db.tracks)..where((t) => t.id.equals(hasCoverId))).write(
+      const TracksCompanion(coverKey: Value('already-present')),
+    );
+    await upsertTrackDetails(
+      db,
+      TrackDetailsCompanion(
+        trackId: Value(missingCoverId),
+        coverSrc: Value(jsonEncode(['Album/track17.jpg', 'rev-17'])),
+      ),
+    );
+    await upsertTrackDetails(
+      db,
+      TrackDetailsCompanion(
+        trackId: Value(hasCoverId),
+        coverSrc: Value(jsonEncode(['Album/track18.jpg', 'rev-18'])),
+      ),
+    );
+
+    final imported = <(int, String, String, String)>[];
+    final touch = CloudPlayTouch(
+      db: db,
+      touchAccount: (_) async {},
+      refreshSubsonic: (_) async {},
+      importWebDavCover: (sourceId, uid, coverLocator, coverSrc) async {
+        imported.add((sourceId, uid, coverLocator, coverSrc));
+      },
+      isAccountReady: (_) => true,
+    );
+    addTearDown(touch.dispose);
+
+    touch.onOpenedPlaying((
+      entryId: 1,
+      trackId: TrackId(missingCoverId),
+      loadId: 1,
+    ));
+    await until(() => imported.length == 1, what: 'WebDAV cover on play');
+    expect(imported.single, (
+      davId,
+      'src:dav-cov',
+      'Album/track17.jpg',
+      jsonEncode(['Album/track17.jpg', 'rev-17']),
+    ));
+
+    // A WebDAV track that already has cover_key triggers no cover download.
+    touch.onOpenedPlaying((
+      entryId: 2,
+      trackId: TrackId(hasCoverId),
+      loadId: 2,
+    ));
+    await pumpEventQueue();
+    expect(imported, hasLength(1));
   });
 }
 

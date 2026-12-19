@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 import '../../../../database/database.dart';
 import '../../../../foundation/path/posix_path.dart';
 import '../../../../storage/domain/cloud/remote_entry.dart';
+import '../../../../storage/domain/cloud/webdav_sidecar_match.dart';
 import '../../../domain/cloud/remote_revision.dart';
 
 /// Populate during listing. Resolve after the last batch so the XML order
@@ -39,7 +40,7 @@ final class WebDavSidecars {
         final path = row.read<String>('locator');
         final lyric = _files[folderKeyOf(path)]?['${_stem(path)}.lrc'];
         final revision = lyric == null ? null : remoteRevision(lyric);
-        final image = cover(path, 32 * 1024 * 1024);
+        final image = cover(path, maxWebDavSidecarCoverBytes);
         final art = image == null
             ? null
             : jsonEncode([image.locator, remoteRevision(image)]);
@@ -96,12 +97,6 @@ final class WebDavSidecars {
   RemoteEntry? cover(String locator, int limit) {
     final files = _files[folderKeyOf(locator)];
     if (files == null) return null;
-    for (final stem in [_stem(locator), 'cover', 'folder', 'front']) {
-      for (final ext in ['jpg', 'jpeg', 'png']) {
-        final entry = files['$stem.$ext'];
-        if (entry != null && (entry.size ?? 0) <= limit) return entry;
-      }
-    }
-    return null;
+    return matchWebDavSidecarCover(files, _stem(locator), maxBytes: limit);
   }
 }

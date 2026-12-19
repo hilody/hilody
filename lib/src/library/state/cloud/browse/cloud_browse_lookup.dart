@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/misc.dart' show ProviderException;
 import '../../../../database/remote_library_folders.dart';
 import '../../../../database/state/database_providers.dart';
 import '../../../../platform/state/network_cost_provider.dart';
-import '../../../../platform/state/platform_providers.dart';
 import '../../../../storage/data/subsonic/subsonic_provider.dart';
 import '../../../../storage/data/webdav/webdav_provider.dart';
 import '../../../../storage/domain/cloud/browse/folder_cloud_browse.dart';
@@ -19,12 +18,11 @@ import '../../../data/cloud/browse/browse_track_writer.dart';
 import '../../../data/cloud/browse/folder_browse_service.dart';
 import '../../../data/cloud/browse/library_browse_service.dart';
 import '../../../data/cloud/cloud_accounts_query.dart';
-import '../../../data/cloud/subsonic/subsonic_cover_import.dart';
-import '../../../data/cloud/webdav/webdav_browse_cover_import.dart';
 import '../../scan/album_grouping_settings.dart';
 import '../../scan/read_rules_settings.dart';
 import '../cloud_account_prefs_provider.dart';
 import '../cloud_account_states_impl.dart';
+import '../cloud_play_touch.dart';
 
 SourceError browseOperationError(Object error, String operation) {
   if (error is SourceError) return error;
@@ -394,9 +392,9 @@ final folderBrowseServiceProvider =
 final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
   final db = ref.watch(appDatabaseProvider);
   final albumGrouping = ref.watch(albumGroupingRunnerProvider);
-  final cachePath = ref.watch(appPathsProvider).cacheDir.path;
-  final covers = SubsonicCoverImport(db, cachePath);
-  final webDavCovers = WebDavBrowseCoverImport(db, cachePath);
+  final covers = ref.watch(subsonicCoverImportProvider);
+  final webDavCovers = ref.watch(webDavBrowseCoverImportProvider);
+  final lyricsMisses = ref.watch(cloudLyricsMissCacheProvider);
   final storageLookup = OneShotStorageLookup(ref);
   return BrowseTrackWriter(
     db,
@@ -410,6 +408,8 @@ final browseTrackWriterProvider = Provider<BrowseTrackWriter>((ref) {
       final storage = await storageLookup.resolve(uid);
       return storage is WebDavProvider ? storage : null;
     },
+    onNoWebDavLrc: lyricsMisses.mark,
+    onWebDavLrcUpdated: lyricsMisses.clearLocator,
     readRules: () => ref.read(currentReadRulesProvider),
     runLibraryPasses: (keys) => albumGrouping.run(baseTitleKeys: keys),
   );

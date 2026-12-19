@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
+import '../../database/tables.dart' show SourceKind;
 import '../../media/domain/cloud_account_states.dart';
 import '../../media/domain/remote_sources.dart';
 import '../../media/domain/track_info.dart';
@@ -45,6 +46,7 @@ class TrackBlock {
     this.blocksPlayback = true,
     this.actionLabel,
     this.action,
+    this.onBlockedTap,
   });
 
   /// For the third line: the state with the source name when known, or the
@@ -62,6 +64,10 @@ class TrackBlock {
   final bool blocksPlayback;
   final String? actionLabel;
   final void Function(BuildContext)? action;
+
+  /// Optional non-blocking side effect run when a blocked row is tapped (for
+  /// example a throttled background Subsonic `getSong` check on a gone row).
+  final VoidCallback? onBlockedTap;
 }
 
 /// The one place that turns the state of a song's source into words. Null
@@ -73,8 +79,11 @@ TrackBlock? trackBlockOf(
   CloudAccountState? cloud,
   CloudAccountOpener? open,
   CloudReAdd? reAdd,
+  CloudGoneRetry? retryGone,
 }) {
-  if (cloud != null) return _cloudBlock(l10n, cloud, open, reAdd);
+  if (cloud != null) {
+    return _cloudBlock(l10n, info, cloud, open, reAdd, retryGone);
+  }
   if (info.remote == null || source == null) return null;
   final name = _nameOf(source);
   return switch (source.state) {
@@ -138,14 +147,21 @@ TrackBlock? watchTrackBlock(
     cloud: cloud,
     open: cloud == null ? null : ref.watch(openCloudAccountProvider),
     reAdd: cloud == null ? null : ref.watch(openCloudAccountReAddProvider),
+    retryGone:
+        cloud?.availability == CloudAvailability.gone &&
+            cloud?.kind == SourceKind.subsonic
+        ? ref.watch(cloudGoneRetryProvider)
+        : null,
   );
 }
 
 TrackBlock? _cloudBlock(
   AppLocalizations l,
+  TrackInfo info,
   CloudAccountState account,
   CloudAccountOpener? open,
   CloudReAdd? reAdd,
+  CloudGoneRetry? retryGone,
 ) {
   final (:uid, :kind, :name, :availability) = account;
   if (availability == CloudAvailability.available) return null;
@@ -158,6 +174,8 @@ TrackBlock? _cloudBlock(
   };
   final removed = availability == CloudAvailability.removed;
   final login = availability == CloudAvailability.needsLogin;
+  final goneSubsonic =
+      availability == CloudAvailability.gone && kind == SourceKind.subsonic;
   return TrackBlock(
     line: line,
     blocksPlayback: availability != CloudAvailability.unreachable,
@@ -173,10 +191,14 @@ TrackBlock? _cloudBlock(
         : login && open != null
         ? (context) => open(context, kind, uid)
         : null,
+    onBlockedTap: goneSubsonic && retryGone != null
+        ? () => retryGone(info.id, uid)
+        : null,
   );
 }
 
 void showTrackBlock(BuildContext context, TrackBlock block) {
+  block.onBlockedTap?.call();
   final action = block.action;
   final anchor = Navigator.of(context).context;
   showAppSnackBar(

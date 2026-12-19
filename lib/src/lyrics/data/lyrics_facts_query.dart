@@ -2,8 +2,8 @@ import 'package:drift/drift.dart';
 
 import '../../database/app_database.dart';
 import '../../database/tables.dart' show SourceKind, TrackStatus;
-import '../../foundation/path/posix_path.dart';
 import '../../media/domain/track_id.dart';
+import '../../storage/domain/cloud/webdav_sidecar_match.dart';
 import '../domain/lyrics_facts.dart';
 import '../domain/online/source_item.dart';
 import 'lyrics_choice_store.dart';
@@ -122,7 +122,7 @@ CloudLyricsItem? _cloudItemOf(QueryRow row) {
       final locator = row.readNullable<String>('locator');
       final derived = locator == null || locator.isEmpty
           ? null
-          : _derivedWebDavLrcLocator(locator);
+          : derivedWebDavLrcLocator(locator);
       if (derived != null) {
         return CloudLyricsItem(
           sourceUid: uid,
@@ -135,11 +135,4 @@ CloudLyricsItem? _cloudItemOf(QueryRow row) {
     return null;
   }
   return null;
-}
-
-String? _derivedWebDavLrcLocator(String locator) {
-  final stem = fileStemOf(locator);
-  if (stem.isEmpty) return null;
-  final folder = folderKeyOf(locator);
-  return folder.isEmpty ? '$stem.lrc' : '$folder/$stem.lrc';
 }

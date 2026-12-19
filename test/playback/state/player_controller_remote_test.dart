@@ -1,14 +1,19 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/play_intent.dart';
 import 'package:hilody/src/playback/domain/playable.dart';
 import 'package:hilody/src/playback/domain/playback_notice.dart';
+import 'package:hilody/src/playback/domain/remote_origin.dart';
 import 'package:hilody/src/playback/domain/remote_playback.dart';
 import 'package:hilody/src/playback/domain/sleep_stop_policy.dart';
 
+import '../../database/support/test_db.dart';
 import '../support/controller_harness.dart';
 import '../support/fake_remote_playback.dart';
 
@@ -325,20 +330,70 @@ void main() {
       expect(h.c.queueState.current, 2);
     });
 
-    test('gone failure followed by an already-gone missing track keeps the first gone title', () async {
-      final port = FakeRemotePlayback();
-      final h = await _make(port, remote: 3);
-      port.failures[h.remoteUri(0)] = _failure(
-        RemoteFailureKind.track,
-        cause: RemoteFailureCause.gone,
+    test('gone failure followed by an already-gone track from the same cloud account keeps the first gone title', () async {
+      final port = _CloudPort();
+      late TrackId t0, t1, t2;
+      late Uri uri0;
+      const originA = CloudOrigin('src:nav-a', kind: SourceKind.subsonic);
+      final h = await Harness.create(
+        tracks: 0,
+        remote: port,
+        prepare: (h) async {
+          final srcId = await addSource(
+            h.db,
+            kind: SourceKind.subsonic,
+            uid: originA.sourceUid,
+            name: 'Navidrome',
+            root: 'https://nav-a.example',
+          );
+          await addMount(h.db, srcId, root: 'https://nav-a.example');
+          t0 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 'song-0',
+              title: 'Shape of You',
+              status: TrackStatus.remote,
+            ),
+          );
+          t1 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 'song-1',
+              title: 'Bare',
+              status: TrackStatus.remote,
+            ),
+          );
+          t2 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 'song-2',
+              title: 'Playable',
+              status: TrackStatus.remote,
+            ),
+          );
+          await (h.db.update(h.db.tracks)..where((t) => t.id.equals(t1.value)))
+              .write(const TracksCompanion(scanError: Value('cloud_gone')));
+          uri0 = port.uriFor(originA, 'song-0');
+          port.names[originA] = 'Navidrome';
+          port.failures[uri0] = const RemoteFailure(
+            RemoteFailureKind.track,
+            origin: originA,
+            sourceName: 'Navidrome',
+            cause: RemoteFailureCause.gone,
+            code: 'gone',
+          );
+        },
       );
-      // Track 1 is already marked missing (e.g. cloud_gone in DB).
-      await h.db.customStatement(
-        'UPDATE tracks SET status = ?, missing_since = 1000 WHERE id = ?',
-        [TrackStatus.missing, h.tracks[1].value],
-      );
+      addTearDown(h.close);
 
-      await h.play();
+      await h.c.playTracks([
+        t0,
+        t1,
+        t2,
+      ], context: const PlayContext(PlayContextKind.songs));
       await _settle(h);
       h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
       await _settle(h);
@@ -346,9 +401,286 @@ void main() {
       expect(h.notices.whereType<TrackSkipped>(), isEmpty);
       final failed = h.notices.whereType<TrackFailed>().toList();
       expect(failed.last.title, 'Shape of You');
+      expect(failed.last.sourceName, 'Navidrome');
       expect(failed.last.cause, RemoteFailureCause.gone);
       expect(failed.last.count, 2);
       expect(h.c.queueState.current, 2);
+    });
+
+    test('three consecutive gone failures do not pause a good queue before a playable entry', () async {
+      final port = FakeRemotePlayback();
+      final h = await _make(port, remote: 4);
+      for (var i = 0; i < 3; i++) {
+        port.failures[h.remoteUri(i)] = _failure(
+          RemoteFailureKind.track,
+          cause: RemoteFailureCause.gone,
+          code: 'gone',
+        );
+      }
+      await h.play();
+      await _settle(h);
+
+      for (var i = 0; i < 3; i++) {
+        h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+        await _settle(h);
+      }
+
+      expect(h.notices.whereType<PausedSourceBusy>(), isEmpty);
+      expect(h.c.intent, PlayIntent.playing);
+      expect(h.c.queueState.current, 3);
+      expect(h.notices.whereType<TrackFailed>().last.count, 3);
+    });
+
+    test('Next to a gone last entry keeps the named gone toast without QueueEnd hiding it', () async {
+      final port = FakeRemotePlayback();
+      final h = await _make(port, remote: 2);
+      port.failures[h.remoteUri(1)] = _failure(
+        RemoteFailureKind.track,
+        cause: RemoteFailureCause.gone,
+        code: 'gone',
+      );
+      await h.play();
+      await _settle(h);
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(minutes: 3)));
+      await _settle(h);
+
+      await h.c.next();
+      await _settle(h);
+      h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+      await _settle(h);
+
+      expect(h.c.intent, PlayIntent.stopped);
+      expect(h.notices.whereType<QueueEnd>(), isEmpty);
+      expect(h.notices.last, isA<TrackFailed>());
+      final last = h.notices.last as TrackFailed;
+      expect(last.title, 'Blinding Lights');
+      expect(last.cause, RemoteFailureCause.gone);
+    });
+
+    test('gone failure followed by a local missing file or another account uses neutral wording', () async {
+      final port = _CloudPort();
+      late TrackId subA0, localMissing, subA1, subB0, playable;
+      const originA = CloudOrigin('src:nav-a', kind: SourceKind.subsonic);
+      const originB = CloudOrigin('src:nav-b', kind: SourceKind.subsonic);
+      final h = await Harness.create(
+        tracks: 0,
+        remote: port,
+        prepare: (h) async {
+          final srcA = await addSource(
+            h.db,
+            kind: SourceKind.subsonic,
+            uid: originA.sourceUid,
+            name: 'Navidrome',
+            root: 'https://nav-a.example',
+          );
+          await addMount(h.db, srcA, root: 'https://nav-a.example');
+          final srcB = await addSource(
+            h.db,
+            kind: SourceKind.subsonic,
+            uid: originB.sourceUid,
+            name: 'Navidrome',
+            root: 'https://nav-b.example',
+          );
+          await addMount(h.db, srcB, root: 'https://nav-b.example');
+          final localSrc = await addSource(h.db);
+          await addMount(h.db, localSrc, root: '/music-local');
+
+          subA0 = TrackId(
+            await addTrack(
+              h.db,
+              srcA,
+              locator: 'a-0',
+              title: 'First Gone',
+              status: TrackStatus.remote,
+            ),
+          );
+          localMissing = TrackId(
+            await addTrack(
+              h.db,
+              localSrc,
+              locator: 'local-gone.mp3',
+              title: 'Local Missing',
+              status: TrackStatus.missing,
+            ),
+          );
+          subA1 = TrackId(
+            await addTrack(
+              h.db,
+              srcA,
+              locator: 'a-1',
+              title: 'Account A Gone',
+              status: TrackStatus.remote,
+            ),
+          );
+          subB0 = TrackId(
+            await addTrack(
+              h.db,
+              srcB,
+              locator: 'b-0',
+              title: 'Account B Gone',
+              status: TrackStatus.remote,
+            ),
+          );
+          playable = TrackId(
+            await addTrack(
+              h.db,
+              srcA,
+              locator: 'ok',
+              title: 'Playable',
+              status: TrackStatus.remote,
+            ),
+          );
+          port.names[originA] = 'Navidrome';
+          port.names[originB] = 'Navidrome';
+          port.failures[port.uriFor(originA, 'a-0')] = const RemoteFailure(
+            RemoteFailureKind.track,
+            origin: originA,
+            sourceName: 'Navidrome',
+            cause: RemoteFailureCause.gone,
+            code: 'gone',
+          );
+          port.failures[port.uriFor(originA, 'a-1')] = const RemoteFailure(
+            RemoteFailureKind.track,
+            origin: originA,
+            sourceName: 'Navidrome',
+            cause: RemoteFailureCause.gone,
+            code: 'gone',
+          );
+          port.failures[port.uriFor(originB, 'b-0')] = const RemoteFailure(
+            RemoteFailureKind.track,
+            origin: originB,
+            sourceName: 'Navidrome',
+            cause: RemoteFailureCause.gone,
+            code: 'gone',
+          );
+        },
+      );
+      addTearDown(h.close);
+
+      // 1. Account A gone + local missing -> neutral TrackSkipped, never blames Navidrome.
+      await h.c.playTracks([
+        subA0,
+        localMissing,
+        playable,
+      ], context: const PlayContext(PlayContextKind.songs));
+      await _settle(h);
+      h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+      await _settle(h);
+      expect(h.notices.last, isA<TrackSkipped>());
+      final localMixed = h.notices.last as TrackSkipped;
+      expect(localMixed.title, 'First Gone');
+      expect(localMixed.reason, UnplayableReason.missing);
+      expect(localMixed.count, 2);
+
+      // 2. Account A gone + Account B gone (even with identical display name
+      //    'Navidrome') -> neutral TrackSkipped, keeping the first title.
+      h.notices.clear();
+      await h.c.playTracks([
+        subA1,
+        subB0,
+        playable,
+      ], context: const PlayContext(PlayContextKind.songs));
+      await _settle(h);
+      h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+      await _settle(h);
+      h.engine.emit(EngineFailed(h.loadedToken, 'open failed'));
+      await _settle(h);
+      expect(h.notices.last, isA<TrackSkipped>());
+      final crossAccount = h.notices.last as TrackSkipped;
+      expect(crossAccount.title, 'Account A Gone');
+      expect(crossAccount.reason, UnplayableReason.missing);
+      expect(crossAccount.count, 2);
+    });
+
+    test('paired handed-next gone failure followed by already-gone track counts each entry once', () async {
+      final port = _CloudPort();
+      late TrackId t0, t1, t2, t3;
+      const originA = CloudOrigin('src:nav-once', kind: SourceKind.subsonic);
+      final h = await Harness.create(
+        tracks: 0,
+        remote: port,
+        prepare: (h) async {
+          final srcId = await addSource(
+            h.db,
+            kind: SourceKind.subsonic,
+            uid: originA.sourceUid,
+            name: 'Navidrome',
+            root: 'https://nav-once.example',
+          );
+          await addMount(h.db, srcId, root: 'https://nav-once.example');
+          t0 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 's0',
+              title: 'One',
+              status: TrackStatus.remote,
+            ),
+          );
+          t1 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 's1',
+              title: 'Two',
+              status: TrackStatus.remote,
+            ),
+          );
+          t2 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 's2',
+              title: 'Three',
+              status: TrackStatus.remote,
+            ),
+          );
+          t3 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 's3',
+              title: 'Four',
+              status: TrackStatus.remote,
+            ),
+          );
+          await (h.db.update(h.db.tracks)..where((t) => t.id.equals(t2.value)))
+              .write(const TracksCompanion(scanError: Value('cloud_gone')));
+          port.names[originA] = 'Navidrome';
+          for (final loc in ['s0', 's1']) {
+            port.failures[port.uriFor(originA, loc)] = const RemoteFailure(
+              RemoteFailureKind.track,
+              origin: originA,
+              sourceName: 'Navidrome',
+              cause: RemoteFailureCause.gone,
+              code: 'gone',
+            );
+          }
+        },
+      );
+      addTearDown(h.close);
+
+      await h.c.playTracks([
+        t0,
+        t1,
+        t2,
+        t3,
+      ], context: const PlayContext(PlayContextKind.songs));
+      await _settle(h);
+      final loaded = h.loadedToken;
+      final handedNext = h.engine.nexts.last!.token;
+      // Emit both the loaded failure and the paired handed-next failure from
+      // the same generation before reconcile runs on entry 1.
+      h.engine.emit(EngineFailed(loaded, 'open failed'));
+      h.engine.emit(EngineFailed(handedNext, 'open failed'));
+      await _settle(h);
+
+      final last = h.notices.whereType<TrackFailed>().last;
+      expect(last.title, 'One');
+      expect(last.sourceName, 'Navidrome');
+      expect(last.cause, RemoteFailureCause.gone);
+      expect(last.count, 3);
+      expect(h.c.queueState.current, 3);
     });
 
     test('a load that opens in between resets the count', () async {
@@ -867,4 +1199,27 @@ void main() {
     expect(errors, isEmpty);
     expect(h.engine.remoteLoads, 1);
   });
+}
+
+class _CloudPort extends NoRemotePlayback {
+  final names = <RemoteOrigin, String>{};
+  final failures = <Uri, RemoteFailure?>{};
+
+  Uri uriFor(CloudOrigin origin, String locator) => Uri.parse(
+    'http://127.0.0.1:1/tok/source-cloud/${origin.sourceUid}/${Uri.encodeComponent(locator)}',
+  );
+
+  @override
+  Future<Playable> urlFor(RemoteTrackRef ref) async {
+    final origin = ref.origin as CloudOrigin;
+    return RemoteStream(
+      uriFor(origin, ref.locator),
+      ref.durationMs,
+      origin: origin,
+      sourceName: names[origin] ?? 'Cloud',
+    );
+  }
+
+  @override
+  Future<RemoteFailure?> failureOf(Uri uri) async => failures[uri];
 }
