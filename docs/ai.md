@@ -278,6 +278,13 @@ the error and stack trace while storing `'tool failed'`.
     `Done(limitReached: true)`, `TurnInspector` reports `TurnState.error` with
     the limit card, and `retry` never starts a model round or runs open calls
     (a new user message starts a new turn normally).
+  - **Retry after a partial answer (`chat_input_builder.dart`):**
+    `buildChatInput` drops trailing assistant messages that carry no tool
+    call (the partial text of a reply cut by a provider error, or a stopped
+    reply), so the request always ends with the user message or a tool
+    result. Providers such as Gemini reject a request that ends with a model
+    turn. The stored row and its partial text stay in the chat; only the
+    request changes, and the model answers that turn again.
   - **Failed skip / result transition safety (`tool_batch.dart`, `chat_loop.dart`, `card_results.dart`, `loop_driver.dart`):**
     If a sibling skip or a result transition throws, `ToolBatch` stops the batch
     immediately (`BatchEnd.failed`, no further calls run) and the turn ends in

@@ -390,6 +390,37 @@ void main() {
       },
     );
 
+    test('artist info never takes the subtitle or an empty count', () async {
+      runner.answer(
+        idA,
+        'artist',
+        RunOk(
+          jsonEncode({
+            'title': 'Ed Sheeran',
+            'subtitle': '57.5M subscribers',
+            'artists': <Object?>[],
+            'items': <Object?>[],
+          }),
+          contactedHosts: const ['music.youtube.com'],
+        ),
+      );
+      final r = await makePort().browse(
+        SourceTarget.install(idA),
+        SourcePage.artist,
+        value: 'UC_ed',
+        valueTitle: 'Ed Sheeran',
+        limit: 20,
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: _StrictStartRecorder().call,
+        ),
+      );
+      final info = (r as SourceOk).info!;
+      expect(info.title, 'Ed Sheeran');
+      expect(info.artist, isNull);
+      expect(info.trackCount, isNull);
+    });
+
     test('search, next page, album, genre, and related record exact runner request.input and contactedHosts', () async {
       final port = makePort();
 

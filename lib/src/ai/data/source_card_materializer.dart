@@ -87,19 +87,24 @@ extension _SourceCardMaterializer on SourcePortImpl {
         (allCollections.length - keptCollections.length);
 
     final header = detail.header;
+    // An artist page's subtitle is a follower count, not a person, and it may
+    // list no tracks: both fallbacks are for albums and playlists only.
+    final collection = kind != OnlineCardKind.artist;
     final detailInfo = header == null
         ? null
         : SourceDetailInfo(
             title: header.title,
             // A playlist-backed album has no artists; its owner is the subtitle.
-            artist: header.artists.isEmpty
-                ? header.subtitle
-                : header.artists.map((a) => a.name).join(', '),
+            artist: header.artists.isNotEmpty
+                ? header.artists.map((a) => a.name).join(', ')
+                : (collection ? header.subtitle : null),
             year: header.year,
             // Counted only when the page is the whole album (no next page).
             trackCount:
                 header.trackCount ??
-                (detail.next == null ? detail.tracks.length : null),
+                (collection && detail.next == null && detail.tracks.isNotEmpty
+                    ? detail.tracks.length
+                    : null),
           );
 
     return _budgetAndInsert(
