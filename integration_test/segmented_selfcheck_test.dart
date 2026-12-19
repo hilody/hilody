@@ -8,6 +8,10 @@ import 'package:flutter/widgets.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/playback/state/seek_skin_random_provider.dart';
 import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_custom_view.dart';
 import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_modal.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
@@ -169,7 +173,15 @@ void main() {
     }
 
     final originalScale = container.read(appTextScaleProvider);
+    final originalStyle = container.read(seekStyleChoiceProvider);
+    final originalRandom = container.read(seekSkinRandomProvider);
     try {
+      // Ensure a built-in style is selected so tapping the selected card opens
+      // SeekBarStyleSheet (not a skin sheet).
+      await container.read(seekRandomStateProvider.notifier).setEnabled(false);
+      await container
+          .read(seekStyleChoiceProvider.notifier)
+          .set(const BuiltinSeekStyle(SeekBarStyle.bars));
       for (final percent in [100, 200]) {
         final tag = '$percent';
         final is200 = percent == 200;
@@ -236,6 +248,12 @@ void main() {
       try {
         tester.platformDispatcher.clearTextScaleFactorTestValue();
         await container.read(appTextScaleProvider.notifier).set(originalScale);
+        await container
+            .read(seekSkinRandomProvider.notifier)
+            .set(originalRandom);
+        await container
+            .read(seekStyleChoiceProvider.notifier)
+            .set(originalStyle);
         await settle();
         debugPrint('SEG-CHECK restored text scale $originalScale');
       } on Object catch (e) {

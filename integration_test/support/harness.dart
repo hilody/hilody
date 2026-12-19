@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/hilody_error_app.dart';
+import 'package:hilody/hilody_refused_db_app.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/platform/data/app_paths_factory.dart';
 import 'package:hilody/src/platform/state/media_permissions_provider.dart';
@@ -97,6 +98,9 @@ Future<RunningApp> startHilody(
   await tester.pump();
   if (find.byType(HilodyErrorApp).evaluate().isNotEmpty) {
     throw TestFailure('The app failed to start (HilodyErrorApp is shown)');
+  }
+  if (find.byType(HilodyRefusedDbApp).evaluate().isNotEmpty) {
+    throw TestFailure('The app failed to start (HilodyRefusedDbApp is shown)');
   }
   final container = ProviderScope.containerOf(
     tester.element(find.byType(HilodyApp)),

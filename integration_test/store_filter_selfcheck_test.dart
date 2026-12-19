@@ -182,22 +182,57 @@ void main() {
         expect(dot, findsNothing);
         await shot('default');
       });
-      // 2. panel at the default
+      // 2. panel at the default: D6 Tất cả chip is first and selected.
       await step('2', () async {
         await openPanel();
+        final allChip = find.descendant(
+          of: body,
+          matching: find.widgetWithText(KChip, l10n.pluginsFilterKindAll),
+        );
+        expect(
+          allChip,
+          findsOneWidget,
+          reason: 'D6: Tất cả chip must appear in Lọc › Loại',
+        );
+        final chips = [
+          for (final e
+              in find
+                  .descendant(of: body, matching: find.byType(KChip))
+                  .evaluate())
+            e.widget as KChip,
+        ];
+        expect(
+          chips.first.label,
+          l10n.pluginsFilterKindAll,
+          reason: 'D6: Tất cả chip must be first',
+        );
+        expect(
+          chips.first.selected,
+          isTrue,
+          reason: 'D6: Tất cả chip must be selected by default',
+        );
         debugPrint('SFB-CHECK panel-default reset enabled ${resetEnabled()}');
         expect(find.text(l10n.pluginsFilterClearAll), findsOneWidget);
         expect(resetEnabled(), isFalse);
         await shot('panel-default');
       });
-      // 3. uncheck the three functional kinds
+      // 3. select three functional kinds (turns Tất cả off)
       await step('3', () async {
         await tapKind(l10n.pluginsKindLyrics);
         await tapKind(l10n.pluginsKindTranslate);
         await tapKind(l10n.pluginsKindStreaming);
-        debugPrint(
-          'SFB-CHECK panel-unchecked3 reset enabled ${resetEnabled()}',
+        final allChip = tester.widget<KChip>(
+          find.descendant(
+            of: body,
+            matching: find.widgetWithText(KChip, l10n.pluginsFilterKindAll),
+          ),
         );
+        expect(
+          allChip.selected,
+          isFalse,
+          reason: 'D6: selecting a kind turns Tất cả off',
+        );
+        debugPrint('SFB-CHECK panel-selected3 reset enabled ${resetEnabled()}');
         expect(resetEnabled(), isTrue);
         await shot('panel-unchecked3');
       });
@@ -232,7 +267,8 @@ void main() {
         expect(label(), plain);
         await shot('reset');
       });
-      // 6. selecting a single kind turns All off and lights the dot; All clears it
+      // 6. selecting a single kind turns Tất cả off and lights the dot;
+      //    tapping Tất cả restores default and clears the dot.
       await step('6', () async {
         await openPanel();
         await tapKind(l10n.pluginsKindAiChat);
@@ -244,6 +280,14 @@ void main() {
         expect(dot, findsOneWidget);
         expect(label(), differs);
         await shot('kind-chip');
+
+        await openPanel();
+        await tapKind(l10n.pluginsFilterKindAll);
+        expect(resetEnabled(), isFalse);
+        await closePanel();
+        expect(dot, findsNothing);
+        expect(label(), plain);
+        await shot('all-chip-cleared');
       });
     } finally {
       // Back to the default filter, also when a step failed. Never mask the
