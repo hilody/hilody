@@ -29,8 +29,8 @@ class HostPermit {
   /// The host answered 429 or 503. Blocks scans and interactive requests on
   /// this host (not playback) until
   /// [retryAfter] (or a growing delay when the host gave none) has passed.
-  void reportRateLimited(Duration? retryAfter) =>
-      _limiter._rateLimited(_host, retryAfter);
+  void reportRateLimited(Duration? retryAfter, {int? statusCode}) =>
+      _limiter._rateLimited(_host, retryAfter, statusCode: statusCode);
 
   /// A request to the host timed out. Repeated timeouts back the host off.
   void reportTimeout() => _limiter._timedOut(_host);
@@ -52,6 +52,8 @@ class _HostState {
   final waiting = {for (final p in SourcePriority.values) p: Queue<_Waiter>()};
   final active = {for (final p in SourcePriority.values) p: 0};
   DateTime? blockedUntil;
+  DateTime? rateLimitedUntil;
+  int? rateLimitStatusCode;
   int backoffLevel = 0;
   int consecutiveTimeouts = 0;
   Timer? wake;
@@ -115,6 +117,17 @@ class HostLimiter {
     },
   };
 
+  /// Remaining wait and HTTP status when [hostKey] is currently paused after
+  /// a 429 or 503 response, or null otherwise.
+  ({Duration remaining, int? statusCode})? rateLimitOf(String hostKey) {
+    final host = _hosts[hostKey];
+    final until = host?.rateLimitedUntil;
+    if (until == null) return null;
+    final left = until.difference(_now());
+    if (left <= Duration.zero) return null;
+    return (remaining: left, statusCode: host!.rateLimitStatusCode);
+  }
+
   /// Waits for a slot on [hostKey] (`host:port`, see `sourceHostKey`). Throws
   /// [SourceNetError] `cancelled` when [cancel] fires first; a waiter that
   /// leaves takes no slot with it.
@@ -159,6 +172,8 @@ class HostLimiter {
         }
       } else {
         host.blockedUntil = null;
+        host.rateLimitedUntil = null;
+        host.rateLimitStatusCode = null;
       }
     }
     for (final priority in const [
@@ -207,19 +222,34 @@ class HostLimiter {
     return grown > maxBackoff ? maxBackoff : grown;
   }
 
-  void _block(_HostState host, Duration delay) {
+  void _block(
+    _HostState host,
+    Duration delay, {
+    bool rateLimited = false,
+    int? statusCode,
+  }) {
     final capped = delay > maxBackoff ? maxBackoff : delay;
     final until = _now().add(capped);
     final current = host.blockedUntil;
     if (current == null || until.isAfter(current)) host.blockedUntil = until;
+    if (rateLimited) {
+      final rl = host.rateLimitedUntil;
+      if (rl == null || until.isAfter(rl)) host.rateLimitedUntil = until;
+      if (statusCode != null) host.rateLimitStatusCode = statusCode;
+    }
     // A later end than the timer in flight: let the next pump re-arm it.
     host.wake?.cancel();
     host.wake = null;
     _pump(host);
   }
 
-  void _rateLimited(_HostState host, Duration? retryAfter) =>
-      _block(host, retryAfter ?? _grow(host));
+  void _rateLimited(_HostState host, Duration? retryAfter, {int? statusCode}) =>
+      _block(
+        host,
+        retryAfter ?? _grow(host),
+        rateLimited: true,
+        statusCode: statusCode,
+      );
 
   void _timedOut(_HostState host) {
     host.consecutiveTimeouts++;
@@ -231,6 +261,8 @@ class HostLimiter {
   void _succeeded(_HostState host) {
     host.consecutiveTimeouts = 0;
     host.backoffLevel = 0;
+    host.rateLimitedUntil = null;
+    host.rateLimitStatusCode = null;
   }
 
   /// Stops timers and fails every waiter. Running permits stay valid.

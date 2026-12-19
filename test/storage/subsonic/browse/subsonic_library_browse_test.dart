@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/storage/data/net/host_limiter.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/browse/subsonic_library_browse.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
@@ -659,4 +660,42 @@ void main() {
       expect(detail.topSongs, isEmpty);
     },
   );
+
+  test('restored browse returns rateLimited promptly when server replies 503 with long Retry-After', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final limiter = HostLimiter();
+    final http = SourceHttpClient(limiter: limiter);
+    addTearDown(() async {
+      http.close();
+      await limiter.dispose();
+      await server.close(force: true);
+    });
+    server.listen((r) async {
+      r.response
+        ..statusCode = HttpStatus.serviceUnavailable
+        ..headers.set('retry-after', '20');
+      await r.response.close();
+    });
+
+    final address =
+        (SourceAddress.parse('http://127.0.0.1:${server.port}') as Ok).value
+            as SourceAddress;
+    final restored = SubsonicClient.restore(http, address, 'u', {
+      'auth': {
+        'mode': 'token',
+        's': '0123456789abcdef0123456789abcdef',
+        't': 'abcdef0123456789abcdef0123456789',
+      },
+    });
+    final browse = SubsonicLibraryBrowse(
+      SubsonicProvider(restored),
+      accountUid: 'sub-busy',
+    );
+
+    final watch = Stopwatch()..start();
+    final error = _err(await browse.newest(cancel: cancel));
+    expect(error.kind, SourceErrorKind.rateLimited);
+    expect(error.statusCode, 503);
+    expect(watch.elapsedMilliseconds, lessThan(3000));
+  });
 }

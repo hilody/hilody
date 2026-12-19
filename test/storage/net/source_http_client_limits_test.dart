@@ -90,6 +90,88 @@ void main() {
       expect(await hostIsOpen(), isFalse);
     });
 
+    test('three consecutive buffered body timeouts after headers trigger host backoff', () async {
+      final client = SourceHttpClient(limiter: limiter);
+      addTearDown(client.close);
+      server.handler = (request, _) async {
+        final stall = Completer<void>();
+        hold.add(stall);
+        request.response.bufferOutput = false;
+        request.response.headers.chunkedTransferEncoding = true;
+        request.response.add([1, 2, 3]);
+        await request.response.flush();
+        await stall.future;
+      };
+      for (var i = 0; i < 2; i++) {
+        final error = errOf(
+          await client.send(
+            get('/stall-$i'),
+            deadline: const Duration(milliseconds: 100),
+          ),
+        );
+        expect(error.kind, SourceNetErrorKind.timeout);
+      }
+      expect(await hostIsOpen(), isTrue);
+
+      final third = errOf(
+        await client.send(
+          get('/stall-2'),
+          deadline: const Duration(milliseconds: 100),
+        ),
+      );
+      expect(third.kind, SourceNetErrorKind.timeout);
+      expect(await hostIsOpen(), isFalse);
+    });
+
+    test('interactive request returns rateLimited promptly when Retry-After exceeds deadline', () async {
+      final client = SourceHttpClient(limiter: limiter);
+      addTearDown(client.close);
+      server.handler = (request, _) async {
+        request.response
+          ..statusCode = 503
+          ..headers.set('retry-after', '20');
+        await request.response.close();
+      };
+
+      final first = errOf(await client.send(get('/first')));
+      expect(first.kind, SourceNetErrorKind.rateLimited);
+      expect(first.statusCode, 503);
+
+      final watch = Stopwatch()..start();
+      final second = errOf(
+        await client.send(get('/second'), deadline: const Duration(seconds: 9)),
+      );
+      expect(second.kind, SourceNetErrorKind.rateLimited);
+      expect(second.statusCode, 503);
+      expect(second.retryAfter, isNotNull);
+      expect(watch.elapsedMilliseconds, lessThan(2000));
+      expect(server.requests, hasLength(1));
+    });
+
+    test('deadline expiring while queued behind a rate limit returns rateLimited instead of timeout', () async {
+      final client = SourceHttpClient(limiter: limiter);
+      addTearDown(client.close);
+      server.handler = (request, _) async {
+        request.response
+          ..statusCode = 503
+          ..headers.set('retry-after', '2');
+        await request.response.close();
+      };
+
+      expect(
+        errOf(await client.send(get('/first'))).kind,
+        SourceNetErrorKind.rateLimited,
+      );
+      final queued = errOf(
+        await client.send(
+          get('/second'),
+          deadline: const Duration(milliseconds: 150),
+        ),
+      );
+      expect(queued.kind, SourceNetErrorKind.rateLimited);
+      expect(queued.statusCode, 503);
+    });
+
     test('a connect timeout is a timeout, tried once, and counted', () async {
       var connects = 0;
       final client =

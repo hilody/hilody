@@ -39,6 +39,16 @@ String savedItemHolderSql(
     '${excludeItemParam ? ' AND hold_sit.saved_item_id <> ?' : ''}'
     ')';
 
+/// SQL `EXISTS` predicate true when [trackColumn] is held in the Library by a
+/// live writable playlist (normal, imported, or Favorites).
+String playlistHolderSql(String trackColumn) =>
+    'EXISTS ('
+    'SELECT 1 FROM playlist_entries hold_e '
+    'JOIN (SELECT id FROM playlists WHERE $writablePlaylistPredicate) hold_p '
+    'ON hold_p.id = hold_e.playlist_id '
+    'WHERE hold_e.track_id = $trackColumn AND hold_e.deleted_at IS NULL'
+    ')';
+
 /// SQL predicate true when [trackColumn] is held in the Library by a live
 /// writable playlist (Favorites included) or a non-tombstoned row of a live
 /// saved item (excluding `saved_item_id = ?` when [excludeItemParam] is true).
@@ -46,14 +56,8 @@ String remoteTrackHeldSql(
   String trackColumn, {
   bool excludeItemParam = false,
 }) =>
-    '('
-    'EXISTS ('
-    'SELECT 1 FROM playlist_entries hold_e '
-    'JOIN (SELECT id FROM playlists WHERE $writablePlaylistPredicate) hold_p '
-    'ON hold_p.id = hold_e.playlist_id '
-    'WHERE hold_e.track_id = $trackColumn AND hold_e.deleted_at IS NULL'
-    ') OR ${savedItemHolderSql(trackColumn, excludeItemParam: excludeItemParam)}'
-    ')';
+    '(${playlistHolderSql(trackColumn)} '
+    'OR ${savedItemHolderSql(trackColumn, excludeItemParam: excludeItemParam)})';
 
 /// True when [ref] has a live `saved_items` row with at least one
 /// non-tombstoned `saved_item_tracks` row.

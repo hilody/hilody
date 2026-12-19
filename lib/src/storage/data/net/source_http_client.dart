@@ -196,15 +196,35 @@ class SourceHttpClient {
       if (!result.isCompleted) result.complete(Err(SourceNetError(kind)));
     }
 
+    final hostKey = sourceHostKey(request.url);
+    final effectiveDeadline = deadline ?? defaultDeadline;
     final unlisten = cancel?.listen(() => fail(SourceNetErrorKind.cancelled));
     Timer? timer;
     // The timeout is reported to the limiter once: immediately when a sent
     // request hits its deadline, or below when a connect timeout surfaces.
     void startDeadline() {
-      timer = Timer(
-        deadline ?? defaultDeadline,
-        () => fail(SourceNetErrorKind.timeout),
-      );
+      timer = Timer(effectiveDeadline, () {
+        if (!sent && request.priority != SourcePriority.playback) {
+          final rl = _limiter?.rateLimitOf(hostKey);
+          if (rl != null) {
+            call.stop(SourceNetErrorKind.rateLimited);
+            slotWait.cancel();
+            if (!result.isCompleted) {
+              result.complete(
+                Err(
+                  SourceNetError(
+                    SourceNetErrorKind.rateLimited,
+                    statusCode: rl.statusCode,
+                    retryAfter: rl.remaining,
+                  ),
+                ),
+              );
+            }
+            return;
+          }
+        }
+        fail(SourceNetErrorKind.timeout);
+      });
     }
 
     // Ordinary scans wait for a slot (or out a backoff) as long as it takes:
@@ -218,10 +238,20 @@ class SourceHttpClient {
       if (_closed) throw const SourceNetError(SourceNetErrorKind.cancelled);
       final limiter = _limiter;
       if (limiter != null) {
+        if (!deadlineAfterSlot && request.priority != SourcePriority.playback) {
+          final rl = limiter.rateLimitOf(hostKey);
+          if (rl != null && rl.remaining > effectiveDeadline) {
+            throw SourceNetError(
+              SourceNetErrorKind.rateLimited,
+              statusCode: rl.statusCode,
+              retryAfter: rl.remaining,
+            );
+          }
+        }
         final detach = _closing.listen(slotWait.cancel);
         try {
           permit = await limiter.acquire(
-            sourceHostKey(request.url),
+            hostKey,
             request.priority,
             cancel: slotWait,
           );
@@ -241,8 +271,8 @@ class SourceHttpClient {
         unawaited(discard(response));
         rethrow;
       }
-      permit?.reportSuccess();
       if (stream) {
+        permit?.reportSuccess();
         timer?.cancel();
         handedOver = true;
         final held = permit;
@@ -265,6 +295,7 @@ class SourceHttpClient {
       }
       final bytes = await readLimited(response, call, maxBytes: maxBytes);
       call.check();
+      permit?.reportSuccess();
       if (!result.isCompleted) {
         result.complete(
           Ok(
@@ -349,7 +380,7 @@ class SourceHttpClient {
           DateTime.now(),
         );
         await discard(response);
-        permit?.reportRateLimited(wait);
+        permit?.reportRateLimited(wait, statusCode: status);
         throw SourceNetError(
           SourceNetErrorKind.rateLimited,
           statusCode: status,

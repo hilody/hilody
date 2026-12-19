@@ -32,6 +32,7 @@ import '../../data/cloud/cloud_address.dart';
 import '../../data/cloud/cloud_cover_redo.dart';
 import '../../data/cloud/cloud_credentials.dart';
 import '../../data/cloud/enrich_runner.dart';
+import '../../data/membership/saved_item_writes.dart' show playlistHolderSql;
 import 'cloud_accounts_providers.dart';
 import 'cloud_sync_controller.dart';
 
@@ -133,7 +134,24 @@ final cloudSongCountProvider = StreamProvider.autoDispose.family<int, String>((
       )
       .watchSingle()
       .map((r) => r.read<int>('n'));
-});
+}, retry: (_, _) => null);
+
+/// Visible tracks of [uid] that are not held by Favorites or a user playlist
+/// and leave the Library when the account is deleted.
+final cloudLeavingSongCountProvider = FutureProvider.autoDispose
+    .family<int, String>((ref, uid) async {
+      final db = ref.watch(appDatabaseProvider);
+      final row = await db
+          .customSelect(
+            'SELECT COUNT(*) AS n FROM tracks t '
+            'JOIN sources s ON s.id=t.source_id '
+            "WHERE s.uid=? AND ${visibleTrackWhere('t')} "
+            "AND NOT ${playlistHolderSql('t.id')}",
+            variables: [Variable(uid)],
+          )
+          .getSingle();
+      return row.read<int>('n');
+    }, retry: (_, _) => null);
 
 final cloudLibraryFoldersProvider = StreamProvider.autoDispose
     .family<List<RemoteLibraryFolder>, String>(

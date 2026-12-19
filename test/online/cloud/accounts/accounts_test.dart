@@ -1408,6 +1408,216 @@ void main() {
       expect(find.text('Tiếp tục'), findsOneWidget);
     },
   );
+
+  for (final skip in [true, false]) {
+    testWidgets(
+      'adding WebDAV from different-root banner lands on Online after ${skip ? 'skip' : 'choosing root'} without revisiting old edit draft',
+      (t) async {
+        final oldUid = await f.add();
+        await f.repo.addLibraryFolder(oldUid, 'Albums');
+        await start(t, target: oldUid, kind: 'webdav');
+        await enter(t, 0, 'https://host/other');
+        await tap(t, 'Kiểm tra và lưu');
+        expect(
+          find.textContaining('Đường này là thư mục khác'),
+          findsOneWidget,
+        );
+
+        await tap(t, 'Thêm thành tài khoản mới');
+        expect(
+          router.state.uri.toString(),
+          '/online/cloud/webdav/accounts/add',
+        );
+        await tap(t, 'Kiểm tra và thêm');
+        expect(find.text('Chọn thư mục nhạc'), findsOneWidget);
+        final newUid = f.selected!;
+        expect(newUid, isNot(oldUid));
+
+        await tap(t, skip ? 'Bỏ qua' : 'Dùng thư mục này');
+        expect(find.text('home'), findsOneWidget);
+        expect(find.text('Chỉnh sửa tài khoản'), findsNothing);
+        expect(router.state.uri.path, '/online');
+        expect(container.read(cloudKindSettingProvider), 'webdav');
+      },
+    );
+  }
+
+  Future<void> addToPlaylist(int trackId, String uid, String? kind) async {
+    await f.db.customStatement(
+      'INSERT OR IGNORE INTO playlists(uid,name,kind,created_at,updated_at) VALUES(?,?,?,1,1)',
+      [uid, uid, kind],
+    );
+    await f.db.customStatement(
+      "INSERT INTO playlist_entries(uid,playlist_id,track_id,sort_key,added_at,updated_at) "
+      "SELECT ?,id,?,'a0',2,2 FROM playlists WHERE uid=?",
+      ['e-$uid-$trackId', trackId, uid],
+    );
+  }
+
+  testWidgets(
+    'WebDAV delete counts only songs not held by favorites or user playlists',
+    (t) async {
+      final uid = await f.add();
+      final source = (await f.repo.accounts.live(uid)).source;
+      final ids = <int>[];
+      for (var i = 0; i < 8; i++) {
+        ids.add(await addTrack(f.db, source.id, locator: 'Music/s$i.mp3'));
+      }
+      // 2 favorites + 1 user playlist stay; 1 saved queue song still leaves.
+      await addToPlaylist(ids[0], 'fav', 'favorites');
+      await addToPlaylist(ids[1], 'fav', 'favorites');
+      await addToPlaylist(ids[2], 'user-pl', null);
+      await addToPlaylist(ids[3], 'saved-q', 'queue');
+
+      await start(t, kind: 'webdav', target: uid, realSongCount: true);
+      await tap(t, 'Xoá tài khoản');
+      expect(find.textContaining('5 bài rời thư viện'), findsOneWidget);
+      expect(find.textContaining('8 bài rời thư viện'), findsNothing);
+
+      await t.tap(
+        find.descendant(
+          of: find.byType(KDestructiveButton),
+          matching: find.text('Xoá tài khoản'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.textContaining('5 bài rời thư viện'), findsOneWidget);
+      await t.pump(const Duration(milliseconds: 1));
+    },
+  );
+
+  testWidgets(
+    'WebDAV delete omits leaving count when every song is held by favorites',
+    (t) async {
+      final uid = await f.add();
+      final source = (await f.repo.accounts.live(uid)).source;
+      final a = await addTrack(f.db, source.id, locator: 'Music/a.mp3');
+      final b = await addTrack(f.db, source.id, locator: 'Music/b.mp3');
+      await addToPlaylist(a, 'fav', 'favorites');
+      await addToPlaylist(b, 'fav', 'favorites');
+
+      await start(t, kind: 'webdav', target: uid, realSongCount: true);
+      await tap(t, 'Xoá tài khoản');
+      expect(find.textContaining('bài rời thư viện'), findsNothing);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(RegExp.escape('Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ')),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Subsonic delete counts only unheld library songs and omits count when all are held',
+    (t) async {
+      final uid = await f.add('subsonic');
+      final source = (await f.repo.accounts.live(uid)).source;
+      final ids = <int>[];
+      for (var i = 0; i < 5; i++) {
+        ids.add(
+          await addTrack(f.db, source.id, locator: 'sub-$i', status: 'remote'),
+        );
+      }
+      await f.db.customStatement(
+        'UPDATE tracks SET in_library=1 WHERE source_id=?',
+        [source.id],
+      );
+      await addToPlaylist(ids[0], 'fav', 'favorites');
+      await addToPlaylist(ids[1], 'fav', 'favorites');
+      await addToPlaylist(ids[2], 'user-pl', null);
+
+      await start(t, target: uid, realSongCount: true);
+      await tap(t, 'Xoá tài khoản');
+      expect(find.textContaining('2 bài đã thêm'), findsOneWidget);
+      expect(find.textContaining('5 bài đã thêm'), findsNothing);
+      await tap(t, 'Huỷ');
+
+      // Hold the remaining two songs as well.
+      await addToPlaylist(ids[3], 'fav', 'favorites');
+      await addToPlaylist(ids[4], 'user-pl', null);
+      await t.pumpAndSettle();
+
+      await tap(t, 'Xoá tài khoản');
+      expect(find.textContaining('bài đã thêm'), findsNothing);
+      expect(
+        find.bySemanticsLabel(
+          RegExp(RegExp.escape('Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ')),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'delete account handles count failure and shows failure toast without throwing',
+    (t) async {
+      final logs = <LogRecord>[];
+      final sub = Logger('cloud.delete_account').onRecord.listen(logs.add);
+      addTearDown(sub.cancel);
+      final uid = await f.add();
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(420, 1000);
+      addTearDown(t.view.reset);
+      router = GoRouter(
+        initialLocation: '/online',
+        routes: [
+          GoRoute(
+            path: '/online',
+            builder: (_, _) => const Scaffold(body: Text('home')),
+            routes: cloudRoutes(),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(f.db),
+          cloudAccountRepositoryProvider.overrideWithValue(f.repo),
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          cloudStatusProvider.overrideWith(
+            (_, _) => Stream.value(const CloudSyncStatus(SyncPhase.idle)),
+          ),
+          cloudSongCountProvider.overrideWith((_, _) => Stream.value(0)),
+          cloudLeavingSongCountProvider.overrideWith(
+            (_, _) => Future<int>.error(StateError('count failed')),
+          ),
+          cloudLibraryFoldersProvider.overrideWith(
+            (_, _) => Stream.value(const []),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(
+            routerConfig: router,
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            locale: const Locale('vi'),
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      unawaited(router.push('/online/cloud/webdav/accounts/$uid'));
+      await t.pumpAndSettle();
+
+      await tap(t, 'Xoá tài khoản');
+      expect(t.takeException(), isNull);
+      expect(find.text('Xoá tài khoản “host”?'), findsNothing);
+      expect(
+        logs.any(
+          (r) => r.level >= Level.WARNING && r.message.contains('StateError'),
+        ),
+        isTrue,
+      );
+    },
+  );
 }
 
 class _SlowDuplicateRepo extends CloudAccountRepository {

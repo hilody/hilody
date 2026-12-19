@@ -17,6 +17,7 @@ const _firstSearchSongCount = 5;
 const _moreSearchSongCount = 50;
 const _searchShelfCount = 20;
 const _topSongsCount = 50;
+const _browseDeadline = Duration(seconds: 9);
 
 Future<Result<T, SourceError>> _result<T>(Future<T> Function() run) async {
   try {
@@ -90,6 +91,7 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
       'getAlbumList2',
       args: {'type': type, 'size': '$_albumPageSize', 'offset': '$offset'},
       priority: SourcePriority.interactive,
+      deadline: _browseDeadline,
       cancel: cancel,
     );
     final list = response['albumList2'] is SubsonicJson
@@ -112,6 +114,7 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
     final response = await _client.api(
       'getArtists',
       priority: SourcePriority.interactive,
+      deadline: _browseDeadline,
       cancel: cancel,
     );
     final items = <CloudArtistCard>[];
@@ -135,6 +138,7 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
     final response = await _client.api(
       'getPlaylists',
       priority: SourcePriority.interactive,
+      deadline: _browseDeadline,
       cancel: cancel,
     );
     final items = <CloudPlaylistCard>[];
@@ -155,6 +159,7 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
       'getAlbum',
       args: {'id': id},
       priority: SourcePriority.interactive,
+      deadline: _browseDeadline,
       cancel: cancel,
     );
     if (response['album'] case SubsonicJson raw) {
@@ -175,6 +180,7 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
       'getArtist',
       args: {'id': id},
       priority: SourcePriority.interactive,
+      deadline: _browseDeadline,
       cancel: cancel,
     );
     if (response['artist'] case SubsonicJson raw) {
@@ -199,6 +205,7 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
         'getTopSongs',
         args: {'artist': artistName, 'count': '$_topSongsCount'},
         priority: SourcePriority.interactive,
+        deadline: _browseDeadline,
         cancel: cancel,
       );
       if (response['topSongs'] case SubsonicJson body) {
@@ -223,6 +230,7 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
       'getPlaylist',
       args: {'id': id},
       priority: SourcePriority.interactive,
+      deadline: _browseDeadline,
       cancel: cancel,
     );
     if (response['playlist'] case SubsonicJson raw) {
@@ -263,6 +271,7 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
         'artistCount': '$shelfCount',
       },
       priority: SourcePriority.interactive,
+      deadline: _browseDeadline,
       cancel: cancel,
     );
     final body = response['searchResult3'];

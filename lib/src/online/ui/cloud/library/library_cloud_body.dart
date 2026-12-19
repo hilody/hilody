@@ -53,11 +53,7 @@ class LibraryCloudBody extends ConsumerWidget {
       if (newest.error?.kind == SourceErrorKind.rateLimited) {
         return Align(
           alignment: Alignment.topCenter,
-          child: CloudServerBusyNotice(
-            kind: kind,
-            accountName: account.name,
-            onRetry: retry,
-          ),
+          child: CloudServerBusyNotice(kind: kind, accountName: account.name),
         );
       }
       if (newest.error != null) {

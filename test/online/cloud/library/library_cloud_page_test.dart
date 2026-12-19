@@ -1339,6 +1339,7 @@ void main() {
       await _pumpSubsonic(tester, adapters: {'sub-1': browse});
       expect(find.text('Navidrome Home đang bận'), findsOneWidget);
       expect(find.text('Không kết nối được Navidrome Home.'), findsNothing);
+      expect(find.text('Thử lại'), findsNothing);
 
       await tester.enterText(find.byType(TextField), 'Shape');
       await tester.pump(CloudSearchController.debounceDuration);
@@ -1347,6 +1348,34 @@ void main() {
       expect(find.text('Không kết nối được Navidrome Home.'), findsNothing);
     },
   );
+
+  testWidgets('unreachable view keeps retry button', (tester) async {
+    await _pumpSubsonic(
+      tester,
+      adapters: {
+        'sub-1': _FakeLibraryBrowse(
+          onNewest: (_) async =>
+              const Err(SourceError(SourceErrorKind.unreachable)),
+        ),
+      },
+    );
+    expect(find.text('Không kết nối được Navidrome Home.'), findsOneWidget);
+    expect(find.text('Thử lại'), findsOneWidget);
+  });
+
+  testWidgets('needs-login view keeps sign-in button', (tester) async {
+    await _pumpSubsonic(
+      tester,
+      adapters: {
+        'sub-1': _FakeLibraryBrowse(
+          onNewest: (_) async =>
+              const Err(SourceError(SourceErrorKind.authFailed)),
+        ),
+      },
+    );
+    expect(find.text('Navidrome Home cần đăng nhập lại.'), findsOneWidget);
+    expect(find.text('Đăng nhập'), findsOneWidget);
+  });
 
   testWidgets('non-initial tab rateLimited shows server busy notice in grid', (
     tester,

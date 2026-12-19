@@ -319,7 +319,7 @@ class _FormState extends ConsumerState<_AccountForm> {
       }
       switch (result) {
         case Added(:final uid):
-          if (!dav && widget.setupPath == null) {
+          if (widget.setupPath == null) {
             await ref.read(cloudKindSettingProvider.notifier).select(kind.name);
             if (!mounted || checking != token) return;
           }
@@ -332,11 +332,18 @@ class _FormState extends ConsumerState<_AccountForm> {
           }
           if (route?.isCurrent != true) return;
           if (dav) {
-            _replace(
-              '${kind.accountsPath}/${Uri.encodeComponent(uid)}/folder',
-              CloudFolderPickerPage(uid: uid, afterAdd: true),
-              extra: true,
-            );
+            final welcome = widget.setupPath;
+            if (welcome != null) {
+              context.pushReplacement(
+                welcome,
+                extra: CloudFolderPickerPage(uid: uid, afterAdd: true),
+              );
+            } else {
+              context.go(
+                '${kind.accountsPath}/${Uri.encodeComponent(uid)}/folder',
+                extra: true,
+              );
+            }
           } else if (widget.setupPath != null) {
             if (nav.mounted) nav.pop();
           } else {

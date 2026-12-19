@@ -18,6 +18,7 @@ Future<DavPage> webDavDepth1(
   ScanCapabilities? caps,
   CancelToken cancel, {
   SourcePriority priority = SourcePriority.scan,
+  Duration? deadline,
   void Function(bool)? onGzip,
 }) async {
   DavItem? self;
@@ -28,6 +29,7 @@ Future<DavPage> webDavDepth1(
     cancel,
     caps: caps,
     priority: priority,
+    deadline: deadline,
     onGzip: onGzip,
   )) {
     if (item.key == key) {
