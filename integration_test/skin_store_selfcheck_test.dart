@@ -426,6 +426,12 @@ void main() {
         () => updateBtn.evaluate().isNotEmpty,
         what: 'Update to v2 button in Xem thử',
       );
+      // The "Cài và dùng" snack bar covers the button's centre on a phone
+      // until it times out; tap only once the button really hit-tests.
+      await app.pumpUntil(
+        () => updateBtn.hitTestable().evaluate().isNotEmpty,
+        what: 'Update to v2 button not covered',
+      );
       await tester.tap(updateBtn);
       await app.pumpUntil(
         () {
@@ -486,6 +492,10 @@ void main() {
       await app.pumpUntil(
         () => useBtn.evaluate().isNotEmpty,
         what: '"Dùng" button shown in Xem thử while random is active',
+      );
+      await app.pumpUntil(
+        () => useBtn.hitTestable().evaluate().isNotEmpty,
+        what: '"Dùng" button not covered',
       );
       await tester.tap(useBtn);
       await app.pumpUntil(
