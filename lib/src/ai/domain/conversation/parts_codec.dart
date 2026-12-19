@@ -119,6 +119,7 @@ Map<String, Object?> partToJson(AiPart part) => switch (part) {
     if (part.installId != null) 'installId': part.installId,
     if (part.source != null) 'source': part.source,
     if (part.hosts.isNotEmpty) 'hosts': part.hosts,
+    if (part.hostsMore) 'hostsMore': true,
     if (part.runs.isNotEmpty)
       'runs': [
         for (final r in part.runs)
@@ -250,6 +251,8 @@ AiPart? _known(Map<String, Object?> j) {
     case 'sent':
       final state = _byName(SentState.values, j['state']);
       if (state == null) return null;
+      final hostsMore = j['hostsMore'];
+      if (hostsMore != null && hostsMore is! bool) return null;
       final rateLimited = j['rateLimited'];
       if (rateLimited != null && rateLimited is! bool) return null;
       return SentPart(
@@ -258,6 +261,7 @@ AiPart? _known(Map<String, Object?> j) {
         installId: _optStr(j, 'installId'),
         source: _optStr(j, 'source'),
         hosts: _strings(j['hosts']),
+        hostsMore: hostsMore == true,
         runs: _sentRuns(j['runs']),
         handles: _sentHandles(j['handles']),
         rateLimited: rateLimited == true,

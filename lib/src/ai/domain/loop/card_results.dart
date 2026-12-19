@@ -189,6 +189,7 @@ SentPart snapshotSentPart(SentPart sent, {String? callId, SentState? state}) =>
       installId: sent.installId,
       source: sent.source,
       hosts: List<String>.unmodifiable(sent.hosts),
+      hostsMore: sent.hostsMore,
       runs: List<SentRun>.unmodifiable([
         for (final r in sent.runs)
           SentRun(
@@ -273,6 +274,7 @@ SentPart mergeSentParts(
       installId: prior.installId ?? next.installId,
       source: prior.source ?? next.source,
       hosts: hosts,
+      hostsMore: prior.hostsMore || next.hostsMore,
       runs: runs,
       handles: handles,
       rateLimited: prior.rateLimited || next.rateLimited,

@@ -269,6 +269,7 @@ class FakeSources implements SourcePort {
   FakeSources({
     this.list = const [],
     this.seeds = const {},
+    this.onSources,
     this.onSearch,
     this.onBrowse,
     this.listError,
@@ -277,6 +278,7 @@ class FakeSources implements SourcePort {
   List<SourceInfo> list;
   Map<int, SeedTrackLookup> seeds;
   SourcePortUnavailable? listError;
+  Future<List<SourceInfo>> Function()? onSources;
 
   Future<SourceAnswer> Function(
     SourceTarget target,
@@ -319,6 +321,7 @@ class FakeSources implements SourcePort {
 
   @override
   Future<List<SourceInfo>> sources() async {
+    if (onSources != null) return onSources!();
     if (listError != null) throw listError!;
     return list;
   }
@@ -405,10 +408,12 @@ ToolEnv fakeEnv({
   FakePlaylistsWrite? playlistsWrite,
   FakeSources? sources,
   TurnItemUsage usage = TurnItemUsage.none,
+  bool Function()? cancelled,
   Future<bool> Function(ToolSent sent)? recordSent,
   SourceRefs sourceRefs = SourceRefs.empty,
   Future<SourceRefs> Function()? readSourceRefs,
   int callRowId = 0,
+  DateTime Function()? now,
 }) => ToolEnv(
   library: library ?? FakeLibrary(),
   playback: playback ?? FakePlayback(),
@@ -420,7 +425,11 @@ ToolEnv fakeEnv({
   sources: sources ?? FakeSources(),
   playContextLabel: 'Trợ lý AI',
   turnUsage: () async => usage,
+  cancelled: cancelled ?? _defaultNotCancelled,
   recordSent: recordSent ?? (_) async => true,
   sourceRefs: readSourceRefs ?? () async => sourceRefs,
   callRowId: callRowId,
+  now: now ?? DateTime.now,
 );
+
+bool _defaultNotCancelled() => false;

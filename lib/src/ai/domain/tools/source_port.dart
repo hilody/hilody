@@ -1,4 +1,5 @@
 import 'ai_tool.dart';
+import 'item_caps.dart';
 import 'source_answer.dart';
 import 'source_info.dart';
 
@@ -23,12 +24,23 @@ class SourceCallCtx {
   const SourceCallCtx({
     required this.cancelled,
     required this.recordSent,
+    this.usage = TurnItemUsage.none,
     this.deadline = sourcePortDeadline,
+    this.deadlineAt,
   });
 
   final bool Function() cancelled;
   final Future<bool> Function(ToolSent sent) recordSent;
+
+  /// Turn usage captured at tool entry so every start (home tabs, retries)
+  /// checks the remaining per-turn and per-source allowance before recording.
+  final TurnItemUsage usage;
   final Duration deadline;
+
+  /// Shared absolute deadline captured at tool entry (covers source reads,
+  /// settlement, and script runs). When null, the port computes
+  /// `now() + deadline` at port entry.
+  final DateTime? deadlineAt;
 }
 
 /// Thrown by [SourcePort.sources] when the source list could not settle within

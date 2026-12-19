@@ -249,11 +249,18 @@ extension _SourcePageReads on SourcePortImpl {
                 sent: tracker.finish(),
               );
             }
-            if (ctx.cancelled() || cancel.isCancelled) {
+            if (ctx.cancelled() || cancel.isCancelled || isTimedOut()) {
               return _abandoned(
                 isTimedOut: isTimedOut,
                 ctx: ctx,
                 tracker: tracker,
+              );
+            }
+            if (!tracker.canStartAnother) {
+              return SourceOk(
+                sourceName: info.name,
+                tabs: tabRows,
+                sent: tracker.finish(),
               );
             }
             final first = tabs.first;

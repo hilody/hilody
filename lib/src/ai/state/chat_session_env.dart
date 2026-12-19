@@ -24,18 +24,19 @@ ToolEnv sessionToolEnv(Ref ref) => ref
 
 /// [LoopEnvironment] on the app state. Mutable providers are read when called
 /// so a provider that rebuilt meanwhile (a settings change, a plugin update) is
-/// seen; app-scoped trackers ([detachedWrites], [stopDebt]) are captured while
-/// [_ref] is valid so in-flight cleanup after `chatSessionProvider`
-/// invalidation never reads through a disposed [Ref].
+/// seen; app-scoped trackers ([detachedWrites], [stopDebt]) and the static tool
+/// [registry] are captured while [_ref] is valid so in-flight cleanup after
+/// `chatSessionProvider` invalidation never reads through a disposed [Ref].
 class SessionEnvironment implements LoopEnvironment {
   SessionEnvironment(this._ref)
-    : detachedWrites = _ref.read(aiDetachedWritesProvider),
+    : registry = _ref.read(aiToolRegistryProvider),
+      detachedWrites = _ref.read(aiDetachedWritesProvider),
       stopDebt = _ref.read(aiStopDebtProvider);
 
   final Ref _ref;
 
   @override
-  AiToolRegistry get registry => _ref.read(aiToolRegistryProvider);
+  final AiToolRegistry registry;
 
   @override
   ToolEnv get toolEnv => sessionToolEnv(_ref);

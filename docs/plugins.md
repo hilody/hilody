@@ -268,14 +268,15 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   Outcomes of dispatched runs (`RunOk`, `RunScriptError`, `RunFailed`,
   `RunCancelled`) carry `contactedHosts` and `hostsMore`. A host counts as
   contacted once the app starts to reach it: recorded from the transport
-  (`PluginHttpClient.newSession`, the pinned address check) after consent,
-  URL/allowlist, method/headers/body, spacing, and public-address checks pass
-  and right before the dial, since the TLS handshake already names the host. A
-  dial that then fails or is cancelled still counts.
-  Requests refused before sending (blocked host, consent denied, invalid
-  request, spacing wait expired, cancelled before dispatch, blocked address) are
-  excluded, while a sent request still in flight when the run is cancelled or
-  hits its outer deadline is included. A host matched only by a wildcard
+  (`PluginHttpClient.newSession`, wrapping the dialer passed to
+  `pinnedConnectionFactory`) immediately before the first dial begins after
+  consent, URL/allowlist, method/headers/body, spacing, and public-address
+  checks pass, since the TLS handshake already names the host. A dial that then
+  fails or is cancelled still counts. Requests refused before sending (blocked
+  host, consent denied, invalid request, spacing wait expired, cancelled before
+  dispatch, blocked address, or exhausted lookup/connect budget before any dial)
+  are excluded, while a sent request still in flight when the run is cancelled
+  or hits its outer deadline is included. A host matched only by a wildcard
   manifest rule is reported as the rule pattern (e.g. `*.example.com`) rather
   than the concrete subdomain so subdomain secrets never leak; exact manifest
   hosts and user-saved endpoint hosts stay as is. `contactedHosts` keeps

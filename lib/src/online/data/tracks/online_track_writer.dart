@@ -55,6 +55,16 @@ class OnlineWriteRefused implements Exception {
   String toString() => 'OnlineWriteRefused($reason)';
 }
 
+/// Thrown by [OnlineTrackWriter.insertMissingCards] when the caller's
+/// `cancelled` predicate flips before the write commits; the transaction is
+/// rolled back with nothing written or notified.
+class OnlineWriteCancelled implements Exception {
+  const OnlineWriteCancelled();
+
+  @override
+  String toString() => 'OnlineWriteCancelled';
+}
+
 class SavedOnlinePlaylist {
   const SavedOnlinePlaylist({
     required this.playlistUid,
@@ -248,11 +258,15 @@ class OnlineTrackWriter {
   /// `(source, rel_path)` and returns every card's id in input order.
   /// Existing rows are left untouched (no snapshot, names, refs or language
   /// refresh, and no table notifications when nothing new is inserted).
+  /// When [cancelled] returns true after preparation reads or inside the
+  /// transaction before committing, rolls back and throws
+  /// [OnlineWriteCancelled] without writing or notifying.
   /// An empty list returns `[]` without throwing.
   Future<List<TrackId>> insertMissingCards(
     String installId,
-    List<OnlineCard> cards,
-  ) => _insertMissingCards(installId, cards);
+    List<OnlineCard> cards, {
+    bool Function()? cancelled,
+  }) => _insertMissingCards(installId, cards, cancelled: cancelled);
 
   /// Writes [cards] (1 to [maxPlaylistCards]; a repeated id counts once,
   /// the first wins) and a new playlist [name] holding them, in one

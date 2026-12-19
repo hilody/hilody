@@ -302,6 +302,7 @@ class ToolEnv {
     this.recordSent = _noRecordSent,
     this.sourceRefs = _noSourceRefs,
     this.callRowId = 0,
+    this.now = DateTime.now,
   });
 
   final LibraryPort library;
@@ -354,6 +355,9 @@ class ToolEnv {
   /// source handles (`a<rowId>.<n>`, `n<rowId>`). Default is 0 in unit tests.
   final int callRowId;
 
+  /// Wall clock used for tool-entry budgets. Defaults to [DateTime.now].
+  final DateTime Function() now;
+
   ToolEnv copyWith({
     SourcePort? sources,
     String? playContextLabel,
@@ -363,6 +367,7 @@ class ToolEnv {
     Future<bool> Function(ToolSent sent)? recordSent,
     Future<SourceRefs> Function()? sourceRefs,
     int? callRowId,
+    DateTime Function()? now,
   }) => ToolEnv(
     library: library,
     playback: playback,
@@ -379,6 +384,7 @@ class ToolEnv {
     recordSent: recordSent ?? this.recordSent,
     sourceRefs: sourceRefs ?? this.sourceRefs,
     callRowId: callRowId ?? this.callRowId,
+    now: now ?? this.now,
   );
 }
 

@@ -342,6 +342,7 @@ class SentPart extends AiPart {
     this.installId,
     this.source,
     this.hosts = const [],
+    this.hostsMore = false,
     this.runs = const [],
     this.handles = const {},
     this.rateLimited = false,
@@ -358,6 +359,9 @@ class SentPart extends AiPart {
 
   /// Hosts contacted during the run; empty when none or not yet known.
   final List<String> hosts;
+
+  /// Whether additional distinct hosts were contacted beyond [hosts].
+  final bool hostsMore;
 
   /// Ordered script runs and the input fields the runner received.
   final List<SentRun> runs;
@@ -376,6 +380,7 @@ class SentPart extends AiPart {
       other.state == state &&
       other.installId == installId &&
       other.source == source &&
+      other.hostsMore == hostsMore &&
       other.rateLimited == rateLimited &&
       const DeepCollectionEquality().equals(other.hosts, hosts) &&
       const DeepCollectionEquality().equals(other.runs, runs) &&
@@ -387,6 +392,7 @@ class SentPart extends AiPart {
     state,
     installId,
     source,
+    hostsMore,
     rateLimited,
     const DeepCollectionEquality().hash(hosts),
     const DeepCollectionEquality().hash(runs),

@@ -459,6 +459,7 @@ class ToolBatch {
       recordSent: recordSent,
       sourceRefs: ctx.sourceRefs,
       callRowId: card.id,
+      now: ctx.now,
     );
     final pending = Future.sync(() => tool.run(call.args ?? const {}, env));
     ToolOutcome? outcome;

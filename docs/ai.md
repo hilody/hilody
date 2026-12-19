@@ -42,7 +42,7 @@ default); every `encode` throws `ArgumentError` on limit violations.
 |---|---|---|
 | `ai.default_permission` | `ask` | `readOnly`, `ask`, `auto` (`AiPermission`) for new chats |
 | `ai.instructions` | `''` | Standing user instructions, <= `instructionsMaxChars` (`2000` code points) |
-| `ai.tools.<group>` | `true` | 12 per-group privacy switches (`AiToolGroup`, incl. `online_sources`, hidden in UI until Phase 5) |
+| `ai.tools.<group>` | `true` | 12 per-group privacy switches (`AiToolGroup`; the `online_sources` Settings row is hidden for now) |
 | `ai.var_bypass` | `false` | Allows prompt variables to read from a disabled tool group |
 | `ai.auto_ask` | `true` | Shows confirmation dialog before enabling `auto` permission |
 | `ai.last_plugin` | `null` | Last-used `ai-chat` plugin `installId` |
@@ -53,7 +53,7 @@ default); every `encode` throws `ArgumentError` on limit violations.
 `aiToolRegistryProvider` (`lib/src/ai/state/chat_providers.dart`) registers
 **18 built-in tools** via `AiToolRegistry([readToolProvider, sourceToolProvider, writeToolProvider])`
 across 12 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`;
-`online_sources` Settings row remains hidden until Phase 5).
+the `online_sources` Settings row is hidden for now).
 A disabled group hides its tools from the model and causes `mayExecute` to
 refuse them. `AiTool.run` validates arguments against the schema (returning an
 error outcome on schema failures without crash reporting) and lets unexpected
@@ -138,7 +138,7 @@ the error and stack trace while storing `'tool failed'`.
     `ToolEnv.sourceRefs()` reads `SentPart.handles` across all turns of the
     same conversation (without loading provider blobs), scoped by `installId`,
     and is called at most once per tool call.
-  - **Music-source tools (`source_port.dart`, `source_refs.dart`, `source_tools.dart`, `ai/data/source_port_impl.dart`):**
+  - **Music-source tools (`source_port.dart`, `source_info.dart`, `source_answer.dart`, `source_budget.dart`, `source_refs.dart`, `source_tools.dart`, `browse_source_tool.dart`, `source_tool_outcome.dart`, `ai/data/source_port_impl.dart` + parts):**
     - **Frozen names and arguments:** `list_sources()` (no network; returns
       `current`, `items` as `sourceId|name|state|pages` with paused retry
       seconds), `search_source(query, source?, limit?, next?)` (`query` trimmed
@@ -148,37 +148,62 @@ the error and stack trace while storing `'tool failed'`.
       and result fields may only grow). `source` resolves by install id or
       unique case-insensitive name; omitted `source` uses `OnlineSourcesView.currentId`
       and refuses with a `list_sources` hint when not `ready` (never silently
-      switches, never writes `online.sources` or `plugins.streamingSlot`). For
-      `related`, omitted `source` uses the seed song's live plugin install
-      (`status = 'remote'`, `dup_hidden = 0`, `sources.root` + account match);
-      an explicit `source` must match.
+      switches, never writes `online.sources` or `plugins.streamingSlot`). A
+      refusal for a paused source preserves the resolved install on
+      `ToolSent(state: SentState.nothing, installId, source, rateLimited: true)`
+      so the rest of the turn keeps refusing that source even if its pause timer
+      expires (the next turn accepts it again); rate-limited failures use
+      `"source is rate-limited, retry after N s; do not retry this turn"`, while
+      user pauses stay `"source is paused ..."`. For `related`, omitted `source`
+      uses the seed song's live plugin install (`status = 'remote'`,
+      `dup_hidden = 0`, `sources.root` + account match); an explicit `source`
+      must match.
     - **App-issued handles (`source_refs.dart`):** Raw plugin ids, genre/tab
       script inputs, and `next` tokens are never exposed to or accepted from
       the model. Results issue non-numeric row-scoped handles (`a<rowId>.<n>`
       collections, `g<rowId>.<n>` genres, `t<rowId>.<n>` tabs, `n<rowId>` next)
       using `ToolEnv.callRowId` (set from `card.id` in `ToolBatch._execute`)
-      and store their target metadata in `SentPart.handles`. A handle resolves
-      only within the same conversation, matching `installId`, and matching
-      kind; any other value is refused (`ref not from a result; search again`,
-      `SentState.nothing`) before any run. Flattened turns drop `SentPart`s and
-      their handles, so the model searches again if needed.
-    - **Sent record, priority-cut retries, and cancellation (`source_port_impl.dart`):**
+      and store their target metadata in `SentPart.handles`. Item handles
+      resolve only within the same conversation, matching `installId`, and
+      matching kind; `next` handles additionally store their origin page kind
+      and target (`SourceNextOrigin`: trimmed query, collection/script value, or
+      seed track id) and resolve only for the same install, page kind, and
+      target (failing closed on mismatch or unknown origin). Any other value is
+      refused (`ref not from a result; search again`, `SentState.nothing`)
+      before any run. Flattened turns drop `SentPart`s and their handles, so the
+      model searches again if needed.
+    - **Sent record, per-start caps, priority-cut retries, and cancellation (`source_port_impl.dart`, `source_page_reads.dart`, `source_sent_tracker.dart`):**
       Runs go through `streamingRunClientProvider` (with Free lock wired) and
       `onlineBrowseClientProvider` with `AiRunOptions(yieldsToPriority: true,
-      maxWait: 5 s, refreshAlbums: false)`. `onStart` awaits `env.recordSent`
-      with the cumulative `runs` prefix built from `request.input` (rechecking
-      `cancelled()` right before returning `true`, keeping the queue slot free
-      of slow work); `onFinish` collects distinct `contactedHosts` and
-      rate-limit state onto the final `ToolSent` without resending `recordSent`.
+      maxWait: 5 s, refreshAlbums: false)`. Before every `recordSent` start
+      (including `home` first-tab fetches and priority-cut retries),
+      `_SentTracker` checks the remaining per-turn (`8`) and per-source (`4`)
+      allowance against the turn usage captured at tool entry plus runs already
+      committed in the call, and blocks any further start once `rateLimitSeen`
+      (or a rate-limit/pause outcome) has been seen — returning already-fetched
+      `home` tabs without starting the first tab. `onStart` awaits
+      `env.recordSent` with the cumulative `runs` prefix built from
+      `request.input` (rechecking `cancelled()` and the time budget right before
+      returning `true`, keeping the queue slot free of slow work); `onFinish`
+      collects distinct `contactedHosts` (up to 32), carries `outcome.hostsMore`
+      (and sets `hostsMore` if combined distinct hosts exceed 32) into the final
+      `ToolSent` and persisted `SentPart` (`hostsMore` defaults to `false` on
+      older rows), and records rate-limit state without resending `recordSent`.
       When a priority waiter cuts and the queue retries a run, the retry
-      `onStart` strictly extends the committed `runs` prefix; if the retry
-      start is refused (`false`), that attempt is treated as not sent without
-      erasing the earlier committed attempt, and the final record never double
-      counts runs. `SourcePortImpl` polls `env.cancelled` every 250 ms to fire
-      `RunCancel` with a 25 s port deadline and skips DB insertion when
-      cancelled after the run. Expected model/data errors (bad query length,
-      URL-shaped id, `OnlineWriteRefused`, cold-provider 5 s settled-read
-      timeout) map to short error text without crash reporting.
+      `onStart` strictly extends the committed `runs` prefix; if the retry start
+      is refused (`false` or out of cap), that attempt is treated as not sent
+      without erasing the earlier committed attempt, and the final record never
+      double counts runs. A single 25 s elapsed-time budget starts at tool entry
+      (covering source reads, settlement, and script runs), refusing starts once
+      spent and passing only the remaining time to the cancel scope;
+      `SourcePortImpl` polls `env.cancelled` every 250 ms to fire `RunCancel`,
+      and passes a cancellation predicate into
+      `OnlineTrackWriter.insertMissingCards` so cancellation during writer
+      preparation or before transaction commit rolls back without writing,
+      notifying, or crash reporting. Expected model/data errors (bad query
+      length, URL-shaped id, `OnlineWriteRefused`, `OnlineWriteCancelled`,
+      cold-provider 5 s settled-read timeout) map to short error text without
+      crash reporting.
     - **Insert-at-read and expiry:** Results cap `songs + collections <= limit`
       and pre-budget all sections against `toolResultMaxBytes` (16 KiB) with
       worst-case id/handle widths before calling
@@ -195,9 +220,8 @@ the error and stack trace while storing `'tool failed'`.
       the card, and per-turn caps (8 total / 4 per source, stop after rate
       limit) bound outbound calls, prompt injection inside returned titles
       could still attempt to steer follow-up `query` strings or Auto-mode write
-      calls (Phase 3 adds Auto confirmation before destructive writes after
-      online reads). Signed-in source plugins send requests with the user's
-      configured account.
+      calls (Auto mode does not require extra confirmation after online reads).
+      Signed-in source plugins send requests with the user's configured account.
 
 ## Prompt input, variables, and untrusted-data fencing
 
@@ -355,8 +379,8 @@ the error and stack trace while storing `'tool failed'`.
   the finished flight's `TurnState.error` + view when that flight ended in
   error, while a parked Stop after an older error ends `idle` when it succeeds.
   **Session-scoped Stop latch (`StopDebtTracker` / `aiStopDebtProvider`):**
-  captured while `Ref` is valid (so provider invalidation during an in-flight
-  Stop never reads a disposed `Ref`) and registered synchronously with an
+  captured while `Ref` is valid (alongside `aiToolRegistryProvider`, so
+  provider invalidation during an in-flight Stop never reads a disposed `Ref`) and registered synchronously with an
   ownership token when a Stop close begins (a successful close clears only its
   own token, so a stale completion cannot clear newer debt or resurrect settled
   debt). If a user Stop cannot commit (including Stop arriving during a paused

@@ -122,8 +122,9 @@ String sourceFailureText(SourceFailureKind kind, {Duration? retryAfter}) {
     case SourceFailureKind.rateLimited:
       final secs = retryAfter == null ? 0 : retryAfter.inSeconds;
       return secs > 0
-          ? 'source is paused (retry after $secs s; do not retry this turn)'
-          : 'source is rate limited (do not retry this turn)';
+          ? 'source is rate-limited, retry after $secs s; do not retry this '
+                'turn'
+          : 'source is rate-limited; do not retry this turn';
     case SourceFailureKind.paused:
       return sourceStateRefusal(SourceState.paused, retryAfter: retryAfter);
     case SourceFailureKind.needsSetup:

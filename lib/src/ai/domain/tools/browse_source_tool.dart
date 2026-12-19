@@ -72,6 +72,7 @@ class BrowseSourceTool extends AiTool {
 
   @override
   Future<ToolOutcome> call(Map<String, Object?> args, ToolEnv env) async {
+    final deadlineAt = env.now().add(sourcePortDeadline);
     final page = SourcePage.fromWire(args.string('page')!);
     if (page == null) {
       return const ToolOutcome.error(
@@ -130,7 +131,7 @@ class BrowseSourceTool extends AiTool {
       if (resolution is SourceNotResolved) {
         return ToolOutcome.error(
           resolution.reason,
-          sent: const ToolSent.nothing(),
+          sent: resolution.refusalSent,
         );
       }
       info = (resolution as SourceResolved).info;
@@ -156,7 +157,7 @@ class BrowseSourceTool extends AiTool {
       if (resolution is SourceNotResolved) {
         return ToolOutcome.error(
           resolution.reason,
-          sent: const ToolSent.nothing(),
+          sent: resolution.refusalSent,
         );
       }
       info = (resolution as SourceResolved).info;
@@ -170,12 +171,14 @@ class BrowseSourceTool extends AiTool {
       );
     }
 
-    final capError = await _checkTurnCap(env, info);
+    final usage = await env.turnUsage();
+    final capError = _checkTurnCap(usage, info);
     if (capError != null) return capError;
 
     // Read conversation handles at most once per tool call.
     SentHandle? resolvedRef;
     String? resolvedNext;
+    SourceNextOrigin? nextOrigin;
     if (refHandle != null || nextHandle != null) {
       final refs = await env.sourceRefs();
       if (refHandle != null) {
@@ -192,12 +195,20 @@ class BrowseSourceTool extends AiTool {
           );
         }
       }
+      nextOrigin = _browseNextOrigin(
+        page,
+        resolvedRef: resolvedRef,
+        trackId: trackId,
+      );
       if (nextHandle != null) {
-        resolvedNext = resolveSourceNextHandle(
-          refs,
-          installId: info.id,
-          handle: nextHandle,
-        );
+        resolvedNext = nextOrigin == null
+            ? null
+            : resolveSourceNextHandle(
+                refs,
+                installId: info.id,
+                handle: nextHandle,
+                expectedOrigin: nextOrigin,
+              );
         if (resolvedNext == null) {
           return ToolOutcome.error(
             refNotFromResultText,
@@ -205,6 +216,19 @@ class BrowseSourceTool extends AiTool {
           );
         }
       }
+    } else {
+      nextOrigin = _browseNextOrigin(
+        page,
+        resolvedRef: resolvedRef,
+        trackId: trackId,
+      );
+    }
+
+    if (!deadlineAt.isAfter(env.now())) {
+      return ToolOutcome.error(
+        sourceFailureText(SourceFailureKind.timeout),
+        sent: ToolSent.nothing(installId: info.id, source: info.name),
+      );
     }
 
     final answer = await env.sources.browse(
@@ -215,11 +239,41 @@ class BrowseSourceTool extends AiTool {
       seedTrackId: trackId,
       nextToken: resolvedNext,
       limit: limit,
-      ctx: SourceCallCtx(cancelled: env.cancelled, recordSent: env.recordSent),
+      ctx: SourceCallCtx(
+        cancelled: env.cancelled,
+        recordSent: env.recordSent,
+        usage: usage,
+        deadlineAt: deadlineAt,
+      ),
     );
-    return _answerToOutcome(answer, limit: limit, rowId: env.callRowId);
+    return _answerToOutcome(
+      answer,
+      limit: limit,
+      rowId: env.callRowId,
+      nextOrigin: nextOrigin,
+    );
   }
 }
+
+SourceNextOrigin? _browseNextOrigin(
+  SourcePage page, {
+  required SentHandle? resolvedRef,
+  required int? trackId,
+}) => switch (page) {
+  SourcePage.home || SourcePage.genres => null,
+  SourcePage.related =>
+    trackId == null
+        ? null
+        : SourceNextOrigin(page: page.wire, target: '$trackId'),
+  SourcePage.genre ||
+  SourcePage.tab ||
+  SourcePage.album ||
+  SourcePage.playlist ||
+  SourcePage.artist =>
+    resolvedRef == null
+        ? null
+        : SourceNextOrigin(page: page.wire, target: resolvedRef.value),
+};
 
 String? _validateBrowsePageArgs(
   SourcePage page, {

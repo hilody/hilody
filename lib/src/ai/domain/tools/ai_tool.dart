@@ -52,23 +52,28 @@ class ToolSent {
     this.installId,
     this.source,
     this.hosts = const [],
+    this.hostsMore = false,
     this.runs = const [],
     this.handles = const {},
     this.rateLimited = false,
   });
 
   /// Refusal or validation failure before any plugin script ran.
-  const ToolSent.nothing({this.installId, this.source})
-    : state = SentState.nothing,
-      hosts = const [],
-      runs = const [],
-      handles = const {},
-      rateLimited = false;
+  const ToolSent.nothing({
+    this.installId,
+    this.source,
+    this.rateLimited = false,
+  }) : state = SentState.nothing,
+       hosts = const [],
+       hostsMore = false,
+       runs = const [],
+       handles = const {};
 
   final SentState state;
   final String? installId;
   final String? source;
   final List<String> hosts;
+  final bool hostsMore;
   final List<SentRun> runs;
   final Map<String, SentHandle> handles;
   final bool rateLimited;
@@ -79,6 +84,7 @@ class ToolSent {
     installId: installId,
     source: source,
     hosts: hosts,
+    hostsMore: hostsMore,
     runs: runs,
     handles: handles,
     rateLimited: rateLimited,
@@ -90,6 +96,7 @@ class ToolSent {
       other.state == state &&
       other.installId == installId &&
       other.source == source &&
+      other.hostsMore == hostsMore &&
       other.rateLimited == rateLimited &&
       const DeepCollectionEquality().equals(other.hosts, hosts) &&
       const DeepCollectionEquality().equals(other.runs, runs) &&
@@ -100,6 +107,7 @@ class ToolSent {
     state,
     installId,
     source,
+    hostsMore,
     rateLimited,
     const DeepCollectionEquality().hash(hosts),
     const DeepCollectionEquality().hash(runs),

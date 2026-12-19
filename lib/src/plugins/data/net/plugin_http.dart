@@ -93,8 +93,9 @@ class PluginHttpClient {
   /// Sends [request]; ends within [deadline] (the connect step is bounded by
   /// the connect limit as well). A script `user-agent` replaces
   /// [defaultUserAgent], which is sent only when the script set none.
-  /// [onSending] fires once the resolved addresses pass the checks, right
-  /// before the dial (the TLS handshake already names the host).
+  /// [onSending] fires once immediately before the first dial begins (the TLS
+  /// handshake already names the host), never when the lookup or dial budget
+  /// expires before dialing.
   Future<Result<PluginHttpResponse, PluginHttpFailure>> send(
     PluginHttpRequest request, {
     required Duration deadline,
@@ -136,7 +137,7 @@ class PluginHttpClient {
   /// One new transport for one exchange: its own `HttpClient`, no proxy, the
   /// pinned connection rules. Shared by [send] and the stream reader so both
   /// obey the same rules. The caller must [PluginHttpSession.stop] it.
-  /// [onSending] fires once, when the addresses pass and the dial begins.
+  /// [onSending] fires once immediately before the first dial begins.
   PluginHttpSession newSession(
     PluginHttpRequest request, {
     void Function()? onSending,
@@ -153,13 +154,18 @@ class PluginHttpClient {
         if (!isPublicOnly([for (final a in addresses) a.rawAddress])) {
           throw const _BlockedAddress();
         }
+      },
+      resolver: _resolver,
+      dialer: (address, port) {
+        if (session.stopped) {
+          throw const FetchFailure(FetchFailureKind.cancelled);
+        }
         if (!session.dialing) {
           session.dialing = true;
           onSending?.call();
         }
+        return _dialer(address, port);
       },
-      resolver: _resolver,
-      dialer: _dialer,
       context: _context,
       connectTimeout: _connectLimit,
     );

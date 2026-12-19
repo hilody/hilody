@@ -8,6 +8,7 @@ import 'package:hilody/src/ai/data/source_port_impl.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/domain/tools/item_caps.dart';
 import 'package:hilody/src/ai/domain/tools/source_port.dart';
 import 'package:hilody/src/ai/domain/tools/source_refs.dart';
 import 'package:hilody/src/ai/domain/tools/source_tools.dart';
@@ -54,6 +55,111 @@ class _NoopDetector implements TitleLanguageDetector {
   @override
   Future<List<String?>> detect(List<String> titles) async =>
       List<String?>.filled(titles.length, null);
+}
+
+class _HeldConfigStore extends PluginConfigStore {
+  _HeldConfigStore(super.db, super.rows);
+
+  Future<void> Function()? beforeRead;
+
+  @override
+  Future<PluginConfigData> read(String installId) async {
+    final hook = beforeRead;
+    beforeRead = null;
+    await hook?.call();
+    return super.read(installId);
+  }
+}
+
+class _FakeTimer implements Timer {
+  _FakeTimer({
+    required this.fireAt,
+    required this.period,
+    required this.callback,
+  });
+
+  DateTime fireAt;
+  final Duration? period;
+  final void Function(Timer timer) callback;
+  var _tick = 0;
+  var _active = true;
+
+  @override
+  int get tick => _tick;
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  void cancel() {
+    _active = false;
+  }
+}
+
+/// Deterministic virtual clock and timer zone so cancel-poll and deadline
+/// tests run without wall-clock sleeps.
+class _FakeClock {
+  _FakeClock(this.now);
+
+  DateTime now;
+  final List<_FakeTimer> _timers = [];
+
+  T run<T>(T Function() body) => runZoned(
+    body,
+    zoneSpecification: ZoneSpecification(
+      createTimer: (self, parent, zone, duration, f) {
+        final d = duration < Duration.zero ? Duration.zero : duration;
+        final t = _FakeTimer(
+          fireAt: now.add(d),
+          period: null,
+          callback: (_) => f(),
+        );
+        _timers.add(t);
+        return t;
+      },
+      createPeriodicTimer: (self, parent, zone, period, f) {
+        final p = period <= Duration.zero
+            ? const Duration(microseconds: 1)
+            : period;
+        final t = _FakeTimer(fireAt: now.add(p), period: p, callback: f);
+        _timers.add(t);
+        return t;
+      },
+    ),
+  );
+
+  Future<void> _drainMicrotasks() async {
+    for (var i = 0; i < 8; i++) {
+      await Future<void>.microtask(() {});
+    }
+  }
+
+  Future<void> elapse(Duration delta) async {
+    final target = now.add(delta);
+    await _drainMicrotasks();
+    while (true) {
+      _timers.removeWhere((t) => !t.isActive);
+      _FakeTimer? next;
+      for (final t in _timers) {
+        if (!t.fireAt.isAfter(target) &&
+            (next == null || t.fireAt.isBefore(next.fireAt))) {
+          next = t;
+        }
+      }
+      if (next == null) break;
+      now = next.fireAt;
+      next._tick++;
+      if (next.period != null) {
+        next.fireAt = now.add(next.period!);
+      } else {
+        next._active = false;
+      }
+      next.callback(next);
+      await _drainMicrotasks();
+    }
+    now = target;
+    await _drainMicrotasks();
+  }
 }
 
 /// Extends [FakePluginRunner] so tests can attach `contactedHosts` to a
@@ -550,7 +656,7 @@ void main() {
 
       runner.on(idA, 'search', (req, cancel) async {
         searchAttempts++;
-        firstStarted.complete();
+        if (!firstStarted.isCompleted) firstStarted.complete();
         return Completer<RunOutcome>().future;
       });
       runner.answer(
@@ -1055,41 +1161,67 @@ void main() {
       expect(runner.calls, isEmpty);
     });
 
-    test('cancel mid-run reaches runner within <= 300 ms; cancel after run skips DB insert', () async {
-      final port = makePort();
-
-      // 1. Cancel mid-run
-      var cancelled = false;
-      final cancelSeen = Completer<int>();
-      final sw = Stopwatch();
-      runner.on(idA, 'search', (req, cancel) async {
-        cancelled = true;
-        sw.start();
-        final done = Completer<RunOutcome>();
-        cancel?.listen(() {
-          if (!cancelSeen.isCompleted) {
-            cancelSeen.complete(sw.elapsedMilliseconds);
-          }
-          if (!done.isCompleted) {
-            done.complete(const RunCancelled(RunCancelReason.caller));
-          }
-        });
-        return done.future;
-      });
-
-      final midAns = await port.search(
-        SourceTarget.install(idA),
-        'cancel mid',
-        limit: 20,
-        ctx: SourceCallCtx(
-          cancelled: () => cancelled,
-          recordSent: (_) async => true,
-        ),
+    test('cancel mid-run reaches runner within <= 300 ms using fake time; cancel after run skips DB insert', () async {
+      final clock = _FakeClock(now);
+      final port = SourcePortImpl(
+        readSources: () async => view,
+        readScripts: (id) async =>
+            scriptsById[id] ?? const SourceNotInstalled(),
+        readPauses: () => pauses,
+        readPluginRows: () => pluginRows,
+        readConfigStore: () => configStore,
+        readSearchClient: () => searchClient,
+        readBrowseClient: () => browseClient,
+        readTrackWriter: () => trackWriter,
+        readDb: () => db,
+        now: () => clock.now,
       );
-      final elapsedMs = await cancelSeen.future;
-      expect(midAns, isA<SourceFailed>());
-      expect((midAns as SourceFailed).kind, SourceFailureKind.cancelled);
-      expect(elapsedMs, lessThanOrEqualTo(300));
+
+      // 1. Cancel mid-run under fake time with the default 250 ms poll interval.
+      await clock.run(() async {
+        var cancelled = false;
+        final runnerStarted = Completer<void>();
+        final cancelSeenAt = Completer<DateTime>();
+        late DateTime cancelledAt;
+        runner.on(idA, 'search', (req, cancel) async {
+          if (!runnerStarted.isCompleted) runnerStarted.complete();
+          final done = Completer<RunOutcome>();
+          cancel?.listen(() {
+            if (!cancelSeenAt.isCompleted) cancelSeenAt.complete(clock.now);
+            if (!done.isCompleted) {
+              done.complete(const RunCancelled(RunCancelReason.caller));
+            }
+          });
+          return done.future;
+        });
+
+        final midFuture = port.search(
+          SourceTarget.install(idA),
+          'cancel mid',
+          limit: 20,
+          ctx: SourceCallCtx(
+            cancelled: () => cancelled,
+            recordSent: (_) async => true,
+          ),
+        );
+        await runnerStarted.future;
+        cancelledAt = clock.now;
+        cancelled = true;
+
+        await clock.elapse(const Duration(milliseconds: 249));
+        expect(cancelSeenAt.isCompleted, isFalse);
+
+        await clock.elapse(const Duration(milliseconds: 1));
+        final seenAt = await cancelSeenAt.future;
+        final midAns = await midFuture;
+        expect(midAns, isA<SourceFailed>());
+        expect((midAns as SourceFailed).kind, SourceFailureKind.cancelled);
+        expect(
+          seenAt.difference(cancelledAt).inMilliseconds,
+          lessThanOrEqualTo(300),
+        );
+        expect(seenAt.difference(cancelledAt), aiSourceCancelPollInterval);
+      });
 
       // 2. Cancel after run -> runner returns RunOk, cancelled flips before insert -> 0 rows inserted!
       var cancelledAfter = false;
@@ -1399,6 +1531,389 @@ void main() {
       expect(browseSent.hosts, ['album.youtube.com']);
       expect(browseSent.runs.single.script, 'album');
       expect(runner.calls.last.input, {'id': 'alb_e2e'});
+    });
+  });
+
+  group('cap per start, rate-limit stop, paused expiry, cancel in writer, shared budget, hostsMore', () {
+    RunOk tabsAnswer({Duration? rateLimitSeen}) => RunOk(
+      jsonEncode([
+        {'title': 'Featured', 'script': 'tab', 'input': 'featured'},
+        {'title': 'New', 'script': 'tab', 'input': 'new'},
+      ]),
+      contactedHosts: const ['home.example'],
+      rateLimitSeen: rateLimitSeen,
+    );
+
+    test('one slot left on per-source cap: home returns tabs without starting first tab (1 stored run, 1 dispatch)', () async {
+      final port = makePort();
+      runner.answer(idA, 'home', tabsAnswer());
+      runner.answer(
+        idA,
+        'tab',
+        RunOk(
+          jsonEncode({
+            'sections': [
+              {
+                'title': 'Top',
+                'items': [
+                  {'id': 'tab_s1', 'title': 'Tab Song'},
+                ],
+              },
+            ],
+          }),
+        ),
+      );
+
+      final rec = _StrictStartRecorder();
+      final ans = await port.browse(
+        SourceTarget.install(idA),
+        SourcePage.home,
+        limit: 20,
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec.call,
+          usage: TurnItemUsage(sourceRuns: 3, sourceRunsByInstall: {idA: 3}),
+        ),
+      );
+
+      expect(ans, isA<SourceOk>());
+      final ok = ans as SourceOk;
+      expect(ok.tabs.map((t) => t.title), ['Featured', 'New']);
+      expect(ok.songs, isEmpty);
+      expect(rec.calls, hasLength(1));
+      expect(ok.sent.runs, hasLength(1));
+      expect(runner.calls.map((c) => c.script), ['home']);
+    });
+
+    test('one slot left on per-turn cap: home returns tabs without starting first tab (1 stored run, 1 dispatch)', () async {
+      final port = makePort();
+      runner.answer(idA, 'home', tabsAnswer());
+      runner.answer(idA, 'tab', RunOk(jsonEncode({'sections': const []})));
+
+      final rec = _StrictStartRecorder();
+      final ans = await port.browse(
+        SourceTarget.install(idA),
+        SourcePage.home,
+        limit: 20,
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec.call,
+          usage: TurnItemUsage(
+            sourceRuns: maxSourceRunsPerTurn - 1,
+            sourceRunsByInstall: {idA: 3, idB: 4},
+          ),
+        ),
+      );
+
+      expect(ans, isA<SourceOk>());
+      final ok = ans as SourceOk;
+      expect(ok.tabs.map((t) => t.title), ['Featured', 'New']);
+      expect(rec.calls, hasLength(1));
+      expect(ok.sent.runs, hasLength(1));
+      expect(runner.calls.map((c) => c.script), ['home']);
+    });
+
+    test('priority-cut retry with no slot left performs no second recordSent and no second dispatch', () async {
+      final port = makePort();
+      final firstStarted = Completer<void>();
+      var searchAttempts = 0;
+      runner.cancelledHosts = const ['cut-host.example'];
+
+      runner.on(idA, 'search', (req, cancel) async {
+        searchAttempts++;
+        if (!firstStarted.isCompleted) firstStarted.complete();
+        return Completer<RunOutcome>().future;
+      });
+      runner.answer(
+        idA,
+        'stream',
+        RunOk(jsonEncode({'url': 'https://cdn.example/a.mp3'})),
+      );
+
+      final rec = _StrictStartRecorder();
+      final searchFuture = port.search(
+        SourceTarget.install(idA),
+        'last slot',
+        limit: 20,
+        ctx: SourceCallCtx(
+          cancelled: () => false,
+          recordSent: rec.call,
+          usage: TurnItemUsage(
+            sourceRuns: maxSourceRunsPerSource - 1,
+            sourceRunsByInstall: {idA: maxSourceRunsPerSource - 1},
+          ),
+        ),
+      );
+
+      await firstStarted.future;
+      await searchClient.stream(idA, 'play_1', urgent: true);
+
+      final ans = await searchFuture;
+      expect(ans, isA<SourceFailed>());
+      final failed = ans as SourceFailed;
+      expect(failed.kind, SourceFailureKind.aborted);
+      expect(searchAttempts, 1);
+      expect(rec.calls, hasLength(1));
+      expect(failed.sent.state, SentState.finished);
+      expect(failed.sent.runs, hasLength(1));
+      expect(failed.sent.hosts, ['cut-host.example']);
+    });
+
+    test('home returning tabs with rateLimitSeen skips first tab, records 1 run, and marks rateLimited', () async {
+      final port = makePort();
+      runner.answer(
+        idA,
+        'home',
+        tabsAnswer(rateLimitSeen: const Duration(seconds: 30)),
+      );
+      runner.answer(idA, 'tab', RunOk(jsonEncode({'sections': const []})));
+
+      final rec = _StrictStartRecorder();
+      final ans = await port.browse(
+        SourceTarget.install(idA),
+        SourcePage.home,
+        limit: 20,
+        ctx: SourceCallCtx(cancelled: () => false, recordSent: rec.call),
+      );
+
+      expect(ans, isA<SourceOk>());
+      final ok = ans as SourceOk;
+      expect(ok.tabs.map((t) => t.title), ['Featured', 'New']);
+      expect(ok.songs, isEmpty);
+      expect(rec.calls, hasLength(1));
+      expect(ok.sent.runs, hasLength(1));
+      expect(ok.sent.rateLimited, isTrue);
+      expect(runner.calls.map((c) => c.script), ['home']);
+    });
+
+    test('paused install refusal is remembered after pause expires within turn, then accepted next turn', () async {
+      final port = makePort();
+      pauses.pause(idA, const Duration(seconds: 20));
+      runner.answer(
+        idA,
+        'search',
+        RunOk(
+          jsonEncode({
+            'items': [
+              {'id': 'after_pause', 'title': 'Ready Again'},
+            ],
+          }),
+        ),
+      );
+
+      final searchTool = const SearchSourceTool();
+      final first = await searchTool.run({
+        'query': 'hello',
+      }, fakeEnv().copyWith(sources: port, now: () => now));
+      expect(first.isError, isTrue);
+      expect(first.text, contains('source is paused'));
+      expect(
+        first.sent,
+        ToolSent.nothing(installId: idA, source: 'YouTube', rateLimited: true),
+      );
+      expect(runner.calls, isEmpty);
+
+      // Pause expires inside the same turn.
+      now = now.add(const Duration(seconds: 30));
+      final sameTurnUsage = TurnItemUsage.fromParts([first.sent!.toPart('c1')]);
+      final second = await searchTool.run({
+        'query': 'hello',
+      }, fakeEnv(usage: sameTurnUsage).copyWith(sources: port, now: () => now));
+      expect(second.isError, isTrue);
+      expect(second.text, contains('rate-limited'));
+      expect(second.sent!.state, SentState.nothing);
+      expect(runner.calls, isEmpty);
+
+      // Next turn is accepted.
+      final nextTurn = await searchTool.run({
+        'query': 'hello',
+      }, fakeEnv().copyWith(sources: port, now: () => now));
+      expect(nextTurn.isError, isFalse);
+      expect(runner.calls, hasLength(1));
+    });
+
+    test('cancel during writer preparation read rolls back with zero rows and no error report', () async {
+      final heldConfig = _HeldConfigStore(db, pluginRows);
+      final heldWriter = OnlineTrackWriter(
+        db,
+        pluginRows,
+        heldConfig,
+        storageOf(db),
+        detector: _NoopDetector(),
+        readRules: () => LibraryReadRules.defaults,
+        albumGrouping: () => AlbumGrouping.defaults,
+        now: () => now.millisecondsSinceEpoch,
+      );
+      final port = SourcePortImpl(
+        readSources: () async => view,
+        readScripts: (id) async =>
+            scriptsById[id] ?? const SourceNotInstalled(),
+        readPauses: () => pauses,
+        readPluginRows: () => pluginRows,
+        readConfigStore: () => configStore,
+        readSearchClient: () => searchClient,
+        readBrowseClient: () => browseClient,
+        readTrackWriter: () => heldWriter,
+        readDb: () => db,
+        now: () => now,
+      );
+
+      final reachedPrep = Completer<void>();
+      final releasePrep = Completer<void>();
+      heldConfig.beforeRead = () {
+        reachedPrep.complete();
+        return releasePrep.future;
+      };
+      runner.answer(
+        idA,
+        'search',
+        RunOk(
+          jsonEncode({
+            'items': [
+              {'id': 'prep_cancel', 'title': 'Ghost Track'},
+            ],
+          }),
+        ),
+      );
+
+      var cancelled = false;
+      final callFuture = port.search(
+        SourceTarget.install(idA),
+        'cancel prep',
+        limit: 20,
+        ctx: SourceCallCtx(
+          cancelled: () => cancelled,
+          recordSent: (_) async => true,
+        ),
+      );
+
+      await reachedPrep.future;
+      cancelled = true;
+      releasePrep.complete();
+
+      final ans = await callFuture;
+      expect(ans, isA<SourceFailed>());
+      expect((ans as SourceFailed).kind, SourceFailureKind.cancelled);
+      expect(await trackCount(), 0);
+    });
+
+    test('shared 25 s budget from tool entry covers delayed setup plus slow run and refuses expired starts', () async {
+      final clock = _FakeClock(now);
+      var setupDelay = const Duration(seconds: 20);
+      final port = SourcePortImpl(
+        readSources: () async => view,
+        readScripts: (id) async {
+          clock.now = clock.now.add(setupDelay);
+          return scriptsById[id] ?? const SourceNotInstalled();
+        },
+        readPauses: () => pauses,
+        readPluginRows: () => pluginRows,
+        readConfigStore: () => configStore,
+        readSearchClient: () => searchClient,
+        readBrowseClient: () => browseClient,
+        readTrackWriter: () => trackWriter,
+        readDb: () => db,
+        now: () => clock.now,
+      );
+
+      // 1. Setup consumes 20 s of the 25 s budget -> slow run times out after 5 s more.
+      await clock.run(() async {
+        final runStarted = Completer<void>();
+        runner.on(idA, 'home', (req, cancel) async {
+          if (!runStarted.isCompleted) runStarted.complete();
+          final done = Completer<RunOutcome>();
+          cancel?.listen(() {
+            if (!done.isCompleted) {
+              done.complete(const RunCancelled(RunCancelReason.caller));
+            }
+          });
+          return done.future;
+        });
+
+        final future = const BrowseSourceTool().run({
+          'page': 'home',
+        }, fakeEnv(now: () => clock.now).copyWith(sources: port));
+        await runStarted.future;
+
+        var settled = false;
+        unawaited(future.then((_) => settled = true));
+        await clock.elapse(const Duration(seconds: 4));
+        expect(settled, isFalse);
+
+        await clock.elapse(const Duration(seconds: 1));
+        expect(settled, isTrue);
+        final outcome = await future;
+        expect(outcome.isError, isTrue);
+        expect(outcome.text, 'source timed out');
+      });
+
+      // 2. Setup consumes the entire 25 s budget -> start refused before dispatch.
+      runner.calls.clear();
+      setupDelay = sourcePortDeadline;
+      final rec = _StrictStartRecorder();
+      final expired = await const BrowseSourceTool().run(
+        {'page': 'home'},
+        fakeEnv(
+          now: () => clock.now,
+          recordSent: rec.call,
+        ).copyWith(sources: port),
+      );
+      expect(expired.isError, isTrue);
+      expect(expired.text, 'source timed out');
+      expect(expired.sent!.state, SentState.nothing);
+      expect(rec.calls, isEmpty);
+      expect(runner.calls, isEmpty);
+    });
+
+    test('hostsMore is preserved across attempts into final ToolSent, tool outcome, and persisted SentPart', () async {
+      final port = makePort();
+      runner.answer(
+        idA,
+        'home',
+        RunOk(
+          jsonEncode([
+            {'title': 'Top', 'script': 'tab', 'input': 'top'},
+          ]),
+          contactedHosts: const ['h1.example'],
+          hostsMore: true,
+        ),
+      );
+      runner.answer(
+        idA,
+        'tab',
+        RunOk(
+          jsonEncode({
+            'sections': [
+              {
+                'title': 'Hits',
+                'items': [
+                  {'id': 'hm_1', 'title': 'Track 1'},
+                ],
+              },
+            ],
+          }),
+          contactedHosts: const ['h2.example'],
+          hostsMore: false,
+        ),
+      );
+
+      final outcome = await const BrowseSourceTool().run({
+        'page': 'home',
+      }, fakeEnv().copyWith(sources: port));
+      expect(outcome.isError, isFalse);
+      expect(outcome.sent!.hosts, ['h1.example', 'h2.example']);
+      expect(outcome.sent!.hostsMore, isTrue);
+
+      final startedPart = SentPart(
+        callId: 'c1',
+        state: SentState.started,
+        installId: idA,
+        source: 'YouTube',
+        runs: [outcome.sent!.runs.first],
+      );
+      final merged = mergeSentParts(startedPart, outcome.sent!.toPart('c1'));
+      expect(merged.hostsMore, isTrue);
+      expect(merged.hosts, ['h1.example', 'h2.example']);
     });
   });
 }

@@ -3,24 +3,34 @@ part of 'source_port_impl.dart';
 extension _SourcePortExecution on SourcePortImpl {
   Future<SourceAnswer> _withCancelScope(
     SourceCallCtx ctx,
+    DateTime deadlineAt,
     Future<SourceAnswer> Function(RunCancel cancel, bool Function() isTimedOut)
     body,
   ) async {
     final cancel = RunCancel();
     var timedOut = false;
+    bool isExpired() => timedOut || !deadlineAt.isAfter(_now());
+
     // shortcut: polls the tool's cancel flag, replace with a cancel token on ToolEnv if a second network tool needs it
     final poll = Timer.periodic(cancelPollInterval, (_) {
       if (ctx.cancelled()) cancel.cancel();
     });
-    final deadline = Timer(ctx.deadline, () {
+    final remaining = deadlineAt.difference(_now());
+    Timer? deadline;
+    if (remaining <= Duration.zero) {
       timedOut = true;
       cancel.cancel();
-    });
+    } else {
+      deadline = Timer(remaining, () {
+        timedOut = true;
+        cancel.cancel();
+      });
+    }
     try {
-      return await body(cancel, () => timedOut);
+      return await body(cancel, isExpired);
     } finally {
       poll.cancel();
-      deadline.cancel();
+      deadline?.cancel();
     }
   }
 
@@ -83,15 +93,23 @@ class _SentTracker {
     required this.installId,
     required this.sourceName,
     required this.ctx,
+    required this.isExpired,
   });
 
   final String installId;
   final String sourceName;
   final SourceCallCtx ctx;
+  final bool Function() isExpired;
 
   final List<SentRun> _committedRuns = [];
   final List<String> _hosts = [];
+  bool _hostsMore = false;
   bool _rateLimited = false;
+
+  bool get canStartAnother =>
+      !_rateLimited &&
+      !isExpired() &&
+      ctx.usage.canRunSource(installId, count: _committedRuns.length + 1);
 
   AiRunOptions options({
     required String? pageLabel,
@@ -102,13 +120,16 @@ class _SentTracker {
     maxWait: maxWait,
     refreshAlbums: false,
     onStart: (request) async {
-      if (ctx.cancelled()) return false;
+      if (ctx.cancelled() || isExpired() || _rateLimited) return false;
       final run = _sentRunFromRequest(
         request,
         pageLabel: pageLabel,
         itemTitle: itemTitle,
       );
       final candidate = [..._committedRuns, run];
+      if (!ctx.usage.canRunSource(installId, count: candidate.length)) {
+        return false;
+      }
       final accepted = await ctx.recordSent(
         ToolSent(
           state: SentState.started,
@@ -119,12 +140,19 @@ class _SentTracker {
       );
       if (!accepted) return false;
       _committedRuns.add(run);
-      if (ctx.cancelled()) return false;
+      if (ctx.cancelled() || isExpired()) return false;
       return true;
     },
     onFinish: (outcome) {
+      if (outcome.hostsMore) _hostsMore = true;
       for (final host in outcome.contactedHosts) {
-        if (!_hosts.contains(host)) _hosts.add(host);
+        if (!_hosts.contains(host)) {
+          if (_hosts.length >= JobContext.maxContactedHosts) {
+            _hostsMore = true;
+          } else {
+            _hosts.add(host);
+          }
+        }
       }
       if (outcome is RunPaused ||
           (outcome is RunScriptError &&
@@ -136,16 +164,22 @@ class _SentTracker {
   );
 
   ToolSent finish({bool rateLimited = false}) {
+    final limited = _rateLimited || rateLimited;
     if (_committedRuns.isEmpty) {
-      return ToolSent.nothing(installId: installId, source: sourceName);
+      return ToolSent.nothing(
+        installId: installId,
+        source: sourceName,
+        rateLimited: limited,
+      );
     }
     return ToolSent(
       state: SentState.finished,
       installId: installId,
       source: sourceName,
       hosts: List<String>.unmodifiable(_hosts),
+      hostsMore: _hostsMore,
       runs: List<SentRun>.unmodifiable(_committedRuns),
-      rateLimited: _rateLimited || rateLimited,
+      rateLimited: limited,
     );
   }
 }

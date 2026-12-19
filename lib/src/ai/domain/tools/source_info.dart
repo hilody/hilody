@@ -1,3 +1,5 @@
+import 'ai_tool.dart';
+
 /// Availability state of an installed music-source plugin.
 enum SourceState { ready, locked, paused, needsSetup, broken }
 
@@ -93,9 +95,26 @@ final class SourceResolved extends SourceResolution {
 }
 
 final class SourceNotResolved extends SourceResolution {
-  const SourceNotResolved(this.reason);
+  const SourceNotResolved(this.reason, {this.info});
 
   final String reason;
+
+  /// Resolved non-ready source when resolution found a specific install.
+  final SourceInfo? info;
+
+  /// Refusal sent record preserving a paused target so the rest of the turn
+  /// still refuses it even if the pause expires.
+  ToolSent get refusalSent {
+    final chosen = info;
+    if (chosen != null && chosen.state == SourceState.paused) {
+      return ToolSent.nothing(
+        installId: chosen.id,
+        source: chosen.name,
+        rateLimited: true,
+      );
+    }
+    return const ToolSent.nothing();
+  }
 }
 
 /// Pure source resolution shared by `source_tools.dart` and
@@ -165,6 +184,7 @@ SourceResolution resolveSourceInfo(
         retryAfter: chosen.retryAfter,
         hintList: fromCurrent,
       ),
+      info: chosen,
     );
   }
   return SourceResolved(chosen);

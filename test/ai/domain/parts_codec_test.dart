@@ -253,11 +253,33 @@ void main() {
           '{"t":"sent","callId":"c1","state":"finished","hosts":[1]},'
           '{"t":"sent","callId":"c1","state":"finished","runs":[{"script":5}]},'
           '{"t":"sent","callId":"c1","state":"finished","handles":{"a":{"kind":"album"}}},'
-          '{"t":"sent","callId":"c1","state":"finished","rateLimited":"yes"}'
+          '{"t":"sent","callId":"c1","state":"finished","rateLimited":"yes"},'
+          '{"t":"sent","callId":"c1","state":"finished","hostsMore":"yes"}'
           ']}';
       final bad = decodeParts(damaged);
-      expect(bad, hasLength(5));
+      expect(bad, hasLength(6));
       expect(bad, everyElement(isA<UnknownPart>()));
+
+      // hostsMore round-trips when true, is omitted when false, and old rows
+      // without the key decode as false.
+      const withMore = SentPart(
+        callId: 'c2',
+        state: SentState.finished,
+        installId: 'src.yt',
+        hosts: ['a.example'],
+        hostsMore: true,
+      );
+      final encodedMore = partToJson(withMore);
+      expect(encodedMore['hostsMore'], isTrue);
+      expect(decodeParts(encodeParts([withMore])).single, withMore);
+      expect(partToJson(a).containsKey('hostsMore'), isFalse);
+
+      const oldRow =
+          '{"v":1,"parts":[{"t":"sent","callId":"c2","state":"finished",'
+          '"installId":"src.yt","hosts":["a.example"]}]}';
+      final decodedOld = decodeParts(oldRow).single as SentPart;
+      expect(decodedOld.hostsMore, isFalse);
+      expect(decodedOld, isNot(withMore));
     });
 
     test(

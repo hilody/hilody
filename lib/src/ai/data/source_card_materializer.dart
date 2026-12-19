@@ -166,7 +166,7 @@ extension _SourceCardMaterializer on SourcePortImpl {
     final keptCollections = collectionCards.sublist(0, choice.collectionCount);
     final keptTabs = tabs.sublist(0, choice.tabCount);
 
-    if (ctx.cancelled() || cancel.isCancelled) {
+    if (ctx.cancelled() || cancel.isCancelled || isTimedOut()) {
       return _abandoned(isTimedOut: isTimedOut, ctx: ctx, tracker: tracker);
     }
 
@@ -176,7 +176,14 @@ extension _SourceCardMaterializer on SourcePortImpl {
     } else {
       final List<TrackId> ids;
       try {
-        ids = await readTrackWriter().insertMissingCards(info.id, keptSongs);
+        ids = await readTrackWriter().insertMissingCards(
+          info.id,
+          keptSongs,
+          cancelled: () =>
+              ctx.cancelled() || cancel.isCancelled || isTimedOut(),
+        );
+      } on OnlineWriteCancelled {
+        return _abandoned(isTimedOut: isTimedOut, ctx: ctx, tracker: tracker);
       } on OnlineWriteRefused {
         return SourceFailed(
           kind: SourceFailureKind.sourceChanged,

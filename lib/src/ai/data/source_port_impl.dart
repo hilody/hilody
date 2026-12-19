@@ -21,6 +21,7 @@ import '../../online/domain/contract/source_scripts.dart';
 import '../../online/domain/failure/online_failure.dart';
 import '../../online/domain/source/source_list.dart';
 import '../../online/state/actions/online_fetch_play.dart' show detailPlayCards;
+import '../../plugins/data/run/fetch_judgement.dart';
 import '../../plugins/data/run/plugin_pauses.dart';
 import '../../plugins/data/run/run_cancel.dart';
 import '../../plugins/data/store/plugin_config_store.dart';
@@ -177,6 +178,7 @@ class SourcePortImpl implements SourcePort {
     required int limit,
     required SourceCallCtx ctx,
   }) async {
+    final deadlineAt = ctx.deadlineAt ?? _now().add(ctx.deadline);
     final trimmed = validateSourceQuery(query);
     if (trimmed == null) {
       return const SourceRefused('query must be 1-200 characters');
@@ -192,7 +194,7 @@ class SourcePortImpl implements SourcePort {
 
     final resolved = resolveSourceInfo(list, target);
     if (resolved is SourceNotResolved) {
-      return SourceRefused(resolved.reason);
+      return SourceRefused(resolved.reason, sent: resolved.refusalSent);
     }
     final info = (resolved as SourceResolved).info;
     if (!info.pages.contains('search')) {
@@ -207,13 +209,20 @@ class SourcePortImpl implements SourcePort {
         sent: ToolSent.nothing(installId: info.id, source: info.name),
       );
     }
+    if (!deadlineAt.isAfter(_now())) {
+      return SourceFailed(
+        kind: SourceFailureKind.timeout,
+        sent: ToolSent.nothing(installId: info.id, source: info.name),
+      );
+    }
 
-    final tracker = _SentTracker(
-      installId: info.id,
-      sourceName: info.name,
-      ctx: ctx,
-    );
-    return _withCancelScope(ctx, (cancel, isTimedOut) async {
+    return _withCancelScope(ctx, deadlineAt, (cancel, isTimedOut) async {
+      final tracker = _SentTracker(
+        installId: info.id,
+        sourceName: info.name,
+        ctx: ctx,
+        isExpired: isTimedOut,
+      );
       final OnlineResult<PageRead> result;
       try {
         result = await readSearchClient().search(
@@ -261,6 +270,7 @@ class SourcePortImpl implements SourcePort {
     required int limit,
     required SourceCallCtx ctx,
   }) async {
+    final deadlineAt = ctx.deadlineAt ?? _now().add(ctx.deadline);
     final clampedLimit = limit.clamp(1, sourcePageMax);
 
     _SeedFound? seed;
@@ -293,7 +303,7 @@ class SourcePortImpl implements SourcePort {
             : target,
       );
       if (resolved is SourceNotResolved) {
-        return SourceRefused(resolved.reason);
+        return SourceRefused(resolved.reason, sent: resolved.refusalSent);
       }
       info = (resolved as SourceResolved).info;
       if (info.id != seed.installId) {
@@ -311,7 +321,7 @@ class SourcePortImpl implements SourcePort {
       }
       final resolved = resolveSourceInfo(list, target);
       if (resolved is SourceNotResolved) {
-        return SourceRefused(resolved.reason);
+        return SourceRefused(resolved.reason, sent: resolved.refusalSent);
       }
       info = (resolved as SourceResolved).info;
     }
@@ -383,15 +393,21 @@ class SourcePortImpl implements SourcePort {
         sent: ToolSent.nothing(installId: info.id, source: info.name),
       );
     }
+    if (!deadlineAt.isAfter(_now())) {
+      return SourceFailed(
+        kind: SourceFailureKind.timeout,
+        sent: ToolSent.nothing(installId: info.id, source: info.name),
+      );
+    }
 
-    final tracker = _SentTracker(
-      installId: info.id,
-      sourceName: info.name,
-      ctx: ctx,
-    );
-    return _withCancelScope(
-      ctx,
-      (cancel, isTimedOut) => _runBrowsePage(
+    return _withCancelScope(ctx, deadlineAt, (cancel, isTimedOut) {
+      final tracker = _SentTracker(
+        installId: info.id,
+        sourceName: info.name,
+        ctx: ctx,
+        isExpired: isTimedOut,
+      );
+      return _runBrowsePage(
         info: info,
         scripts: scripts,
         page: page,
@@ -405,7 +421,7 @@ class SourcePortImpl implements SourcePort {
         isTimedOut: isTimedOut,
         ctx: ctx,
         tracker: tracker,
-      ),
-    );
+      );
+    });
   }
 }

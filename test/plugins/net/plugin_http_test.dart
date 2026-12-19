@@ -268,6 +268,31 @@ void main() {
       },
     );
 
+    test(
+      'an exhausted lookup budget performs zero dials and zero send callbacks',
+      () async {
+        final exhausted = PluginHttpClient(
+          resolver: (_) => Future.value([InternetAddress(fakePublicIp)]),
+          dialer: dialer.call,
+          context: trustingTestCert(),
+          connectLimit: Duration.zero,
+        );
+        var sent = 0;
+        expect(
+          await failed(
+            exhausted.send(
+              request(),
+              deadline: deadline,
+              onSending: () => sent++,
+            ),
+          ),
+          PluginHttpFailure.connectTimeout,
+        );
+        expect(dialer.dialed, isEmpty);
+        expect(sent, 0);
+      },
+    );
+
     test('a deadline inside a hung dial is a connect timeout', () async {
       final hung = PluginHttpClient(
         resolver: resolver.call,

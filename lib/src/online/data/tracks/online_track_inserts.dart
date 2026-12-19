@@ -6,8 +6,9 @@ part of 'online_track_writer.dart';
 extension _InsertMissingWrites on OnlineTrackWriter {
   Future<List<TrackId>> _insertMissingCards(
     String installId,
-    List<OnlineCard> cards,
-  ) async {
+    List<OnlineCard> cards, {
+    bool Function()? cancelled,
+  }) async {
     if (cards.isEmpty) return const [];
     if (cards.length > maxUpsertCards) {
       throw ArgumentError.value(
@@ -23,8 +24,17 @@ extension _InsertMissingWrites on OnlineTrackWriter {
       if (seen.add(card.id)) unique.add(card);
     }
 
+    void checkCancelled() {
+      if (cancelled?.call() ?? false) {
+        throw const OnlineWriteCancelled();
+      }
+    }
+
+    checkCancelled();
+
     // Plugin store reads first: nothing of it runs inside the transaction.
     final row = await _plugins.liveById(installId);
+    checkCancelled();
     if (row == null || row.kind != PluginKind.streaming.wire) {
       throw const OnlineWriteRefused('plugin not installed or not streaming');
     }
@@ -43,24 +53,26 @@ extension _InsertMissingWrites on OnlineTrackWriter {
     final existingPre = preSource == null
         ? const <String, int>{}
         : await _existingTrackIds(preSource.id, locators);
+    checkCancelled();
     final missingPre = [
       for (final c in unique)
         if (!existingPre.containsKey(c.id)) c,
     ];
     if (missingPre.isEmpty) {
       await _assertPluginUnchanged(installId, row);
+      checkCancelled();
       return [for (final c in cards) TrackId(existingPre[c.id]!)];
     }
 
     final data = await _config.read(installId);
-    final linkRule = linkRuleOf(
-      manifest,
-      data.values,
-      (await _storage.read(installId)).json,
-    );
+    checkCancelled();
+    final stored = await _storage.read(installId);
+    checkCancelled();
+    final linkRule = linkRuleOf(manifest, data.values, stored.json);
     final rules = _readRules?.call() ?? LibraryReadRules.defaults;
     final grouping = _albumGrouping?.call() ?? AlbumGrouping.defaults;
     final languages = await _languages(missingPre, rules);
+    checkCancelled();
     final langById = {
       for (var i = 0; i < missingPre.length; i++)
         missingPre[i].id: languages[i],
@@ -74,6 +86,7 @@ extension _InsertMissingWrites on OnlineTrackWriter {
       final existing = liveSource == null
           ? const <String, int>{}
           : await _existingTrackIds(liveSource.id, locators);
+      checkCancelled();
       final stillMissing = [
         for (final c in unique)
           if (!existing.containsKey(c.id)) c,
@@ -131,6 +144,7 @@ extension _InsertMissingWrites on OnlineTrackWriter {
           ),
       ]);
       wroteRefs = await _writeRefs(states, insertedById);
+      checkCancelled();
       inserted = true;
       final allIds = {...existing, ...insertedById};
       return [for (final c in cards) TrackId(allIds[c.id]!)];

@@ -424,14 +424,24 @@ void main() {
     test('calls env.sourceRefs() at most once even when both ref and next are given', () async {
       var refReads = 0;
       final sources = FakeSources(list: const [_yt]);
-      final refs = SourceRefs.fromParts(const [
+      final refs = SourceRefs.fromParts([
         SentPart(
           callId: 'c1',
           state: SentState.finished,
           installId: 'src.yt',
           handles: {
-            'a1.0': SentHandle(kind: 'album', value: 'alb_1', title: 'Divide'),
-            'n1': SentHandle(kind: 'next', value: 'tok_2'),
+            'a1.0': const SentHandle(
+              kind: 'album',
+              value: 'alb_1',
+              title: 'Divide',
+            ),
+            'n1': SentHandle(
+              kind: 'next',
+              value: encodeNextHandleValue(
+                token: 'tok_2',
+                origin: const SourceNextOrigin(page: 'album', target: 'alb_1'),
+              ),
+            ),
           },
         ),
       ]);
@@ -450,6 +460,164 @@ void main() {
       expect(sources.browseCalls.single.value, 'alb_1');
       expect(sources.browseCalls.single.valueTitle, 'Divide');
       expect(sources.browseCalls.single.nextToken, 'tok_2');
+    });
+
+    test('browse_source enforces turn cap (8), per-source cap (4), and rate-limit lock before calling port', () async {
+      final sources = FakeSources(
+        list: const [_yt, _nct],
+        seeds: const {42: SeedTrackFound(installId: 'src.yt')},
+      );
+
+      for (final args in const [
+        {'page': 'home'},
+        {'page': 'related', 'trackId': 42},
+      ]) {
+        final globalHit = await tool('browse_source').run(
+          args,
+          fakeEnv(
+            sources: sources,
+            usage: const TurnItemUsage(
+              sourceRuns: maxSourceRunsPerTurn,
+              sourceRunsByInstall: {'src.yt': 4, 'src.nct': 4},
+            ),
+          ),
+        );
+        expect(globalHit.isError, isTrue);
+        expect(globalHit.sent!.state, SentState.nothing);
+
+        final perSourceHit = await tool('browse_source').run(
+          args,
+          fakeEnv(
+            sources: sources,
+            usage: const TurnItemUsage(
+              sourceRuns: 4,
+              sourceRunsByInstall: {'src.yt': maxSourceRunsPerSource},
+            ),
+          ),
+        );
+        expect(perSourceHit.isError, isTrue);
+        expect(perSourceHit.sent!.state, SentState.nothing);
+
+        final rateLimitedHit = await tool('browse_source').run(
+          args,
+          fakeEnv(
+            sources: sources,
+            usage: const TurnItemUsage(
+              sourceRuns: 1,
+              sourceRunsByInstall: {'src.yt': 1},
+              rateLimitedInstalls: {'src.yt'},
+            ),
+          ),
+        );
+        expect(rateLimitedHit.isError, isTrue);
+        expect(rateLimitedHit.text, contains('rate-limited'));
+        expect(rateLimitedHit.sent!.state, SentState.nothing);
+      }
+
+      expect(sources.browseCalls, isEmpty);
+    });
+
+    test('paused target refusal remembers install as rateLimited even after pause expires within turn, and accepts next turn', () async {
+      const pausedYt = SourceInfo(
+        id: 'src.yt',
+        name: 'YouTube',
+        state: SourceState.paused,
+        retryAfter: Duration(seconds: 15),
+        pages: _allPages,
+        current: true,
+      );
+      final sources = FakeSources(list: const [pausedYt]);
+
+      final first = await tool('search_source')
+          .run({'query': 'pop'}, fakeEnv(sources: sources));
+      expect(first.isError, isTrue);
+      expect(first.text, contains('source is paused'));
+      expect(
+        first.sent,
+        const ToolSent.nothing(
+          installId: 'src.yt',
+          source: 'YouTube',
+          rateLimited: true,
+        ),
+      );
+      expect(sources.searchCalls, isEmpty);
+
+      // Pause expires inside the same turn -> still refused without calling port.
+      sources.list = const [_yt];
+      final turnUsage = TurnItemUsage.fromParts([first.sent!.toPart('c1')]);
+      expect(turnUsage.sourceRuns, 0);
+      expect(turnUsage.isSourceRateLimited('src.yt'), isTrue);
+
+      final secondSearch = await tool('search_source')
+          .run({'query': 'pop'}, fakeEnv(sources: sources, usage: turnUsage));
+      expect(secondSearch.isError, isTrue);
+      expect(secondSearch.sent!.state, SentState.nothing);
+      expect(sources.searchCalls, isEmpty);
+
+      final secondBrowse = await tool('browse_source')
+          .run({'page': 'home'}, fakeEnv(sources: sources, usage: turnUsage));
+      expect(secondBrowse.isError, isTrue);
+      expect(secondBrowse.sent!.state, SentState.nothing);
+      expect(sources.browseCalls, isEmpty);
+
+      // Next turn (fresh usage) is accepted.
+      final nextTurn = await tool('search_source')
+          .run({'query': 'pop'}, fakeEnv(sources: sources));
+      expect(nextTurn.isError, isFalse);
+      expect(sources.searchCalls, hasLength(1));
+    });
+
+    test('rate-limited failure text uses rate-limited wording while user pause stays paused', () {
+      expect(
+        sourceFailureText(
+          SourceFailureKind.rateLimited,
+          retryAfter: const Duration(seconds: 30),
+        ),
+        'source is rate-limited, retry after 30 s; do not retry this turn',
+      );
+      expect(
+        sourceFailureText(SourceFailureKind.rateLimited),
+        'source is rate-limited; do not retry this turn',
+      );
+      expect(
+        sourceFailureText(
+          SourceFailureKind.paused,
+          retryAfter: const Duration(seconds: 30),
+        ),
+        startsWith('source is paused'),
+      );
+      expect(
+        sourceStateRefusal(
+          SourceState.paused,
+          retryAfter: const Duration(seconds: 30),
+        ),
+        startsWith('source is paused'),
+      );
+    });
+
+    test('expired tool-entry budget during source read refuses before port dispatch', () async {
+      var clock = DateTime(2026, 12, 19, 15, 0);
+      final sources = FakeSources(
+        onSources: () async {
+          clock = clock.add(sourcePortDeadline);
+          return const [_yt];
+        },
+      );
+
+      final s = await tool('search_source').run({
+        'query': 'slow setup',
+      }, fakeEnv(sources: sources, now: () => clock));
+      expect(s.isError, isTrue);
+      expect(s.text, 'source timed out');
+      expect(s.sent!.state, SentState.nothing);
+      expect(sources.searchCalls, isEmpty);
+
+      final b = await tool('browse_source')
+          .run({'page': 'home'}, fakeEnv(sources: sources, now: () => clock));
+      expect(b.isError, isTrue);
+      expect(b.text, 'source timed out');
+      expect(b.sent!.state, SentState.nothing);
+      expect(sources.browseCalls, isEmpty);
     });
   });
 

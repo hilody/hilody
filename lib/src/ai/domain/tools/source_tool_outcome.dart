@@ -1,7 +1,6 @@
 part of 'source_tools.dart';
 
-Future<ToolOutcome?> _checkTurnCap(ToolEnv env, SourceInfo info) async {
-  final usage = await env.turnUsage();
+ToolOutcome? _checkTurnCap(TurnItemUsage usage, SourceInfo info) {
   if (usage.isSourceRateLimited(info.id)) {
     return ToolOutcome.error(
       'source was rate-limited this turn; do not retry this turn',
@@ -25,6 +24,7 @@ ToolOutcome _answerToOutcome(
   SourceAnswer answer, {
   required int limit,
   required int rowId,
+  SourceNextOrigin? nextOrigin,
 }) {
   switch (answer) {
     case SourceRefused(:final reason, :final sent):
@@ -35,7 +35,12 @@ ToolOutcome _answerToOutcome(
         sent: sent,
       );
     case SourceOk():
-      return _formatSourceOk(answer, limit: limit, rowId: rowId);
+      return _formatSourceOk(
+        answer,
+        limit: limit,
+        rowId: rowId,
+        nextOrigin: nextOrigin,
+      );
   }
 }
 
@@ -43,6 +48,7 @@ ToolOutcome _formatSourceOk(
   SourceOk ok, {
   required int limit,
   required int rowId,
+  SourceNextOrigin? nextOrigin,
 }) {
   final maxSongs = ok.songs.length > limit ? limit : ok.songs.length;
   final songsLimited = ok.songs.sublist(0, maxSongs);
@@ -82,7 +88,9 @@ ToolOutcome _formatSourceOk(
     for (var i = 0; i < ok.tabs.length; i++)
       sourceNamedRefRowText('t$rowId.$i', ok.tabs[i].title),
   ];
-  final candidateNextHandle = ok.nextToken == null ? null : 'n$rowId';
+  final candidateNextHandle = ok.nextToken == null || nextOrigin == null
+      ? null
+      : 'n$rowId';
 
   final choice = budgetSourceRows(
     sourceName: ok.sourceName,
@@ -123,9 +131,9 @@ ToolOutcome _formatSourceOk(
         ok.tabs[i].title,
       ),
   ];
-  final finalNext = ok.nextToken == null
+  final finalNext = ok.nextToken == null || nextOrigin == null
       ? null
-      : issuer.issueNext(ok.nextToken!);
+      : issuer.issueNext(ok.nextToken!, origin: nextOrigin);
 
   final payload = buildSourcePayload(
     sourceName: ok.sourceName,
@@ -143,6 +151,7 @@ ToolOutcome _formatSourceOk(
     installId: ok.sent.installId,
     source: ok.sent.source,
     hosts: ok.sent.hosts,
+    hostsMore: ok.sent.hostsMore,
     runs: ok.sent.runs,
     handles: {...ok.sent.handles, ...issuer.handles},
     rateLimited: ok.sent.rateLimited,

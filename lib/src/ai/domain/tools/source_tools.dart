@@ -131,6 +131,7 @@ class SearchSourceTool extends AiTool {
 
   @override
   Future<ToolOutcome> call(Map<String, Object?> args, ToolEnv env) async {
+    final deadlineAt = env.now().add(sourcePortDeadline);
     final query = validateSourceQuery(args.string('query')!);
     if (query == null) {
       return const ToolOutcome.error(
@@ -156,10 +157,7 @@ class SearchSourceTool extends AiTool {
           : SourceTarget.named(sourceArg),
     );
     if (resolution is SourceNotResolved) {
-      return ToolOutcome.error(
-        resolution.reason,
-        sent: const ToolSent.nothing(),
-      );
+      return ToolOutcome.error(resolution.reason, sent: resolution.refusalSent);
     }
     final info = (resolution as SourceResolved).info;
 
@@ -170,9 +168,11 @@ class SearchSourceTool extends AiTool {
       );
     }
 
-    final capError = await _checkTurnCap(env, info);
+    final usage = await env.turnUsage();
+    final capError = _checkTurnCap(usage, info);
     if (capError != null) return capError;
 
+    final nextOrigin = SourceNextOrigin(page: 'search', target: query);
     String? nextToken;
     if (nextHandle != null) {
       final refs = await env.sourceRefs();
@@ -180,6 +180,7 @@ class SearchSourceTool extends AiTool {
         refs,
         installId: info.id,
         handle: nextHandle,
+        expectedOrigin: nextOrigin,
       );
       if (nextToken == null) {
         return ToolOutcome.error(
@@ -189,13 +190,30 @@ class SearchSourceTool extends AiTool {
       }
     }
 
+    if (!deadlineAt.isAfter(env.now())) {
+      return ToolOutcome.error(
+        sourceFailureText(SourceFailureKind.timeout),
+        sent: ToolSent.nothing(installId: info.id, source: info.name),
+      );
+    }
+
     final answer = await env.sources.search(
       SourceTarget.install(info.id),
       query,
       nextToken: nextToken,
       limit: limit,
-      ctx: SourceCallCtx(cancelled: env.cancelled, recordSent: env.recordSent),
+      ctx: SourceCallCtx(
+        cancelled: env.cancelled,
+        recordSent: env.recordSent,
+        usage: usage,
+        deadlineAt: deadlineAt,
+      ),
     );
-    return _answerToOutcome(answer, limit: limit, rowId: env.callRowId);
+    return _answerToOutcome(
+      answer,
+      limit: limit,
+      rowId: env.callRowId,
+      nextOrigin: nextOrigin,
+    );
   }
 }

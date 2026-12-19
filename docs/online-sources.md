@@ -143,12 +143,15 @@ sheet: current, pinned (Pro), rest (newest use, then install order).
 `online_track_inserts.dart`).** Tracks are created on user actions
 (`upsertCards` 1..200, `addToLibrary` 1..1000, `saveAsNewPlaylist` 1..1000);
 the proxy never writes. **AI-read exception:** AI source reads call
-`insertMissingCards(installId, cards)` (0..200) to obtain track ids for
-play/queue/playlist tools without mutating existing rows — it inserts hidden
+`insertMissingCards(installId, cards, {cancelled})` (0..200) to obtain track ids
+for play/queue/playlist tools without mutating existing rows — it inserts hidden
 remote rows only for cards missing `(source, rel_path)`, returns ids in input
 order, leaves existing rows untouched (no snapshot, names, refs, or language
 detection refresh, and no `notifyUpdates` when nothing new is inserted), returns
-`[]` on an empty list without throwing, and keeps the live-plugin TOCTOU check.
+`[]` on an empty list without throwing, keeps the live-plugin TOCTOU check, and
+checks `cancelled` after preparation reads and inside the transaction before
+writing/committing (rolling back with `OnlineWriteCancelled` and notifying
+nothing).
 
 - **Transaction and TOCTOU guard.** Reads plugin row, manifest, config, storage,
   and title languages (batches of 500 via `RustTitleLanguageDetector`, skipped

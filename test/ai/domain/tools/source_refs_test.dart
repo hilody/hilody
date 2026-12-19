@@ -67,7 +67,10 @@ void main() {
           value: encodeScriptCallHandleValue(script: 'tab', input: 'charts'),
           title: 'Charts',
         );
-        final n = issuer.issueNext('tok_page_2');
+        final n = issuer.issueNext(
+          'tok_page_2',
+          origin: const SourceNextOrigin(page: 'search', target: 'pop'),
+        );
 
         expect(
           [a0, a1, g0, t0, n],
@@ -80,10 +83,10 @@ void main() {
           issuer.handles['a412.0'],
           const SentHandle(kind: 'album', value: 'MPREb_123', title: 'Divide'),
         );
-        expect(
-          issuer.handles['n412'],
-          const SentHandle(kind: 'next', value: 'tok_page_2'),
-        );
+        expect(decodeNextHandleValue(issuer.handles['n412']!.value), (
+          token: 'tok_page_2',
+          origin: const SourceNextOrigin(page: 'search', target: 'pop'),
+        ));
         expect(decodeScriptCallHandleValue(issuer.handles['g412.0']!.value), (
           script: 'genre',
           input: 'pop',
@@ -93,28 +96,64 @@ void main() {
   });
 
   group('handle validation in tools', () {
-    final refs = SourceRefs.fromParts(const [
+    final refs = SourceRefs.fromParts([
       SentPart(
         callId: 'c1',
         state: SentState.finished,
         installId: 'src.yt',
         handles: {
-          'a10.0': SentHandle(
+          'a10.0': const SentHandle(
             kind: 'album',
             value: 'yt_alb_1',
             title: 'Divide',
           ),
-          'g10.0': SentHandle(
+          'a10.1': const SentHandle(
+            kind: 'album',
+            value: 'yt_alb_2',
+            title: 'Multiply',
+          ),
+          'g10.0': const SentHandle(
             kind: 'genre',
             value: '{"script":"genre","input":"pop"}',
             title: 'Pop',
           ),
-          't10.0': SentHandle(
+          't10.0': const SentHandle(
             kind: 'tab',
             value: '{"script":"tab","input":"charts"}',
             title: 'Charts',
           ),
-          'n10': SentHandle(kind: 'next', value: 'yt_next_token'),
+          'n10': SentHandle(
+            kind: 'next',
+            value: encodeNextHandleValue(
+              token: 'yt_search_next',
+              origin: const SourceNextOrigin(page: 'search', target: 'pop'),
+            ),
+          ),
+          'n11': SentHandle(
+            kind: 'next',
+            value: encodeNextHandleValue(
+              token: 'yt_album_next',
+              origin: const SourceNextOrigin(page: 'album', target: 'yt_alb_1'),
+            ),
+          ),
+          'n12': SentHandle(
+            kind: 'next',
+            value: encodeNextHandleValue(
+              token: 'yt_genre_next',
+              origin: const SourceNextOrigin(
+                page: 'genre',
+                target: '{"script":"genre","input":"pop"}',
+              ),
+            ),
+          ),
+          'n13': SentHandle(
+            kind: 'next',
+            value: encodeNextHandleValue(
+              token: 'yt_related_next',
+              origin: const SourceNextOrigin(page: 'related', target: '99'),
+            ),
+          ),
+          'n_legacy': const SentHandle(kind: 'next', value: 'raw_unscoped_tok'),
         },
       ),
       SentPart(
@@ -122,12 +161,18 @@ void main() {
         state: SentState.finished,
         installId: 'src.nct',
         handles: {
-          'a20.0': SentHandle(
+          'a20.0': const SentHandle(
             kind: 'album',
             value: 'nct_alb_1',
             title: 'NCT Alb',
           ),
-          'n20': SentHandle(kind: 'next', value: 'nct_next_token'),
+          'n20': SentHandle(
+            kind: 'next',
+            value: encodeNextHandleValue(
+              token: 'nct_next_token',
+              origin: const SourceNextOrigin(page: 'search', target: 'pop'),
+            ),
+          ),
         },
       ),
     ]);
@@ -271,24 +316,79 @@ void main() {
       },
     );
 
-    test('next handle maps back to the stored token in search_source and browse_source', () async {
-      final sources = FakeSources(list: const [_yt]);
+    test('next handle is bound to its origin page kind and target, failing closed on mismatch or unknown origin', () async {
+      final sources = FakeSources(
+        list: const [_yt],
+        seeds: const {99: SeedTrackFound(installId: 'src.yt')},
+      );
       final env = fakeEnv(sources: sources, sourceRefs: refs);
 
+      // Search next -> album page refused, zero starts.
+      final searchToAlbum = await tool('browse_source')
+          .run({'page': 'album', 'ref': 'a10.0', 'next': 'n10'}, env);
+      expect(searchToAlbum.isError, isTrue);
+      expect(searchToAlbum.text, refNotFromResultText);
+      expect(searchToAlbum.sent!.state, SentState.nothing);
+
+      // Album next -> search refused, zero starts.
+      final albumToSearch = await tool('search_source')
+          .run({'query': 'pop', 'next': 'n11'}, env);
+      expect(albumToSearch.isError, isTrue);
+      expect(albumToSearch.text, refNotFromResultText);
+      expect(albumToSearch.sent!.state, SentState.nothing);
+
+      // Search next with different query refused, zero starts.
+      final diffQuery = await tool('search_source')
+          .run({'query': 'rock', 'next': 'n10'}, env);
+      expect(diffQuery.isError, isTrue);
+      expect(diffQuery.text, refNotFromResultText);
+
+      // Album next for album 1 passed to album 2 refused, zero starts.
+      final diffAlbum = await tool('browse_source')
+          .run({'page': 'album', 'ref': 'a10.1', 'next': 'n11'}, env);
+      expect(diffAlbum.isError, isTrue);
+      expect(diffAlbum.text, refNotFromResultText);
+
+      // Legacy / unknown-origin next token fails closed, zero starts.
+      final legacySearch = await tool('search_source')
+          .run({'query': 'pop', 'next': 'n_legacy'}, env);
+      expect(legacySearch.isError, isTrue);
+      expect(legacySearch.text, refNotFromResultText);
+
+      final legacyAlbum = await tool('browse_source')
+          .run({'page': 'album', 'ref': 'a10.0', 'next': 'n_legacy'}, env);
+      expect(legacyAlbum.isError, isTrue);
+      expect(legacyAlbum.text, refNotFromResultText);
+
+      expect(sources.searchCalls, isEmpty);
+      expect(sources.browseCalls, isEmpty);
+
+      // Matching pagination returns the original raw token for each page kind.
       final s = await tool('search_source')
           .run({'query': 'pop', 'next': 'n10'}, env);
       expect(s.isError, isFalse);
-      expect(sources.searchCalls.single.nextToken, 'yt_next_token');
+      expect(sources.searchCalls.single.nextToken, 'yt_search_next');
 
-      final b = await tool('browse_source')
-          .run({'page': 'genre', 'ref': 'g10.0', 'next': 'n10'}, env);
-      expect(b.isError, isFalse);
+      final alb = await tool('browse_source')
+          .run({'page': 'album', 'ref': 'a10.0', 'next': 'n11'}, env);
+      expect(alb.isError, isFalse);
+      expect(sources.browseCalls.last.value, 'yt_alb_1');
+      expect(sources.browseCalls.last.nextToken, 'yt_album_next');
+
+      final g = await tool('browse_source')
+          .run({'page': 'genre', 'ref': 'g10.0', 'next': 'n12'}, env);
+      expect(g.isError, isFalse);
       expect(
-        sources.browseCalls.single.value,
+        sources.browseCalls.last.value,
         '{"script":"genre","input":"pop"}',
       );
-      expect(sources.browseCalls.single.valueTitle, 'Pop');
-      expect(sources.browseCalls.single.nextToken, 'yt_next_token');
+      expect(sources.browseCalls.last.valueTitle, 'Pop');
+      expect(sources.browseCalls.last.nextToken, 'yt_genre_next');
+
+      final rel = await tool('browse_source')
+          .run({'page': 'related', 'trackId': 99, 'next': 'n13'}, env);
+      expect(rel.isError, isFalse);
+      expect(sources.browseCalls.last.nextToken, 'yt_related_next');
     });
   });
 }

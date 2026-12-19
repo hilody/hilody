@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show TableUpdate, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
@@ -358,4 +360,59 @@ void main() {
     expect(details.single.extraTags, contains('racer-al'));
     expect(details.single.extraTags, isNot(contains('ai-al')));
   });
+
+  test(
+    'cancel during preparation read rolls back and writes or notifies nothing',
+    () async {
+      await installStreaming(rows);
+      final updates = <Set<TableUpdate>>[];
+      final sub = db.tableUpdates().listen(updates.add);
+      addTearDown(sub.cancel);
+
+      final reachedConfig = Completer<void>();
+      final releaseConfig = Completer<void>();
+      config.before = () {
+        reachedConfig.complete();
+        return releaseConfig.future;
+      };
+
+      var cancelled = false;
+      final writeFuture = writer.insertMissingCards(id, [
+        track('s-cancel-1', title: 'Cancel Me'),
+      ], cancelled: () => cancelled);
+
+      await reachedConfig.future;
+      cancelled = true;
+      releaseConfig.complete();
+
+      await expectLater(writeFuture, throwsA(isA<OnlineWriteCancelled>()));
+      await pumpEventQueue();
+      expect(await counts(db), (sources: 0, tracks: 0, playlists: 0));
+      expect(updates, isEmpty);
+    },
+  );
+
+  test(
+    'cancel inside transaction after preparation rolls back and writes nothing',
+    () async {
+      await installStreaming(rows);
+      final updates = <Set<TableUpdate>>[];
+      final sub = db.tableUpdates().listen(updates.add);
+      addTearDown(sub.cancel);
+
+      // Flip cancelled on the 7th check (inside the transaction, after
+      // preparation reads have all passed).
+      var checks = 0;
+      await expectLater(
+        writer.insertMissingCards(id, [
+          track('s-cancel-tx', title: 'Cancel Tx'),
+        ], cancelled: () => ++checks >= 7),
+        throwsA(isA<OnlineWriteCancelled>()),
+      );
+      await pumpEventQueue();
+      expect(checks, greaterThanOrEqualTo(7));
+      expect(await counts(db), (sources: 0, tracks: 0, playlists: 0));
+      expect(updates, isEmpty);
+    },
+  );
 }
