@@ -3,9 +3,15 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 
 import '../../../database/database.dart' hide SavedItems;
+import '../../../foundation/ids/ulid.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/membership/saved_items.dart';
 import '../playlists/playlist_sql.dart';
+
+/// JSON path inside `saved_items.snapshot_json` holding the unique action id
+/// while a row is tombstoned by [unsaveWrite]. Removed on undo and overwritten
+/// on re-save so live rows contain display snapshot fields only.
+const _unsaveActionPath = r'$._unsave';
 
 /// Validates that [kind] is a saveable collection kind (`album` or
 /// `playlist_remote`). Throws [ArgumentError] otherwise.
@@ -50,16 +56,17 @@ String remoteTrackHeldSql(
 /// True when [ref] has a live `saved_items` row with at least one
 /// non-tombstoned `saved_item_tracks` row.
 Future<bool> isSavedQuery(AppDatabase db, SavedRef ref) async {
+  requireSavedItemKind(ref.kind);
   final uid = savedItemUid(ref.sourceUid, ref.kind, ref.remoteId);
   final rows = await db
       .customSelect(
         'SELECT 1 FROM saved_items si '
-        'WHERE si.uid = ? AND si.deleted_at IS NULL '
+        'WHERE si.uid = ? AND si.kind = ? AND si.deleted_at IS NULL '
         'AND EXISTS ('
         'SELECT 1 FROM saved_item_tracks sit '
         'WHERE sit.saved_item_id = si.id AND sit.deleted_at IS NULL'
         ') LIMIT 1',
-        variables: [Variable.withString(uid)],
+        variables: [Variable.withString(uid), Variable.withString(ref.kind)],
       )
       .get();
   return rows.isNotEmpty;
@@ -73,6 +80,7 @@ Future<Set<String>> savedRemoteIdsQuery(
   String kind,
   Iterable<String> remoteIds,
 ) async {
+  requireSavedItemKind(kind);
   final byUid = <String, String>{
     for (final remoteId in remoteIds)
       savedItemUid(sourceUid, kind, remoteId): remoteId,
@@ -81,12 +89,12 @@ Future<Set<String>> savedRemoteIdsQuery(
   final rows = await db
       .customSelect(
         'SELECT si.uid FROM saved_items si '
-        'WHERE si.uid IN $jsonEach AND si.deleted_at IS NULL '
+        'WHERE si.uid IN $jsonEach AND si.kind = ? AND si.deleted_at IS NULL '
         'AND EXISTS ('
         'SELECT 1 FROM saved_item_tracks sit '
         'WHERE sit.saved_item_id = si.id AND sit.deleted_at IS NULL'
         ')',
-        variables: [jsonList(byUid.keys)],
+        variables: [jsonList(byUid.keys), Variable.withString(kind)],
       )
       .get();
   return {for (final r in rows) byUid[r.read<String>('uid')]!};
@@ -95,18 +103,19 @@ Future<Set<String>> savedRemoteIdsQuery(
 /// Watches whether [ref] is currently saved (live `saved_items` row with at
 /// least one non-tombstoned `saved_item_tracks` row).
 Stream<bool> watchSavedQuery(AppDatabase db, SavedRef ref) {
+  requireSavedItemKind(ref.kind);
   final uid = savedItemUid(ref.sourceUid, ref.kind, ref.remoteId);
   return db
       .customSelect(
         'SELECT EXISTS ('
         'SELECT 1 FROM saved_items si '
-        'WHERE si.uid = ? AND si.deleted_at IS NULL '
+        'WHERE si.uid = ? AND si.kind = ? AND si.deleted_at IS NULL '
         'AND EXISTS ('
         'SELECT 1 FROM saved_item_tracks sit '
         'WHERE sit.saved_item_id = si.id AND sit.deleted_at IS NULL'
         ')'
         ') AS saved',
-        variables: [Variable.withString(uid)],
+        variables: [Variable.withString(uid), Variable.withString(ref.kind)],
         readsFrom: {db.savedItems, db.savedItemTracks},
       )
       .watchSingle()
@@ -117,11 +126,13 @@ Stream<bool> watchSavedQuery(AppDatabase db, SavedRef ref) {
 /// Number of remote library songs that would leave the Library if [ref] were
 /// un-saved right now.
 Future<int> unsaveImpactQuery(AppDatabase db, SavedRef ref) async {
+  requireSavedItemKind(ref.kind);
   final uid = savedItemUid(ref.sourceUid, ref.kind, ref.remoteId);
   final item = await db
       .customSelect(
-        'SELECT id FROM saved_items WHERE uid = ? AND deleted_at IS NULL',
-        variables: [Variable.withString(uid)],
+        'SELECT id FROM saved_items '
+        'WHERE uid = ? AND kind = ? AND deleted_at IS NULL',
+        variables: [Variable.withString(uid), Variable.withString(ref.kind)],
       )
       .getSingleOrNull();
   if (item == null) return 0;
@@ -173,9 +184,19 @@ Future<SavedItemSave?> saveItemWrite(
     }
     return null;
   }
-  final effectiveComplete = capped ? false : complete;
+  final effectiveCapped = capped || snapshot.capped;
+  final effectiveComplete = effectiveCapped ? false : complete;
+  final persistedSnapshot = snapshot.capped == effectiveCapped
+      ? snapshot
+      : SavedItemSnapshot(
+          title: snapshot.title,
+          artistLine: snapshot.artistLine,
+          year: snapshot.year,
+          trackCount: snapshot.trackCount,
+          capped: effectiveCapped,
+        );
   final uid = savedItemUid(sourceUid, kind, remoteId);
-  final snapshotJson = jsonEncode(snapshot.toJson());
+  final snapshotJson = jsonEncode(persistedSnapshot.toJson());
 
   final existing = await db
       .customSelect(
@@ -361,7 +382,7 @@ Future<SavedItemSave?> saveItemWrite(
 
   final added = await _syncSavedItemLibraryTracks(db, itemId, now);
   final already = uniqueIds.length > added ? uniqueIds.length - added : 0;
-  return (added: added, already: already, capped: capped);
+  return (added: added, already: already, capped: effectiveCapped);
 }
 
 /// Moves every remote song with a non-tombstoned row in [itemId] into the
@@ -384,20 +405,32 @@ Future<int> _syncSavedItemLibraryTracks(AppDatabase db, int itemId, int now) =>
 /// out of the Library. Returns `null` when [ref] is already un-saved.
 /// Caller owns the transaction.
 Future<Unsave?> unsaveWrite(AppDatabase db, SavedRef ref, int now) async {
+  requireSavedItemKind(ref.kind);
   final uid = savedItemUid(ref.sourceUid, ref.kind, ref.remoteId);
   final item = await db
       .customSelect(
-        'SELECT id FROM saved_items WHERE uid = ? AND deleted_at IS NULL',
-        variables: [Variable.withString(uid)],
+        'SELECT id FROM saved_items '
+        'WHERE uid = ? AND kind = ? AND deleted_at IS NULL',
+        variables: [Variable.withString(uid), Variable.withString(ref.kind)],
       )
       .getSingleOrNull();
   if (item == null) return null;
   final itemId = item.read<int>('id');
+  final actionId = newUlid(nowMs: now >= 0 && now < (1 << 48) ? now : null);
   final updated = await writeNotifyingOnChange(
     db,
-    'UPDATE saved_items SET deleted_at = ?, updated_at = ? '
-    'WHERE id = ? AND deleted_at IS NULL',
-    [Variable.withInt(now), Variable.withInt(now), Variable.withInt(itemId)],
+    'UPDATE saved_items SET deleted_at = ?, updated_at = ?, '
+    'snapshot_json = json_set('
+    "CASE WHEN json_valid(snapshot_json) AND json_type(snapshot_json) = 'object' "
+    "THEN snapshot_json ELSE '{}' END, '$_unsaveActionPath', ?) "
+    'WHERE id = ? AND kind = ? AND deleted_at IS NULL',
+    [
+      Variable.withInt(now),
+      Variable.withInt(now),
+      Variable.withString(actionId),
+      Variable.withInt(itemId),
+      Variable.withString(ref.kind),
+    ],
     {db.savedItems},
     UpdateKind.update,
   );
@@ -422,21 +455,33 @@ Future<Unsave?> unsaveWrite(AppDatabase db, SavedRef ref, int now) async {
       TrackId(r.read<int>('id')): r.read<int>('added_at'),
   };
   await releaseUnheldWrite(db, oldAddedAt.keys, now);
-  return Unsave(itemId: itemId, deletedAt: now, oldAddedAt: oldAddedAt);
+  return Unsave(
+    itemId: itemId,
+    kind: ref.kind,
+    deletedAt: now,
+    actionId: actionId,
+    oldAddedAt: oldAddedAt,
+  );
 }
 
-/// Revives [receipt] when its tombstone stamp still matches, restoring
-/// `in_library` and `added_at` for its songs. Stale receipts are no-ops.
-/// Caller owns the transaction.
+/// Revives [receipt] when its tombstone stamp and action id still match,
+/// restoring `in_library` and `added_at` for its songs. Stale receipts are
+/// no-ops. Caller owns the transaction.
 Future<void> undoUnsaveWrite(AppDatabase db, Unsave receipt, int now) async {
+  requireSavedItemKind(receipt.kind);
   final revived = await writeNotifyingOnChange(
     db,
-    'UPDATE saved_items SET deleted_at = NULL, updated_at = ? '
-    'WHERE id = ? AND deleted_at = ?',
+    'UPDATE saved_items SET deleted_at = NULL, updated_at = ?, '
+    "snapshot_json = json_remove(snapshot_json, '$_unsaveActionPath') "
+    'WHERE id = ? AND kind = ? AND deleted_at = ? '
+    'AND CASE WHEN json_valid(snapshot_json) '
+    "THEN json_extract(snapshot_json, '$_unsaveActionPath') END = ?",
     [
       Variable.withInt(now),
       Variable.withInt(receipt.itemId),
+      Variable.withString(receipt.kind),
       Variable.withInt(receipt.deletedAt),
+      Variable.withString(receipt.actionId),
     ],
     {db.savedItems},
     UpdateKind.update,
@@ -477,12 +522,20 @@ Future<void> undoUnsaveWrite(AppDatabase db, Unsave receipt, int now) async {
 }
 
 /// Deletes the tombstoned saved item of [receipt] (cascading its rows) when
-/// its tombstone stamp still matches. Caller owns the transaction.
+/// its tombstone stamp and action id still match. Caller owns the transaction.
 Future<void> commitUnsaveWrite(AppDatabase db, Unsave receipt) async {
+  requireSavedItemKind(receipt.kind);
   await writeNotifyingOnChange(
     db,
-    'DELETE FROM saved_items WHERE id = ? AND deleted_at = ?',
-    [Variable.withInt(receipt.itemId), Variable.withInt(receipt.deletedAt)],
+    'DELETE FROM saved_items WHERE id = ? AND kind = ? AND deleted_at = ? '
+    'AND CASE WHEN json_valid(snapshot_json) '
+    "THEN json_extract(snapshot_json, '$_unsaveActionPath') END = ?",
+    [
+      Variable.withInt(receipt.itemId),
+      Variable.withString(receipt.kind),
+      Variable.withInt(receipt.deletedAt),
+      Variable.withString(receipt.actionId),
+    ],
     {db.savedItems, db.savedItemTracks},
     UpdateKind.delete,
   );

@@ -7,28 +7,42 @@ class SavedItemStore implements SavedItems {
   final AppDatabase _db;
 
   @override
-  Future<int> unsaveImpact(SavedRef ref) =>
-      _db.transaction(() => unsaveImpactQuery(_db, ref));
+  Future<int> unsaveImpact(SavedRef ref) async {
+    requireSavedItemKind(ref.kind);
+    return _db.transaction(() => unsaveImpactQuery(_db, ref));
+  }
 
   @override
-  Future<Unsave?> unsave(SavedRef ref, int now) =>
-      _db.transaction(() => unsaveWrite(_db, ref, now));
+  Future<Unsave?> unsave(SavedRef ref, int now) async {
+    requireSavedItemKind(ref.kind);
+    return _db.transaction(() => unsaveWrite(_db, ref, now));
+  }
 
   @override
-  Future<void> undoUnsave(Unsave receipt, int now) =>
-      _db.transaction(() => undoUnsaveWrite(_db, receipt, now));
+  Future<void> undoUnsave(Unsave receipt, int now) async {
+    requireSavedItemKind(receipt.kind);
+    return _db.transaction(() => undoUnsaveWrite(_db, receipt, now));
+  }
 
   @override
-  Future<void> commitUnsave(Unsave receipt) =>
-      _db.transaction(() => commitUnsaveWrite(_db, receipt));
+  Future<void> commitUnsave(Unsave receipt) async {
+    requireSavedItemKind(receipt.kind);
+    return _db.transaction(() => commitUnsaveWrite(_db, receipt));
+  }
 
   @override
   Future<Set<String>> savedRemoteIds(
     String sourceUid,
     String kind,
     Iterable<String> remoteIds,
-  ) => savedRemoteIdsQuery(_db, sourceUid, kind, remoteIds);
+  ) async {
+    requireSavedItemKind(kind);
+    return savedRemoteIdsQuery(_db, sourceUid, kind, remoteIds);
+  }
 
   @override
-  Stream<bool> watchSaved(SavedRef ref) => watchSavedQuery(_db, ref);
+  Stream<bool> watchSaved(SavedRef ref) {
+    requireSavedItemKind(ref.kind);
+    return watchSavedQuery(_db, ref);
+  }
 }

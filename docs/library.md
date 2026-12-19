@@ -94,26 +94,34 @@ trio). Readers always use stored columns and never recompute keys. Changing
     open.
   - Saved remote albums and playlists (`saved_items.dart`,
     `saved_item_writes.dart`, `saved_item_store.dart`, `savedItemsProvider`,
-    `OnlineTrackWriter.saveItem` / `refreshSavedItem`):
+    `OnlineSavedItemWrites.saveItem` / `refreshSavedItem` in
+    `online_saved_item_writes.dart`):
     - **Saved definition:** a live `saved_items` row (`deleted_at IS NULL`)
       with at least one non-tombstoned `saved_item_tracks` row (`deleted_at IS
       NULL`); an item whose every track row is tombstoned reads as not saved so
       explicit saving works again. Lookups and un-saves match by deterministic
-      `saved_items.uid` (`savedItemUid`) regardless of `sources` state.
+      `saved_items.uid` (`savedItemUid`) regardless of `sources` state. Every
+      public entry (save, refresh, un-save, undo, commit, and queries) rejects
+      kinds other than `SavedItemKind.album` and `SavedItemKind.playlistRemote`
+      before any lookup or mutation.
     - **Holders (`remoteTrackHeldSql`):** a remote song is held in the Library
       by any live entry in a writable playlist (`writablePlaylistPredicate`,
       including Favorites; excluding saved queues and mood playlists) or any
       non-tombstoned row of another live saved item.
     - **Save & refresh (`saveItemWrite`):** accepts only `SavedItemKind.album`
       and `SavedItemKind.playlistRemote` (`SavedItemSnapshot` stores display
-      fields only, no URLs); `capped: true` forces `complete = false`. Saving a
+      fields only, no URLs); `effectiveCapped = capped || snapshot.capped`
+      normalizes persisted `snapshot_json`, `SavedItemSave.capped`, and drop
+      suppression (`effectiveCapped` forces `complete = false`) to one source of
+      truth. Saving a
       non-saved item uses `insertOrRevive` (`reviveColumns: {'snapshot_json',
       'saved_at'}`), clears old `saved_item_tracks` rows/tombstones, and inserts
       fresh rows. Saving or refreshing an already-saved item preserves
       `saved_at`, updates `snapshot_json`, upserts live rows with
       `ON CONFLICT(saved_item_id, track_id) DO UPDATE SET position =
       excluded.position WHERE deleted_at IS NULL` (tombstones and `kept` stay
-      untouched), and when `complete && !capped` deletes dropped non-tombstoned
+      untouched), and when `complete && !effectiveCapped` deletes dropped
+      non-tombstoned
       rows while pinning (`kept = 1`) those dropped songs on any remaining
       non-tombstoned rows in other items. Every save and refresh then sets
       `in_library = 1, added_at = now` for all non-tombstoned rows of the item
@@ -126,18 +134,22 @@ trio). Readers always use stored columns and never recompute keys. Changing
       so if the Favorite/playlist is later removed and the item is un-saved, the
       song stays in the Library rather than risking loss of a user-added song.
     - **Un-save receipt (`Unsave`), undo, commit, and purge:** `unsaveWrite`
-      tombstones `saved_items` (`null` if already un-saved), captures
-      `oldAddedAt` for unheld `kept = 0` remote library candidates, and calls
-      `releaseUnheldWrite`. `undoUnsaveWrite` revives only when `deleted_at`
-      matches the receipt's stamp (stale undos are no-ops) and restores
-      `in_library = 1` / `added_at` for non-tombstoned rows.
-      `commitUnsaveWrite` deletes the matching tombstoned `saved_items` row
-      (cascading `saved_item_tracks`). `purgeUnsavedItems` runs inside
-      `runTrackGc` (`before: now - removedEntryGraceMs`) before
+      tombstones `saved_items` with a unique ULID `actionId` stored on the
+      tombstone (`_unsave` in `snapshot_json`; `null` if already un-saved),
+      captures `oldAddedAt` for unheld `kept = 0` remote library candidates, and
+      calls `releaseUnheldWrite`. `undoUnsaveWrite` revives only when `kind`,
+      `deleted_at`, and `actionId` match (removing `_unsave` on revive; stale
+      undos are no-ops even on equal timestamps) and restores `in_library = 1` /
+      `added_at` for non-tombstoned rows. `commitUnsaveWrite` deletes the
+      tombstoned `saved_items` row only when `kind`, `deleted_at`, and
+      `actionId` match (cascading `saved_item_tracks`). `purgeUnsavedItems` runs
+      inside `runTrackGc` (`before: now - removedEntryGraceMs`) before
       `collectOrphanTracks` so uncommitted un-saves do not pin tracks forever;
-      row tombstones of live saved items are intentionally never purged (bounded
-      at `maxPlaylistCards` per item) so refreshes do not re-add songs removed
-      by the user.
+      row tombstones of live saved items are intentionally never purged so
+      refreshes do not re-add songs removed by the user (`maxPlaylistCards`
+      bounds each save/refresh input, not total retained rows per item, so
+      repeated churn or disjoint partial refreshes can grow retained tombstones
+      and their FK-pinned `tracks` rows past 1,000).
   - Local exclusions: `excludeWrite` sets `excluded_at` on non-remote rows,
     returning `Exclusion` (changed ids + timestamp checked by `restoreWrite`).
     `excludeAndSay` (`exclude_flow.dart`) hides immediately (no confirm), clears

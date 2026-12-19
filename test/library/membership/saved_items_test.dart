@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide SavedItems;
@@ -79,11 +81,15 @@ void main() {
   Future<Track> readTrack(TrackId id) =>
       (db.select(db.tracks)..where((t) => t.id.equals(id.value))).getSingle();
 
-  Future<List<SavedItemTrack>> rowsOf(SavedRef ref) async {
+  Future<SavedItem> itemOf(SavedRef ref) {
     final uid = savedItemUid(ref.sourceUid, ref.kind, ref.remoteId);
-    final item = await (db.select(
+    return (db.select(
       db.savedItems,
     )..where((s) => s.uid.equals(uid))).getSingle();
+  }
+
+  Future<List<SavedItemTrack>> rowsOf(SavedRef ref) async {
+    final item = await itemOf(ref);
     return (db.select(db.savedItemTracks)
           ..where((r) => r.savedItemId.equals(item.id))
           ..orderBy([(r) => OrderingTerm.asc(r.position)]))
@@ -144,6 +150,36 @@ void main() {
     return result;
   }
 
+  Future<Unsave?> unsave(SavedRef ref, int now) async {
+    final receipt = await store.unsave(ref, now);
+    await expectSavedItemInvariant(db);
+    return receipt;
+  }
+
+  Future<void> undoUnsave(Unsave receipt, int now) async {
+    await store.undoUnsave(receipt, now);
+    await expectSavedItemInvariant(db);
+  }
+
+  Future<void> commitUnsave(Unsave receipt) async {
+    await store.commitUnsave(receipt);
+    await expectSavedItemInvariant(db);
+  }
+
+  Future<int?> runGc(int now) async {
+    final count = await runTrackGc(db, now: now);
+    await expectSavedItemInvariant(db);
+    return count;
+  }
+
+  // Deliberately inconsistent fixture setup: drops a track out of the Library
+  // while a live saved item still holds it, used only to verify unsave skips
+  // already-out tracks from oldAddedAt.
+  Future<void> seedInconsistentOutOfLibrary(TrackId id) => db.customStatement(
+    'UPDATE tracks SET in_library = 0 WHERE id = ?',
+    [id.value],
+  );
+
   test(
     'SavedItemSnapshot json round-trip and equality, and Unsave equality',
     () {
@@ -163,22 +199,44 @@ void main() {
 
       final u1 = Unsave(
         itemId: 5,
+        kind: SavedItemKind.album,
         deletedAt: 123,
+        actionId: 'act-1',
         oldAddedAt: {const TrackId(1): 10, const TrackId(2): 20},
       );
       final u2 = Unsave(
         itemId: 5,
+        kind: SavedItemKind.album,
         deletedAt: 123,
+        actionId: 'act-1',
         oldAddedAt: {const TrackId(2): 20, const TrackId(1): 10},
       );
       final u3 = Unsave(
         itemId: 5,
+        kind: SavedItemKind.album,
         deletedAt: 124,
+        actionId: 'act-1',
+        oldAddedAt: {const TrackId(1): 10, const TrackId(2): 20},
+      );
+      final u4 = Unsave(
+        itemId: 5,
+        kind: SavedItemKind.album,
+        deletedAt: 123,
+        actionId: 'act-2',
+        oldAddedAt: {const TrackId(1): 10, const TrackId(2): 20},
+      );
+      final u5 = Unsave(
+        itemId: 5,
+        kind: SavedItemKind.playlistRemote,
+        deletedAt: 123,
+        actionId: 'act-1',
         oldAddedAt: {const TrackId(1): 10, const TrackId(2): 20},
       );
       expect(u1, u2);
       expect(u1.hashCode, u2.hashCode);
       expect(u1, isNot(u3));
+      expect(u1, isNot(u4));
+      expect(u1, isNot(u5));
     },
   );
 
@@ -337,16 +395,13 @@ void main() {
     );
     await addEntry(db, moodPl, inMood.value, sortKey: 'a0', now: 1200);
 
-    // Manually set alreadyOut to in_library = 0 to verify un-save skips it from oldAddedAt.
-    await db.customStatement('UPDATE tracks SET in_library = 0 WHERE id = ?', [
-      alreadyOut.value,
-    ]);
+    // Deliberately inconsistent fixture: alreadyOut is already out of Library.
+    await seedInconsistentOutOfLibrary(alreadyOut);
 
     // Candidates expected: plain, inQueue, inMood (3 songs).
     expect(await store.unsaveImpact(refA), 3);
 
-    final receipt = await store.unsave(refA, 3000);
-    await expectSavedItemInvariant(db);
+    final receipt = await unsave(refA, 3000);
     expect(receipt, isNotNull);
     expect(receipt!.deletedAt, 3000);
     expect(receipt.oldAddedAt, {plain: 1000, inQueue: 1000, inMood: 1000});
@@ -360,7 +415,7 @@ void main() {
     }
 
     // Second un-save returns null.
-    expect(await store.unsave(refA, 3500), isNull);
+    expect(await unsave(refA, 3500), isNull);
     expect(await store.unsaveImpact(refA), 0);
   });
 
@@ -376,29 +431,34 @@ void main() {
       );
 
       await save(ref, [t1, t2], now: 1000);
-      final firstReceipt = await store.unsave(ref, 2000);
-      await expectSavedItemInvariant(db);
+      expect((await itemOf(ref)).savedAt, 1000);
+      final firstReceipt = await unsave(ref, 2000);
       expect((await readTrack(t1)).inLibrary, 0);
 
-      await store.undoUnsave(firstReceipt!, 2500);
-      await expectSavedItemInvariant(db);
+      await undoUnsave(firstReceipt!, 2500);
       expect((await readTrack(t1)).inLibrary, 1);
       expect((await readTrack(t1)).addedAt, 1000);
+      expect((await itemOf(ref)).savedAt, 1000);
+      expect(
+        (jsonDecode((await itemOf(ref)).snapshotJson) as Map<String, Object?>)
+            .containsKey('_unsave'),
+        isFalse,
+      );
       expect(await isSavedQuery(db, ref), isTrue);
 
       // Un-save again, then re-save inside undo window, then apply stale undo & stale commit.
-      final secondReceipt = await store.unsave(ref, 3000);
-      await expectSavedItemInvariant(db);
+      final secondReceipt = await unsave(ref, 3000);
       expect((await readTrack(t1)).inLibrary, 0);
 
       final resaved = await save(ref, [t1, t2], now: 4000);
       expect(resaved, (added: 2, already: 0, capped: false));
       expect((await readTrack(t1)).inLibrary, 1);
       expect((await readTrack(t1)).addedAt, 4000);
+      expect((await itemOf(ref)).savedAt, 4000);
+      expect((await itemOf(ref)).deletedAt, isNull);
 
       // Stale commit must not delete the revived item.
-      await store.commitUnsave(secondReceipt!);
-      await expectSavedItemInvariant(db);
+      await commitUnsave(secondReceipt!);
       expect(await isSavedQuery(db, ref), isTrue);
       expect(
         await songIds(
@@ -410,19 +470,59 @@ void main() {
         unorderedEquals([t1, t2]),
       );
 
-      // Stale undo must not overwrite added_at or change anything.
-      await store.undoUnsave(secondReceipt, 4500);
-      await expectSavedItemInvariant(db);
+      // Stale undo must not overwrite added_at or saved_at.
+      await undoUnsave(secondReceipt, 4500);
       expect((await readTrack(t1)).addedAt, 4000);
+      expect((await itemOf(ref)).savedAt, 4000);
 
       // Real commit deletes the tombstoned item and cascades rows.
-      final thirdReceipt = await store.unsave(ref, 5000);
-      await store.commitUnsave(thirdReceipt!);
-      await expectSavedItemInvariant(db);
+      final thirdReceipt = await unsave(ref, 5000);
+      await commitUnsave(thirdReceipt!);
       expect(await db.select(db.savedItems).get(), isEmpty);
       expect(await db.select(db.savedItemTracks).get(), isEmpty);
     },
   );
+
+  for (final sameClock in [false, true]) {
+    test('stale receipt after un-save, undo, un-save again is a no-op and second receipt still undoes '
+        '(${sameClock ? 'equal' : 'different'} timestamp)', () async {
+      final t1 = await addRemoteTrack('t1');
+      final t2 = await addRemoteTrack('t2');
+      const ref = (
+        sourceUid: _sourceUid,
+        kind: SavedItemKind.album,
+        remoteId: 'alb-receipt-id',
+      );
+
+      await save(ref, [t1, t2], now: 1000);
+      final r1 = (await unsave(ref, 2000))!;
+      await undoUnsave(r1, 2000);
+      final secondStamp = sameClock ? 2000 : 3000;
+      final r2 = (await unsave(ref, secondStamp))!;
+      expect(r1.actionId, isNot(r2.actionId));
+      expect((await readTrack(t1)).inLibrary, 0);
+      expect((await readTrack(t2)).inLibrary, 0);
+
+      // Stale undo with r1 must not revive r2's tombstone.
+      await undoUnsave(r1, 4000);
+      expect((await itemOf(ref)).deletedAt, secondStamp);
+      expect(await isSavedQuery(db, ref), isFalse);
+      expect((await readTrack(t1)).inLibrary, 0);
+      expect((await readTrack(t2)).inLibrary, 0);
+
+      // Stale commit with r1 must not delete r2's tombstone.
+      await commitUnsave(r1);
+      expect((await itemOf(ref)).deletedAt, secondStamp);
+
+      // Second receipt still undoes cleanly.
+      await undoUnsave(r2, 4500);
+      expect(await isSavedQuery(db, ref), isTrue);
+      expect((await readTrack(t1)).inLibrary, 1);
+      expect((await readTrack(t1)).addedAt, 1000);
+      expect((await readTrack(t2)).inLibrary, 1);
+      expect((await readTrack(t2)).addedAt, 1000);
+    });
+  }
 
   test('undoing an item after the only other holder was unsaved still restores the shared song', () async {
     final shared = await addRemoteTrack('shared');
@@ -439,13 +539,12 @@ void main() {
     await save(refA, [shared], now: 1000);
     await save(refB, [shared], now: 1100);
 
-    final rA = await store.unsave(refA, 2000);
+    final rA = await unsave(refA, 2000);
     expect(rA!.oldAddedAt, isEmpty);
-    await store.unsave(refB, 2100);
+    await unsave(refB, 2100);
     expect((await readTrack(shared)).inLibrary, 0);
 
-    await store.undoUnsave(rA, 2200);
-    await expectSavedItemInvariant(db);
+    await undoUnsave(rA, 2200);
     expect((await readTrack(shared)).inLibrary, 1);
   });
 
@@ -541,7 +640,9 @@ void main() {
     expect(afterPartial[t1]!.position, 2);
     expect(afterPartial[t2]!.deletedAt, 1500);
 
-    // Capped refresh with complete: true forces complete = false -> t3 still not dropped.
+    // Capped refresh with complete: true and default snapshot (capped: false)
+    // normalizes both persisted snapshot and return value to capped: true and
+    // forces complete = false -> t3 still not dropped.
     final cappedRes = await refresh(
       refA,
       [t1, t4],
@@ -551,6 +652,38 @@ void main() {
     );
     expect(cappedRes, (added: 0, already: 2, capped: true));
     expect((await rowsOf(refA)).map((r) => TrackId(r.trackId)), contains(t3));
+    expect(
+      SavedItemSnapshot.fromJson(
+        jsonDecode((await itemOf(refA)).snapshotJson) as Map<String, Object?>,
+      ).capped,
+      isTrue,
+    );
+
+    // Reverse mismatch (snapshot.capped: true, capped param: false, complete: true)
+    // also normalizes to capped: true so snapshot, return value, and drop suppression agree.
+    const cappedSnap = SavedItemSnapshot(
+      title: 'Midnights',
+      artistLine: 'Taylor Swift',
+      year: 2022,
+      trackCount: 2,
+      capped: true,
+    );
+    final reverseCappedRes = await refresh(
+      refA,
+      [t1, t4],
+      snapshot: cappedSnap,
+      complete: true,
+      capped: false,
+      now: 2600,
+    );
+    expect(reverseCappedRes, (added: 0, already: 2, capped: true));
+    expect((await rowsOf(refA)).map((r) => TrackId(r.trackId)), contains(t3));
+    expect(
+      SavedItemSnapshot.fromJson(
+        jsonDecode((await itemOf(refA)).snapshotJson) as Map<String, Object?>,
+      ).capped,
+      isTrue,
+    );
 
     // Complete uncapped refresh drops t3: t3 stays in Library AND gets pinned in refB.
     final completeRes = await refresh(
@@ -561,6 +694,12 @@ void main() {
       now: 3000,
     );
     expect(completeRes, (added: 0, already: 2, capped: false));
+    expect(
+      SavedItemSnapshot.fromJson(
+        jsonDecode((await itemOf(refA)).snapshotJson) as Map<String, Object?>,
+      ).capped,
+      isFalse,
+    );
     final afterComplete = {
       for (final r in await rowsOf(refA)) TrackId(r.trackId): r,
     };
@@ -571,8 +710,7 @@ void main() {
 
     // Un-saving refB now keeps t3 because it was pinned!
     expect(await store.unsaveImpact(refB), 0);
-    await store.unsave(refB, 3500);
-    await expectSavedItemInvariant(db);
+    await unsave(refB, 3500);
     expect((await readTrack(t3)).inLibrary, 1);
 
     // saved_at of refA was preserved across refreshes.
@@ -601,24 +739,108 @@ void main() {
     expect(await rowsOf(ref), hasLength(1));
 
     // Refresh after un-save -> null, track stays out of Library.
-    await store.unsave(ref, 1500);
+    await unsave(ref, 1500);
     expect(await refresh(ref, [t1], now: 1600), isNull);
     expect((await readTrack(t1)).inLibrary, 0);
 
-    // Wrong kind throws ArgumentError.
-    await expectLater(
-      save(
-        (sourceUid: _sourceUid, kind: SavedItemKind.artist, remoteId: 'art-1'),
-        [t1],
-      ),
-      throwsArgumentError,
-    );
-    await expectLater(
-      save((sourceUid: _sourceUid, kind: 'unknown', remoteId: 'x'), [t1]),
-      throwsArgumentError,
-    );
     // Empty save throws ArgumentError.
     await expectLater(save(ref, const []), throwsArgumentError);
+    await expectSavedItemInvariant(db);
+  });
+
+  test('unsupported kinds are rejected before lookup or mutation across every public entry', () async {
+    final t1 = await addRemoteTrack('t1');
+    const artistRef = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.artist,
+      remoteId: 'art-1',
+    );
+    const unknownRef = (sourceUid: _sourceUid, kind: 'unknown', remoteId: 'x');
+    // Seed an existing live artist row whose uid matches artistRef, plus a
+    // tombstoned artist row to verify undo/commit cannot touch artist rows.
+    final liveArtistId = await db
+        .into(db.savedItems)
+        .insert(
+          SavedItemsCompanion.insert(
+            uid: savedItemUid(
+              artistRef.sourceUid,
+              artistRef.kind,
+              artistRef.remoteId,
+            ),
+            kind: SavedItemKind.artist,
+            sourceId: sourceId,
+            remoteId: artistRef.remoteId,
+            snapshotJson: '{}',
+            savedAt: 1000,
+            updatedAt: 1000,
+          ),
+        );
+    final tombArtistId = await db
+        .into(db.savedItems)
+        .insert(
+          SavedItemsCompanion.insert(
+            uid: savedItemUid(_sourceUid, SavedItemKind.artist, 'art-tomb'),
+            kind: SavedItemKind.artist,
+            sourceId: sourceId,
+            remoteId: 'art-tomb',
+            snapshotJson: '{"_unsave":"act-art"}',
+            savedAt: 1000,
+            updatedAt: 2000,
+            deletedAt: const Value(2000),
+          ),
+        );
+
+    final artistReceipt = Unsave(
+      itemId: tombArtistId,
+      kind: SavedItemKind.artist,
+      deletedAt: 2000,
+      actionId: 'act-art',
+      oldAddedAt: const {},
+    );
+    for (final badRef in [artistRef, unknownRef]) {
+      await expectLater(save(badRef, [t1]), throwsArgumentError);
+      await expectLater(refresh(badRef, [t1]), throwsArgumentError);
+      await expectLater(store.unsave(badRef, 2000), throwsArgumentError);
+      await expectLater(store.unsaveImpact(badRef), throwsArgumentError);
+      await expectLater(
+        store.savedRemoteIds(badRef.sourceUid, badRef.kind, [badRef.remoteId]),
+        throwsArgumentError,
+      );
+      await expectLater(
+        store.savedRemoteIds(badRef.sourceUid, badRef.kind, const []),
+        throwsArgumentError,
+      );
+      await expectLater(isSavedQuery(db, badRef), throwsArgumentError);
+      expect(() => store.watchSaved(badRef), throwsArgumentError);
+      expect(() => watchSavedQuery(db, badRef), throwsArgumentError);
+    }
+    await expectLater(
+      store.undoUnsave(artistReceipt, 2500),
+      throwsArgumentError,
+    );
+    await expectLater(store.commitUnsave(artistReceipt), throwsArgumentError);
+
+    // Even a receipt claiming kind=album but targeting the artist row's id
+    // must not modify the artist row.
+    final mismatchedReceipt = Unsave(
+      itemId: tombArtistId,
+      kind: SavedItemKind.album,
+      deletedAt: 2000,
+      actionId: 'act-art',
+      oldAddedAt: const {},
+    );
+    await undoUnsave(mismatchedReceipt, 2500);
+    await commitUnsave(mismatchedReceipt);
+
+    // Both existing artist rows are completely untouched.
+    final liveRow = await (db.select(
+      db.savedItems,
+    )..where((s) => s.id.equals(liveArtistId))).getSingle();
+    expect(liveRow.deletedAt, isNull);
+    final tombRow = await (db.select(
+      db.savedItems,
+    )..where((s) => s.id.equals(tombArtistId))).getSingle();
+    expect(tombRow.deletedAt, 2000);
   });
 
   test('un-save and reads still work when the source is tombstoned', () async {
@@ -644,8 +866,7 @@ void main() {
     expect(await store.watchSaved(ref).first, isTrue);
     expect(await store.unsaveImpact(ref), 1);
 
-    final receipt = await store.unsave(ref, 3000);
-    await expectSavedItemInvariant(db);
+    final receipt = await unsave(ref, 3000);
     expect(receipt, isNotNull);
     expect((await readTrack(t1)).inLibrary, 0);
   });
@@ -668,13 +889,13 @@ void main() {
       await save(ref, [t1], now: 1000);
       await Future<void>.delayed(Duration.zero);
 
-      final receipt = await store.unsave(ref, 2000);
+      final receipt = await unsave(ref, 2000);
       await Future<void>.delayed(Duration.zero);
 
-      await store.undoUnsave(receipt!, 2500);
+      await undoUnsave(receipt!, 2500);
       await Future<void>.delayed(Duration.zero);
 
-      await store.commitUnsave(receipt);
+      await commitUnsave(receipt);
       await Future<void>.delayed(Duration.zero);
 
       await db.customUpdate(
@@ -682,6 +903,7 @@ void main() {
         updates: {db.savedItemTracks},
         updateKind: UpdateKind.update,
       );
+      await expectSavedItemInvariant(db);
       await Future<void>.delayed(Duration.zero);
 
       expect(states, [false, true, false, true, false]);
@@ -706,7 +928,7 @@ void main() {
 
     await save(refOld, [tGone], now: 1000);
     await save(refLive, [tLiveTomb], now: 1000);
-    await store.unsave(refOld, now - removedEntryGraceMs);
+    await unsave(refOld, now - removedEntryGraceMs);
     await db.customStatement(
       'UPDATE saved_item_tracks SET deleted_at = ? WHERE track_id = ?',
       [now - removedEntryGraceMs - 1000, tLiveTomb.value],
@@ -717,7 +939,7 @@ void main() {
     );
     await expectSavedItemInvariant(db);
 
-    expect(await runTrackGc(db, now: now), 1);
+    expect(await runGc(now), 1);
     final remainingIds = (await db.select(db.tracks).get())
         .map((t) => TrackId(t.id))
         .toSet();

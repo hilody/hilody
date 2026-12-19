@@ -7,8 +7,9 @@ typedef SavedRef = ({String sourceUid, String kind, String remoteId});
 
 /// Result of saving or refreshing a remote album or playlist: [added] songs
 /// moved `in_library` 0 -> 1 in this call, [already] is the count of the other
-/// distinct tracks in the call, and [capped] reports whether the caller cut
-/// the list at the cap.
+/// distinct tracks in the call (`uniqueIds.length - added`, which on an
+/// already-saved item also includes tracks skipped because their row is
+/// tombstoned), and [capped] reports whether the list was cut at the cap.
 typedef SavedItemSave = ({int added, int already, bool capped});
 
 /// Display snapshot stored on `saved_items.snapshot_json`. Holds display text
@@ -59,15 +60,24 @@ class SavedItemSnapshot {
 }
 
 /// Receipt of an un-save, used to undo or commit the tombstone.
+///
+/// [actionId] uniquely identifies this removal action (stored with the
+/// tombstone) so a stale receipt never affects a later removal even when both
+/// share the same [deletedAt] timestamp. [kind] identifies the saved item kind
+/// so undo and commit reject unsupported kinds before any database access.
 class Unsave {
   Unsave({
     required this.itemId,
+    required this.kind,
     required this.deletedAt,
+    required this.actionId,
     required Map<TrackId, int> oldAddedAt,
   }) : oldAddedAt = Map.unmodifiable(oldAddedAt);
 
   final int itemId;
+  final String kind;
   final int deletedAt;
+  final String actionId;
   final Map<TrackId, int> oldAddedAt;
 
   static const _dates = MapEquality<TrackId, int>();
@@ -76,11 +86,14 @@ class Unsave {
   bool operator ==(Object other) =>
       other is Unsave &&
       itemId == other.itemId &&
+      kind == other.kind &&
       deletedAt == other.deletedAt &&
+      actionId == other.actionId &&
       _dates.equals(oldAddedAt, other.oldAddedAt);
 
   @override
-  int get hashCode => Object.hash(itemId, deletedAt, _dates.hash(oldAddedAt));
+  int get hashCode =>
+      Object.hash(itemId, kind, deletedAt, actionId, _dates.hash(oldAddedAt));
 }
 
 /// Read and un-save port for saved remote albums and playlists.

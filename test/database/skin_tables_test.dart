@@ -118,7 +118,7 @@ void main() {
     });
   });
 
-  group('v1 -> v2 migration', () {
+  group('v1 -> current schema migration', () {
     late Directory dir;
     late File file;
 
@@ -206,7 +206,7 @@ void main() {
       }
     }
 
-    test('frozen v1 database with data upgrades to v2 without losing rows and '
+    test('frozen v1 database with data upgrades to current schema without losing rows and '
         'passes the schema guard check', () async {
       seedFrozenV1(file);
 
@@ -224,7 +224,7 @@ void main() {
       expect(saved.size, 1234);
       await upgraded.close();
 
-      // Reopen at v2 so the same-version schema guard runs automatically.
+      // Reopen at current schema version so the same-version schema guard runs automatically.
       final reopened = AppDatabase.file(file);
       addTearDown(reopened.close);
       await expectV1DataIntact(reopened);
@@ -341,7 +341,7 @@ void main() {
       }
     });
 
-    test('dropped v1 index is repaired during v1 -> v2 upgrade and passes reopen guard', () async {
+    test('dropped v1 index is repaired during v1 -> current upgrade and passes reopen guard', () async {
       seedFrozenV1(
         file,
         mutate: (raw) {
@@ -622,27 +622,30 @@ void main() {
       }
     });
 
-    test('valid closed DELETE-mode v1 upgrades to WAL v2 cleanly', () async {
-      seedFrozenV1(
-        file,
-        mutate: (raw) {
-          raw
-            ..execute('PRAGMA user_version = 1')
-            ..execute('PRAGMA journal_mode = DELETE');
-        },
-      );
-      expect(File('${file.path}-wal').existsSync(), isFalse);
+    test(
+      'valid closed DELETE-mode v1 upgrades to WAL current schema cleanly',
+      () async {
+        seedFrozenV1(
+          file,
+          mutate: (raw) {
+            raw
+              ..execute('PRAGMA user_version = 1')
+              ..execute('PRAGMA journal_mode = DELETE');
+          },
+        );
+        expect(File('${file.path}-wal').existsSync(), isFalse);
 
-      final upgraded = AppDatabase.file(file);
-      await expectV1DataIntact(upgraded);
-      await upgraded.verifySchemaMatchesReference();
-      final mode =
-          (await upgraded.customSelect('PRAGMA journal_mode').getSingle())
-              .read<String>('journal_mode')
-              .toLowerCase();
-      expect(mode, 'wal');
-      await upgraded.close();
-    });
+        final upgraded = AppDatabase.file(file);
+        await expectV1DataIntact(upgraded);
+        await upgraded.verifySchemaMatchesReference();
+        final mode =
+            (await upgraded.customSelect('PRAGMA journal_mode').getSingle())
+                .read<String>('journal_mode')
+                .toLowerCase();
+        expect(mode, 'wal');
+        await upgraded.close();
+      },
+    );
 
     test(
       'case-insensitive name collisions across tables, views, and indexes are '
@@ -843,9 +846,9 @@ void main() {
       seedFrozenV1(file);
 
       // Pause the first upgrader right after its migration transaction commits
-      // (holding no SQLite lock, before Drift stamps PRAGMA user_version = 2)
+      // (holding no SQLite lock, before Drift stamps PRAGMA user_version = currentSchemaVersion)
       // so the second upgrader also reads user_version = 1 and runs onUpgrade
-      // against the already-created skins table and index.
+      // against the already-created migration tables and indexes.
       final firstPaused = Completer<void>();
       final releaseFirst = Completer<void>();
       var arrived = 0;

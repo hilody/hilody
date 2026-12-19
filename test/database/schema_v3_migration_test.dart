@@ -23,6 +23,21 @@ import 'support/test_db.dart';
 
 const _v3Objects = {'table:saved_item_tracks', 'index:saved_item_tracks_track'};
 
+const _v2DataTables = <(String table, String orderBy)>[
+  ('sources', 'id'),
+  ('tracks', 'id'),
+  ('playlists', 'id'),
+  ('playlist_entries', 'id'),
+  ('play_log', 'id'),
+  ('play_stats', 'track_id'),
+  ('saved_items', 'id'),
+];
+
+const _v1DataTables = <(String table, String orderBy)>[
+  ('sources', 'id'),
+  ('tracks', 'id'),
+];
+
 const _savedItemTracksTableSql =
     'CREATE TABLE "saved_item_tracks" ('
     '"saved_item_id" INTEGER NOT NULL REFERENCES saved_items (id) ON DELETE CASCADE, '
@@ -62,7 +77,32 @@ void main() {
         },
     ];
 
-    void seedFrozenV2(
+    Map<String, List<Map<String, Object?>>> snapshotDataRaw(
+      sqlite.Database raw, [
+      List<(String, String)> tables = _v2DataTables,
+    ]) => {
+      for (final (table, orderBy) in tables)
+        table: [
+          for (final r in raw.select('SELECT * FROM $table ORDER BY $orderBy'))
+            Map<String, Object?>.of(r),
+        ],
+    };
+
+    Future<Map<String, List<Map<String, Object?>>>> snapshotData(
+      AppDatabase db, [
+      List<(String, String)> tables = _v2DataTables,
+    ]) async => {
+      for (final (table, orderBy) in tables)
+        table: [
+          for (final r
+              in await db
+                  .customSelect('SELECT * FROM $table ORDER BY $orderBy')
+                  .get())
+            Map<String, Object?>.of(r.data),
+        ],
+    };
+
+    Map<String, List<Map<String, Object?>>> seedFrozenV2(
       File target, {
       void Function(sqlite.Database)? mutate,
       bool deleteMode = false,
@@ -140,12 +180,13 @@ void main() {
         if (deleteMode) {
           raw.execute('PRAGMA journal_mode = DELETE');
         }
+        return snapshotDataRaw(raw);
       } finally {
         raw.close();
       }
     }
 
-    void seedFrozenV1(
+    Map<String, List<Map<String, Object?>>> seedFrozenV1(
       File target, {
       void Function(sqlite.Database)? mutate,
       bool deleteMode = false,
@@ -170,6 +211,7 @@ void main() {
         if (deleteMode) {
           raw.execute('PRAGMA journal_mode = DELETE');
         }
+        return snapshotDataRaw(raw, _v1DataTables);
       } finally {
         raw.close();
       }
@@ -184,7 +226,10 @@ void main() {
         (await db.customSelect('SELECT COUNT(*) AS n FROM $table').getSingle())
             .read<int>('n');
 
-    Future<void> expectV2DataIntact(AppDatabase db) async {
+    Future<void> expectV2DataIntact(
+      AppDatabase db, {
+      Map<String, List<Map<String, Object?>>>? expected,
+    }) async {
       expect(await userVersionOf(db), 3);
       expect(await rowCount(db, 'sources'), 2);
       expect(await rowCount(db, 'tracks'), 3);
@@ -194,38 +239,29 @@ void main() {
       expect(await rowCount(db, 'saved_items'), 1);
       expect(await rowCount(db, 'saved_item_tracks'), 0);
 
-      final tracks = await db
-          .customSelect(
-            'SELECT uid, status, in_library, lib, added_at, updated_at '
-            'FROM tracks ORDER BY id',
-          )
-          .get();
-      expect(tracks.map((r) => r.data).toList(), [
-        {
-          'uid': 'trk:local',
-          'status': 'present',
-          'in_library': 0,
-          'lib': 1,
-          'added_at': 10,
-          'updated_at': 10,
-        },
-        {
-          'uid': 'trk:rem-in',
-          'status': 'remote',
-          'in_library': 1,
-          'lib': 1,
-          'added_at': 20,
-          'updated_at': 20,
-        },
-        {
-          'uid': 'trk:rem-out',
-          'status': 'remote',
-          'in_library': 0,
-          'lib': 0,
-          'added_at': 30,
-          'updated_at': 30,
-        },
-      ]);
+      final actual = await snapshotData(db);
+      if (expected != null) {
+        expect(actual, expected);
+      }
+      expect(
+        actual['tracks']!
+            .map(
+              (r) => (
+                r['uid'],
+                r['title'],
+                r['locator'],
+                r['status'],
+                r['in_library'],
+                r['lib'],
+              ),
+            )
+            .toList(),
+        [
+          ('trk:local', 'Local Song', 'a.flac', 'present', 0, 1),
+          ('trk:rem-in', 'Remote In', 'r1', 'remote', 1, 1),
+          ('trk:rem-out', 'Remote Out', 'r2', 'remote', 0, 0),
+        ],
+      );
     }
 
     Future<String> referenceObjectSql(String type, String name) async {
@@ -254,25 +290,28 @@ void main() {
     });
 
     test('frozen v2 database with data upgrades to v3 preserving every row and passes reopen', () async {
-      seedFrozenV2(file);
+      final before = seedFrozenV2(file);
 
       final upgraded = AppDatabase.file(file);
-      await expectV2DataIntact(upgraded);
+      await expectV2DataIntact(upgraded, expected: before);
       await upgraded.verifySchemaMatchesReference();
       await upgraded.close();
 
       final reopened = AppDatabase.file(file);
       addTearDown(reopened.close);
-      await expectV2DataIntact(reopened);
+      await expectV2DataIntact(reopened, expected: before);
     });
 
-    test('frozen v1 database upgrades directly to v3 in one open and passes reopen', () async {
-      seedFrozenV1(file);
+    test('frozen v1 database upgrades directly to v3 in one transaction and passes reopen', () async {
+      final before = seedFrozenV1(file);
+      final spy = _DdlSpyInterceptor();
 
-      final upgraded = AppDatabase.file(file);
+      final upgraded = AppDatabase(
+        NativeDatabase(file, setup: configureConnection).interceptWith(spy),
+      );
       expect(await userVersionOf(upgraded), 3);
-      expect(await rowCount(upgraded, 'sources'), 1);
-      expect(await rowCount(upgraded, 'tracks'), 1);
+      expect(spy.transactionsStarted, 1);
+      expect(await snapshotData(upgraded, _v1DataTables), before);
       expect(await rowCount(upgraded, 'saved_item_tracks'), 0);
       await upgraded.verifySchemaMatchesReference();
       await upgraded.close();
@@ -280,7 +319,7 @@ void main() {
       final reopened = AppDatabase.file(file);
       addTearDown(reopened.close);
       expect(await userVersionOf(reopened), 3);
-      expect(await rowCount(reopened, 'tracks'), 1);
+      expect(await snapshotData(reopened, _v1DataTables), before);
     });
 
     test(
@@ -669,14 +708,18 @@ void main() {
       },
     );
 
-    test('DELETE-mode v2 upgrades to WAL v3 and a failing v1 chain stays DELETE v1 with no skins', () async {
-      // Part 1: valid DELETE-mode v2 -> WAL v3.
+    test('DELETE-mode v2 upgrades to WAL v3 in one transaction and preflight rejects bad v1 before DDL', () async {
+      // Part 1: valid DELETE-mode v2 -> WAL v3 in one transaction.
       final okFile = File('${dir.path}/v2_delete.db');
-      seedFrozenV2(okFile, deleteMode: true);
+      final before = seedFrozenV2(okFile, deleteMode: true);
       expect(File('${okFile.path}-wal').existsSync(), isFalse);
 
-      final upgraded = AppDatabase.file(okFile);
-      await expectV2DataIntact(upgraded);
+      final okSpy = _DdlSpyInterceptor();
+      final upgraded = AppDatabase(
+        NativeDatabase(okFile, setup: configureConnection).interceptWith(okSpy),
+      );
+      await expectV2DataIntact(upgraded, expected: before);
+      expect(okSpy.transactionsStarted, 1);
       await upgraded.verifySchemaMatchesReference();
       final mode =
           (await upgraded.customSelect('PRAGMA journal_mode').getSingle())
@@ -685,8 +728,9 @@ void main() {
       expect(mode, 'wal');
       await upgraded.close();
 
-      // Part 2: DELETE-mode v1 whose v3 object is wrong-shaped fails atomically
-      // with zero DDL, staying DELETE mode, v1, and without skins.
+      // Part 2 (preflight): DELETE-mode v1 whose v3 object is wrong-shaped fails
+      // in read-only preflight with zero transactions/DDL, staying DELETE mode,
+      // v1, and without skins.
       final badFile = File('${dir.path}/v1_bad_v3.db');
       seedFrozenV1(
         badFile,
@@ -699,7 +743,13 @@ void main() {
       );
       expect(File('${badFile.path}-wal').existsSync(), isFalse);
 
-      final failing = AppDatabase.file(badFile);
+      final preflightSpy = _DdlSpyInterceptor();
+      final failing = AppDatabase(
+        NativeDatabase(
+          badFile,
+          setup: configureConnection,
+        ).interceptWith(preflightSpy),
+      );
       addTearDown(failing.close);
       await expectLater(
         failing.openedConnection(),
@@ -716,6 +766,8 @@ void main() {
           ),
         ),
       );
+      expect(preflightSpy.transactionsStarted, 0);
+      expect(preflightSpy.ddlStatements, isEmpty);
       expect(File('${badFile.path}-wal').existsSync(), isFalse);
       final check = sqlite.sqlite3.open(badFile.path);
       try {
@@ -731,6 +783,217 @@ void main() {
           ),
           isEmpty,
         );
+      } finally {
+        check.close();
+      }
+    });
+
+    test('in-transaction v3 CREATE TABLE failure rolls back v1 skins and v2 repair keeping old version and DELETE mode', () async {
+      // Case A: DELETE-mode v1 fails on saved_item_tracks CREATE TABLE after
+      // skins DDL has already run inside the transaction -> rolled back to v1,
+      // no skins, DELETE mode, no -wal.
+      final v1File = File('${dir.path}/v1_intxn_fail.db');
+      late List<Map<String, Object?>> v1SchemaBefore;
+      final v1DataBefore = seedFrozenV1(
+        v1File,
+        deleteMode: true,
+        mutate: (raw) {
+          raw.execute('PRAGMA user_version = 1');
+          v1SchemaBefore = snapshotSchema(raw);
+        },
+      );
+      expect(File('${v1File.path}-wal').existsSync(), isFalse);
+
+      final v1Spy = _DdlSpyInterceptor(
+        onRunCustom: (executor, statement, args) {
+          final lower = statement.toLowerCase();
+          if (lower.contains('create table') &&
+              lower.contains('saved_item_tracks')) {
+            throw StateError('injected v3 table DDL failure');
+          }
+          return executor.runCustom(statement, args);
+        },
+      );
+      final v1Db = AppDatabase(
+        NativeDatabase(v1File, setup: configureConnection).interceptWith(v1Spy),
+      );
+      addTearDown(v1Db.close);
+      await expectLater(
+        v1Db.openedConnection(),
+        throwsA(
+          predicate(
+            (Object e) =>
+                e.toString().contains('injected v3 table DDL failure'),
+            'injected v3 table DDL failure',
+          ),
+        ),
+      );
+      expect(v1Spy.transactionsStarted, 1);
+      expect(
+        v1Spy.ddlStatements.any((s) => s.toLowerCase().contains('skins')),
+        isTrue,
+      );
+      expect(File('${v1File.path}-wal').existsSync(), isFalse);
+      final checkV1 = sqlite.sqlite3.open(v1File.path);
+      try {
+        expect(
+          (checkV1.select('PRAGMA journal_mode').first['journal_mode']!
+                  as String)
+              .toLowerCase(),
+          'delete',
+        );
+        expect(checkV1.select('PRAGMA user_version').first['user_version'], 1);
+        expect(
+          checkV1.select(
+            "SELECT name FROM sqlite_master WHERE lower(name) = 'skins'",
+          ),
+          isEmpty,
+        );
+        expect(snapshotSchema(checkV1), v1SchemaBefore);
+        expect(snapshotDataRaw(checkV1, _v1DataTables), v1DataBefore);
+      } finally {
+        checkV1.close();
+      }
+
+      // Case B: DELETE-mode v2 with dropped skins_repo_entry fails on
+      // saved_item_tracks CREATE TABLE after index repair has run inside the
+      // transaction -> rolled back to v2, index still missing, DELETE mode.
+      final v2File = File('${dir.path}/v2_repair_intxn_fail.db');
+      late List<Map<String, Object?>> v2SchemaBefore;
+      final v2DataBefore = seedFrozenV2(
+        v2File,
+        deleteMode: true,
+        mutate: (raw) {
+          raw
+            ..execute('DROP INDEX skins_repo_entry')
+            ..execute('PRAGMA user_version = 2');
+          v2SchemaBefore = snapshotSchema(raw);
+        },
+      );
+      expect(File('${v2File.path}-wal').existsSync(), isFalse);
+
+      final v2Spy = _DdlSpyInterceptor(
+        onRunCustom: (executor, statement, args) {
+          final lower = statement.toLowerCase();
+          if (lower.contains('create table') &&
+              lower.contains('saved_item_tracks')) {
+            throw StateError('injected v3 table DDL failure after v2 repair');
+          }
+          return executor.runCustom(statement, args);
+        },
+      );
+      final v2Db = AppDatabase(
+        NativeDatabase(v2File, setup: configureConnection).interceptWith(v2Spy),
+      );
+      addTearDown(v2Db.close);
+      await expectLater(
+        v2Db.openedConnection(),
+        throwsA(
+          predicate(
+            (Object e) => e.toString().contains(
+              'injected v3 table DDL failure after v2 repair',
+            ),
+            'injected v3 table DDL failure after v2 repair',
+          ),
+        ),
+      );
+      expect(v2Spy.transactionsStarted, 1);
+      expect(
+        v2Spy.ddlStatements.any(
+          (s) => s.toLowerCase().contains('skins_repo_entry'),
+        ),
+        isTrue,
+      );
+      expect(File('${v2File.path}-wal').existsSync(), isFalse);
+      final checkV2 = sqlite.sqlite3.open(v2File.path);
+      try {
+        expect(
+          (checkV2.select('PRAGMA journal_mode').first['journal_mode']!
+                  as String)
+              .toLowerCase(),
+          'delete',
+        );
+        expect(checkV2.select('PRAGMA user_version').first['user_version'], 2);
+        expect(
+          checkV2.select(
+            "SELECT name FROM sqlite_master WHERE name = 'skins_repo_entry'",
+          ),
+          isEmpty,
+        );
+        expect(snapshotSchema(checkV2), v2SchemaBefore);
+        expect(snapshotDataRaw(checkV2), v2DataBefore);
+      } finally {
+        checkV2.close();
+      }
+    });
+
+    test('post-creation table check catches wrong-shaped saved_item_tracks even when its index can still be created', () async {
+      final target = File('${dir.path}/v2_bad_post_ddl.db');
+      late List<Map<String, Object?>> schemaBefore;
+      seedFrozenV2(
+        target,
+        deleteMode: true,
+        mutate: (raw) {
+          raw.execute('PRAGMA user_version = 2');
+          schemaBefore = snapshotSchema(raw);
+        },
+      );
+      expect(File('${target.path}-wal').existsSync(), isFalse);
+
+      // Substitute a wrong-shaped saved_item_tracks table that still has the
+      // columns needed for saved_item_tracks_track so skipping the table check
+      // after m.createTable would silently succeed.
+      final spy = _DdlSpyInterceptor(
+        onRunCustom: (executor, statement, args) {
+          final lower = statement.toLowerCase();
+          if (lower.contains('create table') &&
+              lower.contains('saved_item_tracks')) {
+            return executor.runCustom(
+              'CREATE TABLE "saved_item_tracks" ('
+              '"saved_item_id" INTEGER NOT NULL, '
+              '"track_id" INTEGER NOT NULL, '
+              '"deleted_at" INTEGER NULL)',
+              const [],
+            );
+          }
+          return executor.runCustom(statement, args);
+        },
+      );
+      final failing = AppDatabase(
+        NativeDatabase(target, setup: configureConnection).interceptWith(spy),
+      );
+      addTearDown(failing.close);
+
+      await expectLater(
+        failing.openedConnection(),
+        throwsA(
+          allOf(
+            predicate(
+              isIncompatibleMigrationError,
+              'isIncompatibleMigrationError',
+            ),
+            predicate((Object e) => !isOldSchemaError(e), '!isOldSchemaError'),
+            predicate(
+              (Object e) => !isNewerSchemaError(e),
+              '!isNewerSchemaError',
+            ),
+            predicate(
+              (Object e) => e.toString().contains('table saved_item_tracks'),
+              'mentions table saved_item_tracks',
+            ),
+          ),
+        ),
+      );
+      expect(File('${target.path}-wal').existsSync(), isFalse);
+      final check = sqlite.sqlite3.open(target.path);
+      try {
+        expect(
+          (check.select('PRAGMA journal_mode').first['journal_mode']! as String)
+              .toLowerCase(),
+          'delete',
+        );
+        expect(check.select('PRAGMA user_version').first['user_version'], 2);
+        expect(snapshotSchema(check), schemaBefore);
       } finally {
         check.close();
       }
@@ -972,6 +1235,15 @@ class _BeforeOpenBarrier extends QueryInterceptor {
 }
 
 class _DdlSpyInterceptor extends QueryInterceptor {
+  _DdlSpyInterceptor({this.onRunCustom});
+
+  final Future<void> Function(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  )?
+  onRunCustom;
+
   int transactionsStarted = 0;
   final List<String> ddlStatements = [];
 
@@ -996,6 +1268,9 @@ class _DdlSpyInterceptor extends QueryInterceptor {
         upper.startsWith('ALTER ') ||
         upper.startsWith('DROP ')) {
       ddlStatements.add(statement);
+    }
+    if (onRunCustom != null) {
+      return onRunCustom!(executor, statement, args);
     }
     return executor.runCustom(statement, args);
   }

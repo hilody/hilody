@@ -4,6 +4,7 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart';
 import 'package:hilody/src/library/data/scan/track_gc_runner.dart';
 
+import '../library/ui/membership/membership_invariant.dart';
 import 'support/test_db.dart';
 
 const _day = 24 * 60 * 60 * 1000;
@@ -269,6 +270,9 @@ void main() {
   });
 
   test('a remote song held by saved_item_tracks is kept past grace until the item is deleted', () async {
+    // Deliberately inconsistent FK fixture: inserts a live saved_item_tracks
+    // row for an in_library = 0 remote track directly to pin RESTRICT GC
+    // protection independently of Library membership.
     final held = await addAgedTrack(db, plugin, 'held', TrackStatus.remote);
     final itemId = await db
         .into(db.savedItems)
@@ -297,7 +301,9 @@ void main() {
     expect(await remaining(), {held});
 
     await (db.delete(db.savedItems)..where((s) => s.id.equals(itemId))).go();
+    await expectSavedItemInvariant(db);
     expect(await collectOrphanTracks(db, now: _now), 1);
+    await expectSavedItemInvariant(db);
     expect(await remaining(), isEmpty);
   });
 
@@ -389,7 +395,9 @@ void main() {
           ),
         );
 
+    await expectSavedItemInvariant(db);
     expect(await runTrackGc(db, now: _now), 1);
+    await expectSavedItemInvariant(db);
     expect(await remaining(), {freshHeld, liveTombRow});
     final items = await db.select(db.savedItems).get();
     expect(
