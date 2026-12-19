@@ -910,5 +910,81 @@ void main() {
         {'Rock', 'Jazz'},
       ]);
     });
+
+    testWidgets(
+      'dragging, flinging and Back do not dismiss the sheet while saving',
+      (tester) async {
+        final gate = Completer<bool>();
+        final run = await _show(tester, confirm: (_) => gate.future);
+        await tester.tap(_row('Rock'));
+        await tester.pump();
+        await tester.tap(find.text('Add 1'));
+        await tester.pump();
+        _expectBusy(tester);
+
+        await tester.drag(find.text('Add to playlist'), const Offset(0, 400));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Add to playlist'), findsOneWidget, reason: 'drag');
+
+        await tester.fling(
+          find.text('Add to playlist'),
+          const Offset(0, 600),
+          1800,
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Add to playlist'), findsOneWidget, reason: 'fling');
+
+        await tester.binding.handlePopRoute();
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(find.text('Add to playlist'), findsOneWidget, reason: 'Back');
+
+        gate.complete(true);
+        await tester.pumpAndSettle();
+        expect(await run.result, {'Rock'});
+        expect(find.text('Add to playlist'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'landscape 800x392 with 200 dp keyboard and filter field has no layout '
+      'error',
+      (tester) async {
+        useWindow(tester, const Size(800, 392));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showMultiSelectionPicker<String>(
+                  context,
+                  title: const Text('Add to playlist'),
+                  options: _options,
+                  filter: _filter(),
+                  cancelLabel: 'Cancel',
+                  confirmLabel: (s) => s.isEmpty ? 'Add' : 'Add ${s.length}',
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        final field = find.byType(KFilterField);
+        expect(field, findsOneWidget);
+        expect(
+          tester.getRect(field).bottom,
+          lessThanOrEqualTo(392 - 200 + 1),
+          reason: 'filter field remains visible above the keyboard',
+        );
+        await tester.enterText(field, 'Ja');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Jazz'), findsOneWidget);
+      },
+    );
   });
 }

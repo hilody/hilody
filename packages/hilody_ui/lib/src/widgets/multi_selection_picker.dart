@@ -65,6 +65,12 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
   GlobalKey? anchor,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
 }) {
+  final busy = ValueNotifier<bool>(false);
+  var disposed = false;
+  void setBusy(bool value) {
+    if (!disposed) busy.value = value;
+  }
+
   return showPickerFrame<Set<T>>(
     context,
     anchor: anchor,
@@ -72,6 +78,7 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
     dialogMaxWidth: KLayout.dialog,
     dialogMaxHeight: _dialogMaxHeight,
     sheetFixedHeight: onChanged == null,
+    busy: busy,
     // Fixed width: the rows live in a lazy list, which cannot report an
     // intrinsic width.
     panelConstraints: const BoxConstraints.tightFor(
@@ -96,10 +103,14 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
       confirm: confirm,
       confirmTimeout: confirmTimeout,
       canConfirm: canConfirm,
+      onBusyChanged: setBusy,
       // A live list is short: the sheet fits it instead of filling 85 %.
       fillHeight: kHostIsSheet(ctx) && onChanged == null,
       footerBorder: true,
       dense: compact,
     ),
-  );
+  ).whenComplete(() {
+    disposed = true;
+    busy.dispose();
+  });
 }

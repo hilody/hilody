@@ -756,4 +756,43 @@ void main() {
       }
     });
   });
+
+  testWidgets('text option forwards hint to its row semantics', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showSelectionPicker<int>(
+              context,
+              options: const [
+                SelectionOption<int>(
+                  value: 1,
+                  title: Text('Built-in'),
+                  hint: 'Uses the built-in decoder',
+                ),
+                SelectionOption<int>(value: 2, title: Text('External')),
+              ],
+              selected: 1,
+              title: const Text('Decoder'),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.widgetWithText(SelectionRow, 'Built-in')),
+      isSemantics(
+        label: 'Built-in',
+        hint: 'Uses the built-in decoder',
+        isSelected: true,
+        hasSelectedState: true,
+      ),
+    );
+    handle.dispose();
+  });
 }

@@ -5,6 +5,7 @@ import '../../layout/form_factor.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
+import '../k_modal_close_once.dart';
 import '../k_modal_surface.dart';
 import 'k_layered_menu_header.dart';
 import 'k_menu_row.dart';
@@ -85,7 +86,7 @@ class _MenuBody extends StatefulWidget {
   State<_MenuBody> createState() => _MenuBodyState();
 }
 
-class _MenuBodyState extends State<_MenuBody> {
+class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   late final List<KMenuPage> _stack = [widget.root];
 
   /// Set when opened from the keyboard or once an arrow key was pressed; a
@@ -196,15 +197,14 @@ class _MenuBodyState extends State<_MenuBody> {
     return KeyEventResult.handled;
   }
 
-  /// Closes the menu, then runs [effect] (a sub-page row has none).
+  /// Closes the menu once, then runs [effect] (a sub-page row has none).
   void _activate(KMenuRow row, VoidCallback effect) {
     final page = row.opens;
     if (page != null) {
       _push(page, from: row);
       return;
     }
-    Navigator.of(context).pop();
-    effect();
+    if (requestModalClose()) effect();
   }
 
   @override
@@ -346,8 +346,9 @@ class _MenuBodyState extends State<_MenuBody> {
                             Expanded(
                               child: FilledButton.tonalIcon(
                                 onPressed: () {
-                                  Navigator.of(context).pop();
-                                  page.footer[i].onPressed();
+                                  if (requestModalClose()) {
+                                    page.footer[i].onPressed();
+                                  }
                                 },
                                 icon: Icon(page.footer[i].icon),
                                 label: Text(

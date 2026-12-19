@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_space.dart';
 import 'collections/k_filter_field.dart';
+import 'k_busy_modal_scope.dart';
 import 'k_gap.dart';
+import 'k_modal_close_once.dart';
 import 'multi_selection_model.dart';
 import 'multi_selection_parts.dart';
 import 'multi_selection_rows.dart';
@@ -48,6 +50,7 @@ class MultiSelectionBody<T> extends StatefulWidget {
     this.confirm,
     this.confirmTimeout,
     this.canConfirm,
+    this.onBusyChanged,
     this.fillHeight = false,
     this.footerBorder = false,
     this.dense = false,
@@ -96,6 +99,10 @@ class MultiSelectionBody<T> extends StatefulWidget {
   final Duration? confirmTimeout;
   final bool Function(Set<T> selected)? canConfirm;
 
+  /// Notifies the enclosing modal host when a bounded [confirm] starts or ends
+  /// so drags, Back, Esc and scrim taps are locked while saving.
+  final ValueChanged<bool>? onBusyChanged;
+
   /// The rows take all the height they are given (a fixed-height sheet);
   /// otherwise the body is as tall as its content.
   final bool fillHeight;
@@ -110,14 +117,27 @@ class MultiSelectionBody<T> extends StatefulWidget {
   State<MultiSelectionBody<T>> createState() => _MultiSelectionBodyState<T>();
 }
 
-class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>> {
+class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
+    with KModalCloseOnce<MultiSelectionBody<T>> {
+  /// Below this height (e.g. a landscape sheet with the soft keyboard up) the
+  /// fixed header, filter and footer would exceed the viewport, so they scroll
+  /// with the rows instead of overflowing.
+  static const double _minPinnedHeight = 240;
+
   late final Set<T> _chosen = {...widget.initial};
   final List<SelectionOption<T>> _added = [];
   final TextEditingController _filter = TextEditingController();
+  final GlobalKey _filterKey = GlobalKey();
   final FocusNode _confirmFocus = FocusNode(debugLabel: 'confirm');
   String _query = '';
   bool _busy = false;
   bool _actionRunning = false;
+
+  void _setBusy(bool value) {
+    if (_busy == value) return;
+    setState(() => _busy = value);
+    widget.onBusyChanged?.call(value);
+  }
 
   @override
   void didUpdateWidget(MultiSelectionBody<T> oldWidget) {
@@ -204,18 +224,18 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>> {
     final picks = _view().picks;
     final confirm = widget.confirm;
     if (confirm == null) {
-      Navigator.of(context).pop(picks);
+      requestModalClose(picks);
       return;
     }
     final hadFocus = _confirmFocus.hasFocus;
-    setState(() => _busy = true);
+    _setBusy(true);
     final ok = await runBoundedConfirm(
       () => confirm(picks),
       widget.confirmTimeout,
     );
-    if (mounted) setState(() => _busy = false);
+    if (mounted) _setBusy(false);
     if (ok && mounted) {
-      Navigator.of(context).pop(picks);
+      requestModalClose(picks);
     } else if (hadFocus && mounted) {
       // The disabled button dropped focus; give it back once it is enabled.
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -231,81 +251,116 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>> {
     final canGo = picks.isNotEmpty && (widget.canConfirm?.call(picks) ?? true);
     final label = widget.confirmLabel?.call(picks) ?? '';
     final scheme = Theme.of(context).colorScheme;
-    final rows = ListView.separated(
-      shrinkWrap: !widget.fillHeight,
-      padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
-      itemCount: view.entries.length,
-      // A media row carries its own gap below.
-      separatorBuilder: (_, i) => view.entries[i].option?.mediaTitle != null
-          ? const SizedBox.shrink()
-          : const KGap(KSpace.x1),
-      itemBuilder: (context, i) => buildMultiEntry<T>(
-        context,
-        view: view,
-        selectAllLabel: widget.selectAllLabel,
-        selectedCountLabel: widget.selectedCountLabel,
-        minSelectedNote: widget.minSelectedNote,
-        banner: widget.banner,
-        emptyNote: widget.emptyNote,
-        listFooter: widget.listFooter,
-        index: i,
-        busy: _busy,
-        actionBusy: _actionRunning,
-        onToggle: _toggle,
-        onToggleAll: _toggleAll,
-        onAction: _runAction,
-        dense: widget.dense,
-      ),
+    final modalBusy = _busy || KBusyModalScope.of(context);
+    Widget buildRow(BuildContext context, int i) => buildMultiEntry<T>(
+      context,
+      view: view,
+      selectAllLabel: widget.selectAllLabel,
+      selectedCountLabel: widget.selectedCountLabel,
+      minSelectedNote: widget.minSelectedNote,
+      banner: widget.banner,
+      emptyNote: widget.emptyNote,
+      listFooter: widget.listFooter,
+      index: i,
+      busy: modalBusy,
+      actionBusy: _actionRunning,
+      onToggle: _toggle,
+      onToggleAll: _toggleAll,
+      onAction: _runAction,
+      dense: widget.dense,
     );
+    // A media row carries its own gap below.
+    Widget buildSeparator(BuildContext _, int i) =>
+        view.entries[i].option?.mediaTitle != null
+        ? const SizedBox.shrink()
+        : const KGap(KSpace.x1);
+    final header = MultiSelectionHeader(
+      title: widget.title,
+      subtitle: widget.subtitle,
+    );
+    final filterField = widget.filter == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(
+              KSpace.x4,
+              KSpace.x1,
+              KSpace.x4,
+              KSpace.x1,
+            ),
+            child: KFilterField(
+              key: _filterKey,
+              controller: _filter,
+              hint: widget.filter!.hint,
+              autofocus: false,
+              onChanged: (text) => setState(() => _query = text),
+              onClose: () {},
+            ),
+          );
+    final footer = widget.onChanged != null
+        ? null
+        : PickerFooter(
+            border: widget.footerBorder,
+            note: widget.footerNote?.call(context, picks),
+            buttons: [
+              TextButton(
+                onPressed: modalBusy ? null : () => requestModalClose(),
+                child: Text(widget.cancelLabel ?? ''),
+              ),
+              FilledButton(
+                focusNode: _confirmFocus,
+                // Busy: disabled for the semantics and the keyboard, but it
+                // keeps the filled look under the progress ring.
+                onPressed: canGo && !modalBusy ? _confirm : null,
+                style: _busy
+                    ? FilledButton.styleFrom(
+                        disabledBackgroundColor: scheme.primary,
+                        disabledForegroundColor: scheme.onPrimary,
+                      )
+                    : null,
+                child: _busy ? BusyButtonLabel(label: label) : Text(label),
+              ),
+            ],
+          );
     return PopScope(
-      canPop: !_busy,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MultiSelectionHeader(title: widget.title, subtitle: widget.subtitle),
-          if (widget.filter != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KSpace.x4,
-                KSpace.x1,
-                KSpace.x4,
-                KSpace.x1,
-              ),
-              child: KFilterField(
-                controller: _filter,
-                hint: widget.filter!.hint,
-                autofocus: false,
-                onChanged: (text) => setState(() => _query = text),
-                onClose: () {},
-              ),
-            ),
-          widget.fillHeight ? Expanded(child: rows) : Flexible(child: rows),
-          if (widget.onChanged == null)
-            PickerFooter(
-              border: widget.footerBorder,
-              note: widget.footerNote?.call(context, picks),
-              buttons: [
-                TextButton(
-                  onPressed: _busy ? null : () => Navigator.of(context).pop(),
-                  child: Text(widget.cancelLabel ?? ''),
+      canPop: !modalBusy,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxHeight < _minPinnedHeight) {
+            return CustomScrollView(
+              shrinkWrap: !widget.fillHeight,
+              slivers: [
+                SliverToBoxAdapter(child: header),
+                if (filterField != null) SliverToBoxAdapter(child: filterField),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
+                  sliver: SliverList.separated(
+                    itemCount: view.entries.length,
+                    separatorBuilder: buildSeparator,
+                    itemBuilder: buildRow,
+                  ),
                 ),
-                FilledButton(
-                  focusNode: _confirmFocus,
-                  // Busy: disabled for the semantics and the keyboard, but it
-                  // keeps the filled look under the progress ring.
-                  onPressed: canGo && !_busy ? _confirm : null,
-                  style: _busy
-                      ? FilledButton.styleFrom(
-                          disabledBackgroundColor: scheme.primary,
-                          disabledForegroundColor: scheme.onPrimary,
-                        )
-                      : null,
-                  child: _busy ? BusyButtonLabel(label: label) : Text(label),
-                ),
+                if (footer != null) SliverToBoxAdapter(child: footer),
               ],
-            ),
-        ],
+            );
+          }
+          final rows = ListView.separated(
+            shrinkWrap: !widget.fillHeight,
+            padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
+            itemCount: view.entries.length,
+            separatorBuilder: buildSeparator,
+            itemBuilder: buildRow,
+          );
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              ?filterField,
+              widget.fillHeight ? Expanded(child: rows) : Flexible(child: rows),
+              ?footer,
+            ],
+          );
+        },
       ),
     );
   }
