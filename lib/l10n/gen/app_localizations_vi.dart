@@ -1490,7 +1490,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không có bài nào trong các thư mục đã chọn.';
 
   @override
-  String get libraryChooseFolders => 'Thêm thư mục nhạc';
+  String get libraryChooseFolders => 'Chọn thư mục nhạc';
 
   @override
   String get libraryPlayFailed => 'Không phát được';
@@ -13189,11 +13189,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String cloudSearchEmptyMessage(String account) {
     return 'Đã tìm trên $account.';
-  }
-
-  @override
-  String cloudSearchEmptyListedMessage(String account) {
-    return 'Chỉ tìm trong các thư mục đã mở trên $account.';
   }
 
   @override

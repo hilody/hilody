@@ -72,8 +72,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Thêm thư mục nhạc'), findsOneWidget);
-    expect(find.text('Chọn thư mục nhạc'), findsNothing);
+    expect(find.text('Chọn thư mục nhạc'), findsOneWidget);
+    expect(find.text('Thêm thư mục nhạc'), findsNothing);
   });
 
   testWidgets(

@@ -2331,7 +2331,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryChooseFolders.
   ///
   /// In en, this message translates to:
-  /// **'Add music folders'**
+  /// **'Choose music folders'**
   String get libraryChooseFolders;
 
   /// No description provided for @libraryPlayFailed.
@@ -19391,12 +19391,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Searched on {account}.'**
   String cloudSearchEmptyMessage(String account);
-
-  /// No description provided for @cloudSearchEmptyListedMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Only searched folders already opened on {account}.'**
-  String cloudSearchEmptyListedMessage(String account);
 
   /// No description provided for @cloudFolderFileCount.
   ///

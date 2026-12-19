@@ -239,14 +239,6 @@
       }
     }
   },
-  "cloudSearchEmptyListedMessage": "Only searched folders already opened on {account}.",
-  "@cloudSearchEmptyListedMessage": {
-    "placeholders": {
-      "account": {
-        "type": "String"
-      }
-    }
-  },
   "cloudFolderFileCount": "{count, plural, =1{1 file} other{{count} files}}",
   "@cloudFolderFileCount": {
     "placeholders": {

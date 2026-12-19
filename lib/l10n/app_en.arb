@@ -1039,7 +1039,7 @@
   "libraryScanningCoversStart": "Fetching covers…",
   "libraryEmptyTitle": "Library is empty",
   "libraryEmptyMessage": "No songs in the chosen folders.",
-  "libraryChooseFolders": "Add music folders",
+  "libraryChooseFolders": "Choose music folders",
   "libraryPlayFailed": "Could not start playback",
   "libraryNothingToPlay": "Nothing to play",
   "libraryLoadFailed": "Could not load the list",
@@ -10760,14 +10760,6 @@
   },
   "cloudSearchEmptyMessage": "Searched on {account}.",
   "@cloudSearchEmptyMessage": {
-    "placeholders": {
-      "account": {
-        "type": "String"
-      }
-    }
-  },
-  "cloudSearchEmptyListedMessage": "Only searched folders already opened on {account}.",
-  "@cloudSearchEmptyListedMessage": {
     "placeholders": {
       "account": {
         "type": "String"

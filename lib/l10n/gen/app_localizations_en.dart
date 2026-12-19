@@ -1583,7 +1583,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryEmptyMessage => 'No songs in the chosen folders.';
 
   @override
-  String get libraryChooseFolders => 'Add music folders';
+  String get libraryChooseFolders => 'Choose music folders';
 
   @override
   String get libraryPlayFailed => 'Could not start playback';
@@ -14254,11 +14254,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String cloudSearchEmptyMessage(String account) {
     return 'Searched on $account.';
-  }
-
-  @override
-  String cloudSearchEmptyListedMessage(String account) {
-    return 'Only searched folders already opened on $account.';
   }
 
   @override

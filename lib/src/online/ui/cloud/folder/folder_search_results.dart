@@ -85,9 +85,7 @@ class FolderSearchResults extends ConsumerWidget {
         aboveDock: true,
         icon: KIcons.search,
         title: l10n.cloudSearchEmptyTitle(state.query),
-        message: state.isLocalFilter
-            ? l10n.cloudSearchEmptyListedMessage(account.name)
-            : l10n.cloudSearchEmptyMessage(account.name),
+        message: l10n.cloudSearchEmptyMessage(account.name),
       ),
       CloudSearchFolderResults() => _FolderResultsList(
         kind: kind,

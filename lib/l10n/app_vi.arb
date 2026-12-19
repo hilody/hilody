@@ -1039,7 +1039,7 @@
   "libraryScanningCoversStart": "Đang lấy ảnh bìa…",
   "libraryEmptyTitle": "Thư viện trống",
   "libraryEmptyMessage": "Không có bài nào trong các thư mục đã chọn.",
-  "libraryChooseFolders": "Thêm thư mục nhạc",
+  "libraryChooseFolders": "Chọn thư mục nhạc",
   "libraryPlayFailed": "Không phát được",
   "libraryNothingToPlay": "Không có bài để phát",
   "libraryLoadFailed": "Không tải được danh sách",
@@ -10620,14 +10620,6 @@
   },
   "cloudSearchEmptyMessage": "Đã tìm trên {account}.",
   "@cloudSearchEmptyMessage": {
-    "placeholders": {
-      "account": {
-        "type": "String"
-      }
-    }
-  },
-  "cloudSearchEmptyListedMessage": "Chỉ tìm trong các thư mục đã mở trên {account}.",
-  "@cloudSearchEmptyListedMessage": {
     "placeholders": {
       "account": {
         "type": "String"

@@ -239,14 +239,6 @@
       }
     }
   },
-  "cloudSearchEmptyListedMessage": "Chỉ tìm trong các thư mục đã mở trên {account}.",
-  "@cloudSearchEmptyListedMessage": {
-    "placeholders": {
-      "account": {
-        "type": "String"
-      }
-    }
-  },
   "cloudFolderFileCount": "{count, plural, other{{count} tệp}}",
   "@cloudFolderFileCount": {
     "placeholders": {
