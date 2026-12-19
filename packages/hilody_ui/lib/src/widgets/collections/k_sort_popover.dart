@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../icons/k_icons.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_layout.dart';
+import '../../tokens/k_modal.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import '../k_anchored_panel.dart';
@@ -49,7 +50,10 @@ Future<KSortPick<T>?> showKSortPopover<T>(
     themes: InheritedTheme.capture(from: context, to: navigator.context),
     // The panel position is in global coordinates; a SafeArea would shift it.
     useSafeArea: false,
-    barrierColor: const Color(0x00000000),
+    barrierColor: KModalScrim.of(
+      Theme.of(context).colorScheme,
+      KModalScrim.none,
+    ),
     builder: (context) => KRowEdgesScope(
       edges: KRowEdges.inset,
       child: CustomSingleChildLayout(

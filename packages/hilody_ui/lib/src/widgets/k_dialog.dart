@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../icons/k_icons.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
-import '../tokens/k_motion.dart';
 import '../tokens/k_space.dart';
 import 'k_destructive_button.dart';
 import 'k_icon_button.dart';
+import 'k_modal_surface.dart';
 import 'k_row_edges.dart';
 
 /// Centred dialog using the theme's soft shape with a fixed card width of
@@ -20,10 +20,8 @@ Future<T?> showKDialog<T>(
   required WidgetBuilder builder,
   double maxWidth = KLayout.dialog,
 }) {
-  // reuse-ok: kui-raw-dialog: modal surface owner: dialog opener
-  return showDialog<T>(
-    context: context,
-    animationStyle: KMotion.routeAnimationStyle(context),
+  return kShowDialogRoute<T>(
+    context,
     builder: (context) => KRowEdgesScope(
       edges: KRowEdges.inset,
       // Tight width inside Dialog's inset padding keeps AlertDialog from

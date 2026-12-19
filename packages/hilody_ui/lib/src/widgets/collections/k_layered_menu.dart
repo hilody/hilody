@@ -42,11 +42,10 @@ Future<void> showKLayeredMenu(
   Widget body(BuildContext _) =>
       _MenuBody(root: root, backTooltip: backTooltip, viaKeyboard: viaKeyboard);
   if (FormFactor.of(context) == FormFactor.mobile) {
-    final height = MediaQuery.sizeOf(context).height * 0.85;
     return kShowBottomSheet<void>(
       context,
       builder: body,
-      maxHeight: height,
+      maxHeightFraction: 0.85,
       // Some phones report no bottom inset at all (MIUI full-screen
       // gestures): the gap keeps the last row off the gesture area.
       bottomGap: KSpace.x6,
@@ -58,7 +57,6 @@ Future<void> showKLayeredMenu(
     builder: body,
     maxWidth: KLayeredMenu.desktopWidth,
     maxHeight: KLayeredMenu.desktopMaxHeight,
-    barrierColor: kScrim45,
   );
 }
 

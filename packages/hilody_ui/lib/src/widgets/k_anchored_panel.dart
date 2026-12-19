@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../tokens/k_modal.dart';
 import '../tokens/k_motion.dart';
-import '../tokens/k_shape.dart';
 import 'anchored_panel_layout.dart';
 import 'k_row_edges.dart';
 
@@ -30,7 +30,10 @@ Future<T?> showKAnchoredPanel<T>(
     // The panel is placed in global coordinates; the route's safe area would
     // shift it by the insets.
     useSafeArea: false,
-    barrierColor: const Color(0x00000000),
+    barrierColor: KModalScrim.of(
+      Theme.of(context).colorScheme,
+      KModalScrim.none,
+    ),
     builder: (context) {
       final panel = CustomSingleChildLayout(
         delegate: AnchoredPanelLayout(
@@ -52,8 +55,8 @@ Future<T?> showKAnchoredPanel<T>(
 /// [showKAnchoredPanel] and the sort popover, which place it differently.
 Widget kAnchoredPanelMaterial(BuildContext context, Widget child) => Material(
   elevation: 3,
-  color: Theme.of(context).colorScheme.surfaceContainerHigh,
-  shape: KShape.of(KRadius.lg, continuous: true),
+  color: KModal.panelSurface(Theme.of(context).colorScheme),
+  shape: KModal.panelShape,
   clipBehavior: Clip.antiAlias,
   child: child,
 );

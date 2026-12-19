@@ -8,9 +8,9 @@ import '../../../plugins/domain/package/skin_warning.dart';
 import '../../../plugins/domain/skins/skin_limits.dart';
 
 /// Width bounds of the desktop anchored warnings panel, reusing existing
-/// dropdown (`KLayout.dropdownMaxWidth`) and modal (`KLayout.dialogModal`) caps.
+/// dropdown (`KLayout.dropdownMaxWidth`) and dialog (`KLayout.dialog`) caps.
 const double _desktopPanelMinWidth = KLayout.dropdownMaxWidth;
-const double _desktopPanelMaxWidth = KLayout.dialogModal;
+const double _desktopPanelMaxWidth = KLayout.dialog;
 
 /// Localized single-line text for one structured [SkinWarning]. Never echoes
 /// untrusted string text from the manifest file.

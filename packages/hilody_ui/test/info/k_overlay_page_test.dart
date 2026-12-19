@@ -78,8 +78,12 @@ bool _spoken(WidgetTester tester, String label) =>
     find.semantics.byLabel(label).evaluate().isNotEmpty;
 
 Finder _barrier() => find.byWidgetPredicate(
-  (w) => w is ColoredBox && w.color == const Color(0x73000000),
-  description: '45 % barrier',
+  (w) =>
+      w is ColoredBox &&
+      w.color ==
+          buildHilodyTheme(brightness: Brightness.light).colorScheme.scrim
+              .withValues(alpha: KModalScrim.dim),
+  description: 'dim barrier',
 );
 
 /// Opens a layer whose body has a button that shows a snack bar.

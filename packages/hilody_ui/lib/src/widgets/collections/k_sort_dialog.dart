@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_layout.dart';
+import '../../tokens/k_modal.dart';
 import '../../tokens/k_motion.dart';
-import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import 'k_sort_chosen_row.dart';
 import 'k_sort_dialog_rows.dart';
@@ -48,11 +48,15 @@ Future<void> showKSortDialog<T>(
   final navigator = Navigator.of(context, rootNavigator: true);
   final route = DialogRoute<void>(
     context: context,
+    barrierColor: KModalScrim.of(
+      Theme.of(context).colorScheme,
+      KModalScrim.dim,
+    ),
     animationStyle: KMotion.routeAnimationStyle(context),
     themes: InheritedTheme.capture(from: context, to: navigator.context),
     builder: (context) => Dialog(
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-      shape: KShape.of(KRadius.xl, continuous: true),
+      shape: KModal.dialogShape,
       insetPadding: const EdgeInsets.all(KSpace.x4),
       clipBehavior: Clip.antiAlias,
       constraints: const BoxConstraints(maxWidth: KLayout.sortDialog),

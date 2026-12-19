@@ -59,6 +59,9 @@ abstract final class KMotion {
   /// A modal dialog scaling in (96 -> 100 %); none with reduced motion.
   static const Duration dialogIn = Duration(milliseconds: 160);
 
+  /// Starting scale of [dialogIn] (fade + scale 96 -> 100 %).
+  static const double dialogScaleBegin = 0.96;
+
   /// Curve of [dialogIn] (fade and scale).
   static const Curve dialogCurve = Curves.easeOutCubic;
 
