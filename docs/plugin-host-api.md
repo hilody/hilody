@@ -1,14 +1,14 @@
 # Plugin host API
 
 Public contract for plugin authors: manifest, QuickJS environment, limits, host
-globals, script kinds (`lyrics`, `translate`, `ai-translate`, `streaming`,
-`ai-chat`), and declarative `seekbar` packages.
+globals, and script kinds (`lyrics`, `translate`, `ai-translate`, `streaming`,
+`ai-chat`). For declarative seek bar skins (`skin.json`), see
+[skins.md](skins.md).
 See [plugin-runtime.md](plugin-runtime.md) for Rust/FFI internals and
 [plugins.md](plugins.md) for package validation, install, network, and runner.
 
 Every script call runs in a fresh QuickJS engine; globals do not survive
-between calls. Seekbar plugins carry no JS; only [Manifest](#manifest) and
-[Seekbar plugins](#seekbar-plugins) apply.
+between calls.
 
 ## Script contract
 
@@ -237,7 +237,7 @@ never appear in runtime error messages or logs.
 ## Manifest
 
 Zip caps: `<= 5 MiB` compressed, `<= 5 MiB` total declared unpacked, max 50
-entries (seekbar has tighter caps below); UTF-8 `plugin.json` `<= 64 KiB`; flat
+entries; UTF-8 `plugin.json` `<= 64 KiB`; flat
 UTF-8 `src/*.js` `<= 1 MiB` each (helpers included), validated by
 `lib/src/plugins/domain/package/manifest_parser.dart`. The app strips a leading
 UTF-8 BOM from `plugin.json`/scripts, but `hilody-plugins/tools/build.py` reads
@@ -249,26 +249,23 @@ ignored and preserved in raw stored `plugin.json`.
 | Field | Rule |
 |---|---|
 | `metadata.apiVersion` | Required int `1` (`> 1` -> `NeedsNewerApp`) |
-| `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `ai-chat`, `seekbar` |
-| `metadata.name` | Required cleaned string 1-80 code points (seekbar repo build: raw 1-80) |
+| `metadata.type` | Required: `lyrics`, `translate`, `ai-translate`, `streaming`, `ai-chat` (other kinds fail as `UnsupportedKind`) |
+| `metadata.name` | Required cleaned string 1-80 code points |
 | `metadata.version` | Required int `1..2147483647` |
-| `metadata.hosts` | Required 1-20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries). `seekbar`: absent or `[]` |
-| `metadata.author` | Optional cleaned string `<= 80` in app; required (raw 1-80) in `hilody-plugins` seekbar build |
-| `metadata.description` | Optional cleaned string `<= 500` (newlines kept; seekbar repo build: raw `<= 500`) |
+| `metadata.hosts` | Required 1-20 public DNS names (trimmed, lower-cased, deduped; no IP/single-label/local). `*.` single-label wildcards **only** on `streaming` (max 10, no shared-hosting/registries) |
+| `metadata.author` | Optional cleaned string `<= 80` in app |
+| `metadata.description` | Optional cleaned string `<= 500` (newlines kept) |
 | `metadata` › `languages` | Optional list (<= 50 entries, <= 20 kept): ISO 639-1/639-3, script/region suffixes (4 letters, 2 letters, or 3 digits after `-`/`_`), or common English names; unusable skipped; `*`/`all`/`any` or invalid/empty = global. Never invalidates |
-| `metadata` › `slug` | Ignored by app; in `hilody-plugins` seekbar builds, any truthy value must match the directory name |
+| `metadata` › `slug` | Ignored by app |
 | `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`streaming` `resolve`) |
-| `metadata.license` | Required for `seekbar` (1-64 code points); ignored on others |
-| `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/` (non-seekbar). Must be absent on `seekbar` (even `script: null` refused). Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `ai-chat` (`chat`) |
+| `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `ai-chat` (`chat`) |
 | `translate` | Required on `translate`/`ai-translate`; ignored on others |
 | `chat` | Required on `ai-chat`; non-null refused on all others |
-| `seekbar` | Required on `seekbar`; non-null refused on all others |
-| `config` | Optional object (`null` = absent, <= 20 fields) on non-seekbar; absent/`null`/`{}`/`[]` on `seekbar` |
+| `config` | Optional object (`null` = absent, <= 20 fields) |
 
 In `hilody-plugins`, plugins live in `src/<type>/<slug>/` (`<type> == metadata.type`);
 `tools/build.py` builds `dist/<slug>/plugin.zip`, copies `icon.png` without
-enforcing app caps (app drops > 64 KiB or > 256x256), writes `plugins.json`,
-and adds `features: ["seekbar.lottie"]` for Lottie thumbs.
+enforcing app caps (app drops > 64 KiB or > 256x256), and writes `plugins.json`.
 
 ### `config` schema
 
@@ -590,44 +587,12 @@ plugin code.
 | `empty` | `invalidResponse` | Model returned empty output |
 | `server` | `server` | Provider or plugin failure |
 
-## Seekbar plugins
+## Seek bar skins
 
-Type `seekbar` is purely declarative: no `script` key, no `src/` code, no
-`metadata.hosts` (absent or `[]`), no `config` (absent or empty), required
-`metadata.license` (1-64 code points), and required `seekbar` block. Install
-validation is strict (unknown keys or out-of-range values fail install); load
-parsing of already-installed skins is lenient (clamps ranges, drops bad
-optional parts, falls back to flat track). See [seek-bar.md](seek-bar.md#plugin-skins-and-lottie-thumb)
-for rendering behaviour.
-
-### Package and asset caps
-
-- App caps: zip <= 1 MiB, max 50 zip entries, total declared archive entries <= 5 MiB, and unpacked skin bytes <= 1 MiB counting `plugin.json`, retained `icon.png`, and referenced `assets/` (flat `src/*.js` refused; unreferenced `assets/` ignored).
-- Repository checker (`hilody-plugins/tools/check_seekbar.py`) is stricter: requires raw `metadata.name`/`author` length 1-80, raw `description` <= 500, any truthy `metadata` › `slug` matching the directory name, no `.js` file anywhere in the package, no unreferenced `assets/`, and counts all package files toward the 1 MiB unpacked cap.
-- Assets live flat under `assets/<name>.(png|webp|json)` where `<name>` matches `[A-Za-z0-9_.-]{1,64}`.
-- Images (`png` or `webp`, extension must match header, no APNG `acTL` or animated WebP `VP8X` anim flag): <= 512 KiB, each side `1..2048` px. Sprite strip width must be divisible by `frames`.
-- Lottie (`json`): <= 256 KiB; validated against a strict render-time whitelist (`lottie_rules.dart` / `hilody-plugins/tools/check_seekbar.py`): max depth 32, max 20 000 JSON nodes, `fr` `1..60`, `0 < op - ip <= 300`, `w`/`h` `1..1024`, `ddd` 0/absent, empty/absent `assets`/`fonts`/`chars`, 1-20 layers of type `3` (null) or `4` (shape) only, unique int `ind`, acyclic `parent` referencing an existing int `ind`, no mattes (`tt`/`td`), no effects (`ef`), no expressions (`x` string), no `slots`/`sid`, no dashed strokes (`d` on `st`/`gs`), only shape types `gr`, `sh`, `rc`, `el`, `sr` (max 64 star points), `fl`, `st`, `gf`/`gs` (1-16 stops), `tr`, `tm`, strict key whitelist, finite numbers `|n| <= 1e5`, easing handles `x` in `0..1`, `y` in `-1..2` (max 64 distinct curves), max 8 `recolor` group names (`1..64` UTF-16 units, each must exist as a `gr` `nm`), and `paused` frame `< op - ip`.
-
-### `seekbar` block schema
-
-Top-level keys (strictly whitelisted): `track` (required), `colors`, `baseline`
-(`0.2..0.9`, default `0.5`, fraction of 72 dp band), `glow` (`0..16`, default
-`0`), `thumb`, `emitter`.
-
-Colours (`SkinColor`) accept a theme role (`primary`, `secondary`, `tertiary`,
-`onSurface`, `onSurfaceVariant`) or `#rrggbb` (6 hex digits, no alpha).
-
-- `colors`: `{primary?, secondary?}` (each `SkinColor`; omitted follows theme).
-- `track` (`kind` required; keys outside that kind are refused):
-  - `bars` | `dots` | `line` | `mirror`: `density` (`loose`|`mid`|`dense`, default `mid`), `color` (`solid`|`grad`|`height`, default `solid`), `rest` (`dim`|`outline`|`hide`, default `dim`).
-  - `squig`: `amplitude` (`low`|`mid`|`high`, default `mid`), `wavelength` (`short`|`mid`|`long`, default `mid`), `motion` (`drift`|`music`|`still`, default `drift`), `thumb` (`bar`|`dot`|`none`, default `bar`).
-  - `strands`: `count` (int `2..4`, default `4`), `amplitude` (`low`|`mid`|`high`, default `mid`), `motion` (`drift`|`music`|`still`, default `music`), `thumb` (`bar`|`dot`|`none`, default `bar`), `pinch` (bool, default `false`), `color` (`solid`|`grad`|`perStrand`, default `solid`).
-  - `flat`: `thickness` (`thin`|`mid`|`thick`, default `mid`), `thumb` (`bar`|`dot`|`none`, default `bar`), `color` (`solid`|`grad`, default `solid`), `stroke` (`solid`|`dots`|`dashes`, default `solid`).
-- `thumb` (optional; exactly one of `image` or `lottie` required):
-  - Common: `size: [w, h]` required (`4..32` × `4..32` dp; strict install refuses values over 32 naming the limit and declared size, lenient load scales down keeping aspect and floors at 4), `anchor: [x, y]` (`0..1`, default `[0.5, 0.5]`).
-  - Sprite (`image`: `assets/<name>.png|webp`): integer `frames` (`1..64`, default `1`), integer `fps` (`1..30`, default `12`), `tint?` (`SkinColor`), integer `paused` (`0..frames-1`, default `0`).
-  - Lottie (`lottie`: `assets/<name>.json`): `recolor?` (`Record<groupName, SkinColor>`, max 8), `paused` (int `>= 0` frame index or `"freeze"`, default `0`).
-- `emitter` (optional; particles spawned while playing): `image` (`assets/<name>.png|webp`, required), `size` (`[w, h]`, `w` `4..64`, `h` `4..72` dp, required), `rate` (`> 0..20` /s, required; lenient load floors at `0.1`), `life` (`[min, max]` with `0 < min <= max <= 3.0` s, required; lenient load floors at `0.05` s), `velocity` (`{x: [min, max], y: [min, max]}` within `-200..200` px/s, required), `tint?` (`SkinColor`), `spin` (`[min, max]` within `-720..720` deg/s, default `[0, 0]`), `fade` (bool, default `false`).
+Seek bar skins are declarative `.zip` packages (`skin.json`) rather than
+JavaScript plugins; `metadata.type: "seekbar"` is no longer a plugin kind.
+See [skins.md](skins.md) for the `skin.json` schema, asset/Lottie caps, and
+catalog format.
 
 ## Settings inputs
 

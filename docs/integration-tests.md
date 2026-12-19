@@ -70,6 +70,23 @@ cut-rule tests (`integration_test/online_proxy_refresh_test.dart`,
 `integration_test/online_hls_test.dart`) exercise the real engine against local
 HTTPS fixtures (`integration_test/support/online_refresh_*`).
 
+### Skin selfcheck fixtures (`skinzips/`)
+
+Skin selfchecks (`skin_store_selfcheck_test.dart`,
+`seek_skin_random_selfcheck_test.dart`, `seek_lottie_selfcheck_test.dart`,
+`seek_skin_settings_selfcheck_test.dart`) read fixture skin zips from
+`test/plugins/fixtures/skins/zips/` (built in `hilody-skins` with
+`python3 tools/build.py`):
+
+- **Linux:** pass `SKIN_ZIPS=<path/to/test/plugins/fixtures/skins/zips>` in the
+  environment (or run from repo root where that relative folder exists).
+- **Android:** push the zips to the app's external files directory before
+  running:
+  `adb push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/`.
+- Set `SKIN_OFFLINE=1` for `skin_store_selfcheck_test.dart` when running without
+  external internet access (skips the network add of `hilodySkinsRepoUrl` and
+  exercises pushed-zip installation + the local loopback update repo).
+
 ## Limits
 
 - No native dialogs or pickers: setup uses the first-run default folder and

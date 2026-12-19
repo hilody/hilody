@@ -65,8 +65,9 @@ UI imports `state/`, never `data/`.
   `openCloudAccountProvider`, `openCloudAccountReAddProvider`, and
   `cloudAccountResolverProvider` (default `null`, overridden in `lib/hilody.dart`
   via `cloudAppOverrides` to `openCloudAccountPage`, `openCloudAccountReAdd`,
-  `cloudAccountStatesOverride`); `seekPluginUseProvider` tracks seekbar plugins
-  ([seek-bar.md](seek-bar.md)); `PlaybackSettingsPage`
+  `cloudAccountStatesOverride`); `installedSkinSeekStylesProvider` and
+  `seekRandomStateProvider` drive seek bar skins ([seek-bar.md](seek-bar.md));
+  `PlaybackSettingsPage`
   (`lib/src/screens/settings/ui/playback/`) serves `/settings/playback`
   .
 

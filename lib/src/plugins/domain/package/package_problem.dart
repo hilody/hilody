@@ -87,7 +87,7 @@ final class UnsafeEntry extends PackageProblem {
   const UnsafeEntry(super.entry);
 }
 
-/// A seek bar package carries `src/*.js`; seek bar plugins are data only.
+/// A skin package carries a `.js` file; skins are data only.
 /// The detail is the first script entry (`src/<name>.js`).
 final class CodeNotAllowed extends PackageProblem {
   const CodeNotAllowed(super.entry);
@@ -120,7 +120,7 @@ final class MissingAsset extends PackageProblem {
   const MissingAsset(super.path);
 }
 
-/// An asset a seekbar plugin names cannot be used; the detail is its path and
+/// An asset a seek bar skin names cannot be used; the detail is its path and
 /// [reason] one of the `ImageProblem` values. [width] and [height] carry the
 /// image dimensions when [reason] is `ImageProblem.size`.
 final class InvalidAsset extends PackageProblem {
@@ -136,7 +136,7 @@ final class InvalidAsset extends PackageProblem {
       : 'InvalidAsset($detail, $reason)';
 }
 
-/// A seekbar plugin declares a thumb draw box wider or taller than the 32 × 32
+/// A seek bar skin declares a thumb draw box wider or taller than the 32 × 32
 /// dp cap; [width] and [height] carry the declared dimensions.
 final class ThumbTooLarge extends PackageProblem {
   const ThumbTooLarge(super.path, {required this.width, required this.height});

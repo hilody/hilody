@@ -125,7 +125,7 @@ Widget buildSeekDrawBar({
   };
 }
 
-/// The picture of a style card or picker row for a plugin: its real bar with
+/// The picture of a style card or picker row for a skin: its real bar with
 /// its skin at the card's scale. Takes no input and has no semantics. Only
 /// the chosen card passes [animate].
 class SeekDrawPreview extends ConsumerWidget {

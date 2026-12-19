@@ -77,7 +77,7 @@ final class SkinLottieRefused extends SkinLottieResult {
   final String reason;
 }
 
-/// Decodes the images a seek bar plugin ships.
+/// Decodes the images and Lottie thumbs a seek bar skin ships.
 class SeekSkinLoader {
   const SeekSkinLoader({
     this.codecFactory = _instantiate,

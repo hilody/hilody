@@ -856,7 +856,7 @@ final seekRandomStyleProvider = Provider<InstalledSkinSeekStyle?>(
 );
 
 /// The install id of the manually selected seek bar skin currently in use, or
-/// null when a built-in/plugin style is chosen or random-per-song is active.
+/// null when a built-in style is chosen or random-per-song is active.
 ///
 /// Shared by the skin store and Xem thử so both agree on "Đang dùng".
 final manuallySelectedSeekSkinIdProvider = Provider<String?>((ref) {

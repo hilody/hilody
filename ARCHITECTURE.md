@@ -45,6 +45,13 @@ their own standalone doc:
 - `lib/src/storage/`: M3U parsing/formatting, local folder listing, user-source
   HTTP networking (`storage/data/net/`), and Subsonic/WebDAV storage providers
   (details in `docs/cloud.md` and `docs/playlists.md`).
+- Skins live under the `plugins/` module (`lib/src/plugins/{domain,data,state}/skins/`)
+  and `lib/src/screens/skins/` (sharing `lib/src/screens/store_frame/` with
+  `lib/src/screens/plugins/`). Playback never imports `plugins/data/` or
+  `plugins/state/`; it declares `installedSkinSeekStylesProvider` and the
+  composition root (`lib/hilody.dart`) wires it via
+  `installedSkinSeekStylesOverride` (details in [docs/skins.md](docs/skins.md)
+  and [docs/seek-bar.md](docs/seek-bar.md)).
 
 Outside the DAG:
 
@@ -91,7 +98,8 @@ Root files in `lib/` wire modules together; modules never import them:
 | `lib/main.dart` | Entry point calling `runHilody(extensions: bundledExtensions)` |
 | `lib/hilody.dart` | Public extension API (`runHilody`, `builtInExtensions`, re-exports) and all cross-module `ProviderScope` overrides |
 | `lib/hilody_bootstrap.dart` | Testable `bootstrap(...)` sequence with injected steps |
-| `lib/hilody_error_app.dart` | Minimal bilingual fallback UI shown when bootstrap throws |
+| `lib/hilody_error_app.dart` | Minimal bilingual fallback UI shown when bootstrap throws an unrecoverable error |
+| `lib/hilody_refused_db_app.dart` | Dedicated localized screen when the schema guard or migration preflight refuses `hilody.db` (update prompt, confirmed DB-only delete + restart, copyable details) |
 | `lib/hilody_ios_start.dart` | iOS old-schema database recovery (`recoverOldDatabase`) |
 
 `runHilody` initializes widgets, logging, and `MediaKit.ensureInitialized()`
@@ -118,7 +126,9 @@ Root files in `lib/` wire modules together; modules never import them:
 
 Any error during database open, repair, extension install, or startup hooks
 closes the database and rethrows; `runHilody` logs it and shows
-`HilodyErrorApp`.
+`HilodyRefusedDbApp` (`buildStartupErrorApp`) when the database was refused by
+the schema guard or migration preflight, or `HilodyErrorApp` for any other
+failure.
 
 Between `bootstrap` and `runApp`:
 
@@ -128,10 +138,12 @@ Between `bootstrap` and `runApp`:
 - `resolveEdgeToEdge` (`lib/src/platform/data/edge_to_edge.dart`) checks the
   Android SDK level and enables `SystemUiMode.edgeToEdge` on API 29+.
 - A post-frame callback registers licenses for downloaded catalog fonts.
-- `ProviderScope` mounts `HilodyApp` with overrides for bootstrap outputs,
-  cross-module ports (lyrics reader/menu, online menu/playback/covers/colors,
-  `SourceLyricsPort`, `ChatHost`, `AskAiEntry`, translation language, cloud
-  services), and watches `cloudSyncProvider` at the root.
+- `ProviderScope` (`buildHilodyRoot`) mounts `HilodyApp` with overrides for
+  bootstrap outputs, cross-module ports (lyrics reader/menu, online
+  menu/playback/covers/colors, `SourceLyricsPort`, `ChatHost`, `AskAiEntry`,
+  translation language, cloud services, and `installedSkinSeekStylesOverride`),
+  watches `cloudSyncProvider` and `cloudPlayTouchBootstrapProvider`, and listens
+  to `seekRandomStateProvider` from startup.
 
 ## Extensions, registry, and licensing
 
@@ -236,10 +248,10 @@ quotas:
 
 All user-visible strings live in `lib/l10n/parts/<part>_<locale>.arb` (`en` is
 the template locale; `vi` must match its key set). `tool/merge_arb.dart`
-defines the 21 parts and their key prefixes (`app` has none) (`arbParts`: `app`,
+defines the 22 parts and their key prefixes (`app` has none) (`arbParts`: `app`,
 `scan`, `playback`, `library`, `playlist`, `plscreens`, `pladd`, `m3u`,
 `covers`, `settings`, `sleep`, `history`, `home`, `savedqueue`, `lyrics`,
-`plugins`, `fonts`, `aichat`, `aiset`, `online`, `cloud`).
+`plugins`, `fonts`, `aichat`, `aiset`, `online`, `cloud`, `skins`).
 
 Run `dart run tool/merge_arb.dart` (writes `lib/l10n/app_<locale>.arb`) then
 `flutter gen-l10n` (writes `lib/l10n/gen/`). `tool/check static` runs

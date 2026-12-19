@@ -10,7 +10,7 @@ import '../domain/seek_style_tuning.dart';
 /// The style shown while the chosen one has no waveform to draw.
 final seekBarFallbackProvider = settingNotifierProvider(seekBarFallbackSetting);
 
-/// The stored style as a choice: a built-in kind or `plugin:<installId>`.
+/// The stored style as a choice: a built-in kind or `skin:<installId>`.
 /// Screens that show or draw the style go through `resolvedSeekStyleProvider`.
 final seekStyleChoiceProvider = settingNotifierProvider(seekStyleChoiceSetting);
 

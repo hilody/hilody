@@ -28,7 +28,7 @@ const maxSkinPreviewBytes = 100 * 1024;
 const maxSkinWarnings = 20;
 
 /// The file name of an `assets/` entry: flat, restricted characters, and an
-/// extension of a kind a seekbar plugin may carry.
+/// extension of a kind a seek bar skin may carry.
 final assetFileName = RegExp(r'^[A-Za-z0-9_.-]{1,64}\.(png|webp|json)$');
 
 /// Relative preview image path inside a skin zip: `<name>.(png|webp)` at root

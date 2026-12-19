@@ -141,7 +141,7 @@ class SeekStyleTuning {
 
   /// [id] with [key] set to [value] (a value equal to the origin removes the
   /// key). Unknown id, key or value changes nothing but still drops stale
-  /// parts of that entry. A plugin id needs its [origin]; its [locked] keys
+  /// parts of that entry. A skin id needs its [origin]; its [locked] keys
   /// are never stored.
   SeekStyleTuning withValue(
     String id,

@@ -80,6 +80,14 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   belonging only to extension tables are allowed; extra indexes or triggers on
   public tables, unmigrated drift, or a missing `play_stats_ctl` seed row fail
   with `oldSchemaMessage`.
+- **Refused-database startup screen:** When bootstrap fails with
+  `isNewerSchemaError`, `isOldSchemaError`, or `isIncompatibleMigrationError`
+  (`refusedDatabaseReasonOf` in `old_database_file.dart`), `runHilody` shows
+  `HilodyRefusedDbApp` (`lib/hilody_refused_db_app.dart`) instead of
+  `HilodyErrorApp`: plain guidance to update Hilody or reset via a destructive
+  confirm dialog that calls `deleteRefusedDatabaseFiles` (deleting only
+  `hilody.db` and its `-wal`/`-shm`/`-journal` sidecars with
+  `followLinks: false`) and restarts startup, plus copyable technical details.
 - **iOS recovery:** On iOS, `recoverOldDatabase` (`lib/hilody_ios_start.dart`)
   checks `isOldSchemaError` and calls `setDatabaseAside`
   (`old_database_file.dart`) to move `hilody.db-wal`, `hilody.db-shm`,

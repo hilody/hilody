@@ -4,9 +4,9 @@ Read when changing `lib/src/plugins/` or `lib/src/screens/plugins/` (package
 parsing, zip security, repos, install/update/repair/remove, config store,
 `PluginRunner`, fetch/SSRF policy, run logs, Free rule, or store screens).
 See [plugin-host-api.md](plugin-host-api.md) for the author contract/schemas,
-[plugin-runtime.md](plugin-runtime.md) for Rust/FFI internals, `docs/database.md`
-for tables, and [seek-bar.md](seek-bar.md#plugin-skins-and-lottie-thumb) for
-seek bar rendering.
+[plugin-runtime.md](plugin-runtime.md) for Rust/FFI internals,
+[skins.md](skins.md) for declarative skins stored in the same module, and
+[database.md](database.md) for tables.
 
 ## Module map and boundaries
 
@@ -14,18 +14,24 @@ Hilody ships zero built-in plugins; packages come from `hilody/hilody-plugins`
 or user repositories, files, or URLs.
 
 - `lib/src/plugins/domain/`: plain Dart (no Flutter, Drift, `dart:io`) —
-  `package/`, `config/`, `catalog/`, `install/` (`diffUpdate`, `free_rule.dart`,
-  `ScriptChecker`), `net/`, `run/` (`PluginRunRequest`, `RunOutcome`, `RunFault`,
-  `PluginEngine`, `SourceLyricsPort`), `logs/` (`LogRedactor`), `search/`.
-- `lib/src/plugins/data/`: Drift stores (`store/`), `HttpFetcher` /
-  `PluginHttpClient` (`net/`), install/repo/sweep (`install/`, `repos/`),
-  `RustScriptChecker` (`native/`), `PluginRunner` / `RustPluginEngine` /
-  `HttpPluginFetchHandler` / `StreamFetchHandler` (`run/`), `PluginRunLog` (`logs/`).
+  `package/`, `skins/`, `config/`, `catalog/`, `install/` (`diffUpdate`,
+  `free_rule.dart`, `ScriptChecker`), `net/`, `run/` (`PluginRunRequest`,
+  `RunOutcome`, `RunFault`, `PluginEngine`, `SourceLyricsPort`), `logs/`
+  (`LogRedactor`), `search/`.
+- `lib/src/plugins/data/`: Drift stores (`store/`), skin storage/install/update
+  (`skins/`), `HttpFetcher` / `PluginHttpClient` (`net/`), install/repo/sweep
+  (`install/`, `repos/`), `RustScriptChecker` (`native/`), `PluginRunner` /
+  `RustPluginEngine` / `HttpPluginFetchHandler` / `StreamFetchHandler` (`run/`),
+  `PluginRunLog` (`logs/`).
 - `lib/src/plugins/state/`: Riverpod providers (`pluginServicesProvider`,
   `pluginActionsProvider`, `pluginRunnerProvider`, `remoteSourcesProvider`,
-  `sourceLyricsPortProvider`, `storeViewProvider`, `configFormProvider`).
+  `sourceLyricsPortProvider`, `storeViewProvider`, `configFormProvider`, plus
+  `skins/` providers for the skin store and playback adapter).
 - `lib/src/screens/plugins/`: UI importing only `plugins/{domain,state}`,
-  `packages/hilody_ui`, and settings frames.
+  `packages/hilody_ui`, `screens/store_frame/`, and settings frames.
+- `lib/src/screens/store_frame/`: shared catalog store frame (`StoreFrame`,
+  `StoreRepoBanner`) built on `KPage.slivers` and `KStore*` widgets, reused by
+  both Kho plugin (`StorePage`) and Cửa hàng skin (`SkinStorePage`).
 
 `SourceLyricsPort` (`lib/src/plugins/domain/run/source_lyrics_port.dart`,
 `sourceLyricsPortProvider`) decouples `lyrics` from `online` (`OnlineSourceLyrics`).
@@ -37,8 +43,10 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
 
 - **Raw manifest preservation.** `parseManifest` never re-encodes; storage keeps
   the original `plugin.json` text (leading BOM stripped) so unknown fields
-  survive for future versions. Unknown fields are ignored except inside strict
-  `seekbar` validation.
+  survive for future versions. There are 5 plugin kinds (`lyrics`, `translate`,
+  `ai-translate`, `streaming`, `ai-chat`); legacy `type: seekbar` manifests are
+  refused as `UnsupportedKind('seekbar')` (seek bar skins moved to
+  [skins.md](skins.md)).
 - **Untrusted `metadata.regexp`.** Compiles as a Dart `RegExp` (max 500 code
   points), but must never run unbounded on the UI isolate (see
   [online-sources.md](online-sources.md#ui-architecture-and-state-invariants)).
@@ -53,36 +61,28 @@ Security and parser invariants enforced in `lib/src/plugins/domain/package/`:
   or trailing `.`. `hostSetCovers(consented, candidate)` allows a plain host
   under a consented wildcard, while a wildcard is covered only by the same
   wildcard.
-- **Seekbar and Lottie render-time DoS bounds.** `seekbar` packages carry no
-  `src/*.js` (`CodeNotAllowed`), no `hosts`, and no `config`. `readSeekbarSpec`
-  runs strict at install and lenient at load (`PluginRows.manifestOf` retries
-  with `lenientSeekbar: true` and logs once per plugin without its id). Only
-  referenced `assets/` files are inflated; images are header-checked without
-  decoding (`image_header.dart`: PNG/WebP, no APNG/animated WebP, <= 512 KiB,
-  <= 2048 px/side). `checkLottieFull` (`lottie_rules.dart`) runs at **both**
-  install and load (`SeekSkinLoader.decodeLottie`) and returns canonical
-  re-encoded JSON bytes (`utf8(jsonEncode(tree))`) that the renderer must parse
-  instead of the original file (preventing duplicate-key parser divergence).
-  `lottie` (`^3.8.2`) is confined to `packages/hilody_ui` (`KLottieThumb`).
-- **`PackageProblem` (`package_problem.dart`).** Sealed hierarchy of 20
-  variants (`detail` sanitised, max 200 code points) covering manifest, host,
-  zip, script, and asset rejections.
+- **Shared seekbar/skin asset checks (`seekbar_*.dart`, `lottie_rules.dart`, `image_header.dart`).**
+  Seekbar spec, image header, and Lottie validation helpers stay under
+  `lib/src/plugins/domain/package/` for skins (`readSkinPackage`, see
+  [skins.md](skins.md)). Plugin zips (`readZip` / `readPackage`) inflate only
+  `plugin.json`, `icon.png`, and flat `src/*.js`.
+- **`PackageProblem` (`package_problem.dart`).** Sealed hierarchy covering
+  manifest, host, zip, script, and skin asset rejections (`detail` sanitised,
+  max 200 code points).
 - **Zip bomb and traversal defense (`zip_reader.dart`, `package_reader.dart`).**
-  `readPackage` runs in `Isolate.run` (<= 5 MiB; 1 MiB seekbar).
-  `zip_directory_scan.dart` pre-scans the central directory before `archive`
-  allocates (rejects zip64, multi-disk, > 50 entries, > 1 KiB name/extra/comment,
-  trailing EOCD bytes, header mismatches, overlapping ranges). Every entry name
-  rejects NUL, `\`, leading `/`, drive letters, `..`, symlinks, and
-  case-insensitive duplicates (`UnsafeEntry`). Total declared size across all
-  entries must be <= 5 MiB; separately, `seekbar` packages enforce <= 1 MiB zip
-  and <= 1 MiB unpacked across `plugin.json`, retained `icon.png`, and
-  referenced `assets/` (`readSeekbarAssets`). One wrapper folder is stripped
-  (skipping `__MACOSX/` and `.DS_Store`, which still count toward name/size
-  caps). Only `plugin.json`, `icon.png`, flat `src/*.js` (helpers included), or
-  referenced seekbar `assets/` inflate. Stored/deflate only (unencrypted);
-  deflate streams via `ZLibDecoder().decodeStream(..., raw: true)` into
-  fixed-size `CappedOutput` (never eager `Inflate(bytes)`), checking exact size
-  + CRC32. Bad icons drop silently.
+  `readPackage` runs in `Isolate.run` (<= 5 MiB; `readSkinZip` enforces 1 MiB
+  for skins). `zip_directory_scan.dart` pre-scans the central directory before
+  `archive` allocates (rejects zip64, multi-disk, > 50 entries, > 1 KiB
+  name/extra/comment, trailing EOCD bytes, header mismatches, overlapping
+  ranges). Every entry name rejects NUL, `\`, leading `/`, drive letters, `..`,
+  symlinks, and case-insensitive duplicates (`UnsafeEntry`). Total declared size
+  across all entries must be <= 5 MiB (`1 MiB` for skins). One wrapper folder is
+  stripped (skipping `__MACOSX/` and `.DS_Store`, which still count toward
+  name/size caps). Only `plugin.json`, `icon.png`, and flat `src/*.js` (helpers
+  included) inflate for plugins. Stored/deflate only (unencrypted); deflate
+  streams via `ZLibDecoder().decodeStream(..., raw: true)` into fixed-size
+  `CappedOutput` (never eager `Inflate(bytes)`), checking exact size + CRC32.
+  Bad icons drop silently.
 
 ## Catalog, network, and SSRF policy
 
@@ -92,10 +92,12 @@ Code: `lib/src/plugins/domain/{catalog,net}/` and `lib/src/plugins/data/{net,rep
   <= 500 entries; relative `path`/`icon` resolve against the post-redirect URL
   and store normalized in `plugin_repos.catalog_json` (> 1 MiB fails `tooLarge`).
   Bad `sha256`/size drops the entry; duplicate slugs keep first; bad `icon`
-  drops only the icon. Newer `apiVersion`, unknown `type`, or unsupported
-  `features` (`supportedPluginFeatures = {'seekbar.lottie'}`) stay as
-  `CatalogEntry.needsNewerApp` (non-installable). `canonicalRepoUrl` lower-cases
-  scheme/host, strips default port/fragment/bare `/` for repo identity.
+  drops only the icon. Newer `apiVersion`, unknown `type` (including retired
+  `seekbar` entries if they carry valid hosts), or unsupported `features` stay
+  as `CatalogEntry.needsNewerApp` (non-installable). The same catalog JSON may
+  also carry a `skins` array (see [skins.md](skins.md)). `canonicalRepoUrl`
+  lower-cases scheme/host, strips default port/fragment/bare `/` for repo
+  identity.
 - **Address classes (`address_class.dart`, `address_rules.dart`).** DNS results
   classify as `public`, `local` (loopback, RFC 1918, CGNAT, link-local, ULA,
   site-local), `refused` (`0/8`, `::`, multicast, broadcast, reserved,
@@ -309,11 +311,12 @@ locked before startup scan lands; initial/error state is `RemoteSources.unknown`
 ## Screens and state boundaries
 
 Routes (`lib/src/screens/plugins/plugin_routes.dart`, `PluginPaths`):
-`/settings/plugins` (`?kind=lyrics|translate|streaming|aiChat|seekbar` pre-fills
-first `#tag` via `storeSearchForKind`), `/settings/plugins/repositories`
-(`RepositoriesPage`), `/settings/plugins/p/:installId` (`PluginPage`,
-`?section=config` via `pluginPageLocation`), `/settings/plugins/p/:installId/logs`
-(`PluginLogsPage`).
+`/settings/plugins` (`?kind=lyrics|translate|streaming|aiChat` pre-fills first
+`#tag` via `storeSearchForKind`; unknown kinds such as `seekbar` are ignored),
+`/settings/plugins/repositories` (`RepositoriesPage`, shared with Cửa hàng skin
+at `/settings/skins/repositories`), `/settings/plugins/p/:installId`
+(`PluginPage`, `?section=config` via `pluginPageLocation`),
+`/settings/plugins/p/:installId/logs` (`PluginLogsPage`).
 
 State seams (widgets never import `plugins/data/`; state providers map DB
 errors to `AsyncError` with one type-only log line via `joinAsync` /
@@ -322,13 +325,20 @@ errors to `AsyncError` with one type-only log line via `joinAsync` /
 - `storeOpsProvider`, `storeActionsProvider`, `installOpsProvider`,
   `configOpsProvider`, `storeViewProvider`, `pluginPageProvider`,
   `configFormProvider`, `pluginLogEntriesProvider` / `pluginLogOpsProvider`.
-- Store search (`store_search.dart`) parses `#` kind tags (`lyrics`,
-  `translate`, `streaming`, `aiChat`, `#seekbar`/`#seek`) ANDed with
-  `StoreFilter`; `cosmeticPluginKinds` (`{seekbar}`) hide only among uninstalled
-  entries unless searched/filtered (`storeKindVisible`).
+- Store frame (`StorePage` on `lib/src/screens/store_frame/store_frame.dart`):
+  uses `KPage.slivers` and `KStore*` widgets (`KStoreSection`,
+  `KStoreFilterBody`, `KStoreRefreshingRow`, `KStoreNoMatch`) shared with
+  `SkinStorePage`.
+- Store search and filter (`store_search.dart`, `store_filter.dart`,
+  `store_filter_body.dart`): parses `#` kind tags (`lyrics`, `translate`,
+  `streaming`, `aiChat`; `#seekbar`/`#seek` are plain words) ANDed with
+  `StoreFilter`. `StoreFilter.kinds` defaults to `{}` ("Tất cả"), rendered as
+  the first chip in `Lọc › Loại` followed by the 4 `StoreKindGroup` chips
+  covering all 5 `PluginKind` values (`translate` and `aiTranslate` grouped
+  together). Unknown kinds (`kind == null`, `needsNewerApp`) count only while
+  "Tất cả" is selected and no `#tag` is typed (`storeKindVisible`).
 - `RemovePluginDetails` (`remove/remove_plugin_dialog.dart`) shows deleted vs
-  retained per kind (`seekbar` removes package only and resets seek bar settings
-  via `remove_flow.dart`).
+  retained data per kind.
 - `ConfigCommit` (`config/config_commit.dart`) serializes per-field writes,
   drops superseded pending values, clears overrides equal to defaults, and
   survives editor dispose (`KFieldRows` also commits on dispose).
@@ -336,7 +346,7 @@ errors to `AsyncError` with one type-only log line via `joinAsync` /
 ## Fixture maintenance
 
 `test/plugins/fixtures/manifests/` holds 44 frozen `<type>__<slug>.json`
-manifests (seekbar samples in `test/plugins/fixtures/seekbar/`).
+manifests (skin fixtures live separately in `test/plugins/fixtures/skins/`).
 `test/plugins/domain/manifest_corpus_test.dart` verifies every manifest parses
 and all 13 frozen streaming manifests retain their 10 contract script keys +
 `tab`. To refresh from `hilody-plugins`: copy `src/<type>/<slug>/plugin.json`
