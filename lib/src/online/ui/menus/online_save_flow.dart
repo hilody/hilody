@@ -142,10 +142,11 @@ Future<void> saveToLibraryGuarded(
     cards = saveCardsWithTail(loaded.cards, const []);
     final overflow =
         loaded.truncated ||
+        loaded.stoppedEarly ||
         snapshot.total == null ||
         snapshot.total! > maxPagedRows;
     capped = overflow && cards.length >= maxPagedRows;
-    complete = !capped;
+    complete = !capped && !loaded.stoppedEarly && !loaded.truncated;
   } else {
     cards = saveCardsWithTail(snapshot.cards, const []);
     final overflow =
@@ -181,7 +182,8 @@ Future<void> saveToLibraryGuarded(
   );
 }
 
-Future<({List<OnlineCard> cards, bool truncated})?> _loadAllPages(
+Future<({List<OnlineCard> cards, bool truncated, bool stoppedEarly})?>
+_loadAllPages(
   ProviderContainer container,
   BuildContext root,
   ScaffoldMessengerState messenger,
@@ -255,7 +257,11 @@ Future<({List<OnlineCard> cards, bool truncated})?> _loadAllPages(
       }
       return null;
     }
-    return (cards: state.cards, truncated: state.truncated);
+    return (
+      cards: state.cards,
+      truncated: state.truncated,
+      stoppedEarly: state.stoppedEarly,
+    );
   } finally {
     guard.dispose();
     loader.dispose();

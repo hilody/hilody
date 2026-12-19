@@ -72,6 +72,7 @@ class SaveAllLoader {
     var token = next;
     var seen = seenNext;
     var count = pages;
+    var stoppedEarly = false;
     _set(gen, SaveLoading(cards.length));
     while (token != null) {
       if (!isCurrent()) return _gone(gen, cards.length);
@@ -111,6 +112,7 @@ class SaveAllLoader {
           token = merged.next;
           seen = merged.seenNext;
           count = merged.pages;
+          if (merged.capped) stoppedEarly = true;
           _set(gen, SaveLoading(_shown(cards)));
       }
     }
@@ -119,6 +121,7 @@ class SaveAllLoader {
       SaveDone(
         cards.take(maxPagedRows).toList(),
         truncated: cards.length > maxPagedRows,
+        stoppedEarly: stoppedEarly,
       ),
     );
   }

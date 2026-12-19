@@ -125,7 +125,7 @@ class FakeSavedItems implements SavedItems {
   final unsaved = <SavedRef>[];
   final undone = <Unsave>[];
   final committed = <Unsave>[];
-  int impactResult = 0;
+  UnsaveImpact impactResult = (leaving: 0, total: 0);
   bool unsaveReturnsNull = false;
   Object? readFailure;
   Object? unsaveFailure;
@@ -149,7 +149,7 @@ class FakeSavedItems implements SavedItems {
       Stream.value(saved.contains((ref.kind, ref.remoteId)));
 
   @override
-  Future<int> unsaveImpact(SavedRef ref) async {
+  Future<UnsaveImpact> unsaveImpact(SavedRef ref) async {
     if (unsaveFailure != null) throw unsaveFailure!;
     return impactResult;
   }
@@ -165,8 +165,8 @@ class FakeSavedItems implements SavedItems {
       kind: ref.kind,
       deletedAt: now,
       actionId: 'act-${unsaved.length}',
-      oldAddedAt: impactResult > 0
-          ? {for (var i = 1; i <= impactResult; i++) TrackId(i): 1000}
+      oldAddedAt: impactResult.leaving > 0
+          ? {for (var i = 1; i <= impactResult.leaving; i++) TrackId(i): 1000}
           : const {},
     );
   }

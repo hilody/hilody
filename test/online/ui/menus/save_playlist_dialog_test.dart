@@ -9,6 +9,8 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/source_scripts.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
+import 'package:hilody/src/online/domain/paging/card_page_merge.dart'
+    show maxPagedPages;
 import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/ui/menus/online_save_flow.dart';
@@ -28,16 +30,21 @@ AppLocalizations get _en => lookupAppLocalizations(const Locale('en'));
 
 const _total = 350;
 
-SaveSnapshot _snapshot({String? next = 'p2', int? total = _total}) =>
-    SaveSnapshot(
-      key: albumKey,
-      title: 'After Hours',
-      sourceName: 'Audius',
-      cards: [song('t0')],
-      next: next,
-      seenNext: {?next},
-      total: total,
-    );
+SaveSnapshot _snapshot({
+  String? next = 'p2',
+  int? total = _total,
+  Set<String>? seenNext,
+  int pages = 1,
+}) => SaveSnapshot(
+  key: albumKey,
+  title: 'After Hours',
+  sourceName: 'Audius',
+  cards: [song('t0')],
+  next: next,
+  seenNext: seenNext ?? {?next},
+  pages: pages,
+  total: total,
+);
 
 class _Rig {
   _Rig() : saver = FakeSavePlaylist();
@@ -512,6 +519,37 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'early stop on repeated token passes complete=false to saveItem',
+      (tester) async {
+        final r = await openLib(
+          tester,
+          snapshot: _snapshot(seenNext: const {'p2'}),
+        );
+        await _answerPage(tester, r, ['a', 'b'], next: 'p2');
+        await tester.pumpAndSettle();
+        final call = r.rig.writer.savedItems.single;
+        expect(call.ids, ['t0', 'a', 'b']);
+        expect(call.capped, isFalse);
+        expect(call.complete, isFalse);
+      },
+    );
+
+    testWidgets('early stop on page limit passes complete=false to saveItem', (
+      tester,
+    ) async {
+      final r = await openLib(
+        tester,
+        snapshot: _snapshot(pages: maxPagedPages - 1),
+      );
+      await _answerPage(tester, r, ['a'], next: 'p51');
+      await tester.pumpAndSettle();
+      final call = r.rig.writer.savedItems.single;
+      expect(call.ids, ['t0', 'a']);
+      expect(call.capped, isFalse);
+      expect(call.complete, isFalse);
+    });
 
     testWidgets('Cancel writes nothing and shows library cancelled toast', (
       tester,

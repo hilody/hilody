@@ -1,3 +1,5 @@
+import 'dart:convert' show jsonDecode;
+
 import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +7,7 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/data/membership/saved_item_store.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
@@ -13,6 +16,8 @@ import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_detail.dart';
+import 'package:hilody/src/online/domain/paging/card_page_merge.dart'
+    show maxPagedRows;
 import 'package:hilody/src/online/state/detail/online_detail_controller.dart';
 import 'package:hilody/src/online/state/online_browse_providers.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
@@ -184,6 +189,36 @@ void main() {
   );
 
   testWidgets(
+    'single or final page with more than 1000 tracks refreshes with capped=true and complete=false',
+    (tester) async {
+      final writer = _RecordingRefreshWriter();
+      final h = await pumpDetail(
+        tester,
+        kind: OnlineCardKind.playlist,
+        id: 'pl-overcap',
+        capabilities: allPages,
+        overrides: [onlineTrackWriterProvider.overrideWithValue(writer)],
+      );
+      await h.answer(
+        tester,
+        answerWith(
+          head: _playlistHead,
+          tracks: [for (var i = 0; i < maxPagedRows + 5; i++) albumSong(i)],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(writer.calls, hasLength(1));
+      final call = writer.calls.single;
+      expect(call.cardIds, hasLength(maxPagedRows));
+      expect(call.capped, isTrue);
+      expect(call.complete, isFalse);
+      expect(call.snapshot.capped, isTrue);
+      expect(call.snapshot.trackCount, maxPagedRows);
+    },
+  );
+
+  testWidgets(
     'real DB: saved page refreshes new songs without dropping on partial list; unsaved writes nothing',
     (tester) async {
       late AppDatabase db;
@@ -206,7 +241,7 @@ void main() {
       });
       addTearDown(db.close);
 
-      Future<FakeDetailBrowse> openPage(
+      Future<({FakeDetailBrowse client, ProviderContainer container})> openPage(
         OnlineCardKind kind,
         String remoteId,
       ) async {
@@ -267,12 +302,12 @@ void main() {
         for (var i = 0; i < 10 && client.details.isEmpty; i++) {
           await tester.pump();
         }
-        return client;
+        return (client: client, container: container);
       }
 
       // 1) Unsaved album opened: refreshSavedItem writes zero track rows.
-      final unsavedClient = await openPage(OnlineCardKind.album, 'alb-unsaved');
-      unsavedClient.details.single.answer(
+      final unsaved = await openPage(OnlineCardKind.album, 'alb-unsaved');
+      unsaved.client.details.single.answer(
         answerWith(head: _albumHead, tracks: [albumSong(0), albumSong(1)]),
       );
       await tester.runAsync(settle);
@@ -284,7 +319,8 @@ void main() {
         isEmpty,
       );
 
-      // 2) Save a playlist with [t0, t1], then open its page returning page 1 [t0, t2] with next='p2'.
+      // 2) Save a capped paged playlist (trackCount=1000, capped=true), then
+      //    open its page returning page 1 [t0, t2] with next='p2'.
       await tester.runAsync(
         () => writer.saveItem(
           installId,
@@ -293,17 +329,17 @@ void main() {
           snapshot: const SavedItemSnapshot(
             title: "Today's Top Hits",
             artistLine: 'Curator',
-            trackCount: 2,
-            capped: false,
+            trackCount: maxPagedRows,
+            capped: true,
           ),
           cards: [albumSong(0), albumSong(1)],
-          complete: true,
-          capped: false,
+          complete: false,
+          capped: true,
         ),
       );
 
-      final savedClient = await openPage(OnlineCardKind.playlist, 'pl-saved');
-      savedClient.details.single.answer(
+      final saved = await openPage(OnlineCardKind.playlist, 'pl-saved');
+      saved.client.details.single.answer(
         answerWith(
           head: _playlistHead,
           tracks: [albumSong(0), albumSong(2)],
@@ -313,7 +349,8 @@ void main() {
       await tester.runAsync(settle);
       await tester.pumpAndSettle();
 
-      // Partial load: t2 added to Library AND t1 is NOT dropped from saved_item_tracks!
+      // Partial load: t2 added to Library, t1 is NOT dropped, and saved
+      // trackCount / capped stay 1000 / true instead of page 1's 2 / false.
       final visible = (await tester.runAsync(
         () => songIds(
           db,
@@ -328,6 +365,26 @@ void main() {
         pluginSourceAccount(pluginRow),
         installId,
       );
+      final plSavedUid = savedItemUid(
+        srcUid,
+        SavedItemKind.playlistRemote,
+        'pl-saved',
+      );
+      final afterPage1Snap = SavedItemSnapshot.fromJson(
+        jsonDecode(
+          (await tester.runAsync(
+            () => db
+                .customSelect(
+                  'SELECT snapshot_json FROM saved_items WHERE uid = ?',
+                  variables: [Variable.withString(plSavedUid)],
+                )
+                .getSingle(),
+          ))!.read<String>('snapshot_json'),
+        ) as Map<String, Object?>,
+      );
+      expect(afterPage1Snap.trackCount, maxPagedRows);
+      expect(afterPage1Snap.capped, isTrue);
+
       final heldRows = (await tester.runAsync(
         () => db
             .customSelect(
@@ -335,15 +392,7 @@ void main() {
               'JOIN saved_items si ON si.id = sit.saved_item_id '
               'JOIN tracks t ON t.id = sit.track_id '
               'WHERE si.uid = ? AND sit.deleted_at IS NULL',
-              variables: [
-                Variable.withString(
-                  savedItemUid(
-                    srcUid,
-                    SavedItemKind.playlistRemote,
-                    'pl-saved',
-                  ),
-                ),
-              ],
+              variables: [Variable.withString(plSavedUid)],
             )
             .get(),
       ))!;
@@ -351,6 +400,108 @@ void main() {
         heldRows.map((r) => r.read<String>('locator')),
         unorderedEquals(['t0', 't1', 't2']),
       );
+
+      // Loading the final page (next: null) completes the refresh and updates
+      // trackCount and capped to the complete totals.
+      final savedKey = (
+        browse: (
+          installId: installId,
+          installedAt: pluginRow.installedAt,
+          packageSha256: pluginRow.packageSha256,
+        ),
+        kind: OnlineCardKind.playlist,
+        id: 'pl-saved',
+      );
+      saved.container.read(onlineDetailProvider(savedKey).notifier).loadMore();
+      await tester.pump();
+      saved.client.details.last.answer(
+        answerWith(head: _playlistHead, tracks: [albumSong(3)]),
+      );
+      await tester.runAsync(settle);
+      await tester.pumpAndSettle();
+      final afterCompleteSnap = SavedItemSnapshot.fromJson(
+        jsonDecode(
+          (await tester.runAsync(
+            () => db
+                .customSelect(
+                  'SELECT snapshot_json FROM saved_items WHERE uid = ?',
+                  variables: [Variable.withString(plSavedUid)],
+                )
+                .getSingle(),
+          ))!.read<String>('snapshot_json'),
+        ) as Map<String, Object?>,
+      );
+      expect(afterCompleteSnap.trackCount, 3);
+      expect(afterCompleteSnap.capped, isFalse);
+
+      // 3) Refresh during an un-save Undo window (tombstoned saved_items row)
+      //    writes nothing and does not revive the item.
+      final store = SavedItemStore(db);
+      final undoRef = (
+        sourceUid: srcUid,
+        kind: SavedItemKind.playlistRemote,
+        remoteId: 'pl-undo',
+      );
+      await tester.runAsync(
+        () => writer.saveItem(
+          installId,
+          kind: undoRef.kind,
+          remoteId: undoRef.remoteId,
+          snapshot: const SavedItemSnapshot(
+            title: 'Undo Mix',
+            artistLine: 'Curator',
+            trackCount: 1,
+            capped: false,
+          ),
+          cards: [albumSong(10)],
+          complete: true,
+          capped: false,
+        ),
+      );
+      final receipt = await tester.runAsync(() => store.unsave(undoRef, 2500));
+      expect(receipt, isNotNull);
+
+      final undoPage = await openPage(OnlineCardKind.playlist, 'pl-undo');
+      undoPage.client.details.single.answer(
+        answerWith(head: _playlistHead, tracks: [albumSong(10), albumSong(11)]),
+      );
+      await tester.runAsync(settle);
+      await tester.pumpAndSettle();
+
+      // New song t11 was NOT written and t10 stays out of Library.
+      final undoTracks = (await tester.runAsync(
+        () => db
+            .customSelect(
+              "SELECT locator, in_library FROM tracks WHERE locator IN ('t10', 't11')",
+            )
+            .get(),
+      ))!;
+      expect(
+        undoTracks.map(
+          (r) => (r.read<String>('locator'), r.read<int>('in_library')),
+        ),
+        [('t10', 0)],
+      );
+      final undoRow = (await tester.runAsync(
+        () => db
+            .customSelect(
+              'SELECT deleted_at FROM saved_items WHERE uid = ?',
+              variables: [
+                Variable.withString(
+                  savedItemUid(srcUid, undoRef.kind, undoRef.remoteId),
+                ),
+              ],
+            )
+            .getSingle(),
+      ))!;
+      expect(undoRow.readNullable<int>('deleted_at'), 2500);
+      expect(
+        await tester.runAsync(
+          () => store.savedRemoteIds(srcUid, undoRef.kind, [undoRef.remoteId]),
+        ),
+        isEmpty,
+      );
+
       await tester.runAsync(() async {
         await expectLibraryMembershipInvariant(db);
         await expectSavedItemInvariant(db);

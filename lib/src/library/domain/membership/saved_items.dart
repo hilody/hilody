@@ -96,9 +96,13 @@ class Unsave {
       Object.hash(itemId, kind, deletedAt, actionId, _dates.hash(oldAddedAt));
 }
 
+/// Impact of un-saving a remote album or playlist: [leaving] remote library
+/// songs would leave the Library, out of [total] live songs of the item.
+typedef UnsaveImpact = ({int leaving, int total});
+
 /// Read and un-save port for saved remote albums and playlists.
 abstract interface class SavedItems {
-  Future<int> unsaveImpact(SavedRef ref);
+  Future<UnsaveImpact> unsaveImpact(SavedRef ref);
   Future<Unsave?> unsave(SavedRef ref, int now);
   Future<void> undoUnsave(Unsave receipt, int now);
   Future<void> commitUnsave(Unsave receipt);

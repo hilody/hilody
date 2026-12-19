@@ -117,6 +117,7 @@ Future<({SavedRef? ref, bool saved})> onlineSavedStateOf(
 }) async {
   final savedKind = savedItemKindOf(kind);
   if (savedKind == null) return (ref: null, saved: false);
+  final watch = timeout == null ? null : (Stopwatch()..start());
   final row = await _readInstalledPlugin(
     container,
     installId,
@@ -135,9 +136,19 @@ Future<({SavedRef? ref, bool saved})> onlineSavedStateOf(
     ref.kind,
     [ref.remoteId],
   );
-  final savedIds = timeout == null
+  final Duration? remaining;
+  if (timeout == null) {
+    remaining = null;
+  } else {
+    final left = timeout - watch!.elapsed;
+    if (left <= Duration.zero) {
+      throw TimeoutException('saved state read timed out', timeout);
+    }
+    remaining = left;
+  }
+  final savedIds = remaining == null
       ? await future
-      : await future.timeout(timeout);
+      : await future.timeout(remaining);
   return (ref: ref, saved: savedIds.contains(ref.remoteId));
 }
 
@@ -157,7 +168,7 @@ Future<({SavedRef? ref, bool saved})> readOnlineSavedStateOrUnsaved(
       kind,
       remoteId,
       timeout: timeout,
-    ).timeout(timeout);
+    );
   } on Object catch (e) {
     _log.warning('saved state check failed: ${e.runtimeType}');
     return (ref: null, saved: false);

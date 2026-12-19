@@ -204,13 +204,14 @@ trio). Readers always use stored columns and never recompute keys. Changing
     warning in `remoteBody` when `savedHeld` is non-empty) with one Undo
     SnackBar and commits remote tombstones on close.
     Saved-collection UI flows (`saved_item_flows.dart`): `saveItemAndSay` runs
-    a save writer closure and shows a plain Q5 toast (`saveItemToastText`,
+    a save writer closure and shows a plain save toast (`saveItemToastText`,
     covering all-new, partial, none-new, paged, and 1,000-song cap variants;
     errors log `runtimeType` only and show `libraryAddToLibraryFailed`);
-    `unsaveItemAndSay` reads `SavedItems.unsaveImpact` (skipping the dialog when
-    `0` songs leave, otherwise confirming via non-destructive `confirmAction`
-    with `unsaveDialogText`), calls `SavedItems.unsave` (`null` = already
-    un-saved, shows nothing), removes released songs from
+    `unsaveItemAndSay` reads `SavedItems.unsaveImpact` (`leaving`, `total`)
+    (skipping the dialog when `0` songs leave, otherwise confirming via
+    non-destructive `confirmAction` with `unsaveDialogText` and showing the
+    stay note only when `leaving < total`), calls `SavedItems.unsave` (`null` =
+    already un-saved, shows nothing), removes released songs from
     `librarySelectionProvider`, and shows an Undo SnackBar (`undoUnsave` /
     `commitUnsave` on close).
   - Save-as-new-playlist undo (`OnlineTrackWriter.saveAsNewPlaylist` /

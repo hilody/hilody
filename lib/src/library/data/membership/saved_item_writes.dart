@@ -126,8 +126,8 @@ Stream<bool> watchSavedQuery(AppDatabase db, SavedRef ref) {
 }
 
 /// Number of remote library songs that would leave the Library if [ref] were
-/// un-saved right now.
-Future<int> unsaveImpactQuery(AppDatabase db, SavedRef ref) async {
+/// un-saved right now, alongside the item's total live songs in the Library.
+Future<UnsaveImpact> unsaveImpactQuery(AppDatabase db, SavedRef ref) async {
   requireSavedItemKind(ref.kind);
   final uid = savedItemUid(ref.sourceUid, ref.kind, ref.remoteId);
   final item = await db
@@ -137,23 +137,38 @@ Future<int> unsaveImpactQuery(AppDatabase db, SavedRef ref) async {
         variables: [Variable.withString(uid), Variable.withString(ref.kind)],
       )
       .getSingleOrNull();
-  if (item == null) return 0;
+  if (item == null) return (leaving: 0, total: 0);
   final itemId = item.read<int>('id');
   final row = await db
       .customSelect(
-        'SELECT COUNT(*) AS n '
+        'SELECT COUNT(*) AS total, '
+        'COALESCE(SUM(CASE '
+        'WHEN sit.kept = 0 '
+        'AND NOT ${remoteTrackHeldSql('t.id', excludeItemParam: true)} '
+        'THEN 1 ELSE 0 END), 0) AS leaving '
         'FROM saved_item_tracks sit '
         'JOIN tracks t ON t.id = sit.track_id '
         'WHERE sit.saved_item_id = ? '
         'AND sit.deleted_at IS NULL '
-        'AND sit.kept = 0 '
         "AND t.status = 'remote' "
-        'AND t.in_library = 1 '
-        'AND NOT ${remoteTrackHeldSql('t.id', excludeItemParam: true)}',
+        'AND t.in_library = 1',
         variables: [Variable.withInt(itemId), Variable.withInt(itemId)],
       )
       .getSingle();
-  return row.read<int>('n');
+  return (leaving: row.read<int>('leaving'), total: row.read<int>('total'));
+}
+
+({int trackCount, bool capped})? _readSavedSnapshotTotals(String raw) {
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, Object?>) return null;
+    final count = decoded['trackCount'];
+    final capped = decoded['capped'];
+    if (count is! int || capped is! bool) return null;
+    return (trackCount: count, capped: capped);
+  } on FormatException {
+    return null;
+  }
 }
 
 /// Saves or refreshes a remote album or playlist and updates library
@@ -202,7 +217,7 @@ Future<SavedItemSave?> saveItemWrite(
 
   final existing = await db
       .customSelect(
-        'SELECT si.id, si.deleted_at, '
+        'SELECT si.id, si.deleted_at, si.snapshot_json, '
         'EXISTS ('
         'SELECT 1 FROM saved_item_tracks sit '
         'WHERE sit.saved_item_id = si.id AND sit.deleted_at IS NULL'
@@ -313,11 +328,31 @@ Future<SavedItemSave?> saveItemWrite(
     );
   } else {
     itemId = existingId!;
+    // Partial uncapped refreshes only see a subset of the remote list, so keep
+    // the previously saved trackCount and capped flags until a complete or
+    // capped refresh establishes the new totals.
+    var updatedSnapshotJson = snapshotJson;
+    if (!effectiveComplete && !effectiveCapped) {
+      final prevTotals = _readSavedSnapshotTotals(
+        existing.read<String>('snapshot_json'),
+      );
+      if (prevTotals != null) {
+        updatedSnapshotJson = jsonEncode(
+          SavedItemSnapshot(
+            title: persistedSnapshot.title,
+            artistLine: persistedSnapshot.artistLine,
+            year: persistedSnapshot.year,
+            trackCount: prevTotals.trackCount,
+            capped: prevTotals.capped,
+          ).toJson(),
+        );
+      }
+    }
     await writeNotifyingOnChange(
       db,
       'UPDATE saved_items SET snapshot_json = ?, updated_at = ? WHERE id = ?',
       [
-        Variable.withString(snapshotJson),
+        Variable.withString(updatedSnapshotJson),
         Variable.withInt(now),
         Variable.withInt(itemId),
       ],

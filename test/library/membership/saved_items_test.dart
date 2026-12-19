@@ -398,8 +398,8 @@ void main() {
     // Deliberately inconsistent fixture: alreadyOut is already out of Library.
     await seedInconsistentOutOfLibrary(alreadyOut);
 
-    // Candidates expected: plain, inQueue, inMood (3 songs).
-    expect(await store.unsaveImpact(refA), 3);
+    // Candidates expected: plain, inQueue, inMood (3 leaving out of 7 live in Library).
+    expect(await store.unsaveImpact(refA), (leaving: 3, total: 7));
 
     final receipt = await unsave(refA, 3000);
     expect(receipt, isNotNull);
@@ -416,7 +416,7 @@ void main() {
 
     // Second un-save returns null.
     expect(await unsave(refA, 3500), isNull);
-    expect(await store.unsaveImpact(refA), 0);
+    expect(await store.unsaveImpact(refA), (leaving: 0, total: 0));
   });
 
   test(
@@ -608,7 +608,16 @@ void main() {
       remoteId: 'pl-2',
     );
 
-    await save(refA, [t1, t2, t3], now: 1000);
+    // Partial refresh preserves saved trackCount and capped flags until a
+    // complete or capped refresh runs, while updating title/artist metadata.
+    const bigCappedSnap = SavedItemSnapshot(
+      title: 'Old Title',
+      artistLine: 'Old Curator',
+      year: 2021,
+      trackCount: 1000,
+      capped: true,
+    );
+    await save(refA, [t1, t2, t3], snapshot: bigCappedSnap, now: 1000);
     await save(refB, [t3], now: 1100);
     expect((await rowsOf(refB)).single.kept, 0);
 
@@ -622,14 +631,30 @@ void main() {
     ]);
     await expectSavedItemInvariant(db);
 
-    // Partial refresh (complete: false): adds t4, skips tombstoned t2, does NOT drop t3.
+    // Partial refresh (complete: false): adds t4, skips tombstoned t2, does NOT drop t3,
+    // and keeps the previously saved trackCount (1000) and capped (true).
     final partial = await refresh(
       refA,
       [t4, t2, t1],
+      snapshot: const SavedItemSnapshot(
+        title: 'Renamed Mix',
+        artistLine: 'New Curator',
+        year: 2024,
+        trackCount: 3,
+        capped: false,
+      ),
       complete: false,
       now: 2000,
     );
     expect(partial, (added: 1, already: 2, capped: false));
+    final partialSnap = SavedItemSnapshot.fromJson(
+      jsonDecode((await itemOf(refA)).snapshotJson) as Map<String, Object?>,
+    );
+    expect(partialSnap.title, 'Renamed Mix');
+    expect(partialSnap.artistLine, 'New Curator');
+    expect(partialSnap.year, 2024);
+    expect(partialSnap.trackCount, 1000);
+    expect(partialSnap.capped, isTrue);
     expect((await readTrack(t4)).inLibrary, 1);
     expect((await readTrack(t2)).inLibrary, 0);
     final afterPartial = {
@@ -709,7 +734,7 @@ void main() {
     expect((await rowsOf(refB)).single.kept, 1);
 
     // Un-saving refB now keeps t3 because it was pinned!
-    expect(await store.unsaveImpact(refB), 0);
+    expect(await store.unsaveImpact(refB), (leaving: 0, total: 1));
     await unsave(refB, 3500);
     expect((await readTrack(t3)).inLibrary, 1);
 
@@ -864,7 +889,7 @@ void main() {
       {'alb-removed-src'},
     );
     expect(await store.watchSaved(ref).first, isTrue);
-    expect(await store.unsaveImpact(ref), 1);
+    expect(await store.unsaveImpact(ref), (leaving: 1, total: 1));
 
     final receipt = await unsave(ref, 3000);
     expect(receipt, isNotNull);
@@ -962,7 +987,7 @@ void main() {
     await expectSavedItemInvariant(db);
     expect((await readTrack(t1)).inLibrary, 0);
     expect((await readTrack(t2)).inLibrary, 1);
-    expect(await store.unsaveImpact(ref), 1);
+    expect(await store.unsaveImpact(ref), (leaving: 1, total: 1));
 
     // Un-save removes only t2; t1 is not in oldAddedAt.
     final unsaveReceipt = await unsave(ref, 3000);
@@ -1016,7 +1041,7 @@ void main() {
       remoteId: 'cross-pin',
     );
     await save(ref, [t1, t2], now: 1000);
-    expect(await store.unsaveImpact(ref), 2);
+    expect(await store.unsaveImpact(ref), (leaving: 2, total: 2));
 
     // Explicit add pins t1 even though it is already in Library.
     expect(await membership.addRemote([t1], 2000), (
@@ -1024,7 +1049,7 @@ void main() {
       already: 1,
       notRemote: 0,
     ));
-    expect(await store.unsaveImpact(ref), 1);
+    expect(await store.unsaveImpact(ref), (leaving: 1, total: 2));
 
     final receipt = await unsave(ref, 3000);
     expect(receipt!.oldAddedAt.keys, [t2]);

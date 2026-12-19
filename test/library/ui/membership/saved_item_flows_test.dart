@@ -71,13 +71,13 @@ Future<BuildContext> _pumpHost(
 }
 
 class _StubSavedItems implements SavedItems {
-  int impact = 0;
+  UnsaveImpact impact = (leaving: 0, total: 0);
   bool unsaveReturnsNull = false;
   bool undoThrows = false;
   int commitCalls = 0;
 
   @override
-  Future<int> unsaveImpact(SavedRef ref) async => impact;
+  Future<UnsaveImpact> unsaveImpact(SavedRef ref) async => impact;
 
   @override
   Future<Unsave?> unsave(SavedRef ref, int now) async {
@@ -117,7 +117,7 @@ Future<List<TrackId>> _visibleIds(AppDatabase db) =>
 
 void main() {
   group('saveItemAndSay', () {
-    testWidgets('shows Q5 toast variants and failed toast on errors', (
+    testWidgets('shows save toast variants and failed toast on errors', (
       tester,
     ) async {
       final db = openTestDb();
@@ -171,6 +171,9 @@ void main() {
         const OnlineWriteRefused('changed'),
         StateError('disk'),
       ]) {
+        ScaffoldMessenger.of(ctx).removeCurrentSnackBar();
+        await tester.pumpAndSettle();
+        expect(find.text('Không thêm được bài vào thư viện'), findsNothing);
         final res = await saveItemAndSay(
           ctx,
           () async => throw err,
@@ -420,8 +423,43 @@ void main() {
     );
 
     testWidgets(
+      'all songs leaving omits stay note; confirming removes all songs',
+      (tester) async {
+        // Neither r1 nor r2 has another holder -> leaving == total (2 == 2).
+        final ctx = await _pumpHost(tester, container);
+        final flow = unsaveItemAndSay(
+          ctx,
+          ref,
+          name: 'After Hours',
+          now: () => 2000,
+          container: container,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Bỏ 2 bài khỏi thư viện?'), findsOneWidget);
+        expect(
+          find.text('2 bài của “After Hours” sẽ không còn trong Thư viện.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.'),
+          findsNothing,
+        );
+        expect(find.byType(KDestructiveButton), findsNothing);
+        await tester.tap(find.text('Bỏ 2 bài'));
+        await tester.pumpAndSettle();
+        expect(await flow, isTrue);
+        expect(await _visibleIds(db), isEmpty);
+        await checkInvariants();
+      },
+    );
+
+    testWidgets(
       'un-save dialog fits 320 dp at 200 % text with reachable buttons',
       (tester) async {
+        // Favorite r1 so the stay note is rendered (longest dialog layout).
+        await container.read(favoritesControllerProvider).setFavorite([
+          r1,
+        ], true);
         final ctx = await _pumpHost(
           tester,
           container,
@@ -436,8 +474,12 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        expect(
+          find.text('Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.'),
+          findsOneWidget,
+        );
         expect(find.text('Huỷ').hitTestable(), findsOneWidget);
-        expect(find.text('Bỏ 2 bài').hitTestable(), findsOneWidget);
+        expect(find.text('Bỏ 1 bài').hitTestable(), findsOneWidget);
         await tester.tap(find.text('Huỷ'));
         await tester.pumpAndSettle();
         expect(await flow, isFalse);

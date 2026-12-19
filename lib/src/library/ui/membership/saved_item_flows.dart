@@ -56,10 +56,11 @@ Future<SavedItemSave?> saveItemAndSay(
 
 /// Un-saves [ref] (a remote album or playlist) from the library.
 ///
-/// - When no unheld songs leave the library (`unsaveImpact == 0`), un-saves
+/// - When no unheld songs leave the library (`impact.leaving == 0`), un-saves
 ///   immediately without a confirmation dialog.
-/// - When one or more unheld songs would leave (`unsaveImpact > 0`), asks via
-///   [confirmAction] with a normal (non-destructive) confirm button.
+/// - When one or more unheld songs would leave (`impact.leaving > 0`), asks via
+///   [confirmAction] with a normal (non-destructive) confirm button, showing
+///   the stay note only when some live songs remain (`leaving < total`).
 /// - When [SavedItems.unsave] returns `null` (already un-saved), shows nothing.
 /// - Otherwise drops removed songs from active selection and shows an Undo
 ///   SnackBar whose close commits the tombstone.
@@ -86,9 +87,9 @@ Future<bool> unsaveItemAndSay(
   final doneMessage = l10n.libraryRemovedOne(name);
   int readNow() => now?.call() ?? DateTime.now().millisecondsSinceEpoch;
 
-  final int leaving;
+  final UnsaveImpact impact;
   try {
-    leaving = await savedItems.unsaveImpact(ref);
+    impact = await savedItems.unsaveImpact(ref);
   } on Object catch (e) {
     _log.warning('reading unsave impact failed: ${e.runtimeType}');
     if (messenger != null && messenger.mounted) {
@@ -97,9 +98,14 @@ Future<bool> unsaveItemAndSay(
     return false;
   }
 
-  if (leaving > 0) {
+  if (impact.leaving > 0) {
     if (!root.mounted) return false;
-    final dialogText = unsaveDialogText(l10n, count: leaving, name: name);
+    final dialogText = unsaveDialogText(
+      l10n,
+      count: impact.leaving,
+      name: name,
+      showStayNote: impact.leaving < impact.total,
+    );
     final confirmed = await confirmAction(
       root,
       title: dialogText.title,

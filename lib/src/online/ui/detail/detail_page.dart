@@ -126,8 +126,10 @@ class _LoadedState extends ConsumerState<_Loaded> {
   ) async {
     if (!mounted) return;
     final cappedCards = tracks.take(maxPagedRows).toList();
-    final hitCap = loaded.capped && cappedCards.length >= maxPagedRows;
-    final complete = loaded.next == null && !loaded.capped;
+    final truncated = tracks.length > maxPagedRows;
+    final hitCap =
+        truncated || (loaded.capped && cappedCards.length >= maxPagedRows);
+    final complete = loaded.next == null && !loaded.capped && !hitCap;
     final snapshot = SavedItemSnapshot(
       title: loaded.header.title,
       artistLine: savedArtistLine(

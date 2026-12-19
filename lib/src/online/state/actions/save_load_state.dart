@@ -16,12 +16,20 @@ final class SaveLoading extends SaveLoad {
 /// Every page is read (or paging stopped): [cards] are the track cards to
 /// save, at most [maxPagedRows].
 final class SaveDone extends SaveLoad {
-  const SaveDone(this.cards, {this.truncated = false});
+  const SaveDone(
+    this.cards, {
+    this.truncated = false,
+    this.stoppedEarly = false,
+  });
 
   final List<OnlineCard> cards;
 
   /// More cards were loaded than [cards] holds (cut at [maxPagedRows]).
   final bool truncated;
+
+  /// Paging stopped while the source still offered a next page (a cap, a
+  /// repeated token, the page limit, or an empty page).
+  final bool stoppedEarly;
 }
 
 /// A page failed, or the plugin went away ([OnlineFailureKind.pluginMissing]).
