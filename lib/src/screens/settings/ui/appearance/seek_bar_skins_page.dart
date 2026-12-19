@@ -180,12 +180,16 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final includeBuiltins = ref.watch(seekSkinRandomBuiltinsProvider);
     final installedAsync = ref.watch(installedSkinSeekStylesProvider);
     final failures = ref.watch(skinDecodeFailuresProvider);
-    final readableCount = installedAsync.hasValue
+    final installedKnown =
+        installedAsync.hasValue &&
+        !installedAsync.hasError &&
+        !installedAsync.isLoading;
+    final readableCount = installedKnown
         ? readableRandomSkins(
             installedAsync.requireValue,
             failures.reconciled(installedAsync.requireValue.byId),
           ).length
-        : 0;
+        : null;
     final description = _activeDescription(l10n, resolved);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     return SettingsScaffold(
@@ -415,15 +419,23 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
 
   Widget _randomRow(
     AppLocalizations l10n,
-    int readableCount,
+    int? readableCount,
     bool includeBuiltins,
     bool randomActive,
   ) {
-    final canEnable = canEnableRandomSeekStyle(
-      readableSkinCount: readableCount,
-      includeBuiltins: includeBuiltins,
-    );
-    final subtitle = !canEnable
+    final known = readableCount != null;
+    final canEnable = includeBuiltins
+        ? canEnableRandomSeekStyle(
+            readableSkinCount: readableCount ?? 0,
+            includeBuiltins: true,
+          )
+        : known &&
+              canEnableRandomSeekStyle(
+                readableSkinCount: readableCount,
+                includeBuiltins: false,
+              );
+    final knownInsufficient = known && !canEnable;
+    final subtitle = knownInsufficient
         ? l10n.skinsRandomSwitchNeedTwo
         : includeBuiltins
         ? l10n.skinsRandomSwitchSubtitleBuiltins
@@ -432,7 +444,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       title: Text(l10n.skinsRandomSwitchTitle),
       subtitle: Text(subtitle),
       switchLabel: l10n.skinsRandomSwitchTitle,
-      lockedLabel: canEnable ? null : l10n.skinsRandomSwitchNeedTwo,
+      lockedLabel: knownInsufficient ? l10n.skinsRandomSwitchNeedTwo : null,
       value: canEnable && randomActive,
       onChanged: canEnable
           ? (v) => _logWriteFailure(
@@ -460,6 +472,17 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
             showAppSnackBarOn(
               ScaffoldMessenger.of(context),
               l10n.skinsRandomTurnedOffNeedTwo,
+            );
+          } else if (result.deferredTurnedOffRandom case final deferred?) {
+            unawaited(
+              deferred.then((turnedOff) {
+                if (turnedOff && mounted) {
+                  showAppSnackBarOn(
+                    ScaffoldMessenger.of(context),
+                    AppLocalizations.of(context).skinsRandomTurnedOffNeedTwo,
+                  );
+                }
+              }),
             );
           }
         },

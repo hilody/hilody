@@ -69,29 +69,6 @@ SeekStyleChoice? pickRandomSeekStyle(
   return candidates[index < 0 ? index + candidates.length : index];
 }
 
-/// Picks one skin from [readable] without repeating [excludeInstallId].
-///
-/// Returns null when fewer than [minReadableSkinsForRandom] skins are
-/// readable.
-InstalledSkinSeekStyle? pickRandomSkin(
-  List<InstalledSkinSeekStyle> readable, {
-  String? excludeInstallId,
-  required SeekRandomPickFn nextInt,
-}) {
-  final picked = pickRandomSeekStyle(
-    readable,
-    includeBuiltins: false,
-    exclude: excludeInstallId == null ? null : SkinSeekStyle(excludeInstallId),
-    nextInt: nextInt,
-  );
-  if (picked case SkinSeekStyle(:final installId)) {
-    for (final skin in readable) {
-      if (skin.installId == installId) return skin;
-    }
-  }
-  return null;
-}
-
 /// The [SeekStyleChoice] represented by a drawn style.
 SeekStyleChoice choiceOfDrawnStyle(DrawnSeekStyle drawn) => switch (drawn) {
   DrawnBuiltin(:final style) => BuiltinSeekStyle(style),
@@ -204,10 +181,6 @@ class SeekRandomState {
   /// Whether random-per-song is actively supplying a style.
   bool get active => current != null;
 
-  /// The [SeekStyleChoice] of [current], or null when inactive.
-  SeekStyleChoice? get currentChoice =>
-      current == null ? null : choiceOfDrawnStyle(current!);
-
   @override
   bool operator ==(Object other) =>
       other is SeekRandomState &&
@@ -227,14 +200,22 @@ class SeekRandomBuiltinsResult {
   const SeekRandomBuiltinsResult({
     required this.turnedOffRandom,
     required this.persisted,
+    this.deferredTurnedOffRandom,
   });
 
-  /// True when disabling built-in styles also turned random-per-song off
-  /// because fewer than [minReadableSkinsForRandom] readable skins remained.
+  /// True when disabling built-in styles immediately turned random-per-song off
+  /// because a confirmed skin list had fewer than [minReadableSkinsForRandom]
+  /// readable skins.
   final bool turnedOffRandom;
 
   /// Completes when the settings store writes finish.
   final Future<void> persisted;
+
+  /// Non-null when disabling built-in styles while the installed skin list was
+  /// still unknown (initial loading or read error); completes with `true` if a
+  /// later confirmed list turns random off for this request, or `false` if
+  /// random stays on or a newer change supersedes this request.
+  final Future<bool>? deferredTurnedOffRandom;
 }
 
 /// Result of a manual style choice (tapping a card or pressing "Use" in

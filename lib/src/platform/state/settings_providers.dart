@@ -34,6 +34,12 @@ class SettingNotifier<T> extends Notifier<T> {
     state = value;
     return writeSetting(store, setting, value);
   }
+
+  /// Reconciles the in-memory [state] with the current value in the store
+  /// without issuing a write.
+  void syncFromStore() {
+    state = readSetting(ref.read(settingsStoreProvider), setting);
+  }
 }
 
 /// Declare once per setting as a top-level final:

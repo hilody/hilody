@@ -1295,6 +1295,51 @@ void main() {
           harness.container.read(seekStyleChoiceProvider),
           const BuiltinSeekStyle(SeekBarStyle.dots),
         );
+
+        // Third case: random is ON with 2 skins, user starts Install and use,
+        // then enables "Include built-in styles" before install completes ->
+        // install completion must not turn random off or overwrite the choice.
+        final held3 = sampleHeldSkin(
+          token: 'tok-superseded-builtins',
+          installId: aurora.installId,
+          package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+        );
+        final gate3 = Completer<SkinInstallResult>();
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held3);
+        fixture.skinOps.onInstall = (_) => gate3.future;
+
+        unawaited(
+          harness.router.push(
+            SkinPaths.preview,
+            extra: CatalogSkinPreviewTarget(aurora),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pump();
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+
+        await harness.container
+            .read(seekRandomStateProvider.notifier)
+            .setIncludeBuiltins(true)
+            .persisted;
+        await tester.pump();
+
+        gate3.complete(
+          SkinInstalled(aurora.installId, InstallOutcome.installed),
+        );
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+
+        expect(harness.container.read(seekSkinRandomBuiltinsProvider), isTrue);
+        expect(harness.container.read(seekSkinRandomProvider), isTrue);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          const BuiltinSeekStyle(SeekBarStyle.dots),
+        );
       },
     );
 
