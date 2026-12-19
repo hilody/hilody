@@ -407,6 +407,88 @@ void main() {
       expect(h.c.queueState.current, 2);
     });
 
+    test('a gone stream cut mid-song followed by an already-gone track keeps the first gone title', () async {
+      final port = _CloudPort();
+      late TrackId t0, t1, t2;
+      late Uri uri0;
+      const originA = CloudOrigin('src:nav-a', kind: SourceKind.subsonic);
+      final h = await Harness.create(
+        tracks: 0,
+        remote: port,
+        prepare: (h) async {
+          final srcId = await addSource(
+            h.db,
+            kind: SourceKind.subsonic,
+            uid: originA.sourceUid,
+            name: 'Navidrome',
+            root: 'https://nav-a.example',
+          );
+          await addMount(h.db, srcId, root: 'https://nav-a.example');
+          t0 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 'song-0',
+              title: 'Shape of You',
+              status: TrackStatus.remote,
+            ),
+          );
+          t1 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 'song-1',
+              title: 'Bare',
+              status: TrackStatus.remote,
+            ),
+          );
+          t2 = TrackId(
+            await addTrack(
+              h.db,
+              srcId,
+              locator: 'song-2',
+              title: 'Playable',
+              status: TrackStatus.remote,
+            ),
+          );
+          await (h.db.update(h.db.tracks)..where((t) => t.id.equals(t1.value)))
+              .write(const TracksCompanion(scanError: Value('cloud_gone')));
+          uri0 = port.uriFor(originA, 'song-0');
+          port.names[originA] = 'Navidrome';
+          port.failures[uri0] = const RemoteFailure(
+            RemoteFailureKind.track,
+            origin: originA,
+            sourceName: 'Navidrome',
+            cause: RemoteFailureCause.gone,
+            code: 'gone',
+          );
+        },
+      );
+      addTearDown(h.close);
+
+      await h.c.playTracks([
+        t0,
+        t1,
+        t2,
+      ], context: const PlayContext(PlayContextKind.songs));
+      await _settle(h);
+      final cut = h.loadedToken;
+      h.engine.emit(EngineLoaded(cut, const Duration(minutes: 3)));
+      await _settle(h);
+      h.engine.tickPosition(const Duration(seconds: 30));
+      await _settle(h);
+      h.engine.emit(EngineEnded(cut));
+      await _settle(h);
+
+      expect(h.notices.whereType<TrackSkipped>(), isEmpty);
+      final failed = h.notices.whereType<TrackFailed>().toList();
+      expect(failed.last.title, 'Shape of You');
+      expect(failed.last.sourceName, 'Navidrome');
+      expect(failed.last.cause, RemoteFailureCause.gone);
+      expect(failed.last.count, 2);
+      expect(h.c.queueState.current, 2);
+    });
+
     test('three consecutive gone failures do not pause a good queue before a playable entry', () async {
       final port = FakeRemotePlayback();
       final h = await _make(port, remote: 4);

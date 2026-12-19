@@ -187,7 +187,7 @@ extension _Cut on PlayerController {
     _generation++;
     _handedNext = null;
     _handedSkip = null;
-    await _skipFailed(c, notice: notice);
+    await _skipFailed(c, origin: info.origin, notice: notice);
   }
 
   Future<String> _titleOfEntry(int entryId) async {
