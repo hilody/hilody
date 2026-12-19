@@ -48,6 +48,7 @@ void main() {
         playlists: PlaylistsPortImpl(store: store, lookup: lookup),
         playbackWrite: FakePlaybackWrite(),
         playlistsWrite: PlaylistsWritePortImpl(store: store),
+        sources: FakeSources(),
       );
     });
 
@@ -192,6 +193,7 @@ void main() {
           queueIsEmpty: () => h.c.queueState.items.isEmpty,
         ),
         playlistsWrite: FakePlaylistsWrite(),
+        sources: FakeSources(),
       );
       final o = await registry.byName('remove_from_queue')!.run({
         'entryIds': [items[2].entryId],

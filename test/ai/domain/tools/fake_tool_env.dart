@@ -1,6 +1,7 @@
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
 import 'package:hilody/src/ai/domain/tools/item_caps.dart';
+import 'package:hilody/src/ai/domain/tools/source_port.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env.dart';
 import 'package:hilody/src/ai/domain/tools/tool_env_write.dart';
 
@@ -263,6 +264,137 @@ class FakePlaylistsWrite implements PlaylistsWritePort {
   }
 }
 
+/// Fake music-source port for domain tool unit tests.
+class FakeSources implements SourcePort {
+  FakeSources({
+    this.list = const [],
+    this.seeds = const {},
+    this.onSearch,
+    this.onBrowse,
+    this.listError,
+  });
+
+  List<SourceInfo> list;
+  Map<int, SeedTrackLookup> seeds;
+  SourcePortUnavailable? listError;
+
+  Future<SourceAnswer> Function(
+    SourceTarget target,
+    String query, {
+    String? nextToken,
+    required int limit,
+    required SourceCallCtx ctx,
+  })?
+  onSearch;
+
+  Future<SourceAnswer> Function(
+    SourceTarget target,
+    SourcePage page, {
+    String? value,
+    String? valueTitle,
+    int? seedTrackId,
+    String? nextToken,
+    required int limit,
+    required SourceCallCtx ctx,
+  })?
+  onBrowse;
+
+  final List<
+    ({SourceTarget target, String query, String? nextToken, int limit})
+  >
+  searchCalls = [];
+
+  final List<
+    ({
+      SourceTarget target,
+      SourcePage page,
+      String? value,
+      String? valueTitle,
+      int? seedTrackId,
+      String? nextToken,
+      int limit,
+    })
+  >
+  browseCalls = [];
+
+  @override
+  Future<List<SourceInfo>> sources() async {
+    if (listError != null) throw listError!;
+    return list;
+  }
+
+  @override
+  Future<SeedTrackLookup> seedTrack(int trackId) async =>
+      seeds[trackId] ?? const SeedTrackNotFound();
+
+  @override
+  Future<SourceAnswer> search(
+    SourceTarget target,
+    String query, {
+    String? nextToken,
+    required int limit,
+    required SourceCallCtx ctx,
+  }) async {
+    searchCalls.add((
+      target: target,
+      query: query,
+      nextToken: nextToken,
+      limit: limit,
+    ));
+    if (onSearch != null) {
+      return onSearch!(
+        target,
+        query,
+        nextToken: nextToken,
+        limit: limit,
+        ctx: ctx,
+      );
+    }
+    return const SourceOk(
+      sourceName: 'Fake',
+      sent: ToolSent(state: SentState.finished),
+    );
+  }
+
+  @override
+  Future<SourceAnswer> browse(
+    SourceTarget target,
+    SourcePage page, {
+    String? value,
+    String? valueTitle,
+    int? seedTrackId,
+    String? nextToken,
+    required int limit,
+    required SourceCallCtx ctx,
+  }) async {
+    browseCalls.add((
+      target: target,
+      page: page,
+      value: value,
+      valueTitle: valueTitle,
+      seedTrackId: seedTrackId,
+      nextToken: nextToken,
+      limit: limit,
+    ));
+    if (onBrowse != null) {
+      return onBrowse!(
+        target,
+        page,
+        value: value,
+        valueTitle: valueTitle,
+        seedTrackId: seedTrackId,
+        nextToken: nextToken,
+        limit: limit,
+        ctx: ctx,
+      );
+    }
+    return const SourceOk(
+      sourceName: 'Fake',
+      sent: ToolSent(state: SentState.finished),
+    );
+  }
+}
+
 ToolEnv fakeEnv({
   FakeLibrary? library,
   FakePlayback? playback,
@@ -271,9 +403,12 @@ ToolEnv fakeEnv({
   FakePlaylists? playlists,
   FakePlaybackWrite? playbackWrite,
   FakePlaylistsWrite? playlistsWrite,
+  FakeSources? sources,
   TurnItemUsage usage = TurnItemUsage.none,
   Future<bool> Function(ToolSent sent)? recordSent,
   SourceRefs sourceRefs = SourceRefs.empty,
+  Future<SourceRefs> Function()? readSourceRefs,
+  int callRowId = 0,
 }) => ToolEnv(
   library: library ?? FakeLibrary(),
   playback: playback ?? FakePlayback(),
@@ -282,8 +417,10 @@ ToolEnv fakeEnv({
   playlists: playlists ?? FakePlaylists(),
   playbackWrite: playbackWrite ?? FakePlaybackWrite(),
   playlistsWrite: playlistsWrite ?? FakePlaylistsWrite(),
+  sources: sources ?? FakeSources(),
   playContextLabel: 'Trợ lý AI',
   turnUsage: () async => usage,
   recordSent: recordSent ?? (_) async => true,
-  sourceRefs: () async => sourceRefs,
+  sourceRefs: readSourceRefs ?? () async => sourceRefs,
+  callRowId: callRowId,
 );

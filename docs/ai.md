@@ -51,16 +51,16 @@ default); every `encode` throws `ArgumentError` on limit violations.
 ## Tools, privacy groups, and adapter workarounds
 
 `aiToolRegistryProvider` (`lib/src/ai/state/chat_providers.dart`) registers
-**15 built-in tools** via `AiToolRegistry([readToolProvider, writeToolProvider])`
+**18 built-in tools** via `AiToolRegistry([readToolProvider, sourceToolProvider, writeToolProvider])`
 across 12 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`;
-`online_sources` has no registered tools and its Settings row is hidden until later phases).
+`online_sources` Settings row remains hidden until Phase 5).
 A disabled group hides its tools from the model and causes `mayExecute` to
 refuse them. `AiTool.run` validates arguments against the schema (returning an
 error outcome on schema failures without crash reporting) and lets unexpected
 exceptions from `call` propagate to `ToolBatch` so `ctx.report(e, s)` receives
 the error and stack trace while storing `'tool failed'`.
 
-| Risk | Tools (15 total) | `AiToolGroup` (`ai.tools.<key>`) |
+| Risk | Tools (18 total) | `AiToolGroup` (`ai.tools.<key>`) |
 |---|---|---|
 | Read (9) | `get_now_playing` | `now_playing` |
 | Read | `get_queue` | `queue` |
@@ -69,7 +69,7 @@ the error and stack trace while storing `'tool failed'`.
 | Read | `get_track_info` | `track_info` |
 | Read | `get_listening_stats` | `listening_stats` |
 | Read | `list_playlists`, `get_playlist_tracks` | `playlists` |
-| Read | *(reserved for source tools)* | `online_sources` |
+| Read (3) | `list_sources`, `search_source`, `browse_source` | `online_sources` |
 | Write (6) | `play_tracks` | `play_control` |
 | Write | `queue_tracks`, `remove_from_queue` | `queue_edit` |
 | Write | `create_playlist` (`playlistNameMax = 100`) | `playlist_create` |
@@ -95,9 +95,12 @@ the error and stack trace while storing `'tool failed'`.
     via `joinRow` / `escapeCell` (200-rune cell clip, escaping `\`, `|`, CR, LF)
     under `toolResultMaxBytes = 16 KiB` (`listResult` binary-searches the
     fitting row prefix and emits `truncated: true` + `nextOffset`).
-  - `songRowIdColumn` (`tool_rows.dart`) maps the 7 song-returning read tools to
-    their track-ID column (only those tools populate `ChatKnownTracks` for
-    `[[t:ID]]` rendering).
+  - `songRowIdColumn` (`tool_rows.dart`) maps the 9 song-returning read tools to
+    their track-ID column (`search_source: 0`, `browse_source: 0`, plus the 7
+    library/playback tools; only those tools populate `ChatKnownTracks` for
+    `[[t:ID]]` rendering). Source tools put songs only in `items`, keep
+    collections/genres/tabs in their own arrays, and never emit a top-level
+    `trackId` key so non-song rows never leak into `knownTrackIds`.
   - Per-turn write and source caps (`item_caps.dart`): `maxAddedItemsPerTurn = 200`,
     `maxRemovedItemsPerTurn = 50`, `maxSourceRunsPerTurn = 8`,
     `maxSourceRunsPerSource = 4`. `TurnItemUsage.fromParts` counts persisted
@@ -133,7 +136,68 @@ the error and stack trace while storing `'tool failed'`.
     and unstarted failures on `online_sources` calls record an explicit
     `SentState.nothing` (when it fits in `partsJsonBytes`).
     `ToolEnv.sourceRefs()` reads `SentPart.handles` across all turns of the
-    same conversation (without loading provider blobs), scoped by `installId`.
+    same conversation (without loading provider blobs), scoped by `installId`,
+    and is called at most once per tool call.
+  - **Music-source tools (`source_port.dart`, `source_refs.dart`, `source_tools.dart`, `ai/data/source_port_impl.dart`):**
+    - **Frozen names and arguments:** `list_sources()` (no network; returns
+      `current`, `items` as `sourceId|name|state|pages` with paused retry
+      seconds), `search_source(query, source?, limit?, next?)` (`query` trimmed
+      1–200 Unicode code points; `limit` 1–50 default 20; no `offset`), and
+      `browse_source(page, source?, ref?, trackId?, limit?, next?)` (`page`
+      enum `home|genres|genre|tab|album|playlist|artist|related`; `page` enum
+      and result fields may only grow). `source` resolves by install id or
+      unique case-insensitive name; omitted `source` uses `OnlineSourcesView.currentId`
+      and refuses with a `list_sources` hint when not `ready` (never silently
+      switches, never writes `online.sources` or `plugins.streamingSlot`). For
+      `related`, omitted `source` uses the seed song's live plugin install
+      (`status = 'remote'`, `dup_hidden = 0`, `sources.root` + account match);
+      an explicit `source` must match.
+    - **App-issued handles (`source_refs.dart`):** Raw plugin ids, genre/tab
+      script inputs, and `next` tokens are never exposed to or accepted from
+      the model. Results issue non-numeric row-scoped handles (`a<rowId>.<n>`
+      collections, `g<rowId>.<n>` genres, `t<rowId>.<n>` tabs, `n<rowId>` next)
+      using `ToolEnv.callRowId` (set from `card.id` in `ToolBatch._execute`)
+      and store their target metadata in `SentPart.handles`. A handle resolves
+      only within the same conversation, matching `installId`, and matching
+      kind; any other value is refused (`ref not from a result; search again`,
+      `SentState.nothing`) before any run. Flattened turns drop `SentPart`s and
+      their handles, so the model searches again if needed.
+    - **Sent record, priority-cut retries, and cancellation (`source_port_impl.dart`):**
+      Runs go through `streamingRunClientProvider` (with Free lock wired) and
+      `onlineBrowseClientProvider` with `AiRunOptions(yieldsToPriority: true,
+      maxWait: 5 s, refreshAlbums: false)`. `onStart` awaits `env.recordSent`
+      with the cumulative `runs` prefix built from `request.input` (rechecking
+      `cancelled()` right before returning `true`, keeping the queue slot free
+      of slow work); `onFinish` collects distinct `contactedHosts` and
+      rate-limit state onto the final `ToolSent` without resending `recordSent`.
+      When a priority waiter cuts and the queue retries a run, the retry
+      `onStart` strictly extends the committed `runs` prefix; if the retry
+      start is refused (`false`), that attempt is treated as not sent without
+      erasing the earlier committed attempt, and the final record never double
+      counts runs. `SourcePortImpl` polls `env.cancelled` every 250 ms to fire
+      `RunCancel` with a 25 s port deadline and skips DB insertion when
+      cancelled after the run. Expected model/data errors (bad query length,
+      URL-shaped id, `OnlineWriteRefused`, cold-provider 5 s settled-read
+      timeout) map to short error text without crash reporting.
+    - **Insert-at-read and expiry:** Results cap `songs + collections <= limit`
+      and pre-budget all sections against `toolResultMaxBytes` (16 KiB) with
+      worst-case id/handle widths before calling
+      `OnlineTrackWriter.insertMissingCards` so only kept songs are inserted
+      (0-song pages do not insert; existing Library rows are untouched with no
+      table notifications; `home` returns tabs + first tab's non-lazy sections
+      only; album/playlist `description` is omitted and all text runs through
+      `sanitizeText`). Unreferenced hidden remote rows expire via 24 h GC
+      (`docs/database.md`); stale song ids return `"not found (online results
+      expire after a day; search again)"`.
+    - **Residual injection & account risk:** Remote titles, artist names, and
+      collection names are untrusted third-party text. Although handles prevent
+      forged plugin ids, `description` is dropped, `query` is shown in full on
+      the card, and per-turn caps (8 total / 4 per source, stop after rate
+      limit) bound outbound calls, prompt injection inside returned titles
+      could still attempt to steer follow-up `query` strings or Auto-mode write
+      calls (Phase 3 adds Auto confirmation before destructive writes after
+      online reads). Signed-in source plugins send requests with the user's
+      configured account.
 
 ## Prompt input, variables, and untrusted-data fencing
 

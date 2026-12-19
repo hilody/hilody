@@ -12,6 +12,7 @@ library;
 import '../conversation/parts.dart';
 import 'ai_tool.dart';
 import 'item_caps.dart';
+import 'source_port.dart';
 import 'tool_env_write.dart';
 
 /// One visible track as a tool answer shows it.
@@ -293,12 +294,14 @@ class ToolEnv {
     required this.playlists,
     required this.playbackWrite,
     required this.playlistsWrite,
+    required this.sources,
     this.playContextLabel = 'AI assistant',
     this.turnUsage = _noUsage,
     this.cancelled = _notCancelled,
     this.approvedTrackIds,
     this.recordSent = _noRecordSent,
     this.sourceRefs = _noSourceRefs,
+    this.callRowId = 0,
   });
 
   final LibraryPort library;
@@ -308,6 +311,7 @@ class ToolEnv {
   final PlaylistsPort playlists;
   final PlaybackWritePort playbackWrite;
   final PlaylistsWritePort playlistsWrite;
+  final SourcePort sources;
 
   /// Localized name of the play context `play_tracks` starts. The chat
   /// session passes the l10n string; domain code cannot read it.
@@ -346,13 +350,19 @@ class ToolEnv {
   /// the conversation. Default is empty.
   final Future<SourceRefs> Function() sourceRefs;
 
+  /// Stored message row id of the active tool call, used to scope newly issued
+  /// source handles (`a<rowId>.<n>`, `n<rowId>`). Default is 0 in unit tests.
+  final int callRowId;
+
   ToolEnv copyWith({
+    SourcePort? sources,
     String? playContextLabel,
     Future<TurnItemUsage> Function()? turnUsage,
     bool Function()? cancelled,
     Set<int>? approvedTrackIds,
     Future<bool> Function(ToolSent sent)? recordSent,
     Future<SourceRefs> Function()? sourceRefs,
+    int? callRowId,
   }) => ToolEnv(
     library: library,
     playback: playback,
@@ -361,12 +371,14 @@ class ToolEnv {
     playlists: playlists,
     playbackWrite: playbackWrite,
     playlistsWrite: playlistsWrite,
+    sources: sources ?? this.sources,
     playContextLabel: playContextLabel ?? this.playContextLabel,
     turnUsage: turnUsage ?? this.turnUsage,
     cancelled: cancelled ?? this.cancelled,
     approvedTrackIds: approvedTrackIds ?? this.approvedTrackIds,
     recordSent: recordSent ?? this.recordSent,
     sourceRefs: sourceRefs ?? this.sourceRefs,
+    callRowId: callRowId ?? this.callRowId,
   );
 }
 
