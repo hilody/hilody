@@ -67,6 +67,7 @@ class _InstalledRuntimeStyles extends InstalledSkinSeekStylesNotifier {
   AsyncValue<InstalledSkinSeekStyles> build() => AsyncData(_styles);
 }
 
+// reuse-ok: test-fake: scenario double: binary zip writes and the iOS exportDocument path (the shared fake decodes writes as UTF-8 text and has no export)
 class _FakeExportPicker implements DocumentPicker {
   _FakeExportPicker({
     this.iosMode = false,
