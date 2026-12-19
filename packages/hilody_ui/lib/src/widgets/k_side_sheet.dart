@@ -119,7 +119,7 @@ Future<T?> showKAdaptiveSheet<T>(
     kShowBottomSheet<T>(
       context,
       builder: builder,
-      maxHeight: MediaQuery.sizeOf(context).height * _adaptiveSheetHeight,
+      maxHeightFraction: _adaptiveSheetHeight,
       useRootNavigator: true,
     ),
     returnFocus,

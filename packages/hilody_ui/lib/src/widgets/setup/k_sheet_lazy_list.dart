@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 /// A lazily built list inside a sheet body that already scrolls: the list gets
@@ -23,7 +25,7 @@ class KSheetLazyList extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final media = MediaQuery.of(context);
-      var room = media.size.height - media.viewInsets.vertical;
+      var room = math.max(0.0, media.size.height - media.viewInsets.vertical);
       if (constraints.hasBoundedHeight && constraints.maxHeight < room) {
         room = constraints.maxHeight;
       }

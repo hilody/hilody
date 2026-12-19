@@ -83,7 +83,7 @@ void main() {
           _openButton(
             (c) => kShowBottomSheet<void>(
               c,
-              maxHeight: 400,
+              maxHeightFraction: 0.5,
               builder: (_) => const SizedBox(height: 100, child: Text('sheet')),
             ),
           ),

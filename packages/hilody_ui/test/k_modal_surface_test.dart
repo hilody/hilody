@@ -81,7 +81,7 @@ void main() {
         _button(
           (c) => kShowBottomSheet<void>(
             c,
-            maxHeight: 400,
+            maxHeightFraction: 0.5,
             fixedHeight: true,
             builder: (_) => Builder(
               builder: (context) {
@@ -111,7 +111,7 @@ void main() {
         _button(
           (c) => kShowBottomSheet<void>(
             c,
-            maxHeight: 700,
+            maxHeightFraction: 700 / 800,
             fixedHeight: true,
             bottomGap: 0,
             builder: (_) => const SizedBox.expand(key: Key('body')),
@@ -145,7 +145,7 @@ void main() {
           _button(
             (c) => kShowBottomSheet<void>(
               c,
-              maxHeight: 800,
+              maxHeightFraction: 1.0,
               fixedHeight: true,
               builder: (_) => const SizedBox.expand(key: Key('body')),
             ),
@@ -180,7 +180,7 @@ void main() {
           _button(
             (c) => kShowBottomSheet<void>(
               c,
-              maxHeight: 600,
+              maxHeightFraction: 0.75,
               builder: (context) {
                 seen = MediaQuery.paddingOf(context).bottom;
                 return const SizedBox(height: 50);
@@ -204,7 +204,7 @@ void main() {
           _button(
             (c) => kShowBottomSheet<void>(
               c,
-              maxHeight: 600,
+              maxHeightFraction: 0.75,
               builder: (_) => KSheetToastHost(
                 child: Builder(
                   builder: (context) => SizedBox(
@@ -242,7 +242,7 @@ void main() {
           _button(
             (c) => kShowBottomSheet<void>(
               c,
-              maxHeight: 700,
+              maxHeightFraction: 700 / 800,
               builder: (_) => KSheetLazyList(
                 heightFactor: 0.5,
                 itemCount: 40,
@@ -282,7 +282,7 @@ void main() {
         _button(
           (c) => kShowBottomSheet<void>(
             c,
-            maxHeight: 700,
+            maxHeightFraction: 700 / 800,
             fixedHeight: true,
             builder: (_) => const SizedBox.expand(key: Key('body')),
           ),
@@ -318,11 +318,11 @@ void main() {
           Widget b(BuildContext _) => const Text('content');
           if (sheet) {
             root
-                ? kShowBottomSheet<void>(c, builder: b, maxHeight: 300)
+                ? kShowBottomSheet<void>(c, builder: b, maxHeightFraction: 0.4)
                 : kShowBottomSheet<void>(
                     c,
                     builder: b,
-                    maxHeight: 300,
+                    maxHeightFraction: 0.4,
                     useRootNavigator: false,
                   );
           } else {

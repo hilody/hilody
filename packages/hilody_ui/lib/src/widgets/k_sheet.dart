@@ -55,22 +55,22 @@ Future<T?> _show<T>(
   required bool useRootNavigator,
   required bool alwaysBottom,
 }) {
-  final size = MediaQuery.sizeOf(context);
-  if (size.width >= KBreakpoints.compactSheet && !alwaysBottom) {
+  final width = MediaQuery.sizeOf(context).width;
+  if (width >= KBreakpoints.compactSheet && !alwaysBottom) {
     return kShowDialogCard<T>(
       context,
       builder: builder,
       useRootNavigator: useRootNavigator,
       maxWidth: maxWidth,
-      maxHeight: size.height * maxHeightFraction,
-      minHeight: fixedHeight ? size.height * maxHeightFraction : 0,
+      maxHeightFraction: maxHeightFraction,
+      fixedHeight: fixedHeight,
     );
   }
   return kShowBottomSheet<T>(
     context,
     builder: builder,
     useRootNavigator: useRootNavigator,
-    maxHeight: size.height * maxHeightFraction,
+    maxHeightFraction: maxHeightFraction,
     fixedHeight: fixedHeight,
     draggable: draggable,
   );

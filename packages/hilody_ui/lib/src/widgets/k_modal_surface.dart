@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../tokens/k_layout.dart';
 import '../tokens/k_modal.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_space.dart';
@@ -50,8 +51,10 @@ Future<T?> kShowDialogRoute<T>(
 /// The one centred dialog card of hilody_ui: [Dialog] with [KModal.dialogShape],
 /// rows inset ([KRowEdges.inset]) and a size box.
 ///
-/// [maxHeight] null leaves the height to the content; [minHeight] makes the
-/// card at least that tall. [barrierColor] defaults to [KModalScrim.dim].
+/// [maxHeight] or [maxHeightFraction] (computed live from the current window
+/// height, floored at 0) caps the card height; omitting both leaves the height
+/// to the content. [minHeight] (or [fixedHeight] with [maxHeightFraction])
+/// sets the height floor. [barrierColor] defaults to [KModalScrim.dim].
 /// [useRootNavigator] defaults to true: a dialog covers the whole window.
 /// Internal to hilody_ui (not exported).
 Future<T?> kShowDialogCard<T>(
@@ -59,57 +62,76 @@ Future<T?> kShowDialogCard<T>(
   required WidgetBuilder builder,
   required double maxWidth,
   double? maxHeight,
+  double? maxHeightFraction,
   double minHeight = 0,
+  bool fixedHeight = false,
   Color? barrierColor,
   bool useRootNavigator = true,
 }) {
+  assert(
+    maxHeight == null || maxHeightFraction == null,
+    'pass either maxHeight or maxHeightFraction, not both',
+  );
   return kShowDialogRoute<T>(
     context,
     useRootNavigator: useRootNavigator,
     barrierColor: barrierColor,
-    builder: (context) => KRowEdgesScope(
-      edges: KRowEdges.inset,
-      child: Dialog(
-        shape: KModal.dialogShape,
-        clipBehavior: Clip.antiAlias,
-        // Loose maxWidth unlike showKDialog's tight width: sheet and picker
-        // bodies stretch to fill the card width themselves.
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: maxWidth,
-            maxHeight: maxHeight ?? double.infinity,
-            minHeight: minHeight,
+    builder: (context) {
+      final height = maxHeightFraction == null
+          ? maxHeight
+          : math.max(
+              0.0,
+              MediaQuery.sizeOf(context).height * maxHeightFraction,
+            );
+      final effectiveMax = height ?? double.infinity;
+      final effectiveMin = fixedHeight && height != null
+          ? height
+          : math.min(minHeight, effectiveMax);
+      return KRowEdgesScope(
+        edges: KRowEdges.inset,
+        child: Dialog(
+          shape: KModal.dialogShape,
+          clipBehavior: Clip.antiAlias,
+          // Loose maxWidth unlike showKDialog's tight width: sheet and picker
+          // bodies stretch to fill the card width themselves.
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: maxWidth,
+              maxHeight: effectiveMax,
+              minHeight: effectiveMin,
+            ),
+            child: builder(context),
           ),
-          child: builder(context),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 
 /// The one bottom sheet of hilody_ui: scroll controlled, safe area, grip
-/// ([KSheetGrip], counted inside [maxHeight]), top large squircle, rows full
-/// bleed ([KRowEdges.fullBleed]), light scrim ([KModalScrim.light]).
+/// ([KSheetGrip], counted inside the height cap), top large squircle, rows full
+/// bleed ([KRowEdges.fullBleed]), light scrim ([KModalScrim.light]), capped
+/// horizontally at [KLayout.sheet] and centred on wider screens.
 ///
-/// The content may use at most [maxHeight], less while the keyboard is up
-/// (the box shrinks with the keyboard; with no text field it changes nothing),
-/// and exactly that much when [fixedHeight]. [bottomGap] sits under the
-/// content, above the keyboard and the system bottom inset (the keyboard
-/// covers that inset, so the two never add up). [keyboardAware] false leaves the sheet as it
-/// is while the keyboard is up (no shrinking); it pads the bottom by the
-/// largest system bottom inset plus [bottomGap].
+/// The sheet may use at most [maxHeightFraction] of the live window height,
+/// less while the keyboard is up (the box shrinks with the keyboard; with no
+/// text field it changes nothing), and fills that height when [fixedHeight].
+/// [bottomGap] sits under the content, above the keyboard and the system bottom
+/// inset (the keyboard covers that inset, so the two never add up).
+/// [keyboardAware] false leaves the sheet as it is while the keyboard is up (no
+/// shrinking); it still caps height at [maxHeightFraction] and pads the bottom
+/// by the largest system bottom inset plus [bottomGap].
 /// Internal to hilody_ui (not exported).
 Future<T?> kShowBottomSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
-  required double maxHeight,
+  required double maxHeightFraction,
   bool fixedHeight = false,
   bool draggable = true,
   double bottomGap = KSpace.x2,
   bool useRootNavigator = true,
   bool keyboardAware = true,
 }) {
-  final windowHeight = MediaQuery.sizeOf(context).height;
   final scheme = Theme.of(context).colorScheme;
   // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
   return showModalBottomSheet<T>(
@@ -122,8 +144,10 @@ Future<T?> kShowBottomSheet<T>(
     backgroundColor: KModal.sheetSurface(scheme),
     barrierColor: KModalScrim.of(scheme, KModalScrim.light),
     shape: KModal.sheetShape,
-    constraints: BoxConstraints(maxHeight: maxHeight),
+    constraints: const BoxConstraints(maxWidth: KLayout.sheet),
     builder: (context) {
+      final windowHeight = MediaQuery.sizeOf(context).height;
+      final maxHeight = math.max(0.0, windowHeight * maxHeightFraction);
       // The keyboard shrinks the room the content may use.
       if (!keyboardAware) {
         // The route's safe area leaves the bottom alone: the last row must
@@ -138,15 +162,18 @@ Future<T?> kShowBottomSheet<T>(
         );
         return KRowEdgesScope(
           edges: KRowEdges.fullBleed,
-          child: Padding(
-            padding: EdgeInsets.only(bottom: system + bottomGap),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                KSheetGrip(dismissible: draggable),
-                Flexible(child: _withoutBottomInset(context, builder)),
-              ],
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Padding(
+              padding: EdgeInsets.only(bottom: system + bottomGap),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  KSheetGrip(dismissible: draggable),
+                  Flexible(child: _withoutBottomInset(context, builder)),
+                ],
+              ),
             ),
           ),
         );
@@ -155,26 +182,33 @@ Future<T?> kShowBottomSheet<T>(
       // The route's safe area leaves the bottom alone, so the content clears
       // the system navigation area here. Zero while the keyboard covers it.
       final system = MediaQuery.paddingOf(context).bottom;
-      final available = math.min(maxHeight, windowHeight - keyboard - system);
+      final paddingBottom = keyboard + system + bottomGap;
+      final available = math.max(
+        0.0,
+        math.min(maxHeight, windowHeight) - paddingBottom,
+      );
       return KRowEdgesScope(
         edges: KRowEdges.fullBleed,
-        child: Padding(
-          padding: EdgeInsets.only(bottom: keyboard + system + bottomGap),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: available,
-              minHeight: fixedHeight ? available : 0,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                KSheetGrip(dismissible: draggable),
-                Flexible(
-                  fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
-                  child: _withoutBottomInset(context, builder),
-                ),
-              ],
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: paddingBottom),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: available,
+                minHeight: fixedHeight ? available : 0,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  KSheetGrip(dismissible: draggable),
+                  Flexible(
+                    fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
+                    child: _withoutBottomInset(context, builder),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

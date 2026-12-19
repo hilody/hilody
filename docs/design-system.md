@@ -39,6 +39,21 @@ from `package:hilody/`. General Dart rules live in
   exactly `maxWidth` whatever its content (no shrinking to an empty field, no
   growing with a pasted link), narrower only when the window minus the
   dialog's side insets (40 each by default) is. Default `KLayout.dialog` (440).
+- **Modal scrims (`KModalScrim`) and surfaces (`KModal`):** every modal host
+  draws its barrier from three alpha levels over `ColorScheme.scrim` (never
+  hardcoded black or the Material 0.54 default):
+  - `none` (`0`): anchored panels (`showKAnchoredPanel`) and sort popovers.
+  - `light` (`0.32`): bottom sheets (`showKSheet`, `showKAdaptiveSheet`) and
+    side sheets (`showKSideSheet`).
+  - `dim` (`0.45`): centred dialogs (`showKDialog`, dialog cards, desktop
+    layered menus, sort dialog) and overlay page boxes (`showKOverlayPage`).
+  Bottom sheets have a single standard surface (`KModal.sheetSurface`,
+  `KModal.sheetShape`, capped horizontally at `KLayout.sheet` = 640 and
+  centred on wider screens); there is no separate glowing modal variant.
+- **Dialog entrance motion (`KMotion.dialogIn`):** every centred dialog
+  (`showKDialog` and dialog cards) fades and scales in from `0.96` to `1.0`
+  over `160 ms` (`KMotion.dialogCurve`), and opens immediately at full size
+  with no scale when reduced motion is active.
 
 ## Tokens
 
@@ -51,6 +66,7 @@ All visual tokens live under `packages/hilody_ui/lib/src/tokens/` and
 | `KRadius`, `KShape` | Corner radii (`xxs`..`xl`, `floating`, `full`) and `KShape.of(radius, continuous:)` |
 | `KIconSize` | Role-based icon sizes (`xs`, `sm`, `md`, `lg`, `xl`, `hero`); never numeric literals |
 | `KLayout`, `KBreakpoints` | Container widths (`readable`, `settings`, `dialog`, `dialogWide`, `sheet`, dropdown/picker bounds), target sizes, shelf card widths, and the sole width thresholds (`desktop = 1200`, `compactSheet = 600`) |
+| `KModalScrim`, `KModal` | Three-level modal barrier alphas (`none`, `light`, `dim` over `scheme.scrim`) and per-surface modal shapes, radii and fills |
 | `KMotion`, `KSpring` | Durations, curves, `routeAnimationStyle`, and spring physics (`snappy`, `gentle`, `bouncy`) |
 | `KPanelFeel` | Now Playing panel and pull-down page physics and opacity windows |
 | `KFont` | Monospace font family (`KFont.mono`, `KFont.monoFallback`) for literal inputs |

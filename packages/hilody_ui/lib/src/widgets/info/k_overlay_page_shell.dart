@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,9 +148,12 @@ class _KOverlayPageShellState extends State<KOverlayPageShell> {
                                 onClose: _close,
                                 maxWidth: widget.maxWidth,
                                 // 85 % of the window; under 760 high, all but 48.
-                                maxHeight: c.maxHeight < 760
-                                    ? c.maxHeight - 48
-                                    : c.maxHeight * 0.85,
+                                maxHeight: math.max(
+                                  0.0,
+                                  c.maxHeight < 760
+                                      ? c.maxHeight - 48
+                                      : c.maxHeight * 0.85,
+                                ),
                                 body: body,
                               ),
                       );
