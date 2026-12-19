@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_layout.dart';
@@ -30,6 +31,7 @@ Future<T?> showKSheet<T>(
   bool useRootNavigator = true,
   bool alwaysBottom = false,
   FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   final width = MediaQuery.sizeOf(context).width;
   if (width >= KBreakpoints.compactSheet && !alwaysBottom) {
@@ -41,6 +43,7 @@ Future<T?> showKSheet<T>(
       maxHeightFraction: maxHeightFraction,
       fixedHeight: fixedHeight,
       returnFocus: returnFocus,
+      busy: busy,
     );
   }
   return kShowBottomSheet<T>(
@@ -51,5 +54,6 @@ Future<T?> showKSheet<T>(
     fixedHeight: fixedHeight,
     draggable: draggable,
     returnFocus: returnFocus,
+    busy: busy,
   );
 }

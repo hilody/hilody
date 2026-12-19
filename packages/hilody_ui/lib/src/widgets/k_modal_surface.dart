@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_layout.dart';
 import '../tokens/k_modal.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_space.dart';
+import 'k_busy_modal_scope.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_row_edges.dart';
 import 'k_sheet_grip.dart';
@@ -20,6 +22,7 @@ Future<T?> kShowDialogRoute<T>(
   required WidgetBuilder builder,
   bool useRootNavigator = true,
   FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
@@ -45,9 +48,13 @@ Future<T?> kShowDialogRoute<T>(
         child: ScaleTransition(scale: animation.drive(grow), child: child),
       );
     },
-    pageBuilder: (context, _, _) => SafeArea(
-      child: themes.wrap(KModalEscScope(child: Builder(builder: builder))),
-    ),
+    pageBuilder: (context, _, _) {
+      Widget body = KModalEscScope(child: Builder(builder: builder));
+      if (busy != null) {
+        body = KBusyModalScope(busy: busy, child: body);
+      }
+      return SafeArea(child: themes.wrap(body));
+    },
   );
   return kReturnFocusAfter<T>(result, returnFocus);
 }
@@ -71,6 +78,7 @@ Future<T?> kShowDialogCard<T>(
   bool fixedHeight = false,
   bool useRootNavigator = true,
   FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   assert(
     maxHeight == null || maxHeightFraction == null,
@@ -80,6 +88,7 @@ Future<T?> kShowDialogCard<T>(
     context,
     useRootNavigator: useRootNavigator,
     returnFocus: returnFocus,
+    busy: busy,
     builder: (context) {
       final height = maxHeightFraction == null
           ? maxHeight
@@ -136,6 +145,7 @@ Future<T?> kShowBottomSheet<T>(
   bool useRootNavigator = true,
   bool keyboardAware = true,
   FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   final scheme = Theme.of(context).colorScheme;
   // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
@@ -150,17 +160,21 @@ Future<T?> kShowBottomSheet<T>(
     barrierColor: KModalScrim.of(scheme, KModalScrim.light),
     shape: KModal.sheetShape,
     constraints: const BoxConstraints(maxWidth: KLayout.sheet),
-    builder: (context) => KModalEscScope(
-      child: _buildBottomSheetContent(
-        context,
-        builder: builder,
-        maxHeightFraction: maxHeightFraction,
-        fixedHeight: fixedHeight,
-        draggable: draggable,
-        bottomGap: bottomGap,
-        keyboardAware: keyboardAware,
-      ),
-    ),
+    builder: (context) {
+      final scoped = KModalEscScope(
+        child: _buildBottomSheetContent(
+          context,
+          builder: builder,
+          maxHeightFraction: maxHeightFraction,
+          fixedHeight: fixedHeight,
+          draggable: draggable,
+          bottomGap: bottomGap,
+          keyboardAware: keyboardAware,
+        ),
+      );
+      if (busy == null) return scoped;
+      return KBusyModalScope(busy: busy, blockDrag: true, child: scoped);
+    },
   );
   return kReturnFocusAfter<T>(result, returnFocus);
 }

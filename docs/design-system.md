@@ -54,6 +54,27 @@ from `package:hilody/`. General Dart rules live in
   (`showKDialog` and dialog cards) fades and scales in from `0.96` to `1.0`
   over `160 ms` (`KMotion.dialogCurve`), and opens immediately at full size
   with no scale when reduced motion is active.
+- **Modal Esc, focus return, busy lock, and close-once:**
+  - Every modal host (`showKDialog`, `kShowDialogCard`, `kShowBottomSheet`,
+    `showKSheet`, `showKAnchoredPanel`, `showKSideSheet`, `showKAdaptiveSheet`,
+    `showKOverlayPage`, `showKLayeredMenu`, `showKSortDialog`,
+    `showKSortPopover`) wraps its route in `KModalEscScope` (non-repeating Esc,
+    honours `KEscClaim` so an open `KHelpIcon` popover closes alone without
+    dismissing the enclosing modal, preserves `autofocus` fields, and avoids
+    focusing child controls or drawing focus rings on mouse-opened panels) and
+    accepts `FocusNode? returnFocus` to restore focus to the trigger on close
+    while attached and focusable.
+  - Core hosts (`kShowBottomSheet`, `showKSheet`, `kShowDialogCard`,
+    `showKDialog`, `showKSideSheet`, `showKAdaptiveSheet`) accept
+    `ValueListenable<bool>? busy` backed by `KBusyModalScope`: while true, Back,
+    scrim taps, Esc, and bottom-sheet drag/fling (on both content and
+    `KSheetGrip`) are blocked, `KSheetGrip` hides its dismiss action, and modal
+    close controls read `KBusyModalScope.of(context)` to disable themselves.
+  - `KModalCloseOnce.requestModalClose([Object? result])` pops the modal route
+    at most once with an optional `result`; if another route covers the modal
+    (including a second cover arriving before the deferred pop runs), the
+    request stays pending and retries when uncovered, and never pops a route
+    that has already been dismissed.
 
 ## Tokens
 
@@ -91,7 +112,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Collection sort / filter / detail / menu | `KListSortFilterBar`, `KFilterField`, `showKSortDialog`, `showKSortPopover`, `KDetailHero`, `KDetailLayout`, `showKLayeredMenu` |
 | Multi-select action bar | `KSelectionPanel` |
 | Fast scrolling on long lists | `KFastScroller` (thumb, group bubble, jump sheet, desktop type-ahead) |
-| Dialogs, confirmations, sheets, side sheets | `showKDialog`, `confirmAction`, `KDestructiveButton`, `showKSheet`, `showKAnchoredPanel`, `showKSideSheet` / `showKAdaptiveSheet`, `KModalCloseOnce` |
+| Dialogs, confirmations, sheets, side sheets | `showKDialog`, `confirmAction`, `KDestructiveButton`, `showKSheet`, `showKAnchoredPanel`, `showKSideSheet` / `showKAdaptiveSheet`, `KBusyModalScope`, `KModalCloseOnce` |
 | Pull-down full-screen pages (Now Playing, chat) | `KPullPage`, `KPullArea`, `KPullController`, `KBackSwipeHost` |
 | Covers and plugin images | `KCover`, `KCoverMosaic`, `KImageTile` |
 | Info/metadata blocks and overlays | `KInfoGroup`, `KInfoRow`, `showKOverlayPage` |

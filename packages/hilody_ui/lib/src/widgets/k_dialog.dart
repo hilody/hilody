@@ -21,10 +21,12 @@ Future<T?> showKDialog<T>(
   required WidgetBuilder builder,
   double maxWidth = KLayout.dialog,
   FocusNode? returnFocus,
+  ValueListenable<bool>? busy,
 }) {
   return kShowDialogRoute<T>(
     context,
     returnFocus: returnFocus,
+    busy: busy,
     builder: (context) => KRowEdgesScope(
       edges: KRowEdges.inset,
       // Tight width inside Dialog's inset padding keeps AlertDialog from
