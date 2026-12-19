@@ -94,8 +94,8 @@ trio). Readers always use stored columns and never recompute keys. Changing
     open.
   - Saved remote albums and playlists (`saved_items.dart`,
     `saved_item_writes.dart`, `saved_item_store.dart`, `savedItemsProvider`,
-    `OnlineSavedItemWrites.saveItem` / `refreshSavedItem` in
-    `online_saved_item_writes.dart`):
+    `OnlineTrackWriter.saveItem` / `refreshSavedItem` (bodies in
+    `online_saved_item_writes.dart`)):
     - **Saved definition:** a live `saved_items` row (`deleted_at IS NULL`)
       with at least one non-tombstoned `saved_item_tracks` row (`deleted_at IS
       NULL`); an item whose every track row is tombstoned reads as not saved so

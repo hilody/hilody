@@ -1,10 +1,11 @@
 part of 'online_track_writer.dart';
 
-/// Saved remote album and playlist entry points on [OnlineTrackWriter].
-extension OnlineSavedItemWrites on OnlineTrackWriter {
+/// Saved remote album and playlist writes behind [OnlineTrackWriter.saveItem]
+/// and [OnlineTrackWriter.refreshSavedItem].
+extension _SavedItemWrites on OnlineTrackWriter {
   /// Saves a remote album or playlist and puts its tracks into the Library in
   /// one transaction.
-  Future<SavedItemSave> saveItem(
+  Future<SavedItemSave> _saveItem(
     String installId, {
     required String kind,
     required String remoteId,
@@ -31,7 +32,7 @@ extension OnlineSavedItemWrites on OnlineTrackWriter {
   /// Refreshes an already-saved remote album or playlist. Returns null without
   /// reading plugin config, running language detection, or writing track rows
   /// when the item is not saved or [cards] has no tracks.
-  Future<SavedItemSave?> refreshSavedItem(
+  Future<SavedItemSave?> _refreshSavedItem(
     String installId, {
     required String kind,
     required String remoteId,

@@ -531,6 +531,46 @@ class OnlineTrackWriter {
       ),
     );
   }
+
+  /// Saves a remote album or playlist and puts its tracks into the Library in
+  /// one transaction. Members stay on the class so fakes can override them.
+  Future<SavedItemSave> saveItem(
+    String installId, {
+    required String kind,
+    required String remoteId,
+    required SavedItemSnapshot snapshot,
+    required List<OnlineCard> cards,
+    required bool complete,
+    required bool capped,
+  }) => _saveItem(
+    installId,
+    kind: kind,
+    remoteId: remoteId,
+    snapshot: snapshot,
+    cards: cards,
+    complete: complete,
+    capped: capped,
+  );
+
+  /// Refreshes an already-saved remote album or playlist; null when the item
+  /// is not saved or [cards] has no tracks.
+  Future<SavedItemSave?> refreshSavedItem(
+    String installId, {
+    required String kind,
+    required String remoteId,
+    required SavedItemSnapshot snapshot,
+    required List<OnlineCard> cards,
+    required bool complete,
+    required bool capped,
+  }) => _refreshSavedItem(
+    installId,
+    kind: kind,
+    remoteId: remoteId,
+    snapshot: snapshot,
+    cards: cards,
+    complete: complete,
+    capped: capped,
+  );
 }
 
 /// The string values of the plugin's stored storage map (top-level keys
