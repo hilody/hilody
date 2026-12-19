@@ -513,14 +513,41 @@ void main() {
       expect(await result, 2);
     });
 
-    for (final (label, size, useAnchor, scrimTap) in [
-      ('mobile sheet', const Size(400, 800), false, const Offset(200, 20)),
-      ('desktop dialog', const Size(1300, 800), false, const Offset(10, 10)),
+    for (final (label, size, useAnchor, scrimTap, presentation) in [
+      (
+        'explicit sheet',
+        const Size(400, 800),
+        false,
+        const Offset(200, 20),
+        SelectionPickerPresentation.sheet,
+      ),
+      (
+        'explicit side sheet',
+        const Size(1300, 800),
+        false,
+        const Offset(10, 400),
+        SelectionPickerPresentation.sheet,
+      ),
+      (
+        'mobile sheet',
+        const Size(400, 800),
+        false,
+        const Offset(200, 20),
+        SelectionPickerPresentation.auto,
+      ),
+      (
+        'desktop dialog',
+        const Size(1300, 800),
+        false,
+        const Offset(10, 10),
+        SelectionPickerPresentation.auto,
+      ),
       (
         'desktop anchored panel',
         const Size(1300, 800),
         true,
         const Offset(1290, 790),
+        SelectionPickerPresentation.auto,
       ),
     ]) {
       testWidgets(
@@ -544,6 +571,7 @@ void main() {
                       selected: 1,
                       title: const Text('Pick'),
                       anchor: anchor,
+                      presentation: presentation,
                       closeTooltip: 'Close',
                       errorText: 'Save failed',
                       confirm: (_) => gate.future,
@@ -559,10 +587,14 @@ void main() {
             expect(find.byType(CustomSingleChildLayout), findsWidgets);
             expect(find.byType(Dialog), findsNothing);
             expect(find.byType(BottomSheet), findsNothing);
-          } else if (size.width >= 1200) {
-            expect(find.byType(Dialog), findsOneWidget);
-          } else {
+          } else if (size.width < 1200) {
             expect(find.byType(BottomSheet), findsOneWidget);
+          } else if (presentation == SelectionPickerPresentation.sheet) {
+            expect(find.byType(Dialog), findsNothing);
+            expect(find.byType(BottomSheet), findsNothing);
+            expect(tester.getTopLeft(find.text('Pick')).dx, greaterThan(900));
+          } else {
+            expect(find.byType(Dialog), findsOneWidget);
           }
 
           await tester.tap(find.text('Two'));

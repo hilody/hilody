@@ -12,6 +12,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' show ConstrainedBox, Expanded;
 
+import '../../../../support/modal_size.dart';
 import 'translate_modal_host.dart';
 
 const _map = {'Line 1': 'Dòng 1'};
@@ -27,6 +28,16 @@ Finder _button(String tooltip) => find.byWidgetPredicate(
 );
 
 void main() {
+  testModalSizes(
+    'translate',
+    desktop: const Size(440, 240),
+    portraitHeight: 272,
+    landscapeHeight: 272,
+    open: (tester, size) async {
+      await TranslateHost().open(tester, size: size);
+    },
+  );
+
   for (final (shell, size) in [
     ('mobile', const Size(400, 800)),
     ('desktop', const Size(1400, 900)),

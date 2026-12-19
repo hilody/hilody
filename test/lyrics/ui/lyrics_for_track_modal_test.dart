@@ -18,6 +18,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/modal_size.dart';
 import 'lyrics_ui_host.dart' show plainLyrics, syncedLyrics;
 
 /// The playing entry, set by the test: null stops playback.
@@ -162,6 +163,16 @@ Future<_Setup> _open(
 }
 
 void main() {
+  testModalSizes(
+    'track',
+    desktop: const Size(440, 393),
+    portraitHeight: 489,
+    landscapeHeight: 333.2,
+    open: (tester, size) async {
+      await _open(tester, LyricsShown(syncedLyrics(2)), size: size);
+    },
+  );
+
   for (final (name, size) in [('mobile', _mobile), ('desktop', _desktop)]) {
     group(name, () {
       testWidgets('file lyrics: row described, chosen and enabled', (

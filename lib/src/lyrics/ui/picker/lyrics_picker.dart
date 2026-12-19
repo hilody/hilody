@@ -24,8 +24,10 @@ const double _dialogWidth = 780;
 /// [onBack] runs after ← (also Back, Esc and Huỷ) closed the picker: it opens
 /// "Lời cho bài này" again; without it they only close. ✕ closes for good.
 /// [use] is what "Dùng lời này" does with the chosen result; the default
-/// keeps it as the song's own copy. With [followsPlaying] it closes, once,
-/// when the playing track changes or playback stops.
+/// keeps it as the song's own copy. With [followsPlaying], a track change or
+/// playback stop closes the picker once. While any route covers it (including
+/// the sources page), it waits until uncovered. A choice returned from the
+/// preview still applies to the original [trackId] even after a track change.
 Future<void> showLyricsPicker(
   BuildContext context,
   TrackId trackId, {
@@ -39,22 +41,12 @@ Future<void> showLyricsPicker(
     use: use,
     followsPlaying: followsPlaying,
   );
-  if (FormFactor.of(context) == FormFactor.desktop) {
-    return showKDialog<void>(
-      context,
-      maxWidth: _dialogWidth,
-      builder: (context) => Dialog(
-        insetPadding: const EdgeInsets.symmetric(vertical: KSpace.x6),
-        clipBehavior: Clip.antiAlias,
-        child: content(context),
-      ),
-    );
-  }
-  return showKSheet<void>(
+  return showKSheet<PickedLyrics>(
     context,
+    maxWidth: _dialogWidth,
+    maxHeightFraction: 1,
     useRootNavigator: true,
     fixedHeight: true,
-    maxHeightFraction: 1,
     builder: content,
   );
 }
@@ -81,17 +73,20 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
 
 class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
     with KModalCloseOnce<LyricsPickerHost> {
+  bool _trackChanged = false;
+
   @override
   void initState() {
     super.initState();
-    if (widget.followsPlaying) {
-      ref.listenManual(playingLyricsProvider.select((p) => p.trackId), (
-        _,
-        playing,
-      ) {
-        if (playing != widget.trackId) requestModalClose();
-      });
-    }
+    if (!widget.followsPlaying) return;
+    // Keep listening under the preview, even if playback returns to this song.
+    ref.listenManual(playingLyricsProvider.select((p) => p.trackId), (
+      _,
+      playing,
+    ) {
+      if (_trackChanged || closing || playing == widget.trackId) return;
+      setState(() => _trackChanged = true);
+    });
   }
 
   void _back() {
@@ -104,15 +99,25 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
   }
 
   void _pick(PickedLyrics picked) {
+    if (!mounted || closing) return;
     // The notice is taken before the route closes.
     final use =
         widget.use ??
         keepForTrack(ref, widget.trackId, notices: LyricsNotices.of(context));
-    if (requestModalClose()) runPickerUse(use, picked);
+    if (requestModalClose(picked)) runPickerUse(use, picked);
   }
 
   @override
   Widget build(BuildContext context) {
+    // A covered picker must give the preview a chance to return its choice
+    // before a track change claims the one close. Back returns no choice.
+    if (_trackChanged && !closing && ModalRoute.isCurrentOf(context) == true) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !closing && ModalRoute.isCurrentOf(context) == true) {
+          requestModalClose();
+        }
+      });
+    }
     final actions = PickerActions(
       close: requestModalClose,
       back: _back,

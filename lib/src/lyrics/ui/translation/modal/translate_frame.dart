@@ -50,19 +50,14 @@ Future<void> showTranslateFrame(
 ) {
   Widget framed(BuildContext context) =>
       _FrameScope(control: control, child: content(context));
-  if (FormFactor.of(context) == FormFactor.desktop) {
-    return showKDialog<void>(
-      context,
-      maxWidth: KLayout.dialog,
-      // The 440 dp cap already leaves room to the window edges, so the
-      // dialog's own side inset must not shrink it.
-      builder: (context) => Dialog(
-        insetPadding: const EdgeInsets.symmetric(vertical: KSpace.x6),
-        child: framed(context),
-      ),
-    );
-  }
-  return showKSheet<void>(context, useRootNavigator: true, builder: framed);
+  return showKSheet<void>(
+    context,
+    maxWidth: KLayout.dialog,
+    // Only the sheet has an 85% cap. The desktop card fits its content.
+    desktopMaxHeight: double.infinity,
+    useRootNavigator: true,
+    builder: framed,
+  );
 }
 
 /// Names the page for screen readers and tells the control about its route.
