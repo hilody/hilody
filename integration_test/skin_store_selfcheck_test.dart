@@ -566,12 +566,21 @@ void main() {
         () => fireflyCard.evaluate().isNotEmpty,
         what: 'firefly card in SkinStorePage',
       );
-      await tester.ensureVisible(fireflyCard.first);
       final removeAction = find.descendant(
         of: fireflyCard.first,
         matching: find.byTooltip(storeL10n.skinsCardRemoveTooltip(fireflyName)),
       );
-      expect(removeAction, findsOneWidget);
+      // The grid rebuilds while the search filter settles; wait for the card
+      // to stay put before scrolling and tapping.
+      await app.pumpUntil(
+        () => removeAction.evaluate().length == 1,
+        what: 'firefly card Remove action',
+      );
+      await tester.ensureVisible(removeAction);
+      await app.pumpUntil(
+        () => removeAction.hitTestable().evaluate().length == 1,
+        what: 'firefly Remove action not covered',
+      );
       await tester.tap(removeAction);
       await settle();
 
