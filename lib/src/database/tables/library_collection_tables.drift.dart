@@ -1207,6 +1207,34 @@ final class $$SavedItemsTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
+
+  static i0.MultiTypedResultKey<
+    i1.$SavedItemTracksTable,
+    List<i1.SavedItemTrack>
+  >
+  _savedItemTracksRefsTable(i0.GeneratedDatabase db) =>
+      i0.MultiTypedResultKey.fromTable(
+        i5.ReadDatabaseContainer(db)
+            .resultSet<i1.$SavedItemTracksTable>('saved_item_tracks'),
+        aliasName: 'saved_items__id__saved_item_tracks__saved_item_id',
+      );
+
+  i1.$$SavedItemTracksTableProcessedTableManager get savedItemTracksRefs {
+    final manager = i1
+        .$$SavedItemTracksTableTableManager(
+          $_db,
+          i5.ReadDatabaseContainer($_db)
+              .resultSet<i1.$SavedItemTracksTable>('saved_item_tracks'),
+        )
+        .filter((f) => f.savedItemId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _savedItemTracksRefsTable($_db),
+    );
+    return i0.ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SavedItemsTableFilterComposer
@@ -1281,6 +1309,33 @@ class $$SavedItemsTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  i0.Expression<bool> savedItemTracksRefs(
+    i0.Expression<bool> Function(i1.$$SavedItemTracksTableFilterComposer f) f,
+  ) {
+    final i1.$$SavedItemTracksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$SavedItemTracksTable>('saved_item_tracks'),
+      getReferencedColumn: (t) => t.savedItemId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$SavedItemTracksTableFilterComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$SavedItemTracksTable>('saved_item_tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -1418,6 +1473,34 @@ class $$SavedItemsTableAnnotationComposer
     );
     return composer;
   }
+
+  i0.Expression<T> savedItemTracksRefs<T extends Object>(
+    i0.Expression<T> Function(i1.$$SavedItemTracksTableAnnotationComposer a) f,
+  ) {
+    final i1.$$SavedItemTracksTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.id,
+          referencedTable: i5.ReadDatabaseContainer($db)
+              .resultSet<i1.$SavedItemTracksTable>('saved_item_tracks'),
+          getReferencedColumn: (t) => t.savedItemId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => i1.$$SavedItemTracksTableAnnotationComposer(
+                $db: $db,
+                $table: i5.ReadDatabaseContainer($db)
+                    .resultSet<i1.$SavedItemTracksTable>('saved_item_tracks'),
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$SavedItemsTableTableManager
@@ -1433,7 +1516,7 @@ class $$SavedItemsTableTableManager
           $$SavedItemsTableUpdateCompanionBuilder,
           (i1.SavedItem, i1.$$SavedItemsTableReferences),
           i1.SavedItem,
-          i0.PrefetchHooks Function({bool sourceId})
+          i0.PrefetchHooks Function({bool sourceId, bool savedItemTracksRefs})
         > {
   $$SavedItemsTableTableManager(
     i0.GeneratedDatabase db,
@@ -1500,7 +1583,473 @@ class $$SavedItemsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({sourceId = false}) {
+          prefetchHooksCallback:
+              ({sourceId = false, savedItemTracksRefs = false}) {
+                return i0.PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (savedItemTracksRefs)
+                      i5.ReadDatabaseContainer(db)
+                          .resultSet<i1.$SavedItemTracksTable>(
+                            'saved_item_tracks',
+                          ),
+                  ],
+                  addJoins:
+                      <
+                        T extends i0.TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (sourceId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.sourceId,
+                            referencedTable: i1.$$SavedItemsTableReferences
+                                ._sourceIdTable(db),
+                            referencedColumn: i1.$$SavedItemsTableReferences
+                                ._sourceIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (savedItemTracksRefs)
+                        await i0.$_getPrefetchedDataByColumns<
+                          i1.SavedItem,
+                          i1.$SavedItemsTable,
+                          i1.SavedItemTrack,
+                          i1.$SavedItemTracksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: i1.$$SavedItemsTableReferences
+                              ._savedItemTracksRefsTable(db),
+                          managerFromTypedResult: (p0) => i1
+                              .$$SavedItemsTableReferences(db, table, p0)
+                              .savedItemTracksRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'saved_item_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$SavedItemsTableProcessedTableManager =
+    i0.ProcessedTableManager<
+      i0.GeneratedDatabase,
+      i1.$SavedItemsTable,
+      i1.SavedItem,
+      i1.$$SavedItemsTableFilterComposer,
+      i1.$$SavedItemsTableOrderingComposer,
+      i1.$$SavedItemsTableAnnotationComposer,
+      $$SavedItemsTableCreateCompanionBuilder,
+      $$SavedItemsTableUpdateCompanionBuilder,
+      (i1.SavedItem, i1.$$SavedItemsTableReferences),
+      i1.SavedItem,
+      i0.PrefetchHooks Function({bool sourceId, bool savedItemTracksRefs})
+    >;
+typedef $$SavedItemTracksTableCreateCompanionBuilder =
+    i1.SavedItemTracksCompanion Function({
+      required int savedItemId,
+      required int trackId,
+      required int position,
+      i0.Value<int> kept,
+      required int addedAt,
+      i0.Value<int?> deletedAt,
+      i0.Value<int> rowid,
+    });
+typedef $$SavedItemTracksTableUpdateCompanionBuilder =
+    i1.SavedItemTracksCompanion Function({
+      i0.Value<int> savedItemId,
+      i0.Value<int> trackId,
+      i0.Value<int> position,
+      i0.Value<int> kept,
+      i0.Value<int> addedAt,
+      i0.Value<int?> deletedAt,
+      i0.Value<int> rowid,
+    });
+
+final class $$SavedItemTracksTableReferences
+    extends
+        i0.BaseReferences<
+          i0.GeneratedDatabase,
+          i1.$SavedItemTracksTable,
+          i1.SavedItemTrack
+        > {
+  $$SavedItemTracksTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static i1.$SavedItemsTable _savedItemIdTable(i0.GeneratedDatabase db) =>
+      i5.ReadDatabaseContainer(db)
+          .resultSet<i1.$SavedItemsTable>('saved_items')
+          .createAlias('saved_item_tracks__saved_item_id__saved_items__id');
+
+  i1.$$SavedItemsTableProcessedTableManager get savedItemId {
+    final $_column = $_itemColumn<int>('saved_item_id')!;
+
+    final manager = i1
+        .$$SavedItemsTableTableManager(
+          $_db,
+          i5.ReadDatabaseContainer($_db)
+              .resultSet<i1.$SavedItemsTable>('saved_items'),
+        )
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_savedItemIdTable($_db));
+    if (item == null) return manager;
+    return i0.ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static i6.$TracksTable _trackIdTable(i0.GeneratedDatabase db) =>
+      i5.ReadDatabaseContainer(db)
+          .resultSet<i6.$TracksTable>('tracks')
+          .createAlias('saved_item_tracks__track_id__tracks__id');
+
+  i6.$$TracksTableProcessedTableManager get trackId {
+    final $_column = $_itemColumn<int>('track_id')!;
+
+    final manager = i6
+        .$$TracksTableTableManager(
+          $_db,
+          i5.ReadDatabaseContainer($_db).resultSet<i6.$TracksTable>('tracks'),
+        )
+        .filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_trackIdTable($_db));
+    if (item == null) return manager;
+    return i0.ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SavedItemTracksTableFilterComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$SavedItemTracksTable> {
+  $$SavedItemTracksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get kept => $composableBuilder(
+    column: $table.kept,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i1.$$SavedItemsTableFilterComposer get savedItemId {
+    final i1.$$SavedItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.savedItemId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$SavedItemsTable>('saved_items'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$SavedItemsTableFilterComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$SavedItemsTable>('saved_items'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  i6.$$TracksTableFilterComposer get trackId {
+    final i6.$$TracksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i6.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i6.$$TracksTableFilterComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i6.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SavedItemTracksTableOrderingComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$SavedItemTracksTable> {
+  $$SavedItemTracksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get kept => $composableBuilder(
+    column: $table.kept,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get addedAt => $composableBuilder(
+    column: $table.addedAt,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i1.$$SavedItemsTableOrderingComposer get savedItemId {
+    final i1.$$SavedItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.savedItemId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$SavedItemsTable>('saved_items'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$SavedItemsTableOrderingComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$SavedItemsTable>('saved_items'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  i6.$$TracksTableOrderingComposer get trackId {
+    final i6.$$TracksTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i6.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i6.$$TracksTableOrderingComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i6.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SavedItemTracksTableAnnotationComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.$SavedItemTracksTable> {
+  $$SavedItemTracksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get kept =>
+      $composableBuilder(column: $table.kept, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get addedAt =>
+      $composableBuilder(column: $table.addedAt, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+
+  i1.$$SavedItemsTableAnnotationComposer get savedItemId {
+    final i1.$$SavedItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.savedItemId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i1.$SavedItemsTable>('saved_items'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i1.$$SavedItemsTableAnnotationComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i1.$SavedItemsTable>('saved_items'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  i6.$$TracksTableAnnotationComposer get trackId {
+    final i6.$$TracksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.trackId,
+      referencedTable: i5.ReadDatabaseContainer($db)
+          .resultSet<i6.$TracksTable>('tracks'),
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => i6.$$TracksTableAnnotationComposer(
+            $db: $db,
+            $table: i5.ReadDatabaseContainer($db)
+                .resultSet<i6.$TracksTable>('tracks'),
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SavedItemTracksTableTableManager
+    extends
+        i0.RootTableManager<
+          i0.GeneratedDatabase,
+          i1.$SavedItemTracksTable,
+          i1.SavedItemTrack,
+          i1.$$SavedItemTracksTableFilterComposer,
+          i1.$$SavedItemTracksTableOrderingComposer,
+          i1.$$SavedItemTracksTableAnnotationComposer,
+          $$SavedItemTracksTableCreateCompanionBuilder,
+          $$SavedItemTracksTableUpdateCompanionBuilder,
+          (i1.SavedItemTrack, i1.$$SavedItemTracksTableReferences),
+          i1.SavedItemTrack,
+          i0.PrefetchHooks Function({bool savedItemId, bool trackId})
+        > {
+  $$SavedItemTracksTableTableManager(
+    i0.GeneratedDatabase db,
+    i1.$SavedItemTracksTable table,
+  ) : super(
+        i0.TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              i1.$$SavedItemTracksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              i1.$$SavedItemTracksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => i1
+              .$$SavedItemTracksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                i0.Value<int> savedItemId = const i0.Value.absent(),
+                i0.Value<int> trackId = const i0.Value.absent(),
+                i0.Value<int> position = const i0.Value.absent(),
+                i0.Value<int> kept = const i0.Value.absent(),
+                i0.Value<int> addedAt = const i0.Value.absent(),
+                i0.Value<int?> deletedAt = const i0.Value.absent(),
+                i0.Value<int> rowid = const i0.Value.absent(),
+              }) => i1.SavedItemTracksCompanion(
+                savedItemId: savedItemId,
+                trackId: trackId,
+                position: position,
+                kept: kept,
+                addedAt: addedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int savedItemId,
+                required int trackId,
+                required int position,
+                i0.Value<int> kept = const i0.Value.absent(),
+                required int addedAt,
+                i0.Value<int?> deletedAt = const i0.Value.absent(),
+                i0.Value<int> rowid = const i0.Value.absent(),
+              }) => i1.SavedItemTracksCompanion.insert(
+                savedItemId: savedItemId,
+                trackId: trackId,
+                position: position,
+                kept: kept,
+                addedAt: addedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<i1.$SavedItemTracksTable, i1.SavedItemTrack>(
+                    table,
+                  ),
+                  i1.$$SavedItemTracksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({savedItemId = false, trackId = false}) {
             return i0.PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -1520,14 +2069,25 @@ class $$SavedItemsTableTableManager
                       dynamic
                     >
                   >(state) {
-                    if (sourceId) {
+                    if (savedItemId) {
                       state = state.withJoin(
                         currentTable: table,
-                        currentColumn: table.sourceId,
-                        referencedTable: i1.$$SavedItemsTableReferences
-                            ._sourceIdTable(db),
-                        referencedColumn: i1.$$SavedItemsTableReferences
-                            ._sourceIdTable(db)
+                        currentColumn: table.savedItemId,
+                        referencedTable: i1.$$SavedItemTracksTableReferences
+                            ._savedItemIdTable(db),
+                        referencedColumn: i1.$$SavedItemTracksTableReferences
+                            ._savedItemIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (trackId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.trackId,
+                        referencedTable: i1.$$SavedItemTracksTableReferences
+                            ._trackIdTable(db),
+                        referencedColumn: i1.$$SavedItemTracksTableReferences
+                            ._trackIdTable(db)
                             .id,
                       ) as T;
                     }
@@ -1543,19 +2103,19 @@ class $$SavedItemsTableTableManager
       );
 }
 
-typedef $$SavedItemsTableProcessedTableManager =
+typedef $$SavedItemTracksTableProcessedTableManager =
     i0.ProcessedTableManager<
       i0.GeneratedDatabase,
-      i1.$SavedItemsTable,
-      i1.SavedItem,
-      i1.$$SavedItemsTableFilterComposer,
-      i1.$$SavedItemsTableOrderingComposer,
-      i1.$$SavedItemsTableAnnotationComposer,
-      $$SavedItemsTableCreateCompanionBuilder,
-      $$SavedItemsTableUpdateCompanionBuilder,
-      (i1.SavedItem, i1.$$SavedItemsTableReferences),
-      i1.SavedItem,
-      i0.PrefetchHooks Function({bool sourceId})
+      i1.$SavedItemTracksTable,
+      i1.SavedItemTrack,
+      i1.$$SavedItemTracksTableFilterComposer,
+      i1.$$SavedItemTracksTableOrderingComposer,
+      i1.$$SavedItemTracksTableAnnotationComposer,
+      $$SavedItemTracksTableCreateCompanionBuilder,
+      $$SavedItemTracksTableUpdateCompanionBuilder,
+      (i1.SavedItemTrack, i1.$$SavedItemTracksTableReferences),
+      i1.SavedItemTrack,
+      i0.PrefetchHooks Function({bool savedItemId, bool trackId})
     >;
 i0.Index get playlistsFavoritesUnique => i0.Index(
   'playlists_favorites_unique',
@@ -3615,6 +4175,438 @@ class SavedItemsCompanion extends i0.UpdateCompanion<i1.SavedItem> {
           ..write('savedAt: $savedAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+i0.Index get savedItemTracksTrack => i0.Index(
+  'saved_item_tracks_track',
+  'CREATE INDEX saved_item_tracks_track ON saved_item_tracks (track_id, deleted_at, saved_item_id)',
+);
+
+class $SavedItemTracksTable extends i2.SavedItemTracks
+    with i0.TableInfo<$SavedItemTracksTable, i1.SavedItemTrack> {
+  @override
+  final i0.GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SavedItemTracksTable(this.attachedDatabase, [this._alias]);
+  static const i0.VerificationMeta _savedItemIdMeta = const i0.VerificationMeta(
+    'savedItemId',
+  );
+  @override
+  late final i0.GeneratedColumn<int> savedItemId = i0.GeneratedColumn<int>(
+    'saved_item_id',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'REFERENCES saved_items (id) ON DELETE CASCADE',
+    ),
+  );
+  static const i0.VerificationMeta _trackIdMeta = const i0.VerificationMeta(
+    'trackId',
+  );
+  @override
+  late final i0.GeneratedColumn<int> trackId = i0.GeneratedColumn<int>(
+    'track_id',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: i0.GeneratedColumn.constraintIsAlways(
+      'REFERENCES tracks (id) ON DELETE RESTRICT',
+    ),
+  );
+  static const i0.VerificationMeta _positionMeta = const i0.VerificationMeta(
+    'position',
+  );
+  @override
+  late final i0.GeneratedColumn<int> position = i0.GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _keptMeta = const i0.VerificationMeta(
+    'kept',
+  );
+  @override
+  late final i0.GeneratedColumn<int> kept = i0.GeneratedColumn<int>(
+    'kept',
+    aliasedName,
+    false,
+    check: () => kept.isIn(const [0, 1]),
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const i3.Constant(0),
+  );
+  static const i0.VerificationMeta _addedAtMeta = const i0.VerificationMeta(
+    'addedAt',
+  );
+  @override
+  late final i0.GeneratedColumn<int> addedAt = i0.GeneratedColumn<int>(
+    'added_at',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const i0.VerificationMeta _deletedAtMeta = const i0.VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final i0.GeneratedColumn<int> deletedAt = i0.GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<i0.GeneratedColumn> get $columns => [
+    savedItemId,
+    trackId,
+    position,
+    kept,
+    addedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'saved_item_tracks';
+  @override
+  i0.VerificationContext validateIntegrity(
+    i0.Insertable<i1.SavedItemTrack> instance, {
+    bool isInserting = false,
+  }) {
+    final context = i0.VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('saved_item_id')) {
+      context.handle(
+        _savedItemIdMeta,
+        savedItemId.isAcceptableOrUnknown(
+          data['saved_item_id']!,
+          _savedItemIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_savedItemIdMeta);
+    }
+    if (data.containsKey('track_id')) {
+      context.handle(
+        _trackIdMeta,
+        trackId.isAcceptableOrUnknown(data['track_id']!, _trackIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_trackIdMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('kept')) {
+      context.handle(
+        _keptMeta,
+        kept.isAcceptableOrUnknown(data['kept']!, _keptMeta),
+      );
+    }
+    if (data.containsKey('added_at')) {
+      context.handle(
+        _addedAtMeta,
+        addedAt.isAcceptableOrUnknown(data['added_at']!, _addedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<i0.GeneratedColumn> get $primaryKey => {savedItemId, trackId};
+  @override
+  i1.SavedItemTrack map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return i1.SavedItemTrack(
+      savedItemId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}saved_item_id'],
+      )!,
+      trackId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}track_id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      kept: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}kept'],
+      )!,
+      addedAt: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}added_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $SavedItemTracksTable createAlias(String alias) {
+    return $SavedItemTracksTable(attachedDatabase, alias);
+  }
+}
+
+class SavedItemTrack extends i0.DataClass
+    implements i0.Insertable<i1.SavedItemTrack> {
+  final int savedItemId;
+  final int trackId;
+  final int position;
+  final int kept;
+  final int addedAt;
+  final int? deletedAt;
+  const SavedItemTrack({
+    required this.savedItemId,
+    required this.trackId,
+    required this.position,
+    required this.kept,
+    required this.addedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    map['saved_item_id'] = i0.Variable<int>(savedItemId);
+    map['track_id'] = i0.Variable<int>(trackId);
+    map['position'] = i0.Variable<int>(position);
+    map['kept'] = i0.Variable<int>(kept);
+    map['added_at'] = i0.Variable<int>(addedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = i0.Variable<int>(deletedAt);
+    }
+    return map;
+  }
+
+  i1.SavedItemTracksCompanion toCompanion(bool nullToAbsent) {
+    return i1.SavedItemTracksCompanion(
+      savedItemId: i0.Value(savedItemId),
+      trackId: i0.Value(trackId),
+      position: i0.Value(position),
+      kept: i0.Value(kept),
+      addedAt: i0.Value(addedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(deletedAt),
+    );
+  }
+
+  factory SavedItemTrack.fromJson(
+    Map<String, dynamic> json, {
+    i0.ValueSerializer? serializer,
+  }) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return SavedItemTrack(
+      savedItemId: serializer.fromJson<int>(json['savedItemId']),
+      trackId: serializer.fromJson<int>(json['trackId']),
+      position: serializer.fromJson<int>(json['position']),
+      kept: serializer.fromJson<int>(json['kept']),
+      addedAt: serializer.fromJson<int>(json['addedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({i0.ValueSerializer? serializer}) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'savedItemId': serializer.toJson<int>(savedItemId),
+      'trackId': serializer.toJson<int>(trackId),
+      'position': serializer.toJson<int>(position),
+      'kept': serializer.toJson<int>(kept),
+      'addedAt': serializer.toJson<int>(addedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+    };
+  }
+
+  i1.SavedItemTrack copyWith({
+    int? savedItemId,
+    int? trackId,
+    int? position,
+    int? kept,
+    int? addedAt,
+    i0.Value<int?> deletedAt = const i0.Value.absent(),
+  }) => i1.SavedItemTrack(
+    savedItemId: savedItemId ?? this.savedItemId,
+    trackId: trackId ?? this.trackId,
+    position: position ?? this.position,
+    kept: kept ?? this.kept,
+    addedAt: addedAt ?? this.addedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  SavedItemTrack copyWithCompanion(i1.SavedItemTracksCompanion data) {
+    return SavedItemTrack(
+      savedItemId: data.savedItemId.present
+          ? data.savedItemId.value
+          : this.savedItemId,
+      trackId: data.trackId.present ? data.trackId.value : this.trackId,
+      position: data.position.present ? data.position.value : this.position,
+      kept: data.kept.present ? data.kept.value : this.kept,
+      addedAt: data.addedAt.present ? data.addedAt.value : this.addedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedItemTrack(')
+          ..write('savedItemId: $savedItemId, ')
+          ..write('trackId: $trackId, ')
+          ..write('position: $position, ')
+          ..write('kept: $kept, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(savedItemId, trackId, position, kept, addedAt, deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is i1.SavedItemTrack &&
+          other.savedItemId == this.savedItemId &&
+          other.trackId == this.trackId &&
+          other.position == this.position &&
+          other.kept == this.kept &&
+          other.addedAt == this.addedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class SavedItemTracksCompanion extends i0.UpdateCompanion<i1.SavedItemTrack> {
+  final i0.Value<int> savedItemId;
+  final i0.Value<int> trackId;
+  final i0.Value<int> position;
+  final i0.Value<int> kept;
+  final i0.Value<int> addedAt;
+  final i0.Value<int?> deletedAt;
+  final i0.Value<int> rowid;
+  const SavedItemTracksCompanion({
+    this.savedItemId = const i0.Value.absent(),
+    this.trackId = const i0.Value.absent(),
+    this.position = const i0.Value.absent(),
+    this.kept = const i0.Value.absent(),
+    this.addedAt = const i0.Value.absent(),
+    this.deletedAt = const i0.Value.absent(),
+    this.rowid = const i0.Value.absent(),
+  });
+  SavedItemTracksCompanion.insert({
+    required int savedItemId,
+    required int trackId,
+    required int position,
+    this.kept = const i0.Value.absent(),
+    required int addedAt,
+    this.deletedAt = const i0.Value.absent(),
+    this.rowid = const i0.Value.absent(),
+  }) : savedItemId = i0.Value(savedItemId),
+       trackId = i0.Value(trackId),
+       position = i0.Value(position),
+       addedAt = i0.Value(addedAt);
+  static i0.Insertable<i1.SavedItemTrack> custom({
+    i0.Expression<int>? savedItemId,
+    i0.Expression<int>? trackId,
+    i0.Expression<int>? position,
+    i0.Expression<int>? kept,
+    i0.Expression<int>? addedAt,
+    i0.Expression<int>? deletedAt,
+    i0.Expression<int>? rowid,
+  }) {
+    return i0.RawValuesInsertable({
+      if (savedItemId != null) 'saved_item_id': savedItemId,
+      if (trackId != null) 'track_id': trackId,
+      if (position != null) 'position': position,
+      if (kept != null) 'kept': kept,
+      if (addedAt != null) 'added_at': addedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  i1.SavedItemTracksCompanion copyWith({
+    i0.Value<int>? savedItemId,
+    i0.Value<int>? trackId,
+    i0.Value<int>? position,
+    i0.Value<int>? kept,
+    i0.Value<int>? addedAt,
+    i0.Value<int?>? deletedAt,
+    i0.Value<int>? rowid,
+  }) {
+    return i1.SavedItemTracksCompanion(
+      savedItemId: savedItemId ?? this.savedItemId,
+      trackId: trackId ?? this.trackId,
+      position: position ?? this.position,
+      kept: kept ?? this.kept,
+      addedAt: addedAt ?? this.addedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    if (savedItemId.present) {
+      map['saved_item_id'] = i0.Variable<int>(savedItemId.value);
+    }
+    if (trackId.present) {
+      map['track_id'] = i0.Variable<int>(trackId.value);
+    }
+    if (position.present) {
+      map['position'] = i0.Variable<int>(position.value);
+    }
+    if (kept.present) {
+      map['kept'] = i0.Variable<int>(kept.value);
+    }
+    if (addedAt.present) {
+      map['added_at'] = i0.Variable<int>(addedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = i0.Variable<int>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = i0.Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SavedItemTracksCompanion(')
+          ..write('savedItemId: $savedItemId, ')
+          ..write('trackId: $trackId, ')
+          ..write('position: $position, ')
+          ..write('kept: $kept, ')
+          ..write('addedAt: $addedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }

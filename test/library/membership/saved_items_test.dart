@@ -1,0 +1,727 @@
+import 'package:drift/drift.dart' hide isNull, isNotNull;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart' hide SavedItems;
+import 'package:hilody/src/library/data/browse/album_artist_queries.dart';
+import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/data/favorites_repository.dart';
+import 'package:hilody/src/library/data/home/home_reads.dart';
+import 'package:hilody/src/library/data/membership/membership_repository.dart';
+import 'package:hilody/src/library/data/membership/saved_item_store.dart';
+import 'package:hilody/src/library/data/membership/saved_item_writes.dart';
+import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart';
+import 'package:hilody/src/library/data/scan/track_gc_runner.dart';
+import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/song_scope.dart';
+import 'package:hilody/src/library/domain/browse/sort_order.dart';
+import 'package:hilody/src/library/domain/membership/saved_items.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+
+import '../../database/support/test_db.dart';
+import '../ui/membership/membership_invariant.dart';
+
+const _sourceUid = 'src:plugin-1';
+const _snap = SavedItemSnapshot(
+  title: 'Midnights',
+  artistLine: 'Taylor Swift',
+  year: 2022,
+  trackCount: 2,
+  capped: false,
+);
+
+void main() {
+  late AppDatabase db;
+  late SavedItemStore store;
+  late MembershipRepository membership;
+  late int sourceId;
+
+  setUp(() async {
+    db = openTestDb();
+    store = SavedItemStore(db);
+    membership = MembershipRepository(db);
+    sourceId = await addSource(
+      db,
+      kind: SourceKind.plugin,
+      uid: _sourceUid,
+      name: 'Stream',
+      root: 'inst-1',
+    );
+  });
+  tearDown(() => db.close());
+
+  Future<TrackId> addRemoteTrack(
+    String locator, {
+    String title = 'Song',
+    String? album,
+    String? albumArtistKey,
+    String? albumTitleKey,
+    int now = 100,
+  }) async {
+    final id = await db
+        .into(db.tracks)
+        .insert(
+          TracksCompanion.insert(
+            uid: trackUid(_sourceUid, locator),
+            sourceId: sourceId,
+            locator: locator,
+            relPath: locator,
+            title: title,
+            album: Value(album),
+            albumArtistKey: Value(albumArtistKey),
+            albumTitleKey: Value(albumTitleKey),
+            status: const Value(TrackStatus.remote),
+            addedAt: now,
+            updatedAt: now,
+          ),
+        );
+    return TrackId(id);
+  }
+
+  Future<Track> readTrack(TrackId id) =>
+      (db.select(db.tracks)..where((t) => t.id.equals(id.value))).getSingle();
+
+  Future<List<SavedItemTrack>> rowsOf(SavedRef ref) async {
+    final uid = savedItemUid(ref.sourceUid, ref.kind, ref.remoteId);
+    final item = await (db.select(
+      db.savedItems,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+    return (db.select(db.savedItemTracks)
+          ..where((r) => r.savedItemId.equals(item.id))
+          ..orderBy([(r) => OrderingTerm.asc(r.position)]))
+        .get();
+  }
+
+  Future<SavedItemSave> save(
+    SavedRef ref,
+    List<TrackId> ids, {
+    SavedItemSnapshot snapshot = _snap,
+    bool complete = true,
+    bool capped = false,
+    int now = 1000,
+  }) async {
+    final result = await db.transaction(
+      () => saveItemWrite(
+        db,
+        sourceId: sourceId,
+        sourceUid: ref.sourceUid,
+        kind: ref.kind,
+        remoteId: ref.remoteId,
+        snapshot: snapshot,
+        ids: ids,
+        complete: complete,
+        capped: capped,
+        now: now,
+        createIfMissing: true,
+      ),
+    );
+    await expectSavedItemInvariant(db);
+    return result!;
+  }
+
+  Future<SavedItemSave?> refresh(
+    SavedRef ref,
+    List<TrackId> ids, {
+    SavedItemSnapshot snapshot = _snap,
+    bool complete = true,
+    bool capped = false,
+    int now = 2000,
+  }) async {
+    final result = await db.transaction(
+      () => saveItemWrite(
+        db,
+        sourceId: sourceId,
+        sourceUid: ref.sourceUid,
+        kind: ref.kind,
+        remoteId: ref.remoteId,
+        snapshot: snapshot,
+        ids: ids,
+        complete: complete,
+        capped: capped,
+        now: now,
+        createIfMissing: false,
+      ),
+    );
+    await expectSavedItemInvariant(db);
+    return result;
+  }
+
+  test(
+    'SavedItemSnapshot json round-trip and equality, and Unsave equality',
+    () {
+      final decoded = SavedItemSnapshot.fromJson(_snap.toJson());
+      expect(decoded, _snap);
+      expect(decoded.hashCode, _snap.hashCode);
+      expect(_snap.toJson().containsKey('url'), isFalse);
+
+      const noYear = SavedItemSnapshot(
+        title: 'Mix',
+        artistLine: '',
+        trackCount: 10,
+        capped: true,
+      );
+      expect(noYear.toJson().containsKey('year'), isFalse);
+      expect(SavedItemSnapshot.fromJson(noYear.toJson()), noYear);
+
+      final u1 = Unsave(
+        itemId: 5,
+        deletedAt: 123,
+        oldAddedAt: {const TrackId(1): 10, const TrackId(2): 20},
+      );
+      final u2 = Unsave(
+        itemId: 5,
+        deletedAt: 123,
+        oldAddedAt: {const TrackId(2): 20, const TrackId(1): 10},
+      );
+      final u3 = Unsave(
+        itemId: 5,
+        deletedAt: 124,
+        oldAddedAt: {const TrackId(1): 10, const TrackId(2): 20},
+      );
+      expect(u1, u2);
+      expect(u1.hashCode, u2.hashCode);
+      expect(u1, isNot(u3));
+    },
+  );
+
+  test(
+    'save puts remote songs into Songs, Albums, and Recently Added',
+    () async {
+      final t1 = await addRemoteTrack(
+        'r1',
+        title: 'Lavender Haze',
+        album: 'Midnights',
+        albumArtistKey: 'taylor swift',
+        albumTitleKey: 'midnights',
+      );
+      final t2 = await addRemoteTrack(
+        'r2',
+        title: 'Maroon',
+        album: 'Midnights',
+        albumArtistKey: 'taylor swift',
+        albumTitleKey: 'midnights',
+      );
+      const ref = (
+        sourceUid: _sourceUid,
+        kind: SavedItemKind.album,
+        remoteId: 'alb-1',
+      );
+
+      expect(
+        await songIds(
+          db,
+          const AllSongs(),
+          SortOrder.by(SortCriterion.title),
+          '',
+        ),
+        isEmpty,
+      );
+      expect(await albumSummaries(db), isEmpty);
+      expect(await readAddedIds(db, limit: 20), isEmpty);
+
+      final saved = await save(ref, [t1, t2], now: 5000);
+      expect(saved, (added: 2, already: 0, capped: false));
+
+      expect(
+        await songIds(
+          db,
+          const AllSongs(),
+          SortOrder.by(SortCriterion.title),
+          '',
+        ),
+        unorderedEquals([t1, t2]),
+      );
+      expect((await albumSummaries(db)).single.title, 'Midnights');
+      expect(await readAddedIds(db, limit: 20), unorderedEquals([t1, t2]));
+      expect((await readTrack(t1)).addedAt, 5000);
+      expect(
+        await store.savedRemoteIds(_sourceUid, SavedItemKind.album, [
+          'alb-1',
+          'alb-2',
+        ]),
+        {'alb-1'},
+      );
+    },
+  );
+
+  test('kept captures pre-existing, shared-item, inherited, and duplicate-in-list cases', () async {
+    final preExisting = await addRemoteTrack('pre');
+    final shared = await addRemoteTrack('shared');
+    final dupInList = await addRemoteTrack('dup');
+    await membership.addRemote([preExisting], 500);
+
+    const refA = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'alb-a',
+    );
+    const refB = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.playlistRemote,
+      remoteId: 'pl-b',
+    );
+
+    final resA = await save(refA, [
+      preExisting,
+      shared,
+      dupInList,
+      dupInList,
+    ], now: 1000);
+    expect(resA, (added: 2, already: 1, capped: false));
+
+    final rowsA = {for (final r in await rowsOf(refA)) TrackId(r.trackId): r};
+    expect(rowsA[preExisting]!.kept, 1);
+    expect(rowsA[shared]!.kept, 0);
+    expect(rowsA[dupInList]!.kept, 0);
+
+    // Save B containing preExisting (inherits kept = 1 from A) and shared
+    // (held by A with kept = 0, so B gets kept = 0).
+    final resB = await save(refB, [preExisting, shared], now: 2000);
+    expect(resB, (added: 0, already: 2, capped: false));
+
+    final rowsB = {for (final r in await rowsOf(refB)) TrackId(r.trackId): r};
+    expect(rowsB[preExisting]!.kept, 1);
+    expect(rowsB[shared]!.kept, 0);
+  });
+
+  test('unsaveImpact and unsave remove only unheld, unkept songs', () async {
+    final plain = await addRemoteTrack('plain');
+    final fav = await addRemoteTrack('fav');
+    final inPlaylist = await addRemoteTrack('pl');
+    final inOtherSaved = await addRemoteTrack('other');
+    final keptSong = await addRemoteTrack('kept');
+    final inQueue = await addRemoteTrack('queue');
+    final inMood = await addRemoteTrack('mood');
+    final alreadyOut = await addRemoteTrack('out');
+
+    await membership.addRemote([keptSong], 400);
+
+    const refA = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'alb-main',
+    );
+    const refB = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'alb-other',
+    );
+
+    await save(refA, [
+      plain,
+      fav,
+      inPlaylist,
+      inOtherSaved,
+      keptSong,
+      inQueue,
+      inMood,
+      alreadyOut,
+    ], now: 1000);
+    await save(refB, [inOtherSaved], now: 1100);
+
+    // Add holders: Favorites, writable user playlist.
+    await FavoritesRepository(db, now: () => 1200).setFavorite([fav], true);
+    final userPl = await addPlaylist(db, name: 'Mix');
+    await addEntry(db, userPl, inPlaylist.value, sortKey: 'a0', now: 1200);
+
+    // Add non-holders: saved queue and mood playlist.
+    final queuePl = await addPlaylist(
+      db,
+      name: 'Saved Queue',
+      kind: PlaylistKind.queue,
+    );
+    await addEntry(db, queuePl, inQueue.value, sortKey: 'a0', now: 1200);
+    final moodPl = await addPlaylist(
+      db,
+      name: 'Chill',
+      kind: PlaylistKind.mood,
+      nameKey: 'chill',
+    );
+    await addEntry(db, moodPl, inMood.value, sortKey: 'a0', now: 1200);
+
+    // Manually set alreadyOut to in_library = 0 to verify un-save skips it from oldAddedAt.
+    await db.customStatement('UPDATE tracks SET in_library = 0 WHERE id = ?', [
+      alreadyOut.value,
+    ]);
+
+    // Candidates expected: plain, inQueue, inMood (3 songs).
+    expect(await store.unsaveImpact(refA), 3);
+
+    final receipt = await store.unsave(refA, 3000);
+    await expectSavedItemInvariant(db);
+    expect(receipt, isNotNull);
+    expect(receipt!.deletedAt, 3000);
+    expect(receipt.oldAddedAt, {plain: 1000, inQueue: 1000, inMood: 1000});
+    expect(receipt.oldAddedAt.containsKey(alreadyOut), isFalse);
+
+    for (final gone in [plain, inQueue, inMood, alreadyOut]) {
+      expect((await readTrack(gone)).inLibrary, 0, reason: '$gone');
+    }
+    for (final stayed in [fav, inPlaylist, inOtherSaved, keptSong]) {
+      expect((await readTrack(stayed)).inLibrary, 1, reason: '$stayed');
+    }
+
+    // Second un-save returns null.
+    expect(await store.unsave(refA, 3500), isNull);
+    expect(await store.unsaveImpact(refA), 0);
+  });
+
+  test(
+    'undo restores flags and added_at; stale undo and stale commit are no-ops',
+    () async {
+      final t1 = await addRemoteTrack('t1');
+      final t2 = await addRemoteTrack('t2');
+      const ref = (
+        sourceUid: _sourceUid,
+        kind: SavedItemKind.album,
+        remoteId: 'alb-undo',
+      );
+
+      await save(ref, [t1, t2], now: 1000);
+      final firstReceipt = await store.unsave(ref, 2000);
+      await expectSavedItemInvariant(db);
+      expect((await readTrack(t1)).inLibrary, 0);
+
+      await store.undoUnsave(firstReceipt!, 2500);
+      await expectSavedItemInvariant(db);
+      expect((await readTrack(t1)).inLibrary, 1);
+      expect((await readTrack(t1)).addedAt, 1000);
+      expect(await isSavedQuery(db, ref), isTrue);
+
+      // Un-save again, then re-save inside undo window, then apply stale undo & stale commit.
+      final secondReceipt = await store.unsave(ref, 3000);
+      await expectSavedItemInvariant(db);
+      expect((await readTrack(t1)).inLibrary, 0);
+
+      final resaved = await save(ref, [t1, t2], now: 4000);
+      expect(resaved, (added: 2, already: 0, capped: false));
+      expect((await readTrack(t1)).inLibrary, 1);
+      expect((await readTrack(t1)).addedAt, 4000);
+
+      // Stale commit must not delete the revived item.
+      await store.commitUnsave(secondReceipt!);
+      await expectSavedItemInvariant(db);
+      expect(await isSavedQuery(db, ref), isTrue);
+      expect(
+        await songIds(
+          db,
+          const AllSongs(),
+          SortOrder.by(SortCriterion.title),
+          '',
+        ),
+        unorderedEquals([t1, t2]),
+      );
+
+      // Stale undo must not overwrite added_at or change anything.
+      await store.undoUnsave(secondReceipt, 4500);
+      await expectSavedItemInvariant(db);
+      expect((await readTrack(t1)).addedAt, 4000);
+
+      // Real commit deletes the tombstoned item and cascades rows.
+      final thirdReceipt = await store.unsave(ref, 5000);
+      await store.commitUnsave(thirdReceipt!);
+      await expectSavedItemInvariant(db);
+      expect(await db.select(db.savedItems).get(), isEmpty);
+      expect(await db.select(db.savedItemTracks).get(), isEmpty);
+    },
+  );
+
+  test('undoing an item after the only other holder was unsaved still restores the shared song', () async {
+    final shared = await addRemoteTrack('shared');
+    const refA = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'a',
+    );
+    const refB = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'b',
+    );
+    await save(refA, [shared], now: 1000);
+    await save(refB, [shared], now: 1100);
+
+    final rA = await store.unsave(refA, 2000);
+    expect(rA!.oldAddedAt, isEmpty);
+    await store.unsave(refB, 2100);
+    expect((await readTrack(shared)).inLibrary, 0);
+
+    await store.undoUnsave(rA, 2200);
+    await expectSavedItemInvariant(db);
+    expect((await readTrack(shared)).inLibrary, 1);
+  });
+
+  test('item with every row tombstoned reads not saved and re-save brings all songs back', () async {
+    final t1 = await addRemoteTrack('t1');
+    final t2 = await addRemoteTrack('t2');
+    const ref = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'alb-all-tomb',
+    );
+
+    await save(ref, [t1, t2], now: 1000);
+    await db.customStatement('UPDATE saved_item_tracks SET deleted_at = 2000');
+    await db.customStatement(
+      'UPDATE tracks SET in_library = 0 WHERE id IN (?, ?)',
+      [t1.value, t2.value],
+    );
+    await expectSavedItemInvariant(db);
+
+    expect(await isSavedQuery(db, ref), isFalse);
+    expect(
+      await store.savedRemoteIds(_sourceUid, SavedItemKind.album, [
+        'alb-all-tomb',
+      ]),
+      isEmpty,
+    );
+
+    final freshSnap = const SavedItemSnapshot(
+      title: 'Midnights (Updated)',
+      artistLine: 'Taylor Swift',
+      year: 2022,
+      trackCount: 2,
+      capped: false,
+    );
+    final resaved = await save(ref, [t1, t2], snapshot: freshSnap, now: 3000);
+    expect(resaved, (added: 2, already: 0, capped: false));
+    expect(await isSavedQuery(db, ref), isTrue);
+    expect((await readTrack(t1)).inLibrary, 1);
+    expect((await readTrack(t2)).inLibrary, 1);
+    final rows = await rowsOf(ref);
+    expect(rows.every((r) => r.deletedAt == null), isTrue);
+    final item = await db.select(db.savedItems).getSingle();
+    expect(item.savedAt, 3000);
+    expect(item.snapshotJson, contains('Midnights (Updated)'));
+  });
+
+  test('refresh adds new, skips tombstoned, updates positions, drops only when complete and uncapped, and pins dropped song in other item', () async {
+    final t1 = await addRemoteTrack('t1');
+    final t2 = await addRemoteTrack('t2');
+    final t3 = await addRemoteTrack('t3');
+    final t4 = await addRemoteTrack('t4');
+    const refA = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.playlistRemote,
+      remoteId: 'pl-1',
+    );
+    const refB = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.playlistRemote,
+      remoteId: 'pl-2',
+    );
+
+    await save(refA, [t1, t2, t3], now: 1000);
+    await save(refB, [t3], now: 1100);
+    expect((await rowsOf(refB)).single.kept, 0);
+
+    // Tombstone t2 in refA (simulating single-song removal).
+    await db.customStatement(
+      'UPDATE saved_item_tracks SET deleted_at = 1500 WHERE track_id = ?',
+      [t2.value],
+    );
+    await db.customStatement('UPDATE tracks SET in_library = 0 WHERE id = ?', [
+      t2.value,
+    ]);
+    await expectSavedItemInvariant(db);
+
+    // Partial refresh (complete: false): adds t4, skips tombstoned t2, does NOT drop t3.
+    final partial = await refresh(
+      refA,
+      [t4, t2, t1],
+      complete: false,
+      now: 2000,
+    );
+    expect(partial, (added: 1, already: 2, capped: false));
+    expect((await readTrack(t4)).inLibrary, 1);
+    expect((await readTrack(t2)).inLibrary, 0);
+    final afterPartial = {
+      for (final r in await rowsOf(refA)) TrackId(r.trackId): r,
+    };
+    expect(afterPartial.keys, unorderedEquals([t1, t2, t3, t4]));
+    expect(afterPartial[t4]!.position, 0);
+    expect(afterPartial[t1]!.position, 2);
+    expect(afterPartial[t2]!.deletedAt, 1500);
+
+    // Capped refresh with complete: true forces complete = false -> t3 still not dropped.
+    final cappedRes = await refresh(
+      refA,
+      [t1, t4],
+      complete: true,
+      capped: true,
+      now: 2500,
+    );
+    expect(cappedRes, (added: 0, already: 2, capped: true));
+    expect((await rowsOf(refA)).map((r) => TrackId(r.trackId)), contains(t3));
+
+    // Complete uncapped refresh drops t3: t3 stays in Library AND gets pinned in refB.
+    final completeRes = await refresh(
+      refA,
+      [t4, t1],
+      complete: true,
+      capped: false,
+      now: 3000,
+    );
+    expect(completeRes, (added: 0, already: 2, capped: false));
+    final afterComplete = {
+      for (final r in await rowsOf(refA)) TrackId(r.trackId): r,
+    };
+    expect(afterComplete.keys, unorderedEquals([t1, t2, t4]));
+    expect(afterComplete[t2]!.deletedAt, 1500);
+    expect((await readTrack(t3)).inLibrary, 1);
+    expect((await rowsOf(refB)).single.kept, 1);
+
+    // Un-saving refB now keeps t3 because it was pinned!
+    expect(await store.unsaveImpact(refB), 0);
+    await store.unsave(refB, 3500);
+    await expectSavedItemInvariant(db);
+    expect((await readTrack(t3)).inLibrary, 1);
+
+    // saved_at of refA was preserved across refreshes.
+    final itemA = await (db.select(
+      db.savedItems,
+    )..where((s) => s.remoteId.equals('pl-1'))).getSingle();
+    expect(itemA.savedAt, 1000);
+    expect(itemA.updatedAt, 3000);
+  });
+
+  test('refresh after un-save and empty refresh are no-ops; invalid inputs throw ArgumentError', () async {
+    final t1 = await addRemoteTrack('t1');
+    const ref = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'alb-noop',
+    );
+
+    // Refresh while never saved -> null.
+    expect(await refresh(ref, [t1], now: 1000), isNull);
+    expect((await readTrack(t1)).inLibrary, 0);
+
+    // Empty refresh on saved item -> null, rows unchanged.
+    await save(ref, [t1], now: 1100);
+    expect(await refresh(ref, const [], now: 1200), isNull);
+    expect(await rowsOf(ref), hasLength(1));
+
+    // Refresh after un-save -> null, track stays out of Library.
+    await store.unsave(ref, 1500);
+    expect(await refresh(ref, [t1], now: 1600), isNull);
+    expect((await readTrack(t1)).inLibrary, 0);
+
+    // Wrong kind throws ArgumentError.
+    await expectLater(
+      save(
+        (sourceUid: _sourceUid, kind: SavedItemKind.artist, remoteId: 'art-1'),
+        [t1],
+      ),
+      throwsArgumentError,
+    );
+    await expectLater(
+      save((sourceUid: _sourceUid, kind: 'unknown', remoteId: 'x'), [t1]),
+      throwsArgumentError,
+    );
+    // Empty save throws ArgumentError.
+    await expectLater(save(ref, const []), throwsArgumentError);
+  });
+
+  test('un-save and reads still work when the source is tombstoned', () async {
+    final t1 = await addRemoteTrack('t1');
+    const ref = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'alb-removed-src',
+    );
+    await save(ref, [t1], now: 1000);
+
+    await db.customStatement(
+      'UPDATE sources SET deleted_at = 2000 WHERE id = ?',
+      [sourceId],
+    );
+
+    expect(
+      await store.savedRemoteIds(_sourceUid, SavedItemKind.album, [
+        'alb-removed-src',
+      ]),
+      {'alb-removed-src'},
+    );
+    expect(await store.watchSaved(ref).first, isTrue);
+    expect(await store.unsaveImpact(ref), 1);
+
+    final receipt = await store.unsave(ref, 3000);
+    await expectSavedItemInvariant(db);
+    expect(receipt, isNotNull);
+    expect((await readTrack(t1)).inLibrary, 0);
+  });
+
+  test(
+    'watchSaved emits updates on save, un-save, undo, and full row tombstone',
+    () async {
+      final t1 = await addRemoteTrack('t1');
+      const ref = (
+        sourceUid: _sourceUid,
+        kind: SavedItemKind.album,
+        remoteId: 'alb-watch',
+      );
+
+      final states = <bool>[];
+      final sub = store.watchSaved(ref).listen(states.add);
+      addTearDown(sub.cancel);
+      await Future<void>.delayed(Duration.zero);
+
+      await save(ref, [t1], now: 1000);
+      await Future<void>.delayed(Duration.zero);
+
+      final receipt = await store.unsave(ref, 2000);
+      await Future<void>.delayed(Duration.zero);
+
+      await store.undoUnsave(receipt!, 2500);
+      await Future<void>.delayed(Duration.zero);
+
+      await store.commitUnsave(receipt);
+      await Future<void>.delayed(Duration.zero);
+
+      await db.customUpdate(
+        'UPDATE saved_item_tracks SET deleted_at = 3000',
+        updates: {db.savedItemTracks},
+        updateKind: UpdateKind.update,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(states, [false, true, false, true, false]);
+    },
+  );
+
+  test('purge removes old unsaved tombstones so GC collects their tracks while keeping live-item row tombstones', () async {
+    const day = 24 * 60 * 60 * 1000;
+    const now = 100 * day;
+    final tGone = await addRemoteTrack('gone', now: 1000);
+    final tLiveTomb = await addRemoteTrack('live-tomb', now: 1000);
+    const refOld = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'old',
+    );
+    const refLive = (
+      sourceUid: _sourceUid,
+      kind: SavedItemKind.album,
+      remoteId: 'live',
+    );
+
+    await save(refOld, [tGone], now: 1000);
+    await save(refLive, [tLiveTomb], now: 1000);
+    await store.unsave(refOld, now - removedEntryGraceMs);
+    await db.customStatement(
+      'UPDATE saved_item_tracks SET deleted_at = ? WHERE track_id = ?',
+      [now - removedEntryGraceMs - 1000, tLiveTomb.value],
+    );
+    await db.customStatement(
+      'UPDATE tracks SET in_library = 0, updated_at = 1000 WHERE id IN (?, ?)',
+      [tGone.value, tLiveTomb.value],
+    );
+    await expectSavedItemInvariant(db);
+
+    expect(await runTrackGc(db, now: now), 1);
+    final remainingIds = (await db.select(db.tracks).get())
+        .map((t) => TrackId(t.id))
+        .toSet();
+    expect(remainingIds, {tLiveTomb});
+    expect(await rowsOf(refLive), hasLength(1));
+  });
+}

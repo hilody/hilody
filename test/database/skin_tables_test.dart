@@ -176,7 +176,7 @@ void main() {
       final userVersion =
           (await upgraded.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version');
-      expect(userVersion, 2);
+      expect(userVersion, AppDatabase.currentSchemaVersion);
       expect(await upgraded.select(upgraded.sources).get(), hasLength(1));
       expect(await upgraded.select(upgraded.tracks).get(), hasLength(1));
       expect(
@@ -284,7 +284,8 @@ void main() {
       }
     });
 
-    test('downgrade from a closed DELETE-mode v3 fixture is refused without modifying rows, version, or journal mode', () async {
+    test('downgrade from a closed DELETE-mode newer fixture is refused without modifying rows, version, or journal mode', () async {
+      final newerVersion = AppDatabase.currentSchemaVersion + 1;
       final seed = AppDatabase.file(file);
       final source = await addSource(seed);
       await addTrack(seed, source, locator: 'keep.flac');
@@ -294,9 +295,9 @@ void main() {
       final stamp = sqlite.sqlite3.open(file.path);
       try {
         stamp
-          ..execute('CREATE TABLE future_v3 (id INTEGER PRIMARY KEY)')
-          ..execute('INSERT INTO future_v3 (id) VALUES (42)')
-          ..execute('PRAGMA user_version = 3')
+          ..execute('CREATE TABLE future_schema (id INTEGER PRIMARY KEY)')
+          ..execute('INSERT INTO future_schema (id) VALUES (42)')
+          ..execute('PRAGMA user_version = $newerVersion')
           ..execute('PRAGMA journal_mode = DELETE');
         expect(
           (stamp.select('PRAGMA journal_mode').first['journal_mode']! as String)
@@ -328,8 +329,11 @@ void main() {
               .toLowerCase(),
           'delete',
         );
-        expect(check.select('PRAGMA user_version').first['user_version'], 3);
-        expect(check.select('SELECT id FROM future_v3').first['id'], 42);
+        expect(
+          check.select('PRAGMA user_version').first['user_version'],
+          newerVersion,
+        );
+        expect(check.select('SELECT id FROM future_schema').first['id'], 42);
         expect(check.select('SELECT COUNT(*) AS n FROM tracks').first['n'], 1);
         expect(check.select('SELECT COUNT(*) AS n FROM skins').first['n'], 1);
       } finally {

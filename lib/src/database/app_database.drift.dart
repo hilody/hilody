@@ -56,6 +56,8 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
   late final i7.$PlaylistEntriesTable playlistEntries = i7
       .$PlaylistEntriesTable(this);
   late final i7.$SavedItemsTable savedItems = i7.$SavedItemsTable(this);
+  late final i7.$SavedItemTracksTable savedItemTracks = i7
+      .$SavedItemTracksTable(this);
   late final i8.$CustomCoversTable customCovers = i8.$CustomCoversTable(this);
   late final i8.$CoverColorsTable coverColors = i8.$CoverColorsTable(this);
   late final i10.$ExtensionSchemaTable extensionSchema = i10
@@ -141,6 +143,7 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     i6.playlistEntriesLibraryInsert,
     i6.playlistEntriesLibraryRevive,
     savedItems,
+    savedItemTracks,
     i7.playlistsFavoritesUnique,
     i7.playlistsMoodNameUnique,
     i7.playlistsOriginUnique,
@@ -148,6 +151,7 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     i7.playlistEntriesOrder,
     i7.playlistEntriesTrack,
     i7.savedItemsLookup,
+    i7.savedItemTracksTrack,
     customCovers,
     i9.customCoversPlaylistDelete,
     i9.customCoversPlaylistExistsInsert,
@@ -280,6 +284,13 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     ),
     i0.WritePropagation(
       on: i0.TableUpdateQuery.onTableName(
+        'saved_items',
+        limitUpdateKind: i0.UpdateKind.delete,
+      ),
+      result: [i0.TableUpdate('saved_item_tracks', kind: i0.UpdateKind.delete)],
+    ),
+    i0.WritePropagation(
+      on: i0.TableUpdateQuery.onTableName(
         'playlists',
         limitUpdateKind: i0.UpdateKind.delete,
       ),
@@ -362,6 +373,8 @@ class $AppDatabaseManager {
       i7.$$PlaylistEntriesTableTableManager(_db, _db.playlistEntries);
   i7.$$SavedItemsTableTableManager get savedItems =>
       i7.$$SavedItemsTableTableManager(_db, _db.savedItems);
+  i7.$$SavedItemTracksTableTableManager get savedItemTracks =>
+      i7.$$SavedItemTracksTableTableManager(_db, _db.savedItemTracks);
   i8.$$CustomCoversTableTableManager get customCovers =>
       i8.$$CustomCoversTableTableManager(_db, _db.customCovers);
   i8.$$CoverColorsTableTableManager get coverColors =>
