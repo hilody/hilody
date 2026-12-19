@@ -13661,7 +13661,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudServerBusyFolderMessage =>
-      'The server is scanning its library. Hilody will try again in 5 minutes.';
+      'The server is scanning its library.';
 
   @override
   String get cloudTabNewest => 'Recently added';

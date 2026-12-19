@@ -12669,7 +12669,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get cloudServerBusyFolderMessage =>
-      'Server đang quét thư viện của nó. Hilody thử lại sau 5 phút.';
+      'Server đang quét thư viện của nó.';
 
   @override
   String get cloudTabNewest => 'Mới thêm';
