@@ -31,6 +31,7 @@ Future<T?> showKSheet<T>(
   double maxHeightFraction = 0.85,
   double maxWidth = KLayout.sheet,
   double? desktopMaxHeight,
+  EdgeInsets? desktopInsetPadding,
   bool fixedHeight = false,
   bool useRootNavigator = true,
   FocusNode? returnFocus,
@@ -44,6 +45,7 @@ Future<T?> showKSheet<T>(
       maxWidth: maxWidth,
       maxHeight: desktopMaxHeight,
       maxHeightFraction: desktopMaxHeight == null ? maxHeightFraction : null,
+      insetPadding: desktopInsetPadding,
       returnFocus: returnFocus,
       busy: busy,
     );

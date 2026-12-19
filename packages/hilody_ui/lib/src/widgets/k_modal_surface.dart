@@ -76,6 +76,7 @@ Future<T?> kShowDialogCard<T>(
   double? maxHeightFraction,
   double minHeight = 0,
   bool fixedHeight = false,
+  EdgeInsets? insetPadding,
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
@@ -105,6 +106,7 @@ Future<T?> kShowDialogCard<T>(
         child: Dialog(
           shape: KModal.dialogShape,
           clipBehavior: Clip.antiAlias,
+          insetPadding: insetPadding,
           // Loose maxWidth unlike showKDialog's tight width: sheet and picker
           // bodies stretch to fill the card width themselves.
           child: ConstrainedBox(

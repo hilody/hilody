@@ -83,6 +83,44 @@ void main() {
   }
 
   group('footer mode', () {
+    testWidgets('sheet stays open while a selection is being saved', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final gate = Completer<bool>();
+      late Future<int?> result;
+      await tester.pumpWidget(
+        host(
+          _opener(
+            (future) => result = future,
+            presentation: SelectionPickerPresentation.sheet,
+            confirm: (_) => gate.future,
+          ),
+        ),
+      );
+      await _open(tester);
+      await tester.tap(find.text('Two'));
+      await tester.pump();
+      await tester.tap(find.text('Confirm'));
+      await tester.pump();
+
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      expect(find.text('Pick'), findsOneWidget, reason: 'Back is blocked');
+
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pump();
+      expect(find.text('Pick'), findsOneWidget, reason: 'scrim is blocked');
+
+      await tester.dragFrom(const Offset(200, 300), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick'), findsOneWidget, reason: 'drag is blocked');
+
+      gate.complete(true);
+      await tester.pumpAndSettle();
+      expect(await result, 2);
+    });
+
     testWidgets('a tap only selects; confirm resolves the selection', (
       tester,
     ) async {
