@@ -30,6 +30,26 @@ from `package:hilody/`. General Dart rules live in
   (`showKDialog`, `showKSheet`, pickers, popovers, layered menus, slider sheets)
   passes `KMotion.routeAnimationStyle(context)`. Any new route helper in
   `hilody_ui` must do the same.
+- **Modal surface selection (`FormFactor`):** `hilody_ui` picks the modal
+  surface from `FormFactor` alone (`FormFactor.mobile` < 1200 dp,
+  `FormFactor.desktop` ≥ 1200 dp) — never from `KBreakpoints.compactSheet`
+  (600 dp) and never at a call site:
+  - `FormFactor.mobile`: always a bottom sheet (portrait and landscape alike,
+    capped horizontally at `KLayout.sheet` = 640 and centred on wider viewports).
+  - `FormFactor.desktop`: an anchored panel (`showKAnchoredPanel`) when opened
+    from a laid-out anchor, a centred dialog card (`kShowDialogCard`) without
+    an anchor, or a side sheet (`showKSideSheet` / `showKAdaptiveSheet`) for
+    customise/options sheets.
+  - Explicit exceptions: compact anchored dropdown menus
+    (`SelectionPickerPresentation.anchored`, `showKSortPopover`) stay anchored
+    on both shells; question dialogs opened over another picker
+    (`SelectionPickerPresentation.dialog` / `showKDialog`) stay a centred dialog
+    on both shells so a second sheet never stacks over an open sheet.
+  - `showKSheet` applies `fixedHeight` and `maxHeightFraction` to the bottom
+    sheet only; on desktop it opens `kShowDialogCard` bounded by `maxWidth`
+    (default `KLayout.sheet`) and optional `desktopMaxHeight`.
+  - Pickers (`showSelectionPicker`, `showMultiSelectionPicker`,
+    `showSliderSheet`, `showPreviewCardPicker`) share `showPickerFrame`.
 - **Row tint edges (`KRowEdgesScope`):** modal hosts (`showKSheet`,
   `showKDialog`, pickers, menus) provide `KRowEdgesScope` (`fullBleed` for
   bottom sheets, `inset` for dialogs and anchored panels). `SelectionRow`,
@@ -65,12 +85,12 @@ from `package:hilody/`. General Dart rules live in
     accepts `FocusNode? returnFocus` to restore focus to the trigger on close
     while attached and focusable.
   - Core hosts (`kShowBottomSheet`, `showKSheet`, `kShowDialogCard`,
-    `showKDialog`, `showKSideSheet`, `showKAdaptiveSheet`) accept
-    `ValueListenable<bool>? busy` backed by `KBusyModalScope`: while true, Back,
-    scrim taps, Esc, bottom-sheet drag/fling (on both content and `KSheetGrip`),
-    and `DraggableScrollableSheet` min-extent dismissal are blocked, and
-    `KSheetGrip` hides its dismiss action. Close buttons (✕) and custom dismiss
-    actions at call sites are opt-in: they must read
+    `showKDialog`, `showKAnchoredPanel`, `showKSideSheet`, `showKAdaptiveSheet`)
+    accept `ValueListenable<bool>? busy` backed by `KBusyModalScope`: while true,
+    Back, scrim taps, Esc, bottom-sheet drag/fling (on both content and
+    `KSheetGrip`), and `DraggableScrollableSheet` min-extent dismissal are
+    blocked, and `KSheetGrip` hides its dismiss action. Close buttons (✕) and
+    custom dismiss actions at call sites are opt-in: they must read
     `KBusyModalScope.of(context)` to disable themselves (or route through
     `Navigator.maybePop`); calling `Navigator.pop` directly bypasses the lock.
   - `KModalCloseOnce.requestModalClose([Object? result])` pops the modal route
@@ -89,7 +109,7 @@ All visual tokens live under `packages/hilody_ui/lib/src/tokens/` and
 | `KSpace` | 4 dp spacing grid (`x1`..`x10`), paired with `KGap` for gaps between siblings |
 | `KRadius`, `KShape` | Corner radii (`xxs`..`xl`, `floating`, `full`) and `KShape.of(radius, continuous:)` |
 | `KIconSize` | Role-based icon sizes (`xs`, `sm`, `md`, `lg`, `xl`, `hero`); never numeric literals |
-| `KLayout`, `KBreakpoints` | Container widths (`readable`, `settings`, `dialog`, `dialogWide`, `sheet`, dropdown/picker bounds), target sizes, shelf card widths, and the sole width thresholds (`desktop = 1200`, `compactSheet = 600`) |
+| `KLayout`, `KBreakpoints` | Container widths (`readable`, `settings`, `dialog`, `dialogWide`, `sheet`, dropdown/picker bounds), target sizes, shelf card widths, and the sole width thresholds (`desktop = 1200` for form factor / modal surface selection, `compactSheet = 600` for mobile dock, split preview, and overlay page) |
 | `KModalScrim`, `KModal` | Three-level modal barrier alphas (`none`, `light`, `dim` over `scheme.scrim`) and per-surface modal shapes, radii and fills |
 | `KMotion`, `KSpring` | Durations, curves, `routeAnimationStyle`, and spring physics (`snappy`, `gentle`, `bouncy`) |
 | `KPanelFeel` | Now Playing panel and pull-down page physics and opacity windows |
