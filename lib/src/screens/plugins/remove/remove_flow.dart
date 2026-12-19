@@ -1,24 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:logging/logging.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../playback/domain/plugin_style_origin.dart';
-import '../../../playback/domain/seek_bar_style.dart';
-import '../../../playback/domain/seek_style_choice.dart';
-import '../../../playback/state/seek_bar_style_provider.dart';
 import '../../../playback/state/seek_plugin_use_provider.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/install_ops.dart';
 import '../../../plugins/state/plugin_run_info_provider.dart';
 import '../../../plugins/state/plugin_store_providers.dart'
     show PluginConfigStatus, pluginConfigStatusProvider;
+import '../../settings/ui/appearance/seek_bar_removal_reset.dart';
 import 'remove_plugin_dialog.dart';
-
-final _log = Logger('plugin_remove');
 
 /// Asks, removes plugin [installId], and says how it went ("Đã gỡ {tên}" /
 /// "Không gỡ được {tên}"). Always asked; the dialog shows the size of the
@@ -95,7 +89,13 @@ Future<bool> _removeFlow(
       storageKb: (storageBytes / 1024).ceil(),
       savedLyrics: saved.count,
       keepsLyrics: savesLyrics,
-      seekNote: seekUse == null ? null : _seekNote(l10n, seekUse),
+      seekNote: seekUse == null
+          ? null
+          : seekRemovalNote(
+              l10n,
+              chosen: seekUse.chosen,
+              fallback: seekUse.fallback,
+            ),
     ),
     confirmLabel: l10n.pluginsRemoveConfirm,
     destructive: true,
@@ -107,7 +107,16 @@ Future<bool> _removeFlow(
       result == RemoveResult.removed || result == RemoveResult.alreadyRemoved;
   String? note;
   if (gone && preview.kind == PluginKind.seekbar) {
-    note = _seekNote(l10n, await _resetSeekSettings(container, installId));
+    final reset = await resetSeekBarAfterRemoval(
+      container,
+      installId: installId,
+      skin: false,
+    );
+    note = seekRemovalNote(
+      l10n,
+      chosen: reset.chosen,
+      fallback: reset.fallback,
+    );
   }
   showAppSnackBarOn(
     messenger,
@@ -118,63 +127,6 @@ Future<bool> _removeFlow(
         : l10n.pluginsRemovedNote(preview.name, note),
   );
   return gone;
-}
-
-/// "Thanh tua về Vạch." / "★ về Thanh phẳng." / both on one line; null when
-/// the plugin is not in use.
-String? _seekNote(AppLocalizations l10n, SeekPluginUse use) {
-  final parts = [
-    if (use.chosen) l10n.pluginsRemoveSeekBars,
-    if (use.fallback) l10n.pluginsRemoveSeekStar,
-  ];
-  return parts.isEmpty ? null : parts.join(' ');
-}
-
-/// After the plugin is gone: puts Vạch / Thanh phẳng where the settings name
-/// it, then drops its tuning entry. Each setting is read again right before
-/// its own write, so an edit made while an earlier write saves is kept.
-/// Returns what was actually written (the toast says only that); a failed
-/// write is logged and the next one still runs: the resolver stands in for a
-/// missing plugin anyway.
-Future<SeekPluginUse> _resetSeekSettings(
-  ProviderContainer container,
-  String installId,
-) async {
-  Future<bool> attempt(String what, Future<void> Function() write) async {
-    try {
-      await write();
-      return true;
-    } on Object catch (e) {
-      _log.warning('Could not reset $what after a seek bar plugin removal: $e');
-      return false;
-    }
-  }
-
-  var chosen = false;
-  var fallback = false;
-  if (container.refresh(seekPluginUseProvider(installId)).chosen) {
-    chosen = await attempt(
-      'the style',
-      () => container
-          .read(seekStyleChoiceProvider.notifier)
-          .set(const BuiltinSeekStyle(SeekBarStyle.bars)),
-    );
-  }
-  if (container.refresh(seekPluginUseProvider(installId)).fallback) {
-    fallback = await attempt(
-      'the fallback',
-      () => container
-          .read(seekFallbackChoiceProvider.notifier)
-          .set(const BuiltinFallback(SeekBarFallback.flat)),
-    );
-  }
-  await attempt(
-    'the tuning',
-    () => container
-        .read(seekStyleTuningProvider.notifier)
-        .update((t) => t.withoutStyle(PluginStyleOrigin.tuningId(installId))),
-  );
-  return SeekPluginUse(chosen: chosen, fallback: fallback);
 }
 
 /// The plugin's status once it is read. Nothing may watch the plugin when the

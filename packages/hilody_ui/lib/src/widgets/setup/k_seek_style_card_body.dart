@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
+import '../../layout/form_factor.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
@@ -31,6 +32,8 @@ class SeekStyleCardBody extends StatelessWidget {
     this.customisable = true,
     required this.fallback,
     this.unreadable = false,
+    this.retryLabel,
+    this.onRetry,
   });
 
   final Widget preview;
@@ -47,6 +50,10 @@ class SeekStyleCardBody extends StatelessWidget {
   /// An error tile with `error_circle` replaces [preview]; the caption is in
   /// the `error` colour.
   final bool unreadable;
+
+  /// Optional retry action offered under the unreadable status line.
+  final String? retryLabel;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -186,6 +193,23 @@ class SeekStyleCardBody extends StatelessWidget {
                 ),
               ],
             ),
+          if (unreadable && onRetry != null && retryLabel != null) ...[
+            const KGap(KSpace.x1),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: onRetry,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: FormFactor.of(context) == FormFactor.desktop
+                      ? MaterialTapTargetSize.shrinkWrap
+                      : MaterialTapTargetSize.padded,
+                ),
+                child: Text(retryLabel!),
+              ),
+            ),
+          ],
           if (caption != null)
             Row(
               children: [

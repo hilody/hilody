@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
@@ -19,7 +18,6 @@ import '../../domain/skins/skin_install_result.dart';
 import '../../domain/skins/skin_install_rules.dart';
 import '../plugin_services_provider.dart';
 import 'skin_services_provider.dart';
-import 'skin_store_providers.dart';
 
 // Screens read these data-layer result types through this file so `screens/`
 // never imports `plugins/data/`.
@@ -104,13 +102,6 @@ abstract interface class SkinOps {
 
   /// Removes an installed skin.
   Future<RemoveResult> remove(String installId);
-
-  /// Reads one referenced asset file of an installed skin package folder.
-  Future<Uint8List?> readInstalledAsset(
-    String installId,
-    String packageDir,
-    String name,
-  );
 }
 
 class _ServiceSkinOps implements SkinOps {
@@ -201,13 +192,6 @@ class _ServiceSkinOps implements SkinOps {
   @override
   Future<RemoveResult> remove(String installId) =>
       _actions.remover.remove(installId);
-
-  @override
-  Future<Uint8List?> readInstalledAsset(
-    String installId,
-    String packageDir,
-    String name,
-  ) => _ref.read(skinFilesProvider).readAssetAt(installId, packageDir, name);
 
   SkinPrepareOperation _failedPrepare(PrepareFailure failure) =>
       SkinPrepareOperation(

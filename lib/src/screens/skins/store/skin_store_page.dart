@@ -78,7 +78,7 @@ class _SkinStorePageState extends ConsumerState<SkinStorePage> {
 
     return StoreFrame(
       title: l10n.skinsStoreTitle,
-      parentPath: SettingsPaths.seekBarSkins,
+      parentPath: SettingsPaths.seekBar,
       maxWidth: double.infinity,
       searchController: _search,
       searchHint: l10n.skinsSearchHint,

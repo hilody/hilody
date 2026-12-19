@@ -10,6 +10,9 @@ import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
+import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/domain/skin_seek_style.dart';
+import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
@@ -340,13 +343,41 @@ class FakeSkinOps implements SkinOps {
     if (onRemove != null) return onRemove!(installId);
     return RemoveResult.removed;
   }
+}
+
+class _FixtureInstalledSkinSeekStyles extends InstalledSkinSeekStylesNotifier {
+  _FixtureInstalledSkinSeekStyles(this._styles);
+
+  final InstalledSkinSeekStyles _styles;
 
   @override
-  Future<Uint8List?> readInstalledAsset(
-    String installId,
-    String packageDir,
-    String name,
-  ) async => null;
+  AsyncValue<InstalledSkinSeekStyles> build() => AsyncData(_styles);
+}
+
+InstalledSkinSeekStyle _runtimeStyleOf(SkinStoreItem item) {
+  final view = item.installed!;
+  final unreadable = switch (view.unreadableReason) {
+    SkinUnreadableReason.broken => UnreadableReason.broken,
+    SkinUnreadableReason.packageMissing => UnreadableReason.packageMissing,
+    SkinUnreadableReason.reinstallFromFile =>
+      UnreadableReason.reinstallFromFile,
+    null when view.manifest == null => UnreadableReason.broken,
+    null => null,
+  };
+  return InstalledSkinSeekStyle(
+    installId: view.installId,
+    name: view.name,
+    version: view.version,
+    sha256: view.packageSha256,
+    revision: view.updatedAt,
+    author: view.author.isEmpty ? null : view.author,
+    description: view.description,
+    spec: view.manifest?.seekbar,
+    unreadable: unreadable,
+    previewLight: view.manifest?.seekbarPreview.light,
+    previewDark: view.manifest?.seekbarPreview.dark,
+    hasUpdate: item.state == SkinStoreItemState.updateAvailable,
+  );
 }
 
 class SkinStoreFixture {
@@ -358,6 +389,7 @@ class SkinStoreFixture {
     this.previewBytes,
     this.onCatalogPreviewKey,
     this.activity = const SkinActivitySnapshot(),
+    this.overrideRuntimeSkins = true,
     FakeSkinOps? skinOps,
     FakeStoreOps? storeOps,
     this.picker,
@@ -372,6 +404,7 @@ class SkinStoreFixture {
   final void Function(({int repoId, Uri url, String? sha256, int? size}))?
   onCatalogPreviewKey;
   final SkinActivitySnapshot activity;
+  final bool overrideRuntimeSkins;
   final FakeSkinOps skinOps;
   final FakeStoreOps storeOps;
   final DocumentPicker? picker;
@@ -381,6 +414,10 @@ class SkinStoreFixture {
       for (final item in items)
         if (item.installed != null) item.installed!,
     ];
+    final runtimeStyles = InstalledSkinSeekStyles([
+      for (final item in items)
+        if (item.installed != null) _runtimeStyleOf(item),
+    ]);
     final itemsAsync = loading
         ? const AsyncLoading<List<SkinStoreItem>>()
         : error != null
@@ -395,6 +432,10 @@ class SkinStoreFixture {
       repoViewsProvider.overrideWithValue(reposAsync),
       skinStoreItemsProvider.overrideWithValue(itemsAsync),
       installedSkinsProvider.overrideWithValue(AsyncData(installed)),
+      if (overrideRuntimeSkins)
+        installedSkinSeekStylesProvider.overrideWith(
+          () => _FixtureInstalledSkinSeekStyles(runtimeStyles),
+        ),
       skinActivityProvider.overrideWith((_) => Stream.value(activity)),
       skinInstalledPreviewProvider.overrideWith((ref, key) async {
         final map = previewBytes;

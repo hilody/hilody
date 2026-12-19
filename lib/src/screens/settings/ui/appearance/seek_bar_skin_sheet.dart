@@ -17,6 +17,7 @@ import '../../../../plugins/domain/package/seekbar_spec.dart' as spec;
 import 'seek_bar_preview_card.dart';
 import 'seek_bar_preview_clock.dart';
 import 'seek_bar_skin_actions.dart';
+import 'seek_bar_skins_page.dart' show retrySkinDecode;
 import 'seek_bar_style_labels.dart';
 import 'seek_bar_style_reset.dart';
 import 'seek_bar_style_rows.dart';
@@ -74,11 +75,21 @@ class SeekBarSkinSheet extends ConsumerWidget {
     );
     if (raw == null) return const SizedBox.shrink();
     final skin = raw.applyingFailures(failures);
+    final canRetryDecode =
+        raw.unreadable == null && raw.spec != null && failures.isFailed(raw);
     final actions = ref.watch(seekBarSkinActionsProvider);
     final frame = Builder(
       builder: (context) => skin.isReadable
           ? _readable(context, ref, l10n, skin, actions)
-          : _unreadable(context, ref, l10n, skin, actions),
+          : _unreadable(
+              context,
+              ref,
+              l10n,
+              raw,
+              skin,
+              actions,
+              canRetryDecode: canRetryDecode,
+            ),
     );
     return KSheetToastHost(child: frame);
   }
@@ -95,9 +106,11 @@ class SeekBarSkinSheet extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     AppLocalizations l10n,
+    InstalledSkinSeekStyle raw,
     InstalledSkinSeekStyle skin,
-    SeekBarSkinActions actions,
-  ) {
+    SeekBarSkinActions actions, {
+    required bool canRetryDecode,
+  }) {
     final held = ref.watch(seekStyleChoiceProvider) == SkinSeekStyle(installId);
     final onRemove = actions.onRemoveSkin;
     return KCustomiseSheetFrame(
@@ -119,6 +132,8 @@ class SeekBarSkinSheet extends ConsumerWidget {
               l10n.skinsSeekBarUnreadableReinstall,
             _ => l10n.skinsSeekBarUnreadableBroken,
           },
+          actionLabel: canRetryDecode ? l10n.pluginsRetry : null,
+          onAction: canRetryDecode ? () => retrySkinDecode(context, raw) : null,
         ),
         const KGap(KSpace.x3),
         Text(

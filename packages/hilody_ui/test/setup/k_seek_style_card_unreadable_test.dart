@@ -95,4 +95,31 @@ void main() {
     expect(chosen, isEmpty);
     expect(reopened, [1]);
   });
+
+  testWidgets('unreadable card retry action invokes onRetry without onTap', (
+    tester,
+  ) async {
+    var cardTaps = 0;
+    var retries = 0;
+    await tester.pumpWidget(
+      host(
+        SizedBox(
+          width: 200,
+          child: KSeekStyleCard(
+            preview: const SizedBox(height: 56),
+            title: 'Neon',
+            status: 'Không đọc được',
+            selected: false,
+            unreadable: true,
+            retryLabel: 'Thử lại',
+            onRetry: () => retries++,
+            onTap: () => cardTaps++,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Thử lại'));
+    expect(retries, 1);
+    expect(cardTaps, 0);
+  });
 }

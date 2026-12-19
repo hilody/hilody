@@ -8,9 +8,10 @@ import 'package:hilody/src/lyrics/state/translation/track_translation_notifier.d
 import 'package:hilody/src/lyrics/state/translation/translation_providers.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
-import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
+import 'package:hilody/src/playback/domain/skin_seek_style.dart';
+import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
 import 'package:hilody/src/playback/ui/playback_time_label.dart';
 import 'package:hilody/src/playback/ui/playback_waveform_seek_bar.dart';
 import 'package:hilody/src/screens/now_playing/state/desktop_view.dart';
@@ -21,14 +22,12 @@ import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_draw_views.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_plugin_sheet.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_preview_card.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_sheet.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../integration_test/support/seek_bleed_bounds.dart';
 import '../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
-import '../../playback/support/seek_style_fixtures.dart';
 import '../../shell/support/desktop_now_playing_host.dart';
 import '../../shell/support/player_panel_harness.dart';
 import '../../support/async_settle.dart';
@@ -71,14 +70,14 @@ class _IdleTranslation extends TrackTranslation {
   TranslationView build() => TranslationView.idle;
 }
 
-class _InstalledStyles extends InstalledSeekStylesNotifier {
-  _InstalledStyles(this.styles);
+class _InstalledSkinStyles extends InstalledSkinSeekStylesNotifier {
+  _InstalledSkinStyles(this.styles);
 
-  final List<InstalledSeekStyle> styles;
+  final List<InstalledSkinSeekStyle> styles;
 
   @override
-  AsyncValue<InstalledSeekStyles> build() =>
-      AsyncData(InstalledSeekStyles(styles));
+  AsyncValue<InstalledSkinSeekStyles> build() =>
+      AsyncData(InstalledSkinSeekStyles(styles));
 }
 
 void main() {
@@ -223,17 +222,29 @@ void main() {
     expect(widenedBarRect.right, closeTo(slotRect.right + 8, 0.01));
   });
 
-  testWidgets('Settings preview card and plugin customise sheet pass 12; '
-      'style cards keep 0', (tester) async {
-    final snail = sampleStyle('snail');
+  testWidgets('Settings preview card and skin customise sheet pass 12', (
+    tester,
+  ) async {
+    final snail = InstalledSkinSeekStyle(
+      installId: 'skin-${1.toRadixString(16).padLeft(32, '0')}',
+      name: 'Snail',
+      version: 1,
+      sha256: 'sha-snail',
+      revision: 1,
+      spec: const SeekbarSpec(
+        track: FlatTrack(),
+        primary: SkinRgbColor(0xFF4FD8),
+        glow: 4,
+      ),
+    );
     await pumpSettings(
       tester,
       location: SettingsPaths.seekBar,
       size: const Size(420, 900),
       reduceMotion: true,
       overrides: [
-        installedSeekStylesProvider.overrideWith(
-          () => _InstalledStyles([snail]),
+        installedSkinSeekStylesProvider.overrideWith(
+          () => _InstalledSkinStyles([snail]),
         ),
       ],
     );
@@ -243,31 +254,27 @@ void main() {
     expect(find.byType(SeekPreviewCard), findsOneWidget);
     expect(_seekBarBleed(tester, find.byType(SeekPreviewCard)), 12);
 
-    // Plugin card preview (SeekDrawPreview) keeps 0.
-    expect(find.byType(SeekDrawPreview), findsOneWidget);
-    expect(_seekBarBleed(tester, find.byType(SeekDrawPreview)), 0);
-
-    // Open plugin customise sheet via long-press on the plugin card.
+    // Open skin customise sheet via long-press on the skin card.
     await tester.ensureVisible(find.text(snail.name));
     await tester.pump();
     await tester.longPress(find.text(snail.name));
     await tester.pumpAndSettle();
 
-    expect(find.byType(SeekBarPluginSheet), findsOneWidget);
-    expect(_seekBarBleed(tester, find.byType(SeekBarPluginSheet)), 12);
+    expect(find.byType(SeekBarSkinSheet), findsOneWidget);
+    expect(_seekBarBleed(tester, find.byType(SeekBarSkinSheet)), 12);
 
     // Verify the sheet's KSeekSkinLayer is widened by 2 * 12 over the inner
     // gesture area and no narrow RepaintBoundary sits between the layer and
     // KCustomiseSheetFrame.
     final layer = find.descendant(
-      of: find.byType(SeekBarPluginSheet),
+      of: find.byType(SeekBarSkinSheet),
       matching: find.byType(KSeekSkinLayer),
     );
     expect(layer, findsOneWidget);
     final layerBox = tester.renderObject<RenderBox>(layer);
     final barBox = tester.renderObject<RenderBox>(
       find.descendant(
-        of: find.byType(SeekBarPluginSheet),
+        of: find.byType(SeekBarSkinSheet),
         matching: find.byType(KSeekGestureArea),
       ),
     );

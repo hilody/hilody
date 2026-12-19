@@ -14,7 +14,6 @@ import 'ui/ai/prompt_editor_page.dart';
 import 'ui/appearance/appearance_settings_page.dart';
 import 'ui/appearance/fonts/fonts_settings_page.dart';
 import 'ui/appearance/seek_bar_skins_page.dart';
-import 'ui/appearance/seek_bar_style_page.dart';
 import 'ui/library/album_grouping_page.dart';
 import 'ui/library/artist_split_page.dart';
 import 'ui/library/genre_split_page.dart';
@@ -64,7 +63,7 @@ GoRoute buildSettingsRoute() => GoRoute(
         ),
         GoRoute(
           path: 'seek-bar',
-          pageBuilder: (_, s) => _page(s, const SeekBarStylePage()),
+          pageBuilder: (_, s) => _page(s, const SeekBarSkinsPage()),
         ),
         GoRoute(
           path: 'seek-bar-skins',

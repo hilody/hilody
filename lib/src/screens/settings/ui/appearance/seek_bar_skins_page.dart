@@ -14,6 +14,7 @@ import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/domain/skin_seek_style.dart';
 import '../../../../playback/state/installed_skin_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
+import '../../../../playback/state/seek_skin_providers.dart';
 import '../../../../playback/state/seek_skin_random_provider.dart';
 import '../../../../playback/ui/seek_bar_look.dart' show seekColoursOf;
 import '../../settings_routes.dart';
@@ -345,7 +346,12 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
           for (final raw in skins)
             _skinOption(
               l10n: l10n,
+              raw: raw,
               skin: raw.applyingFailures(failures),
+              canRetryDecode:
+                  raw.unreadable == null &&
+                  raw.spec != null &&
+                  failures.isFailed(raw),
               star: star,
               randomActive: randomActive,
               showingOnTrack: randomActive && raw.installId == randomCurrentId,
@@ -357,7 +363,9 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
 
   KPreviewOption<SeekStyleChoice?> _skinOption({
     required AppLocalizations l10n,
+    required InstalledSkinSeekStyle raw,
     required InstalledSkinSeekStyle skin,
+    required bool canRetryDecode,
     required DrawnSeekStyle? star,
     required bool randomActive,
     required bool showingOnTrack,
@@ -383,6 +391,8 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
       title: skin.name,
       status: status,
       unreadable: unreadable,
+      retryLabel: canRetryDecode ? l10n.pluginsRetry : null,
+      onRetry: canRetryDecode ? () => retrySkinDecode(context, raw) : null,
       fallback: starred,
       fallbackLabel: l10n.settingsSeekBarFallbackMark,
       selectedHint: l10n.settingsSeekBarCardSelectedHint(skin.name),
@@ -470,4 +480,29 @@ class _ChoiceToastProbeState extends State<_ChoiceToastProbe> {
   @override
   Widget build(BuildContext context) =>
       widget.stale() ? const SizedBox.shrink() : widget.child;
+}
+
+/// Clears a session runtime decode failure for [raw] from
+/// [skinDecodeFailuresProvider], invalidates cached decodes/previews, and
+/// immediately re-reads its assets once.
+void retrySkinDecode(BuildContext context, InstalledSkinSeekStyle raw) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final dpr = MediaQuery.devicePixelRatioOf(context);
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  container
+      .read(skinDecodeFailuresProvider.notifier)
+      .clearFailure(raw.installId);
+  final key = seekSkinStyleKey(raw, dpr);
+  container.invalidate(seekSkinStyleProvider(key));
+  container.invalidate(skinPreviewImageProvider((style: raw, dark: dark)));
+  unawaited(() async {
+    final sub = container.listen(seekSkinStyleProvider(key), (_, _) {});
+    try {
+      await container.read(seekSkinStyleProvider(key).future);
+    } on Object {
+      // Decode failures are recorded by `seekSkinStyleProvider` itself.
+    } finally {
+      sub.close();
+    }
+  }());
 }

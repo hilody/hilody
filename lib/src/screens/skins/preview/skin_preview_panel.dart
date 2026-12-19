@@ -1,0 +1,210 @@
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../playback/domain/seek_bar_style.dart';
+import '../../plugins/common/plugin_labels.dart';
+import '../state/skin_preview_view_provider.dart';
+import 'skin_warnings_sheet.dart';
+
+/// Info, theme/waveform toggles, warnings row, and primary action buttons of
+/// `SkinPreviewPage`.
+class SkinPreviewPanel extends StatelessWidget {
+  const SkinPreviewPanel({
+    super.key,
+    required this.data,
+    required this.desktop,
+    required this.waiting,
+    required this.busyAction,
+    required this.canInstall,
+    required this.previewDark,
+    required this.hasWaveform,
+    required this.onPreviewDarkChanged,
+    required this.onHasWaveformChanged,
+    required this.onInstallAndUse,
+    required this.onUseInstalled,
+    required this.onUpdateInstalled,
+  });
+
+  final SkinPreviewViewData data;
+  final bool desktop;
+  final bool waiting;
+  final bool busyAction;
+  final bool canInstall;
+  final bool previewDark;
+  final bool hasWaveform;
+  final ValueChanged<bool> onPreviewDarkChanged;
+  final ValueChanged<bool> onHasWaveformChanged;
+  final VoidCallback onInstallAndUse;
+  final void Function(String installId, String name) onUseInstalled;
+  final void Function(String installId, String name) onUpdateInstalled;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final waveBased =
+        data.draw != null && waveSeekBarStyles.contains(data.draw!.base);
+
+    final metaParts = <String>[
+      if (data.fileName != null)
+        l10n.skinsPreviewFromFile(data.fileName!)
+      else ...[
+        if (data.author.isNotEmpty) data.author,
+        if (data.version != null) l10n.skinsPreviewMetaVersion(data.version!),
+      ],
+      if (data.size != null) formatPackageSize(data.size!),
+      if (data.externalRepoName != null)
+        l10n.skinsFromRepo(data.externalRepoName!),
+    ];
+
+    final content = SingleChildScrollView(
+      padding: desktop
+          ? const EdgeInsets.fromLTRB(KSpace.x6, 0, KSpace.x6, KSpace.x6)
+          : EdgeInsets.fromLTRB(
+              KSpace.x6,
+              KSpace.x4,
+              KSpace.x6,
+              KSpace.x6 + bottomInset,
+            ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: KSpace.x3,
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: KSpace.x1,
+            children: [
+              Text(
+                data.name,
+                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              if (metaParts.isNotEmpty)
+                Text(
+                  metaParts.join(' · '),
+                  style: text.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+          if (data.description.isNotEmpty)
+            Text(data.description, style: text.bodyMedium),
+          if (data.warnings.isNotEmpty)
+            SkinWarningsRow(warnings: data.warnings),
+          if (!waiting && data.draw != null)
+            _controlsRow(context, l10n: l10n, waveBased: waveBased),
+          _actionButtons(l10n),
+        ],
+      ),
+    );
+
+    if (desktop) return content;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.vertical(top: KRadius.xl.topLeft),
+      clipBehavior: Clip.antiAlias,
+      child: content,
+    );
+  }
+
+  Widget _controlsRow(
+    BuildContext context, {
+    required AppLocalizations l10n,
+    required bool waveBased,
+  }) {
+    final themeSeg = KSegmented<bool>(
+      semanticLabel: l10n.skinsPreviewThemeLabel,
+      value: previewDark,
+      onChanged: onPreviewDarkChanged,
+      segments: [
+        KSegment(value: false, label: l10n.skinsPreviewThemeLight),
+        KSegment(value: true, label: l10n.skinsPreviewThemeDark),
+      ],
+    );
+    if (!waveBased) return themeSeg;
+    final waveSeg = KSegmented<bool>(
+      semanticLabel: l10n.skinsPreviewWaveLabel,
+      value: hasWaveform,
+      onChanged: onHasWaveformChanged,
+      segments: [
+        KSegment(value: true, label: l10n.skinsPreviewWaveYes),
+        KSegment(value: false, label: l10n.skinsPreviewWaveNo),
+      ],
+    );
+    if (desktop || isLargeText(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: KSpace.x2,
+        children: [themeSeg, waveSeg],
+      );
+    }
+    return Row(
+      spacing: KSpace.x2,
+      children: [
+        Expanded(flex: 4, child: themeSeg),
+        Expanded(flex: 5, child: waveSeg),
+      ],
+    );
+  }
+
+  Widget _actionButtons(AppLocalizations l10n) {
+    if (busyAction) {
+      return FilledButton(
+        onPressed: null,
+        child: Text(
+          data.hasUpdate
+              ? l10n.skinsPreviewUpdating
+              : l10n.skinsPreviewInstalling,
+        ),
+      );
+    }
+    if (!data.isInstalled) {
+      return FilledButton(
+        onPressed: !waiting && canInstall ? onInstallAndUse : null,
+        child: Text(l10n.skinsPreviewInstallAndUse),
+      );
+    }
+    final installId = data.installId!;
+    if (data.hasUpdate) {
+      return Wrap(
+        spacing: KSpace.x2,
+        runSpacing: KSpace.x2,
+        children: [
+          FilledButton(
+            onPressed: () => onUpdateInstalled(installId, data.name),
+            child: Text(
+              l10n.skinsPreviewUpdateTo(
+                data.updateVersion ?? (data.version ?? 1) + 1,
+              ),
+            ),
+          ),
+          if (data.inUse)
+            FilledButton.tonal(
+              onPressed: null,
+              child: Text(l10n.skinsPreviewInUse),
+            )
+          else
+            FilledButton.tonal(
+              onPressed: data.draw == null
+                  ? null
+                  : () => onUseInstalled(installId, data.name),
+              child: Text(l10n.skinsPreviewUse),
+            ),
+        ],
+      );
+    }
+    if (data.inUse) {
+      return FilledButton(onPressed: null, child: Text(l10n.skinsPreviewInUse));
+    }
+    return FilledButton(
+      onPressed: data.draw == null
+          ? null
+          : () => onUseInstalled(installId, data.name),
+      child: Text(l10n.skinsPreviewUse),
+    );
+  }
+}

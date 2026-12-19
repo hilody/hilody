@@ -1,0 +1,299 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../playback/domain/seek_style_choice.dart';
+import '../../../playback/domain/seek_style_draw.dart';
+import '../../../playback/domain/seek_style_resolver.dart';
+import '../../../playback/domain/seek_style_tuning.dart';
+import '../../../playback/domain/skin_seek_style.dart';
+import '../../../playback/state/installed_skin_seek_styles_provider.dart';
+import '../../../playback/state/seek_bar_style_provider.dart';
+import '../../../playback/state/seek_skin_providers.dart' as playback_skin;
+import '../../../playback/state/seek_skin_random_provider.dart';
+import '../../../plugins/domain/package/skin_warning.dart';
+import '../../../plugins/domain/skins/skin_manifest.dart';
+import '../../../plugins/domain/skins/skin_package.dart';
+import '../../../plugins/domain/skins/skin_store_models.dart';
+import '../../../plugins/state/skins/skin_ops.dart' show isHilodySkinRepo;
+import '../../../plugins/state/skins/skin_views_provider.dart';
+import '../preview/skin_preview_target.dart';
+
+/// Resolved state for `SkinPreviewPage`, combining store metadata with the
+/// live `installedSkinSeekStylesProvider` runtime style (never hand-built from
+/// `InstalledSkinView`) or an in-memory held package.
+class SkinPreviewViewData {
+  const SkinPreviewViewData({
+    required this.installId,
+    required this.isInstalled,
+    required this.inUse,
+    required this.hasUpdate,
+    required this.name,
+    required this.author,
+    required this.description,
+    required this.warnings,
+    this.updateVersion,
+    this.version,
+    this.size,
+    this.externalRepoName,
+    this.fileName,
+    this.draw,
+    this.decoded,
+  });
+
+  final String? installId;
+  final bool isInstalled;
+  final bool inUse;
+  final bool hasUpdate;
+  final int? updateVersion;
+  final String name;
+  final String author;
+  final String description;
+  final int? version;
+  final int? size;
+  final String? externalRepoName;
+  final String? fileName;
+  final SkinWarnings warnings;
+  final SeekStyleDraw? draw;
+  final AsyncValue<playback_skin.DecodedSkin>? decoded;
+}
+
+/// Family key for [skinPreviewViewProvider].
+class SkinPreviewInput {
+  const SkinPreviewInput({
+    required this.target,
+    required this.dpr,
+    this.installedIdAfterInstall,
+    this.previewPackage,
+    this.previewInstallId,
+    this.packageDecodeKey,
+  });
+
+  final SkinPreviewTarget target;
+  final double dpr;
+  final String? installedIdAfterInstall;
+  final SkinPackage? previewPackage;
+  final String? previewInstallId;
+  final playback_skin.HeldSkinPackage? packageDecodeKey;
+
+  String? get installedId {
+    if (installedIdAfterInstall != null) return installedIdAfterInstall;
+    return switch (target) {
+      InstalledSkinPreviewTarget(:final installId) => installId,
+      CatalogSkinPreviewTarget(:final item) =>
+        item.installed != null ? item.installId : null,
+      FileSkinPreviewTarget() => null,
+    };
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is SkinPreviewInput &&
+      other.target == target &&
+      other.dpr == dpr &&
+      other.installedIdAfterInstall == installedIdAfterInstall &&
+      identical(other.previewPackage, previewPackage) &&
+      other.previewInstallId == previewInstallId &&
+      identical(other.packageDecodeKey, packageDecodeKey);
+
+  @override
+  int get hashCode => Object.hash(
+    target,
+    dpr,
+    installedIdAfterInstall,
+    identityHashCode(previewPackage),
+    previewInstallId,
+    identityHashCode(packageDecodeKey),
+  );
+}
+
+/// Derives [SkinPreviewViewData] for `SkinPreviewPage`.
+///
+/// Installed skins read their drawable style and asset reader exclusively from
+/// [installedSkinSeekStylesProvider] (with [skinDecodeFailuresProvider]
+/// applied). While a newly installed catalog/file skin is transitioning to the
+/// installed list, the in-memory `previewPackage` bridges the frame cleanly.
+final skinPreviewViewProvider = Provider.autoDispose
+    .family<SkinPreviewViewData, SkinPreviewInput>((ref, input) {
+      final choice = ref.watch(seekStyleChoiceProvider);
+      final randomActive = ref.watch(
+        seekRandomStateProvider.select((s) => s.active),
+      );
+      final installedId = input.installedId;
+      return installedId != null
+          ? _resolveInstalled(
+              ref,
+              input,
+              installedId: installedId,
+              choice: choice,
+              randomActive: randomActive,
+            )
+          : _resolveUninstalled(ref, input);
+    });
+
+SeekStyleDraw _drawFromPackage(String installId, SkinPackage package) {
+  final m = package.manifest;
+  final style = InstalledSkinSeekStyle(
+    installId: installId,
+    name: m.name,
+    version: m.version,
+    sha256: package.sha256,
+    revision: 0,
+    author: m.author,
+    description: m.description,
+    spec: m.seekbar,
+  );
+  return seekStyleDrawOf(DrawnSkin(style), SeekStyleTuning.empty);
+}
+
+SkinPreviewViewData _resolveInstalled(
+  Ref ref,
+  SkinPreviewInput input, {
+  required String installedId,
+  required SeekStyleChoice choice,
+  required bool randomActive,
+}) {
+  final storeItems = ref.watch(skinStoreItemsProvider).value ?? const [];
+  final storeItem = storeItems
+      .where((i) => i.installId == installedId)
+      .firstOrNull;
+  final installedList = ref.watch(installedSkinsProvider).value ?? const [];
+  final installedView =
+      storeItem?.installed ??
+      installedList.where((v) => v.installId == installedId).firstOrNull;
+  final failures = ref.watch(skinDecodeFailuresProvider);
+  final runtimeStyle = ref
+      .watch(
+        installedSkinSeekStylesProvider.select(
+          (s) => s.value?.byId[installedId],
+        ),
+      )
+      ?.applyingFailures(failures);
+
+  final heldPackage = input.previewPackage;
+  final manifest = installedView?.manifest ?? heldPackage?.manifest;
+
+  SeekStyleDraw? draw;
+  AsyncValue<playback_skin.DecodedSkin>? decoded;
+  if (runtimeStyle != null) {
+    if (runtimeStyle.isReadable) {
+      draw = seekStyleDrawOf(DrawnSkin(runtimeStyle), SeekStyleTuning.empty);
+      decoded = ref.watch(
+        playback_skin.seekSkinStyleProvider(
+          playback_skin.seekSkinStyleKey(runtimeStyle, input.dpr),
+        ),
+      );
+    }
+  } else if (heldPackage != null && input.packageDecodeKey != null) {
+    draw = _drawFromPackage(installedId, heldPackage);
+    decoded = ref.watch(
+      playback_skin.packageSkinProvider(input.packageDecodeKey!),
+    );
+  }
+
+  final repoUrl = storeItem?.sourceRepoUrl ?? installedView?.repoUrl;
+  final externalRepo =
+      storeItem?.sourceRepoName != null && !isHilodySkinRepo(repoUrl)
+      ? storeItem!.sourceRepoName
+      : null;
+  final hasUpdate =
+      storeItem?.state == SkinStoreItemState.updateAvailable ||
+      (runtimeStyle?.hasUpdate ?? false);
+
+  return SkinPreviewViewData(
+    installId: installedId,
+    isInstalled: true,
+    inUse: !randomActive && choice == SkinSeekStyle(installedId),
+    hasUpdate: hasUpdate,
+    updateVersion: hasUpdate ? storeItem?.version : null,
+    name:
+        storeItem?.name ??
+        installedView?.name ??
+        runtimeStyle?.name ??
+        manifest?.name ??
+        installedId,
+    author:
+        storeItem?.author ??
+        installedView?.author ??
+        runtimeStyle?.author ??
+        manifest?.author ??
+        '',
+    description:
+        storeItem?.description ??
+        installedView?.description ??
+        runtimeStyle?.description ??
+        manifest?.description ??
+        '',
+    version:
+        installedView?.version ??
+        storeItem?.installedVersion ??
+        runtimeStyle?.version ??
+        manifest?.version,
+    size: installedView?.size ?? storeItem?.size ?? heldPackage?.size,
+    externalRepoName: externalRepo,
+    warnings:
+        installedView?.warnings ?? heldPackage?.warnings ?? SkinWarnings.empty,
+    draw: draw,
+    decoded: decoded,
+  );
+}
+
+SkinPreviewViewData _resolveUninstalled(Ref ref, SkinPreviewInput input) {
+  final previewPackage = input.previewPackage;
+  final previewInstallId = input.previewInstallId;
+  final SkinManifest? manifest = previewPackage?.manifest;
+  SeekStyleDraw? draw;
+  AsyncValue<playback_skin.DecodedSkin>? decoded;
+  if (previewPackage != null &&
+      manifest != null &&
+      input.packageDecodeKey != null) {
+    draw = _drawFromPackage(previewInstallId ?? '', previewPackage);
+    decoded = ref.watch(
+      playback_skin.packageSkinProvider(input.packageDecodeKey!),
+    );
+  }
+
+  return switch (input.target) {
+    FileSkinPreviewTarget(:final document) => SkinPreviewViewData(
+      installId: previewInstallId,
+      isInstalled: false,
+      inUse: false,
+      hasUpdate: false,
+      name: manifest?.name ?? document.name,
+      author: manifest?.author ?? '',
+      description: manifest?.description ?? '',
+      version: manifest?.version,
+      size: previewPackage?.size,
+      fileName: document.name,
+      warnings: previewPackage?.warnings ?? SkinWarnings.empty,
+      draw: draw,
+      decoded: decoded,
+    ),
+    CatalogSkinPreviewTarget(:final item) => SkinPreviewViewData(
+      installId: previewInstallId ?? item.installId,
+      isInstalled: false,
+      inUse: false,
+      hasUpdate: false,
+      name: manifest?.name ?? item.name,
+      author: manifest?.author ?? item.author,
+      description: manifest?.description ?? item.description,
+      version: manifest?.version ?? item.version,
+      size: previewPackage?.size ?? item.size,
+      externalRepoName:
+          item.sourceRepoName != null && !isHilodySkinRepo(item.sourceRepoUrl)
+          ? item.sourceRepoName
+          : null,
+      warnings: previewPackage?.warnings ?? SkinWarnings.empty,
+      draw: draw,
+      decoded: decoded,
+    ),
+    InstalledSkinPreviewTarget(:final installId) => SkinPreviewViewData(
+      installId: installId,
+      isInstalled: true,
+      inUse: false,
+      hasUpdate: false,
+      name: installId,
+      author: '',
+      description: '',
+      warnings: SkinWarnings.empty,
+    ),
+  };
+}

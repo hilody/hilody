@@ -41,6 +41,8 @@ class KPreviewOption<T> {
     this.onReselect,
     this.onLongPress,
     this.unreadable = false,
+    this.retryLabel,
+    this.onRetry,
   }) : assert(
          !fallback || fallbackLabel != null,
          'a ★ needs the words a screen reader says for it',
@@ -57,6 +59,10 @@ class KPreviewOption<T> {
        assert(
          customisable || status == null,
          'the plain look has no status line: it belongs to the seek style look',
+       ),
+       assert(
+         onRetry == null || (unreadable && retryLabel != null),
+         'retry action belongs to an unreadable card and needs a label',
        );
 
   final T value;
@@ -78,6 +84,11 @@ class KPreviewOption<T> {
   /// A tap always runs [onReselect] (the card never becomes the choice
   /// through the group) and the arrow keys only move focus over it.
   final bool unreadable;
+
+  /// Optional retry action offered on an unreadable card (e.g. a skin that
+  /// failed runtime decode). Requires [unreadable] and [retryLabel].
+  final String? retryLabel;
+  final VoidCallback? onRetry;
 }
 
 /// A trailing dashed "+ Add" card placed at the end of a [KPreviewCardGroup]
@@ -249,6 +260,8 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
       fallbackLabel: option.fallbackLabel,
       selectedHint: option.selectedHint,
       unreadable: option.unreadable,
+      retryLabel: option.retryLabel,
+      onRetry: option.onRetry,
       onTap: () => option.unreadable
           ? option.onReselect?.call()
           : selected && option.onReselect != null
