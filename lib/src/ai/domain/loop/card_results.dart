@@ -179,12 +179,73 @@ List<AiPart> skippedParts(
   ];
 }
 
+/// Returns an immutable deep copy of [sent] as a [SentPart] with [callId] and
+/// [state], detaching every mutable collection (`hosts`, `runs`, nested
+/// `fields`, `handles`).
+SentPart snapshotSentPart(SentPart sent, {String? callId, SentState? state}) =>
+    SentPart(
+      callId: callId ?? sent.callId,
+      state: state ?? sent.state,
+      installId: sent.installId,
+      source: sent.source,
+      hosts: List<String>.unmodifiable(sent.hosts),
+      runs: List<SentRun>.unmodifiable([
+        for (final r in sent.runs)
+          SentRun(
+            script: r.script,
+            fields: List<SentField>.unmodifiable([
+              for (final f in r.fields)
+                SentField(label: f.label, value: f.value),
+            ]),
+          ),
+      ]),
+      handles: Map<String, SentHandle>.unmodifiable({
+        for (final e in sent.handles.entries)
+          e.key: SentHandle(
+            kind: e.value.kind,
+            value: e.value.value,
+            title: e.value.title,
+          ),
+      }),
+      rateLimited: sent.rateLimited,
+    );
+
+/// Whether [runs] begins with every run of [prefix] in exact order.
+bool sentRunsStartWith(List<SentRun> runs, List<SentRun> prefix) {
+  if (runs.length < prefix.length) return false;
+  for (var i = 0; i < prefix.length; i++) {
+    if (runs[i] != prefix[i]) return false;
+  }
+  return true;
+}
+
+/// Whether [incoming] is a valid next start record after [prior]: it must not
+/// switch away from [prior]'s bound `installId`, and its `runs` must strictly
+/// extend [prior.runs] as an ordered prefix (preserving duplicate runs).
+bool canExtendStartSent(SentPart prior, SentPart incoming) {
+  if (prior.installId != null &&
+      incoming.installId != null &&
+      incoming.installId != prior.installId) {
+    return false;
+  }
+  return incoming.runs.length > prior.runs.length &&
+      sentRunsStartWith(incoming.runs, prior.runs);
+}
+
 /// Merges a later [SentPart] with an earlier committed [SentPart] for the same
-/// call so finalization or a later start update never erases an earlier
-/// committed start, drops prior runs, or loses a rate-limit flag.
+/// call so finalization or a later start update never moves usage to another
+/// install, erases an earlier committed start, drops or rewrites prior runs,
+/// or loses a rate-limit flag.
 SentPart mergeSentParts(SentPart prior, SentPart next) {
+  if (prior.installId != null &&
+      next.installId != null &&
+      next.installId != prior.installId) {
+    return snapshotSentPart(prior);
+  }
   final state = next.state == SentState.nothing ? prior.state : next.state;
-  final runs = next.runs.length >= prior.runs.length ? next.runs : prior.runs;
+  final runs = sentRunsStartWith(next.runs, prior.runs)
+      ? next.runs
+      : prior.runs;
   final hosts = [
     ...prior.hosts,
     for (final h in next.hosts)
@@ -195,15 +256,17 @@ SentPart mergeSentParts(SentPart prior, SentPart next) {
       : next.handles.isEmpty
       ? prior.handles
       : {...prior.handles, ...next.handles};
-  return SentPart(
-    callId: next.callId,
-    state: state,
-    installId: next.installId ?? prior.installId,
-    source: next.source ?? prior.source,
-    hosts: hosts,
-    runs: runs,
-    handles: handles,
-    rateLimited: prior.rateLimited || next.rateLimited,
+  return snapshotSentPart(
+    SentPart(
+      callId: next.callId,
+      state: state,
+      installId: prior.installId ?? next.installId,
+      source: prior.source ?? next.source,
+      hosts: hosts,
+      runs: runs,
+      handles: handles,
+      rateLimited: prior.rateLimited || next.rateLimited,
+    ),
   );
 }
 

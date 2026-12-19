@@ -104,16 +104,29 @@ the error and stack trace while storing `'tool failed'`.
     `DonePart` and non-empty `SentPart` rows across the current turn (and
     collects rate-limited source install ids) so retries or restarts never reset
     the budget.
-  - **Sent record & handle lookup (`parts.dart`, `parts_codec.dart`, `tool_env.dart`, `tool_batch.dart`, `loop_context.dart`):**
+  - **Sent record & handle lookup (`parts.dart`, `parts_codec.dart`, `tool_env.dart`, `tool_batch.dart`, `card_results.dart`, `loop_context.dart`):**
     Source tools report what they sent via `ToolSent` (persisted as `SentPart`,
-    never sent to the model: `history_turns._wirePart` drops it). Before a
-    plugin script starts, `ToolEnv.recordSent` writes a `SentState.started`
-    `SentPart` onto the `running` tool row via `ConversationStore.putRunningPart`
+    never sent to the model: `history_turns._wirePart` drops it). Before each
+    plugin script starts, the tool must await `ToolEnv.recordSent` passing the
+    whole cumulative record so far (all runs and handles of the call; `state`
+    is stored as `started`), and must **not** start the run when `recordSent`
+    returns `false` or throws. `recordSent` deep-copies the record before any
+    `await`, binds the call to the first committed `installId`, and requires
+    every later start to keep that `installId` and strictly extend the
+    committed `runs` as an ordered prefix (without deduplicating repeated
+    runs); incompatible starts return `false` before dispatch. Valid starts
+    write onto the `running` tool row via `ConversationStore.putRunningPart`
     (CAS on `state = 'running'`, replacing any prior `SentPart` for the same
-    `callId`, subject to `partsJsonBytes` like `transition`), so timeouts,
-    thrown calls, and restarts (`healRunning` / `sweepAfterCrash` to `unknown`)
-    keep the start record. Final `ToolOutcome.sent` replaces it on `done` /
-    `error`, and refusals on `online_sources` calls record `SentState.nothing`.
+    `callId`; oversized parts throw `AiStoreTooLarge` without mutating the
+    running row, and `recordSent` treats `LoopStoreTooLarge` as `false` / not
+    sent), so timeouts, thrown calls, and restarts (`healRunning` /
+    `sweepAfterCrash` to `unknown`) keep the committed start record. On `done`
+    / `error`, final `ToolOutcome.sent` **merges** with the committed start
+    (`mergeSentParts`) rather than replacing it: a conflicting `installId`
+    keeps the committed record intact, and a conflicting final (empty, fewer
+    runs, or non-matching prefix) keeps the committed `runs` and `rateLimited`
+    flag. Refusals, skips, and unstarted failures on `online_sources` calls
+    record an explicit `SentState.nothing` (when it fits in `partsJsonBytes`).
     `ToolEnv.sourceRefs()` reads `SentPart.handles` across all turns of the
     same conversation (without loading provider blobs), scoped by `installId`.
 
@@ -370,13 +383,23 @@ the error and stack trace while storing `'tool failed'`.
   - `changes` stream coalesces notifications once per microtask (never firing on
     `live_text` flushes).
 - **Turn flattening & crash recovery (`conversation_maintenance.dart`, `chat_session.dart`, `loop_driver.dart`):**
-  - `flattenTurnIn` strips tool call/result parts, `SentPart`, `provider_json`, and internal
-    barrier markers (`ErrorPart(batchHaltedCode)` / `ErrorPart(batchStoppedCode)`)
-    together (never leaving an orphan call without its provider blob or a blank
-    card holding only a `SentPart`; a tool row
-    left empty is deleted) while retaining `DonePart`, `ConfirmPart`, and
-    `limitReachedCode` `ErrorPart` so UI cards and `TurnItemUsage` caps survive.
-    Refuses to flatten a turn with any live state (`streaming`, `pending`,
+  - `flattenTurnIn` folds the turn's source usage (total runs, per-install run
+    counts, and rate-limited installs from any existing `SourceUsagePart` and
+    turn `SentPart`s, without double-counting across repeated flattens) into a
+    `SourceUsagePart` on that turn's user row before stripping tool call/result
+    parts, `SentPart`, `provider_json`, and internal barrier markers
+    (`ErrorPart(batchHaltedCode)` / `ErrorPart(batchStoppedCode)`) together
+    (never leaving an orphan call without its provider blob or a blank card
+    holding only a `SentPart`; a tool row left empty is deleted) while retaining
+    `DonePart`, `ConfirmPart`, and `limitReachedCode` `ErrorPart` so UI cards
+    and `TurnItemUsage` caps survive. `SourceUsagePart` lives on the user row,
+    is never sent to the model (`history_turns._wirePart` drops it) or drawn,
+    and only the latest turn's user row is read by `TurnItemUsage`
+    (`loop_context.dart`), so a new user send starts a new turn with reset
+    usage. If adding or updating `SourceUsagePart` on the user row would exceed
+    `partsJsonBytes`, `flattenTurnIn` skips folding/flattening that turn
+    (returns `false`, no throw) and keeps the original records intact. Also
+    refuses to flatten a turn with any live state (`streaming`, `pending`,
     `allowed`, `running`).
   - `ConversationStore.sweepAfterCrash()` runs once, on the first chat open
     (`ChatSessionController._start`): stray `streaming` rows become `stopped`

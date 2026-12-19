@@ -550,42 +550,38 @@ class ConversationStore {
   /// Appends [part] to a `running` message row (replacing any existing
   /// [SentPart] with the same `callId`), compare-and-set on `state = running`.
   /// Returns false and writes nothing when the row is no longer running (it
-  /// can never resurrect or edit a finished row). Parts over the row cap mark
-  /// a still-running row `error(too_large)` and throw [AiStoreTooLarge].
+  /// can never resurrect or edit a finished row). Parts over the row cap throw
+  /// [AiStoreTooLarge] without mutating the running row, so the caller can
+  /// finalize it (for example with an explicit empty [SentPart] if it fits).
   Future<bool> putRunningPart(int messageId, AiPart part) async {
-    try {
-      final won = await _db.transaction(() async {
-        final row = await (_db.select(
-          _db.aiMessages,
-        )..where((m) => m.id.equals(messageId))).getSingleOrNull();
-        if (row == null || row.state != 'running') return false;
-        final List<AiPart> existing;
-        try {
-          existing = decodeParts(row.partsJson);
-        } on AiPartsException {
-          return false;
-        }
-        final parts = <AiPart>[
-          for (final p in existing)
-            if (!(part is SentPart && p is SentPart && p.callId == part.callId))
-              p,
-          part,
-        ];
-        final partsJson = encodeParts(parts);
-        _checkPartsSize(partsJson);
-        final n = await _cas(
-          messageId,
-          from: AiMessageState.running,
-          companion: AiMessagesCompanion(partsJson: Value(partsJson)),
-        );
-        return n > 0;
-      });
-      if (won) _notify();
-      return won;
-    } on AiStoreTooLarge {
-      await _markTooLarge(messageId, AiMessageState.running);
-      rethrow;
-    }
+    final won = await _db.transaction(() async {
+      final row = await (_db.select(
+        _db.aiMessages,
+      )..where((m) => m.id.equals(messageId))).getSingleOrNull();
+      if (row == null || row.state != 'running') return false;
+      final List<AiPart> existing;
+      try {
+        existing = decodeParts(row.partsJson);
+      } on AiPartsException {
+        return false;
+      }
+      final parts = <AiPart>[
+        for (final p in existing)
+          if (!(part is SentPart && p is SentPart && p.callId == part.callId))
+            p,
+        part,
+      ];
+      final partsJson = encodeParts(parts);
+      _checkPartsSize(partsJson);
+      final n = await _cas(
+        messageId,
+        from: AiMessageState.running,
+        companion: AiMessagesCompanion(partsJson: Value(partsJson)),
+      );
+      return n > 0;
+    });
+    if (won) _notify();
+    return won;
   }
 
   /// Moves an `allowed` call to `running` and, for a [write], only while the
@@ -967,6 +963,7 @@ class ConversationStore {
           row.conversationId,
           limits.conversationBlobBytes,
           protectedTurnId: turn,
+          partsJsonBytes: limits.partsJsonBytes,
         );
         if (!fits) {
           throw AiStoreTooLarge(
@@ -993,16 +990,21 @@ class ConversationStore {
   Future<int?> turnIdOf(int messageId) => turnIdOfIn(_db, messageId);
 
   /// Stores the turn as text only (see `flattenTurnIn`), atomically. False
-  /// when the turn is still running.
+  /// when the turn is still running or folding source usage onto the user row
+  /// would exceed [ConversationStoreLimits.partsJsonBytes].
   Future<bool> flattenTurn(int turnId) async {
-    final done = await _db.transaction(() => flattenTurnIn(_db, turnId));
+    final done = await _db.transaction(
+      () => flattenTurnIn(_db, turnId, partsJsonBytes: limits.partsJsonBytes),
+    );
     if (done) _notify();
     return done;
   }
 
   /// Call when a turn ends: flattens it if a blob of it was over its cap.
   Future<bool> endTurn(int turnId) async {
-    final done = await _db.transaction(() => endTurnIn(_db, turnId));
+    final done = await _db.transaction(
+      () => endTurnIn(_db, turnId, partsJsonBytes: limits.partsJsonBytes),
+    );
     if (done) _notify();
     return done;
   }
@@ -1010,7 +1012,13 @@ class ConversationStore {
   /// Plugin removed or reinstalled: drops its blobs, flattening each turn
   /// that held one. A version or model switch flattens at send time instead.
   Future<int> clearProviderBlobs({required String installId}) async {
-    final n = await _db.transaction(() => clearProviderBlobsIn(_db, installId));
+    final n = await _db.transaction(
+      () => clearProviderBlobsIn(
+        _db,
+        installId,
+        partsJsonBytes: limits.partsJsonBytes,
+      ),
+    );
     if (n > 0) _notify();
     return n;
   }

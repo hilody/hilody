@@ -172,8 +172,7 @@ class ToolBatch {
               call,
               text,
               reason: reason,
-              isSource:
-                  ctx.isSourceCall(call) && !extra.any((p) => p is SentPart),
+              isSource: ctx.isSourceCall(call),
             ),
             ...extra,
           ];
@@ -381,26 +380,29 @@ class ToolBatch {
 
     Future<bool> recordSent(ToolSent sent) async {
       if (isCancelled()) return false;
+      final incoming = snapshotSentPart(
+        sent.toPart(call.id),
+        state: SentState.started,
+      );
       final prev = inFlightStart;
       final done = Completer<void>();
       inFlightStart = done.future;
       try {
         if (prev != null) await prev;
         if (isCancelled()) return false;
-        final incoming = SentPart(
-          callId: call.id,
-          state: SentState.started,
-          installId: sent.installId,
-          source: sent.source,
-          hosts: sent.hosts,
-          runs: sent.runs,
-          handles: sent.handles,
-          rateLimited: sent.rateLimited,
-        );
+        if (committedSent != null &&
+            !canExtendStartSent(committedSent!, incoming)) {
+          return false;
+        }
         final part = committedSent == null
             ? incoming
             : mergeSentParts(committedSent!, incoming);
-        final won = await ctx.store.putRunningPart(card.id, part);
+        final bool won;
+        try {
+          won = await ctx.store.putRunningPart(card.id, part);
+        } on LoopStoreTooLarge {
+          return false;
+        }
         if (!won || isCancelled()) return false;
         committedSent = part;
         return true;
@@ -410,7 +412,9 @@ class ToolBatch {
     }
 
     SentPart? sentFor(ToolSent? finalSent) {
-      final finalPart = finalSent?.toPart(call.id);
+      final finalPart = finalSent == null
+          ? null
+          : snapshotSentPart(finalSent.toPart(call.id));
       if (committedSent != null) {
         return finalPart == null
             ? committedSent

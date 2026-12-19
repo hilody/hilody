@@ -1115,4 +1115,585 @@ void main() {
       expect(observedUsages[2].canRunSource('src.yt'), isFalse);
     });
   });
+
+  group('Round 2 fixes: record contract, snapshots, completed flatten, too-large start', () {
+    late Rig rig;
+    tearDown(() => rig.dispose());
+
+    test('Fix R2-1a: start on A then final ToolSent.nothing(installId: B) keeps usage on A and A cap counts it', () async {
+      TurnItemUsage? seenNext;
+      bool? secondStartOnB;
+      var runBCalls = 0;
+
+      const fourRunsA = ToolSent(
+        state: SentState.started,
+        installId: 'src.A',
+        source: 'Source A',
+        runs: [
+          SentRun(script: 'search'),
+          SentRun(script: 'search'),
+          SentRun(script: 'detail'),
+          SentRun(script: 'related'),
+        ],
+        rateLimited: true,
+      );
+      const fiveRunsB = ToolSent(
+        state: SentState.started,
+        installId: 'src.B',
+        source: 'Source B',
+        runs: [
+          SentRun(script: 'search'),
+          SentRun(script: 'search'),
+          SentRun(script: 'detail'),
+          SentRun(script: 'related'),
+          SentRun(script: 'home'),
+        ],
+      );
+
+      final switcher = FakeTool(
+        'install_switch_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          expect(await env.recordSent(fourRunsA), isTrue);
+          secondStartOnB = await env.recordSent(fiveRunsB);
+          if (secondStartOnB!) {
+            runBCalls++;
+          }
+          return const ToolOutcome.error(
+            'switched',
+            sent: ToolSent.nothing(installId: 'src.B', source: 'Source B'),
+          );
+        },
+      );
+      final observer = FakeTool(
+        'check_usage_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          seenNext = await env.turnUsage();
+          return const ToolOutcome.ok('{"ok":true}', sent: ToolSent.nothing());
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [switcher, observer],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('install_switch_source'),
+              toolCall('check_usage_source'),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+
+      await rig.send('go');
+
+      expect(secondStartOnB, isFalse);
+      expect(runBCalls, 0);
+      final cards = await rig.cards();
+      final sent0 = cards[0].parts.whereType<SentPart>().single;
+      expect(sent0.installId, 'src.A');
+      expect(sent0.source, 'Source A');
+      expect(sent0.state, SentState.started);
+      expect(sent0.runs, fourRunsA.runs);
+      expect(sent0.rateLimited, isTrue);
+
+      expect(seenNext, isNotNull);
+      expect(seenNext!.sourceRuns, 4);
+      expect(seenNext!.runsForSource('src.A'), 4);
+      expect(seenNext!.canRunSource('src.A'), isFalse);
+      expect(seenNext!.isSourceRateLimited('src.A'), isTrue);
+      expect(seenNext!.runsForSource('src.B'), 0);
+      expect(seenNext!.canRunSource('src.B'), isTrue);
+      expect(seenNext!.isSourceRateLimited('src.B'), isFalse);
+    });
+
+    test('Fix R2-1b: non-prefix second start [detail] after [search] returns false without dispatch; repeated identical run [search, search] is accepted', () async {
+      bool? badSecondStart;
+      bool? repeatSecondStart;
+      var badRunnerCalls = 0;
+      var repeatRunnerCalls = 0;
+      TurnItemUsage? seenUsage;
+
+      final nonPrefix = FakeTool(
+        'non_prefix_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          expect(
+            await env.recordSent(
+              const ToolSent(
+                state: SentState.started,
+                installId: 'src.A',
+                runs: [SentRun(script: 'search')],
+              ),
+            ),
+            isTrue,
+          );
+          badRunnerCalls++;
+          badSecondStart = await env.recordSent(
+            const ToolSent(
+              state: SentState.started,
+              installId: 'src.A',
+              runs: [SentRun(script: 'detail')],
+            ),
+          );
+          if (badSecondStart!) {
+            badRunnerCalls++;
+          }
+          return const ToolOutcome.error('bad second start');
+        },
+      );
+      final repeated = FakeTool(
+        'repeated_run_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          expect(
+            await env.recordSent(
+              const ToolSent(
+                state: SentState.started,
+                installId: 'src.B',
+                runs: [SentRun(script: 'search')],
+              ),
+            ),
+            isTrue,
+          );
+          repeatRunnerCalls++;
+          repeatSecondStart = await env.recordSent(
+            const ToolSent(
+              state: SentState.started,
+              installId: 'src.B',
+              runs: [
+                SentRun(script: 'search'),
+                SentRun(script: 'search'),
+              ],
+            ),
+          );
+          if (repeatSecondStart!) {
+            repeatRunnerCalls++;
+          }
+          return const ToolOutcome.ok(
+            '{"items":[]}',
+            sent: ToolSent(
+              state: SentState.finished,
+              installId: 'src.B',
+              runs: [
+                SentRun(script: 'search'),
+                SentRun(script: 'search'),
+              ],
+            ),
+          );
+        },
+      );
+      final observer = FakeTool(
+        'check_usage_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          seenUsage = await env.turnUsage();
+          return const ToolOutcome.ok('{"ok":true}', sent: ToolSent.nothing());
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [nonPrefix, repeated, observer],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('non_prefix_source'),
+              toolCall('repeated_run_source'),
+              toolCall('check_usage_source'),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+
+      await rig.send('go');
+
+      expect(badSecondStart, isFalse);
+      expect(badRunnerCalls, 1);
+      expect(repeatSecondStart, isTrue);
+      expect(repeatRunnerCalls, 2);
+
+      final cards = await rig.cards();
+      final sent0 = cards[0].parts.whereType<SentPart>().single;
+      expect(sent0.installId, 'src.A');
+      expect(sent0.runs, const [SentRun(script: 'search')]);
+
+      final sent1 = cards[1].parts.whereType<SentPart>().single;
+      expect(sent1.installId, 'src.B');
+      expect(sent1.runs, const [
+        SentRun(script: 'search'),
+        SentRun(script: 'search'),
+      ]);
+
+      expect(seenUsage, isNotNull);
+      expect(seenUsage!.sourceRuns, 3);
+      expect(seenUsage!.runsForSource('src.A'), 1);
+      expect(seenUsage!.runsForSource('src.B'), 2);
+    });
+
+    test('Fix R2-1c: same-length conflicting final keeps committed runs and rate-limit flag', () async {
+      TurnItemUsage? seenUsage;
+      const committedRuns = [
+        SentRun(
+          script: 'search',
+          fields: [SentField(label: 'query', value: 'real query')],
+        ),
+        SentRun(script: 'detail'),
+      ];
+      const conflictingFinal = ToolSent(
+        state: SentState.finished,
+        installId: 'src.A',
+        runs: [
+          SentRun(
+            script: 'search',
+            fields: [SentField(label: 'query', value: 'forged query')],
+          ),
+          SentRun(script: 'home'),
+        ],
+      );
+      final tool = FakeTool(
+        'conflicting_final_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          expect(
+            await env.recordSent(
+              const ToolSent(
+                state: SentState.started,
+                installId: 'src.A',
+                source: 'Source A',
+                runs: committedRuns,
+                rateLimited: true,
+              ),
+            ),
+            isTrue,
+          );
+          return const ToolOutcome.ok('{"items":[]}', sent: conflictingFinal);
+        },
+      );
+      final observer = FakeTool(
+        'check_usage_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          seenUsage = await env.turnUsage();
+          return const ToolOutcome.ok('{"ok":true}', sent: ToolSent.nothing());
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [tool, observer],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('conflicting_final_source'),
+              toolCall('check_usage_source'),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+
+      await rig.send('go');
+
+      final cards = await rig.cards();
+      final sent0 = cards[0].parts.whereType<SentPart>().single;
+      expect(sent0.installId, 'src.A');
+      expect(sent0.runs, committedRuns);
+      expect(sent0.rateLimited, isTrue);
+
+      expect(seenUsage, isNotNull);
+      expect(seenUsage!.sourceRuns, 2);
+      expect(seenUsage!.runsForSource('src.A'), 2);
+      expect(seenUsage!.isSourceRateLimited('src.A'), isTrue);
+    });
+
+    test('Fix R2-2: recordSent deep-copies mutable lists/maps before await so later mutation + timeout or throw stores only run 1', () async {
+      // 1) Reused growable runs/hosts/handles mutated before 2nd write times out.
+      final secondWriteEntered = Completer<void>();
+      final releaseSecondWrite = Completer<void>();
+      final detachedDone = Completer<void>();
+      var putCount = 0;
+
+      final timeoutMutator = FakeTool(
+        'mutable_timeout_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          try {
+            final runs = <SentRun>[
+              const SentRun(
+                script: 'search',
+                fields: [SentField(label: 'query', value: 'first')],
+              ),
+            ];
+            final hosts = <String>['a.example'];
+            final handles = <String, SentHandle>{
+              'h1': const SentHandle(kind: 'album', value: 'v1'),
+            };
+            final shared = ToolSent(
+              state: SentState.started,
+              installId: 'src.yt',
+              source: 'YouTube',
+              hosts: hosts,
+              runs: runs,
+              handles: handles,
+            );
+
+            expect(await env.recordSent(shared), isTrue);
+
+            // Mutate the same collections in place before the 2nd write.
+            runs.add(const SentRun(script: 'detail'));
+            hosts.add('mutated.example');
+            handles['h2'] = const SentHandle(kind: 'artist', value: 'v2');
+
+            await env.recordSent(shared);
+            return const ToolOutcome.error('cancelled');
+          } finally {
+            if (!detachedDone.isCompleted) detachedDone.complete();
+          }
+        },
+      );
+
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [timeoutMutator],
+        script: [
+          replies('', calls: [toolCall('mutable_timeout_source')]),
+          replies('timed out'),
+        ],
+      );
+      final hooked = _HookedLoopStore(rig.store);
+      hooked.onPutRunningPart = (id, part) async {
+        putCount++;
+        if (putCount == 2) {
+          secondWriteEntered.complete();
+          await releaseSecondWrite.future;
+          return false;
+        }
+        return rig.store.putRunningPart(id, part);
+      };
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(
+        store: hooked,
+        toolTimeout: const Duration(milliseconds: 25),
+      );
+
+      final sending = rig.send('go');
+      await sending;
+      if (!releaseSecondWrite.isCompleted) releaseSecondWrite.complete();
+      await detachedDone.future;
+
+      final card0 = (await rig.cards()).single;
+      expect(card0.state, AiMessageState.error);
+      final sent0 = card0.parts.whereType<SentPart>().single;
+      expect(sent0.runs, const [
+        SentRun(
+          script: 'search',
+          fields: [SentField(label: 'query', value: 'first')],
+        ),
+      ]);
+      expect(sent0.hosts, const ['a.example']);
+      expect(sent0.handles, const {
+        'h1': SentHandle(kind: 'album', value: 'v1'),
+      });
+      expect(secondWriteEntered.isCompleted, isTrue);
+      await rig.dispose();
+
+      // 2) Reused growable runs + nested fields mutated before 2nd write throws.
+      var putCount2 = 0;
+      final throwMutator = FakeTool(
+        'mutable_throw_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          final fields = <SentField>[
+            const SentField(label: 'query', value: 'first'),
+          ];
+          final runs = <SentRun>[SentRun(script: 'search', fields: fields)];
+          final shared = ToolSent(
+            state: SentState.started,
+            installId: 'src.yt',
+            source: 'YouTube',
+            runs: runs,
+          );
+          expect(await env.recordSent(shared), isTrue);
+          // Append run 2 to the same list, then mutate nested fields after
+          // calling recordSent (before the async write completes).
+          runs.add(const SentRun(script: 'detail'));
+          final secondWrite = env.recordSent(shared);
+          fields.add(const SentField(label: 'extra', value: 'mutated'));
+          await secondWrite;
+          return const ToolOutcome.error('unreachable');
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [throwMutator],
+        script: [
+          replies('', calls: [toolCall('mutable_throw_source')]),
+          replies('recovered'),
+        ],
+      );
+      final hooked2 = _HookedLoopStore(rig.store);
+      hooked2.onPutRunningPart = (id, part) async {
+        putCount2++;
+        if (putCount2 == 2) throw StateError('sqlite busy');
+        return rig.store.putRunningPart(id, part);
+      };
+      await rig.driver.dispose();
+      rig.driver = rig.newDriver(store: hooked2);
+
+      await rig.send('go');
+
+      expect(putCount2, 2);
+      final card1 = (await rig.cards()).single;
+      expect(card1.state, AiMessageState.error);
+      final sent1 = card1.parts.whereType<SentPart>().single;
+      expect(sent1.runs, const [
+        SentRun(
+          script: 'search',
+          fields: [SentField(label: 'query', value: 'first')],
+        ),
+      ]);
+      expect(TurnItemUsage.fromParts(card1.parts).sourceRuns, 1);
+    });
+
+    test('Fix R2-3: flattening a completed turn folds SourceUsagePart on its user row, never leaks on wire, and a new send reads 0 usage', () async {
+      final observedUsages = <TurnItemUsage>[];
+      const threeRuns = ToolSent(
+        state: SentState.finished,
+        installId: 'src.yt',
+        source: 'YouTube',
+        runs: [
+          SentRun(script: 'search'),
+          SentRun(script: 'detail'),
+          SentRun(script: 'related'),
+        ],
+        rateLimited: true,
+      );
+      final src = FakeTool(
+        'search_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          observedUsages.add(await env.turnUsage());
+          if (args['tag'] == 'turn1') {
+            return const ToolOutcome.ok('{"items":[]}', sent: threeRuns);
+          }
+          return const ToolOutcome.ok(
+            '{"items":[]}',
+            sent: ToolSent.nothing(installId: 'src.yt'),
+          );
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        script: [
+          // Turn 1 completes cleanly (non-retryable).
+          replies(
+            '',
+            calls: [
+              toolCall('search_source', {'tag': 'turn1'}),
+            ],
+          ),
+          replies('turn 1 complete'),
+          // Turn 2 (new send) checks turnUsage.
+          replies(
+            '',
+            calls: [
+              toolCall('search_source', {'tag': 'turn2'}),
+            ],
+          ),
+          replies('turn 2 complete'),
+        ],
+      );
+
+      await rig.send('turn 1');
+      expect(rig.driver.turnState, TurnState.idle);
+
+      // Flatten the completed (non-retryable) turn.
+      final user1 = (await rig.rows()).firstWhere(
+        (m) => m.role == AiMessageRole.user,
+      );
+      expect(await rig.store.flattenTurn(user1.id), isTrue);
+      // Repeated flatten must not double count.
+      expect(await rig.store.flattenTurn(user1.id), isTrue);
+
+      final flattenedUser1 = (await rig.store.message(user1.id))!.message;
+      expect(
+        flattenedUser1.parts.whereType<SourceUsagePart>().single,
+        const SourceUsagePart(
+          sourceRuns: 3,
+          runsByInstall: {'src.yt': 3},
+          rateLimitedInstalls: {'src.yt'},
+        ),
+      );
+      expect(await rig.cards(), isEmpty);
+
+      // New send starts a new turn: reads 0 usage and never sends SourceUsagePart.
+      await rig.send('turn 2');
+      expect(observedUsages, hasLength(2));
+      expect(observedUsages[1].sourceRuns, 0);
+      expect(observedUsages[1].runsForSource('src.yt'), 0);
+      expect(observedUsages[1].canRunSource('src.yt'), isTrue);
+      expect(observedUsages[1].isSourceRateLimited('src.yt'), isFalse);
+      expect(
+        jsonEncode(rig.runner.requests[2].input),
+        isNot(contains('source_usage')),
+      );
+    });
+
+    test('Fix R2-5: start write failing with LoopStoreTooLarge returns false, skips dispatch, and ends card with SentPart(nothing) when it fits', () async {
+      bool? recordResult;
+      var runnerCalls = 0;
+
+      final hugeStart = ToolSent(
+        state: SentState.started,
+        installId: 'src.yt',
+        source: 'YouTube',
+        runs: [
+          SentRun(
+            script: 'search',
+            fields: [SentField(label: 'query', value: 'x' * 700)],
+          ),
+        ],
+      );
+      final src = FakeTool(
+        'oversized_start_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          final ok = await env.recordSent(hugeStart);
+          recordResult = ok;
+          if (!ok) {
+            return const ToolOutcome.error('start record too large');
+          }
+          runnerCalls++;
+          return const ToolOutcome.ok('{"items":[]}', sent: _finalSent);
+        },
+      );
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [src],
+        limits: const ConversationStoreLimits(partsJsonBytes: 512),
+        script: [
+          replies('', calls: [toolCall('oversized_start_source')]),
+          replies('done'),
+        ],
+      );
+
+      await rig.send('go');
+
+      expect(recordResult, isFalse);
+      expect(runnerCalls, 0);
+      expect(rig.errors, isEmpty);
+      final card = (await rig.cards()).single;
+      expect(card.state, AiMessageState.error);
+      expect(resultText(card), 'start record too large');
+      final sent = card.parts.whereType<SentPart>().single;
+      expect(sent.state, SentState.nothing);
+      expect(TurnItemUsage.fromParts(card.parts).sourceRuns, 0);
+    });
+  });
 }

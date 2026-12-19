@@ -239,7 +239,8 @@ abstract interface class LoopStore {
 
   /// Appends [part] to a `running` tool row (replacing any existing [SentPart]
   /// with the same `callId`), compare-and-set on `state = running`; false when
-  /// the row is no longer running. Throws [LoopStoreTooLarge].
+  /// the row is no longer running. Throws [LoopStoreTooLarge] without mutating
+  /// the row when the updated parts exceed the row cap.
   Future<bool> putRunningPart(int messageId, AiPart part);
 
   /// `pending -> allowed` (the confirm part takes the status, the

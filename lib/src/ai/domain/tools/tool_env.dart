@@ -329,11 +329,15 @@ class ToolEnv {
 
   /// Persists the start sent record on the running tool row before a source
   /// plugin script runs (so crashes, timeouts and exceptions never hide what
-  /// was sent). Returns `true` only when the call is not cancelled before or
-  /// after the write and the running-row update committed; returns `false`
-  /// when cancelled or the row is no longer running. Callers must await this
-  /// hook before invoking a runner and must not dispatch on `false` or an
-  /// exception. Default returns `true`.
+  /// was sent). Pass the whole cumulative record so far (all runs and handles
+  /// of this call, not only the new run; `state` is stored as `started`): each
+  /// later start must keep the first recorded `installId` and extend the
+  /// committed `runs` as an ordered prefix, or `recordSent` returns `false`.
+  /// Returns `true` only when the call is not cancelled before or after the
+  /// write and the running-row update committed; returns `false` when
+  /// cancelled, incompatible, oversized, or the row is no longer running.
+  /// Callers must await this hook before invoking a runner and must not
+  /// dispatch on `false` or an exception. Default returns `true`.
   final Future<bool> Function(ToolSent sent) recordSent;
 
   /// Conversation-wide handle lookup built from every stored `SentPart` of
