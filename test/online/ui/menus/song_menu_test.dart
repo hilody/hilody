@@ -1,31 +1,45 @@
 import 'dart:async';
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/favorites_repository.dart';
+import 'package:hilody/src/library/data/membership/membership_repository.dart';
+import 'package:hilody/src/library/state/favorites_providers.dart';
+import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart'
     show menuLoadLimit;
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_capabilities.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/actions/online_copy_link.dart';
 import 'package:hilody/src/online/state/actions/online_radio.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/state/online_data_providers.dart';
 import 'package:hilody/src/online/ui/menus/online_menu_actions.dart';
 import 'package:hilody/src/online/ui/menus/online_menu_present.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../database/support/test_db.dart';
 import '../../../library/ui/add_to_playlist/support/flow_harness.dart';
 import '../../../library/ui/add_to_playlist/support/picker_host.dart';
+import '../../../plugins/data/store_test_support.dart';
+import '../../../support/async_settle.dart';
+import '../../../support/fake_playback_commands.dart';
 import '../../state/browse/browse_fixtures.dart' show browseKey;
 import '../../state/detail/detail_support.dart' show artistKey;
-import '../online_ui_support.dart' show sourceId;
+import '../../tracks/tracks_test_support.dart';
+import '../online_ui_support.dart' show audius, sourceId;
 import 'menu_support.dart';
 
 const _cardId = 'blinding-lights';
@@ -118,11 +132,15 @@ void main() {
     expect(find.text(_en.libraryPlayFailed), findsOneWidget);
   });
 
-  testWidgets('a live station (no duration) has no radio row', (tester) async {
+  testWidgets('a live station (no duration) has no radio or library row', (
+    tester,
+  ) async {
     final rig = MenuRig(capabilities: _withRelated);
     await rig.pump(tester, _row(_song(duration: null)));
     await _openMore(tester);
     expect(find.text(_en.onlineStartRadio), findsNothing);
+    expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+    expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
   });
 
   testWidgets('the menu has the rows of an online song and no others', (
@@ -450,28 +468,212 @@ void main() {
       expect(find.text(_en.libraryRemoveFailed), findsOneWidget);
     });
 
-    testWidgets('failed library lookup falls back to Add to library row', (
+    testWidgets(
+      'failed library lookup disables library row and tap writes nothing',
+      (tester) async {
+        final rig = MenuRig()..libraryLocators.failure = StateError('db error');
+        await rig.pump(tester, _row(_song()));
+        await _openMore(tester);
+        expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+        expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
+        await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+        await settleMenu(tester);
+        expect(rig.writer.addedToLibrary, isEmpty);
+        expect(rig.writer.written, isEmpty);
+        expect(find.text(_en.libraryMenuPlayNext), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'timed out library lookup disables library row and tap writes nothing',
+      (tester) async {
+        final rig = MenuRig()..libraryLocators.gate = Completer<Set<String>>();
+        await rig.pump(tester, _row(_song()));
+        await tester.tap(find.byIcon(KIcons.moreVert));
+        await tester.pump();
+        await tester.pump(menuLoadLimit);
+        await settleMenu(tester);
+        expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+        expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
+        await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+        await settleMenu(tester);
+        expect(rig.writer.addedToLibrary, isEmpty);
+        expect(rig.writer.written, isEmpty);
+        expect(find.text(_en.libraryMenuPlayNext), findsOneWidget);
+      },
+    );
+
+    testWidgets('erroring plugin row never offers Add to library', (
       tester,
     ) async {
-      final rig = MenuRig()..libraryLocators.failure = StateError('db error');
+      final rig = MenuRig(
+        pluginRowOverride: installedPluginProvider(sourceId).overrideWithValue(
+          AsyncError<PluginRow?>(StateError('plugin db'), StackTrace.empty),
+        ),
+      );
       await rig.pump(tester, _row(_song()));
       await _openMore(tester);
-      expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
-      expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
+      expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+      expect(find.text(_en.libraryNotFoundMessage), findsOneWidget);
     });
 
-    testWidgets('timed out library lookup falls back to Add to library row', (
+    testWidgets('never-emitting plugin row never offers Add to library', (
       tester,
     ) async {
-      final rig = MenuRig()..libraryLocators.gate = Completer<Set<String>>();
+      final rig = MenuRig(
+        pluginRowOverride: installedPluginProvider(sourceId)
+            .overrideWithValue(const AsyncLoading<PluginRow?>()),
+      );
       await rig.pump(tester, _row(_song()));
       await tester.tap(find.byIcon(KIcons.moreVert));
       await tester.pump();
       await tester.pump(menuLoadLimit);
       await settleMenu(tester);
-      expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
-      expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
+      expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+      expect(find.text(_en.libraryNotFoundMessage), findsOneWidget);
     });
+
+    testWidgets(
+      'loading plugin row resolves in-library song as Remove from library',
+      (tester) async {
+        final plugins = StreamController<List<PluginRow>>.broadcast();
+        addTearDown(plugins.close);
+        final rig = MenuRig(
+          pluginRowOverride: installedPluginProvider(sourceId).overrideWith(
+            (ref) => ref
+                .watch(installedPluginsProvider)
+                .whenData(
+                  (rows) =>
+                      rows.where((r) => r.installId == sourceId).firstOrNull,
+                ),
+          ),
+        )..setInLibrary({_cardId});
+        await rig.pump(
+          tester,
+          _row(_song()),
+          extra: [
+            installedPluginsProvider.overrideWith((ref) => plugins.stream),
+          ],
+        );
+        await tester.tap(find.byIcon(KIcons.moreVert));
+        await tester.pump();
+        plugins.add([audius()]);
+        await settleMenu(tester);
+        expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
+        expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'real DB: adding to library updates reopened menu to Remove from library',
+      (tester) async {
+        late AppDatabase db;
+        late PluginRows rows;
+        late String installId;
+        late PluginRow pluginRow;
+        late OnlineTrackWriter writer;
+        await tester.runAsync(() async {
+          db = openTestDb();
+          rows = PluginRows(db, clock: () => 1000);
+          installId = testInstallId();
+          pluginRow = await installStreaming(rows, installId: installId);
+          writer = OnlineTrackWriter(
+            db,
+            rows,
+            configOf(db, rows),
+            storageOf(db),
+            now: () => 1000,
+          );
+        });
+        addTearDown(db.close);
+
+        tester.view.physicalSize = const Size(412, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer(
+          retry: (_, _) => null,
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            pluginRowsProvider.overrideWithValue(rows),
+            onlineTrackWriterProvider.overrideWithValue(writer),
+            libraryMembershipProvider.overrideWithValue(
+              MembershipRepository(db),
+            ),
+            favoritesControllerProvider.overrideWithValue(
+              FavoritesRepository(db, now: () => 2000),
+            ),
+            onlineCapabilitiesProvider(installId).overrideWithValue(
+              const OnlineCapabilities(album: true, artist: true),
+            ),
+            copyableLinkProvider.overrideWith((ref, key) async => true),
+            playbackCommandsProvider.overrideWithValue(FakePlaybackCommands()),
+            nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: OnlineCardRow(
+                  card: _song(),
+                  listKey: BrowseListKey((
+                    installId: installId,
+                    installedAt: pluginRow.installedAt,
+                    packageSha256: pluginRow.packageSha256,
+                  ), 0),
+                  onPlay: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await settleIo(tester, andSettle: true);
+
+        Future<void> openMenu() async {
+          await tester.tap(find.byIcon(KIcons.moreVert));
+          await settleIo(tester, andSettle: true);
+        }
+
+        // Initially not in library.
+        await openMenu();
+        expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+        expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
+
+        // Add to library -> reopen -> now shows "Remove from library".
+        await tester.tap(find.text(_en.libraryMenuAddToLibrary));
+        await settleIo(tester, andSettle: true);
+        expect(find.text(_en.libraryAddedToLibrary), findsOneWidget);
+
+        await openMenu();
+        expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
+        expect(find.text(_en.libraryMenuAddToLibrary), findsNothing);
+
+        // Remove from library -> confirm -> reopen -> shows "Add to library".
+        await tester.tap(find.text(_en.libraryMenuRemoveFromLibrary));
+        await settleIo(tester, andSettle: true);
+        await tester.tap(find.text(_en.libraryMenuRemoveFromLibrary));
+        await settleIo(tester, andSettle: true);
+
+        await openMenu();
+        expect(find.text(_en.libraryMenuAddToLibrary), findsOneWidget);
+        expect(find.text(_en.libraryMenuRemoveFromLibrary), findsNothing);
+
+        // Add to Favorites -> K4 trigger adds to library -> reopen shows both.
+        await tester.tap(find.text(_en.libraryFavoriteAdd));
+        await settleIo(tester, andSettle: true);
+
+        await openMenu();
+        expect(find.text(_en.libraryFavoriteRemove), findsOneWidget);
+        expect(find.text(_en.libraryMenuRemoveFromLibrary), findsOneWidget);
+      },
+    );
   });
 
   group('Unknown favourite state in menu', () {

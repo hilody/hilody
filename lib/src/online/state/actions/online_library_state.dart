@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/row_uids.dart';
@@ -19,16 +21,56 @@ final onlineLibraryLocatorsProvider = Provider<OnlineLibraryLocators>(
 String pluginSourceUid(PluginRow row, String installId) =>
     sourceUidForRemote(SourceKind.plugin, pluginSourceAccount(row), installId);
 
+Future<PluginRow?> _readInstalledPlugin(
+  ProviderContainer container,
+  String installId, {
+  Duration? timeout,
+}) async {
+  final completer = Completer<PluginRow?>();
+  final sub = container.listen<AsyncValue<PluginRow?>>(
+    installedPluginProvider(installId),
+    (_, next) {
+      if (completer.isCompleted) return;
+      if (next.hasError) {
+        completer.completeError(next.error!, next.stackTrace);
+      } else if (next.hasValue) {
+        completer.complete(next.requireValue);
+      }
+    },
+  );
+  try {
+    final current = sub.read();
+    if (current.hasError) {
+      Error.throwWithStackTrace(
+        current.error!,
+        current.stackTrace ?? StackTrace.current,
+      );
+    }
+    if (current.hasValue) return current.requireValue;
+    return timeout == null
+        ? await completer.future
+        : await completer.future.timeout(timeout);
+  } finally {
+    sub.close();
+  }
+}
+
 /// Whether [card] of streaming plugin [installId] is currently in the library.
 ///
-/// Returns `false` when the plugin is missing, not streaming, or has no source
-/// row yet.
+/// Waits while [installedPluginProvider] is loading and rethrows plugin-load
+/// errors (matching `onlineFavoriteLocatorsProvider`). Returns `false` when
+/// the loaded plugin is missing, not streaming, or has no source row yet.
 Future<bool> onlineCardInLibrary(
   ProviderContainer container,
   String installId,
-  OnlineCard card,
-) async {
-  final row = container.read(installedPluginProvider(installId)).value;
+  OnlineCard card, {
+  Duration? timeout,
+}) async {
+  final row = await _readInstalledPlugin(
+    container,
+    installId,
+    timeout: timeout,
+  );
   if (row == null || row.kind != PluginKind.streaming.wire) return false;
   final locators = await container.read(onlineLibraryLocatorsProvider).read(
     pluginSourceUid(row, installId),

@@ -184,6 +184,7 @@ class MenuRig {
     this.copyable = true,
     this.customWriter,
     this.favoritesStream,
+    this.pluginRowOverride,
   }) {
     membership = FakeMenuMembership(this);
   }
@@ -193,6 +194,9 @@ class MenuRig {
 
   /// Replaces the default favourites stream (for loading / error tests).
   final Stream<Set<String>>? favoritesStream;
+
+  /// Replaces the default `installedPluginProvider(sourceId)` override.
+  final Override? pluginRowOverride;
 
   OnlineCapabilities capabilities;
   bool copyable;
@@ -227,7 +231,9 @@ class MenuRig {
   }
 
   List<Override> get overrides => [
-    installedPluginProvider(sourceId).overrideWithValue(AsyncData(audius())),
+    pluginRowOverride ??
+        installedPluginProvider(sourceId)
+            .overrideWithValue(AsyncData(audius())),
     onlineCapabilitiesProvider(sourceId).overrideWithValue(capabilities),
     onlineFavoriteLocatorsProvider(sourceId)
         .overrideWith((ref) => favoritesStream ?? _stream()),

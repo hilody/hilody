@@ -235,9 +235,12 @@ tiles, top result, menus).
   (disabling the favourite row on timeout/error). `onlineCardInLibrary` /
   `onlineLibraryLocatorsProvider` / `pluginSourceUid`
   (`state/actions/online_library_state.dart`, shared with
-  `cloudLibraryLocatorsProvider` in `cloud_play.dart`) check library membership
-  for `buildOnlineSongMenu` (falling back to Add to library on failure/timeout);
-  group 1 renders `[favorite, playlist, library]` (`MenuItemId.library`), and
+  `cloudLibraryLocatorsProvider` in `cloud_play.dart`) wait for
+  `installedPluginProvider` while loading, rethrow plugin-load errors, and
+  check library membership for `buildOnlineSongMenu` (disabling the library
+  row on failure/timeout so an unknown state never offers an actionable Add);
+  group 1 renders `[favorite, playlist, library]` (`MenuItemId.library`,
+  omitted for live stations with `card.duration == null`), and
   `menuArtistOf` skips `ownArtistId` to pick the next artist with an id.
   `OnlineFavoriteButton` and `OnlineMenuActions.setFavorite` upsert via
   `OnlineTrackWriter.upsertCards` and route through `favoriteAndSay` /

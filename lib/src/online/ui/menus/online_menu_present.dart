@@ -46,20 +46,23 @@ Future<bool?> _readFavorite(
   }
 }
 
-Future<bool> _readInLibrary(
+Future<bool?> _readInLibrary(
   ProviderContainer container,
   String installId,
   OnlineCard card,
 ) async {
+  // Live stations (no duration) have no library row.
+  if (card.duration == null) return null;
   try {
     return await onlineCardInLibrary(
       container,
       installId,
       card,
+      timeout: menuLoadLimit,
     ).timeout(menuLoadLimit);
   } on Object catch (e) {
     _log.warning('library membership check failed: ${e.runtimeType}');
-    return false;
+    return null;
   }
 }
 
@@ -78,7 +81,6 @@ Future<void> openOnlineSongMenu(
   return presentMenuPage(context, (container, root) async {
     final runner = MenuActionRunner(container, root);
     final l10n = AppLocalizations.of(root);
-    final source = onlineSourceName(container, installId);
     final capabilities =
         container.read(onlineCapabilitiesProvider(installId)) ??
         const OnlineCapabilities();
@@ -86,6 +88,7 @@ Future<void> openOnlineSongMenu(
       _readFavorite(container, installId, card.id),
       _readInLibrary(container, installId, card),
     ).wait;
+    final source = onlineSourceName(container, installId);
     final canCopy = await readLinkCopyable(
       container,
       installId,

@@ -63,7 +63,7 @@ MenuSpec buildOnlineSongMenu({
   required OnlineCard card,
   required String sourceName,
   required bool? favorite,
-  required bool inLibrary,
+  required bool? inLibrary,
   required CardRef? artist,
   required bool canCopyLink,
   required OnlineSongMenuActions actions,
@@ -100,19 +100,24 @@ MenuSpec buildOnlineSongMenu({
           title: l10n.libraryMenuAddToPlaylist,
           action: MenuAction.run(actions.addToPlaylist),
         ),
-        inLibrary
-            ? MenuItemSpec(
-                MenuItemId.library,
-                icon: KIcons.removeFromLibrary,
-                title: l10n.libraryMenuRemoveFromLibrary,
-                action: MenuAction.run(actions.removeFromLibrary),
-              )
-            : MenuItemSpec(
-                MenuItemId.library,
-                icon: KIcons.addToLibrary,
-                title: l10n.libraryMenuAddToLibrary,
-                action: MenuAction.run(actions.addToLibrary),
-              ),
+        if (card.duration != null)
+          MenuItemSpec(
+            MenuItemId.library,
+            icon: inLibrary == true
+                ? KIcons.removeFromLibrary
+                : KIcons.addToLibrary,
+            title: inLibrary == true
+                ? l10n.libraryMenuRemoveFromLibrary
+                : l10n.libraryMenuAddToLibrary,
+            enabled: inLibrary != null,
+            action: inLibrary == null
+                ? null
+                : MenuAction.run(
+                    inLibrary
+                        ? actions.removeFromLibrary
+                        : actions.addToLibrary,
+                  ),
+          ),
       ],
       if (artist != null || radio != null)
         [
