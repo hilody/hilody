@@ -2,10 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../tokens/k_layout.dart';
-import '../../tokens/k_shape.dart';
+import '../../tokens/k_modal.dart';
 import '../../tokens/k_space.dart';
 import '../k_icon_button.dart';
-import '../k_modal_surface.dart';
 import '../pull/k_pull_area.dart';
 import '../pull/k_pull_page_route.dart';
 
@@ -143,7 +142,9 @@ class KOverlayBoxFrame extends StatelessWidget {
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onClose,
-              child: const ColoredBox(color: kScrim45),
+              child: ColoredBox(
+                color: KModalScrim.of(theme.colorScheme, KModalScrim.dim),
+              ),
             ),
           ),
         ),
@@ -159,7 +160,7 @@ class KOverlayBoxFrame extends StatelessWidget {
               onTap: () {},
               child: Material(
                 color: theme.colorScheme.surfaceContainerHigh,
-                shape: KShape.of(KRadius.xl, continuous: true),
+                shape: KModal.dialogShape,
                 clipBehavior: Clip.antiAlias,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

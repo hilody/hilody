@@ -4,17 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
+import '../tokens/k_modal.dart';
 import '../tokens/k_motion.dart';
-import '../tokens/k_shape.dart';
 import 'k_icon_button.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_modal_surface.dart';
 import 'k_row_edges.dart';
-import 'k_sheet.dart';
 import 'selection_row_trailing.dart';
-
-/// Scrim behind a side sheet.
-const double _sideSheetScrim = 0.32;
 
 /// Side sheet width on the desktop shell.
 const double _desktopSideWidth = 380;
@@ -55,7 +51,7 @@ Future<T?> showKSideSheet<T>(
     useRootNavigator: useRootNavigator,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: scheme.scrim.withValues(alpha: _sideSheetScrim),
+    barrierColor: KModalScrim.of(scheme, KModalScrim.light),
     transitionDuration: reduce ? Duration.zero : KMotion.normal,
     transitionBuilder: (context, animation, _, child) {
       if (reduce) return child;
@@ -74,14 +70,10 @@ Future<T?> showKSideSheet<T>(
           width: width ?? _shellWidth(context),
           height: double.infinity,
           child: Material(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            color: KModal.sideSurface(Theme.of(context).colorScheme),
             elevation: 6,
             shadowColor: Theme.of(context).colorScheme.shadow,
-            shape: KShape.of(
-              BorderRadiusDirectional.horizontal(start: KRadius.md.topLeft)
-                  .resolve(Directionality.of(context)),
-              continuous: true,
-            ),
+            shape: KModal.sideShape(Directionality.of(context)),
             clipBehavior: Clip.antiAlias,
             child: SafeArea(
               child: KRowEdgesScope(
@@ -123,14 +115,14 @@ Future<T?> showKAdaptiveSheet<T>(
       returnFocus: returnFocus,
     );
   }
-  return showKSheetScrimmed<T>(
-    context,
-    builder: builder,
-    maxHeightFraction: _adaptiveSheetHeight,
-    useRootNavigator: true,
-    alwaysBottom: true,
-    scrimAlpha: _sideSheetScrim,
-    returnFocus: returnFocus,
+  return kReturnFocusAfter<T>(
+    kShowBottomSheet<T>(
+      context,
+      builder: builder,
+      maxHeight: MediaQuery.sizeOf(context).height * _adaptiveSheetHeight,
+      useRootNavigator: true,
+    ),
+    returnFocus,
   );
 }
 

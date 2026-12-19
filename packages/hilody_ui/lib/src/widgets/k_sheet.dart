@@ -45,31 +45,6 @@ Future<T?> showKSheet<T>(
   KSheetDialog dialog = KSheetDialog.standard,
   bool alwaysBottom = false,
   FocusNode? returnFocus,
-}) => showKSheetScrimmed<T>(
-  context,
-  builder: builder,
-  draggable: draggable,
-  maxHeightFraction: maxHeightFraction,
-  fixedHeight: fixedHeight,
-  useRootNavigator: useRootNavigator,
-  dialog: dialog,
-  alwaysBottom: alwaysBottom,
-  returnFocus: returnFocus,
-);
-
-/// [showKSheet] with a scrim alpha for the plain bottom sheet. Internal to
-/// hilody_ui (hidden from the barrel): only [showKAdaptiveSheet] uses it.
-Future<T?> showKSheetScrimmed<T>(
-  BuildContext context, {
-  required WidgetBuilder builder,
-  bool draggable = true,
-  double maxHeightFraction = 0.85,
-  bool fixedHeight = false,
-  bool useRootNavigator = true,
-  KSheetDialog dialog = KSheetDialog.standard,
-  bool alwaysBottom = false,
-  double? scrimAlpha,
-  FocusNode? returnFocus,
 }) {
   final result = _show<T>(
     context,
@@ -80,7 +55,6 @@ Future<T?> showKSheetScrimmed<T>(
     useRootNavigator: useRootNavigator,
     dialog: dialog,
     alwaysBottom: alwaysBottom,
-    scrimAlpha: scrimAlpha,
   );
   return kReturnFocusAfter<T>(result, returnFocus);
 }
@@ -94,7 +68,6 @@ Future<T?> _show<T>(
   required bool useRootNavigator,
   required KSheetDialog dialog,
   required bool alwaysBottom,
-  double? scrimAlpha,
 }) {
   final modal = dialog == KSheetDialog.modal;
   final size = MediaQuery.sizeOf(context);
@@ -131,6 +104,5 @@ Future<T?> _show<T>(
     maxHeight: size.height * maxHeightFraction,
     fixedHeight: fixedHeight,
     draggable: draggable,
-    scrimAlpha: scrimAlpha,
   );
 }

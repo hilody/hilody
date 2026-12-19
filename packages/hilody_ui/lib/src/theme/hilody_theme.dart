@@ -2,6 +2,7 @@ import 'package:material_color_utilities/material_color_utilities.dart'
     show Cam16, Hct;
 import 'package:material_ui/material_ui.dart';
 
+import '../tokens/k_modal.dart';
 import '../tokens/k_shape.dart';
 import 'k_page_transitions.dart';
 
@@ -45,9 +46,7 @@ ThemeData buildHilodyTheme({
       elevation: 0,
       color: scheme.surfaceContainerLow,
     ),
-    dialogTheme: DialogThemeData(
-      shape: KShape.of(KRadius.xl, continuous: true),
-    ),
+    dialogTheme: DialogThemeData(shape: KModal.dialogShape),
     popupMenuTheme: PopupMenuThemeData(shape: KShape.of(KRadius.md)),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

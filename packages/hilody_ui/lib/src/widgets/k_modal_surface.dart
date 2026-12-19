@@ -2,22 +2,56 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../tokens/k_modal.dart';
 import '../tokens/k_motion.dart';
-import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_row_edges.dart';
 import 'k_sheet_grip.dart';
 
-/// 45 % black: the barrier of the desktop dialogs that tint the window and the
-/// scrim painted by the overlay page frames.
-// reuse-ok: kui-scrim-45: kScrim45 itself
-const Color kScrim45 = Color(0x73000000);
+/// Shared centred-dialog route of hilody_ui: dim scrim ([KModalScrim.dim]),
+/// captured inherited themes, safe area, and fade + scale 96 -> 100 % over
+/// [KMotion.dialogIn] (instant with no scale when reduced motion is active).
+/// Internal to hilody_ui (not exported).
+Future<T?> kShowDialogRoute<T>(
+  BuildContext context, {
+  required WidgetBuilder builder,
+  Color? barrierColor,
+  bool useRootNavigator = true,
+}) {
+  final reduce = MediaQuery.disableAnimationsOf(context);
+  final scheme = Theme.of(context).colorScheme;
+  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  final themes = InheritedTheme.capture(from: context, to: navigator.context);
+  final fade = CurveTween(curve: KMotion.dialogCurve);
+  final grow = Tween<double>(
+    begin: KMotion.dialogScaleBegin,
+    end: 1,
+  ).chain(fade);
+  // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
+  return showGeneralDialog<T>(
+    context: context,
+    useRootNavigator: useRootNavigator,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: barrierColor ?? KModalScrim.of(scheme, KModalScrim.dim),
+    transitionDuration: reduce ? Duration.zero : KMotion.dialogIn,
+    transitionBuilder: (context, animation, _, child) {
+      if (reduce) return child;
+      return FadeTransition(
+        opacity: animation.drive(fade),
+        child: ScaleTransition(scale: animation.drive(grow), child: child),
+      );
+    },
+    pageBuilder: (context, _, _) =>
+        SafeArea(child: themes.wrap(Builder(builder: builder))),
+  );
+}
 
-/// The one centred dialog card of hilody_ui: [Dialog] with the large squircle,
+/// The one centred dialog card of hilody_ui: [Dialog] with [KModal.dialogShape],
 /// rows inset ([KRowEdges.inset]) and a size box.
 ///
 /// [maxHeight] null leaves the height to the content; [minHeight] makes the
-/// card at least that tall. [barrierColor] null keeps the theme barrier.
+/// card at least that tall. [barrierColor] defaults to [KModalScrim.dim].
 /// [useRootNavigator] defaults to true: a dialog covers the whole window.
 /// Internal to hilody_ui (not exported).
 Future<T?> kShowDialogCard<T>(
@@ -29,16 +63,14 @@ Future<T?> kShowDialogCard<T>(
   Color? barrierColor,
   bool useRootNavigator = true,
 }) {
-  // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
-  return showDialog<T>(
-    context: context,
-    animationStyle: KMotion.routeAnimationStyle(context),
+  return kShowDialogRoute<T>(
+    context,
     useRootNavigator: useRootNavigator,
     barrierColor: barrierColor,
     builder: (context) => KRowEdgesScope(
       edges: KRowEdges.inset,
       child: Dialog(
-        shape: KShape.of(KRadius.xl, continuous: true),
+        shape: KModal.dialogShape,
         clipBehavior: Clip.antiAlias,
         // Loose maxWidth unlike showKDialog's tight width: sheet and picker
         // bodies stretch to fill the card width themselves.
@@ -57,7 +89,7 @@ Future<T?> kShowDialogCard<T>(
 
 /// The one bottom sheet of hilody_ui: scroll controlled, safe area, grip
 /// ([KSheetGrip], counted inside [maxHeight]), top large squircle, rows full
-/// bleed ([KRowEdges.fullBleed]).
+/// bleed ([KRowEdges.fullBleed]), light scrim ([KModalScrim.light]).
 ///
 /// The content may use at most [maxHeight], less while the keyboard is up
 /// (the box shrinks with the keyboard; with no text field it changes nothing),
@@ -65,7 +97,7 @@ Future<T?> kShowDialogCard<T>(
 /// content, above the keyboard and the system bottom inset (the keyboard
 /// covers that inset, so the two never add up). [keyboardAware] false leaves the sheet as it
 /// is while the keyboard is up (no shrinking); it pads the bottom by the
-/// largest system bottom inset plus [bottomGap]. [scrimAlpha] null keeps the theme scrim.
+/// largest system bottom inset plus [bottomGap].
 /// Internal to hilody_ui (not exported).
 Future<T?> kShowBottomSheet<T>(
   BuildContext context, {
@@ -73,12 +105,12 @@ Future<T?> kShowBottomSheet<T>(
   required double maxHeight,
   bool fixedHeight = false,
   bool draggable = true,
-  double? scrimAlpha,
   double bottomGap = KSpace.x2,
   bool useRootNavigator = true,
   bool keyboardAware = true,
 }) {
   final windowHeight = MediaQuery.sizeOf(context).height;
+  final scheme = Theme.of(context).colorScheme;
   // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
   return showModalBottomSheet<T>(
     context: context,
@@ -87,13 +119,9 @@ Future<T?> kShowBottomSheet<T>(
     isScrollControlled: true,
     useSafeArea: true,
     enableDrag: draggable,
-    barrierColor: scrimAlpha == null
-        ? null
-        : Theme.of(context).colorScheme.scrim.withValues(alpha: scrimAlpha),
-    shape: KShape.of(
-      BorderRadius.vertical(top: KRadius.xl.topLeft),
-      continuous: true,
-    ),
+    backgroundColor: KModal.sheetSurface(scheme),
+    barrierColor: KModalScrim.of(scheme, KModalScrim.light),
+    shape: KModal.sheetShape,
     constraints: BoxConstraints(maxHeight: maxHeight),
     builder: (context) {
       // The keyboard shrinks the room the content may use.

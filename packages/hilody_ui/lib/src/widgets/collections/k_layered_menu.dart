@@ -58,7 +58,6 @@ Future<void> showKLayeredMenu(
     builder: body,
     maxWidth: KLayeredMenu.desktopWidth,
     maxHeight: KLayeredMenu.desktopMaxHeight,
-    barrierColor: kScrim45,
   );
 }
 
