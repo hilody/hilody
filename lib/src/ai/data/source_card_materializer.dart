@@ -91,11 +91,15 @@ extension _SourceCardMaterializer on SourcePortImpl {
         ? null
         : SourceDetailInfo(
             title: header.title,
+            // A playlist-backed album has no artists; its owner is the subtitle.
             artist: header.artists.isEmpty
-                ? null
+                ? header.subtitle
                 : header.artists.map((a) => a.name).join(', '),
             year: header.year,
-            trackCount: header.trackCount,
+            // Counted only when the page is the whole album (no next page).
+            trackCount:
+                header.trackCount ??
+                (detail.next == null ? detail.tracks.length : null),
           );
 
     return _budgetAndInsert(

@@ -346,6 +346,50 @@ void main() {
   });
 
   group('disclosure & sent-record contract', () {
+    test(
+      'album info falls back to subtitle and the page track count',
+      () async {
+        Future<SourceDetailInfo?> infoOf({String? next}) async {
+          runner.answer(
+            idA,
+            'album',
+            RunOk(
+              jsonEncode({
+                'title': 'Divide',
+                'subtitle': 'Ed Sheeran',
+                'artists': <Object?>[],
+                'next': ?next,
+                'items': [
+                  for (var i = 0; i < 16; i++)
+                    {'id': 'trk_$i', 'title': 'T$i', 'artist': 'Ed'},
+                ],
+              }),
+              contactedHosts: const ['album.youtube.com'],
+            ),
+          );
+          final r = await makePort().browse(
+            SourceTarget.install(idA),
+            SourcePage.album,
+            value: 'MPREb_123',
+            valueTitle: 'Divide',
+            limit: 20,
+            ctx: SourceCallCtx(
+              cancelled: () => false,
+              recordSent: _StrictStartRecorder().call,
+            ),
+          );
+          return (r as SourceOk).info;
+        }
+
+        final whole = await infoOf();
+        expect(whole!.artist, 'Ed Sheeran');
+        expect(whole.trackCount, 16);
+        final paged = await infoOf(next: 'tok_2');
+        expect(paged!.artist, 'Ed Sheeran');
+        expect(paged.trackCount, isNull);
+      },
+    );
+
     test('search, next page, album, genre, and related record exact runner request.input and contactedHosts', () async {
       final port = makePort();
 
