@@ -20,6 +20,7 @@ class FakeLibrary implements LibraryPort {
     this.trackCount = 10,
     this.titles = const {},
     this.remoteIds = const {},
+    this.excludedIds = const {},
     this.totals = const LibraryTotals(
       songs: 1284,
       albums: 97,
@@ -34,11 +35,19 @@ class FakeLibrary implements LibraryPort {
   final int trackCount;
   final Map<int, String> titles;
 
-  /// Online songs: absent for `visibleOf`, accepted by `playableOf`.
+  /// Online songs outside the Library: absent for `visibleOf`, accepted by
+  /// `playableOf` and `savableOf` (counted in `newToLibrary`).
   final Set<int> remoteIds;
+
+  /// Excluded local files: absent for `visibleOf` and `savableOf`, accepted by
+  /// `playableOf`.
+  final Set<int> excludedIds;
   final List<List<int>> lookups = [];
 
   TrackRow _t(int id) => fakeTrack(id, title: titles[id]);
+
+  bool _inLibrary(int id) =>
+      id >= 1 && id <= trackCount && !excludedIds.contains(id);
 
   @override
   Future<({List<TrackRow> visible, List<int> absent})> visibleOf(
@@ -49,11 +58,11 @@ class FakeLibrary implements LibraryPort {
     return (
       visible: [
         for (final id in unique)
-          if (id >= 1 && id <= trackCount) _t(id),
+          if (_inLibrary(id)) _t(id),
       ],
       absent: [
         for (final id in unique)
-          if (id < 1 || id > trackCount) id,
+          if (!_inLibrary(id)) id,
       ],
     );
   }
@@ -64,7 +73,8 @@ class FakeLibrary implements LibraryPort {
   ) async {
     lookups.add(ids);
     final unique = ids.toSet().toList();
-    bool ok(int id) => (id >= 1 && id <= trackCount) || remoteIds.contains(id);
+    bool ok(int id) =>
+        _inLibrary(id) || remoteIds.contains(id) || excludedIds.contains(id);
     return (
       visible: [
         for (final id in unique)
@@ -75,6 +85,26 @@ class FakeLibrary implements LibraryPort {
           if (!ok(id)) id,
       ],
     );
+  }
+
+  @override
+  Future<({List<TrackRow> visible, List<int> absent, int newToLibrary})>
+  savableOf(List<int> ids) async {
+    lookups.add(ids);
+    final unique = ids.toSet().toList();
+    bool ok(int id) => _inLibrary(id) || remoteIds.contains(id);
+    final visible = <TrackRow>[];
+    final absent = <int>[];
+    var newToLibrary = 0;
+    for (final id in unique) {
+      if (ok(id)) {
+        visible.add(_t(id));
+        if (!_inLibrary(id)) newToLibrary++;
+      } else {
+        absent.add(id);
+      }
+    }
+    return (visible: visible, absent: absent, newToLibrary: newToLibrary);
   }
 
   @override

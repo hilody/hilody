@@ -17,4 +17,11 @@ abstract interface class TrackLookup {
   Future<({List<TrackHit> visible, List<int> absent})> playableOf(
     List<int> ids,
   );
+
+  /// Like [visibleOf], for songs a playlist or Favorites may save: Library
+  /// songs (`lib = 1`) and non-duplicate-hidden online songs; excluded local
+  /// files, missing, hidden and duplicate-hidden rows stay absent.
+  /// `newToLibrary` counts the returned online songs not yet in the Library.
+  Future<({List<TrackHit> visible, List<int> absent, int newToLibrary})>
+  savableOf(List<int> ids);
 }

@@ -140,18 +140,26 @@ class ToolDone {
 
 /// What a confirm card shows before a write runs.
 class ToolPreview {
-  const ToolPreview({required this.summary, this.tracks = const []})
-    : refusal = null,
-      limitReached = false;
+  const ToolPreview({
+    required this.summary,
+    this.tracks = const [],
+    this.newToLibrary = 0,
+  }) : refusal = null,
+       limitReached = false;
 
   /// The call cannot run: no card is shown and the model gets [reason] as an
   /// error ([limitReached]: the turn's item limit is used up).
   const ToolPreview.refused(String this.refusal, {this.limitReached = false})
     : summary = '',
-      tracks = const [];
+      tracks = const [],
+      newToLibrary = 0;
 
   final String summary;
   final List<TrackRefSnapshot> tracks;
+
+  /// How many picked songs are online and outside the Library yet (saving them
+  /// to a playlist or Favorites adds them to the Library).
+  final int newToLibrary;
   final String? refusal;
   final bool limitReached;
 }
@@ -171,6 +179,11 @@ abstract class AiTool {
   ToolSource get source => ToolSource.builtin;
 
   ToolRisk get risk => ToolRisk.read;
+
+  /// Whether this write replaces or removes existing user data (replacing the
+  /// queue, or removing entries from the queue or a playlist). In Auto mode,
+  /// destructive calls ask for confirmation after a source read in the turn.
+  bool get destructive => false;
 
   /// JSON Schema (the contract's subset) of the arguments object.
   Map<String, Object?> get parameters;

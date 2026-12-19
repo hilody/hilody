@@ -94,3 +94,18 @@ class TurnItemUsage {
   bool isSourceRateLimited(String installId) =>
       rateLimitedInstalls.contains(installId);
 }
+
+/// Whether a turn's stored [parts] record at least one online-source read: a
+/// [SentPart] whose state is not [SentState.nothing], or a [SourceUsagePart]
+/// with recorded runs (flattened turns).
+bool turnReadSources(Iterable<AiPart> parts) {
+  for (final p in parts) {
+    if (p is SentPart && p.state != SentState.nothing) return true;
+    if (p is SourceUsagePart) {
+      if (p.sourceRuns > 0 || p.runsByInstall.values.any((n) => n > 0)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}

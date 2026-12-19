@@ -98,4 +98,60 @@ void main() {
       expect(usage.isSourceRateLimited('src.nct'), isFalse);
     });
   });
+
+  group('turnReadSources', () {
+    test('false for empty, non-source parts, and SentPart(nothing)', () {
+      expect(turnReadSources(const []), isFalse);
+      expect(turnReadSources(const [TextPart('hi')]), isFalse);
+      expect(
+        turnReadSources(const [
+          SentPart(
+            callId: 'c0',
+            state: SentState.nothing,
+            installId: 'src.yt',
+            rateLimited: true,
+          ),
+        ]),
+        isFalse,
+      );
+      expect(
+        turnReadSources(const [
+          SourceUsagePart(
+            sourceRuns: 0,
+            runsByInstall: {},
+            rateLimitedInstalls: {'src.yt'},
+          ),
+        ]),
+        isFalse,
+      );
+    });
+
+    test('true for any SentPart whose state is not nothing', () {
+      for (final state in SentState.values) {
+        if (state == SentState.nothing) continue;
+        expect(
+          turnReadSources([
+            SentPart(callId: 'c1', state: state, installId: 'src.yt'),
+          ]),
+          isTrue,
+          reason: state.name,
+        );
+      }
+    });
+
+    test('true for a flattened SourceUsagePart with recorded runs', () {
+      expect(
+        turnReadSources(const [
+          SourceUsagePart(sourceRuns: 1, runsByInstall: {'src.yt': 1}),
+        ]),
+        isTrue,
+      );
+      expect(
+        turnReadSources(const [
+          SourceUsagePart(sourceRuns: 0, runsByInstall: {'src.yt': 2}),
+        ]),
+        isTrue,
+      );
+    });
+  });
 }

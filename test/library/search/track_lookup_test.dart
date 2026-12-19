@@ -94,6 +94,87 @@ void main() {
     },
   );
 
+  test(
+    'savableOf takes Library and non-dup-hidden remote songs, refuses excluded '
+    'local files, and counts only online songs new to the Library',
+    () async {
+      final ok = await addSearchTrack(db, src, locator: 'a', title: 'A');
+      final excluded = await addSearchTrack(
+        db,
+        src,
+        locator: 'excl',
+        title: 'Excluded',
+      );
+      await db.customStatement(
+        'UPDATE tracks SET excluded_at = 1000 WHERE id = $excluded',
+      );
+      final hidden = await addSearchTrack(
+        db,
+        src,
+        locator: 'b',
+        title: 'B',
+        status: TrackStatus.hidden,
+      );
+      final missing = await addSearchTrack(
+        db,
+        src,
+        locator: 'c',
+        title: 'C',
+        status: TrackStatus.missing,
+      );
+      final remoteNew = await addSearchTrack(
+        db,
+        src,
+        locator: 'd',
+        title: 'D',
+        status: TrackStatus.remote,
+      );
+      final remoteInLib = await addSearchTrack(
+        db,
+        src,
+        locator: 'd2',
+        title: 'D2',
+        status: TrackStatus.remote,
+      );
+      await db.customStatement(
+        'UPDATE tracks SET in_library = 1 WHERE id = $remoteInLib',
+      );
+      final remoteDup = await addSearchTrack(
+        db,
+        src,
+        locator: 'd3',
+        title: 'D3',
+        status: TrackStatus.remote,
+      );
+      await db.customStatement(
+        'UPDATE tracks SET dup_hidden = 1 WHERE id = $remoteDup',
+      );
+      final dupLocal = await addSearchTrack(db, src, locator: 'e', title: 'E');
+      await db.customStatement(
+        'UPDATE tracks SET dup_hidden = 1 WHERE id = $dupLocal',
+      );
+
+      final r = await lookup.savableOf([
+        remoteNew,
+        ok,
+        remoteInLib,
+        remoteNew,
+        excluded,
+        hidden,
+        missing,
+        remoteDup,
+        dupLocal,
+        9999,
+      ]);
+      expect(
+        [for (final t in r.visible) t.id.value],
+        [remoteNew, ok, remoteInLib],
+      );
+      expect(r.absent, [excluded, hidden, missing, remoteDup, dupLocal, 9999]);
+      expect(r.newToLibrary, 1);
+    },
+  );
+
   test('visible ids keep input order', () async {
     final a = await addSearchTrack(
       db,

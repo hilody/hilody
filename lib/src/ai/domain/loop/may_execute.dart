@@ -75,11 +75,12 @@ final class ExecRefused extends ExecDecision {
 
 /// The gate right before a call goes `allowed -> running` (reads too).
 ///
-/// Checks the permission the chat has now (no write in `readOnly`, and in
-/// `ask` a write requires a user approval), the switch of the tool's group,
-/// that the plugin install and the model are the ones the round was made with
-/// ([round] against [current]; [current] is null when the plugin is gone),
-/// that the current model supports tools ([modelSupportsTools]),
+/// Checks the permission the chat has now (no write in `readOnly`, in `ask` a
+/// write requires a user approval, and in `auto` a destructive write requires
+/// a user approval after a source read in the same turn), the switch of the
+/// tool's group, that the plugin install and the model are the ones the round
+/// was made with ([round] against [current]; [current] is null when the plugin
+/// is gone), that the current model supports tools ([modelSupportsTools]),
 /// and, for a call the user allowed, that it is still the call they saw
 /// ([approvedHash] from [callHash]).
 ExecDecision mayExecute({
@@ -91,6 +92,7 @@ ExecDecision mayExecute({
   required RoundBinding? current,
   bool modelSupportsTools = true,
   String? approvedHash,
+  bool turnReadSources = false,
 }) {
   if (tool == null) return const ExecRefused(ExecRefusal.unknownTool);
   if (tool.risk == ToolRisk.external) {
@@ -100,8 +102,11 @@ ExecDecision mayExecute({
     return const ExecRefused(ExecRefusal.readOnly);
   }
   if (tool.risk == ToolRisk.write &&
-      permission == AiPermission.ask &&
-      approvedHash == null) {
+      approvedHash == null &&
+      (permission == AiPermission.ask ||
+          (permission == AiPermission.auto &&
+              tool.destructive &&
+              turnReadSources))) {
     return const ExecRefused(ExecRefusal.notApproved);
   }
   if (!groupEnabled(tool.group)) {

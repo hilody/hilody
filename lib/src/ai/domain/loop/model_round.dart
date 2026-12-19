@@ -10,6 +10,7 @@ import '../output/chat_output_parser.dart';
 import '../output/outcome_mapper.dart';
 import '../permission.dart';
 import '../tools/ai_tool.dart';
+import '../tools/item_caps.dart';
 import 'card_results.dart';
 import 'loop_context.dart';
 import 'loop_ports.dart';
@@ -156,6 +157,7 @@ class ModelRound {
         messageId,
         output,
         conversation.permission,
+        priorTurnReadSources: turnReadSources(snap.turnParts),
       );
       if (stored.committed && outcome is RunOk) {
         await _stampVersion(messageId, outcome, plugin);
@@ -183,12 +185,16 @@ class ModelRound {
   Future<({RoundResult result, bool committed})> _storeReply(
     int messageId,
     ChatRoundOutput output,
-    AiPermission permission,
-  ) async {
+    AiPermission permission, {
+    required bool priorTurnReadSources,
+  }) async {
+    var sawSourceCall = priorTurnReadSources;
     var limitHit = false;
     final drafts = <CardDraft>[];
     for (final c in output.calls) {
       final isSource = ctx.isSourceCall(c.part);
+      final readSources = sawSourceCall;
+      if (isSource) sawSourceCall = true;
       if (limitHit) {
         // Left non-terminal so the store skips it atomically with
         // limitSkippedText, or with tooLargeSkippedText when the blob is over
@@ -210,7 +216,11 @@ class ModelRound {
         );
         continue;
       }
-      final check = await _previewCall(c.part, permission);
+      final check = await _previewCall(
+        c.part,
+        permission,
+        turnReadSources: readSources,
+      );
       if (check.refusal != null) {
         if (check.limit) limitHit = true;
         drafts.add(
@@ -278,18 +288,26 @@ class ModelRound {
     }
   }
 
-  /// Decides how an unrefused call is stored: an ask-mode write waits for the
-  /// user unless its preview already refused it (stored as `error` right away,
-  /// never queued to run); everything else starts `allowed`.
+  /// Decides how an unrefused call is stored: an ask-mode write — or an
+  /// auto-mode destructive write after a source read in the turn (including an
+  /// earlier source call in the same round) — waits for the user unless its
+  /// preview already refused it (stored as `error` right away, never queued to
+  /// run); everything else starts `allowed`.
   Future<({bool confirm, String? refusal, bool limit})> _previewCall(
     ToolCallPart call,
-    AiPermission permission,
-  ) async {
-    if (permission != AiPermission.ask) {
-      return (confirm: false, refusal: null, limit: false);
-    }
+    AiPermission permission, {
+    required bool turnReadSources,
+  }) async {
     final tool = ctx.env.registry.byName(call.name);
     if (tool == null || tool.risk != ToolRisk.write) {
+      return (confirm: false, refusal: null, limit: false);
+    }
+    final needsConfirm =
+        permission == AiPermission.ask ||
+        (permission == AiPermission.auto &&
+            tool.destructive &&
+            turnReadSources);
+    if (!needsConfirm) {
       return (confirm: false, refusal: null, limit: false);
     }
     try {

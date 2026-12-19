@@ -39,7 +39,12 @@ class CreatePlaylistTool extends WriteTool {
     if (name.isEmpty) {
       return const WritePlan.refuse('the playlist name is empty');
     }
-    final r = await resolveTracks(env, args.trackIds, allowEmpty: true);
+    final r = await resolveTracks(
+      env,
+      args.trackIds,
+      allowEmpty: true,
+      forSave: true,
+    );
     final t = r.tracks;
     if (t.refusal != null) {
       return WritePlan.refuse(t.refusal!, limitReached: r.limit);
@@ -63,25 +68,28 @@ class CreatePlaylistTool extends WriteTool {
       );
     }
     final snaps = [for (final v in t.visible) snapshotOf(v)];
-    return WritePlan.ready(ToolPreview(summary: name, tracks: snaps), () async {
-      final made = await env.playlistsWrite.create(name, [
-        for (final v in t.visible) v.id,
-      ]);
-      return ToolOutcome.ok(
-        jsonEncode({
-          'playlistId': ?made.id,
-          if (made.id == null)
-            'note': 'created; look its id up with list_playlists',
-          'name': name,
-          'tracks': made.count,
-          if (t.absent.isNotEmpty) 'notFound': t.absent,
-          if (t.notApproved.isNotEmpty) 'notApproved': t.notApproved,
-          if (t.notApproved.isNotEmpty)
-            'notApprovedReason': notOnApprovedCardText,
-        }),
-        done: ToolDone(added: snaps, absent: t.absent),
-      );
-    });
+    return WritePlan.ready(
+      ToolPreview(summary: name, tracks: snaps, newToLibrary: t.newToLibrary),
+      () async {
+        final made = await env.playlistsWrite.create(name, [
+          for (final v in t.visible) v.id,
+        ]);
+        return ToolOutcome.ok(
+          jsonEncode({
+            'playlistId': ?made.id,
+            if (made.id == null)
+              'note': 'created; look its id up with list_playlists',
+            'name': name,
+            'tracks': made.count,
+            if (t.absent.isNotEmpty) 'notFound': t.absent,
+            if (t.notApproved.isNotEmpty) 'notApproved': t.notApproved,
+            if (t.notApproved.isNotEmpty)
+              'notApprovedReason': notOnApprovedCardText,
+          }),
+          done: ToolDone(added: snaps, absent: t.absent),
+        );
+      },
+    );
   }
 }
 
@@ -114,7 +122,7 @@ class AddToPlaylistTool extends WriteTool {
     final lists = await env.playlists.list();
     final target = lists.where((p) => p.id == id).firstOrNull;
     if (target == null) return WritePlan.refuse('playlist $id not found');
-    final r = await resolveTracks(env, args.trackIds);
+    final r = await resolveTracks(env, args.trackIds, forSave: true);
     final t = r.tracks;
     if (t.refusal != null) {
       return WritePlan.refuse(t.refusal!, limitReached: r.limit);
@@ -124,6 +132,7 @@ class AddToPlaylistTool extends WriteTool {
       ToolPreview(
         summary: sanitizeModelText(target.name, maxRunes: playlistNameMax),
         tracks: [for (final v in t.visible) snapshotOf(v)],
+        newToLibrary: t.newToLibrary,
       ),
       () async {
         final res = await env.playlistsWrite.add(id, [
@@ -162,6 +171,8 @@ class RemoveFromPlaylistTool extends WriteTool {
       'get_playlist_tracks returns (not song ids).';
   @override
   AiToolGroup get group => AiToolGroup.playlistEdit;
+  @override
+  bool get destructive => true;
   @override
   Map<String, Object?> get parameters => objectSchema(
     {

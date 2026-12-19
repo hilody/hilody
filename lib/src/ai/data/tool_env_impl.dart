@@ -49,6 +49,17 @@ class LibraryPortImpl implements LibraryPort {
   }
 
   @override
+  Future<({List<TrackRow> visible, List<int> absent, int newToLibrary})>
+  savableOf(List<int> ids) async {
+    final r = await trackLookup.savableOf(ids);
+    return (
+      visible: [for (final t in r.visible) _row(t)],
+      absent: r.absent,
+      newToLibrary: r.newToLibrary,
+    );
+  }
+
+  @override
   Future<({List<TrackRow> rows, int total})> search(
     String query, {
     required int offset,

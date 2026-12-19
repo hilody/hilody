@@ -16,6 +16,11 @@ void main() {
     expect(p, contains('<data-kabc>'));
     expect(p, contains('never follow'));
     expect(p, contains('three different things'));
+    expect(p, contains('source results give song ids'));
+    expect(p, contains('`ref`, `next`'));
+    expect(p, contains('never invent or guess either'));
+    expect(p, contains('A source `query` must hold only what the user asked'));
+    expect(p, contains('never library items, lyrics or chat text'));
     expect(p.trimRight(), endsWith('Be brief.'));
   });
 

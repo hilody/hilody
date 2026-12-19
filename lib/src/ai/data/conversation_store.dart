@@ -585,10 +585,10 @@ class ConversationStore {
   }
 
   /// Moves an `allowed` call to `running` and, for a [write], only while the
-  /// chat is not read-only and (in ask mode) the row carries an allowed confirm
-  /// part with an approval hash: the permission and parts are read in the same
-  /// transaction as the move, so a permission switch that commits first always
-  /// wins.
+  /// chat is not read-only and (in ask mode, or when the row carries a
+  /// [ConfirmPart]) the row carries an allowed confirm part with an approval
+  /// hash: the permission and parts are read in the same transaction as the
+  /// move, so a permission switch that commits first always wins.
   Future<StartCall> startCall(int messageId, {required bool write}) async {
     final result = await _db.transaction(() async {
       final row = await (_db.select(
@@ -598,8 +598,10 @@ class ConversationStore {
       if (write) {
         final c = await conversation(row.conversationId);
         if (c?.permission == AiPermission.readOnly) return StartCall.readOnly;
-        if (c?.permission == AiPermission.ask &&
-            !_hasApprovalHash(decodeParts(row.partsJson))) {
+        final parts = decodeParts(row.partsJson);
+        final hasConfirm = parts.any((p) => p is ConfirmPart);
+        if ((c?.permission == AiPermission.ask || hasConfirm) &&
+            !_hasApprovalHash(parts)) {
           return StartCall.notApproved;
         }
       }

@@ -5,6 +5,7 @@ import '../conversation/parts.dart';
 import '../output/chat_output_parser.dart';
 import '../settings/tool_groups.dart';
 import '../tools/ai_tool.dart';
+import '../tools/item_caps.dart';
 import '../tools/write_tool_base.dart';
 import 'card_results.dart';
 import 'loop_context.dart';
@@ -286,6 +287,7 @@ class ToolBatch {
             ),
       modelSupportsTools: plugin?.capabilities.tools ?? false,
       approvedHash: approvedHash,
+      turnReadSources: turnReadSources(snap.turnParts),
     );
     if (decision is ExecRefused) {
       return await _skip(

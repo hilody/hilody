@@ -4,7 +4,9 @@
 ///
 /// Every track id a model sends goes through [LibraryPort.visibleOf] first
 /// (a hidden, missing, duplicate-hidden or not-in-the-Library online track
-/// is "not found"), or
+/// is "not found"), [LibraryPort.savableOf] for playlist / Favorites writes
+/// (Library songs and non-duplicate-hidden online songs pass; excluded local
+/// files stay "not found"; saving an online song puts it in the Library), or
 /// [LibraryPort.playableOf] for the tools that play or queue songs (online
 /// songs count, the others stay "not found").
 library;
@@ -77,6 +79,13 @@ abstract interface class LibraryPort {
   Future<({List<TrackRow> visible, List<int> absent})> playableOf(
     List<int> ids,
   );
+
+  /// Like [visibleOf] for playlist / Favorites writes: Library songs and
+  /// non-duplicate-hidden online songs pass; excluded local files, missing,
+  /// hidden and duplicate-hidden rows stay absent. `newToLibrary` counts the
+  /// returned online songs not yet in the Library.
+  Future<({List<TrackRow> visible, List<int> absent, int newToLibrary})>
+  savableOf(List<int> ids);
 
   /// Visible tracks matching [query], best first; `total` counts all matches.
   Future<({List<TrackRow> rows, int total})> search(

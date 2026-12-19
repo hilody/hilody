@@ -76,14 +76,24 @@ the error and stack trace while storing `'tool failed'`.
 | Write | `add_to_playlist`, `remove_from_playlist` | `playlist_edit` |
 
 - **Adapter workarounds (`lib/src/ai/data/tool_env_*.dart`):**
-  - `playableOf` vs `visibleOf`: `get_now_playing`, `get_queue`, `play_tracks`,
-    `queue_tracks`, the now-playing / queue variables (`{{now_playing}}`,
-    `{{title}}`, `{{artist}}`, `{{album}}`, `{{queue}}`), and the now-playing
-    chip resolve tracks via `playableOf` (`forPlay: true`) so online/non-Library
-    playing or queued songs stay addressable; lyrics (`get_lyrics` and
-    `{{lyrics}}`), library reads, and playlist writes stay on `visibleOf`
-    (explicit lyrics policy). `get_queue` and `{{queue}}` share `queueEntryRow`
-    (`tool_rows.dart`), blanking the `trackId` cell of unavailable entries.
+  - `playableOf` vs `savableOf` vs `visibleOf`: `get_now_playing`, `get_queue`,
+    `play_tracks`, `queue_tracks`, the now-playing / queue variables
+    (`{{now_playing}}`, `{{title}}`, `{{artist}}`, `{{album}}`, `{{queue}}`),
+    and the now-playing chip resolve tracks via `playableOf` (`forPlay: true`)
+    so online/non-Library playing or queued songs stay addressable.
+    `create_playlist` and `add_to_playlist` (including `playlistId: 0`
+    Favorites) resolve via `savableOf` (`forSave: true`, SQL
+    `savableTrackWhere`: `lib = 1 OR (status = 'remote' AND dup_hidden = 0)`),
+    accepting Library songs and non-duplicate-hidden online songs while
+    refusing excluded local files, missing, hidden, and duplicate-hidden rows.
+    Saving an online song to a user playlist or Favorites puts it in the
+    Library (`in_library = 1`, `lib = 1` via the `playlist_entries_library_*`
+    triggers, matching the Online tab's "Add to playlist"); `ToolPreview.newToLibrary`
+    counts picked online songs not yet in the Library for the confirm card.
+    `remove_from_playlist`, lyrics (`get_lyrics` and `{{lyrics}}`), and library
+    reads stay on `visibleOf` (explicit lyrics policy). `get_queue` and
+    `{{queue}}` share `queueEntryRow` (`tool_rows.dart`), blanking the
+    `trackId` cell of unavailable entries.
   - `PlaylistsWritePortImpl.add` (`tool_env_write.dart`): `PlaylistStore.addToPlaylists`
     returns counts only (`added`, `skipped`), so the adapter reads the playlist
     before the write to derive `addedTrackIds` for `DonePart` cards.
@@ -218,10 +228,13 @@ the error and stack trace while storing `'tool failed'`.
       collection names are untrusted third-party text. Although handles prevent
       forged plugin ids, `description` is dropped, `query` is shown in full on
       the card, and per-turn caps (8 total / 4 per source, stop after rate
-      limit) bound outbound calls, prompt injection inside returned titles
-      could still attempt to steer follow-up `query` strings or Auto-mode write
-      calls (Auto mode does not require extra confirmation after online reads).
-      Signed-in source plugins send requests with the user's configured account.
+      limit) bound outbound calls, and in `auto` mode destructive writes
+      (`play_tracks`, `remove_from_queue`, `remove_from_playlist`;
+      `AiTool.destructive`) require confirmation after a source read in the
+      same turn, prompt injection inside returned titles could still attempt to
+      steer follow-up `query` strings or non-destructive Auto-mode writes
+      (`queue_tracks`, `create_playlist`, `add_to_playlist`). Signed-in source
+      plugins send requests with the user's configured account.
 
 ## Prompt input, variables, and untrusted-data fencing
 
@@ -417,23 +430,35 @@ the error and stack trace while storing `'tool failed'`.
   state inside the same `completeRound` transaction (never queued `allowed` and
   never re-checked later against changed library state or `maxRounds`): parser
   refusals (unoffered/unknown tool, final-round call, unparsed arguments) are
-  inserted `skipped` with `refusalText`; ask-mode writes whose `describe`
-  preview (run with current `turnUsage`) refuses are inserted `error` with the
-  refusal text, or `error` + `limit_reached` when the turn item limit is hit
-  (other non-terminal calls of that round are inserted `skipped` with
-  `limitSkippedText` and the turn ends with the limit card). `ToolBatch._storedRefusal`
-  remains only as a fallback for rows stored before this change. Right before
-  any `allowed` call moves `allowed -> running` (reads and writes alike),
-  `mayExecute` verifies:
+  inserted `skipped` with `refusalText`; writes that require confirmation
+  (`AiPermission.ask` writes, and `AiPermission.auto` destructive writes —
+  `play_tracks`, `remove_from_queue`, `remove_from_playlist` — when the turn
+  already read sources via `turnReadSources(snap.turnParts)` or an earlier call
+  in the same round is a source tool) run `describe` preview with current
+  `turnUsage`: preview refusals are inserted `error` with the refusal text, or
+  `error` + `limit_reached` when the turn item limit is hit (other non-terminal
+  calls of that round are inserted `skipped` with `limitSkippedText` and the
+  turn ends with the limit card), and otherwise inserted `pending` with a
+  `ConfirmPart` so the existing confirm / allow / deny flow runs.
+  `ToolBatch._storedRefusal` remains only as a fallback for rows stored before
+  this change. Right before any `allowed` call moves `allowed -> running`
+  (reads and writes alike), `mayExecute` verifies:
   1. tool exists and `tool.risk != ToolRisk.external`;
-  2. writes are refused in `AiPermission.readOnly`, and in `AiPermission.ask`
-     when `approvedHash == null` (`ExecRefusal.notApproved`);
+  2. writes are refused in `AiPermission.readOnly`, in `AiPermission.ask` when
+     `approvedHash == null`, and in `AiPermission.auto` when `tool.destructive`
+     and `turnReadSources` (any stored `SentPart` with `state != nothing` or
+     flattened `SourceUsagePart` with runs > 0, checked by `turnReadSources` in
+     `item_caps.dart`) and `approvedHash == null` (`ExecRefusal.notApproved`);
   3. `tool.group` is enabled now;
   4. `RoundBinding(installId, installGeneration, model)` still matches the
      conversation's live binding (blocks calls across plugin reinstall/switch or
      model switch);
   5. for user-approved calls, `callHash(call)` (SHA-256 over canonical key-sorted
      arguments) matches `approvedHash`.
+  `ConversationStore.startCall` also checks `_hasApprovalHash` inside its
+  transaction whenever `permission == AiPermission.ask` or the row carries a
+  `ConfirmPart`, so an `auto` row with a confirm card is gated identically to
+  an `ask` row.
   6. **Approval scope (`ConfirmPart.approvedTrackIds`, `ToolEnv.approvedTrackIds`):**
      `ConfirmCard` keeps Allow disabled while `chatConfirmPreviewProvider` is
      loading (Deny stays enabled). Once the preview settles, tapping Allow
