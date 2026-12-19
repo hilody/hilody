@@ -138,9 +138,22 @@ final Setting<SeekFallbackChoice> seekFallbackChoiceSetting = Setting(
 );
 
 /// Settings key `playback.seek_skin_random`, default off: pick a random
-/// installed readable seek bar skin for each queue entry.
+/// seek bar style for each queue entry.
 final Setting<bool> seekSkinRandomSetting = Setting<bool>(
   'playback.seek_skin_random',
+  false,
+  decode: (json) {
+    if (json is bool) return json;
+    throw FormatException('Not a bool: $json');
+  },
+  encode: (v) => v,
+);
+
+/// Settings key `playback.seek_skin_random_builtins`, default off: include
+/// built-in seek bar styles in the random-per-song pool alongside readable
+/// installed skins.
+final Setting<bool> seekSkinRandomBuiltinsSetting = Setting<bool>(
+  'playback.seek_skin_random_builtins',
   false,
   decode: (json) {
     if (json is bool) return json;

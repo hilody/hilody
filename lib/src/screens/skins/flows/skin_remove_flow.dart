@@ -98,6 +98,7 @@ bool _wouldTurnOffRandomOnRemoval(
   String installId,
 ) {
   if (!container.read(seekSkinRandomProvider)) return false;
+  if (container.read(seekSkinRandomBuiltinsProvider)) return false;
   final installedAsync = container.read(installedSkinSeekStylesProvider);
   if (!installedAsync.hasValue || installedAsync.hasError) return false;
   final installed = installedAsync.requireValue;
@@ -108,5 +109,8 @@ bool _wouldTurnOffRandomOnRemoval(
     installed,
     failures,
   ).where((s) => s.installId != installId).length;
-  return remaining < minReadableSkinsForRandom;
+  return !canEnableRandomSeekStyle(
+    readableSkinCount: remaining,
+    includeBuiltins: false,
+  );
 }

@@ -10710,15 +10710,11 @@
   "skinsStateShowingOnTrack": "Đang hiện ở bài này",
   "skinsStateUnreadable": "Không đọc được",
   "skinsRandomSwitchTitle": "Đổi ngẫu nhiên theo từng bài",
-  "skinsRandomSwitchSubtitle": "Mỗi bài một skin trong {count} skin đã cài.",
-  "@skinsRandomSwitchSubtitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "skinsRandomSwitchSubtitle": "Mỗi bài hiện một skin khác.",
+  "skinsRandomSwitchSubtitleBuiltins": "Mỗi bài hiện một kiểu khác, gồm cả kiểu có sẵn.",
   "skinsRandomSwitchNeedTwo": "Cần ít nhất 2 skin đã cài.",
+  "skinsRandomIncludeBuiltinsTitle": "Gồm cả kiểu có sẵn",
+  "skinsRandomTurnedOffNeedTwo": "Đã tắt đổi ngẫu nhiên vì còn dưới 2 skin đọc được.",
   "skinsSeekBarUsing": "Đang dùng {style}.",
   "@skinsSeekBarUsing": {
     "placeholders": {

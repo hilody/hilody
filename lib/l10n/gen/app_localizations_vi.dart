@@ -13299,12 +13299,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get skinsRandomSwitchTitle => 'Đổi ngẫu nhiên theo từng bài';
 
   @override
-  String skinsRandomSwitchSubtitle(int count) {
-    return 'Mỗi bài một skin trong $count skin đã cài.';
-  }
+  String get skinsRandomSwitchSubtitle => 'Mỗi bài hiện một skin khác.';
+
+  @override
+  String get skinsRandomSwitchSubtitleBuiltins =>
+      'Mỗi bài hiện một kiểu khác, gồm cả kiểu có sẵn.';
 
   @override
   String get skinsRandomSwitchNeedTwo => 'Cần ít nhất 2 skin đã cài.';
+
+  @override
+  String get skinsRandomIncludeBuiltinsTitle => 'Gồm cả kiểu có sẵn';
+
+  @override
+  String get skinsRandomTurnedOffNeedTwo =>
+      'Đã tắt đổi ngẫu nhiên vì còn dưới 2 skin đọc được.';
 
   @override
   String skinsSeekBarUsing(String style) {

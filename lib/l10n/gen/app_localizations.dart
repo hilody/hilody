@@ -19560,17 +19560,35 @@ abstract class AppLocalizations {
   /// **'Random skin per track'**
   String get skinsRandomSwitchTitle;
 
-  /// Subtitle of the random skin per track switch when at least 2 readable skins are installed.
+  /// Subtitle of the random skin per track switch when built-in styles are excluded and at least 2 readable skins are installed.
   ///
   /// In en, this message translates to:
-  /// **'One skin per track from {count} installed skins.'**
-  String skinsRandomSwitchSubtitle(int count);
+  /// **'Each track shows a different skin.'**
+  String get skinsRandomSwitchSubtitle;
 
-  /// Subtitle of the disabled random skin per track switch when fewer than 2 readable skins are installed.
+  /// Subtitle of the random skin per track switch when built-in styles are included.
+  ///
+  /// In en, this message translates to:
+  /// **'Each track shows a different style, built-in ones included.'**
+  String get skinsRandomSwitchSubtitleBuiltins;
+
+  /// Subtitle of the disabled random skin per track switch when built-in styles are excluded and fewer than 2 readable skins are installed.
   ///
   /// In en, this message translates to:
   /// **'Needs at least 2 installed skins.'**
   String get skinsRandomSwitchNeedTwo;
+
+  /// Title of the sub-switch under random skin per track that includes built-in seek bar styles in the random pool.
+  ///
+  /// In en, this message translates to:
+  /// **'Include built-in styles'**
+  String get skinsRandomIncludeBuiltinsTitle;
+
+  /// Snack bar shown when turning off built-in styles also turns random mode off because fewer than 2 readable skins remain.
+  ///
+  /// In en, this message translates to:
+  /// **'Random skin turned off with fewer than 2 readable skins left.'**
+  String get skinsRandomTurnedOffNeedTwo;
 
   /// Snack bar after choosing a seek bar style or skin.
   ///
