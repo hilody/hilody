@@ -13,6 +13,7 @@ import 'package:hilody/src/library/state/scan/music_folder_editor_provider.dart'
 import 'package:hilody/src/library/state/scan_providers.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
+import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'library_host.dart';
@@ -183,4 +184,41 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets(
+    'completing an in-flight pick while the sheet is mid-dismiss does not pop Settings › Library',
+    (tester) async {
+      final (h, exclusions) = await _open(tester);
+      await _addMusic(tester, h);
+      exclusions.gate = Completer<void>();
+
+      await tester.tap(find.text('Add excluded folder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hi-Res'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Exclude “Hi-Res”'));
+      await tester.pump();
+
+      // Dismiss the sheet and pump only partway through its exit animation so
+      // the sheet state is still mounted while its route is already inactive.
+      await tester.tapAt(const Offset(200, 20));
+      await tester.pump(const Duration(milliseconds: 50));
+
+      exclusions.gate!.complete();
+      await tester.pumpAndSettle();
+
+      // The underlying Library settings route must stay on screen.
+      expect(
+        h
+            .settings
+            .router
+            .routerDelegate
+            .currentConfiguration
+            .last
+            .matchedLocation,
+        SettingsPaths.library,
+      );
+      expect(find.text('Excluded “Hi-Res” · rescanning'), findsOneWidget);
+    },
+  );
 }

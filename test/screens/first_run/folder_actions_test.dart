@@ -1,4 +1,5 @@
-import 'package:flutter/widgets.dart' show Locale;
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -8,6 +9,8 @@ import 'package:hilody/src/platform/domain/local_audio_catalog.dart';
 import 'package:hilody/src/platform/domain/media_permissions.dart';
 import 'package:hilody/src/screens/first_run/ui/first_run_page.dart';
 import 'package:hilody/src/screens/first_run/ui/folder_actions.dart';
+import 'package:hilody/src/screens/first_run/ui/setup_busy.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/icon_button_finders.dart';
 import 'support/first_run_host.dart';
@@ -174,6 +177,83 @@ void main() {
     // Picker stays open after a write failure.
     expect(find.text('Use this folder'), findsOneWidget);
   });
+
+  testWidgets('picker failing to open shows a visible error snackbar', (
+    tester,
+  ) async {
+    final catalog = _ThrowingPickerCatalog();
+    await pumpFirstRun(tester, catalog: catalog);
+    await tester.tap(find.text('Add folder…'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Could not load this section.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'editor provider failing before picker opens shows a visible error snackbar',
+    (tester) async {
+      await pumpFirstRun(
+        tester,
+        child: ProviderScope(
+          overrides: [
+            musicFolderEditorProvider.overrideWith(
+              (ref) => throw StateError('editor unavailable'),
+            ),
+          ],
+          child: const FirstRunPage(),
+        ),
+      );
+      await tester.tap(find.text('Add folder…'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Could not load this section.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'SetupBusy.whileBusy rejects overlapping reentry before rebuild',
+    (tester) async {
+      await tester.pumpWidget(const _BusyProbe());
+      final state = tester.state<_BusyProbeState>(find.byType(_BusyProbe));
+      final first = Completer<void>();
+      var calls = 0;
+
+      final f1 = state.whileBusy(() async {
+        calls++;
+        await first.future;
+      });
+      // Second call arrives before a frame rebuilds disabled buttons.
+      final f2 = state.whileBusy(() async {
+        calls++;
+      });
+
+      await f2;
+      expect(calls, 1);
+      expect(state.busy, isTrue);
+
+      first.complete();
+      await f1;
+      expect(state.busy, isFalse);
+    },
+  );
+}
+
+class _ThrowingPickerCatalog extends FakeCatalog {
+  @override
+  Future<String?> pickMusicFolder({String? initialDirectory}) async =>
+      throw StateError('picker channel failed');
+}
+
+class _BusyProbe extends StatefulWidget {
+  const _BusyProbe();
+
+  @override
+  State<_BusyProbe> createState() => _BusyProbeState();
+}
+
+class _BusyProbeState extends State<_BusyProbe> with SetupBusy<_BusyProbe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 class _ThrowingEditor implements MusicFolderEditor {

@@ -9,6 +9,7 @@ mixin SetupBusy<T extends StatefulWidget> on State<T> {
   bool get busy => _busy;
 
   Future<void> whileBusy(Future<void> Function() action) async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       await action();
