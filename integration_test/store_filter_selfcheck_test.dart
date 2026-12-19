@@ -232,18 +232,18 @@ void main() {
         expect(label(), plain);
         await shot('reset');
       });
-      // 6. the Thanh tua kind chip alone also lights the dot
+      // 6. selecting a single kind turns All off and lights the dot; All clears it
       await step('6', () async {
         await openPanel();
-        await tapKind(l10n.pluginsKindSeekbar);
+        await tapKind(l10n.pluginsKindAiChat);
         await closePanel();
         debugPrint(
-          'SFB-CHECK seekbar-chip label "${label()}" dot '
+          'SFB-CHECK kind-chip label "${label()}" dot '
           '${dot.evaluate().isNotEmpty}',
         );
         expect(dot, findsOneWidget);
         expect(label(), differs);
-        await shot('seekbar-chip');
+        await shot('kind-chip');
       });
     } finally {
       // Back to the default filter, also when a step failed. Never mask the

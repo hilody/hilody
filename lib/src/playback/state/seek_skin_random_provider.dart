@@ -895,7 +895,6 @@ final seekRandomResolvedStyleProvider = Provider<ResolvedSeekStyles>((ref) {
       fallback: base.fallback,
       shownMain: DrawnSkin(randomSkin),
       shownFallback: base.shownFallback,
-      unreadableFallback: base.unreadableFallback,
       unreadableSkinFallback: base.unreadableSkinFallback,
     );
   }
@@ -906,7 +905,6 @@ final seekRandomResolvedStyleProvider = Provider<ResolvedSeekStyles>((ref) {
       fallback: base.fallback,
       shownMain: null,
       shownFallback: base.shownFallback,
-      unreadableFallback: base.unreadableFallback,
       unreadableSkinFallback: base.unreadableSkinFallback,
     );
   }
@@ -921,15 +919,9 @@ final seekRandomResolvedStyleProvider = Provider<ResolvedSeekStyles>((ref) {
     skinsById,
   );
   if (effectiveChoice == base.main) return base;
-  final installedPlugins = ref.watch(installedSeekStylesProvider);
   return resolveSeekStyle(
     effectiveChoice,
     ref.watch(seekFallbackChoiceProvider),
-    installedPlugins.hasError
-        ? const {}
-        : installedPlugins.hasValue
-        ? installedPlugins.requireValue.byId
-        : null,
     installedSkins: skinsById,
     skinDecodeFailures: ref.watch(skinDecodeFailuresProvider),
   );

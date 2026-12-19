@@ -80,11 +80,7 @@ Future<bool> _removeFlow(
     return false;
   }
 
-  final reset = await resetSeekBarAfterRemoval(
-    container,
-    installId: installId,
-    skin: true,
-  );
+  final reset = await resetSeekBarAfterRemoval(container, installId: installId);
   final note = seekRemovalNote(
     l10n,
     chosen: reset.chosen,

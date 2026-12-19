@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import '../../../foundation/result.dart';
-import '../config/config_field.dart';
 import '../config/config_schema_parser.dart';
 import 'chat_spec.dart';
 import 'json_read.dart';
@@ -11,8 +10,6 @@ import 'package_problem.dart';
 import 'plugin_kind.dart';
 import 'plugin_languages.dart';
 import 'plugin_manifest.dart';
-import 'seekbar_limits.dart';
-import 'seekbar_spec_read.dart';
 import 'translate_spec.dart';
 
 /// The newest `metadata.apiVersion` this app understands.
@@ -25,23 +22,15 @@ const supportedApiVersion = 1;
 /// Stops at the first problem and returns it as the single list item. Whether
 /// the script files exist is checked by the caller against the unpacked
 /// package.
-///
-/// [lenientSeekbar] reads a seekbar plugin's `seekbar` block leniently (clamped
-/// numbers, unknown values replaced by defaults, bad parts dropped): for a
-/// manifest that is already installed. Install stays strict. Everything else
-/// is checked as before.
-Result<PluginManifest, List<PackageProblem>> parseManifest(
-  String text, {
-  bool lenientSeekbar = false,
-}) {
+Result<PluginManifest, List<PackageProblem>> parseManifest(String text) {
   try {
-    return Ok(_read(text, lenientSeekbar));
+    return Ok(_read(text));
   } on PackageProblemError catch (e) {
     return Err([e.problem]);
   }
 }
 
-PluginManifest _read(String text, bool lenientSeekbar) {
+PluginManifest _read(String text) {
   final Object? json;
   try {
     json = jsonDecode(text.startsWith('\uFEFF') ? text.substring(1) : text);
@@ -68,10 +57,7 @@ PluginManifest _read(String text, bool lenientSeekbar) {
   if (version is! int || version < 1 || version > maxPackageVersion) {
     invalid('metadata.version');
   }
-  final isSeekbar = kind == PluginKind.seekbar;
-  final hosts = isSeekbar
-      ? readNoHosts(metadata)
-      : readHosts(metadata['hosts'], kind: kind);
+  final hosts = readHosts(metadata['hosts'], kind: kind);
   final author = readText(
     metadata['author'],
     'metadata.author',
@@ -86,32 +72,14 @@ PluginManifest _read(String text, bool lenientSeekbar) {
     keepNewlines: true,
   );
   final regexp = readRegexp(metadata['regexp']);
-  if (isSeekbar && root.containsKey('script')) invalid('script');
-  final scripts = isSeekbar
-      ? const <String, String>{}
-      : readScripts(root['script'], kind: kind);
+  final scripts = readScripts(root['script'], kind: kind);
   final translate = kind.isTranslation
       ? readTranslateSpec(root['translate']).spec
       : null;
   final isChat = kind == PluginKind.aiChat;
   if (!isChat && root['chat'] != null) invalid('chat');
   final chat = isChat ? readChatSpec(root['chat']) : null;
-  if (!isSeekbar && root['seekbar'] != null) invalid('seekbar');
-  if (isSeekbar) requireNoConfig(root['config']);
-  final license = isSeekbar
-      ? readText(
-          metadata['license'],
-          'metadata.license',
-          min: 1,
-          max: seekbarLicenseMaxLength,
-        )
-      : '';
-  final seekbar = isSeekbar
-      ? readSeekbarSpec(root['seekbar'], strict: !lenientSeekbar)
-      : null;
-  final config = isSeekbar
-      ? const <ConfigField>[]
-      : readConfigSchema(root['config']);
+  final config = readConfigSchema(root['config']);
   if (kind == PluginKind.aiTranslate) requireTuneFields(config);
   if (chat != null) requireChatFields(config, chat);
   return PluginManifest(
@@ -127,8 +95,6 @@ PluginManifest _read(String text, bool lenientSeekbar) {
     regexp: regexp,
     translate: translate,
     chat: chat,
-    license: license,
-    seekbar: seekbar,
     config: config,
   );
 }

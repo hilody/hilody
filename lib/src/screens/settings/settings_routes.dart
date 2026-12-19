@@ -32,7 +32,6 @@ abstract final class SettingsPaths {
   static const appearance = '/settings/appearance';
   static const fonts = '/settings/appearance/fonts';
   static const seekBar = '/settings/appearance/seek-bar';
-  static const seekBarSkins = '/settings/appearance/seek-bar-skins';
   static const library = '/settings/library';
   static const artistSplit = '/settings/library/artist-split';
   static const genreSplit = '/settings/library/genre-split';
@@ -63,10 +62,6 @@ GoRoute buildSettingsRoute() => GoRoute(
         ),
         GoRoute(
           path: 'seek-bar',
-          pageBuilder: (_, s) => _page(s, const SeekBarSkinsPage()),
-        ),
-        GoRoute(
-          path: 'seek-bar-skins',
           pageBuilder: (_, s) => _page(s, const SeekBarSkinsPage()),
         ),
       ],

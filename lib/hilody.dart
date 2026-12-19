@@ -62,7 +62,6 @@ import 'src/platform/state/edge_to_edge_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
 import 'src/playback/data/routed_remote_playback.dart';
-import 'src/playback/domain/plugin_seek_style.dart';
 import 'src/playback/domain/skin_seek_style.dart';
 import 'src/playback/state/cloud_account_resolver.dart';
 import 'src/playback/state/installed_skin_seek_styles_provider.dart';

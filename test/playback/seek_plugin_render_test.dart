@@ -5,9 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/domain/seek_paint.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
+import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/domain/waveform.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -74,7 +74,7 @@ class _Rig {
 Future<_Rig> _pump(
   WidgetTester tester, {
   Iterable<String>? slugs,
-  Iterable<InstalledSeekStyle>? styles,
+  Iterable<InstalledSkinSeekStyle>? styles,
   List<Override> more = const [],
   WaveformStatus status = WaveformStatus.ready,
 }) async {
@@ -116,7 +116,7 @@ void main() {
     testWidgets('the user\'s override applies, a locked key never does', (
       tester,
     ) async {
-      final id = 'plugin:${sampleId('neon')}';
+      final id = 'skin:${sampleId('neon')}';
       await _pump(
         tester,
         slugs: ['neon'],
@@ -167,7 +167,7 @@ void main() {
     testWidgets('"Màu của tôi" draws with the page colours and its fill', (
       tester,
     ) async {
-      final id = 'plugin:${sampleId('neon')}';
+      final id = 'skin:${sampleId('neon')}';
       const paint = SeekPaint(
         mode: SeekPaintMode.solid,
         a: SeekBoxCustom(0xFF336699),
@@ -219,7 +219,7 @@ void main() {
     });
 
     testWidgets('"Màu của tôi": a tint takes the page colour', (tester) async {
-      final id = 'plugin:${sampleId('firefly')}';
+      final id = 'skin:${sampleId('firefly')}';
       const paint = SeekPaint(a: SeekBoxCustom(0xFF336699));
       await _pump(
         tester,
@@ -237,7 +237,7 @@ void main() {
     testWidgets('a stored colour on a plugin without colours is ignored', (
       tester,
     ) async {
-      final id = 'plugin:${sampleId('runner')}';
+      final id = 'skin:${sampleId('runner')}';
       await _pump(
         tester,
         slugs: ['runner'],
@@ -330,7 +330,7 @@ void main() {
       expect(rig.spy.built, isEmpty, reason: 'no skin is decoded');
       expect(
         rig.host.container.read(seekStyleChoiceProvider),
-        PluginSeekStyle(sampleId('neon')),
+        SkinSeekStyle(sampleId('neon')),
       );
     });
 
@@ -364,7 +364,7 @@ void main() {
       expect(rig.spy.live, [sampleId('runner')]);
       await rig.host.container
           .read(seekStyleChoiceProvider.notifier)
-          .set(PluginSeekStyle(sampleId('neon')));
+          .set(SkinSeekStyle(sampleId('neon')));
       await settleIo(tester);
       await tester.pump(const Duration(milliseconds: 300));
       expect(rig.spy.live, [sampleId('neon')]);
@@ -541,7 +541,7 @@ void main() {
             _Waveform(status: WaveformStatus.none).override,
             mainStyleIs('firefly'),
             starIs('snail'),
-            seekSkinProvider.overrideWith((ref, key) {
+            seekSkinStyleProvider.overrideWith((ref, key) {
               if (key.style.installId == mainId) return mainCompleter.future;
               if (key.style.installId == starId) return starCompleter.future;
               return Future.value(DecodedSkin());
@@ -641,7 +641,7 @@ void main() {
         await host.container
             .read(seekStyleTuningProvider.notifier)
             .update(
-              (t) => t.withEntry('plugin:$mainId', const {'colour': 'mine'}),
+              (t) => t.withEntry('skin:$mainId', const {'colour': 'mine'}),
             );
         await tester.pump();
         final mainAfterDraw = waveBar(tester).skin!;
@@ -656,7 +656,7 @@ void main() {
         await host.container
             .read(seekStyleTuningProvider.notifier)
             .update(
-              (t) => t.withEntry('plugin:$starId', const {'colour': 'mine'}),
+              (t) => t.withEntry('skin:$starId', const {'colour': 'mine'}),
             );
         await tester.pump();
         final starAfterDraw = waveBar(tester).fallbackSkin!;

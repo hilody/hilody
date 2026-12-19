@@ -9,8 +9,7 @@ enum StoreTagKind {
     {PluginKind.translate, PluginKind.aiTranslate},
   ),
   streaming(['streaming', 'music', 'source'], {PluginKind.streaming}),
-  aiChat(['ai', 'chat'], {PluginKind.aiChat}),
-  seekbar(['seekbar', 'seek'], {PluginKind.seekbar});
+  aiChat(['ai', 'chat'], {PluginKind.aiChat});
 
   const StoreTagKind(this.aliases, this.kinds);
 

@@ -230,7 +230,7 @@ void main() {
       AppDatabase db, {
       Map<String, List<Map<String, Object?>>>? expected,
     }) async {
-      expect(await userVersionOf(db), 3);
+      expect(await userVersionOf(db), AppDatabase.currentSchemaVersion);
       expect(await rowCount(db, 'sources'), 2);
       expect(await rowCount(db, 'tracks'), 3);
       expect(await rowCount(db, 'playlists'), 3);
@@ -274,10 +274,9 @@ void main() {
       }
     }
 
-    test('fresh database opens at v3 with both new schema objects and passes reopen', () async {
-      expect(AppDatabase.currentSchemaVersion, 3);
+    test('fresh database opens at current version with both new schema objects and passes reopen', () async {
       final fresh = AppDatabase.file(file);
-      expect(await userVersionOf(fresh), 3);
+      expect(await userVersionOf(fresh), AppDatabase.currentSchemaVersion);
       final schema = await dumpSchema(fresh);
       expect(schema.keys, containsAll(_v3Objects));
       await fresh.verifySchemaMatchesReference();
@@ -285,7 +284,7 @@ void main() {
 
       final reopened = AppDatabase.file(file);
       addTearDown(reopened.close);
-      expect(await userVersionOf(reopened), 3);
+      expect(await userVersionOf(reopened), AppDatabase.currentSchemaVersion);
       expect((await dumpSchema(reopened)).keys, containsAll(_v3Objects));
     });
 
@@ -309,7 +308,7 @@ void main() {
       final upgraded = AppDatabase(
         NativeDatabase(file, setup: configureConnection).interceptWith(spy),
       );
-      expect(await userVersionOf(upgraded), 3);
+      expect(await userVersionOf(upgraded), AppDatabase.currentSchemaVersion);
       expect(spy.transactionsStarted, 1);
       expect(await snapshotData(upgraded, _v1DataTables), before);
       expect(await rowCount(upgraded, 'saved_item_tracks'), 0);
@@ -318,7 +317,7 @@ void main() {
 
       final reopened = AppDatabase.file(file);
       addTearDown(reopened.close);
-      expect(await userVersionOf(reopened), 3);
+      expect(await userVersionOf(reopened), AppDatabase.currentSchemaVersion);
       expect(await snapshotData(reopened, _v1DataTables), before);
     });
 
@@ -405,8 +404,10 @@ void main() {
               '!isNewerSchemaError',
             ),
             predicate(
-              (Object e) => e.toString().contains('(v2 -> v3)'),
-              'mentions (v2 -> v3)',
+              (Object e) => e.toString().contains(
+                '(v2 -> v${AppDatabase.currentSchemaVersion})',
+              ),
+              'mentions (v2 -> v${AppDatabase.currentSchemaVersion})',
             ),
           ),
         ),
@@ -485,8 +486,10 @@ void main() {
                 '!isOldSchemaError',
               ),
               predicate(
-                (Object e) => e.toString().contains('(v2 -> v3)'),
-                'mentions (v2 -> v3)',
+                (Object e) => e.toString().contains(
+                  '(v2 -> v${AppDatabase.currentSchemaVersion})',
+                ),
+                'mentions (v2 -> v${AppDatabase.currentSchemaVersion})',
               ),
             ),
           ),
@@ -546,14 +549,14 @@ void main() {
         );
 
         final upgraded = AppDatabase.file(file);
-        expect(await userVersionOf(upgraded), 3);
+        expect(await userVersionOf(upgraded), AppDatabase.currentSchemaVersion);
         expect(await rowCount(upgraded, 'tracks'), 1);
         await upgraded.verifySchemaMatchesReference();
         await upgraded.close();
 
         final reopened = AppDatabase.file(file);
         addTearDown(reopened.close);
-        expect(await userVersionOf(reopened), 3);
+        expect(await userVersionOf(reopened), AppDatabase.currentSchemaVersion);
       },
     );
 
@@ -598,8 +601,10 @@ void main() {
                 '!isOldSchemaError',
               ),
               predicate(
-                (Object e) => e.toString().contains('(v2 -> v3)'),
-                'mentions (v2 -> v3)',
+                (Object e) => e.toString().contains(
+                  '(v2 -> v${AppDatabase.currentSchemaVersion})',
+                ),
+                'mentions (v2 -> v${AppDatabase.currentSchemaVersion})',
               ),
             ),
           ),
@@ -760,8 +765,10 @@ void main() {
               'isIncompatibleMigrationError',
             ),
             predicate(
-              (Object e) => e.toString().contains('(v1 -> v3)'),
-              'mentions (v1 -> v3)',
+              (Object e) => e.toString().contains(
+                '(v1 -> v${AppDatabase.currentSchemaVersion})',
+              ),
+              'mentions (v1 -> v${AppDatabase.currentSchemaVersion})',
             ),
           ),
         ),
@@ -1046,8 +1053,10 @@ void main() {
                 '!isOldSchemaError',
               ),
               predicate(
-                (Object e) => e.toString().contains('(v2 -> v3)'),
-                'mentions (v2 -> v3)',
+                (Object e) => e.toString().contains(
+                  '(v2 -> v${AppDatabase.currentSchemaVersion})',
+                ),
+                'mentions (v2 -> v${AppDatabase.currentSchemaVersion})',
               ),
             ),
           ),

@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
@@ -28,7 +27,6 @@ import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_actions.
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_preview_tile.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_retry.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skins_page.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_style_page.dart';
 import 'package:hilody/src/screens/skins/skin_paths.dart';
 import 'package:hilody/src/screens/skins/store/skin_store_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -174,7 +172,7 @@ void main() {
         var storeOpened = 0;
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
@@ -245,7 +243,7 @@ void main() {
         final fake = _FakeInstalledSkins(const AsyncLoading());
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -297,7 +295,7 @@ void main() {
     testWidgets('mobile uses 2-column grid', (tester) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBarSkins,
+        location: SettingsPaths.seekBar,
         size: const Size(400, 1400),
         reduceMotion: true,
         scaffold: true,
@@ -317,7 +315,7 @@ void main() {
     testWidgets('desktop uses 3-column grid inside 760 width', (tester) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBarSkins,
+        location: SettingsPaths.seekBar,
         size: const Size(1400, 1000),
         reduceMotion: true,
         scaffold: true,
@@ -341,7 +339,7 @@ void main() {
     testWidgets('200% text scale stacks cards in 1 column', (tester) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBarSkins,
+        location: SettingsPaths.seekBar,
         size: const Size(400, 1600),
         textScale: 2,
         reduceMotion: true,
@@ -395,7 +393,7 @@ void main() {
 
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(1400, 1600),
           reduceMotion: true,
           scaffold: true,
@@ -489,7 +487,7 @@ void main() {
         );
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -546,7 +544,7 @@ void main() {
         String? removedId;
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -599,7 +597,7 @@ void main() {
 
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -677,7 +675,7 @@ void main() {
 
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -777,7 +775,7 @@ void main() {
         // Light theme requests light.png.
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(1400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -845,7 +843,7 @@ void main() {
       );
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBarSkins,
+        location: SettingsPaths.seekBar,
         size: const Size(1400, 1400),
         reduceMotion: true,
         scaffold: true,
@@ -878,7 +876,7 @@ void main() {
 
           await pumpSettings(
             tester,
-            location: SettingsPaths.seekBarSkins,
+            location: SettingsPaths.seekBar,
             size: pageSize,
             reduceMotion: true,
             scaffold: true,
@@ -985,7 +983,7 @@ void main() {
         );
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1400),
           reduceMotion: true,
           scaffold: true,
@@ -1038,7 +1036,7 @@ void main() {
       (tester) async {
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1200),
           reduceMotion: true,
           scaffold: true,
@@ -1069,7 +1067,7 @@ void main() {
       (tester) async {
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(1400, 1000),
           reduceMotion: true,
           scaffold: true,
@@ -1116,7 +1114,7 @@ void main() {
     ) async {
       await pumpSettings(
         tester,
-        location: SettingsPaths.seekBarSkins,
+        location: SettingsPaths.seekBar,
         size: size,
         reduceMotion: true,
         scaffold: true,
@@ -1192,7 +1190,7 @@ void main() {
 
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
@@ -1268,7 +1266,7 @@ void main() {
 
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
@@ -1395,7 +1393,7 @@ void main() {
 
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           locale: const Locale('vi'),
           size: const Size(400, 1800),
           reduceMotion: true,
@@ -1443,7 +1441,7 @@ void main() {
 
         final h = await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
@@ -1489,7 +1487,7 @@ void main() {
 
         await pumpSettings(
           tester,
-          location: SettingsPaths.seekBarSkins,
+          location: SettingsPaths.seekBar,
           size: const Size(400, 1800),
           reduceMotion: true,
           scaffold: true,
@@ -1545,7 +1543,6 @@ void main() {
           SettingsPaths.seekBar,
         );
         expect(find.byType(SeekBarSkinsPage), findsOneWidget);
-        expect(find.byType(SeekBarStylePage), findsNothing);
       },
     );
 

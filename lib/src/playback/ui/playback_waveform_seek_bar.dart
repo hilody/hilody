@@ -204,23 +204,15 @@ class _PlaybackWaveformSeekBarState
     final fallbackDraw = ref.watch(seekFallbackDrawProvider);
     final paint = ref.watch(seekPaintProvider);
     final scheme = Theme.of(context).colorScheme;
-    final mainPlugin = main.plugin;
     final mainSkinStyle = main.skin;
-    final fallbackPlugin = fallbackDraw?.plugin;
     final fallbackSkinStyle = fallbackDraw?.skin;
     final isWave = waveSeekBarStyles.contains(main.base);
-    // Skins are watched only for a plugin or skin that is drawn: the main one,
-    // and the ★ one only under a wave kind (the other kinds never show the ★).
-    final mainSkin = mainPlugin != null
-        ? ref.watch(seekSkinProvider(seekSkinKey(mainPlugin, dpr)))
-        : mainSkinStyle != null
+    // Skins are watched only for a skin that is drawn: the main one, and the ★
+    // one only under a wave kind (the other kinds never show the ★).
+    final mainSkin = mainSkinStyle != null
         ? ref.watch(seekSkinStyleProvider(seekSkinStyleKey(mainSkinStyle, dpr)))
         : null;
-    final fallbackSkin = !isWave
-        ? null
-        : fallbackPlugin != null
-        ? ref.watch(seekSkinProvider(seekSkinKey(fallbackPlugin, dpr)))
-        : fallbackSkinStyle != null
+    final fallbackSkin = isWave && fallbackSkinStyle != null
         ? ref.watch(
             seekSkinStyleProvider(seekSkinStyleKey(fallbackSkinStyle, dpr)),
           )

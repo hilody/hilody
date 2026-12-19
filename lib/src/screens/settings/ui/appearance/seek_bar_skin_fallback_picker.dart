@@ -5,13 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/domain/seek_style_choice.dart';
+import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/domain/skin_seek_style.dart';
 import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/state/installed_skin_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 import '../../../../playback/ui/seek_bar_look.dart' show seekColoursOf;
-import 'seek_bar_fallback_picker.dart'
-    show seekFallbackChoiceOf, seekFallbackStyle;
 import 'seek_bar_previews.dart';
 import 'seek_bar_skin_preview_tile.dart';
 import 'seek_bar_style_labels.dart';
@@ -19,6 +18,43 @@ import 'seek_bar_style_labels.dart';
 /// Picture box of a fallback picker row: 96 x 48 with a radius of 8.
 const double _pickPreviewWidth = 96;
 const double _pickPreviewHeight = 48;
+
+/// The built-in style a fallback value draws.
+SeekBarStyle seekFallbackStyle(SeekBarFallback fallback) => switch (fallback) {
+  SeekBarFallback.squiggle => SeekBarStyle.squiggle,
+  SeekBarFallback.strands => SeekBarStyle.strands,
+  SeekBarFallback.flat => SeekBarStyle.flat,
+};
+
+/// The ★ choice a drawn style stands for (null while pending).
+SeekFallbackChoice? seekFallbackChoiceOf(DrawnSeekStyle? drawn) =>
+    switch (drawn) {
+      DrawnBuiltin(:final style) => switch (style) {
+        SeekBarStyle.squiggle => const BuiltinFallback(
+          SeekBarFallback.squiggle,
+        ),
+        SeekBarStyle.strands => const BuiltinFallback(SeekBarFallback.strands),
+        SeekBarStyle.flat ||
+        SeekBarStyle.bars ||
+        SeekBarStyle.dots ||
+        SeekBarStyle.line ||
+        SeekBarStyle.mirror => const BuiltinFallback(SeekBarFallback.flat),
+      },
+      DrawnSkin(:final skin) => SkinFallback(skin.installId),
+      null => null,
+    };
+
+/// The fallback value a card of [style] stands for; null for a style that
+/// needs the waveform and so can never be the fallback.
+SeekBarFallback? seekFallbackOf(SeekBarStyle style) => switch (style) {
+  SeekBarStyle.squiggle => SeekBarFallback.squiggle,
+  SeekBarStyle.strands => SeekBarFallback.strands,
+  SeekBarStyle.flat => SeekBarFallback.flat,
+  SeekBarStyle.bars ||
+  SeekBarStyle.dots ||
+  SeekBarStyle.line ||
+  SeekBarStyle.mirror => null,
+};
 
 /// Opens the "Kiểu dự phòng ★" picker for the skins seek bar page: eligible
 /// built-ins (`squiggle`, `strands`, `flat`) followed by readable installed

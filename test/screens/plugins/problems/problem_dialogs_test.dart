@@ -118,13 +118,13 @@ void main() {
       });
 
       testWidgets(
-        'an unsupported feature opens the newer-Hilody dialog without a reasons box',
+        'a retired seekbar kind is treated as any unknown kind (newer-Hilody dialog, no special wording)',
         (tester) async {
           final ops = FakeInstallOps();
           await _open(
             tester,
             ops,
-            () => const Err(PackageUnreadable(UnsupportedFeature('x'))),
+            () => const Err(PackageUnreadable(UnsupportedKind('seekbar'))),
             wide: wide,
           );
           expect(find.text('Needs a newer Hilody'), findsOneWidget);
@@ -377,10 +377,6 @@ void main() {
             find.text(
               'assets/cat.png: the image is 3000 × 1200 px, at most 2048 px on each side',
             ),
-            findsOneWidget,
-          );
-          expect(
-            find.textContaining('PNG or WebP, not animated, at most 512 KB'),
             findsOneWidget,
           );
         },

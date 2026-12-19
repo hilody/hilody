@@ -3,13 +3,12 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
-import '../../../../playback/domain/plugin_seek_style.dart';
-import '../../../../playback/domain/plugin_style_origin.dart';
 import '../../../../playback/domain/seek_style_choice.dart';
 import '../../../../playback/domain/seek_style_draw.dart';
 import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/domain/seek_style_tuning.dart';
 import '../../../../playback/domain/skin_seek_style.dart';
+import '../../../../playback/domain/skin_style_origin.dart';
 import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/state/installed_skin_seek_styles_provider.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
@@ -155,23 +154,20 @@ class SeekBarSkinSheet extends ConsumerWidget {
     SeekBarSkinActions actions,
   ) {
     final seekbar = skin.spec!;
-    final origin = pluginOrigin(seekbar);
+    final origin = skinOrigin(seekbar);
     final tuning = ref.watch(seekStyleTuningProvider);
     final notifier = ref.read(seekStyleTuningProvider.notifier);
     final draw = seekStyleDrawOf(DrawnSkin(skin), tuning);
-    final rows = SeekStyleRows.plugin(
+    final rows = SeekStyleRows.skin(
       l10n: l10n,
-      plugin: origin,
+      skinOrigin: origin,
       installId: installId,
       tuning: tuning,
-      skin: true,
       write: (key, value) => notifier.update(
-        (t) => origin.withValue(t, installId, key, value.name, skin: true),
+        (t) => origin.withValue(t, installId, key, value.name),
       ),
     );
-    final changed = origin
-        .changedKeys(tuning, installId, skin: true)
-        .isNotEmpty;
+    final changed = origin.changedKeys(tuning, installId).isNotEmpty;
     final author = skin.author;
     final base = seekBarStyleTitle(l10n, origin.base);
     final onRemove = actions.onRemoveSkin;
@@ -192,9 +188,8 @@ class SeekBarSkinSheet extends ConsumerWidget {
       onReset: changed
           ? () => resetSeekStyle(
               context,
-              tuningId: PluginStyleOrigin.tuningId(installId, skin: true),
+              tuningId: SkinStyleOrigin.tuningId(installId),
               name: skin.name,
-              plugin: false,
               skin: true,
             )
           : null,
@@ -212,7 +207,7 @@ class SeekBarSkinSheet extends ConsumerWidget {
     BuildContext context,
     AppLocalizations l10n,
     spec.SeekbarSpec seekbar,
-    PluginStyleOrigin origin,
+    SkinStyleOrigin origin,
     SeekStyleTuning tuning,
     SeekStyleTuningNotifier notifier,
   ) {
@@ -238,7 +233,7 @@ class SeekBarSkinSheet extends ConsumerWidget {
         ),
       );
     }
-    final mine = origin.usesMyColour(tuning, installId, skin: true);
+    final mine = origin.usesMyColour(tuning, installId);
     return KSegmentedRow<bool>(
       title: l10n.settingsSeekBarSheetColourRow,
       value: mine,
@@ -246,13 +241,7 @@ class SeekBarSkinSheet extends ConsumerWidget {
           ? l10n.settingsSeekBarColourMineDesc
           : l10n.skinsSeekBarColourOwnDesc,
       onChanged: (v) => notifier.update(
-        (t) => origin.withValue(
-          t,
-          installId,
-          'colour',
-          v ? 'mine' : 'plugin',
-          skin: true,
-        ),
+        (t) => origin.withValue(t, installId, 'colour', v ? 'mine' : 'plugin'),
       ),
       segments: [
         KSegment<bool>(

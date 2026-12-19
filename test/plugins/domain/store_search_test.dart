@@ -85,17 +85,13 @@ void main() {
     expect(storeSearchForKind('aiChat'), '#ai ');
   });
 
-  test('#seekbar and #seek filter seek bar plugins', () {
+  test('#seekbar and #seek are treated as plain words, not kind tags', () {
     for (final tag in ['#seekbar', '#seek', '#SEEK']) {
-      expect(parseStoreSearch(tag).kinds, {PluginKind.seekbar}, reason: tag);
+      final parsed = parseStoreSearch(tag);
+      expect(parsed.tags, isEmpty, reason: tag);
+      expect(parsed.kinds, isEmpty, reason: tag);
+      expect(parsed.words, [tag], reason: tag);
     }
-    expect(parseStoreSearch('#seek neon').words, ['neon']);
-  });
-
-  test('the seekbar route opens the search with its tag', () {
-    expect(storeSearchForKind('seekbar'), '#seekbar ');
-    expect(parseStoreSearch(storeSearchForKind('seekbar')).tags, {
-      StoreTagKind.seekbar,
-    });
+    expect(storeSearchForKind('seekbar'), '');
   });
 }

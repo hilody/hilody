@@ -6,12 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/domain/seek_skin_random.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/domain/waveform.dart';
-import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
@@ -26,6 +24,7 @@ import '../../plugins/fixtures/image_bytes.dart';
 import '../../support/async_settle.dart';
 import '../../support/seek_bar_finders.dart';
 import '../support/fake_skin_codec.dart';
+import '../support/seek_style_fixtures.dart' show FakeInstalledSeekStyles;
 import '../support/ui_host.dart';
 
 String _skinId(int n) => 'skin-${n.toRadixString(16).padLeft(32, '0')}';
@@ -51,18 +50,6 @@ Override _waveformReady() => waveformProvider.overrideWith((ref) async* {
     status: WaveformStatus.ready,
   );
 });
-
-class _FakeInstalledSkins extends InstalledSkinSeekStylesNotifier {
-  _FakeInstalledSkins(this._initial);
-
-  final AsyncValue<InstalledSkinSeekStyles> _initial;
-
-  @override
-  AsyncValue<InstalledSkinSeekStyles> build() => _initial;
-
-  void emit(Iterable<InstalledSkinSeekStyle> styles) =>
-      state = AsyncData(InstalledSkinSeekStyles(styles));
-}
 
 const _neonWaveSpec = SeekbarSpec(
   track: WaveTrack(kind: WaveKind.bars, color: WaveColor.grad),
@@ -134,17 +121,15 @@ void main() {
           return pngBytes(16, 16);
         },
       );
-      final skins = _FakeInstalledSkins(
-        AsyncData(InstalledSkinSeekStyles([neon])),
-      );
+      final skins = FakeInstalledSeekStyles([neon]);
 
       final host = await pumpWithPlayer(
         tester,
         const Align(child: PlaybackWaveformSeekBar()),
+        seekStyles: skins,
         overrides: [
           _fourMinutes,
           _waveformReady(),
-          installedSkinSeekStylesProvider.overrideWith(() => skins),
           seekSkinLoaderProvider.overrideWithValue(codec.loader()),
         ],
       );
@@ -203,9 +188,7 @@ void main() {
           return pngBytes(16, 16);
         },
       );
-      final skins = _FakeInstalledSkins(
-        AsyncData(InstalledSkinSeekStyles([skinA, skinB])),
-      );
+      final skins = FakeInstalledSeekStyles([skinA, skinB]);
 
       final pairNotifier = ValueNotifier<SeekRandomQueuePair>(
         const SeekRandomQueuePair(currentEntry: 1, nextEntry: 2),
@@ -218,10 +201,10 @@ void main() {
       final host = await pumpWithPlayer(
         tester,
         const Align(child: PlaybackWaveformSeekBar()),
+        seekStyles: skins,
         overrides: [
           _fourMinutes,
           _waveformReady(),
-          installedSkinSeekStylesProvider.overrideWith(() => skins),
           seekSkinLoaderProvider.overrideWithValue(codec.loader()),
           seekSkinRandomPickProvider.overrideWithValue((_) => 0),
           seekRandomQueuePairProvider.overrideWith((ref) {
@@ -296,13 +279,12 @@ void main() {
         spec: _flatSkinSpec,
         readAsset: (_) async => pngBytes(16, 16),
       );
-      final skins = _FakeInstalledSkins(
-        AsyncData(InstalledSkinSeekStyles([flatStar])),
-      );
+      final skins = FakeInstalledSeekStyles([flatStar]);
 
       final host = await pumpWithPlayer(
         tester,
         const Align(child: PlaybackWaveformSeekBar()),
+        seekStyles: skins,
         overrides: [
           _fourMinutes,
           waveformProvider.overrideWith(
@@ -310,7 +292,6 @@ void main() {
               const WaveformView(entryId: 1, status: WaveformStatus.none),
             ),
           ),
-          installedSkinSeekStylesProvider.overrideWith(() => skins),
           seekSkinLoaderProvider.overrideWithValue(codec.loader()),
         ],
       );

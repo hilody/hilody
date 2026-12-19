@@ -60,8 +60,8 @@ Future<UiHost> pumpWithPlayer(
   bool play = true,
   List<Override> overrides = const [],
 
-  /// The installed seek bar plugins (default: none), so the bar never needs
-  /// the plugin stack.
+  /// The installed seek bar skins (default: none), so the bar never needs
+  /// the skin store stack.
   FakeInstalledSeekStyles? seekStyles,
   Size size = const Size(400, 800),
   Brightness brightness = Brightness.light,

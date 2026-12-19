@@ -8,7 +8,6 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/data/seek_skin_loader.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/domain/queue_state.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';

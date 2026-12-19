@@ -46,6 +46,11 @@ class StoreFilterBody extends ConsumerWidget {
         KStoreFilterGroup(
           title: l10n.pluginsFilterGroupKind,
           chips: [
+            KStoreFilterChip(
+              label: l10n.pluginsFilterKindAll,
+              selected: filter.allKindsSelected,
+              onTap: () => edit((f) => f.selectAllKinds()),
+            ),
             for (final g in StoreKindGroup.values)
               KStoreFilterChip(
                 label: kindGroupLabel(l10n, g),

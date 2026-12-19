@@ -9,6 +9,7 @@ import 'package:sqlite3/common.dart'
 
 import 'app_database.drift.dart';
 import 'schema_guard.dart';
+import 'seekbar_plugin_cleanup.dart';
 import 'tables.dart';
 
 /// Settings every Hilody database connection needs. Extensions open on
@@ -115,7 +116,7 @@ class AppDatabase extends $AppDatabase {
   /// Current schema version supported by this build; shared with
   /// [configureConnection] so newer databases are refused before persistent
   /// pragmas run.
-  static const int currentSchemaVersion = 3;
+  static const int currentSchemaVersion = 4;
 
   final bool _isReferenceDatabase;
 
@@ -315,8 +316,10 @@ class AppDatabase extends $AppDatabase {
           expectedSchema: referenceSchema,
         );
         // Recheck under write serialization (BEGIN IMMEDIATE) and run all
-        // additive repairs, DDL and verification in one rollback-capable
-        // transaction so any failure leaves the older file unchanged.
+        // additive repairs, DDL, data cleanup and verification in one
+        // rollback-capable transaction so any failure leaves the older file
+        // unchanged.
+        final removedSeekbarPlugins = <RemovedSeekbarPlugin>[];
         await transaction(() async {
           final plan = await preflightBaseline(
             this,
@@ -352,8 +355,35 @@ class AppDatabase extends $AppDatabase {
               plan.expectedObjects['index:saved_item_tracks_track']!,
             );
           }
+          if (from < 4) {
+            final rows = await customSelect(
+              "SELECT install_id, package_dir FROM plugins "
+              "WHERE kind = 'seekbar'",
+            ).get();
+            for (final row in rows) {
+              removedSeekbarPlugins.add((
+                installId: row.read<String>('install_id'),
+                packageDir: row.read<String?>('package_dir'),
+              ));
+            }
+            if (removedSeekbarPlugins.isNotEmpty) {
+              await customStatement(
+                "DELETE FROM plugin_data WHERE install_id IN "
+                "(SELECT install_id FROM plugins WHERE kind = 'seekbar')",
+              );
+              await customStatement(
+                "DELETE FROM plugins WHERE kind = 'seekbar'",
+              );
+            }
+          }
         });
         await _ensureWalMode();
+        if (removedSeekbarPlugins.isNotEmpty) {
+          await deleteRemovedSeekbarPluginDirs(
+            await databaseFilePath(this),
+            removedSeekbarPlugins,
+          );
+        }
       }
     },
     beforeOpen: (details) async {

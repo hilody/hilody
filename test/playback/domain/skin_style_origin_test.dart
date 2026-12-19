@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
-import 'package:hilody/src/playback/domain/plugin_style_origin.dart';
 import 'package:hilody/src/playback/domain/seek_bar_options.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_tuning.dart';
+import 'package:hilody/src/playback/domain/skin_seek_style.dart';
+import 'package:hilody/src/playback/domain/skin_style_origin.dart';
 import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart' as spec;
 
 const _sprite = spec.SpriteThumb(
@@ -53,7 +53,7 @@ void main() {
         final s = _spec(const spec.FlatTrack(), primary: c.$1, secondary: c.$2);
         expect(hasOwnColours(s), c.$3);
         expect(
-          pluginOrigin(s).values.containsKey('colour'),
+          skinOrigin(s).values.containsKey('colour'),
           c.$3,
           reason: 'colour is an origin key exactly for own colours',
         );
@@ -64,12 +64,12 @@ void main() {
   group('origin per base', () {
     test('wave: the track values; feedback off and locked', () {
       for (final kind in spec.WaveKind.values) {
-        final o = pluginOrigin(
+        final o = skinOrigin(
           _spec(
             spec.WaveTrack(
               kind: kind,
-              density: spec.WaveDensity.dense,
-              rest: spec.WaveRest.hide,
+              density: WaveDensity.dense,
+              rest: WaveRest.hidden,
             ),
           ),
         );
@@ -85,7 +85,7 @@ void main() {
         expect(o.squiggle, isNull);
         expect(o.flat, isNull);
         expect(o.locked, {'feedback'});
-        expect(o.reasons, {'feedback': LockReason.pluginEffects});
+        expect(o.reasons, {'feedback': LockReason.skinEffects});
         expect(o.values, {
           'density': 'dense',
           'rest': 'hidden',
@@ -95,16 +95,16 @@ void main() {
     });
 
     test('absent track values are the app defaults', () {
-      final wave = pluginOrigin(
+      final wave = skinOrigin(
         _spec(const spec.WaveTrack(kind: spec.WaveKind.bars)),
       );
       expect(wave.wave, WaveSeekOptions.defaults);
       expect(
-        pluginOrigin(_spec(const spec.SquigTrack())).squiggle,
+        skinOrigin(_spec(const spec.SquigTrack())).squiggle,
         SquiggleSeekOptions.defaults,
       );
       expect(
-        pluginOrigin(_spec(const spec.FlatTrack())).flat,
+        skinOrigin(_spec(const spec.FlatTrack())).flat,
         FlatSeekOptions.defaults,
       );
     });
@@ -117,13 +117,13 @@ void main() {
 
     thumbs.forEach((label, t) {
       test('squiggle with $label', () {
-        final o = pluginOrigin(
+        final o = skinOrigin(
           _spec(
             const spec.SquigTrack(
-              amplitude: spec.SquigAmplitude.high,
-              wavelength: spec.SquigWavelength.short,
-              motion: spec.SquigMotion.music,
-              thumb: spec.TrackThumb.dot,
+              amplitude: SquiggleAmplitude.high,
+              wavelength: SquiggleWavelength.short,
+              motion: SquiggleMotion.music,
+              thumb: SeekThumb.dot,
             ),
             thumb: t.$1,
           ),
@@ -143,12 +143,12 @@ void main() {
       });
 
       test('flat with $label', () {
-        final o = pluginOrigin(
+        final o = skinOrigin(
           _spec(
             const spec.FlatTrack(
-              thickness: spec.FlatThickness.thick,
-              stroke: spec.TrackStroke.dashes,
-              thumb: spec.TrackThumb.dot,
+              thickness: FlatThickness.thick,
+              stroke: FlatStroke.dashes,
+              thumb: SeekThumb.dot,
             ),
             thumb: t.$1,
           ),
@@ -163,68 +163,19 @@ void main() {
             effect: FlatEffect.off,
           ),
         );
-        // The effect is always the plugin's own.
+        // The effect is always the skin's own.
         expect(o.locked, {'effect', if (t.$2 != null) 'thumb'});
-        expect(o.reasons['effect'], LockReason.pluginEffects);
+        expect(o.reasons['effect'], LockReason.skinEffects);
         expect(o.reasons['thumb'], t.$2);
       });
     });
   });
 
-  group('enum mappings', () {
-    test('wave density', () {
-      for (final v in spec.WaveDensity.values) {
-        expect(waveDensityOf(v).name, v.name);
-      }
-    });
-    test('wave rest: hide is hidden', () {
-      expect(
-        {for (final v in spec.WaveRest.values) v.name: waveRestOf(v).name},
-        {'dim': 'dim', 'outline': 'outline', 'hide': 'hidden'},
-      );
-    });
-    test('squiggle amplitude, wavelength, motion', () {
-      for (final v in spec.SquigAmplitude.values) {
-        expect(squiggleAmplitudeOf(v).name, v.name);
-      }
-      for (final v in spec.SquigWavelength.values) {
-        expect(squiggleWavelengthOf(v).name, v.name);
-      }
-      for (final v in spec.SquigMotion.values) {
-        expect(squiggleMotionOf(v).name, v.name);
-      }
-    });
-    test('thumb', () {
-      for (final v in spec.TrackThumb.values) {
-        expect(seekThumbOf(v).name, v.name);
-      }
-    });
-    test('flat thickness and stroke', () {
-      for (final v in spec.FlatThickness.values) {
-        expect(flatThicknessOf(v).name, v.name);
-      }
-      for (final v in spec.TrackStroke.values) {
-        expect(flatStrokeOf(v).name, v.name);
-      }
-    });
-    test('every member of the app options is the target of one mapping', () {
-      expect(
-        spec.WaveDensity.values.map(waveDensityOf).toSet(),
-        WaveDensity.values.toSet(),
-      );
-      expect(
-        spec.WaveRest.values.map(waveRestOf).toSet(),
-        WaveRest.values.toSet(),
-      );
-      expect(
-        spec.TrackThumb.values.map(seekThumbOf).toSet(),
-        SeekThumb.values.toSet(),
-      );
-      expect(
-        spec.TrackStroke.values.map(flatStrokeOf).toSet(),
-        FlatStroke.values.toSet(),
-      );
-    });
+  test('WaveRest skinWire maps hidden to hide', () {
+    expect(
+      {for (final v in WaveRest.values) v.skinWire: v.name},
+      {'dim': 'dim', 'outline': 'outline', 'hide': 'hidden'},
+    );
   });
 
   test('seekBaseOf names the built-in style of each track', () {
@@ -236,11 +187,11 @@ void main() {
   });
 
   group('the one entry point applies origin and locks together', () {
-    const id = 'plugin-0123456789abcdef0123456789abcdef';
-    const key = 'plugin:$id';
+    const id = 'skin-0123456789abcdef0123456789abcdef';
+    const key = 'skin:$id';
 
     test('wave: stored feedback never applies, density does', () {
-      final o = pluginOrigin(
+      final o = skinOrigin(
         _spec(const spec.WaveTrack(kind: spec.WaveKind.bars)),
       );
       final stored = SeekStyleTuning.fromJson({
@@ -263,7 +214,7 @@ void main() {
     });
 
     test('flat with an image thumb: effect and thumb locked', () {
-      final o = pluginOrigin(_spec(const spec.FlatTrack(), thumb: _sprite));
+      final o = skinOrigin(_spec(const spec.FlatTrack(), thumb: _sprite));
       final stored = SeekStyleTuning.fromJson({
         key: {'effect': 'comet', 'thumb': 'dot', 'thickness': 'thick'},
       });
@@ -274,16 +225,16 @@ void main() {
       expect(o.changedKeys(stored, id), ['thickness']);
     });
 
-    test('colour is mine only for a plugin with own colours', () {
+    test('colour is mine only for a skin with own colours', () {
       final stored = SeekStyleTuning.fromJson({
         key: {'colour': 'mine'},
       });
-      final own = pluginOrigin(
+      final own = skinOrigin(
         _spec(const spec.FlatTrack(), primary: const spec.SkinRgbColor(1)),
       );
       expect(own.usesMyColour(stored, id), isTrue);
       expect(
-        pluginOrigin(_spec(const spec.FlatTrack())).usesMyColour(stored, id),
+        skinOrigin(_spec(const spec.FlatTrack())).usesMyColour(stored, id),
         isFalse,
       );
       expect(own.withoutKey(stored, id, 'colour'), SeekStyleTuning.empty);

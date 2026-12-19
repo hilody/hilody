@@ -61,7 +61,6 @@
       }
     }
   },
-  "settingsSeekBarStoreTooltip": "Tìm kiểu thanh tua trong Kho plugin",
   "settingsSeekBarFallbackRowTitle": "Khi bài chưa có dạng sóng",
   "settingsSeekBarFallbackRowValue": "Dùng ★ {style}",
   "@settingsSeekBarFallbackRowValue": {
@@ -72,7 +71,6 @@
     }
   },
   "settingsSeekBarFallbackPickerTitle": "Kiểu dự phòng ★",
-  "settingsSeekBarFallbackPickerCaption": "Khi bài chưa có dạng sóng, kiểu sóng (Vạch, Chấm, Đường, Phản chiếu và plugin dựa trên chúng) được thay bằng kiểu này. Kiểu đang chọn không đổi.",
   "settingsSeekBarFallbackNoWave": "Không cần dạng sóng",
   "settingsSeekBarCustomiseTitle": "Tuỳ chỉnh · {style}",
   "@settingsSeekBarCustomiseTitle": {
@@ -99,24 +97,8 @@
       }
     }
   },
-  "settingsSeekBarResetPluginTooltip": "Đặt lại {style} về gốc plugin",
-  "@settingsSeekBarResetPluginTooltip": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarResetDone": "Đã đặt {style} về mặc định.",
   "@settingsSeekBarResetDone": {
-    "placeholders": {
-      "style": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarResetPluginDone": "Đã đặt {style} về gốc plugin.",
-  "@settingsSeekBarResetPluginDone": {
     "placeholders": {
       "style": {
         "type": "String"
@@ -656,37 +638,6 @@
   "settingsLibraryLanguageTagDesc": "Bài không có tag vào “Chưa rõ”",
   "settingsLibraryLanguageDetected": "Chỉ tự nhận diện",
   "settingsLibraryLanguageDetectedDesc": "Bỏ qua tag ngôn ngữ của tệp",
-  "settingsSeekBarGroupBuiltin": "Có sẵn",
-  "settingsSeekBarGroupPlugin": "Từ plugin",
-  "settingsSeekBarPluginEmpty": "Chưa có kiểu thanh tua nào từ plugin.",
-  "settingsSeekBarOpenStore": "Mở Kho plugin",
-  "settingsSeekBarAllPlugins": "Tất cả kiểu từ plugin ({count})",
-  "@settingsSeekBarAllPlugins": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsSeekBarAllPluginsTitle": "Kiểu từ plugin ({count})",
-  "@settingsSeekBarAllPluginsTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsSeekBarAllPluginsCaption": "Chạm để dùng ngay. Chạm lần nữa kiểu đang dùng hoặc chạm giữ bất kỳ kiểu nào để tuỳ chỉnh.",
-  "settingsSeekBarUnreadableCaption": "Không đọc được",
-  "settingsSeekBarUnreadableWaiting": "Không đọc được · đang chờ",
-  "settingsSeekBarNoticeUnreadable": "{plugin} không đọc được nên đang dùng Vạch. Khi plugin đọc lại được, thanh tua tự quay về {plugin}.",
-  "@settingsSeekBarNoticeUnreadable": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarFallbackRowValueBroken": "Dùng ★ {style} ({plugin} không đọc được)",
   "@settingsSeekBarFallbackRowValueBroken": {
     "placeholders": {
@@ -698,60 +649,10 @@
       }
     }
   },
-  "settingsSeekBarFallbackPluginSub": "Plugin · nền {base}",
-  "@settingsSeekBarFallbackPluginSub": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarSublinePlugin": "Kiểu từ plugin · nền {base}",
-  "@settingsSeekBarSublinePlugin": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarSublinePluginBy": "Kiểu từ plugin · nền {base} · {author}",
-  "@settingsSeekBarSublinePluginBy": {
-    "placeholders": {
-      "base": {
-        "type": "String"
-      },
-      "author": {
-        "type": "String"
-      }
-    }
-  },
   "settingsSeekBarSheetColourRow": "Màu",
-  "settingsSeekBarColourOwn": "Của plugin",
   "settingsSeekBarColourMine": "Màu của tôi",
-  "settingsSeekBarColourOwnDesc": "Giữ màu plugin đặt. Đổi màu ở trang Thanh tua không ảnh hưởng kiểu này.",
   "settingsSeekBarColourMineDesc": "Dùng phần Màu ở trang Thanh tua. Thông số bên dưới không đổi.",
-  "settingsSeekBarColourRoleOnly": "Plugin này không đặt màu riêng nên theo phần Màu ở trang Thanh tua.",
-  "settingsSeekBarRemovePlugin": "Gỡ plugin",
   "settingsSeekBarLockedOff": "Tắt",
-  "settingsSeekBarLockedImage": "Ảnh của plugin",
-  "settingsSeekBarLockedLottie": "Lottie của plugin",
-  "settingsSeekBarLockedWaveEffect": "Luôn tắt với kiểu từ plugin: hiệu ứng là của plugin.",
-  "settingsSeekBarLockedFlatEffect": "Luôn tắt với kiểu từ plugin: hiệu ứng (con trỏ, hạt, toả sáng) là của plugin.",
-  "settingsSeekBarLockedImageReason": "Plugin dùng con trỏ ảnh riêng.",
-  "settingsSeekBarLockedLottieReason": "Plugin dùng con trỏ Lottie riêng.",
-  "settingsSeekBarUnreadableTitle": "Không đọc được plugin.",
-  "settingsSeekBarUnreadableBroken": "plugin.json không đọc được.",
-  "settingsSeekBarUnreadablePackageMissing": "Gói của plugin không còn trên máy. Cài lại từ Kho plugin.",
-  "settingsSeekBarUnreadableReinstall": "Gói của plugin không còn trên máy. Chọn lại tệp gói để cài.",
-  "settingsSeekBarUnreadableHeld": "Thanh tua đang dùng Vạch thay thế. Lựa chọn {plugin} vẫn được giữ: khi plugin đọc lại được, thanh tua tự quay về.",
-  "@settingsSeekBarUnreadableHeld": {
-    "placeholders": {
-      "plugin": {
-        "type": "String"
-      }
-    }
-  },
-  "settingsSeekBarUnreadableNotUsable": "Kiểu này chưa dùng được cho tới khi plugin đọc lại được.",
   "settingsLibraryExcludedRescanning": "Đã loại trừ “{name}” · đang quét lại",
   "@settingsLibraryExcludedRescanning": {
     "placeholders": {

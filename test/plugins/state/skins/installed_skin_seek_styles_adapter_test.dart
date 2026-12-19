@@ -17,11 +17,11 @@ import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/domain/now_playing.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_skin_random.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
+import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/playback/state/installed_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'package:hilody/src/playback/state/playback_position_provider.dart';
@@ -447,9 +447,6 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           settingsStoreProvider.overrideWithValue(settings),
-          installedSeekStylesProvider.overrideWith(
-            () => _EmptyPluginSeekStyles(),
-          ),
           installedSkinsProvider.overrideWith((_) => installedAsync),
           skinUpdatesProvider.overrideWith((_) => const AsyncData([])),
           skinFilesProvider.overrideWithValue(files),
@@ -1132,10 +1129,4 @@ class _SpyReadHandle implements SkinReadHandle {
 
   @override
   Future<void> close() => _raf.close();
-}
-
-class _EmptyPluginSeekStyles extends InstalledSeekStylesNotifier {
-  @override
-  AsyncValue<InstalledSeekStyles> build() =>
-      AsyncData(InstalledSeekStyles.empty);
 }

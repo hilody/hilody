@@ -6,7 +6,6 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/domain/plugin_page_location.dart';
 import '../../../plugins/state/alerts_provider.dart';
 import '../../../plugins/state/install_ops.dart';
@@ -15,7 +14,6 @@ import '../../../plugins/state/plugin_run_provider.dart'
     show pluginPauseProvider;
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../settings/ui/settings_scaffold.dart';
-import '../common/seekbar_preview_block.dart';
 import '../plugin_paths.dart';
 import '../remove/remove_flow.dart';
 import '../config/config_form.dart';
@@ -155,12 +153,6 @@ class _PluginPageState extends ConsumerState<PluginPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: SettingsScaffold.blockGap,
         children: [
-          if (data.kind == PluginKind.seekbar)
-            SetupSection(
-              title: Text(l10n.pluginsSkPreview),
-              card: false,
-              children: [InstalledSeekbarPreview(installId: widget.installId)],
-            ),
           DetailsBlock(data: data),
           if (hasConfig)
             ConfigSlot(
@@ -171,12 +163,8 @@ class _PluginPageState extends ConsumerState<PluginPage> {
             ),
         ],
       ),
-      // A seek bar plugin runs nothing: no connection limits, no stored data
-      // and no log.
-      if (data.kind != PluginKind.seekbar) ...[
-        const ConnectionBlock(),
-        DataBlock(installId: widget.installId, kind: data.kind),
-      ],
+      const ConnectionBlock(),
+      DataBlock(installId: widget.installId, kind: data.kind),
     ];
   }
 
@@ -199,7 +187,9 @@ class _PluginPageState extends ConsumerState<PluginPage> {
       context,
       ref.read(installOpsProvider),
       widget.installId,
-      onBeforeRemove: () => setState(() => _removing = true),
+      onBeforeRemove: () {
+        if (mounted) setState(() => _removing = true);
+      },
     );
     if (!mounted) return;
     if (!gone) {

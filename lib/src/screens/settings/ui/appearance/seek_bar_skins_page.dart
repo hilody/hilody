@@ -81,7 +81,6 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
         _customise(style);
       case DrawnSkin(:final skin):
         _customiseSkin(skin);
-      case DrawnPlugin():
       case null:
         break;
     }
@@ -110,7 +109,6 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final name = switch (next) {
       BuiltinSeekStyle(:final style) => seekBarStyleTitle(l10n, style),
       SkinSeekStyle(:final installId) => skinsById[installId]?.name ?? '',
-      PluginSeekStyle() => '',
     };
     if (name.isEmpty) return;
     _showReplacingChoiceSnackBar(
@@ -265,7 +263,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
   ) => switch (resolved.shownMain) {
     DrawnBuiltin(:final style) => seekBarStyleDescription(l10n, style),
     DrawnSkin(:final skin) => skin.description,
-    DrawnPlugin() || null => '',
+    null => '',
   };
 
   Widget _grid(
@@ -293,7 +291,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
     final selectedChoice = switch (shown) {
       DrawnBuiltin(:final style) => BuiltinSeekStyle(style),
       DrawnSkin(:final skin) => SkinSeekStyle(skin.installId),
-      DrawnPlugin() || null => null,
+      null => null,
     };
     final star = resolved.shownFallback;
 
@@ -429,9 +427,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
 
   Widget _fallbackRow(AppLocalizations l10n, ResolvedSeekStyles resolved) {
     final name = seekBarDrawnTitle(l10n, resolved.shownFallback);
-    final brokenName =
-        resolved.unreadableSkinFallback?.name ??
-        resolved.unreadableFallback?.name;
+    final brokenName = resolved.unreadableSkinFallback?.name;
     return SetupValueRow(
       title: Text(l10n.settingsSeekBarFallbackRowTitle),
       value: Text(

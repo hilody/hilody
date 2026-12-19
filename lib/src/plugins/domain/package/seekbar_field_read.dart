@@ -133,19 +133,21 @@ class SeekbarFields {
     return clamped;
   }
 
-  /// The member of [values] whose `name` is `raw[key]`; [fallback] when
-  /// absent or (lenient) unknown.
+  /// The member of [values] whose wire name ([wireName], defaulting to `name`)
+  /// is `raw[key]`; [fallback] when absent or (lenient) unknown.
   T pick<T extends Enum>(
     JsonObject raw,
     String key,
     String path,
     List<T> values,
-    T fallback,
-  ) {
+    T fallback, {
+    String Function(T)? wireName,
+  }) {
     if (!raw.containsKey(key)) return fallback;
     final v = raw[key];
+    String wireOf(T value) => wireName == null ? value.name : wireName(value);
     for (final value in values) {
-      if (value.name == v) return value;
+      if (wireOf(value) == v) return value;
     }
     return refuse(
       '$path.$key',
@@ -155,14 +157,14 @@ class SeekbarFields {
               path: '$path.$key',
               problem: SkinWarningProblem.unknownValue,
               fallback: SkinWarningFallback.value,
-              replacement: fallback.name,
+              replacement: wireOf(fallback),
             )
           : SkinWarning(
               path: '$path.$key',
               problem: SkinWarningProblem.wrongType,
               expectedType: SkinExpectedType.string,
               fallback: SkinWarningFallback.value,
-              replacement: fallback.name,
+              replacement: wireOf(fallback),
             ),
     );
   }

@@ -1,8 +1,33 @@
 import 'dart:typed_data';
 
 import '../../plugins/domain/package/seekbar_spec.dart' as pspec;
-import 'plugin_seek_style.dart';
 import 'seek_bar_style.dart';
+
+/// Why an installed seek bar skin cannot be drawn.
+enum UnreadableReason {
+  /// The stored manifest no longer reads, has no `seekbar` block, or an asset
+  /// failed to decode at runtime.
+  broken,
+
+  /// The package folder is gone and can be downloaded again.
+  packageMissing,
+
+  /// The package folder is gone and only the user can pick the file again.
+  reinstallFromFile,
+}
+
+/// The `seekbar` base of a skin spec as a built-in style.
+SeekBarStyle seekBaseOf(pspec.SeekbarSpec seekbar) => switch (seekbar.track) {
+  pspec.WaveTrack(:final kind) => switch (kind) {
+    pspec.WaveKind.bars => SeekBarStyle.bars,
+    pspec.WaveKind.dots => SeekBarStyle.dots,
+    pspec.WaveKind.line => SeekBarStyle.line,
+    pspec.WaveKind.mirror => SeekBarStyle.mirror,
+  },
+  pspec.SquigTrack() => SeekBarStyle.squiggle,
+  pspec.StrandsTrack() => SeekBarStyle.strands,
+  pspec.FlatTrack() => SeekBarStyle.flat,
+};
 
 /// Reads one referenced asset by bare file name (`t.png`, `vinyl.json`) from an
 /// installed skin's package folder; null when missing or unreadable.

@@ -77,7 +77,7 @@ SkinProblem _problemOfPackage(
   required String subject,
   required bool isFile,
 }) => switch (problem) {
-  NeedsNewerApp() || UnsupportedFeature() || UnsupportedKind() => SkinProblem(
+  NeedsNewerApp() || UnsupportedKind() => SkinProblem(
     kind: SkinProblemKind.newerApp,
     subject: subject,
     subjectIsFile: isFile,

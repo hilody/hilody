@@ -55,7 +55,14 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
         WaveDensity.mid,
       ),
       color: f.pick(raw, 'color', _path, WaveColor.values, WaveColor.solid),
-      rest: f.pick(raw, 'rest', _path, WaveRest.values, WaveRest.dim),
+      rest: f.pick(
+        raw,
+        'rest',
+        _path,
+        WaveRest.values,
+        WaveRest.dim,
+        wireName: (v) => v.skinWire,
+      ),
     );
   }
   switch (kind) {
@@ -66,24 +73,24 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
           raw,
           'amplitude',
           _path,
-          SquigAmplitude.values,
-          SquigAmplitude.mid,
+          SquiggleAmplitude.values,
+          SquiggleAmplitude.mid,
         ),
         wavelength: f.pick(
           raw,
           'wavelength',
           _path,
-          SquigWavelength.values,
-          SquigWavelength.mid,
+          SquiggleWavelength.values,
+          SquiggleWavelength.mid,
         ),
         motion: f.pick(
           raw,
           'motion',
           _path,
-          SquigMotion.values,
-          SquigMotion.drift,
+          SquiggleMotion.values,
+          SquiggleMotion.drift,
         ),
-        thumb: f.pick(raw, 'thumb', _path, TrackThumb.values, TrackThumb.bar),
+        thumb: f.pick(raw, 'thumb', _path, SeekThumb.values, SeekThumb.bar),
       );
     case 'strands':
       f.noUnknownKeys(raw, _strandsKeys, _path);
@@ -93,17 +100,17 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
           raw,
           'amplitude',
           _path,
-          SquigAmplitude.values,
-          SquigAmplitude.mid,
+          SquiggleAmplitude.values,
+          SquiggleAmplitude.mid,
         ),
         motion: f.pick(
           raw,
           'motion',
           _path,
-          SquigMotion.values,
-          SquigMotion.music,
+          SquiggleMotion.values,
+          SquiggleMotion.music,
         ),
-        thumb: f.pick(raw, 'thumb', _path, TrackThumb.values, TrackThumb.bar),
+        thumb: f.pick(raw, 'thumb', _path, SeekThumb.values, SeekThumb.bar),
         pinch: f.flag(raw, 'pinch', _path),
         color: f.pick(
           raw,
@@ -123,14 +130,14 @@ SeekbarTrack readSeekbarTrack(Object? value, SeekbarFields f) {
           FlatThickness.values,
           FlatThickness.mid,
         ),
-        thumb: f.pick(raw, 'thumb', _path, TrackThumb.values, TrackThumb.bar),
+        thumb: f.pick(raw, 'thumb', _path, SeekThumb.values, SeekThumb.bar),
         color: f.pick(raw, 'color', _path, FlatColor.values, FlatColor.solid),
         stroke: f.pick(
           raw,
           'stroke',
           _path,
-          TrackStroke.values,
-          TrackStroke.solid,
+          FlatStroke.values,
+          FlatStroke.solid,
         ),
       );
   }

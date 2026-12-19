@@ -171,15 +171,8 @@ class SeekPreviewCard extends ConsumerWidget {
     // Pending (a stored plugin while the plugins load): no name, no notice.
     final pending = resolved.mainPending || draw.draw == null;
     final name = seekBarDrawnTitle(l10n, resolved.shownMain);
-    final unreadable = resolved.unreadableMain;
     final unreadableSkin = resolved.unreadableSkinMain;
     final notices = <(IconData, String, String?)>[
-      if (!pending && unreadable != null)
-        (
-          KIcons.errorCircle,
-          l10n.settingsSeekBarNoticeUnreadable(unreadable.name),
-          unreadable.name,
-        ),
       if (!pending && unreadableSkin != null)
         (
           KIcons.errorCircle,

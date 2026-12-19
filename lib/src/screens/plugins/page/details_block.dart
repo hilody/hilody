@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -7,17 +5,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
-import '../../../plugins/domain/package/seekbar_assets.dart'
-    show referencedAssets;
 import '../../../plugins/state/plugin_page_provider.dart';
-import '../../../plugins/state/plugin_store_providers.dart';
 import '../../../plugins/state/store_ops.dart';
 import '../../../plugins/state/store_view_models.dart';
 import '../../settings/ui/soon_row.dart';
 import '../common/plugin_labels.dart';
-import '../common/seekbar_facts.dart';
-import '../common/seekbar_facts_card.dart';
-import '../common/seekbar_facts_dialog.dart';
 import 'details_info_row.dart';
 
 /// "Chi tiết": label over a selectable value for where it came from, who it
@@ -32,20 +24,16 @@ class DetailsBlock extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final repos = ref.watch(repoViewsProvider).value ?? const <RepoView>[];
-    final manifest = data.manifest;
-    final description = manifest?.description ?? '';
-    final seekbar = data.kind == PluginKind.seekbar;
+    final description = data.manifest?.description ?? '';
     return SetupSection(
       title: Text(l10n.pluginsPageDetails),
       children: [
         DetailsInfoRow(label: l10n.pluginsPageFrom, lines: _from(l10n, repos)),
-        // A seek bar plugin has no code and sends nothing: no address row.
-        if (!seekbar)
-          DetailsInfoRow(
-            label: l10n.pluginsPkgSendTo,
-            lines: _sendTo(l10n),
-            mono: true,
-          ),
+        DetailsInfoRow(
+          label: l10n.pluginsPkgSendTo,
+          lines: _sendTo(l10n),
+          mono: true,
+        ),
         DetailsInfoRow(
           label: l10n.pluginsPageInstalledAt,
           lines: [_installedAt(l10n)],
@@ -55,59 +43,9 @@ class DetailsBlock extends ConsumerWidget {
             label: l10n.pluginsPageDescription,
             lines: [DetailLine(description)],
           ),
-        if (seekbar && manifest != null)
-          DetailsInfoRow(
-            label: l10n.pluginsSkFactLicense,
-            lines: [DetailLine(manifest.license)],
-          ),
         DetailsInfoRow(label: l10n.pluginsPageType, lines: [_type(l10n)]),
-        if (seekbar && manifest?.seekbar != null) ...[
-          const Divider(height: 1),
-          _factsRow(context, l10n, ref),
-        ],
-        if (!seekbar) ..._soonRows(l10n),
+        ..._soonRows(l10n),
       ],
-    );
-  }
-
-  /// The size of the package folder; null while it loads or when it cannot
-  /// be read.
-  int? _bytes(WidgetRef ref) {
-    final dir = data.row.packageDir;
-    return dir == null
-        ? null
-        : ref
-              .watch(
-                pluginPackageBytesProvider((
-                  installId: data.row.installId,
-                  packageDir: dir,
-                )),
-              )
-              .value;
-  }
-
-  /// "Dữ kiện tĩnh ›": the summary line and the box with the same card as the
-  /// install screen. Not "Hỏi AI": there is no code to read.
-  Widget _factsRow(BuildContext context, AppLocalizations l10n, WidgetRef ref) {
-    final spec = data.manifest!.seekbar!;
-    final names = referencedAssets(spec);
-    final bytes = _bytes(ref);
-    return SetupRowFrame(
-      leading: const Icon(KIcons.clipping),
-      title: Text(l10n.pluginsPkgFacts),
-      subtitle: Text(seekbarFactsSummary(l10n, names, bytes)),
-      trailing: const Icon(KIcons.forward),
-      onTap: () => unawaited(
-        showSeekbarFacts(
-          context,
-          name: data.row.name,
-          version: data.manifest!.version,
-          spec: spec,
-          assetNames: names,
-          sizeBytes: bytes,
-          sha256: data.row.packageSha256,
-        ),
-      ),
     );
   }
 
@@ -182,16 +120,6 @@ class DetailsBlock extends ConsumerWidget {
   DetailLine _type(AppLocalizations l10n) {
     final kind = kindPluginLabel(l10n, data.kind) ?? '';
     final api = data.row.apiVersion;
-    final spec = data.manifest?.seekbar;
-    if (data.kind == PluginKind.seekbar && spec != null) {
-      return DetailLine(
-        l10n.pluginsPageTypeValueSeekbar(
-          kind,
-          seekbarBaseTitle(l10n, spec),
-          api,
-        ),
-      );
-    }
     return DetailLine(
       data.kind == PluginKind.aiTranslate
           ? l10n.pluginsPageTypeValueAi(kind, api)

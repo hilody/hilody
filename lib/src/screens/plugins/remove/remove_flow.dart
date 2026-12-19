@@ -5,13 +5,11 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../playback/state/seek_plugin_use_provider.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../../plugins/state/install_ops.dart';
 import '../../../plugins/state/plugin_run_info_provider.dart';
 import '../../../plugins/state/plugin_store_providers.dart'
     show PluginConfigStatus, pluginConfigStatusProvider;
-import '../../settings/ui/appearance/seek_bar_removal_reset.dart';
 import 'remove_plugin_dialog.dart';
 
 /// Asks, removes plugin [installId], and says how it went ("Đã gỡ {tên}" /
@@ -20,14 +18,6 @@ import 'remove_plugin_dialog.dart';
 /// [onBeforeRemove] runs after the user confirmed and before the delete
 /// starts: the plugin page uses it to go blank while its files go. True when
 /// the plugin is gone.
-///
-/// For a seek bar plugin the dialog and the toast add "Thanh tua về Vạch." /
-/// "★ về Thanh phẳng." for the settings that name it; once the remove
-/// resolved the settings are read again (the user may have changed them
-/// meanwhile) and written style, then ★, then the tuning entry. The flow never
-/// navigates: the caller decides where to stand afterwards, and the toast
-/// shows on the messenger of [context]. The seek bar settings sheet calls it
-/// after closing itself, with the context of the settings page.
 ///
 /// A second call for the same plugin while one still runs (its reads, its
 /// dialog, the delete) does nothing and answers false: one dialog at a time
@@ -77,9 +67,6 @@ Future<bool> _removeFlow(
           SavedLyricsStats.none,
         )
       : SavedLyricsStats.none;
-  final seekUse = preview.kind == PluginKind.seekbar
-      ? container.read(seekPluginUseProvider(installId))
-      : null;
   if (!context.mounted) return false;
   final confirmed = await confirmAction(
     context,
@@ -89,13 +76,6 @@ Future<bool> _removeFlow(
       storageKb: (storageBytes / 1024).ceil(),
       savedLyrics: saved.count,
       keepsLyrics: savesLyrics,
-      seekNote: seekUse == null
-          ? null
-          : seekRemovalNote(
-              l10n,
-              chosen: seekUse.chosen,
-              fallback: seekUse.fallback,
-            ),
     ),
     confirmLabel: l10n.pluginsRemoveConfirm,
     destructive: true,
@@ -105,26 +85,11 @@ Future<bool> _removeFlow(
   final result = await ops.remove(installId);
   final gone =
       result == RemoveResult.removed || result == RemoveResult.alreadyRemoved;
-  String? note;
-  if (gone && preview.kind == PluginKind.seekbar) {
-    final reset = await resetSeekBarAfterRemoval(
-      container,
-      installId: installId,
-      skin: false,
-    );
-    note = seekRemovalNote(
-      l10n,
-      chosen: reset.chosen,
-      fallback: reset.fallback,
-    );
-  }
   showAppSnackBarOn(
     messenger,
-    !gone
-        ? l10n.pluginsRemoveFailed(preview.name)
-        : note == null
+    gone
         ? l10n.pluginsRemoved(preview.name)
-        : l10n.pluginsRemovedNote(preview.name, note),
+        : l10n.pluginsRemoveFailed(preview.name),
   );
   return gone;
 }

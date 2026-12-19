@@ -10,9 +10,7 @@ import '../../plugins/domain/package/image_header.dart';
 import '../../plugins/domain/package/seekbar_assets.dart';
 import '../../plugins/domain/package/seekbar_spec.dart';
 import '../../plugins/domain/skins/skin_limits.dart';
-import '../../plugins/state/plugin_store_providers.dart';
 import '../data/seek_skin_loader.dart';
-import '../domain/plugin_seek_style.dart';
 import '../domain/skin_seek_style.dart';
 import 'installed_skin_seek_styles_provider.dart';
 import 'seek_skin_queue.dart';
@@ -172,20 +170,9 @@ final seekSkinLoaderProvider = Provider<SeekSkinLoader>(
   (ref) => const SeekSkinLoader(),
 );
 
-/// What identifies one decoded skin: the installed style the resolver chose
-/// (its equality covers the package folder and revision, so an update is a new
-/// key) and the pixel density it is decoded for. A key can only be built from
-/// a style that is already loaded, so the provider never reads the plugin list.
-typedef SeekSkinKey = ({InstalledSeekStyle style, double dpr});
-
-/// The key for [style] at the screen's [dpr], rounded to the nearest 0.25 and
-/// clamped to 1..4, so a window dragged between screens or a fractional scale
-/// does not decode the same skin again for every tiny difference. A value that
-/// is not a finite number counts as 1. Callers build keys through this.
-SeekSkinKey seekSkinKey(InstalledSeekStyle style, double dpr) =>
-    (style: style, dpr: normalizeSkinDpr(dpr));
-
-/// [dpr] rounded to 0.25 and clamped to 1..4 (see [seekSkinKey]).
+/// [dpr] rounded to the nearest 0.25 and clamped to 1..4, so a window dragged
+/// between screens or a fractional scale does not decode the same skin again
+/// for every tiny difference. A value that is not a finite number counts as 1.
 double normalizeSkinDpr(double dpr) {
   if (!dpr.isFinite) return 1;
   return ((dpr * 4).round() / 4).clamp(1.0, 4.0);
@@ -226,57 +213,6 @@ Future<DecodedSkin> _decodeQueued(
   }
   return DecodedSkin();
 }
-
-/// The decoded images of an installed plugin's skin.
-///
-/// Never rebuilds: it reads only its key and the files, so an install or a
-/// removal elsewhere cannot dispose images a painter still holds. Decodes wait
-/// in the shared queue (two at a time) and a job whose
-/// provider was disposed meanwhile never starts; images that arrive after the
-/// dispose are disposed at once. Consumers use the value only while
-/// `hasValue && !isLoading`. An unreadable plugin, a missing package or a
-/// failed read (any exception) gives a skin without images, never an error. A
-/// timed-out decode is retried once immediately through the shared queue (at
-/// most two jobs at a time); the timed-out decode may still finish in the
-/// background past its time box.
-final seekSkinProvider = FutureProvider.autoDispose
-    .family<DecodedSkin, SeekSkinKey>((ref, key) async {
-      final style = key.style;
-      final spec = style.spec;
-      final packageDir = style.packageDir;
-      if (spec == null || !style.isReadable || packageDir == null) {
-        return DecodedSkin();
-      }
-      final files = ref.read(pluginFilesProvider);
-      final loader = ref.read(seekSkinLoaderProvider);
-      final dpr = normalizeSkinDpr(key.dpr);
-      return _decodeQueued(ref, (isCancelled) async {
-        final assets = <String, Uint8List>{};
-        for (final path in referencedAssets(spec)) {
-          final name = assetNameOf(path);
-          if (name == null) continue;
-          Uint8List? bytes;
-          try {
-            bytes = await files.readAssetAt(style.installId, packageDir, name);
-          } on Object catch (e) {
-            // Any read failure is a missing image, never an error state.
-            _log.warning('A skin asset read failed: ${e.runtimeType}');
-          }
-          if (bytes == null) {
-            _log.warning('A skin asset could not be read');
-          } else {
-            assets[name] = bytes;
-          }
-        }
-        return decodeSkin(
-          spec,
-          assets,
-          dpr,
-          loader: loader,
-          isCancelled: isCancelled,
-        );
-      });
-    }, retry: _noRetry);
 
 /// Whether [skin] still has a failure after the single timeout retry (decode,
 /// parse, header, missing asset, or a final timeout).

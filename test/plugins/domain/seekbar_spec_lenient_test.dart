@@ -198,8 +198,8 @@ void main() {
                 ),
               ).track
               as SquigTrack;
-      expect(t.amplitude, SquigAmplitude.mid);
-      expect(t.motion, SquigMotion.still);
+      expect(t.amplitude, SquiggleAmplitude.mid);
+      expect(t.motion, SquiggleMotion.still);
     });
 
     test('an unreadable track is the default flat track', () {

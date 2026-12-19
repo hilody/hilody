@@ -4,7 +4,7 @@ import 'dart:ui' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/fonts/data/font_storage.dart';
 import 'package:hilody/src/fonts/state/font_providers.dart';
-import 'package:hilody/src/playback/domain/plugin_seek_style.dart';
+import 'package:hilody/src/playback/domain/skin_seek_style.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -190,13 +190,14 @@ void main() {
     expect(h.store.read('app.theme'), 'dark');
   });
 
-  group('Seek bar row with a plugin style stored', () {
-    final key = 'plugin:${sampleId('neon')}';
+  group('Seek bar row with a skin style stored', () {
+    final key = 'skin:${sampleId('neon')}';
 
     Future<void> pump(
       WidgetTester tester,
-      FakeInstalledSeekStyles installed,
-    ) async {
+      FakeInstalledSeekStyles installed, {
+      String? stored,
+    }) async {
       final h = await pumpSettings(
         tester,
         location: SettingsPaths.appearance,
@@ -204,24 +205,24 @@ void main() {
         reduceMotion: true,
         overrides: [installed.asOverride],
       );
-      await h.store.write('playback.seek_bar_style', key);
+      await h.store.write('playback.seek_bar_style', stored ?? key);
       await tester.pumpAndSettle();
     }
 
-    testWidgets('shows the plugin name', (tester) async {
+    testWidgets('shows the skin name', (tester) async {
       await pump(tester, FakeInstalledSeekStyles([sampleStyle('neon')]));
       expect(find.text('Neon'), findsOneWidget);
       expect(find.text('Bars'), findsNothing);
     });
 
-    testWidgets('a missing plugin reads Bars, the stored value stays', (
+    testWidgets('a missing skin reads Bars, the stored value stays', (
       tester,
     ) async {
       await pump(tester, FakeInstalledSeekStyles(const []));
       expect(find.text('Bars'), findsOneWidget);
     });
 
-    testWidgets('an unreadable plugin reads Bars', (tester) async {
+    testWidgets('an unreadable skin reads Bars', (tester) async {
       await pump(
         tester,
         FakeInstalledSeekStyles([
@@ -232,11 +233,23 @@ void main() {
       expect(find.text('Neon'), findsNothing);
     });
 
-    testWidgets('while the plugins load the value is empty, not Bars', (
+    testWidgets('while the skins load the value is empty, not Bars', (
       tester,
     ) async {
       await pump(tester, FakeInstalledSeekStyles(null));
       expect(find.text('Bars'), findsNothing);
+      expect(find.text('Neon'), findsNothing);
+    });
+
+    testWidgets('a retired plugin:<id> stored value falls back to Bars', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FakeInstalledSeekStyles([sampleStyle('neon')]),
+        stored: 'plugin:${sampleId('neon')}',
+      );
+      expect(find.text('Bars'), findsOneWidget);
       expect(find.text('Neon'), findsNothing);
     });
   });

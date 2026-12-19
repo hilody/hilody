@@ -24,15 +24,12 @@ SeekStyleRender watchSeekRender(
   SeekStyleDraw draw,
 ) {
   final dpr = MediaQuery.devicePixelRatioOf(context);
-  final plugin = draw.plugin;
   final skin = draw.skin;
   return renderSeekStyle(
     draw,
     paint: ref.watch(seekPaintProvider),
     scheme: Theme.of(context).colorScheme,
-    decoded: plugin != null
-        ? ref.watch(seekSkinProvider(seekSkinKey(plugin, dpr)))
-        : skin != null
+    decoded: skin != null
         ? ref.watch(seekSkinStyleProvider(seekSkinStyleKey(skin, dpr)))
         : null,
   );

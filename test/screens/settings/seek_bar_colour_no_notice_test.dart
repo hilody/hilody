@@ -7,7 +7,7 @@ import 'package:hilody/src/screens/settings/settings_routes.dart';
 import '../../playback/support/seek_style_fixtures.dart';
 import 'support/settings_host.dart';
 
-String _key(String slug) => 'plugin:${sampleId(slug)}';
+String _key(String slug) => 'skin:${sampleId(slug)}';
 
 Future<void> _pump(
   WidgetTester tester,
@@ -29,12 +29,9 @@ Future<void> _pump(
 }
 
 void main() {
-  // The colour choice of a plugin lives in its own sheet; the page's Màu
+  // The colour choice of a skin lives in its own sheet; the page's Màu
   // section says nothing about it.
-  for (final (name, mine) in [
-    ('the plugin\'s colour', false),
-    ('mine', true),
-  ]) {
+  for (final (name, mine) in [('the skin\'s colour', false), ('mine', true)]) {
     testWidgets('Neon with $name: the Màu section has no notice', (
       tester,
     ) async {

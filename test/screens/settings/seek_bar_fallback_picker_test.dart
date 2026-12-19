@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
-import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_fallback_picker.dart';
+import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_skin_fallback_picker.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_previews.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 

@@ -104,13 +104,10 @@ CatalogEntry? _entry(JsonObject json, Uri url, bool Function(Uri) allowed) {
     return null;
   }
   if (apiVersion is! int || apiVersion < 1) return null;
-  // A seekbar plugin runs no code and contacts nothing: no hosts at all.
-  final hosts = kind == PluginKind.seekbar
-      ? _noHosts(json)
-      : _hosts(
-          json['hosts'],
-          wildcardsAllowed: kind?.allowsWildcardHosts ?? true,
-        );
+  final hosts = _hosts(
+    json['hosts'],
+    wildcardsAllowed: kind?.allowsWildcardHosts ?? true,
+  );
   final features = _features(json['features']);
   final author = _text(json['author'], max: 80, optional: true);
   final description = _text(
@@ -174,13 +171,6 @@ Uri? _reference(Object? value, Uri url, bool Function(Uri) allowed) {
     return null;
   }
   return allowed(resolved) ? resolved : null;
-}
-
-/// `hosts` of a seekbar entry: absent or empty; null for anything else.
-List<String>? _noHosts(JsonObject json) {
-  if (!json.containsKey('hosts')) return const [];
-  final value = json['hosts'];
-  return value is List && value.isEmpty ? const [] : null;
 }
 
 /// `features`: absent, or at most [maxEntryFeatures] names of 1 to
