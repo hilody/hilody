@@ -89,19 +89,28 @@ mutating settings, and clear on first write.
   (`SizedBox.shrink()`) with no Bars flash and no decode; `fallbackPending`
   never holds the band.
 - **Random per track (`seek_skin_random.dart`, `seek_skin_random_provider.dart`):**
-  requires at least 2 installed readable skins (`minReadableSkinsForRandom`).
+  when `playback.seek_skin_random_builtins` is off (default), requires at least
+  2 installed readable skins (`minReadableSkinsForRandom`) and picks only among
+  installed readable skins. When `playback.seek_skin_random_builtins` ("Gồm cả
+  kiểu có sẵn") is on, the pool includes every readable installed skin plus all
+  built-in styles in the grid (`randomBuiltinSeekBarStyles = SeekBarStyle.values`),
+  each drawn with its own `seekStyleTuningProvider` tuning, and the `< 2`
+  readable skins rule does not apply (random can be turned on with 0–1 skins).
   `lib/hilody.dart` listens to `seekRandomStateProvider` from startup; when
   `playback.seek_skin_random` is false, it attaches zero store or queue
   subscriptions. When enabled:
   - Stores the previous manual choice in `playback.seek_skin_before_random`
     (restored when random turns off, falling back to `bars` if removed).
-  - Picks one skin per queue entry in memory (never writes
-    `playback.seek_bar_style` per track), avoiding back-to-back repeats, and
-    pre-picks/preloads the next entry's skin (`seekRandomPreloadProvider`).
+  - Picks one style (`DrawnSeekStyle`: `DrawnBuiltin` or `DrawnSkin`) per queue
+    entry in memory (never writes `playback.seek_bar_style` per track), avoiding
+    back-to-back repeats, and pre-picks/preloads the next entry's skin
+    (`seekRandomSkinPreloadProvider`, skipping skin decode for built-ins).
   - Turning random off or selecting any style/skin manually updates
     `changeVersion` and clears random cleanly.
-  - Removing a skin down to `< 2` readable skins turns random off automatically
-    and restores `before_random`.
+  - Turning `playback.seek_skin_random_builtins` off while random is on with
+    `< 2` readable skins, or removing a skin down to `< 2` readable skins while
+    built-ins are excluded, turns random off automatically and restores
+    `before_random`.
 - **Origin and locks (`skin_style_origin.dart`):** all skin tuning goes through
   `SkinStyleOrigin` so defaults and locks travel together. Wave `feedback` and
   flat `effect` are locked off (`LockReason.skinEffects`);
@@ -186,7 +195,8 @@ mutating settings, and clear on first write.
 |---|---|---|
 | `playback.seek_bar_style` | `seekStyleChoiceSetting` / `seekStyleChoiceProvider` (`seekBarStyleSetting` built-in) | `bars` (default; `waveform` -> `bars`), `dots`, `line`, `mirror`, `squiggle`, `strands`, `flat`, or `skin:<installId>` (`isSkinInstallIdShape`); retired `plugin:<id>` ignored |
 | `playback.seek_bar_fallback` | `seekFallbackChoiceSetting` / `seekFallbackChoiceProvider` (`seekBarFallbackSetting` built-in) | `squiggle`, `strands`, `flat` (default), or `skin:<installId>`; retired `plugin:<id>` ignored |
-| `playback.seek_skin_random` | `seekSkinRandomSetting` / `seekSkinRandomProvider` | `bool` (default `false`); requires >= 2 readable installed skins |
+| `playback.seek_skin_random` | `seekSkinRandomSetting` / `seekSkinRandomProvider` | `bool` (default `false`); requires >= 2 readable installed skins unless `playback.seek_skin_random_builtins` is `true` |
+| `playback.seek_skin_random_builtins` | `seekSkinRandomBuiltinsSetting` / `seekSkinRandomBuiltinsProvider` | `bool` (default `false`); includes all built-in `SeekBarStyle.values` in the random pool and relaxes the `< 2` readable skins rule |
 | `playback.seek_skin_before_random` | `seekSkinBeforeRandomSetting` / `seekSkinBeforeRandomProvider` | Saved `SeekStyleChoice` restored when random turns off (`null` when unset) |
 | `playback.seek_bar_tuning` | `seekStyleTuningSetting` / `seekStyleTuningProvider` | Sparse `{styleId: {key: value}}`; wave (`density`/`rest`/`feedback`), squiggle (`amplitude`/`wavelength`/`motion`/`thumb`), strands (`count`/`amplitude`/`motion`/`thumb`), flat (`thickness`/`stroke`/`thumb`/`effect`), skin (`skin:<installId>`) `colour` (`plugin` \| `mine`); retired `plugin:<id>` entries dropped |
 | `playback.seek_bar_paint` | `seekPaintSetting` / `seekPaintProvider` | `{mode: solid\|gradient\|height, a: app\|#RRGGBB, b: app\|#RRGGBB}` |

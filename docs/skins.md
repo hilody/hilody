@@ -190,8 +190,9 @@ UI lives in `lib/src/screens/skins/` (`SkinPaths`: `/settings/skins`,
   catalog, decode (`SKINDEC`), write new `v<version>-<ms>/`, switch row in DB,
   then delete old folder.
 - **Removal (`removeSkinFlow`):** asks confirmation (warning explicitly when
-  random mode is on and removing this skin leaves `< 2` readable skins), removes
-  row + folder via `SkinRemover`, and resets `playback.seek_bar_style` /
-  `playback.seek_bar_fallback` via `resetSeekBarAfterRemoval` if they pointed at
-  the removed skin. `seekRandomStateProvider` automatically turns random off
-  when `< 2` readable skins remain.
+  random mode is on, `playback.seek_skin_random_builtins` is off, and removing
+  this skin leaves `< 2` readable skins), removes row + folder via `SkinRemover`,
+  and resets `playback.seek_bar_style` / `playback.seek_bar_fallback` via
+  `resetSeekBarAfterRemoval` if they pointed at the removed skin.
+  `seekRandomStateProvider` automatically turns random off when
+  `playback.seek_skin_random_builtins` is off and `< 2` readable skins remain.

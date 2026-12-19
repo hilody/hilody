@@ -1295,6 +1295,51 @@ void main() {
           harness.container.read(seekStyleChoiceProvider),
           const BuiltinSeekStyle(SeekBarStyle.dots),
         );
+
+        // Third case: random is ON with 2 skins, user starts Install and use,
+        // then enables "Include built-in styles" before install completes ->
+        // install completion must not turn random off or overwrite the choice.
+        final held3 = sampleHeldSkin(
+          token: 'tok-superseded-builtins',
+          installId: aurora.installId,
+          package: sampleSkinPackage(id: 'aurora', name: 'Aurora'),
+        );
+        final gate3 = Completer<SkinInstallResult>();
+        fixture.skinOps.onPrepareRepo = (_, _) async => Ok(held3);
+        fixture.skinOps.onInstall = (_) => gate3.future;
+
+        unawaited(
+          harness.router.push(
+            SkinPaths.preview,
+            extra: CatalogSkinPreviewTarget(aurora),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Install and use'));
+        await tester.pump();
+        await tester.tap(byIconButton('Back'));
+        await tester.pumpAndSettle();
+
+        await harness.container
+            .read(seekRandomStateProvider.notifier)
+            .setIncludeBuiltins(true)
+            .persisted;
+        await tester.pump();
+
+        gate3.complete(
+          SkinInstalled(aurora.installId, InstallOutcome.installed),
+        );
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+
+        expect(harness.container.read(seekSkinRandomBuiltinsProvider), isTrue);
+        expect(harness.container.read(seekSkinRandomProvider), isTrue);
+        expect(
+          harness.container.read(seekStyleChoiceProvider),
+          const BuiltinSeekStyle(SeekBarStyle.dots),
+        );
       },
     );
 
@@ -1654,6 +1699,54 @@ void main() {
         );
         await tester.pump();
 
+        await tester.tap(byIconButton('Remove skin'));
+        await tester.pumpAndSettle();
+        expect(find.text('Remove Neon?'), findsOneWidget);
+        expect(
+          find.textContaining(
+            'Random skin will turn off with fewer than 2 readable skins left.',
+          ),
+          findsNothing,
+        );
+        await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+        await tester.pumpAndSettle();
+      },
+    );
+
+    testWidgets(
+      'removal confirmation omits random-off warning when include built-in styles is on even with <2 readable skins left',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Neon',
+          state: SkinStoreItemState.installed,
+        );
+        final vinyl = skinStoreItemOf(
+          2,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        );
+        final store = MemorySettingsStore();
+        await store.write(seekSkinRandomSetting.key, true);
+        await store.write(seekSkinRandomBuiltinsSetting.key, true);
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon, vinyl],
+        );
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          store: store,
+          reduceMotion: true,
+        );
+        await tester.pump();
+
+        // 2 skins installed, random ON, includeBuiltins ON -> removing 1 leaves
+        // 1 skin, but random stays ON because built-in styles are included ->
+        // NO random-off warning appears.
         await tester.tap(byIconButton('Remove skin'));
         await tester.pumpAndSettle();
         expect(find.text('Remove Neon?'), findsOneWidget);

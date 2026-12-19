@@ -11,6 +11,7 @@ import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/domain/queue_state.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
+import 'package:hilody/src/playback/domain/seek_skin_random.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/domain/seek_style_resolver.dart';
 import 'package:hilody/src/playback/domain/skin_seek_style.dart';
@@ -36,6 +37,9 @@ import '../../support/memory_settings_store.dart';
 import '../support/fake_skin_codec.dart';
 
 String _skinId(int n) => 'skin-${n.toRadixString(16).padLeft(32, '0')}';
+
+InstalledSkinSeekStyle _drawnSkin(DrawnSeekStyle? drawn) =>
+    (drawn! as DrawnSkin).skin;
 
 const _spriteSpec = SeekbarSpec(
   track: WaveTrack(kind: WaveKind.bars),
@@ -130,10 +134,15 @@ class _RecordingStore extends MemorySettingsStore {
 
 class _ThrowingWriteStore extends MemorySettingsStore {
   bool failWrites = false;
+  Set<String> failKeys = const {};
+  int writeCount = 0;
 
   @override
   Future<void> write(String key, Object? value) {
-    if (failWrites) return Future.error(StateError('disk full on $key'));
+    writeCount++;
+    if (failWrites || failKeys.contains(key)) {
+      return Future.error(StateError('disk full on $key'));
+    }
     return super.write(key, value);
   }
 }
@@ -308,74 +317,79 @@ void main() {
       await pumpEventQueue();
       store.writtenKeys.clear();
 
-      final on10 = container.read(seekRandomStyleProvider)!;
+      final on10 = _drawnSkin(container.read(seekRandomStyleProvider));
       expect({
         s1.installId,
         s2.installId,
         s3.installId,
       }, contains(on10.installId));
-      final preloadedFor20 = container.read(seekRandomStateProvider).next;
-      expect(preloadedFor20, isNotNull);
-      expect(preloadedFor20!.installId, isNot(on10.installId));
+      final preloadedFor20 = _drawnSkin(
+        container.read(seekRandomStateProvider).next,
+      );
+      expect(preloadedFor20.installId, isNot(on10.installId));
 
       // Pause / seek: queue emits same current entry -> keeps exact skin.
       queueController.add(_queue([10, 20, 30], 0));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), on10);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(on10));
 
       // Repeat-one: same current entry, no next preload, repeating keeps skin.
       queueController.add(_queue([10, 20, 30], 0, repeat: RepeatMode.one));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), on10);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(on10));
       expect(container.read(seekRandomStateProvider).next, isNull);
 
       // Counted repeat (repeatTimes > 0): keeps skin, no next preload.
       queueController.add(_queue([10, 20, 30], 0, repeatTimes: 2));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), on10);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(on10));
       expect(container.read(seekRandomStateProvider).next, isNull);
 
       // Back to normal repeat off -> next entry 20 gets pre-picked.
       queueController.add(_queue([10, 20, 30], 0));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), on10);
-      final expected20 = container.read(seekRandomStateProvider).next!;
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(on10));
+      final expected20 = _drawnSkin(
+        container.read(seekRandomStateProvider).next,
+      );
       expect(expected20.installId, isNot(on10.installId));
 
       // Next (10 -> 20): promotes preloaded skin, never repeats on10.
       queueController.add(_queue([10, 20, 30], 1));
       await pumpEventQueue();
-      final on20 = container.read(seekRandomStyleProvider)!;
+      final on20 = _drawnSkin(container.read(seekRandomStyleProvider));
       expect(on20, expected20);
       expect(on20.installId, isNot(on10.installId));
 
       // Previous (20 -> 10): picks a new skin, never repeats on20.
       queueController.add(_queue([10, 20, 30], 0));
       await pumpEventQueue();
-      final backOn10 = container.read(seekRandomStyleProvider)!;
+      final backOn10 = _drawnSkin(container.read(seekRandomStyleProvider));
       expect(backOn10.installId, isNot(on20.installId));
 
       // Jump (10 -> 30): picks a new skin, never repeats backOn10.
       queueController.add(_queue([10, 20, 30], 2, repeat: RepeatMode.all));
       await pumpEventQueue();
-      final on30 = container.read(seekRandomStyleProvider)!;
+      final on30 = _drawnSkin(container.read(seekRandomStyleProvider));
       expect(on30.installId, isNot(backOn10.installId));
       // Repeat-all at last item preloads wrap-around entry 10.
-      final preloadedWrap = container.read(seekRandomStateProvider).next!;
+      final preloadedWrap = _drawnSkin(
+        container.read(seekRandomStateProvider).next,
+      );
       expect(container.read(seekRandomStateProvider).nextEntryId, 10);
       expect(preloadedWrap.installId, isNot(on30.installId));
 
       // Repeat-all wrap (30 -> 10): promotes preloadedWrap, never repeats on30.
       queueController.add(_queue([10, 20, 30], 0, repeat: RepeatMode.all));
       await pumpEventQueue();
-      final wrapped10 = container.read(seekRandomStyleProvider)!;
+      final wrapped10 = _drawnSkin(container.read(seekRandomStyleProvider));
       expect(wrapped10, preloadedWrap);
       expect(wrapped10.installId, isNot(on30.installId));
 
       // Shuffle toggled on while staying on entry 10: keeps wrapped10, updates next to 30.
       queueController.add(_queue([10, 30, 20], 0, shuffled: true));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), wrapped10);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(wrapped10));
       expect(container.read(seekRandomStateProvider).nextEntryId, 30);
 
       // Advance in shuffled order (10 -> 30 -> 20 with RepeatMode.allShuffled):
@@ -383,10 +397,12 @@ void main() {
         _queue([10, 30, 20], 2, shuffled: true, repeat: RepeatMode.allShuffled),
       );
       await pumpEventQueue();
-      final endOfPass = container.read(seekRandomStyleProvider)!;
+      final endOfPass = _drawnSkin(container.read(seekRandomStyleProvider));
       expect(endOfPass.installId, isNot(wrapped10.installId));
       // End of allShuffled pass preloads a standby skin (nextEntryId == null).
-      final standbyNext = container.read(seekRandomStateProvider).next!;
+      final standbyNext = _drawnSkin(
+        container.read(seekRandomStateProvider).next,
+      );
       expect(container.read(seekRandomStateProvider).nextEntryId, isNull);
       expect(standbyNext.installId, isNot(endOfPass.installId));
 
@@ -395,7 +411,7 @@ void main() {
         _queue([30, 10, 20], 0, shuffled: true, repeat: RepeatMode.allShuffled),
       );
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), standbyNext);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(standbyNext));
 
       // Zero per-song writes to playback.seek_bar_style.
       expect(store.writtenKeys, isNot(contains('playback.seek_bar_style')));
@@ -430,11 +446,12 @@ void main() {
       await pumpEventQueue();
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
 
-      var prev = container.read(seekRandomStyleProvider)!.installId;
+      var prev = _drawnSkin(container.read(seekRandomStyleProvider)).installId;
       for (var i = 1; i <= 20; i++) {
         queueController.add(_queue(ids, i));
         await pumpEventQueue();
-        final cur = container.read(seekRandomStyleProvider)!.installId;
+        final cur = _drawnSkin(container.read(seekRandomStyleProvider))
+            .installId;
         expect(cur, isNot(prev), reason: 'repeated at step $i');
         prev = cur;
       }
@@ -493,7 +510,7 @@ void main() {
           queueController.add(_queue([1, 2, 3, 4], i));
           await pumpEventQueue();
         }
-        final picked = container.read(seekRandomStyleProvider)!;
+        final picked = _drawnSkin(container.read(seekRandomStyleProvider));
         seen.add(picked.installId);
         expect(picked.isReadable, isTrue);
         expect(picked.installId, isNot(pkgBroken.installId));
@@ -539,7 +556,7 @@ void main() {
       container.listen(seekRandomStyleProvider, (_, _) {});
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
       final idlePick = container.read(seekRandomStyleProvider);
-      expect(idlePick, s1);
+      expect(idlePick, DrawnSkin(s1));
       expect(playerCreated, isFalse);
       expect(queueBuilds, 0);
 
@@ -550,8 +567,8 @@ void main() {
       expect(queueBuilds, 1);
       queueController.add(_queue([10, 20], 0));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), s1);
-      expect(container.read(seekRandomStateProvider).next, s2);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s1));
+      expect(container.read(seekRandomStateProvider).next, DrawnSkin(s2));
     });
 
     test('entry change during skin list reload goes pending, promotes matching next, and never keeps old skin on multi-jump, queue replace, or removed next', () async {
@@ -589,8 +606,8 @@ void main() {
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
 
       // Entry 10 has Alpha (s1), pre-picked Beta (s2) for entry 20.
-      expect(container.read(seekRandomStyleProvider), s1);
-      expect(container.read(seekRandomStateProvider).next, s2);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s1));
+      expect(container.read(seekRandomStateProvider).next, DrawnSkin(s2));
       expect(container.read(seekRandomStateProvider).nextEntryId, 20);
 
       // Case 1: data -> loading (no value) -> 10 -> 20 (matches next B) -> data.
@@ -598,7 +615,7 @@ void main() {
       // s3 instead of promoting the stashed s2.
       fakeSkins.emitLoading();
       // Same entry 10 while loading still holds s1.
-      expect(container.read(seekRandomStyleProvider), s1);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s1));
 
       queueController.add(_queue([10, 20, 30, 40], 1));
       await pumpEventQueue();
@@ -610,13 +627,13 @@ void main() {
       final picksBeforeReturn = pickCalls;
       fakeSkins.emit([s1, s2, s3]);
       // Data back with s2 still readable -> promotes pre-picked s2 (not fresh s3!).
-      expect(container.read(seekRandomStyleProvider), s2);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s2));
       expect(container.read(seekRandomStateProvider).currentEntryId, 20);
       // Only entry 30's next was picked; entry 20's current came from promotion.
       expect(pickCalls - picksBeforeReturn, 1);
 
       // Case 2: multi-jump during reload (20 -> 30 -> 40) -> pending -> never keeps s2.
-      final on20 = container.read(seekRandomStyleProvider)!;
+      final on20 = _drawnSkin(container.read(seekRandomStyleProvider));
       fakeSkins.emitLoading();
       queueController.add(_queue([10, 20, 30, 40], 2));
       await pumpEventQueue();
@@ -627,7 +644,7 @@ void main() {
       expect(container.read(seekRandomResolvedStyleProvider).shownMain, isNull);
 
       fakeSkins.emit([s1, s2, s3]);
-      final on40 = container.read(seekRandomStyleProvider)!;
+      final on40 = _drawnSkin(container.read(seekRandomStyleProvider));
       expect(on40.installId, isNot(on20.installId));
       expect(container.read(seekRandomStateProvider).currentEntryId, 40);
 
@@ -639,9 +656,11 @@ void main() {
       expect(container.read(seekRandomResolvedStyleProvider).shownMain, isNull);
 
       fakeSkins.emit([s1, s2, s3]);
-      final on100 = container.read(seekRandomStyleProvider)!;
+      final on100 = _drawnSkin(container.read(seekRandomStyleProvider));
       expect(on100.installId, isNot(on40.installId));
-      final prePickedFor200 = container.read(seekRandomStateProvider).next!;
+      final prePickedFor200 = _drawnSkin(
+        container.read(seekRandomStateProvider).next,
+      );
       expect(container.read(seekRandomStateProvider).nextEntryId, 200);
 
       // Case 4: pre-picked next B removed during reload while advancing 100 -> 200.
@@ -656,7 +675,7 @@ void main() {
           if (s.installId != prePickedFor200.installId) s,
       ];
       fakeSkins.emit(remaining);
-      final on200 = container.read(seekRandomStyleProvider)!;
+      final on200 = _drawnSkin(container.read(seekRandomStyleProvider));
       expect(on200.installId, isNot(on100.installId));
       expect(on200.installId, isNot(prePickedFor200.installId));
       expect(container.read(seekRandomStateProvider).currentEntryId, 200);
@@ -692,8 +711,8 @@ void main() {
       queueController.add(_queue([10, 20, 30], 0));
       await pumpEventQueue();
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
-      expect(container.read(seekRandomStyleProvider), s1);
-      expect(container.read(seekRandomStateProvider).next, s2);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s1));
+      expect(container.read(seekRandomStateProvider).next, DrawnSkin(s2));
       expect(container.read(seekRandomStateProvider).nextEntryId, 20);
 
       // List starts reloading; user inserts entry 99 next, then advances 10 -> 99
@@ -701,7 +720,7 @@ void main() {
       fakeSkins.emitLoading();
       queueController.add(_queue([10, 99, 20, 30], 0));
       await pumpEventQueue();
-      expect(container.read(seekRandomStateProvider).next, s2);
+      expect(container.read(seekRandomStateProvider).next, DrawnSkin(s2));
       expect(container.read(seekRandomStateProvider).nextEntryId, 99);
 
       queueController.add(_queue([10, 99, 20, 30], 1));
@@ -711,7 +730,7 @@ void main() {
       // Fresh pick would choose s3; promotion must keep s2 for entry 99.
       pickLast = true;
       fakeSkins.emit([s1, s2, s3]);
-      expect(container.read(seekRandomStyleProvider), s2);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s2));
       expect(container.read(seekRandomStateProvider).currentEntryId, 99);
     });
 
@@ -744,7 +763,7 @@ void main() {
       await pumpEventQueue();
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
 
-      expect(container.read(seekRandomStyleProvider), sA);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(sA));
       expect(
         container.read(seekRandomResolvedStyleProvider).shownMain,
         DrawnSkin(sA),
@@ -752,7 +771,7 @@ void main() {
 
       // List reloads without a value; same entry keeps sA while healthy.
       fakeSkins.emitLoading();
-      expect(container.read(seekRandomStyleProvider), sA);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(sA));
       expect(
         container.read(seekRandomResolvedStyleProvider).shownMain,
         DrawnSkin(sA),
@@ -762,7 +781,7 @@ void main() {
       container
           .read(skinDecodeFailuresProvider.notifier)
           .markFailed(_skin(1, name: 'Alpha', version: 99));
-      expect(container.read(seekRandomStyleProvider), sA);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(sA));
       expect(
         container.read(seekRandomResolvedStyleProvider).shownMain,
         DrawnSkin(sA),
@@ -828,8 +847,10 @@ void main() {
       );
       addTearDown(preloadSub.close);
 
-      final cur = container.read(seekRandomStyleProvider)!;
-      final initialNext = container.read(seekRandomStateProvider).next!;
+      final cur = _drawnSkin(container.read(seekRandomStyleProvider));
+      final initialNext = _drawnSkin(
+        container.read(seekRandomStateProvider).next,
+      );
       final keyCur = seekSkinStyleKey(cur, 1.0);
       final keyNext = seekSkinStyleKey(initialNext, 1.0);
       await until(
@@ -846,8 +867,11 @@ void main() {
       // Play next inserts entry 99 right after 10 -> nextEntryId changes 20 -> 99.
       queueController.add(_queue([10, 99, 20, 30], 0));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), cur);
-      expect(container.read(seekRandomStateProvider).next, initialNext);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(cur));
+      expect(
+        container.read(seekRandomStateProvider).next,
+        DrawnSkin(initialNext),
+      );
       expect(container.read(seekRandomStateProvider).nextEntryId, 99);
       expect(loader.calls.length, callsBeforeEdit);
       expect(decodedNext.isDisposed, isFalse);
@@ -855,8 +879,11 @@ void main() {
       // Remove upcoming entry 99 and 20 -> nextEntryId changes 99 -> 30.
       queueController.add(_queue([10, 30], 0));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), cur);
-      expect(container.read(seekRandomStateProvider).next, initialNext);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(cur));
+      expect(
+        container.read(seekRandomStateProvider).next,
+        DrawnSkin(initialNext),
+      );
       expect(container.read(seekRandomStateProvider).nextEntryId, 30);
       expect(loader.calls.length, callsBeforeEdit);
       expect(decodedNext.isDisposed, isFalse);
@@ -864,7 +891,7 @@ void main() {
       // Advancing 10 -> 30 promotes the still-decoded next skin with zero re-decode.
       queueController.add(_queue([10, 30], 1));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), initialNext);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(initialNext));
       expect(
         identical(
           container.read(seekSkinStyleProvider(keyNext)).requireValue,
@@ -919,8 +946,8 @@ void main() {
       );
       addTearDown(preloadSub.close);
 
-      expect(container.read(seekRandomStyleProvider), s1);
-      expect(container.read(seekRandomStateProvider).next, s2);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s1));
+      expect(container.read(seekRandomStateProvider).next, DrawnSkin(s2));
 
       final key1 = seekSkinStyleKey(s1, 2.0);
       final key2 = seekSkinStyleKey(s2, 2.0);
@@ -947,7 +974,7 @@ void main() {
       queueController.add(_queue([10, 20], 1));
       await pumpEventQueue();
 
-      expect(container.read(seekRandomStyleProvider), s2);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s2));
       // s2 is ALREADY synchronously ready with the exact same DecodedSkin
       // instance (zero re-decode, zero flash).
       final afterSwitch2 = container.read(seekSkinStyleProvider(key2));
@@ -1078,7 +1105,7 @@ void main() {
       // and zero extra decodes.
       final kept = await setupPendingSwitch();
       kept.fakeSkins.emit([kept.s1, kept.s2]);
-      expect(kept.container.read(seekRandomStyleProvider), kept.s2);
+      expect(kept.container.read(seekRandomStyleProvider), DrawnSkin(kept.s2));
       expect(kept.decoded2.isDisposed, isFalse);
       expect(
         identical(
@@ -1099,11 +1126,13 @@ void main() {
       );
       expect(jumped.decoded2.isDisposed, isTrue);
 
-      // Drop on random turned off while pending.
+      // Drop on random turned off while pending (via manual style choice, since
+      // setEnabled is refused while the installed skin list is loading).
       final turnedOff = await setupPendingSwitch();
       await turnedOff.container
           .read(seekRandomStateProvider.notifier)
-          .setEnabled(false);
+          .chooseStyle(const BuiltinSeekStyle(SeekBarStyle.dots))
+          .persisted;
       await until(
         () => turnedOff.decoded2.isDisposed,
         what: 'pending s2 disposed on random off',
@@ -1198,8 +1227,11 @@ void main() {
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
 
       // Initially picked s1 as current and s2BrokenNext as next.
-      expect(container.read(seekRandomStyleProvider), s1);
-      expect(container.read(seekRandomStateProvider).next, s2BrokenNext);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s1));
+      expect(
+        container.read(seekRandomStateProvider).next,
+        DrawnSkin(s2BrokenNext),
+      );
 
       // Preloader decodes s2BrokenNext -> decode fails -> marked failed ->
       // random state immediately picks s3 as replacement next and preloads it!
@@ -1210,7 +1242,7 @@ void main() {
       addTearDown(preloadSub.close);
 
       await until(
-        () => container.read(seekRandomStateProvider).next == s3,
+        () => container.read(seekRandomStateProvider).next == DrawnSkin(s3),
         what: 'broken next replaced with s3',
       );
       final key3 = seekSkinStyleKey(s3, 1.0);
@@ -1226,7 +1258,7 @@ void main() {
       // Switching to entry 20 shows s3 immediately!
       queueController.add(_queue([10, 20], 1));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), s3);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s3));
     });
 
     test('preload decode AsyncError logs warning and marks failed by stamp; cancelled decode error is ignored', () async {
@@ -1285,7 +1317,7 @@ void main() {
       queueController.add(_queue([10, 20], 0));
       await pumpEventQueue();
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
-      expect(container.read(seekRandomStateProvider).next, s2Crash);
+      expect(container.read(seekRandomStateProvider).next, DrawnSkin(s2Crash));
 
       final preloadSub = container.listen(
         seekRandomSkinPreloadProvider(1.0),
@@ -1294,7 +1326,7 @@ void main() {
       addTearDown(preloadSub.close);
 
       await until(
-        () => container.read(seekRandomStateProvider).next == s3,
+        () => container.read(seekRandomStateProvider).next == DrawnSkin(s3),
         what: 'crashing next replaced with s3',
       );
       expect(
@@ -1404,7 +1436,10 @@ void main() {
       await microContainer
           .read(seekRandomStateProvider.notifier)
           .setEnabled(true);
-      expect(microContainer.read(seekRandomStateProvider).next, s5PreFailed);
+      expect(
+        microContainer.read(seekRandomStateProvider).next,
+        DrawnSkin(s5PreFailed),
+      );
 
       // Settle s5PreFailed's decode provider into AsyncError before preloader
       // attaches to it.
@@ -1464,7 +1499,7 @@ void main() {
 
       container.listen(seekRandomStyleProvider, (_, _) {});
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
-      expect(container.read(seekRandomStyleProvider), s1);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s1));
       expect(
         container.read(seekRandomResolvedStyleProvider).shownMain,
         DrawnSkin(s1),
@@ -1564,7 +1599,7 @@ void main() {
       container.listen(seekRandomStyleProvider, (_, _) {});
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
       final pickedBefore = container.read(seekRandomStyleProvider);
-      expect(pickedBefore, s1);
+      expect(pickedBefore, DrawnSkin(s1));
 
       // Manual pick while random is on.
       final result = container
@@ -1691,7 +1726,7 @@ void main() {
       await pumpEventQueue();
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
 
-      expect(container.read(seekRandomStyleProvider), waveSkin);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(waveSkin));
 
       // Hidden D10 check: Now Playing's resolvedSeekStyleProvider and
       // seekMainDrawProvider still draw the stored style (Dots), untouched.
@@ -1718,7 +1753,7 @@ void main() {
       // Switch to entry 20 -> picks flatSkin -> does NOT fall back to ★.
       queueController.add(_queue([10, 20], 1));
       await pumpEventQueue();
-      expect(container.read(seekRandomStyleProvider), flatSkin);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(flatSkin));
       final previewFlat = container.read(seekSkinsPreviewDrawProvider);
       expect(previewFlat.fallbackShown, isFalse);
       expect(previewFlat.draw?.drawn, DrawnSkin(flatSkin));
@@ -1954,7 +1989,7 @@ void main() {
 
       container.listen(seekRandomStateProvider, (_, _) {});
       await container.read(seekRandomStateProvider.notifier).setEnabled(true);
-      expect(container.read(seekRandomStyleProvider), waveSkin);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(waveSkin));
 
       // Read random preview before playerCreatedProvider flips true.
       final previewSub = container.listen(
@@ -2101,4 +2136,932 @@ void main() {
       expect(settledNone.fallbackShown, isTrue);
     });
   });
+
+  group('include built-in styles in random pool', () {
+    test('seekSkinRandomBuiltinsSetting defaults off, round-trips bool, refuses garbage', () async {
+      final store = MemorySettingsStore();
+      expect(readSetting(store, seekSkinRandomBuiltinsSetting), isFalse);
+
+      await writeSetting(store, seekSkinRandomBuiltinsSetting, true);
+      expect(store.read('playback.seek_skin_random_builtins'), isTrue);
+      expect(readSetting(store, seekSkinRandomBuiltinsSetting), isTrue);
+
+      await store.write('playback.seek_skin_random_builtins', 'yes');
+      expect(readSetting(store, seekSkinRandomBuiltinsSetting), isFalse);
+    });
+
+    test('domain pool includes all readable skins plus every SeekBarStyle in the grid (including flat) when enabled', () {
+      final s1 = _skin(1, name: 'Alpha');
+      final s2 = _skin(2, name: 'Beta');
+      final pool = randomSeekStylePool([s1, s2], includeBuiltins: true);
+
+      expect(pool, [
+        SkinSeekStyle(s1.installId),
+        SkinSeekStyle(s2.installId),
+        for (final style in SeekBarStyle.values) BuiltinSeekStyle(style),
+      ]);
+      expect(pool, contains(const BuiltinSeekStyle(SeekBarStyle.flat)));
+      expect(pool.length, 2 + SeekBarStyle.values.length);
+
+      // Picking every index covers both skins and every built-in (incl. flat).
+      final picked = {
+        for (var i = 0; i < pool.length; i++)
+          pickRandomSeekStyle(
+            [s1, s2],
+            includeBuiltins: true,
+            nextInt: (_) => i,
+          ),
+      };
+      expect(picked, pool.toSet());
+    });
+
+    test('domain picking with 0 skins and includeBuiltins on picks built-ins without repeating exclude', () {
+      final first = pickRandomSeekStyle(
+        const [],
+        includeBuiltins: true,
+        nextInt: (_) => 0,
+      );
+      expect(first, const BuiltinSeekStyle(SeekBarStyle.bars));
+
+      final second = pickRandomSeekStyle(
+        const [],
+        includeBuiltins: true,
+        exclude: first,
+        nextInt: (_) => 0,
+      );
+      expect(second, const BuiltinSeekStyle(SeekBarStyle.dots));
+      expect(second, isNot(first));
+
+      // Selecting the last candidate reaches SeekBarStyle.flat.
+      final last = pickRandomSeekStyle(
+        const [],
+        includeBuiltins: true,
+        nextInt: (max) => max - 1,
+      );
+      expect(last, const BuiltinSeekStyle(SeekBarStyle.flat));
+    });
+
+    test(
+      'domain picking with includeBuiltins off only considers readable skins',
+      () {
+        final s1 = _skin(1, name: 'Alpha');
+        final s2 = _skin(2, name: 'Beta');
+
+        expect(randomSeekStylePool([s1], includeBuiltins: false), [
+          SkinSeekStyle(s1.installId),
+        ]);
+        expect(
+          pickRandomSeekStyle(
+            const [],
+            includeBuiltins: false,
+            nextInt: (_) => 0,
+          ),
+          isNull,
+        );
+        expect(
+          pickRandomSeekStyle([s1], includeBuiltins: false, nextInt: (_) => 0),
+          isNull,
+        );
+
+        final picked = {
+          for (var i = 0; i < 4; i++)
+            pickRandomSeekStyle(
+              [s1, s2],
+              includeBuiltins: false,
+              nextInt: (_) => i,
+            ),
+        };
+        expect(picked, {
+          SkinSeekStyle(s1.installId),
+          SkinSeekStyle(s2.installId),
+        });
+      },
+    );
+
+    test('enabling random with 1 skin and includeBuiltins on succeeds and alternates without repeats', () async {
+      final store = MemorySettingsStore();
+      final queueController = _ReplayQueue();
+      addTearDown(queueController.close);
+
+      final s1 = _skin(1, name: 'Alpha');
+      const scripted = [0, 0, 1];
+      var pickCalls = 0;
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1]))),
+          ),
+          playerCreatedProvider.overrideWithValue(true),
+          queueViewProvider.overrideWith((ref) => queueController.stream),
+          seekSkinRandomPickProvider.overrideWithValue((max) {
+            final idx = pickCalls < scripted.length ? scripted[pickCalls] : 0;
+            pickCalls++;
+            return idx % max;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(seekRandomStateProvider, (_, _) {});
+      queueController.add(_queue([10, 20, 30], 0));
+      await pumpEventQueue();
+
+      // With built-ins off and 1 skin, enabling fails.
+      expect(
+        await container.read(seekRandomStateProvider.notifier).setEnabled(true),
+        isFalse,
+      );
+      expect(container.read(seekSkinRandomProvider), isFalse);
+      expect(pickCalls, 0);
+
+      // Turn built-ins on -> enabling random succeeds with only 1 skin!
+      final builtinsResult = container
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(true);
+      await builtinsResult.persisted;
+      expect(builtinsResult.turnedOffRandom, isFalse);
+
+      expect(
+        await container.read(seekRandomStateProvider.notifier).setEnabled(true),
+        isTrue,
+      );
+      expect(container.read(seekSkinRandomProvider), isTrue);
+      expect(container.read(seekRandomStateProvider).active, isTrue);
+
+      // Call 1 (current, excluding default bars): index 0 -> DrawnSkin(s1).
+      // Call 2 (next for 20, excluding s1): index 0 -> DrawnBuiltin(bars).
+      expect(pickCalls, 2);
+      final on10 = container.read(seekRandomStyleProvider)!;
+      expect(on10, DrawnSkin(s1));
+      final on20Pre = container.read(seekRandomStateProvider).next;
+      expect(on20Pre, const DrawnBuiltin(SeekBarStyle.bars));
+
+      // Switch track 10 -> 20: promotes prepared DrawnBuiltin(bars) without
+      // redrawing current; call 3 picks next for 30 (excluding bars, index 1
+      // of [s1, dots, ...] -> DrawnBuiltin(dots)). A fresh redraw for 20
+      // would have consumed call 3 for current (picking dots) and made 4
+      // total calls instead of 3.
+      queueController.add(_queue([10, 20, 30], 1));
+      await pumpEventQueue();
+      expect(
+        container.read(seekRandomStyleProvider),
+        const DrawnBuiltin(SeekBarStyle.bars),
+      );
+      expect(
+        container.read(seekRandomStateProvider).next,
+        const DrawnBuiltin(SeekBarStyle.dots),
+      );
+      expect(pickCalls, 3);
+
+      // Switch track 20 -> 30: promotes DrawnBuiltin(dots) with no new pick.
+      queueController.add(_queue([10, 20, 30], 2));
+      await pumpEventQueue();
+      expect(
+        container.read(seekRandomStyleProvider),
+        const DrawnBuiltin(SeekBarStyle.dots),
+      );
+      expect(pickCalls, 3);
+    });
+
+    test('disabling includeBuiltins while random is on with < 2 skins turns random off and restores prior style', () async {
+      final store = MemorySettingsStore();
+      await store.write('playback.seek_bar_style', 'dots');
+      final s1 = _skin(1, name: 'Alpha');
+
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1]))),
+          ),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(seekRandomStateProvider, (_, _) {});
+      await container
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(true)
+          .persisted;
+      expect(
+        await container.read(seekRandomStateProvider.notifier).setEnabled(true),
+        isTrue,
+      );
+      expect(container.read(seekRandomStateProvider).active, isTrue);
+
+      // Disabling built-ins with only 1 readable skin turns random off!
+      final offResult = container
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(false);
+      await offResult.persisted;
+      expect(offResult.turnedOffRandom, isTrue);
+      expect(container.read(seekSkinRandomBuiltinsProvider), isFalse);
+      expect(container.read(seekSkinRandomProvider), isFalse);
+      expect(container.read(seekRandomStateProvider).active, isFalse);
+      expect(
+        container.read(seekStyleChoiceProvider),
+        const BuiltinSeekStyle(SeekBarStyle.dots),
+      );
+      expect(container.read(seekSkinBeforeRandomProvider), isNull);
+    });
+
+    test('removing skins below 2 while includeBuiltins is on keeps random on and replaces removed active skin with built-in', () async {
+      final store = MemorySettingsStore();
+      final s1 = _skin(1, name: 'Alpha');
+      final s2 = _skin(2, name: 'Beta');
+      final fakeSkins = _FakeInstalledSkins(
+        AsyncData(InstalledSkinSeekStyles([s1, s2])),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(() => fakeSkins),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(seekRandomStateProvider, (_, _) {});
+      await container
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(true)
+          .persisted;
+      await container.read(seekRandomStateProvider.notifier).setEnabled(true);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s1));
+
+      // Remove s2 -> 1 skin remains -> random stays ON.
+      fakeSkins.emit([s1]);
+      expect(container.read(seekSkinRandomProvider), isTrue);
+      expect(container.read(seekRandomStateProvider).active, isTrue);
+      expect(container.read(seekRandomStyleProvider), DrawnSkin(s1));
+
+      // Remove s1 too -> 0 skins remain -> random STILL stays ON and picks a built-in!
+      fakeSkins.emit(const []);
+      expect(container.read(seekSkinRandomProvider), isTrue);
+      expect(container.read(seekRandomStateProvider).active, isTrue);
+      expect(container.read(seekRandomStyleProvider), isA<DrawnBuiltin>());
+    });
+
+    test('includeBuiltins flag persists across container restart and activates random with 0 skins on cold start', () async {
+      final store = MemorySettingsStore();
+
+      final first = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(
+              AsyncData(InstalledSkinSeekStyles(const [])),
+            ),
+          ),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      first.listen(seekRandomStateProvider, (_, _) {});
+      await first
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(true)
+          .persisted;
+      expect(
+        await first.read(seekRandomStateProvider.notifier).setEnabled(true),
+        isTrue,
+      );
+      first.dispose();
+
+      expect(store.read('playback.seek_skin_random_builtins'), isTrue);
+      expect(store.read('playback.seek_skin_random'), isTrue);
+
+      // Fresh container simulating app restart with the same settings store.
+      final restarted = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(
+              AsyncData(InstalledSkinSeekStyles(const [])),
+            ),
+          ),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(restarted.dispose);
+
+      restarted.listen(seekRandomStateProvider, (_, _) {});
+      expect(restarted.read(seekSkinRandomBuiltinsProvider), isTrue);
+      expect(restarted.read(seekSkinRandomProvider), isTrue);
+      expect(restarted.read(seekRandomStateProvider).active, isTrue);
+      expect(
+        restarted.read(seekRandomStyleProvider),
+        const DrawnBuiltin(SeekBarStyle.bars),
+      );
+    });
+
+    test('preload skips skin decode when both current and next random picks are built-in styles', () async {
+      final store = MemorySettingsStore();
+      final queueController = _ReplayQueue();
+      addTearDown(queueController.close);
+
+      final validPng = pngBytes(16, 16);
+      final codecFactory = FakeCodecFactory();
+      final loader = _TrackingLoader(codecFactory: codecFactory.call);
+      var assetReads = 0;
+      final s1 = _skin(
+        1,
+        name: 'Alpha',
+        readAsset: (_) async {
+          assetReads++;
+          return validPng;
+        },
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1]))),
+          ),
+          seekSkinLoaderProvider.overrideWithValue(loader),
+          playerCreatedProvider.overrideWithValue(true),
+          queueViewProvider.overrideWith((ref) => queueController.stream),
+          // Pick index 1 (past skin s1 at 0) so both current and next are built-ins.
+          seekSkinRandomPickProvider.overrideWithValue((_) => 1),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(seekRandomStateProvider, (_, _) {});
+      queueController.add(_queue([10, 20], 0));
+      await pumpEventQueue();
+
+      await container
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(true)
+          .persisted;
+      await container.read(seekRandomStateProvider.notifier).setEnabled(true);
+
+      expect(container.read(seekRandomStyleProvider), isA<DrawnBuiltin>());
+      expect(container.read(seekRandomStateProvider).next, isA<DrawnBuiltin>());
+
+      final preloadSub = container.listen(
+        seekRandomSkinPreloadProvider(2.0),
+        (_, _) {},
+      );
+      addTearDown(preloadSub.close);
+      await pumpEventQueue();
+
+      expect(assetReads, 0);
+      expect(loader.calls, isEmpty);
+    });
+
+    test('disabling includeBuiltins with >= 2 readable skins while showing a built-in switches to a skin and keeps random on', () async {
+      final store = MemorySettingsStore();
+      final queueController = _ReplayQueue();
+      addTearDown(queueController.close);
+
+      final s1 = _skin(1, name: 'Alpha');
+      final s2 = _skin(2, name: 'Beta');
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(
+              AsyncData(InstalledSkinSeekStyles([s1, s2])),
+            ),
+          ),
+          playerCreatedProvider.overrideWithValue(true),
+          queueViewProvider.overrideWith((ref) => queueController.stream),
+          // Pool with built-ins is [s1, s2, bars, dots, ...]; index 2 picks
+          // a built-in while skins-only pool [s1, s2] wraps to s1 / s2.
+          seekSkinRandomPickProvider.overrideWithValue((max) => 2 % max),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(seekRandomStateProvider, (_, _) {});
+      queueController.add(_queue([10, 20], 0));
+      await pumpEventQueue();
+
+      await container
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(true)
+          .persisted;
+      expect(
+        await container.read(seekRandomStateProvider.notifier).setEnabled(true),
+        isTrue,
+      );
+      expect(container.read(seekRandomStyleProvider), isA<DrawnBuiltin>());
+
+      final result = container
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(false);
+      await result.persisted;
+
+      expect(result.turnedOffRandom, isFalse);
+      expect(container.read(seekSkinRandomBuiltinsProvider), isFalse);
+      expect(container.read(seekSkinRandomProvider), isTrue);
+      expect(container.read(seekRandomStateProvider).active, isTrue);
+      expect(container.read(seekRandomStyleProvider), isA<DrawnSkin>());
+      expect(container.read(seekRandomStateProvider).next, isA<DrawnSkin>());
+      expect(
+        container.read(seekRandomStateProvider).next,
+        isNot(container.read(seekRandomStyleProvider)),
+      );
+    });
+
+    test('initial skin list loading refuses setEnabled and setIncludeBuiltins without changing state or writing to store', () async {
+      final s1 = _skin(1, name: 'Alpha');
+
+      // Case 1: both stored flags false while initial list is loading.
+      final storeOff = _ThrowingWriteStore();
+      final fakeOff = _FakeInstalledSkins(const AsyncLoading());
+      final containerOff = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(storeOff),
+          installedSkinSeekStylesProvider.overrideWith(() => fakeOff),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(containerOff.dispose);
+
+      containerOff.listen(seekRandomStateProvider, (_, _) {});
+      final notifierOff = containerOff.read(seekRandomStateProvider.notifier);
+      final versionBeforeOff = notifierOff.changeVersion;
+
+      expect(await notifierOff.setEnabled(true), isFalse);
+      final builtinsOnRes = notifierOff.setIncludeBuiltins(true);
+      expect(builtinsOnRes.changed, isFalse);
+      expect(builtinsOnRes.turnedOffRandom, isFalse);
+      expect(await builtinsOnRes.persisted, isFalse);
+
+      expect(notifierOff.changeVersion, versionBeforeOff);
+      expect(storeOff.writeCount, 0);
+      expect(containerOff.read(seekSkinRandomProvider), isFalse);
+      expect(containerOff.read(seekSkinRandomBuiltinsProvider), isFalse);
+      expect(storeOff.read('playback.seek_skin_random'), isNull);
+      expect(storeOff.read('playback.seek_skin_random_builtins'), isNull);
+
+      // Case 2: both stored flags true while initial list is loading.
+      final storeOn = _ThrowingWriteStore();
+      await storeOn.write('playback.seek_bar_style', 'dots');
+      await storeOn.write('playback.seek_skin_before_random', 'dots');
+      await storeOn.write('playback.seek_skin_random', true);
+      await storeOn.write('playback.seek_skin_random_builtins', true);
+      storeOn.writeCount = 0;
+
+      final fakeOn = _FakeInstalledSkins(const AsyncLoading());
+      final containerOn = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(storeOn),
+          installedSkinSeekStylesProvider.overrideWith(() => fakeOn),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(containerOn.dispose);
+
+      containerOn.listen(seekRandomStateProvider, (_, _) {});
+      final notifierOn = containerOn.read(seekRandomStateProvider.notifier);
+      final versionBeforeOn = notifierOn.changeVersion;
+
+      expect(await notifierOn.setEnabled(false), isFalse);
+      final builtinsOffRes = notifierOn.setIncludeBuiltins(false);
+      expect(builtinsOffRes.changed, isFalse);
+      expect(builtinsOffRes.turnedOffRandom, isFalse);
+      expect(await builtinsOffRes.persisted, isFalse);
+
+      expect(notifierOn.changeVersion, versionBeforeOn);
+      expect(storeOn.writeCount, 0);
+      expect(containerOn.read(seekSkinRandomProvider), isTrue);
+      expect(containerOn.read(seekSkinRandomBuiltinsProvider), isTrue);
+      expect(storeOn.read('playback.seek_skin_random'), isTrue);
+      expect(storeOn.read('playback.seek_skin_random_builtins'), isTrue);
+      expect(storeOn.read('playback.seek_skin_before_random'), 'dots');
+
+      // Once a confirmed list arrives (1 skin), disabling built-ins succeeds
+      // and applies the normal <2 skins auto-off rule.
+      fakeOn.emit([s1]);
+      await pumpEventQueue();
+      expect(containerOn.read(seekRandomStateProvider).active, isTrue);
+
+      final confirmedOff = notifierOn.setIncludeBuiltins(false);
+      expect(confirmedOff.changed, isTrue);
+      expect(confirmedOff.turnedOffRandom, isTrue);
+      expect(await confirmedOff.persisted, isTrue);
+      expect(containerOn.read(seekSkinRandomBuiltinsProvider), isFalse);
+      expect(containerOn.read(seekSkinRandomProvider), isFalse);
+      expect(storeOn.read('playback.seek_skin_random_builtins'), isFalse);
+      expect(storeOn.read('playback.seek_skin_random'), isFalse);
+      expect(storeOn.read('playback.seek_skin_before_random'), isNull);
+      expect(
+        containerOn.read(seekStyleChoiceProvider),
+        const BuiltinSeekStyle(SeekBarStyle.dots),
+      );
+    });
+
+    test('initial skin read error refuses setters, unlocks on recovery, and later read error does not turn random off', () async {
+      final s1 = _skin(1, name: 'Alpha');
+      final s2 = _skin(2, name: 'Beta');
+
+      // Start in initial read error with both flags ON.
+      final store = _ThrowingWriteStore();
+      await store.write('playback.seek_bar_style', 'dots');
+      await store.write('playback.seek_skin_before_random', 'dots');
+      await store.write('playback.seek_skin_random', true);
+      await store.write('playback.seek_skin_random_builtins', true);
+      store.writeCount = 0;
+
+      final fake = _FakeInstalledSkins(
+        AsyncError(StateError('disk read failed'), StackTrace.current),
+      );
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(() => fake),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(seekRandomStateProvider, (_, _) {});
+      final notifier = container.read(seekRandomStateProvider.notifier);
+      final versionBefore = notifier.changeVersion;
+
+      // Both setters refuse changes during initial read error.
+      expect(await notifier.setEnabled(false), isFalse);
+      final refused = notifier.setIncludeBuiltins(false);
+      expect(refused.changed, isFalse);
+      expect(refused.turnedOffRandom, isFalse);
+      expect(await refused.persisted, isFalse);
+      expect(notifier.changeVersion, versionBefore);
+      expect(store.writeCount, 0);
+      expect(container.read(seekSkinRandomProvider), isTrue);
+      expect(container.read(seekSkinRandomBuiltinsProvider), isTrue);
+      expect(store.read('playback.seek_skin_random'), isTrue);
+      expect(store.read('playback.seek_skin_random_builtins'), isTrue);
+
+      // Recovery with 2 skins unlocks setters and keeps random ON when
+      // disabling built-ins.
+      fake.emit([s1, s2]);
+      await pumpEventQueue();
+      final resTwo = notifier.setIncludeBuiltins(false);
+      expect(resTwo.changed, isTrue);
+      expect(resTwo.turnedOffRandom, isFalse);
+      expect(await resTwo.persisted, isFalse);
+      expect(container.read(seekSkinRandomBuiltinsProvider), isFalse);
+      expect(store.read('playback.seek_skin_random_builtins'), isFalse);
+      expect(container.read(seekSkinRandomProvider), isTrue);
+      expect(store.read('playback.seek_skin_random'), isTrue);
+      expect(container.read(seekRandomStyleProvider), isA<DrawnSkin>());
+
+      // A temporary read error AFTER random is already enabled must not turn
+      // random off in storage; recovery resumes picking skins.
+      fake.emitError(StateError('transient read error'));
+      await pumpEventQueue();
+      expect(container.read(seekSkinRandomProvider), isTrue);
+      expect(store.read('playback.seek_skin_random'), isTrue);
+      expect(container.read(seekRandomStateProvider).active, isFalse);
+
+      fake.emit([s1, s2]);
+      await pumpEventQueue();
+      expect(container.read(seekSkinRandomProvider), isTrue);
+      expect(container.read(seekRandomStyleProvider), isA<DrawnSkin>());
+    });
+
+    test('restarting container with both random flags on and 1 skin keeps random active with no stuck state', () async {
+      final s1 = _skin(1, name: 'Alpha');
+      final s2 = _skin(2, name: 'Beta');
+      final store = MemorySettingsStore();
+      await store.write('playback.seek_bar_style', 'dots');
+      await store.write('playback.seek_skin_before_random', 'dots');
+      await store.write('playback.seek_skin_random', true);
+      await store.write('playback.seek_skin_random_builtins', true);
+
+      // Session 1: initial read error -> turning built-ins off is refused, so
+      // no pending decision or partial write exists to be lost across restart.
+      final first = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(
+              AsyncError(StateError('disk read failed'), StackTrace.current),
+            ),
+          ),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      first.listen(seekRandomStateProvider, (_, _) {});
+      final refused = first
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(false);
+      expect(refused.changed, isFalse);
+      expect(await refused.persisted, isFalse);
+      first.dispose();
+
+      // Session 2 (restart): rebuild container with 1 confirmed skin -> both
+      // flags stay on and random is active (built-ins provide >= 2 styles).
+      final fakeRestart = _FakeInstalledSkins(
+        AsyncData(InstalledSkinSeekStyles([s1])),
+      );
+      final restarted = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(() => fakeRestart),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(restarted.dispose);
+
+      restarted.listen(seekRandomStateProvider, (_, _) {});
+      expect(restarted.read(seekSkinRandomBuiltinsProvider), isTrue);
+      expect(restarted.read(seekSkinRandomProvider), isTrue);
+      expect(store.read('playback.seek_skin_random_builtins'), isTrue);
+      expect(store.read('playback.seek_skin_random'), isTrue);
+      expect(restarted.read(seekRandomStateProvider).active, isTrue);
+
+      // Now turning built-ins off cleanly turns random off & clears
+      // before_random; installing a second skin later does not re-enable random.
+      final offRes = restarted
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(false);
+      expect(offRes.changed, isTrue);
+      expect(offRes.turnedOffRandom, isTrue);
+      expect(await offRes.persisted, isTrue);
+      expect(restarted.read(seekSkinRandomProvider), isFalse);
+      expect(store.read('playback.seek_skin_random'), isFalse);
+      expect(store.read('playback.seek_skin_before_random'), isNull);
+
+      fakeRestart.emit([s1, s2]);
+      await pumpEventQueue();
+      expect(restarted.read(seekSkinRandomProvider), isFalse);
+      expect(store.read('playback.seek_skin_random'), isFalse);
+      expect(restarted.read(seekRandomStateProvider).active, isFalse);
+    });
+
+    test('rejected writes on includeBuiltins auto-off path reconcile state to store in both rejection orders', () async {
+      final s1 = _skin(1, name: 'Alpha');
+
+      // Order 1: built-ins write rejects -> random-off write never runs, both
+      // provider and store stay true, before_random stays intact, active stays true.
+      final storeOrder1 = _GatedRejectStore();
+      await storeOrder1.write('playback.seek_bar_style', 'dots');
+      await storeOrder1.write('playback.seek_skin_before_random', 'dots');
+      await storeOrder1.write('playback.seek_skin_random', true);
+      await storeOrder1.write('playback.seek_skin_random_builtins', true);
+
+      final container1 = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(storeOrder1),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1]))),
+          ),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(container1.dispose);
+      container1.listen(seekRandomStateProvider, (_, _) {});
+      expect(container1.read(seekRandomStateProvider).active, isTrue);
+
+      final builtinsGate = Completer<void>();
+      storeOrder1.gateKey('playback.seek_skin_random_builtins', builtinsGate);
+      final res1 = container1
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(false);
+      builtinsGate.completeError(StateError('builtins write rejected'));
+      await expectLater(res1.persisted, throwsStateError);
+      await pumpEventQueue();
+
+      expect(container1.read(seekSkinRandomBuiltinsProvider), isTrue);
+      expect(storeOrder1.read('playback.seek_skin_random_builtins'), isTrue);
+      expect(container1.read(seekSkinRandomProvider), isTrue);
+      expect(storeOrder1.read('playback.seek_skin_random'), isTrue);
+      expect(storeOrder1.read('playback.seek_skin_before_random'), 'dots');
+      expect(container1.read(seekRandomStateProvider).active, isTrue);
+
+      // Order 2: built-ins write succeeds, then random-off write rejects ->
+      // built-ins stays false in both provider and store, random reconciles
+      // back to true in both provider and store, before_random is preserved.
+      final storeOrder2 = _GatedRejectStore();
+      await storeOrder2.write('playback.seek_bar_style', 'dots');
+      await storeOrder2.write('playback.seek_skin_before_random', 'dots');
+      await storeOrder2.write('playback.seek_skin_random', true);
+      await storeOrder2.write('playback.seek_skin_random_builtins', true);
+
+      final container2 = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(storeOrder2),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1]))),
+          ),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(container2.dispose);
+      container2.listen(seekRandomStateProvider, (_, _) {});
+
+      final builtinsOkGate = Completer<void>();
+      final randomFailGate = Completer<void>();
+      storeOrder2.gateKey('playback.seek_skin_random_builtins', builtinsOkGate);
+      storeOrder2.gateKey('playback.seek_skin_random', randomFailGate);
+      final res2 = container2
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(false);
+      builtinsOkGate.complete();
+      await pumpEventQueue();
+      randomFailGate.completeError(StateError('random off write rejected'));
+      await expectLater(res2.persisted, throwsStateError);
+      await pumpEventQueue();
+
+      expect(container2.read(seekSkinRandomBuiltinsProvider), isFalse);
+      expect(storeOrder2.read('playback.seek_skin_random_builtins'), isFalse);
+      expect(container2.read(seekSkinRandomProvider), isTrue);
+      expect(storeOrder2.read('playback.seek_skin_random'), isTrue);
+      expect(storeOrder2.read('playback.seek_skin_before_random'), 'dots');
+      expect(container2.read(seekRandomStateProvider).active, isFalse);
+    });
+
+    test('changing includeBuiltins increments changeVersion, invalidates stale Undo (including external store writes), and keeps no-op guard', () async {
+      final store = MemorySettingsStore();
+      final s1 = _skin(1, name: 'Alpha');
+      final s2 = _skin(2, name: 'Beta');
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(
+              AsyncData(InstalledSkinSeekStyles([s1, s2])),
+            ),
+          ),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(seekRandomStateProvider, (_, _) {});
+      final notifier = container.read(seekRandomStateProvider.notifier);
+      await notifier.setEnabled(true);
+
+      // No-op sub-switch call does not bump changeVersion or break Undo.
+      final sel1 = notifier.chooseStyle(
+        const BuiltinSeekStyle(SeekBarStyle.dots),
+      );
+      await sel1.persisted;
+      final versionAfterChoose1 = notifier.changeVersion;
+      await notifier.setIncludeBuiltins(false).persisted;
+      expect(notifier.changeVersion, versionAfterChoose1);
+
+      // Undo still works after a no-op sub-switch call.
+      await notifier.undoChooseStyle(
+        sel1,
+        applied: const BuiltinSeekStyle(SeekBarStyle.dots),
+      );
+      expect(container.read(seekSkinRandomProvider), isTrue);
+
+      // Now choose Line (turns random off), then toggle includeBuiltins ON ->
+      // stale Undo must NOT restore random or old style.
+      final sel2 = notifier.chooseStyle(
+        const BuiltinSeekStyle(SeekBarStyle.line),
+      );
+      await sel2.persisted;
+      final versionAfterChoose2 = notifier.changeVersion;
+
+      await notifier.setIncludeBuiltins(true).persisted;
+      expect(notifier.changeVersion, greaterThan(versionAfterChoose2));
+
+      await notifier.undoChooseStyle(
+        sel2,
+        applied: const BuiltinSeekStyle(SeekBarStyle.line),
+      );
+      expect(container.read(seekSkinRandomProvider), isFalse);
+      expect(
+        container.read(seekStyleChoiceProvider),
+        const BuiltinSeekStyle(SeekBarStyle.line),
+      );
+
+      // Same for an external store change to playback.seek_skin_random_builtins.
+      await notifier.setEnabled(true);
+      final sel3 = notifier.chooseStyle(
+        const BuiltinSeekStyle(SeekBarStyle.mirror),
+      );
+      await sel3.persisted;
+      final versionAfterChoose3 = notifier.changeVersion;
+
+      await store.write('playback.seek_skin_random_builtins', false);
+      await pumpEventQueue();
+      expect(notifier.changeVersion, greaterThan(versionAfterChoose3));
+
+      await notifier.undoChooseStyle(
+        sel3,
+        applied: const BuiltinSeekStyle(SeekBarStyle.mirror),
+      );
+      expect(container.read(seekSkinRandomProvider), isFalse);
+      expect(
+        container.read(seekStyleChoiceProvider),
+        const BuiltinSeekStyle(SeekBarStyle.mirror),
+      );
+    });
+
+    test('rejected settings write reconciles includeBuiltins back to store value unless a newer change intervened', () async {
+      final store = _ThrowingWriteStore();
+      final s1 = _skin(1, name: 'Alpha');
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(store),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1]))),
+          ),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.listen(seekRandomStateProvider, (_, _) {});
+      store.failWrites = true;
+
+      final res = container
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(true);
+      await expectLater(res.persisted, throwsStateError);
+      await pumpEventQueue();
+
+      expect(container.read(seekSkinRandomBuiltinsProvider), isFalse);
+      expect(store.read('playback.seek_skin_random_builtins'), isNull);
+      expect(
+        await container.read(seekRandomStateProvider.notifier).setEnabled(true),
+        isFalse,
+      );
+
+      // If a newer change intervenes before an earlier write rejects, the
+      // stale rejection must not roll back the newer in-flight state.
+      final gatedStore = _GatedRejectStore();
+      final container2 = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(gatedStore),
+          installedSkinSeekStylesProvider.overrideWith(
+            () => _FakeInstalledSkins(AsyncData(InstalledSkinSeekStyles([s1]))),
+          ),
+          seekSkinRandomPickProvider.overrideWithValue((_) => 0),
+        ],
+      );
+      addTearDown(container2.dispose);
+      container2.listen(seekRandomStateProvider, (_, _) {});
+
+      final firstGate = Completer<void>();
+      gatedStore.nextWriteCompleter = firstGate;
+      final firstRes = container2
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(true);
+
+      // User toggles off (succeeds -> store stays false) and back on
+      // (second write still in flight, so store is still false).
+      await container2
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(false)
+          .persisted;
+      final secondGate = Completer<void>();
+      gatedStore.nextWriteCompleter = secondGate;
+      final secondRes = container2
+          .read(seekRandomStateProvider.notifier)
+          .setIncludeBuiltins(true);
+      expect(container2.read(seekSkinRandomBuiltinsProvider), isTrue);
+
+      // First write rejects while store is still false; because a newer
+      // change intervened, it must not reconcile state back to false.
+      firstGate.completeError(StateError('stale write failed'));
+      await expectLater(firstRes.persisted, throwsStateError);
+      await pumpEventQueue();
+      expect(container2.read(seekSkinRandomBuiltinsProvider), isTrue);
+      expect(gatedStore.read('playback.seek_skin_random_builtins'), isFalse);
+
+      // Second write succeeds and persists to the backing store.
+      secondGate.complete();
+      await secondRes.persisted;
+      expect(container2.read(seekSkinRandomBuiltinsProvider), isTrue);
+      expect(gatedStore.read('playback.seek_skin_random_builtins'), isTrue);
+    });
+  });
+}
+
+class _GatedRejectStore extends MemorySettingsStore {
+  Completer<void>? nextWriteCompleter;
+  final Map<String, Completer<void>> _keyGates = {};
+
+  void gateKey(String key, Completer<void> completer) {
+    _keyGates[key] = completer;
+  }
+
+  @override
+  Future<void> write(String key, Object? value) async {
+    final keyGate = _keyGates.remove(key);
+    if (keyGate != null) {
+      await keyGate.future;
+      await super.write(key, value);
+      return;
+    }
+    final gate = nextWriteCompleter;
+    if (gate != null) {
+      nextWriteCompleter = null;
+      await gate.future;
+    }
+    await super.write(key, value);
+  }
 }
