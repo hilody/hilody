@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/services.dart';
@@ -10,6 +11,27 @@ import 'support/host.dart' show useWindow;
 import 'support/scaled_host.dart';
 
 const _helpMessage = 'Short help hint.';
+
+/// Like [scaledHost], with a shell-level Esc shortcut above the Navigator so
+/// tests can verify a modal host consumes Esc (both press and repeat) itself.
+Widget _scaledHostWithEscTrap(
+  Widget child, {
+  required VoidCallback onShellEsc,
+}) {
+  return MaterialApp(
+    theme: buildHilodyTheme(brightness: Brightness.light),
+    builder: (context, app) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): onShellEsc,
+        },
+        child: app!,
+      ),
+    ),
+    home: Scaffold(body: child),
+  );
+}
 
 Future<void> _sendHeldEsc(WidgetTester tester) async {
   await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
@@ -78,20 +100,22 @@ void main() {
         // Below desktop breakpoint KHelpIcon pins without moving focus into
         // the panel, so focus remains on the dialog's own content.
         useWindow(tester, const Size(800, 600));
+        final fieldNode = FocusNode();
+        addTearDown(fieldNode.dispose);
         await tester.pumpWidget(
           scaledHost(
             Builder(
               builder: (context) => TextButton(
                 onPressed: () => showKDialog<void>(
                   context,
-                  builder: (_) => const AlertDialog(
-                    title: Row(
+                  builder: (_) => AlertDialog(
+                    title: const Row(
                       children: [
                         Text('Dialog title'),
                         KHelpIcon(message: _helpMessage, tooltip: 'Help'),
                       ],
                     ),
-                    content: TextField(autofocus: true),
+                    content: TextField(autofocus: true, focusNode: fieldNode),
                   ),
                 ),
                 child: const Text('open'),
@@ -101,10 +125,12 @@ void main() {
         );
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
+        expect(fieldNode.hasPrimaryFocus, isTrue);
 
         await tester.tap(find.byType(KHelpIcon));
         await tester.pumpAndSettle();
         expect(find.text(_helpMessage), findsOneWidget);
+        expect(fieldNode.hasPrimaryFocus, isTrue);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
@@ -114,6 +140,10 @@ void main() {
           findsOneWidget,
           reason: 'Esc closed only the pinned help popover, not the dialog',
         );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Dialog title'), findsNothing);
       },
     );
 
@@ -121,6 +151,8 @@ void main() {
       'showKOverlayPage with pinned KHelpIcon while focus stays outside panel',
       (tester) async {
         useWindow(tester, const Size(800, 600));
+        final outsideNode = FocusNode();
+        addTearDown(outsideNode.dispose);
         await tester.pumpWidget(
           scaledHost(
             Builder(
@@ -128,8 +160,17 @@ void main() {
                 onPressed: () => showKOverlayPage<void>(
                   context,
                   title: 'Overlay title',
-                  builder: (_) => const Center(
-                    child: KHelpIcon(message: _helpMessage, tooltip: 'Help'),
+                  builder: (_) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const KHelpIcon(message: _helpMessage, tooltip: 'Help'),
+                      TextButton(
+                        autofocus: true,
+                        focusNode: outsideNode,
+                        onPressed: () {},
+                        child: const Text('outside focus'),
+                      ),
+                    ],
                   ),
                 ),
                 child: const Text('open'),
@@ -140,10 +181,12 @@ void main() {
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
         expect(find.text('Overlay title'), findsOneWidget);
+        expect(outsideNode.hasPrimaryFocus, isTrue);
 
         await tester.tap(find.byType(KHelpIcon));
         await tester.pumpAndSettle();
         expect(find.text(_helpMessage), findsOneWidget);
+        expect(outsideNode.hasPrimaryFocus, isTrue);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
@@ -153,6 +196,10 @@ void main() {
           findsOneWidget,
           reason: 'Esc closed only the help popover, not the overlay page',
         );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Overlay title'), findsNothing);
       },
     );
   });
@@ -266,205 +313,249 @@ void main() {
       expect(find.text('More'), findsOneWidget);
     });
 
-    testWidgets('showKSortDialog over a dialog', (tester) async {
-      useWindow(tester, const Size(1300, 800));
-      final chosen = ValueNotifier(const [
-        KSortEntry(value: 'a', descending: false),
-      ]);
-      addTearDown(chosen.dispose);
-      const strings = KSortDialogStrings(
-        title: 'Sort',
-        chosen: 'Chosen',
-        notChosen: 'Rest',
-        reset: 'Reset',
-        done: 'Done',
-        dragHint: _id,
-        flipTooltip: _id,
-        flipSemantics: _pair,
-        remove: _id,
-        add: _id,
-      );
-      await tester.pumpWidget(
-        scaledHost(
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showKDialog<void>(
-                context,
-                builder: (inner) => AlertDialog(
-                  title: const Text('lower modal'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => showKSortDialog<String>(
-                        inner,
-                        options: const [
-                          KSortOption(
-                            value: 'a',
-                            label: 'Title',
-                            icon: KIcons.songs,
-                            ascendingLabel: 'A-Z',
-                            descendingLabel: 'Z-A',
-                          ),
-                        ],
-                        chosen: chosen,
-                        onAdd: (_) {},
-                        onRemove: (_) {},
-                        onFlip: (_) {},
-                        onMove: (_, _) {},
-                        onReset: () {},
-                        strings: strings,
+    testWidgets(
+      'showKSortDialog swallows repeated Esc after cover closes and consumes Esc',
+      (tester) async {
+        useWindow(tester, const Size(1300, 800));
+        final chosen = ValueNotifier(const [
+          KSortEntry(value: 'a', descending: false),
+        ]);
+        addTearDown(chosen.dispose);
+        const strings = KSortDialogStrings(
+          title: 'Sort',
+          chosen: 'Chosen',
+          notChosen: 'Rest',
+          reset: 'Reset',
+          done: 'Done',
+          dragHint: _id,
+          flipTooltip: _id,
+          flipSemantics: _pair,
+          remove: _id,
+          add: _id,
+        );
+        var shellEsc = 0;
+        late BuildContext hostContext;
+        await tester.pumpWidget(
+          _scaledHostWithEscTrap(
+            Builder(
+              builder: (context) {
+                hostContext = context;
+                return TextButton(
+                  onPressed: () => showKSortDialog<String>(
+                    context,
+                    options: const [
+                      KSortOption(
+                        value: 'a',
+                        label: 'Title',
+                        icon: KIcons.songs,
+                        ascendingLabel: 'A-Z',
+                        descendingLabel: 'Z-A',
                       ),
-                      child: const Text('sort'),
-                    ),
-                  ],
-                ),
-              ),
-              child: const Text('open'),
+                    ],
+                    chosen: chosen,
+                    onAdd: (_) {},
+                    onRemove: (_) {},
+                    onFlip: (_) {},
+                    onMove: (_, _) {},
+                    onReset: () {},
+                    strings: strings,
+                  ),
+                  child: const Text('sort'),
+                );
+              },
             ),
+            onShellEsc: () => shellEsc++,
           ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('sort'));
-      await tester.pumpAndSettle();
-      expect(find.text('Sort'), findsOneWidget);
+        );
+        await tester.tap(find.text('sort'));
+        await tester.pumpAndSettle();
+        expect(find.text('Sort'), findsOneWidget);
 
-      await _sendHeldEsc(tester);
-      expect(find.text('Sort'), findsNothing);
-      expect(find.text('lower modal'), findsOneWidget);
-    });
+        unawaited(
+          showKDialog<void>(
+            hostContext,
+            builder: (_) => const AlertDialog(title: Text('cover modal')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('cover modal'), findsOneWidget);
 
-    testWidgets('showKSortPopover over a dialog', (tester) async {
-      useWindow(tester, const Size(1300, 800));
-      final anchorKey = GlobalKey();
-      await tester.pumpWidget(
-        scaledHost(
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showKDialog<void>(
-                context,
-                builder: (inner) => AlertDialog(
-                  title: const Text('lower modal'),
-                  actions: [
-                    TextButton(
-                      key: anchorKey,
-                      onPressed: () => showKSortPopover<String>(
-                        inner,
-                        anchor: anchorKey,
-                        criteria: const [
-                          KSortCriterion(
-                            value: 'a',
-                            label: 'Title',
-                            icon: KIcons.songs,
-                          ),
-                        ],
-                        selected: 'a',
+        await _sendHeldEsc(tester);
+        expect(find.text('cover modal'), findsNothing);
+        expect(find.text('Sort'), findsOneWidget);
+        expect(shellEsc, 0);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Sort'), findsNothing);
+        expect(shellEsc, 0);
+      },
+    );
+
+    testWidgets(
+      'showKSortPopover swallows repeated Esc after cover closes and consumes Esc',
+      (tester) async {
+        useWindow(tester, const Size(1300, 800));
+        final anchorKey = GlobalKey();
+        var shellEsc = 0;
+        late BuildContext hostContext;
+        await tester.pumpWidget(
+          _scaledHostWithEscTrap(
+            Builder(
+              builder: (context) {
+                hostContext = context;
+                return TextButton(
+                  key: anchorKey,
+                  onPressed: () => showKSortPopover<String>(
+                    context,
+                    anchor: anchorKey,
+                    criteria: const [
+                      KSortCriterion(
+                        value: 'a',
+                        label: 'Title',
+                        icon: KIcons.songs,
                       ),
-                      child: const Text('popover'),
-                    ),
-                  ],
-                ),
-              ),
-              child: const Text('open'),
+                    ],
+                    selected: 'a',
+                  ),
+                  child: const Text('popover'),
+                );
+              },
             ),
+            onShellEsc: () => shellEsc++,
           ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('popover'));
-      await tester.pumpAndSettle();
-      expect(find.text('Title'), findsOneWidget);
+        );
+        await tester.tap(find.text('popover'));
+        await tester.pumpAndSettle();
+        expect(find.text('Title'), findsOneWidget);
 
-      await _sendHeldEsc(tester);
-      expect(find.text('Title'), findsNothing);
-      expect(find.text('lower modal'), findsOneWidget);
-    });
+        unawaited(
+          showKDialog<void>(
+            hostContext,
+            builder: (_) => const AlertDialog(title: Text('cover modal')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('cover modal'), findsOneWidget);
 
-    testWidgets('showKAnchoredPanel over a dialog', (tester) async {
-      useWindow(tester, const Size(1300, 800));
-      final anchorKey = GlobalKey();
-      await tester.pumpWidget(
-        scaledHost(
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showKDialog<void>(
-                context,
-                builder: (inner) => AlertDialog(
-                  title: const Text('lower modal'),
-                  actions: [
-                    TextButton(
-                      key: anchorKey,
-                      onPressed: () => showKAnchoredPanel<void>(
-                        inner,
-                        anchor: kAnchorRectOf(anchorKey)!,
-                        builder: (_) => const SizedBox(
-                          width: 200,
-                          height: 80,
-                          child: Text('anchored body'),
-                        ),
-                      ),
-                      child: const Text('panel'),
+        await _sendHeldEsc(tester);
+        expect(find.text('cover modal'), findsNothing);
+        expect(find.text('Title'), findsOneWidget);
+        expect(shellEsc, 0);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Title'), findsNothing);
+        expect(shellEsc, 0);
+      },
+    );
+
+    testWidgets(
+      'showKAnchoredPanel swallows repeated Esc after cover closes and consumes Esc',
+      (tester) async {
+        useWindow(tester, const Size(1300, 800));
+        final anchorKey = GlobalKey();
+        var shellEsc = 0;
+        late BuildContext hostContext;
+        await tester.pumpWidget(
+          _scaledHostWithEscTrap(
+            Builder(
+              builder: (context) {
+                hostContext = context;
+                return TextButton(
+                  key: anchorKey,
+                  onPressed: () => showKAnchoredPanel<void>(
+                    context,
+                    anchor: kAnchorRectOf(anchorKey)!,
+                    builder: (_) => const SizedBox(
+                      width: 200,
+                      height: 80,
+                      child: Text('anchored body'),
                     ),
-                  ],
-                ),
-              ),
-              child: const Text('open'),
+                  ),
+                  child: const Text('panel'),
+                );
+              },
             ),
+            onShellEsc: () => shellEsc++,
           ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('panel'));
-      await tester.pumpAndSettle();
-      expect(find.text('anchored body'), findsOneWidget);
+        );
+        await tester.tap(find.text('panel'));
+        await tester.pumpAndSettle();
+        expect(find.text('anchored body'), findsOneWidget);
 
-      await _sendHeldEsc(tester);
-      expect(find.text('anchored body'), findsNothing);
-      expect(find.text('lower modal'), findsOneWidget);
-    });
+        unawaited(
+          showKDialog<void>(
+            hostContext,
+            builder: (_) => const AlertDialog(title: Text('cover modal')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('cover modal'), findsOneWidget);
 
-    testWidgets('kShowBottomSheet over a dialog', (tester) async {
-      useWindow(tester, const Size(400, 800));
-      await tester.pumpWidget(
-        scaledHost(
-          Builder(
-            builder: (context) => TextButton(
-              onPressed: () => showKDialog<void>(
-                context,
-                builder: (inner) => AlertDialog(
-                  title: const Text('lower modal'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => kShowBottomSheet<void>(
-                        inner,
-                        maxHeightFraction: 0.5,
-                        builder: (_) => const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text('upper sheet'),
-                        ),
-                      ),
-                      child: const Text('sheet'),
+        await _sendHeldEsc(tester);
+        expect(find.text('cover modal'), findsNothing);
+        expect(find.text('anchored body'), findsOneWidget);
+        expect(shellEsc, 0);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('anchored body'), findsNothing);
+        expect(shellEsc, 0);
+      },
+    );
+
+    testWidgets(
+      'kShowBottomSheet swallows repeated Esc after cover closes and consumes Esc',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        var shellEsc = 0;
+        late BuildContext hostContext;
+        await tester.pumpWidget(
+          _scaledHostWithEscTrap(
+            Builder(
+              builder: (context) {
+                hostContext = context;
+                return TextButton(
+                  onPressed: () => kShowBottomSheet<void>(
+                    context,
+                    maxHeightFraction: 0.5,
+                    builder: (_) => const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Text('upper sheet'),
                     ),
-                  ],
-                ),
-              ),
-              child: const Text('open'),
+                  ),
+                  child: const Text('sheet'),
+                );
+              },
             ),
+            onShellEsc: () => shellEsc++,
           ),
-        ),
-      );
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('sheet'));
-      await tester.pumpAndSettle();
-      expect(find.text('upper sheet'), findsOneWidget);
+        );
+        await tester.tap(find.text('sheet'));
+        await tester.pumpAndSettle();
+        expect(find.text('upper sheet'), findsOneWidget);
 
-      await _sendHeldEsc(tester);
-      expect(find.text('upper sheet'), findsNothing);
-      expect(find.text('lower modal'), findsOneWidget);
-    });
+        unawaited(
+          showKDialog<void>(
+            hostContext,
+            builder: (_) => const AlertDialog(title: Text('cover modal')),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('cover modal'), findsOneWidget);
+
+        await _sendHeldEsc(tester);
+        expect(find.text('cover modal'), findsNothing);
+        expect(find.text('upper sheet'), findsOneWidget);
+        expect(shellEsc, 0);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('upper sheet'), findsNothing);
+        expect(shellEsc, 0);
+      },
+    );
   });
 
   group('focus behaviour on open', () {
@@ -479,6 +570,12 @@ void main() {
           () => FocusManager.instance.highlightStrategy = oldStrategy,
         );
 
+        final firstNode = FocusNode();
+        final secondNode = FocusNode();
+        addTearDown(() {
+          firstNode.dispose();
+          secondNode.dispose();
+        });
         final anchorKey = GlobalKey();
         await tester.pumpWidget(
           scaledHost(
@@ -493,14 +590,20 @@ void main() {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SelectionRow(
-                          title: const Text('First option'),
+                        KNavRow(
+                          icon: KIcons.songs,
+                          selectedIcon: KIcons.songs,
+                          label: 'First option',
                           selected: false,
+                          focusNode: firstNode,
                           onTap: () {},
                         ),
-                        SelectionRow(
-                          title: const Text('Second option'),
+                        KNavRow(
+                          icon: KIcons.songs,
+                          selectedIcon: KIcons.songs,
+                          label: 'Second option',
                           selected: false,
+                          focusNode: secondNode,
                           onTap: () {},
                         ),
                       ],
@@ -517,10 +620,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('First option'), findsOneWidget);
 
-        final rings = tester.widgetList<KFocusRing>(find.byType(KFocusRing));
+        final rings = tester
+            .widgetList<KFocusRing>(find.byType(KFocusRing))
+            .toList();
+        expect(rings, hasLength(2));
         for (final ring in rings) {
           expect(ring.visible, isFalse);
         }
+        expect(firstNode.hasFocus, isFalse);
+        expect(secondNode.hasFocus, isFalse);
 
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
