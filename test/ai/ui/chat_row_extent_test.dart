@@ -67,7 +67,7 @@ void main() {
       return chatSongRowExtent(c, cover: 10, vertical: 6);
     });
     double line(TextStyle? s) =>
-        ((s!.fontSize! * 0.5) + 10) * (s.height ?? 1.4);
+        (((s!.fontSize! * 0.5) + 10) * (s.height ?? 1.4)).ceilToDouble();
     expect(
       extent,
       closeTo(line(theme.bodyMedium) + line(theme.bodySmall) + 12, 1e-9),
