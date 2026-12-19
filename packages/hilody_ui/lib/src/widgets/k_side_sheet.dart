@@ -115,14 +115,12 @@ Future<T?> showKAdaptiveSheet<T>(
       returnFocus: returnFocus,
     );
   }
-  return kReturnFocusAfter<T>(
-    kShowBottomSheet<T>(
-      context,
-      builder: builder,
-      maxHeightFraction: _adaptiveSheetHeight,
-      useRootNavigator: true,
-    ),
-    returnFocus,
+  return kShowBottomSheet<T>(
+    context,
+    builder: builder,
+    maxHeightFraction: _adaptiveSheetHeight,
+    useRootNavigator: true,
+    returnFocus: returnFocus,
   );
 }
 

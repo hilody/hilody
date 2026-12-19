@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_modal.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
+import '../k_modal_esc_scope.dart';
+import '../k_modal_surface.dart';
 import 'k_sort_chosen_row.dart';
 import 'k_sort_dialog_rows.dart';
 import 'k_sort_dialog_types.dart';
@@ -42,6 +43,7 @@ Future<void> showKSortDialog<T>(
   required VoidCallback onReset,
   required KSortDialogStrings strings,
   ValueChanged<Route<dynamic>>? onRoute,
+  FocusNode? returnFocus,
 }) {
   // The route is built here (what `showDialog` does) so the caller can be
   // handed the exact route that was pushed.
@@ -54,35 +56,28 @@ Future<void> showKSortDialog<T>(
     ),
     animationStyle: KMotion.routeAnimationStyle(context),
     themes: InheritedTheme.capture(from: context, to: navigator.context),
-    builder: (context) => Dialog(
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
-      shape: KModal.dialogShape,
-      insetPadding: const EdgeInsets.all(KSpace.x4),
-      clipBehavior: Clip.antiAlias,
-      constraints: const BoxConstraints(maxWidth: KLayout.sortDialog),
-      child: CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.escape): () =>
-              Navigator.of(context).maybePop(),
-        },
-        child: Focus(
-          autofocus: true,
-          child: _SortDialogBody<T>(
-            options: options,
-            chosen: chosen,
-            onAdd: onAdd,
-            onRemove: onRemove,
-            onFlip: onFlip,
-            onMove: onMove,
-            onReset: onReset,
-            strings: strings,
-          ),
+    builder: (context) => KModalEscScope(
+      child: Dialog(
+        backgroundColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+        shape: KModal.dialogShape,
+        insetPadding: const EdgeInsets.all(KSpace.x4),
+        clipBehavior: Clip.antiAlias,
+        constraints: const BoxConstraints(maxWidth: KLayout.sortDialog),
+        child: _SortDialogBody<T>(
+          options: options,
+          chosen: chosen,
+          onAdd: onAdd,
+          onRemove: onRemove,
+          onFlip: onFlip,
+          onMove: onMove,
+          onReset: onReset,
+          strings: strings,
         ),
       ),
     ),
   );
   onRoute?.call(route);
-  return navigator.push(route);
+  return kReturnFocusAfter<void>(navigator.push(route), returnFocus);
 }
 
 class _SortDialogBody<T> extends StatelessWidget {

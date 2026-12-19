@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_layout.dart';
-import 'k_modal_esc_scope.dart';
 import 'k_modal_surface.dart';
 
 /// Modal container: bottom sheet below [KBreakpoints.compactSheet], centred
@@ -32,29 +31,6 @@ Future<T?> showKSheet<T>(
   bool alwaysBottom = false,
   FocusNode? returnFocus,
 }) {
-  final result = _show<T>(
-    context,
-    builder: (context) => KModalEscScope(child: Builder(builder: builder)),
-    draggable: draggable,
-    maxHeightFraction: maxHeightFraction,
-    maxWidth: maxWidth,
-    fixedHeight: fixedHeight,
-    useRootNavigator: useRootNavigator,
-    alwaysBottom: alwaysBottom,
-  );
-  return kReturnFocusAfter<T>(result, returnFocus);
-}
-
-Future<T?> _show<T>(
-  BuildContext context, {
-  required WidgetBuilder builder,
-  required bool draggable,
-  required double maxHeightFraction,
-  required double maxWidth,
-  required bool fixedHeight,
-  required bool useRootNavigator,
-  required bool alwaysBottom,
-}) {
   final width = MediaQuery.sizeOf(context).width;
   if (width >= KBreakpoints.compactSheet && !alwaysBottom) {
     return kShowDialogCard<T>(
@@ -64,6 +40,7 @@ Future<T?> _show<T>(
       maxWidth: maxWidth,
       maxHeightFraction: maxHeightFraction,
       fixedHeight: fixedHeight,
+      returnFocus: returnFocus,
     );
   }
   return kShowBottomSheet<T>(
@@ -73,5 +50,6 @@ Future<T?> _show<T>(
     maxHeightFraction: maxHeightFraction,
     fixedHeight: fixedHeight,
     draggable: draggable,
+    returnFocus: returnFocus,
   );
 }

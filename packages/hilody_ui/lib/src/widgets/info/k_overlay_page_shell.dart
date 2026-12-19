@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_layout.dart';
+import '../k_modal_esc_scope.dart';
 import '../pull/pull_widgets.dart';
 import 'k_overlay_page_frames.dart';
 import 'k_overlay_page_scope.dart';
@@ -107,10 +107,10 @@ class _KOverlayPageShellState extends State<KOverlayPageShell> {
       key: _bodyKey,
       child: Builder(builder: widget.builder),
     );
-    return CallbackShortcuts(
-      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
+    return KModalEscScope(
+      onDismiss: _close,
       // A scope, not a plain Focus: when the focused child disappears, focus
-      // falls back here (below the shortcuts) and Esc still closes the layer.
+      // falls back here (below the scope) and Esc still closes the layer.
       child: FocusScope(
         autofocus: !widget.viaKeyboard,
         child: Semantics(

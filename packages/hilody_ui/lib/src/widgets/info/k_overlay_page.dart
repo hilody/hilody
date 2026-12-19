@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_layout.dart';
+import '../k_modal_surface.dart';
 import '../pull/k_pull_page_route.dart';
 import 'k_overlay_page_shell.dart';
 
@@ -43,6 +44,7 @@ Future<T?> showKOverlayPage<T>(
   String? closeTooltip,
   bool viaKeyboard = false,
   void Function(Route<T> route)? onRoute,
+  FocusNode? returnFocus,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
@@ -66,5 +68,5 @@ Future<T?> showKOverlayPage<T>(
     ),
   );
   onRoute?.call(route);
-  return navigator.push<T>(route);
+  return kReturnFocusAfter<T>(navigator.push<T>(route), returnFocus);
 }
