@@ -16,15 +16,22 @@ const String incompatibleMigrationBaselineMessage =
     'database schema does not match the supported migration baseline';
 
 /// Objects introduced in schema v2; allowed to be absent or already present
-/// with the exact reference shape when resuming an interrupted v1 -> v2
-/// upgrade.
+/// with the exact reference shape when resuming an interrupted upgrade from
+/// before v2.
 const Set<String> _v2SchemaObjects = {'table:skins', 'index:skins_repo_entry'};
 
-/// Verified v1 -> v2 migration plan returned by [preflightV1Baseline].
-typedef V1ToV2MigrationPlan = ({
+/// Objects introduced in schema v3; allowed to be absent or already present
+/// with the exact reference shape when resuming an interrupted upgrade from
+/// before v3.
+const Set<String> _v3SchemaObjects = {
+  'table:saved_item_tracks',
+  'index:saved_item_tracks_track',
+};
+
+/// Verified migration plan returned by [preflightBaseline].
+typedef MigrationPlan = ({
   List<({String name, SchemaObject expected})> missingIndexes,
-  SchemaObject skinsTable,
-  SchemaObject skinsRepoEntryIndex,
+  Map<String, SchemaObject> expectedObjects,
 });
 
 /// One schema object: its normalized SQL and the table it belongs to.
@@ -121,26 +128,33 @@ Future<Map<String, SchemaObject>> loadReferenceSchema(
   }
 }
 
-/// Checks a v1 database against the supported v1 baseline before migrating to
-/// v2. Returns missing additive v1 indexes that can be repaired with
-/// `IF NOT EXISTS`, plus the expected reference shapes of the v2 skin objects.
-/// Known partial v2 skin objects from an interrupted upgrade are permitted when
-/// their SQL and owner table match the reference schema. Any other difference
-/// (including case-insensitive name collisions across SQLite's shared
-/// table/view/index namespace) throws [StateError] with
-/// [incompatibleMigrationBaselineMessage] before any DDL runs or v2 is stamped.
-Future<V1ToV2MigrationPlan> preflightV1Baseline(
+/// Checks a database at version [from] against the supported baseline before
+/// migrating to [to]. Returns missing additive indexes from earlier versions
+/// that can be repaired with `IF NOT EXISTS`, plus the expected reference
+/// shapes of the objects introduced after [from]. Known partial objects from
+/// an interrupted upgrade are permitted when their SQL and owner table match
+/// the reference schema. Any other difference (including case-insensitive name
+/// collisions across SQLite's shared table/view/index namespace) throws
+/// [StateError] with [incompatibleMigrationBaselineMessage] before any DDL
+/// runs or [to] is stamped.
+Future<MigrationPlan> preflightBaseline(
   DatabaseConnectionUser db, {
+  required int from,
+  required int to,
   required GeneratedDatabase Function() openReference,
   Map<String, SchemaObject>? expectedSchema,
 }) async {
   final expected = expectedSchema ?? await loadReferenceSchema(openReference);
   final actual = await dumpSchema(db);
+  final laterObjects = <String>{
+    if (from < 2) ..._v2SchemaObjects,
+    if (from < 3) ..._v3SchemaObjects,
+  };
   final missingIndexes = <({String name, SchemaObject expected})>[];
   final incompatible = <String>[];
 
   for (final e in expected.entries) {
-    if (_v2SchemaObjects.contains(e.key)) {
+    if (laterObjects.contains(e.key)) {
       if (actual.containsKey(e.key) && actual[e.key] != e.value) {
         incompatible.add(e.key);
       }
@@ -166,7 +180,7 @@ Future<V1ToV2MigrationPlan> preflightV1Baseline(
   // Reject case-insensitive name collisions across SQLite's shared
   // table/view/index namespace for every object this migration creates.
   final createdByLowerName = <String, String>{
-    for (final key in _v2SchemaObjects)
+    for (final key in laterObjects)
       key.substring(key.indexOf(':') + 1).toLowerCase(): key,
     for (final idx in missingIndexes)
       idx.name.toLowerCase(): 'index:${idx.name}',
@@ -194,15 +208,14 @@ Future<V1ToV2MigrationPlan> preflightV1Baseline(
   if (incompatible.isNotEmpty) {
     incompatible.sort();
     throw StateError(
-      '$incompatibleMigrationBaselineMessage (v1 -> v2). '
+      '$incompatibleMigrationBaselineMessage (v$from -> v$to). '
       'Incompatible schema objects: ${incompatible.join(', ')}',
     );
   }
   missingIndexes.sort((a, b) => a.name.compareTo(b.name));
   return (
     missingIndexes: missingIndexes,
-    skinsTable: expected['table:skins']!,
-    skinsRepoEntryIndex: expected['index:skins_repo_entry']!,
+    expectedObjects: {for (final key in laterObjects) key: expected[key]!},
   );
 }
 

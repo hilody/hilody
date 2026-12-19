@@ -39,6 +39,7 @@ void main() {
         'play_log',
         'playlist_entries',
         'queue_entries',
+        'saved_item_tracks',
         'song_speeds',
       }),
     );
