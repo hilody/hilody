@@ -219,15 +219,19 @@ bool sentRunsStartWith(List<SentRun> runs, List<SentRun> prefix) {
   return true;
 }
 
-/// Whether [incoming] is a valid next start record after [prior]: it must not
-/// switch away from [prior]'s bound `installId`, and its `runs` must strictly
-/// extend [prior.runs] as an ordered prefix (preserving duplicate runs).
+/// Whether [incoming] is a valid start record: it must carry a resolved
+/// non-empty `installId` and a non-empty `runs` list.
+bool isValidStartSent(SentPart incoming) =>
+    (incoming.installId?.trim().isNotEmpty ?? false) &&
+    incoming.runs.isNotEmpty;
+
+/// Whether [incoming] is a valid next start record after [prior]: both must
+/// carry the exact same non-empty `installId`, and [incoming.runs] must
+/// strictly extend [prior.runs] as an ordered prefix (preserving duplicate
+/// runs).
 bool canExtendStartSent(SentPart prior, SentPart incoming) {
-  if (prior.installId != null &&
-      incoming.installId != null &&
-      incoming.installId != prior.installId) {
-    return false;
-  }
+  if (!isValidStartSent(prior) || !isValidStartSent(incoming)) return false;
+  if (incoming.installId != prior.installId) return false;
   return incoming.runs.length > prior.runs.length &&
       sentRunsStartWith(incoming.runs, prior.runs);
 }
@@ -235,15 +239,21 @@ bool canExtendStartSent(SentPart prior, SentPart incoming) {
 /// Merges a later [SentPart] with an earlier committed [SentPart] for the same
 /// call so finalization or a later start update never moves usage to another
 /// install, erases an earlier committed start, drops or rewrites prior runs,
-/// or loses a rate-limit flag.
-SentPart mergeSentParts(SentPart prior, SentPart next) {
+/// or loses a rate-limit flag. When [capRunsAtPrior] is true (after a refused
+/// start with no later accepted start), `runs` stays capped at [prior.runs]
+/// while keeping completion metadata and rate-limit flags for accepted runs.
+SentPart mergeSentParts(
+  SentPart prior,
+  SentPart next, {
+  bool capRunsAtPrior = false,
+}) {
   if (prior.installId != null &&
       next.installId != null &&
       next.installId != prior.installId) {
     return snapshotSentPart(prior);
   }
   final state = next.state == SentState.nothing ? prior.state : next.state;
-  final runs = sentRunsStartWith(next.runs, prior.runs)
+  final runs = !capRunsAtPrior && sentRunsStartWith(next.runs, prior.runs)
       ? next.runs
       : prior.runs;
   final hosts = [

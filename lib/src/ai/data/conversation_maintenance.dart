@@ -77,11 +77,12 @@ Future<List<AiMessageRow>> _turnRows(
 /// folded into a [SourceUsagePart] on the user row (only the latest turn's
 /// user row is read for caps, and a new user send starts a new turn with no
 /// summary). If adding or updating [SourceUsagePart] on the user row would
-/// exceed [partsJsonBytes], folding and flattening are skipped for this turn
-/// (returns false, keeping all original records intact). An assistant row left
-/// without parts or text is deleted. Returns false (and changes nothing) when
-/// the turn is still running, [turnId] is not a user message, or the user row
-/// would exceed [partsJsonBytes].
+/// exceed [partsJsonBytes] or the user row is unreadable, the turn is still
+/// flattened (provider blobs and tool call/result parts go), but `SentPart`s
+/// remain on the tool rows so turn usage is preserved without growing any row.
+/// An assistant row left without parts or text is deleted. Returns false (and
+/// changes nothing) when the turn is still running or [turnId] is not a user
+/// message.
 Future<bool> flattenTurnIn(
   AppDatabase db,
   int turnId, {
@@ -91,12 +92,15 @@ Future<bool> flattenTurnIn(
   if (user == null || user.role != 'user') return false;
   final rows = await _turnRows(db, user);
   if (rows.any((r) => _liveStates.contains(r.state))) return false;
-  if (!await _foldSourceUsage(db, user, rows, partsJsonBytes: partsJsonBytes)) {
-    return false;
-  }
+  final folded = await _foldSourceUsage(
+    db,
+    user,
+    rows,
+    partsJsonBytes: partsJsonBytes,
+  );
   for (final r in rows) {
     if (r.role == 'tool') {
-      await _flattenTool(db, r);
+      await _flattenTool(db, r, keepSent: !folded);
     } else if (r.role == 'assistant') {
       await _flattenAssistant(db, r);
     }
@@ -151,14 +155,18 @@ Future<bool> _foldSourceUsage(
   return true;
 }
 
-Future<void> _flattenTool(AppDatabase db, AiMessageRow r) async {
+Future<void> _flattenTool(
+  AppDatabase db,
+  AiMessageRow r, {
+  bool keepSent = false,
+}) async {
   List<AiPart> kept;
   try {
     kept = [
       for (final p in decodeParts(r.partsJson))
         if (p is! ToolCallPart &&
             p is! ToolResultPart &&
-            p is! SentPart &&
+            (keepSent || p is! SentPart) &&
             !(p is ErrorPart &&
                 (p.code == batchHaltedCode || p.code == batchStoppedCode)))
           p,

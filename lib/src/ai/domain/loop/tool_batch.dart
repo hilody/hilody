@@ -374,12 +374,16 @@ class ToolBatch {
         ? confirm!.approvedTrackIds!.toSet()
         : null;
     SentPart? committedSent;
+    var startRefused = false;
     Future<void>? inFlightStart;
 
     bool isCancelled() => timedOut || ctx.stopRequested || finalizing;
 
     Future<bool> recordSent(ToolSent sent) async {
-      if (isCancelled()) return false;
+      if (isCancelled()) {
+        startRefused = true;
+        return false;
+      }
       final incoming = snapshotSentPart(
         sent.toPart(call.id),
         state: SentState.started,
@@ -389,9 +393,15 @@ class ToolBatch {
       inFlightStart = done.future;
       try {
         if (prev != null) await prev;
-        if (isCancelled()) return false;
-        if (committedSent != null &&
-            !canExtendStartSent(committedSent!, incoming)) {
+        if (isCancelled()) {
+          startRefused = true;
+          return false;
+        }
+        final valid = committedSent == null
+            ? isValidStartSent(incoming)
+            : canExtendStartSent(committedSent!, incoming);
+        if (!valid) {
+          startRefused = true;
           return false;
         }
         final part = committedSent == null
@@ -401,10 +411,18 @@ class ToolBatch {
         try {
           won = await ctx.store.putRunningPart(card.id, part);
         } on LoopStoreTooLarge {
+          startRefused = true;
+          return false;
+        } on Object {
+          startRefused = true;
+          rethrow;
+        }
+        if (!won || isCancelled()) {
+          startRefused = true;
           return false;
         }
-        if (!won || isCancelled()) return false;
         committedSent = part;
+        startRefused = false;
         return true;
       } finally {
         if (!done.isCompleted) done.complete();
@@ -418,7 +436,14 @@ class ToolBatch {
       if (committedSent != null) {
         return finalPart == null
             ? committedSent
-            : mergeSentParts(committedSent!, finalPart);
+            : mergeSentParts(
+                committedSent!,
+                finalPart,
+                capRunsAtPrior: startRefused,
+              );
+      }
+      if (startRefused) {
+        return SentPart(callId: call.id, state: SentState.nothing);
       }
       if (finalPart != null) return finalPart;
       if (tool.group == AiToolGroup.onlineSources) {

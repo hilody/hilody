@@ -990,8 +990,7 @@ class ConversationStore {
   Future<int?> turnIdOf(int messageId) => turnIdOfIn(_db, messageId);
 
   /// Stores the turn as text only (see `flattenTurnIn`), atomically. False
-  /// when the turn is still running or folding source usage onto the user row
-  /// would exceed [ConversationStoreLimits.partsJsonBytes].
+  /// when the turn is still running or [turnId] is not a user message.
   Future<bool> flattenTurn(int turnId) async {
     final done = await _db.transaction(
       () => flattenTurnIn(_db, turnId, partsJsonBytes: limits.partsJsonBytes),

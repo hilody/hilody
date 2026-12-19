@@ -111,22 +111,27 @@ the error and stack trace while storing `'tool failed'`.
     whole cumulative record so far (all runs and handles of the call; `state`
     is stored as `started`), and must **not** start the run when `recordSent`
     returns `false` or throws. `recordSent` deep-copies the record before any
-    `await`, binds the call to the first committed `installId`, and requires
-    every later start to keep that `installId` and strictly extend the
-    committed `runs` as an ordered prefix (without deduplicating repeated
-    runs); incompatible starts return `false` before dispatch. Valid starts
-    write onto the `running` tool row via `ConversationStore.putRunningPart`
-    (CAS on `state = 'running'`, replacing any prior `SentPart` for the same
-    `callId`; oversized parts throw `AiStoreTooLarge` without mutating the
-    running row, and `recordSent` treats `LoopStoreTooLarge` as `false` / not
-    sent), so timeouts, thrown calls, and restarts (`healRunning` /
-    `sweepAfterCrash` to `unknown`) keep the committed start record. On `done`
-    / `error`, final `ToolOutcome.sent` **merges** with the committed start
-    (`mergeSentParts`) rather than replacing it: a conflicting `installId`
-    keeps the committed record intact, and a conflicting final (empty, fewer
-    runs, or non-matching prefix) keeps the committed `runs` and `rateLimited`
-    flag. Refusals, skips, and unstarted failures on `online_sources` calls
-    record an explicit `SentState.nothing` (when it fits in `partsJsonBytes`).
+    `await`, requires every start to carry a resolved non-empty `installId` and
+    non-empty `runs`, binds the call to the first committed `installId`, and
+    requires every later start to keep the exact same `installId` and strictly
+    extend the committed `runs` as an ordered prefix (without deduplicating
+    repeated runs); invalid or incompatible starts return `false` before
+    dispatch. Valid starts write onto the `running` tool row via
+    `ConversationStore.putRunningPart` (CAS on `state = 'running'`, replacing
+    any prior `SentPart` for the same `callId`; oversized parts throw
+    `AiStoreTooLarge` without mutating the running row, and `recordSent` treats
+    `LoopStoreTooLarge` as `false` / not sent), so timeouts, thrown calls, and
+    restarts (`healRunning` / `sweepAfterCrash` to `unknown`) keep the committed
+    start record. After a refused start (until a later accepted start),
+    finalization stores explicit `SentState.nothing` when nothing was committed
+    or caps final `runs` at the committed snapshot (retaining accepted
+    completion metadata and `rateLimited`). On `done` / `error`, final
+    `ToolOutcome.sent` **merges** with the committed start (`mergeSentParts`)
+    rather than replacing it: a conflicting `installId` keeps the committed
+    record intact, and a conflicting final (empty, fewer runs, or non-matching
+    prefix) keeps the committed `runs` and `rateLimited` flag. Refusals, skips,
+    and unstarted failures on `online_sources` calls record an explicit
+    `SentState.nothing` (when it fits in `partsJsonBytes`).
     `ToolEnv.sourceRefs()` reads `SentPart.handles` across all turns of the
     same conversation (without loading provider blobs), scoped by `installId`.
 
@@ -397,10 +402,11 @@ the error and stack trace while storing `'tool failed'`.
     and only the latest turn's user row is read by `TurnItemUsage`
     (`loop_context.dart`), so a new user send starts a new turn with reset
     usage. If adding or updating `SourceUsagePart` on the user row would exceed
-    `partsJsonBytes`, `flattenTurnIn` skips folding/flattening that turn
-    (returns `false`, no throw) and keeps the original records intact. Also
-    refuses to flatten a turn with any live state (`streaming`, `pending`,
-    `allowed`, `running`).
+    `partsJsonBytes` or the user row is unreadable, `flattenTurnIn` still
+    flattens the turn (drops provider blobs and tool call/result parts, returns
+    `true`), while keeping `SentPart`s on the tool rows so usage is preserved
+    without growing any row. Also refuses to flatten a turn with any live state
+    (`streaming`, `pending`, `allowed`, `running`).
   - `ConversationStore.sweepAfterCrash()` runs once, on the first chat open
     (`ChatSessionController._start`): stray `streaming` rows become `stopped`
     (live text kept, capped at `liveTextBytes`, plus an `ErrorPart` with code

@@ -586,74 +586,120 @@ void main() {
       },
     );
 
-    test(
-      'flattening skips folding and preserves original records when adding '
-      'SourceUsagePart to the user row would exceed partsJsonBytes',
-      () async {
-        final small = ConversationStore(
-          db,
-          limits: const ConversationStoreLimits(partsJsonBytes: 512),
-        );
-        addTearDown(small.dispose);
-        // User row fits under 512 bytes on its own, but leaves no room for SourceUsagePart.
-        final u = await addUser(small, chat, 'u' * 450);
-        final round = await toolRound(
-          small,
-          chat,
-          callId: 'c-cap',
-          blob: '{"b":1}',
-        );
-        await small.transition(
-          round.card,
-          from: AiMessageState.allowed,
-          to: AiMessageState.running,
-        );
-        const sent = SentPart(
-          callId: 'c-cap',
-          state: SentState.finished,
-          installId: 'src.yt',
-          source: 'YouTube',
-          runs: [
-            SentRun(script: 'search'),
-            SentRun(script: 'detail'),
-          ],
-          rateLimited: true,
-        );
-        await small.transition(
-          round.card,
-          from: AiMessageState.running,
-          to: AiMessageState.done,
-          parts: [
-            call('c-cap'),
-            ToolResultPart(
-              id: 'c-cap',
-              name: 'search_source',
-              content: const [TextPart('{"items":[]}')],
-            ),
-            sent,
-          ],
-        );
+    test('flattening still drops provider blobs and keeps SentPart on tool rows '
+        'when folding SourceUsagePart onto the user row would exceed partsJsonBytes '
+        'or the user row is unreadable', () async {
+      final small = ConversationStore(
+        db,
+        limits: const ConversationStoreLimits(partsJsonBytes: 512),
+      );
+      addTearDown(small.dispose);
+      // User row fits under 512 bytes on its own, but leaves no room for SourceUsagePart.
+      final u = await addUser(small, chat, 'u' * 450);
+      final round = await toolRound(
+        small,
+        chat,
+        callId: 'c-cap',
+        blob: '{"b":1}',
+      );
+      await small.transition(
+        round.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      const sent = SentPart(
+        callId: 'c-cap',
+        state: SentState.finished,
+        installId: 'src.yt',
+        source: 'YouTube',
+        runs: [
+          SentRun(script: 'search'),
+          SentRun(script: 'detail'),
+        ],
+        rateLimited: true,
+      );
+      await small.transition(
+        round.card,
+        from: AiMessageState.running,
+        to: AiMessageState.done,
+        parts: [
+          call('c-cap'),
+          ToolResultPart(
+            id: 'c-cap',
+            name: 'search_source',
+            content: const [TextPart('{"items":[]}')],
+          ),
+          sent,
+        ],
+      );
 
-        // Does not throw; skips fold/flatten for this turn and keeps original records.
-        expect(await small.flattenTurn(u), isFalse);
+      // Does not throw; flattens the turn (drops blobs and tool call/result),
+      // skips folding onto the user row, and keeps SentPart on the tool row.
+      expect(await small.flattenTurn(u), isTrue);
 
-        final userAfter = (await small.message(u))!.message;
-        expect(userAfter.parts.whereType<SourceUsagePart>(), isEmpty);
-        final cardAfter = (await small.message(round.card))!.message;
-        expect(cardAfter.parts.whereType<SentPart>().single, sent);
-        final assistantAfter = (await small.message(round.assistant))!;
-        expect(assistantAfter.providerJson, '{"b":1}');
+      final userAfter = (await small.message(u))!.message;
+      expect(userAfter.parts.whereType<SourceUsagePart>(), isEmpty);
+      final cardAfter = (await small.message(round.card))!.message;
+      expect(cardAfter.parts, [sent]);
+      final assistantAfter = (await small.message(round.assistant))!;
+      expect(assistantAfter.providerJson, isNull);
+      expect(assistantAfter.message.parts.whereType<ToolCallPart>(), isEmpty);
 
-        // Usage is preserved via the original SentPart.
-        final turnRows = await small.latestTurn(chat);
-        final usage = TurnItemUsage.fromParts([
-          for (final r in turnRows) ...r.message.parts,
-        ]);
-        expect(usage.sourceRuns, 2);
-        expect(usage.runsForSource('src.yt'), 2);
-        expect(usage.isSourceRateLimited('src.yt'), isTrue);
-      },
-    );
+      // Usage is preserved via the kept SentPart, even across repeated flatten.
+      expect(await small.flattenTurn(u), isTrue);
+      final turnRows = await small.latestTurn(chat);
+      final usage = TurnItemUsage.fromParts([
+        for (final r in turnRows) ...r.message.parts,
+      ]);
+      expect(usage.sourceRuns, 2);
+      expect(usage.runsForSource('src.yt'), 2);
+      expect(usage.isSourceRateLimited('src.yt'), isTrue);
+
+      // Unreadable user row with source usage also flattens blobs while keeping SentPart.
+      final u2 = await addUser(small, chat, 'ok');
+      final round2 = await toolRound(
+        small,
+        chat,
+        callId: 'c-corrupt',
+        blob: '{"b":2}',
+      );
+      await small.transition(
+        round2.card,
+        from: AiMessageState.allowed,
+        to: AiMessageState.running,
+      );
+      const sent2 = SentPart(
+        callId: 'c-corrupt',
+        state: SentState.finished,
+        installId: 'src.sc',
+        runs: [SentRun(script: 'search')],
+      );
+      await small.transition(
+        round2.card,
+        from: AiMessageState.running,
+        to: AiMessageState.done,
+        parts: [
+          call('c-corrupt'),
+          ToolResultPart(
+            id: 'c-corrupt',
+            name: 'search_source',
+            content: const [TextPart('{"items":[]}')],
+          ),
+          sent2,
+        ],
+      );
+      await (db.update(db.aiMessages)..where((m) => m.id.equals(u2))).write(
+        const AiMessagesCompanion(partsJson: Value('{corrupt')),
+      );
+
+      expect(await small.flattenTurn(u2), isTrue);
+      expect((await small.message(round2.assistant))!.providerJson, isNull);
+      final card2 = (await small.message(round2.card))!.message;
+      expect(card2.parts, [sent2]);
+      final usage2 = TurnItemUsage.fromParts(card2.parts);
+      expect(usage2.sourceRuns, 1);
+      expect(usage2.runsForSource('src.sc'), 1);
+    });
   });
 
   group('putRunningPart', () {

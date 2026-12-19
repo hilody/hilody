@@ -1196,7 +1196,6 @@ void main() {
       final sent0 = cards[0].parts.whereType<SentPart>().single;
       expect(sent0.installId, 'src.A');
       expect(sent0.source, 'Source A');
-      expect(sent0.state, SentState.started);
       expect(sent0.runs, fourRunsA.runs);
       expect(sent0.rateLimited, isTrue);
 
@@ -1210,8 +1209,9 @@ void main() {
       expect(seenNext!.isSourceRateLimited('src.B'), isFalse);
     });
 
-    test('Fix R2-1b: non-prefix second start [detail] after [search] returns false without dispatch; repeated identical run [search, search] is accepted', () async {
+    test('Fix R2-1b: non-prefix second starts [detail] and [detail, home] after [search] return false without dispatch; repeated identical run [search, search] is accepted', () async {
       bool? badSecondStart;
+      bool? badGrowingPrefixStart;
       bool? repeatSecondStart;
       var badRunnerCalls = 0;
       var repeatRunnerCalls = 0;
@@ -1240,6 +1240,19 @@ void main() {
             ),
           );
           if (badSecondStart!) {
+            badRunnerCalls++;
+          }
+          badGrowingPrefixStart = await env.recordSent(
+            const ToolSent(
+              state: SentState.started,
+              installId: 'src.A',
+              runs: [
+                SentRun(script: 'detail'),
+                SentRun(script: 'home'),
+              ],
+            ),
+          );
+          if (badGrowingPrefixStart!) {
             badRunnerCalls++;
           }
           return const ToolOutcome.error('bad second start');
@@ -1313,6 +1326,7 @@ void main() {
       await rig.send('go');
 
       expect(badSecondStart, isFalse);
+      expect(badGrowingPrefixStart, isFalse);
       expect(badRunnerCalls, 1);
       expect(repeatSecondStart, isTrue);
       expect(repeatRunnerCalls, 2);
@@ -1645,11 +1659,17 @@ void main() {
       );
     });
 
-    test('Fix R2-5: start write failing with LoopStoreTooLarge returns false, skips dispatch, and ends card with SentPart(nothing) when it fits', () async {
-      bool? recordResult;
-      var runnerCalls = 0;
+    test('Fix R2-5: start write failing with LoopStoreTooLarge returns false, skips dispatch, and cannot be charged by a compact final after first or second refusal', () async {
+      bool? recordResultNoSent;
+      bool? recordResultFirstCompact;
+      bool? firstStartOk;
+      bool? recordResultSecondCompact;
+      var runnerCalls0 = 0;
+      var runnerCalls1 = 0;
+      var runnerCalls2 = 0;
+      TurnItemUsage? seenUsage;
 
-      final hugeStart = ToolSent(
+      final hugeFirst = ToolSent(
         state: SentState.started,
         installId: 'src.yt',
         source: 'YouTube',
@@ -1660,40 +1680,439 @@ void main() {
           ),
         ],
       );
-      final src = FakeTool(
-        'oversized_start_source',
+      const smallFirst = ToolSent(
+        state: SentState.started,
+        installId: 'src.yt',
+        source: 'YouTube',
+        runs: [SentRun(script: 'search')],
+      );
+      final hugeSecond = ToolSent(
+        state: SentState.started,
+        installId: 'src.yt',
+        source: 'YouTube',
+        runs: [
+          const SentRun(script: 'search'),
+          SentRun(
+            script: 'detail',
+            fields: [SentField(label: 'query', value: 'x' * 700)],
+          ),
+        ],
+      );
+      const compactFirstFinal = ToolSent(
+        state: SentState.finished,
+        installId: 'src.yt',
+        source: 'YouTube',
+        hosts: ['music.youtube.com'],
+        runs: [SentRun(script: 'search')],
+        rateLimited: true,
+      );
+      const compactSecondFinal = ToolSent(
+        state: SentState.finished,
+        installId: 'src.yt',
+        source: 'YouTube',
+        hosts: ['music.youtube.com'],
+        runs: [
+          SentRun(script: 'search'),
+          SentRun(script: 'detail'),
+        ],
+        handles: {'a1.0': SentHandle(kind: 'album', value: 'alb_1')},
+        rateLimited: true,
+      );
+
+      final srcNoSent = FakeTool(
+        'oversized_0',
         group: AiToolGroup.onlineSources,
         onRun: (args, env) async {
-          final ok = await env.recordSent(hugeStart);
-          recordResult = ok;
+          final ok = await env.recordSent(hugeFirst);
+          recordResultNoSent = ok;
           if (!ok) {
             return const ToolOutcome.error('start record too large');
           }
-          runnerCalls++;
+          runnerCalls0++;
           return const ToolOutcome.ok('{"items":[]}', sent: _finalSent);
         },
       );
+      final srcFirstCompact = FakeTool(
+        'oversized_1',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          final ok = await env.recordSent(hugeFirst);
+          recordResultFirstCompact = ok;
+          if (!ok) {
+            return const ToolOutcome.error(
+              'first start too large',
+              sent: compactFirstFinal,
+            );
+          }
+          runnerCalls1++;
+          return const ToolOutcome.ok('{"items":[]}', sent: compactFirstFinal);
+        },
+      );
+      final srcSecondCompact = FakeTool(
+        'oversized_2',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          firstStartOk = await env.recordSent(smallFirst);
+          if (!firstStartOk!) {
+            return const ToolOutcome.error('unexpected first refusal');
+          }
+          runnerCalls2++;
+          final ok2 = await env.recordSent(hugeSecond);
+          recordResultSecondCompact = ok2;
+          if (!ok2) {
+            return const ToolOutcome.error(
+              'second start too large',
+              sent: compactSecondFinal,
+            );
+          }
+          runnerCalls2++;
+          return const ToolOutcome.ok('{"items":[]}', sent: compactSecondFinal);
+        },
+      );
+      final observer = FakeTool(
+        'check_usage',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          seenUsage = await env.turnUsage();
+          return const ToolOutcome.ok('{"ok":true}', sent: ToolSent.nothing());
+        },
+      );
+
       rig = await Rig.create(
         permission: AiPermission.readOnly,
-        tools: [src],
-        limits: const ConversationStoreLimits(partsJsonBytes: 512),
+        tools: [srcNoSent, srcFirstCompact, srcSecondCompact, observer],
+        limits: const ConversationStoreLimits(partsJsonBytes: 640),
         script: [
-          replies('', calls: [toolCall('oversized_start_source')]),
+          replies(
+            '',
+            calls: [
+              toolCall('oversized_0'),
+              toolCall('oversized_1'),
+              toolCall('oversized_2'),
+              toolCall('check_usage'),
+            ],
+          ),
           replies('done'),
         ],
       );
 
       await rig.send('go');
 
-      expect(recordResult, isFalse);
-      expect(runnerCalls, 0);
+      expect(recordResultNoSent, isFalse);
+      expect(recordResultFirstCompact, isFalse);
+      expect(firstStartOk, isTrue);
+      expect(recordResultSecondCompact, isFalse);
+      expect(runnerCalls0, 0);
+      expect(runnerCalls1, 0);
+      expect(runnerCalls2, 1);
       expect(rig.errors, isEmpty);
-      final card = (await rig.cards()).single;
-      expect(card.state, AiMessageState.error);
-      expect(resultText(card), 'start record too large');
-      final sent = card.parts.whereType<SentPart>().single;
-      expect(sent.state, SentState.nothing);
-      expect(TurnItemUsage.fromParts(card.parts).sourceRuns, 0);
+
+      final cards = await rig.cards();
+      expect(cards, hasLength(4));
+
+      // Call 0: refused first start with no final sent -> explicit nothing.
+      expect(cards[0].state, AiMessageState.error);
+      expect(resultText(cards[0]), 'start record too large');
+      final sent0 = cards[0].parts.whereType<SentPart>().single;
+      expect(sent0.state, SentState.nothing);
+      expect(sent0.runs, isEmpty);
+      expect(TurnItemUsage.fromParts(cards[0].parts).sourceRuns, 0);
+
+      // Call 1: refused first start + compact final listing the refused run -> 0 stored runs.
+      expect(cards[1].state, AiMessageState.error);
+      expect(resultText(cards[1]), 'first start too large');
+      final sent1 = cards[1].parts.whereType<SentPart>().single;
+      expect(sent1.state, SentState.nothing);
+      expect(sent1.runs, isEmpty);
+      expect(sent1.rateLimited, isFalse);
+      expect(TurnItemUsage.fromParts(cards[1].parts).sourceRuns, 0);
+
+      // Call 2: accepted first start + refused second start + compact final listing both -> 1 stored run, completion metadata + rateLimited kept.
+      expect(cards[2].state, AiMessageState.error);
+      expect(resultText(cards[2]), 'second start too large');
+      final sent2 = cards[2].parts.whereType<SentPart>().single;
+      expect(sent2.state, SentState.finished);
+      expect(sent2.installId, 'src.yt');
+      expect(sent2.runs, const [SentRun(script: 'search')]);
+      expect(sent2.hosts, const ['music.youtube.com']);
+      expect(sent2.handles, const {
+        'a1.0': SentHandle(kind: 'album', value: 'alb_1'),
+      });
+      expect(sent2.rateLimited, isTrue);
+      expect(TurnItemUsage.fromParts(cards[2].parts).sourceRuns, 1);
+
+      expect(seenUsage, isNotNull);
+      expect(seenUsage!.sourceRuns, 1);
+      expect(seenUsage!.runsForSource('src.yt'), 1);
+      expect(seenUsage!.isSourceRateLimited('src.yt'), isTrue);
+    });
+  });
+
+  group('Round 3 fixes: start validation and refused-start finalization', () {
+    late Rig rig;
+    tearDown(() => rig.dispose());
+
+    test('Fix R3-1: start gate requires non-empty installId and runs on first start and exact installId on later starts', () async {
+      bool? secondNullStart;
+      bool? firstNullStart;
+      bool? firstEmptyIdStart;
+      bool? firstEmptyRunsStart;
+      var runnerCallsA = 0;
+      var runnerCallsNull = 0;
+      var runnerCallsEmpty = 0;
+      TurnItemUsage? seenUsage;
+
+      final nullSecond = FakeTool(
+        'null_second_start',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          expect(
+            await env.recordSent(
+              const ToolSent(
+                state: SentState.started,
+                installId: 'src.A',
+                source: 'Source A',
+                runs: [SentRun(script: 'search')],
+              ),
+            ),
+            isTrue,
+          );
+          runnerCallsA++;
+          secondNullStart = await env.recordSent(
+            const ToolSent(
+              state: SentState.started,
+              runs: [
+                SentRun(script: 'search'),
+                SentRun(script: 'detail'),
+              ],
+            ),
+          );
+          if (secondNullStart!) {
+            runnerCallsA++;
+          }
+          return const ToolOutcome.error('missing install id on second start');
+        },
+      );
+      final nullFirst = FakeTool(
+        'null_first_start',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          firstNullStart = await env.recordSent(
+            const ToolSent(
+              state: SentState.started,
+              runs: [SentRun(script: 'search')],
+            ),
+          );
+          if (firstNullStart!) {
+            runnerCallsNull++;
+          }
+          firstEmptyIdStart = await env.recordSent(
+            const ToolSent(
+              state: SentState.started,
+              installId: '',
+              runs: [SentRun(script: 'search')],
+            ),
+          );
+          if (firstEmptyIdStart!) {
+            runnerCallsNull++;
+          }
+          return const ToolOutcome.error('missing install id on first start');
+        },
+      );
+      final emptyRunsFirst = FakeTool(
+        'empty_runs_first_start',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          firstEmptyRunsStart = await env.recordSent(
+            const ToolSent(
+              state: SentState.started,
+              installId: 'src.A',
+              source: 'Source A',
+            ),
+          );
+          if (firstEmptyRunsStart!) {
+            runnerCallsEmpty++;
+          }
+          return const ToolOutcome.error('empty runs on first start');
+        },
+      );
+      final observer = FakeTool(
+        'check_usage_source',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          seenUsage = await env.turnUsage();
+          return const ToolOutcome.ok('{"ok":true}', sent: ToolSent.nothing());
+        },
+      );
+
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [nullSecond, nullFirst, emptyRunsFirst, observer],
+        script: [
+          replies(
+            '',
+            calls: [
+              toolCall('null_second_start'),
+              toolCall('null_first_start'),
+              toolCall('empty_runs_first_start'),
+              toolCall('check_usage_source'),
+            ],
+          ),
+          replies('done'),
+        ],
+      );
+
+      await rig.send('go');
+
+      expect(secondNullStart, isFalse);
+      expect(runnerCallsA, 1);
+      expect(firstNullStart, isFalse);
+      expect(firstEmptyIdStart, isFalse);
+      expect(runnerCallsNull, 0);
+      expect(firstEmptyRunsStart, isFalse);
+      expect(runnerCallsEmpty, 0);
+
+      final cards = await rig.cards();
+      final sent0 = cards[0].parts.whereType<SentPart>().single;
+      expect(sent0.installId, 'src.A');
+      expect(sent0.runs, const [SentRun(script: 'search')]);
+
+      final sent1 = cards[1].parts.whereType<SentPart>().single;
+      expect(sent1.state, SentState.nothing);
+      expect(sent1.runs, isEmpty);
+
+      final sent2 = cards[2].parts.whereType<SentPart>().single;
+      expect(sent2.state, SentState.nothing);
+      expect(sent2.runs, isEmpty);
+
+      expect(seenUsage, isNotNull);
+      expect(seenUsage!.sourceRuns, 1);
+      expect(seenUsage!.runsForSource('src.A'), 1);
+      expect(seenUsage!.sourceRunsByInstall, const {'src.A': 1});
+    });
+
+    test('Fix R3-2: refused start restriction clears once a later valid start commits', () async {
+      var calls0 = 0;
+      var calls1 = 0;
+
+      final recoverFirst = FakeTool(
+        'recover_first',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          expect(
+            await env.recordSent(
+              const ToolSent(
+                state: SentState.started,
+                runs: [SentRun(script: 'search')],
+              ),
+            ),
+            isFalse,
+          );
+          expect(
+            await env.recordSent(
+              const ToolSent(
+                state: SentState.started,
+                installId: 'src.A',
+                runs: [SentRun(script: 'search')],
+              ),
+            ),
+            isTrue,
+          );
+          calls0++;
+          return const ToolOutcome.ok(
+            '{"items":[]}',
+            sent: ToolSent(
+              state: SentState.finished,
+              installId: 'src.A',
+              runs: [SentRun(script: 'search')],
+            ),
+          );
+        },
+      );
+      final recoverSecond = FakeTool(
+        'recover_second',
+        group: AiToolGroup.onlineSources,
+        onRun: (args, env) async {
+          expect(
+            await env.recordSent(
+              const ToolSent(
+                state: SentState.started,
+                installId: 'src.B',
+                runs: [SentRun(script: 'search')],
+              ),
+            ),
+            isTrue,
+          );
+          calls1++;
+          expect(
+            await env.recordSent(
+              const ToolSent(
+                state: SentState.started,
+                runs: [
+                  SentRun(script: 'search'),
+                  SentRun(script: 'detail'),
+                ],
+              ),
+            ),
+            isFalse,
+          );
+          expect(
+            await env.recordSent(
+              const ToolSent(
+                state: SentState.started,
+                installId: 'src.B',
+                runs: [
+                  SentRun(script: 'search'),
+                  SentRun(script: 'detail'),
+                ],
+              ),
+            ),
+            isTrue,
+          );
+          calls1++;
+          return const ToolOutcome.ok(
+            '{"items":[]}',
+            sent: ToolSent(
+              state: SentState.finished,
+              installId: 'src.B',
+              runs: [
+                SentRun(script: 'search'),
+                SentRun(script: 'detail'),
+              ],
+            ),
+          );
+        },
+      );
+
+      rig = await Rig.create(
+        permission: AiPermission.readOnly,
+        tools: [recoverFirst, recoverSecond],
+        script: [
+          replies(
+            '',
+            calls: [toolCall('recover_first'), toolCall('recover_second')],
+          ),
+          replies('done'),
+        ],
+      );
+
+      await rig.send('go');
+
+      expect(calls0, 1);
+      expect(calls1, 2);
+      final cards = await rig.cards();
+      final sent0 = cards[0].parts.whereType<SentPart>().single;
+      expect(sent0.state, SentState.finished);
+      expect(sent0.installId, 'src.A');
+      expect(sent0.runs, const [SentRun(script: 'search')]);
+
+      final sent1 = cards[1].parts.whereType<SentPart>().single;
+      expect(sent1.state, SentState.finished);
+      expect(sent1.installId, 'src.B');
+      expect(sent1.runs, const [
+        SentRun(script: 'search'),
+        SentRun(script: 'detail'),
+      ]);
     });
   });
 }
