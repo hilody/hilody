@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'flat_effects_painter.dart';
 import 'flat_geometry.dart';
+import 'k_seek_frozen_time.dart';
 import 'k_seek_gesture_area.dart';
 import 'seek_clock.dart';
 import 'seek_colors.dart';
@@ -104,12 +105,17 @@ class KFlatSeekTrack extends StatefulWidget {
 
 class _KFlatSeekTrackState extends State<KFlatSeekTrack>
     with SingleTickerProviderStateMixin {
-  late final SeekClock _clock = SeekClock(this);
+  SeekClock? _liveClock;
+  SeekClock? _frozenClock;
+  double? _frozenTime;
   final _cache = FlatPaintCache();
+
+  SeekClock get _clock => _frozenClock ?? (_liveClock ??= SeekClock(this));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _frozenTime = KSeekFrozenTime.maybeOf(context);
     _configure();
   }
 
@@ -120,9 +126,22 @@ class _KFlatSeekTrackState extends State<KFlatSeekTrack>
   }
 
   void _configure() {
+    final frozen = _frozenTime;
+    if (frozen != null) {
+      _liveClock?.configure(target: 0, usesTime: false, instant: true);
+      if (_frozenClock == null || _frozenClock!.time != frozen) {
+        _frozenClock?.dispose();
+        _frozenClock = SeekClock.frozen(frozen);
+      }
+      return;
+    }
+    if (_frozenClock != null) {
+      _frozenClock!.dispose();
+      _frozenClock = null;
+    }
     final reduce = MediaQuery.disableAnimationsOf(context);
     final effect = widget.look.effect != KFlatEffect.off;
-    _clock.configure(
+    (_liveClock ??= SeekClock(this)).configure(
       target: effect && widget.playing && !reduce ? 1 : 0,
       usesTime: effect,
       instant: reduce,
@@ -131,7 +150,8 @@ class _KFlatSeekTrackState extends State<KFlatSeekTrack>
 
   @override
   void dispose() {
-    _clock.dispose();
+    _liveClock?.dispose();
+    _frozenClock?.dispose();
     super.dispose();
   }
 
@@ -143,6 +163,24 @@ class _KFlatSeekTrackState extends State<KFlatSeekTrack>
     final state = widget.state;
     final thickness =
         look.thickness.dp + (state.active ? KFlatSeekTrack.activeGrowth : 0);
+    if (_frozenTime != null) {
+      return SizedBox.expand(
+        child: CustomPaint(
+          painter: FlatSeekPainter(
+            progress: state.progress,
+            playedProgress: state.progress,
+            thickness: thickness,
+            look: look,
+            primary: colors.a,
+            tertiary: colors.b,
+            surface: scheme.surface,
+            showThumb: state.seekable,
+            cache: _cache,
+            clock: look.effect == KFlatEffect.off ? null : _clock,
+          ),
+        ),
+      );
+    }
     // The played part slides to its target over the same 120 ms as the track
     // grows (the plain bar always did); the thumb jumps.
     return TweenAnimationBuilder<double>(

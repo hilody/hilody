@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'k_seek_band.dart';
 import 'k_seek_bar.dart';
+import 'k_seek_frozen_time.dart';
 import 'k_seek_gesture_area.dart';
 import 'k_seek_skin.dart';
 import 'k_seek_skin_layer.dart';
@@ -152,6 +153,7 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
   late final Ticker _ticker;
   final _feedback = SeekFeedback();
   bool _reduceMotion = false;
+  bool _frozen = false;
 
   /// Ticker time of the last frame, for the feedback's step.
   Duration _lastElapsed = Duration.zero;
@@ -177,7 +179,8 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    _frozen = KSeekFrozenTime.maybeOf(context) != null;
+    _reduceMotion = !_frozen && MediaQuery.disableAnimationsOf(context);
     _phase.onReduceMotion(_reduceMotion, _phase.now);
     _syncTicker();
   }
@@ -218,6 +221,13 @@ class _KWaveformSeekBarState extends State<KWaveformSeekBar>
   /// Runs the ticker only while the machine has something pending or a touch
   /// feedback moves.
   void _syncTicker() {
+    if (_frozen) {
+      if (_ticker.isActive) {
+        _ticker.stop();
+        _clockBase = _phase.now;
+      }
+      return;
+    }
     if (_phase.needsTicks || _feedback.active) {
       if (!_ticker.isActive) {
         _lastElapsed = Duration.zero;

@@ -19,11 +19,18 @@ const double seekMaxFrameTime = 0.05;
 /// [TickerProvider], so `TickerMode` mutes it. Painters listen to the clock
 /// (no widget rebuild per frame).
 class SeekClock extends ChangeNotifier {
-  SeekClock(TickerProvider vsync) {
+  SeekClock(TickerProvider vsync) : _frozen = false {
     _ticker = vsync.createTicker(_onTick);
   }
 
-  late final Ticker _ticker;
+  /// A clock frozen at [time] seconds with full [energy] and no ticker.
+  SeekClock.frozen(double time, {this.energy = 1})
+    : _frozen = true,
+      _ticker = null,
+      time = math.max(0.0, time);
+
+  final bool _frozen;
+  late final Ticker? _ticker;
   Duration _last = Duration.zero;
   double _target = 0;
   bool _usesTime = false;
@@ -35,9 +42,12 @@ class SeekClock extends ChangeNotifier {
   /// Seconds of animation, only moving while [energy] is above 0.
   double time = 0;
 
+  /// Whether this clock is frozen at a fixed timestamp (no ticker).
+  bool get isFrozen => _frozen;
+
   /// Whether the ticker is scheduled (not necessarily delivering: a ticker
   /// muted by `TickerMode` stays active without frames).
-  bool get running => _ticker.isActive;
+  bool get running => _ticker?.isActive ?? false;
 
   /// Sets the goal. [target] is the energy to reach; [usesTime] says that
   /// [time] matters while energy is above 0 (drift, shine, sparks). [instant]
@@ -47,6 +57,7 @@ class SeekClock extends ChangeNotifier {
     required bool usesTime,
     bool instant = false,
   }) {
+    if (_frozen) return;
     _target = target;
     _usesTime = usesTime;
     if (instant || !_configured) {
@@ -59,12 +70,14 @@ class SeekClock extends ChangeNotifier {
   }
 
   void _sync() {
+    final ticker = _ticker;
+    if (ticker == null) return;
     final needed = energy != _target || (_usesTime && energy > 0);
-    if (needed && !_ticker.isActive) {
+    if (needed && !ticker.isActive) {
       _last = Duration.zero;
-      _ticker.start();
-    } else if (!needed && _ticker.isActive) {
-      _ticker.stop();
+      ticker.start();
+    } else if (!needed && ticker.isActive) {
+      ticker.stop();
     }
   }
 
@@ -89,7 +102,7 @@ class SeekClock extends ChangeNotifier {
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _ticker?.dispose();
     super.dispose();
   }
 }

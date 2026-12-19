@@ -60,6 +60,10 @@ class FlatPaintCache {
   final paint = Paint();
   final pool = SparkPool();
   double lastTime = 0;
+  double? _warmedTime;
+  double? _warmedHeadX;
+  double? _warmedHeadY;
+  double? _warmedEmit;
   ui.Shader? gradient;
   double gradientWidth = -1;
   ui.Shader? comet;
@@ -93,6 +97,37 @@ class FlatPaintCache {
 
   /// Number of particles alive.
   int get particles => pool.count;
+
+  /// Deterministically warms up [pool] to [time] once per frozen snapshot.
+  void warmUpSparks({
+    required double time,
+    required double headX,
+    required double headY,
+    required double emit,
+  }) {
+    final end = math.max(0.0, time);
+    if (_warmedTime == end &&
+        _warmedHeadX == headX &&
+        _warmedHeadY == headY &&
+        _warmedEmit == emit) {
+      return;
+    }
+    pool.warmUpTo(end, headX: headX, headY: headY, emit: emit);
+    lastTime = end;
+    _warmedTime = end;
+    _warmedHeadX = headX;
+    _warmedHeadY = headY;
+    _warmedEmit = emit;
+  }
+
+  /// Drops frozen spark cache so a live transition or clear resets cleanly.
+  void clearSparks() {
+    pool.clear();
+    _warmedTime = null;
+    _warmedHeadX = null;
+    _warmedHeadY = null;
+    _warmedEmit = null;
+  }
 
   void bind(Color primary, Color tertiary) {
     if (primary == _primary && tertiary == _tertiary) return;
