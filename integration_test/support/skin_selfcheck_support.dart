@@ -265,7 +265,7 @@ class LocalSkinRepoServer {
     final path = request.uri.path;
     if (path == '/skins.json') {
       final body = jsonEncode({
-        'name': repoName,
+        'metadata': {'name': repoName},
         'data': const <Object?>[],
         'skins': _entries,
       });

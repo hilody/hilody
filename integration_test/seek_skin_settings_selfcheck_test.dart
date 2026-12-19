@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/widgets.dart' show Navigator, Size;
+import 'package:flutter/widgets.dart' show Navigator, Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/platform/state/document_picker_provider.dart';
@@ -181,7 +181,23 @@ void main() {
         await shot('page-grid');
 
         // First tap selects Neon; second tap opens SeekBarSkinSheet.
-        await tester.ensureVisible(neonCard.first);
+        // ensureVisible left the card below the screen on the phone (text
+        // scale 150): drag the page until the target's centre hit-tests.
+        Future<void> reveal(Finder target) async {
+          await tester.dragUntilVisible(
+            target.hitTestable(),
+            find
+                .descendant(
+                  of: find.byType(SeekBarSkinsPage),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+            const Offset(0, -200),
+          );
+          await settle();
+        }
+
+        await reveal(neonCard.first);
         await tester.tap(neonCard.first);
         await app.pumpUntil(
           () =>
@@ -237,7 +253,7 @@ void main() {
           matching: find.byType(SetupValueRow),
         );
         expect(fallbackRow, findsOneWidget);
-        await tester.ensureVisible(fallbackRow.first);
+        await reveal(fallbackRow.first);
         await tester.tap(fallbackRow.first);
 
         final pickerTitle = find.text(
