@@ -95,7 +95,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appDbRefusedConfirmBody =>
-      'This deletes only Hilody\'s database files (scanned library, playlists, history, and plugin or skin records), then restarts startup. Your music files on this device will not be affected.';
+      'This deletes Hilody\'s library data (scanned library, playlists, history), settings stored in the database, and installed plugins and skins, then restarts startup. Your music files on this device will not be affected.';
 
   @override
   String get appDbRefusedConfirmButton => 'Delete and start over';

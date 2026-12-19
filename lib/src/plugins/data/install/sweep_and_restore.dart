@@ -48,6 +48,39 @@ class PluginSweeper {
   final PluginFiles _files;
   final PluginRunLog _logs;
 
+  /// Deletes every package folder in [files] not listed in [keepFolders] (when
+  /// [keepFolders] is non-null) and deletes run logs in [logs] for ids not in
+  /// [liveIds]. Never throws.
+  ///
+  /// Shared by startup [sweep] (passing live DB sets) and refused-database
+  /// reset (passing empty sets after deleting the database).
+  static Future<int> sweepUnreferenced(
+    PluginFiles files,
+    PluginRunLog logs, {
+    Set<String>? keepFolders = const {},
+    Set<String> liveIds = const {},
+  }) async {
+    var deleted = 0;
+    if (keepFolders != null) {
+      try {
+        for (final folder in await files.listFolders()) {
+          if (keepFolders.contains(folder.key)) continue;
+          if (await files.deleteFolder(folder.installId, folder.packageDir)) {
+            deleted++;
+          }
+        }
+      } on Object catch (error) {
+        _log.warning('Plugin folder sweep stopped: ${error.runtimeType}');
+      }
+      if (deleted > 0) _log.info('Plugin sweep deleted $deleted folders');
+    }
+    // Run logs of plugins that are gone (a remove that crashed before the
+    // delete, a restored backup, or a database reset); needs only live ids.
+    final cleared = await logs.deleteOrphans(liveIds);
+    if (cleared > 0) _log.info('Plugin sweep deleted $cleared run logs');
+    return deleted;
+  }
+
   /// Deletes every package folder that no live row points to: the folder of
   /// a removed plugin, an older version left by a crash, a half-written
   /// install. It must run before any install, since a folder written but not
@@ -63,24 +96,18 @@ class PluginSweeper {
       _log.warning('Plugin sweep skipped: ${error.runtimeType}');
       return 0;
     }
-    var deleted = 0;
+    Set<String>? keep;
     try {
-      final keep = await _rows.livePackageFolders();
-      for (final folder in await _files.listFolders()) {
-        if (keep.contains(folder.key)) continue;
-        if (await _files.deleteFolder(folder.installId, folder.packageDir)) {
-          deleted++;
-        }
-      }
+      keep = await _rows.livePackageFolders();
     } on Object catch (error) {
       _log.warning('Plugin folder sweep stopped: ${error.runtimeType}');
     }
-    if (deleted > 0) _log.info('Plugin sweep deleted $deleted folders');
-    // Run logs of plugins that are gone (a remove that crashed before the
-    // delete, a restored backup); needs only the live ids.
-    final cleared = await _logs.deleteOrphans(liveIds);
-    if (cleared > 0) _log.info('Plugin sweep deleted $cleared run logs');
-    return deleted;
+    return sweepUnreferenced(
+      _files,
+      _logs,
+      keepFolders: keep,
+      liveIds: liveIds,
+    );
   }
 
   /// The live rows whose folder is missing or has no `plugin.json`, with what

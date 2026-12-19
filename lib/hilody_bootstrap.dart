@@ -8,6 +8,25 @@ import 'src/platform/domain/settings_store.dart';
 /// File name of the database inside the data folder. Never the old app's `library.db`.
 const String databaseFileName = 'hilody.db';
 
+/// Wraps a one-shot [load] initializer so repeated [bootstrap] attempts in the
+/// same process (for example after resetting a refused database) reuse the
+/// first successful result instead of re-initializing `RustLib`.
+///
+/// A failed attempt is not cached so a subsequent retry can try again.
+Future<String> Function() onceNativeLoader(Future<String> Function() load) {
+  Future<String>? pending;
+  return () {
+    final existing = pending;
+    if (existing != null) return existing;
+    final future = load();
+    pending = future;
+    return future.catchError((Object error, StackTrace stackTrace) {
+      if (identical(pending, future)) pending = null;
+      Error.throwWithStackTrace(error, stackTrace);
+    });
+  };
+}
+
 /// Everything the UI needs, ready after a successful [bootstrap].
 class BootstrapResult {
   const BootstrapResult({

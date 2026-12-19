@@ -37,7 +37,7 @@
   "appDbRefusedIncompatibleBody": "Cơ sở dữ liệu này không tương thích với phiên bản Hilody này nên không thể mở an toàn. Hãy cập nhật Hilody lên phiên bản phù hợp, hoặc xoá cơ sở dữ liệu hiện tại để bắt đầu lại.",
   "appDbRefusedDeleteAction": "Xoá dữ liệu và bắt đầu lại",
   "appDbRefusedConfirmTitle": "Xoá dữ liệu và bắt đầu lại?",
-  "appDbRefusedConfirmBody": "Thao tác này chỉ xoá các tệp cơ sở dữ liệu của Hilody (thư viện đã quét, playlist, lịch sử, danh sách plugin và skin), rồi khởi động lại. Các tệp nhạc trên thiết bị sẽ không bị ảnh hưởng.",
+  "appDbRefusedConfirmBody": "Thao tác này sẽ xoá dữ liệu thư viện đã quét, playlist, lịch sử, cài đặt lưu trong cơ sở dữ liệu, cùng toàn bộ plugin và skin đã cài của Hilody, rồi khởi động lại. Các tệp nhạc trên thiết bị sẽ không bị ảnh hưởng.",
   "appDbRefusedConfirmButton": "Xoá và bắt đầu lại",
   "appDbRefusedCancelButton": "Huỷ",
   "appDbRefusedDeleteFailed": "Không thể xoá các tệp cơ sở dữ liệu. Hãy thử lại hoặc kiểm tra quyền truy cập tệp.",

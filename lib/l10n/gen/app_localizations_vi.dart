@@ -94,7 +94,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get appDbRefusedConfirmBody =>
-      'Thao tác này chỉ xoá các tệp cơ sở dữ liệu của Hilody (thư viện đã quét, playlist, lịch sử, danh sách plugin và skin), rồi khởi động lại. Các tệp nhạc trên thiết bị sẽ không bị ảnh hưởng.';
+      'Thao tác này sẽ xoá dữ liệu thư viện đã quét, playlist, lịch sử, cài đặt lưu trong cơ sở dữ liệu, cùng toàn bộ plugin và skin đã cài của Hilody, rồi khởi động lại. Các tệp nhạc trên thiết bị sẽ không bị ảnh hưởng.';
 
   @override
   String get appDbRefusedConfirmButton => 'Xoá và bắt đầu lại';

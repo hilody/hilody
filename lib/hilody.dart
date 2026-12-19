@@ -72,7 +72,11 @@ import 'src/playback/state/cloud_account_resolver.dart';
 import 'src/playback/state/installed_skin_seek_styles_provider.dart';
 import 'src/playback/state/playback_data_providers.dart';
 import 'src/playback/state/seek_skin_random_provider.dart';
+import 'src/plugins/data/install/sweep_and_restore.dart';
+import 'src/plugins/data/logs/plugin_run_log.dart';
 import 'src/plugins/data/skins/skin_files.dart';
+import 'src/plugins/data/skins/skin_sweeper.dart';
+import 'src/plugins/data/store/plugin_files.dart';
 import 'src/plugins/domain/skins/skin_store_models.dart';
 import 'src/plugins/state/skins/installed_skin_seek_source.dart';
 import 'src/plugins/state/source_lyrics_port_provider.dart';
@@ -335,6 +339,25 @@ Widget buildHilodyRoot({
   );
 }
 
+/// Resets a refused database and cleans installed plugin/skin package folders
+/// and plugin run logs under [paths.dataDir] using the existing storage roots
+/// and sweeper helpers.
+///
+/// The refused database files are preflighted and deleted first so a preflight
+/// or permission failure leaves installed packages untouched. If the process is
+/// interrupted between database deletion and package cleanup, the next start
+/// either sees the still-refused DB or opens a fresh DB whose startup sweepers
+/// remove any remaining unreferenced package directories and logs.
+Future<void> resetRefusedDatabaseData(AppPaths paths) async {
+  final dbFile = File('${paths.dataDir.path}/$databaseFileName');
+  await deleteRefusedDatabaseFiles(dbFile);
+  await PluginSweeper.sweepUnreferenced(
+    PluginFiles(paths.dataDir),
+    PluginRunLog.forDataDir(paths.dataDir),
+  );
+  await SkinSweeper.sweepUnreferenced(SkinFiles(paths.dataDir));
+}
+
 /// Builds the startup error app for [error]: [HilodyRefusedDbApp] when the
 /// schema guard or migration preflight refused the database and [paths] are
 /// known, else [HilodyErrorApp].
@@ -346,7 +369,6 @@ Widget buildStartupErrorApp({
 }) {
   final refusedReason = refusedDatabaseReasonOf(error);
   if (refusedReason != null && paths != null) {
-    final dbFile = File('${paths.dataDir.path}/$databaseFileName');
     final savedLang = settings == null
         ? null
         : readSetting(settings, savedAppLanguageSetting);
@@ -356,7 +378,7 @@ Widget buildStartupErrorApp({
       technicalDetail: '$error',
       locale: locale,
       onDeleteAndRestart: () async {
-        await deleteRefusedDatabaseFiles(dbFile);
+        await resetRefusedDatabaseData(paths);
         await onRestart();
       },
     );
@@ -365,15 +387,19 @@ Widget buildStartupErrorApp({
 }
 
 bool _loggingInitialized = false;
+bool _mediaKitInitialized = false;
+final Future<String> Function() _loadNativeOnce = onceNativeLoader(
+  loadNativeLibrary,
+);
 
 /// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
 /// [extensions] are registered after the built-in ones. [overrides] are extra
 /// provider overrides, added to the app's own; overriding a provider that is
 /// already overridden here is an error, so tests override inner providers such
 /// as `onlineRemotePlaybackProvider`. A refused database opens
-/// [HilodyRefusedDbApp] (allowing the user to delete only the refused database
-/// files and restart); any other startup failure is logged and shown by
-/// [HilodyErrorApp].
+/// [HilodyRefusedDbApp] (allowing the user to delete the refused database and
+/// installed plugin/skin packages and restart); any other startup failure is
+/// logged and shown by [HilodyErrorApp].
 Future<void> runHilody({
   List<HilodyExtension> extensions = const [],
   List<Override> overrides = const [],
@@ -396,11 +422,14 @@ Future<void> _launchHilody({
   final String? documents;
   try {
     // The only place media_kit is initialised; modules never call it.
-    MediaKit.ensureInitialized();
+    if (!_mediaKitInitialized) {
+      MediaKit.ensureInitialized();
+      _mediaKitInitialized = true;
+    }
     documents = Platform.isIOS ? await iosDocumentsPath() : null;
     started = await bootstrap(
       extensions: [...builtInExtensions, ...extensions],
-      loadNative: loadNativeLibrary,
+      loadNative: _loadNativeOnce,
       createPaths: () async =>
           resolvedPaths = await createAppPaths(documents: documents),
       openSettings: (paths) async =>

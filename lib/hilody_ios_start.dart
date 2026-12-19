@@ -7,12 +7,13 @@ import 'src/platform/domain/app_paths.dart';
 import 'src/platform/domain/setting.dart';
 import 'src/platform/domain/settings_store.dart';
 import 'src/playback/domain/playback_settings.dart';
+import 'src/plugins/data/logs/plugin_run_log.dart' show pluginLogsDirName;
 
 /// Folders of the data directory whose files only the database refers to.
 const List<String> databaseCompanions = [
   customCoversDirName,
   'plugins',
-  'plugin-logs',
+  pluginLogsDirName,
   'skins',
 ];
 
