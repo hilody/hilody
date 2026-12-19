@@ -184,6 +184,36 @@ void main() {
       expect(decodeParts(damaged).single, isA<UnknownPart>());
     });
 
+    test('F5: a confirm part round-trips askReason and decodes old JSON as null', () {
+      const autoCard = ConfirmPart(
+        callId: 'c1',
+        status: ConfirmStatus.pending,
+        askReason: ConfirmAskReason.autoAfterSource,
+      );
+      final json = partToJson(autoCard);
+      expect(json['askReason'], 'auto_after_source');
+      final back = decodeParts(encodeParts([autoCard])).single as ConfirmPart;
+      expect(back, autoCard);
+      expect(back.hashCode, autoCard.hashCode);
+
+      const plainCard = ConfirmPart(
+        callId: 'c1',
+        status: ConfirmStatus.pending,
+      );
+      expect(partToJson(plainCard).containsKey('askReason'), isFalse);
+      expect(plainCard, isNot(autoCard));
+
+      const old =
+          '{"v":1,"parts":[{"t":"confirm","callId":"c1","status":"pending"}]}';
+      final decodedOld = decodeParts(old).single as ConfirmPart;
+      expect(decodedOld.askReason, isNull);
+
+      const damaged =
+          '{"v":1,"parts":[{"t":"confirm","callId":"c1","status":"pending",'
+          '"askReason":"future_reason"}]}';
+      expect(decodeParts(damaged).single, isA<UnknownPart>());
+    });
+
     test('SentPart round-trips all states, handles, equality, and falls back to UnknownPart on bad wire', () {
       const a = SentPart(
         callId: 'c1',

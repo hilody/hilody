@@ -21,7 +21,7 @@ class SourceCollectionRows extends StatelessWidget {
       padding: const EdgeInsets.only(top: KSpace.x2 + 2),
       child: Semantics(
         container: true,
-        label: l10n.aiChatSourceSummarySections(collections.length),
+        label: collectionListSemanticsLabel(l10n, collections),
         child: KCappedList(
           itemCount: collections.length,
           maxVisible: chatListMaxRows,
@@ -108,6 +108,23 @@ class _CollectionRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Picks the localized screen-reader label for a source card's collection list.
+String collectionListSemanticsLabel(
+  AppLocalizations l10n,
+  List<SourceCollectionItem> collections,
+) {
+  final kinds = {for (final c in collections) c.kind};
+  if (kinds.length == 1) {
+    return switch (kinds.single) {
+      'album' => l10n.aiChatSourceSummaryAlbums(collections.length),
+      'artist' => l10n.aiChatSourceSummaryArtists(collections.length),
+      'playlist' => l10n.aiChatSourceSummaryPlaylists(collections.length),
+      _ => l10n.aiChatSourceCollectionList(collections.length),
+    };
+  }
+  return l10n.aiChatSourceCollectionList(collections.length);
 }
 
 /// Picks the localized section heading for a source card's collection list.

@@ -1621,10 +1621,18 @@
       "source": {"type": "String"}
     }
   },
-  "aiChatSourceErrTimeout": "{source} did not reply after 25 seconds",
+  "aiChatSourceErrTimeout": "{source} did not reply after {seconds, plural, =1{1 second} other{{seconds} seconds}}",
   "@aiChatSourceErrTimeout": {
     "placeholders": {
-      "source": {"type": "String"}
+      "source": {"type": "String"},
+      "seconds": {"type": "int"}
+    }
+  },
+  "aiChatToolErrTimeout": "Timed out after {seconds, plural, =1{1 second} other{{seconds} seconds}}",
+  "@aiChatToolErrTimeout": {
+    "description": "Header of a tool card that hit the general tool timeout.",
+    "placeholders": {
+      "seconds": {"type": "int"}
     }
   },
   "aiChatSourceErrStopped": "You stopped it",
@@ -1645,6 +1653,20 @@
   "@aiChatSourceErrUnsupported": {
     "placeholders": {
       "source": {"type": "String"}
+    }
+  },
+  "aiChatSourceErrUnknown": "This source is not installed",
+  "aiChatSourceErrNoSource": "No online music source is installed",
+  "aiChatSourceErrAmbiguous": "This name matches several sources",
+  "aiChatSourceErrChanged": "The source just changed, try again",
+  "aiChatSourceErrStartFailed": "Could not run the source",
+  "aiChatSourceErrNotReady": "The source is not ready",
+  "aiChatSourceErrGeneric": "Could not use the source",
+  "aiChatSourceCollectionList": "{n, plural, =1{1 item} other{{n} items}}",
+  "@aiChatSourceCollectionList": {
+    "description": "Accessible name of a mixed collection list in a source tool card.",
+    "placeholders": {
+      "n": {"type": "int", "format": "decimalPattern"}
     }
   },
   "aiChatSentNothing": "Nothing sent",

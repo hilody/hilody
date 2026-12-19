@@ -11198,8 +11198,13 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String aiChatSourceErrTimeout(String source) {
-    return '$source không trả lời sau 25 giây';
+  String aiChatSourceErrTimeout(String source, int seconds) {
+    return '$source không trả lời sau $seconds giây';
+  }
+
+  @override
+  String aiChatToolErrTimeout(int seconds) {
+    return 'Hết thời gian chờ sau $seconds giây';
   }
 
   @override
@@ -11222,6 +11227,37 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String aiChatSourceErrUnsupported(String source) {
     return '$source không hỗ trợ trang này';
+  }
+
+  @override
+  String get aiChatSourceErrUnknown => 'Chưa cài nguồn này';
+
+  @override
+  String get aiChatSourceErrNoSource => 'Chưa cài nguồn nhạc online nào';
+
+  @override
+  String get aiChatSourceErrAmbiguous => 'Tên này khớp nhiều nguồn';
+
+  @override
+  String get aiChatSourceErrChanged => 'Nguồn vừa thay đổi, hãy thử lại';
+
+  @override
+  String get aiChatSourceErrStartFailed => 'Không chạy được nguồn';
+
+  @override
+  String get aiChatSourceErrNotReady => 'Nguồn chưa sẵn sàng';
+
+  @override
+  String get aiChatSourceErrGeneric => 'Không dùng được nguồn';
+
+  @override
+  String aiChatSourceCollectionList(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    return '$nString mục';
   }
 
   @override

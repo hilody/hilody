@@ -12202,8 +12202,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String aiChatSourceErrTimeout(String source) {
-    return '$source did not reply after 25 seconds';
+  String aiChatSourceErrTimeout(String source, int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: '$seconds seconds',
+      one: '1 second',
+    );
+    return '$source did not reply after $_temp0';
+  }
+
+  @override
+  String aiChatToolErrTimeout(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: '$seconds seconds',
+      one: '1 second',
+    );
+    return 'Timed out after $_temp0';
   }
 
   @override
@@ -12226,6 +12243,43 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String aiChatSourceErrUnsupported(String source) {
     return '$source does not support this page';
+  }
+
+  @override
+  String get aiChatSourceErrUnknown => 'This source is not installed';
+
+  @override
+  String get aiChatSourceErrNoSource => 'No online music source is installed';
+
+  @override
+  String get aiChatSourceErrAmbiguous => 'This name matches several sources';
+
+  @override
+  String get aiChatSourceErrChanged => 'The source just changed, try again';
+
+  @override
+  String get aiChatSourceErrStartFailed => 'Could not run the source';
+
+  @override
+  String get aiChatSourceErrNotReady => 'The source is not ready';
+
+  @override
+  String get aiChatSourceErrGeneric => 'Could not use the source';
+
+  @override
+  String aiChatSourceCollectionList(int n) {
+    final intl.NumberFormat nNumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String nString = nNumberFormat.format(n);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nString items',
+      one: '1 item',
+    );
+    return '$_temp0';
   }
 
   @override

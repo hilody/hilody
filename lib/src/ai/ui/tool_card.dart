@@ -247,7 +247,8 @@ class _ToolCardState extends ConsumerState<ToolCard> {
                   call: call,
                   fallbackSource: sourceName,
                   running: running,
-                  maybeOverride: !running && isSourceMaybeOutcome(resultText),
+                  maybeOverride:
+                      !running && isError && isSourceMaybeOutcome(resultText),
                   cardOpen: _open,
                 ),
               if (_open)

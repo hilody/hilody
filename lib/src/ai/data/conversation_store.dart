@@ -685,6 +685,7 @@ class ConversationStore {
                   callId: p.callId,
                   status: status,
                   reason: reason,
+                  askReason: p.askReason,
                   approvalHash: status == ConfirmStatus.allowed
                       ? approvalHash
                       : null,
@@ -892,6 +893,7 @@ class ConversationStore {
                 callId: c.call.id,
                 status: ConfirmStatus.denied,
                 reason: AiErrorCode.tooLarge.wire,
+                askReason: c.confirmAskReason,
               ),
             errorResult(c.call, tooLargeSkippedText),
             if (c.isSource)
@@ -916,7 +918,11 @@ class ConversationStore {
           partsJson: encodeParts([
             c.call,
             if (c.needsConfirm)
-              ConfirmPart(callId: c.call.id, status: ConfirmStatus.pending),
+              ConfirmPart(
+                callId: c.call.id,
+                status: ConfirmStatus.pending,
+                askReason: c.confirmAskReason,
+              ),
           ]),
           errorJson: null,
         ));

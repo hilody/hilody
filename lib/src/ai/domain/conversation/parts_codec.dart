@@ -94,6 +94,7 @@ Map<String, Object?> partToJson(AiPart part) => switch (part) {
     'callId': part.callId,
     'status': part.status.name,
     if (part.reason != null) 'reason': part.reason,
+    if (part.askReason != null) 'askReason': part.askReason!.wire,
     if (part.approvalHash != null) 'approvalHash': part.approvalHash,
     if (part.approvedTrackIds != null)
       'approvedTrackIds': part.approvedTrackIds,
@@ -233,10 +234,16 @@ AiPart? _known(Map<String, Object?> j) {
     case 'confirm':
       final status = _byName(ConfirmStatus.values, j['status']);
       if (status == null) return null;
+      final rawAskReason = j['askReason'];
+      final askReason = rawAskReason == null
+          ? null
+          : ConfirmAskReason.fromWire(rawAskReason);
+      if (rawAskReason != null && askReason == null) return null;
       return ConfirmPart(
         callId: _str(j, 'callId'),
         status: status,
         reason: _optStr(j, 'reason'),
+        askReason: askReason,
         approvalHash: _optStr(j, 'approvalHash'),
         approvedTrackIds: _optInts(j['approvedTrackIds']),
       );

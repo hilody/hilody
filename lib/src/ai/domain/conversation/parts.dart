@@ -161,12 +161,30 @@ enum ConfirmStatus {
   expired,
 }
 
+/// Why a confirmation card was created instead of running automatically.
+enum ConfirmAskReason {
+  /// Destructive write in Auto mode after reading an online source in the turn.
+  autoAfterSource('auto_after_source');
+
+  const ConfirmAskReason(this.wire);
+
+  final String wire;
+
+  static ConfirmAskReason? fromWire(Object? raw) {
+    for (final v in values) {
+      if (v.wire == raw) return v;
+    }
+    return null;
+  }
+}
+
 /// The card that asks the user to allow a write tool call.
 class ConfirmPart extends AiPart {
   const ConfirmPart({
     required this.callId,
     required this.status,
     this.reason,
+    this.askReason,
     this.approvalHash,
     this.approvedTrackIds,
   });
@@ -177,6 +195,10 @@ class ConfirmPart extends AiPart {
 
   /// Why it was denied (a short code), only with [ConfirmStatus.denied].
   final String? reason;
+
+  /// Why confirmation was required when not plain Ask mode (null for Ask mode
+  /// and older rows).
+  final ConfirmAskReason? askReason;
 
   /// Hash of the call (name and arguments) the user saw when they allowed
   /// it; only with [ConfirmStatus.allowed]. Stored with the card so the
@@ -194,6 +216,7 @@ class ConfirmPart extends AiPart {
       other.callId == callId &&
       other.status == status &&
       other.reason == reason &&
+      other.askReason == askReason &&
       other.approvalHash == approvalHash &&
       const DeepCollectionEquality().equals(
         other.approvedTrackIds,
@@ -205,6 +228,7 @@ class ConfirmPart extends AiPart {
     callId,
     status,
     reason,
+    askReason,
     approvalHash,
     approvedTrackIds == null ? null : Object.hashAll(approvedTrackIds!),
   );

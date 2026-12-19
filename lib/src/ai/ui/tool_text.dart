@@ -5,6 +5,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/conversation/parts.dart';
+import '../domain/loop/card_results.dart'
+    show defaultToolTimeout, toolTimedOutText;
 import 'source_tool_text.dart';
 import 'tool_result_rows.dart';
 
@@ -135,6 +137,9 @@ String toolSummaryFromDecoded(
       }
     }
     return l10n.aiChatToolSummaryDone;
+  }
+  if (text == toolTimedOutText) {
+    return l10n.aiChatToolErrTimeout(defaultToolTimeout.inSeconds);
   }
   final first = text.split('\n').first;
   return first.length > 80 ? '${first.substring(0, 79)}…' : first;

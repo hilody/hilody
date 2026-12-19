@@ -16353,8 +16353,14 @@ abstract class AppLocalizations {
   /// No description provided for @aiChatSourceErrTimeout.
   ///
   /// In en, this message translates to:
-  /// **'{source} did not reply after 25 seconds'**
-  String aiChatSourceErrTimeout(String source);
+  /// **'{source} did not reply after {seconds, plural, =1{1 second} other{{seconds} seconds}}'**
+  String aiChatSourceErrTimeout(String source, int seconds);
+
+  /// Header of a tool card that hit the general tool timeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed out after {seconds, plural, =1{1 second} other{{seconds} seconds}}'**
+  String aiChatToolErrTimeout(int seconds);
 
   /// No description provided for @aiChatSourceErrStopped.
   ///
@@ -16385,6 +16391,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{source} does not support this page'**
   String aiChatSourceErrUnsupported(String source);
+
+  /// No description provided for @aiChatSourceErrUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'This source is not installed'**
+  String get aiChatSourceErrUnknown;
+
+  /// No description provided for @aiChatSourceErrNoSource.
+  ///
+  /// In en, this message translates to:
+  /// **'No online music source is installed'**
+  String get aiChatSourceErrNoSource;
+
+  /// No description provided for @aiChatSourceErrAmbiguous.
+  ///
+  /// In en, this message translates to:
+  /// **'This name matches several sources'**
+  String get aiChatSourceErrAmbiguous;
+
+  /// No description provided for @aiChatSourceErrChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The source just changed, try again'**
+  String get aiChatSourceErrChanged;
+
+  /// No description provided for @aiChatSourceErrStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not run the source'**
+  String get aiChatSourceErrStartFailed;
+
+  /// No description provided for @aiChatSourceErrNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The source is not ready'**
+  String get aiChatSourceErrNotReady;
+
+  /// No description provided for @aiChatSourceErrGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not use the source'**
+  String get aiChatSourceErrGeneric;
+
+  /// Accessible name of a mixed collection list in a source tool card.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 item} other{{n} items}}'**
+  String aiChatSourceCollectionList(int n);
 
   /// No description provided for @aiChatSentNothing.
   ///

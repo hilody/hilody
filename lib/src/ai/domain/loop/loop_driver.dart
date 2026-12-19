@@ -38,7 +38,7 @@ class LoopDriver {
     required ModelRoundRunner runner,
     required LoopEnvironment env,
     DateTime Function()? now,
-    Duration toolTimeout = const Duration(seconds: 30),
+    Duration toolTimeout = defaultToolTimeout,
     Duration writeGrace = const Duration(seconds: 5),
     Duration liveFlushInterval = const Duration(seconds: 1),
     String Function()? newBoundary,

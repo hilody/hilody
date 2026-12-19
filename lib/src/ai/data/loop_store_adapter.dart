@@ -110,6 +110,7 @@ class LoopStoreAdapter implements LoopStore {
             ToolCardDraft(
               call: c.call,
               needsConfirm: c.needsConfirm,
+              confirmAskReason: c.confirmAskReason,
               terminal: c.terminal,
               isSource: c.isSource,
             ),

@@ -27,9 +27,7 @@ String sentLineText(
 
   final isRunning = running && sent.state == SentState.started;
   final isMaybe =
-      !isRunning &&
-      (sent.state == SentState.started ||
-          (maybeOverride && sent.hosts.isEmpty && !sent.hostsMore));
+      !isRunning && (sent.state == SentState.started || maybeOverride);
 
   final body = _sentBody(
     l10n,
@@ -41,7 +39,7 @@ String sentLineText(
     isMaybe: isMaybe,
   );
 
-  if (isRunning || isMaybe) return body;
+  if (isRunning) return body;
   final hostsText = _hostsSuffix(l10n, sent.hosts, sent.hostsMore);
   return hostsText.isEmpty ? body : '$body · $hostsText';
 }

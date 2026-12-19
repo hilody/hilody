@@ -1,7 +1,8 @@
 import '../../../l10n/gen/app_localizations.dart';
 import '../domain/conversation/parts.dart';
 import '../domain/loop/card_results.dart'
-    show stoppedByUserText, toolTimedOutText;
+    show defaultToolTimeout, stoppedByUserText, toolTimedOutText;
+import '../domain/tools/source_port.dart' show sourcePortDeadline;
 
 /// Whether a failed source card summary should be painted in the error colour.
 /// Refusals (`SentState.nothing`) and user Stop stay in normal text colour.
@@ -17,8 +18,8 @@ bool isSourceErrorColour({
   return true;
 }
 
-/// Whether [resultText] indicates a timeout or user Stop, where a `finished`
-/// sent record with no hosts falls back to "Có thể đã gửi" wording.
+/// Whether [resultText] indicates a timeout or user Stop, where even a
+/// `finished` sent record uses "Có thể đã gửi" wording (keeping any hosts).
 bool isSourceMaybeOutcome(String resultText) {
   final trimmed = resultText.trim();
   return trimmed == 'source timed out' ||
@@ -32,7 +33,7 @@ final _turnCapRe = RegExp(r'source call limit \((\d+)\)');
 final _sourceCapRe = RegExp(r'per-source call limit \((\d+)\)');
 
 /// Maps backend English source refusal/error text to the localized card
-/// summary line.
+/// summary line. Never returns a raw backend English line.
 String sourceErrorSummary(
   AppLocalizations l10n, {
   required String text,
@@ -42,8 +43,27 @@ String sourceErrorSummary(
   final src = source != null && source.isNotEmpty
       ? source
       : l10n.aiChatSourceFallbackName;
-  if (text.startsWith('source is locked')) {
+  if (text.startsWith('source is locked or unavailable') ||
+      text.startsWith('source list not ready')) {
+    return l10n.aiChatSourceErrNotReady;
+  }
+  if (text.startsWith('source is locked (')) {
     return l10n.aiChatSourceErrLocked(src);
+  }
+  if (text.startsWith('unknown source')) {
+    return l10n.aiChatSourceErrUnknown;
+  }
+  if (text.startsWith('no source available')) {
+    return l10n.aiChatSourceErrNoSource;
+  }
+  if (text.startsWith('ambiguous source name')) {
+    return l10n.aiChatSourceErrAmbiguous;
+  }
+  if (text.startsWith('source changed')) {
+    return l10n.aiChatSourceErrChanged;
+  }
+  if (text.startsWith('could not start source run')) {
+    return l10n.aiChatSourceErrStartFailed;
   }
   if (text.startsWith('source is paused') ||
       text.startsWith('source is rate-limited') ||
@@ -81,8 +101,11 @@ String sourceErrorSummary(
   if (text == 'network unavailable') {
     return l10n.aiChatSourceErrNetwork(src);
   }
-  if (text == 'source timed out' || text == toolTimedOutText) {
-    return l10n.aiChatSourceErrTimeout(src);
+  if (text == 'source timed out') {
+    return l10n.aiChatSourceErrTimeout(src, sourcePortDeadline.inSeconds);
+  }
+  if (text == toolTimedOutText) {
+    return l10n.aiChatToolErrTimeout(defaultToolTimeout.inSeconds);
   }
   if (text == 'cancelled' || text == stoppedByUserText) {
     return l10n.aiChatSourceErrStopped;
@@ -100,6 +123,5 @@ String sourceErrorSummary(
   if (text.startsWith('page ') && text.contains('not supported')) {
     return l10n.aiChatSourceErrUnsupported(src);
   }
-  final first = text.split('\n').first;
-  return first.length > 80 ? '${first.substring(0, 79)}…' : first;
+  return l10n.aiChatSourceErrGeneric;
 }

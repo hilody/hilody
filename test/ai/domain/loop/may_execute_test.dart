@@ -564,6 +564,7 @@ void main() {
       ]);
       final confirm = cards[1].parts.whereType<ConfirmPart>().single;
       expect(confirm.status, ConfirmStatus.pending);
+      expect(confirm.askReason, ConfirmAskReason.autoAfterSource);
 
       final callId = cards[1].parts.whereType<ToolCallPart>().single.id;
       expect(
@@ -574,10 +575,15 @@ void main() {
 
       expect(plw.removals, hasLength(1));
       expect(plw.removals.single.ids, [5]);
-      expect(cardStates(await rig.cards()), [
+      final doneCards = await rig.cards();
+      expect(cardStates(doneCards), [
         'search_source:done',
         'remove_from_playlist:done',
       ]);
+      expect(
+        doneCards[1].parts.whereType<ConfirmPart>().single.askReason,
+        ConfirmAskReason.autoAfterSource,
+      );
       expect(rig.errors, isEmpty);
     });
 
@@ -645,6 +651,10 @@ void main() {
           'search_source:allowed',
           'remove_from_playlist:pending',
         ]);
+        expect(
+          cards[1].parts.whereType<ConfirmPart>().single.askReason,
+          ConfirmAskReason.autoAfterSource,
+        );
 
         final callId = cards[1].parts.whereType<ToolCallPart>().single.id;
         expect(
@@ -660,6 +670,76 @@ void main() {
           'search_source:done',
           'remove_from_playlist:done',
         ]);
+        expect(rig.errors, isEmpty);
+      },
+    );
+
+    test(
+      'F5: ask mode destructive card after a source read stores no askReason',
+      () async {
+        final searchTool = FakeTool(
+          'search_source',
+          risk: ToolRisk.read,
+          group: AiToolGroup.onlineSources,
+          onRun: (args, env) async {
+            const sent = ToolSent(
+              state: SentState.finished,
+              installId: 'src.yt',
+              source: 'YouTube',
+              runs: [
+                SentRun(
+                  script: 'search',
+                  fields: [SentField(label: 'query', value: 'chill')],
+                ),
+              ],
+            );
+            await env.recordSent(sent);
+            return const ToolOutcome.ok('{"items":[]}', sent: sent);
+          },
+        );
+        rig = await Rig.create(
+          permission: AiPermission.ask,
+          tools: [searchTool, const RemoveFromPlaylistTool()],
+          script: [
+            replies(
+              '',
+              calls: [
+                toolCall('search_source', {'tag': 'q'}),
+              ],
+            ),
+            replies(
+              '',
+              calls: [
+                toolCall('remove_from_playlist', {
+                  'playlistId': 7,
+                  'entryIds': [5],
+                }),
+              ],
+            ),
+          ],
+        );
+        rig.env.toolEnv = fakeEnv(
+          playlists: FakePlaylists(
+            entriesById: {
+              7: (
+                name: 'Mine',
+                entries: [PlaylistEntryRow(entryId: 5, track: fakeTrack(1))],
+              ),
+            },
+          ),
+        );
+
+        await rig.send('find and clean');
+
+        expect(rig.driver.turnState, TurnState.awaitingConfirm);
+        final cards = await rig.cards();
+        expect(cardStates(cards), [
+          'search_source:done',
+          'remove_from_playlist:pending',
+        ]);
+        final confirm = cards[1].parts.whereType<ConfirmPart>().single;
+        expect(confirm.status, ConfirmStatus.pending);
+        expect(confirm.askReason, isNull);
         expect(rig.errors, isEmpty);
       },
     );

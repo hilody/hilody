@@ -1067,7 +1067,39 @@ void main() {
     });
 
     testWidgets(
-      'Q11 B: destructive write confirm in Auto mode after a source read shows reason caption',
+      'F5: Auto card made by the source rule renders caption from saved askReason',
+      (tester) async {
+        final removeCall = writeCall('remove_from_queue', {
+          'entryIds': [1, 2, 3],
+        }, id: 't1-r2-1');
+        final confirmRow = toolRow(
+          3,
+          state: AiMessageState.pending,
+          parts: [
+            removeCall,
+            ConfirmPart(
+              callId: removeCall.id,
+              status: ConfirmStatus.pending,
+              askReason: ConfirmAskReason.autoAfterSource,
+            ),
+          ],
+        );
+
+        await pumpCard(
+          tester,
+          confirmRow,
+          messages: [userRow(1), confirmRow],
+          preview: ToolPreview(summary: '', tracks: songsOf(3)),
+        );
+        expect(
+          find.text('Vì AI vừa đọc kết quả từ nguồn online.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'F5: Ask card shows no Auto-after-source caption, even after switching the chat to Auto',
       (tester) async {
         final searchCall = writeCall('search_source', {
           'query': 'ed sheeran',
@@ -1119,20 +1151,19 @@ void main() {
           messages: [userRow(1), searchRow, confirmRow],
           preview: ToolPreview(summary: '', tracks: songsOf(3)),
         );
-        // In Ask mode: no Auto-after-source caption.
         expect(
           find.text('Vì AI vừa đọc kết quả từ nguồn online.'),
           findsNothing,
         );
 
-        // In Auto mode: shows the Q11 B caption.
+        // Switching the chat to Auto must not add the caption to an Ask card.
         setup.container
             .read(fakeChatBindingProvider.notifier)
             .set(permission: AiPermission.auto);
         await settle(tester);
         expect(
           find.text('Vì AI vừa đọc kết quả từ nguồn online.'),
-          findsOneWidget,
+          findsNothing,
         );
       },
     );

@@ -2,6 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/l10n/gen/app_localizations_vi.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart'
+    show toolTimedOutText;
 import 'package:hilody/src/ai/ui/tool_text.dart';
 
 void main() {
@@ -321,5 +323,129 @@ void main() {
         'Mục trên YouTube',
       );
     });
+
+    test('F1: source refusal texts map to vi/en l10n and unknown falls back to generic', () {
+      const cases = <(String, String, String)>[
+        (
+          'unknown source; call list_sources',
+          'Chưa cài nguồn này',
+          'This source is not installed',
+        ),
+        (
+          'no source available; call list_sources',
+          'Chưa cài nguồn nhạc online nào',
+          'No online music source is installed',
+        ),
+        (
+          'ambiguous source name; use sourceId from list_sources',
+          'Tên này khớp nhiều nguồn',
+          'This name matches several sources',
+        ),
+        (
+          'source changed, try again',
+          'Nguồn vừa thay đổi, hãy thử lại',
+          'The source just changed, try again',
+        ),
+        (
+          'could not start source run',
+          'Không chạy được nguồn',
+          'Could not run the source',
+        ),
+        (
+          'source is locked or unavailable; call list_sources',
+          'Nguồn chưa sẵn sàng',
+          'The source is not ready',
+        ),
+        (
+          'source list not ready, try again',
+          'Nguồn chưa sẵn sàng',
+          'The source is not ready',
+        ),
+      ];
+
+      for (final (raw, expectedVi, expectedEn) in cases) {
+        expect(
+          sourceErrorSummary(vi, text: raw, source: 'YouTube'),
+          expectedVi,
+          reason: 'vi: $raw',
+        );
+        expect(
+          sourceErrorSummary(en, text: raw, source: 'YouTube'),
+          expectedEn,
+          reason: 'en: $raw',
+        );
+      }
+
+      // Real Free lock still shows the Free-lock wording.
+      expect(
+        sourceErrorSummary(
+          vi,
+          text: 'source is locked (Free allows 2 sources)',
+          source: 'YouTube',
+        ),
+        'YouTube đang khoá (bản Free dùng 2 nguồn)',
+      );
+      expect(
+        sourceErrorSummary(
+          en,
+          text: 'source is locked (Free allows 2 sources); call list_sources',
+          source: 'YouTube',
+        ),
+        'YouTube is locked (Free allows 2 sources)',
+      );
+
+      // Unknown backend reasons never leak raw English onto a card.
+      for (final raw in const [
+        'query must be 1-200 characters',
+        'related requires trackId',
+        'track is not from an online source',
+        'unexpected backend english refusal',
+      ]) {
+        expect(
+          sourceErrorSummary(vi, text: raw, source: 'YouTube'),
+          'Không dùng được nguồn',
+          reason: 'vi fallback: $raw',
+        );
+        expect(
+          sourceErrorSummary(en, text: raw, source: 'YouTube'),
+          'Could not use the source',
+          reason: 'en fallback: $raw',
+        );
+      }
+    });
+
+    test(
+      'F6: source 25s deadline and general 30s tool timeout use distinct texts',
+      () {
+        expect(
+          sourceErrorSummary(vi, text: 'source timed out', source: 'YouTube'),
+          'YouTube không trả lời sau 25 giây',
+        );
+        expect(
+          sourceErrorSummary(en, text: 'source timed out', source: 'YouTube'),
+          'YouTube did not reply after 25 seconds',
+        );
+
+        // General 30 s tool timeout on a source card.
+        expect(
+          sourceErrorSummary(vi, text: toolTimedOutText, source: 'YouTube'),
+          'Hết thời gian chờ sau 30 giây',
+        );
+        expect(
+          sourceErrorSummary(en, text: toolTimedOutText, source: 'YouTube'),
+          'Timed out after 30 seconds',
+        );
+
+        // General 30 s tool timeout on a non-source tool card.
+        expect(
+          toolSummary(vi, 'search_library', toolTimedOutText, isError: true),
+          'Hết thời gian chờ sau 30 giây',
+        );
+        expect(
+          toolSummary(en, 'search_library', toolTimedOutText, isError: true),
+          'Timed out after 30 seconds',
+        );
+      },
+    );
   });
 }

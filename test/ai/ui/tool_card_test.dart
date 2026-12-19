@@ -3,9 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
+import 'package:hilody/src/ai/domain/loop/card_results.dart'
+    show stoppedByUserText;
 import 'package:hilody/src/ai/domain/loop/loop_state.dart';
 import 'package:hilody/src/ai/state/chat_session.dart';
 import 'package:hilody/src/ai/ui/cards/sent_line.dart';
+import 'package:hilody/src/ai/ui/cards/source_collection_rows.dart';
 import 'package:hilody/src/ai/ui/tool_card.dart';
 import 'package:hilody/src/ai/ui/tool_result_rows.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart'
@@ -445,7 +448,7 @@ void main() {
     );
 
     testWidgets(
-      'started-only record on timeout/stop shows Có thể đã gửi without hosts',
+      'started-only record with non-timeout error still shows Có thể đã gửi',
       (tester) async {
         final msg = chatMessage(
           13,
@@ -461,7 +464,7 @@ void main() {
               id: 's4',
               name: 'search_source',
               isError: true,
-              content: [TextPart('source timed out')],
+              content: [TextPart('source server error, try again')],
             ),
             const SentPart(
               callId: 's4',
@@ -479,11 +482,107 @@ void main() {
         );
 
         await _pump(tester, msg, locale: const Locale('vi'));
-        expect(find.text('YouTube không trả lời sau 25 giây'), findsOneWidget);
+        expect(find.text('YouTube gặp lỗi'), findsOneWidget);
         expect(
           find.text('Có thể đã gửi “blinding lights” tới YouTube'),
           findsOneWidget,
         );
+      },
+    );
+
+    testWidgets(
+      'F2: finished record with hosts + timeout shows Có thể đã gửi and keeps hosts',
+      (tester) async {
+        final msg = chatMessage(
+          131,
+          role: AiMessageRole.tool,
+          state: AiMessageState.error,
+          parts: [
+            ToolCallPart.parsed(
+              id: 's4t',
+              name: 'search_source',
+              args: const {'query': 'blinding lights'},
+            ),
+            const ToolResultPart(
+              id: 's4t',
+              name: 'search_source',
+              isError: true,
+              content: [TextPart('source timed out')],
+            ),
+            const SentPart(
+              callId: 's4t',
+              state: SentState.finished,
+              installId: 'yt',
+              source: 'YouTube',
+              hosts: ['youtube.com'],
+              runs: [
+                SentRun(
+                  script: 'search',
+                  fields: [SentField(label: 'query', value: 'blinding lights')],
+                ),
+              ],
+            ),
+          ],
+        );
+
+        await _pump(tester, msg, locale: const Locale('vi'));
+        expect(find.text('YouTube không trả lời sau 25 giây'), findsOneWidget);
+        expect(
+          find.text(
+            'Có thể đã gửi “blinding lights” tới YouTube · youtube.com',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'F2: finished record with hosts + Stop shows Có thể đã gửi and keeps hosts',
+      (tester) async {
+        for (final stopText in const ['cancelled', stoppedByUserText]) {
+          final msg = chatMessage(
+            132,
+            role: AiMessageRole.tool,
+            state: AiMessageState.error,
+            parts: [
+              ToolCallPart.parsed(
+                id: 's4s',
+                name: 'search_source',
+                args: const {'query': 'blinding lights'},
+              ),
+              ToolResultPart(
+                id: 's4s',
+                name: 'search_source',
+                isError: true,
+                content: [TextPart(stopText)],
+              ),
+              const SentPart(
+                callId: 's4s',
+                state: SentState.finished,
+                installId: 'yt',
+                source: 'YouTube',
+                hosts: ['youtube.com'],
+                runs: [
+                  SentRun(
+                    script: 'search',
+                    fields: [
+                      SentField(label: 'query', value: 'blinding lights'),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          );
+
+          await _pump(tester, msg, locale: const Locale('vi'));
+          expect(find.text('Bạn đã dừng'), findsOneWidget);
+          expect(
+            find.text(
+              'Có thể đã gửi “blinding lights” tới YouTube · youtube.com',
+            ),
+            findsOneWidget,
+          );
+        }
       },
     );
 
@@ -695,7 +794,11 @@ void main() {
           ],
         );
 
-        for (final size in const [Size(360, 900), Size(420, 900)]) {
+        for (final (size, expectedShell) in const [
+          (Size(360, 900), FormFactor.mobile),
+          (Size(KBreakpoints.desktop, 900), FormFactor.desktop),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
           await _pump(
             tester,
             msg,
@@ -703,12 +806,164 @@ void main() {
             textScale: 2.0,
             size: size,
           );
+          expect(
+            FormFactor.of(tester.element(find.byType(ToolCard))),
+            expectedShell,
+          );
           expect(tester.takeException(), isNull);
           expect(find.textContaining('và các host khác'), findsOneWidget);
           expect(
             find.textContaining('nhạc tiếng Anh nghe khi lái xe đêm khuya'),
             findsOneWidget,
           );
+        }
+      },
+    );
+
+    testWidgets(
+      'F7: open source card at 200% text scale with songs and collections does not overflow on mobile or desktop',
+      (tester) async {
+        final msg = chatMessage(
+          18,
+          role: AiMessageRole.tool,
+          state: AiMessageState.done,
+          parts: [
+            ToolCallPart.parsed(
+              id: 's9',
+              name: 'search_source',
+              args: const {'query': 'ed sheeran divide'},
+            ),
+            const ToolResultPart(
+              id: 's9',
+              name: 'search_source',
+              content: [
+                TextPart(
+                  '{"source":"YouTube","items":['
+                  '"1|Shape of You (Acoustic Live at Wembley Stadium)|Ed Sheeran",'
+                  '"2|Castle on the Hill (Extended Version)|Ed Sheeran"],'
+                  '"collections":['
+                  '"a1.0|album|Divide (Deluxe Edition Extended)|Ed Sheeran",'
+                  '"a1.1|album|Equals (Tour Edition)|Ed Sheeran"]}',
+                ),
+              ],
+            ),
+            const SentPart(
+              callId: 's9',
+              state: SentState.finished,
+              installId: 'yt',
+              source: 'YouTube',
+              hosts: ['youtube.com', 'music.youtube.com'],
+              runs: [
+                SentRun(
+                  script: 'search',
+                  fields: [
+                    SentField(label: 'query', value: 'ed sheeran divide'),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        );
+
+        for (final (size, expectedShell) in const [
+          (Size(360, 900), FormFactor.mobile),
+          (Size(KBreakpoints.desktop, 900), FormFactor.desktop),
+        ]) {
+          await tester.pumpWidget(const SizedBox());
+          await _pump(
+            tester,
+            msg,
+            locale: const Locale('vi'),
+            textScale: 2.0,
+            size: size,
+          );
+          expect(
+            FormFactor.of(tester.element(find.byType(ToolCard))),
+            expectedShell,
+          );
+          await tester.tap(find.text('Tìm trên YouTube'));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(find.text('Bài'), findsOneWidget);
+          expect(find.text('Album'), findsOneWidget);
+          expect(
+            find.text('Shape of You (Acoustic Live at Wembley Stadium)'),
+            findsOneWidget,
+          );
+          expect(find.text('Divide (Deluxe Edition Extended)'), findsOneWidget);
+        }
+      },
+    );
+
+    testWidgets(
+      'F7: album rows screen-reader label uses localized album label, never English sections',
+      (tester) async {
+        final msg = chatMessage(
+          19,
+          role: AiMessageRole.tool,
+          state: AiMessageState.done,
+          parts: [
+            ToolCallPart.parsed(
+              id: 's10',
+              name: 'search_source',
+              args: const {'query': 'divide'},
+            ),
+            const ToolResultPart(
+              id: 's10',
+              name: 'search_source',
+              content: [
+                TextPart(
+                  '{"source":"YouTube","items":[],'
+                  '"collections":['
+                  '"a1.0|album|Divide|Ed Sheeran",'
+                  '"a1.1|album|Multiply|Ed Sheeran"]}',
+                ),
+              ],
+            ),
+            const SentPart(
+              callId: 's10',
+              state: SentState.finished,
+              installId: 'yt',
+              source: 'YouTube',
+              hosts: ['youtube.com'],
+            ),
+          ],
+        );
+
+        final semantics = tester.ensureSemantics();
+        try {
+          await _pump(tester, msg, locale: const Locale('en'));
+          await tester.tap(find.text('Search on YouTube'));
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: find.byType(SourceCollectionRows),
+              matching: find.bySemanticsLabel('2 albums'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsLabel(RegExp('section', caseSensitive: false)),
+            findsNothing,
+          );
+
+          await tester.pumpWidget(const SizedBox());
+          await _pump(tester, msg, locale: const Locale('vi'));
+          await tester.tap(find.text('Tìm trên YouTube'));
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: find.byType(SourceCollectionRows),
+              matching: find.bySemanticsLabel('2 album'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.bySemanticsLabel(RegExp('section', caseSensitive: false)),
+            findsNothing,
+          );
+        } finally {
+          semantics.dispose();
         }
       },
     );

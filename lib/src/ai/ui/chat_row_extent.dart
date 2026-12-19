@@ -17,8 +17,10 @@ double chatSongRowExtent(
   double line(TextStyle? s) {
     final size = s?.fontSize ?? 14;
     // The font size is scaled, then the line height multiplies it: a
-    // nonlinear scaler does not give the same as scaling the product.
-    return scaler.scale(size) * (s?.height ?? 1.4);
+    // nonlinear scaler does not give the same as scaling the product. Round
+    // up per line so subpixel text metrics never overflow a tight row extent
+    // at 200% text scale.
+    return (scaler.scale(size) * (s?.height ?? 1.4)).ceilToDouble();
   }
 
   final lines = line(text.bodyMedium) + line(text.bodySmall);

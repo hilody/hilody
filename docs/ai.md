@@ -42,7 +42,7 @@ default); every `encode` throws `ArgumentError` on limit violations.
 |---|---|---|
 | `ai.default_permission` | `ask` | `readOnly`, `ask`, `auto` (`AiPermission`) for new chats |
 | `ai.instructions` | `''` | Standing user instructions, <= `instructionsMaxChars` (`2000` code points) |
-| `ai.tools.<group>` | `true` | 12 per-group privacy switches (`AiToolGroup`; the `online_sources` Settings row is hidden for now) |
+| `ai.tools.<group>` | `true` | 12 per-group privacy switches (`AiToolGroup`, including `online_sources`) |
 | `ai.var_bypass` | `false` | Allows prompt variables to read from a disabled tool group |
 | `ai.auto_ask` | `true` | Shows confirmation dialog before enabling `auto` permission |
 | `ai.last_plugin` | `null` | Last-used `ai-chat` plugin `installId` |
@@ -52,8 +52,8 @@ default); every `encode` throws `ArgumentError` on limit violations.
 
 `aiToolRegistryProvider` (`lib/src/ai/state/chat_providers.dart`) registers
 **18 built-in tools** via `AiToolRegistry([readToolProvider, sourceToolProvider, writeToolProvider])`
-across 12 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`;
-the `online_sources` Settings row is hidden for now).
+across 12 `AiToolGroup` privacy groups (`lib/src/ai/domain/settings/tool_groups.dart`,
+all exposed in AI Settings).
 A disabled group hides its tools from the model and causes `mayExecute` to
 refuse them. `AiTool.run` validates arguments against the schema (returning an
 error outcome on schema failures without crash reporting) and lets unexpected

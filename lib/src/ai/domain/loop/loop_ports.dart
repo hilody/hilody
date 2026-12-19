@@ -124,12 +124,17 @@ class CardDraft {
   const CardDraft({
     required this.call,
     this.needsConfirm = false,
+    this.confirmAskReason,
     this.terminal,
     this.isSource = false,
-  }) : assert(terminal == null || !needsConfirm);
+  }) : assert(terminal == null || !needsConfirm),
+       assert(confirmAskReason == null || needsConfirm);
 
   final ToolCallPart call;
   final bool needsConfirm;
+
+  /// Why confirmation was required when not plain Ask mode.
+  final ConfirmAskReason? confirmAskReason;
 
   /// When set, the row is stored directly in this terminal state (`skipped` or
   /// `error`) with its error result [text], and (when [limit]) the limit error

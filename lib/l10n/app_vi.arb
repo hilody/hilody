@@ -9201,11 +9201,23 @@
       }
     }
   },
-  "aiChatSourceErrTimeout": "{source} không trả lời sau 25 giây",
+  "aiChatSourceErrTimeout": "{source} không trả lời sau {seconds} giây",
   "@aiChatSourceErrTimeout": {
     "placeholders": {
       "source": {
         "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "aiChatToolErrTimeout": "Hết thời gian chờ sau {seconds} giây",
+  "@aiChatToolErrTimeout": {
+    "description": "Header of a tool card that hit the general tool timeout.",
+    "placeholders": {
+      "seconds": {
+        "type": "int"
       }
     }
   },
@@ -9232,6 +9244,23 @@
     "placeholders": {
       "source": {
         "type": "String"
+      }
+    }
+  },
+  "aiChatSourceErrUnknown": "Chưa cài nguồn này",
+  "aiChatSourceErrNoSource": "Chưa cài nguồn nhạc online nào",
+  "aiChatSourceErrAmbiguous": "Tên này khớp nhiều nguồn",
+  "aiChatSourceErrChanged": "Nguồn vừa thay đổi, hãy thử lại",
+  "aiChatSourceErrStartFailed": "Không chạy được nguồn",
+  "aiChatSourceErrNotReady": "Nguồn chưa sẵn sàng",
+  "aiChatSourceErrGeneric": "Không dùng được nguồn",
+  "aiChatSourceCollectionList": "{n} mục",
+  "@aiChatSourceCollectionList": {
+    "description": "Accessible name of a mixed collection list in a source tool card.",
+    "placeholders": {
+      "n": {
+        "type": "int",
+        "format": "decimalPattern"
       }
     }
   },

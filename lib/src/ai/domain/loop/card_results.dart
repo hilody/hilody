@@ -13,6 +13,10 @@ const internalErrorView = ChatOutcomeView(
   errorCode: AiErrorCode.server,
 );
 
+/// Default timeout for one tool run in `LoopDriver` (longer than
+/// `sourcePortDeadline` so source tools can return their own 25 s outcome).
+const Duration defaultToolTimeout = Duration(seconds: 30);
+
 /// What the model reads for a call that did not run.
 const stoppedByUserText = 'not run: stopped by the user';
 const newMessageText = 'not run: the user sent a new message instead';
@@ -173,7 +177,12 @@ List<AiPart> skippedParts(
   return [
     call,
     if (confirm != null)
-      ConfirmPart(callId: call.id, status: status, reason: reason),
+      ConfirmPart(
+        callId: call.id,
+        status: status,
+        reason: reason,
+        askReason: confirm.askReason,
+      ),
     errorResult(call, text),
     if (isSource) SentPart(callId: call.id, state: SentState.nothing),
   ];

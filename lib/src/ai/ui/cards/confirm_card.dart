@@ -8,16 +8,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/conversation/ai_message.dart';
-import '../../domain/conversation/parts.dart' show ConfirmStatus, ToolCallPart;
+import '../../domain/conversation/parts.dart'
+    show ConfirmAskReason, ConfirmStatus;
 import '../../domain/loop/card_results.dart'
     show callOf, confirmOf, internalErrorView;
 import '../../domain/loop/driver_results.dart';
 import '../../domain/loop/loop_state.dart';
-import '../../domain/permission.dart';
-import '../../domain/tools/item_caps.dart' show turnReadSources;
-import '../../state/chat_conversation_providers.dart';
 import '../../state/chat_messages_provider.dart';
-import '../../state/chat_providers.dart';
 import '../../state/chat_session.dart';
 import '../../state/chat_view/card_view.dart';
 import '../tool_text.dart';
@@ -178,27 +175,8 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
         : tracks.isEmpty
         ? 0
         : math.min(rawNewToLibrary, tracks.length);
-    final permission = ref.watch(
-      chatConversationProvider(message.conversationId)
-          .select((c) => c.value?.permission),
-    );
-    final isDestructive = ref.watch(
-      aiToolRegistryProvider.select(
-        (r) => r.byName(request.tool)?.destructive ?? false,
-      ),
-    );
     final autoAfterSource =
-        confirm != null &&
-        permission == AiPermission.auto &&
-        isDestructive &&
-        ref.watch(
-          chatMessagesProvider(message.conversationId).select(
-            (m) => _turnHasSourceReadBefore(
-              m.value?.messages ?? const <AiMessage>[],
-              message,
-            ),
-          ),
-        );
+        confirm?.askReason == ConfirmAskReason.autoAfterSource;
     final reasons = <String>[
       if (newToLibrary > 0) l10n.aiChatCardOnlineToLibrary(newToLibrary),
       if (autoAfterSource) l10n.aiChatCardAutoAfterSource,
@@ -247,35 +225,4 @@ class _ConfirmCardState extends ConsumerState<ConfirmCard> {
             ],
     );
   }
-}
-
-/// Whether the turn containing [target] already read an online source before
-/// [target], matching the Auto-mode destructive-write confirm gate in
-/// `ModelRound._storeReply`.
-bool _turnHasSourceReadBefore(List<AiMessage> messages, AiMessage target) {
-  var userSeq = -1;
-  var lastAssistantSeq = -1;
-  for (final m in messages) {
-    if (m.seq >= target.seq) continue;
-    if (m.role == AiMessageRole.user && m.seq > userSeq) {
-      userSeq = m.seq;
-    } else if (m.role == AiMessageRole.assistant && m.seq > lastAssistantSeq) {
-      lastAssistantSeq = m.seq;
-    }
-  }
-  final sameRoundAssistant = lastAssistantSeq > userSeq ? lastAssistantSeq : -1;
-  for (final m in messages) {
-    if (m.seq < userSeq || m.seq >= target.seq) continue;
-    if (m.role == AiMessageRole.user) {
-      if (turnReadSources(m.parts)) return true;
-    } else if (m.role == AiMessageRole.tool) {
-      if (turnReadSources(m.parts)) return true;
-      if (sameRoundAssistant >= 0 &&
-          m.seq > sameRoundAssistant &&
-          m.parts.whereType<ToolCallPart>().any((c) => isSourceTool(c.name))) {
-        return true;
-      }
-    }
-  }
-  return false;
 }

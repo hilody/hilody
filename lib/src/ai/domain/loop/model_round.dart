@@ -239,6 +239,7 @@ class ModelRound {
           CardDraft(
             call: c.part,
             needsConfirm: check.confirm,
+            confirmAskReason: check.askReason,
             isSource: isSource,
           ),
         );
@@ -293,23 +294,25 @@ class ModelRound {
   /// earlier source call in the same round) — waits for the user unless its
   /// preview already refused it (stored as `error` right away, never queued to
   /// run); everything else starts `allowed`.
-  Future<({bool confirm, String? refusal, bool limit})> _previewCall(
+  Future<
+    ({bool confirm, ConfirmAskReason? askReason, String? refusal, bool limit})
+  >
+  _previewCall(
     ToolCallPart call,
     AiPermission permission, {
     required bool turnReadSources,
   }) async {
     final tool = ctx.env.registry.byName(call.name);
     if (tool == null || tool.risk != ToolRisk.write) {
-      return (confirm: false, refusal: null, limit: false);
+      return (confirm: false, askReason: null, refusal: null, limit: false);
     }
-    final needsConfirm =
-        permission == AiPermission.ask ||
-        (permission == AiPermission.auto &&
-            tool.destructive &&
-            turnReadSources);
+    final autoAfterSource =
+        permission == AiPermission.auto && tool.destructive && turnReadSources;
+    final needsConfirm = permission == AiPermission.ask || autoAfterSource;
     if (!needsConfirm) {
-      return (confirm: false, refusal: null, limit: false);
+      return (confirm: false, askReason: null, refusal: null, limit: false);
     }
+    final askReason = autoAfterSource ? ConfirmAskReason.autoAfterSource : null;
     try {
       final preview = await tool.describe(
         call.args ?? const {},
@@ -317,12 +320,17 @@ class ModelRound {
       );
       final refusal = preview?.refusal;
       if (refusal != null) {
-        return (confirm: false, refusal: refusal, limit: preview!.limitReached);
+        return (
+          confirm: false,
+          askReason: null,
+          refusal: refusal,
+          limit: preview!.limitReached,
+        );
       }
-      return (confirm: true, refusal: null, limit: false);
+      return (confirm: true, askReason: askReason, refusal: null, limit: false);
     } on Object catch (e, s) {
       ctx.report(e, s);
-      return (confirm: true, refusal: null, limit: false);
+      return (confirm: true, askReason: askReason, refusal: null, limit: false);
     }
   }
 
