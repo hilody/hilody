@@ -1,6 +1,10 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/data/playlists/playlist_entry_writes.dart';
+import 'package:hilody/src/library/data/scan/track_gc_runner.dart';
 
+import '../library/ui/membership/membership_invariant.dart';
 import 'support/test_db.dart';
 
 const _day = 24 * 60 * 60 * 1000;
@@ -263,5 +267,147 @@ void main() {
     ]);
     expect(await collectOrphanTracks(db, now: _now), 1);
     expect(await remaining(), {kept});
+  });
+
+  test('a remote song held by saved_item_tracks is kept past grace until the item is deleted', () async {
+    // Deliberately inconsistent FK fixture: inserts a live saved_item_tracks
+    // row for an in_library = 0 remote track directly to pin RESTRICT GC
+    // protection independently of Library membership.
+    final held = await addAgedTrack(db, plugin, 'held', TrackStatus.remote);
+    final itemId = await db
+        .into(db.savedItems)
+        .insert(
+          SavedItemsCompanion.insert(
+            uid: 'saved:gc-1',
+            kind: SavedItemKind.album,
+            sourceId: plugin,
+            remoteId: 'alb-gc-1',
+            snapshotJson: '{}',
+            savedAt: 1000,
+            updatedAt: 1000,
+          ),
+        );
+    await db
+        .into(db.savedItemTracks)
+        .insert(
+          SavedItemTracksCompanion.insert(
+            savedItemId: itemId,
+            trackId: held,
+            position: 0,
+            addedAt: 1000,
+          ),
+        );
+    expect(await collectOrphanTracks(db, now: _now), 0);
+    expect(await remaining(), {held});
+
+    await (db.delete(db.savedItems)..where((s) => s.id.equals(itemId))).go();
+    await expectSavedItemInvariant(db);
+    expect(await collectOrphanTracks(db, now: _now), 1);
+    await expectSavedItemInvariant(db);
+    expect(await remaining(), isEmpty);
+  });
+
+  test('runTrackGc purges expired tombstoned saved items and collects their remote songs', () async {
+    final oldHeld = await addAgedTrack(db, plugin, 'old', TrackStatus.remote);
+    final freshHeld = await addAgedTrack(
+      db,
+      plugin,
+      'fresh',
+      TrackStatus.remote,
+    );
+    final liveTombRow = await addAgedTrack(
+      db,
+      plugin,
+      'tomb-row',
+      TrackStatus.remote,
+    );
+
+    final expiredItem = await db
+        .into(db.savedItems)
+        .insert(
+          SavedItemsCompanion.insert(
+            uid: 'saved:expired',
+            kind: SavedItemKind.album,
+            sourceId: plugin,
+            remoteId: 'alb-expired',
+            snapshotJson: '{}',
+            savedAt: 1000,
+            updatedAt: 1000,
+            deletedAt: Value(_now - removedEntryGraceMs),
+          ),
+        );
+    final freshItem = await db
+        .into(db.savedItems)
+        .insert(
+          SavedItemsCompanion.insert(
+            uid: 'saved:fresh',
+            kind: SavedItemKind.album,
+            sourceId: plugin,
+            remoteId: 'alb-fresh',
+            snapshotJson: '{}',
+            savedAt: 1000,
+            updatedAt: 1000,
+            deletedAt: Value(_now - removedEntryGraceMs + 1),
+          ),
+        );
+    final liveItem = await db
+        .into(db.savedItems)
+        .insert(
+          SavedItemsCompanion.insert(
+            uid: 'saved:live',
+            kind: SavedItemKind.album,
+            sourceId: plugin,
+            remoteId: 'alb-live',
+            snapshotJson: '{}',
+            savedAt: 1000,
+            updatedAt: 1000,
+          ),
+        );
+    await db
+        .into(db.savedItemTracks)
+        .insert(
+          SavedItemTracksCompanion.insert(
+            savedItemId: expiredItem,
+            trackId: oldHeld,
+            position: 0,
+            addedAt: 1000,
+          ),
+        );
+    await db
+        .into(db.savedItemTracks)
+        .insert(
+          SavedItemTracksCompanion.insert(
+            savedItemId: freshItem,
+            trackId: freshHeld,
+            position: 0,
+            addedAt: 1000,
+          ),
+        );
+    await db
+        .into(db.savedItemTracks)
+        .insert(
+          SavedItemTracksCompanion.insert(
+            savedItemId: liveItem,
+            trackId: liveTombRow,
+            position: 0,
+            addedAt: 1000,
+            deletedAt: Value(_now - removedEntryGraceMs - 1000),
+          ),
+        );
+
+    await expectSavedItemInvariant(db);
+    expect(await runTrackGc(db, now: _now), 1);
+    await expectSavedItemInvariant(db);
+    expect(await remaining(), {freshHeld, liveTombRow});
+    final items = await db.select(db.savedItems).get();
+    expect(
+      items.map((i) => i.uid),
+      unorderedEquals(['saved:fresh', 'saved:live']),
+    );
+    final liveRows = await (db.select(
+      db.savedItemTracks,
+    )..where((r) => r.savedItemId.equals(liveItem))).get();
+    expect(liveRows, hasLength(1));
+    expect(liveRows.single.deletedAt, isNotNull);
   });
 }

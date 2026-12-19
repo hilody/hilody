@@ -67,9 +67,11 @@ class Playlists extends Table {
   TextColumn get description => text().withDefault(const Constant(''))();
 
   /// Source of an imported playlist.
-  IntColumn get originSourceId => integer()
-      .nullable()
-      .references(Sources, #id, onDelete: KeyAction.restrict)();
+  IntColumn get originSourceId => integer().nullable().references(
+    Sources,
+    #id,
+    onDelete: KeyAction.restrict,
+  )();
   TextColumn get originLocator => text().nullable()();
 
   /// Revision at the last import.
@@ -121,10 +123,7 @@ class PlaylistEntries extends Table {
 /// An album, artist or playlist of a remote source that the user saved. The
 /// uid is derived from the remote id, so saving it again revives the row.
 @DataClassName('SavedItem')
-@TableIndex(
-  name: 'saved_items_lookup',
-  columns: {#sourceId, #kind, #remoteId},
-)
+@TableIndex(name: 'saved_items_lookup', columns: {#sourceId, #kind, #remoteId})
 class SavedItems extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get uid => text().unique()();
@@ -142,4 +141,37 @@ class SavedItems extends Table {
   IntColumn get savedAt => integer()();
   IntColumn get updatedAt => integer()();
   IntColumn get deletedAt => integer().nullable()();
+}
+
+/// Tracks held in the Library by a saved remote album or playlist. Per device
+/// (not synced: no `uid` or `updated_at`).
+///
+/// `kept = 1` pins a song so un-saving the item leaves it in the Library (for
+/// example when it was already in the Library before the save, or when a
+/// complete refresh drops it from another item). `deleted_at` tombstones a row
+/// when the user removes a single song from the Library so refreshes do not
+/// re-add it. A song is held by this table only while a row has
+/// `deleted_at IS NULL` and its parent `saved_items` row has
+/// `deleted_at IS NULL`.
+@DataClassName('SavedItemTrack')
+@TableIndex(
+  name: 'saved_item_tracks_track',
+  columns: {#trackId, #deletedAt, #savedItemId},
+)
+class SavedItemTracks extends Table {
+  IntColumn get savedItemId =>
+      integer().references(SavedItems, #id, onDelete: KeyAction.cascade)();
+  IntColumn get trackId =>
+      integer().references(Tracks, #id, onDelete: KeyAction.restrict)();
+  IntColumn get position => integer()();
+  IntColumn get kept => integer()
+      .withDefault(const Constant(0))
+      // A drift column check refers to its own column.
+      // ignore: recursive_getters
+      .check(kept.isIn(const [0, 1]))();
+  IntColumn get addedAt => integer()();
+  IntColumn get deletedAt => integer().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {savedItemId, trackId};
 }

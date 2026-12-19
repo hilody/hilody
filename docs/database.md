@@ -11,7 +11,7 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 ## Connection, WAL, and schema guard
 
 - **Single file and bundled SQLite:** `AppDatabase` (`lib/src/database/app_database.dart`)
-  owns `hilody.db` and `schemaVersion` (currently `2`; every schema change
+  owns `hilody.db` and `schemaVersion` (currently `3`; every schema change
   bumps `schemaVersion` and adds an `onUpgrade` migration step). The app relies
   on the bundled `sqlite3` package (>= 3.44 required for aggregate `ORDER BY`
   such as `json_group_array(... ORDER BY ...)` in playlist and saved-queue SQL;
@@ -21,8 +21,9 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   1. `PRAGMA busy_timeout = 5000` (first, because switching to WAL needs a lock
      another process may hold);
   2. `PRAGMA journal_mode = WAL` (file-persistent; in-memory reports `memory`).
-     **Skipped for a v1 file:** WAL is switched on only after the v1 → v2 upgrade
-     commits, so a refused v1 file keeps its journal mode;
+     **Skipped for any older file (`0 < user_version < currentSchemaVersion`):**
+     WAL is switched on only after the upgrade to the current version commits,
+     so a refused older file keeps its journal mode;
   3. `PRAGMA synchronous = NORMAL` (app crash loses nothing; only power/OS crash
      can drop trailing commits);
   4. `PRAGMA journal_size_limit = 8388608` (shrinks `-wal` to 8 MiB);
@@ -56,16 +57,18 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 - **Migrations and schema guard:** `AppDatabase.migration` runs `onCreate`
   for fresh files, refuses downgrades (`from > to`) immediately with
   `newerSchemaMessage` without modifying the file or triggering old-schema
-  recovery, and runs `onUpgrade` step by step for older versions (each step is
-  idempotent so an interrupted upgrade reopens cleanly; v1 → v2 creates `skins`
-  and `skins_repo_entry`). **v1 → v2:** a read-only pre-check compares the file
-  with the supported v1 baseline and refuses case-insensitive name collisions
-  with the objects it creates; known additive gaps (missing indexes) are
-  repaired and the skin tables created inside one `BEGIN IMMEDIATE`
-  transaction, then both new objects are verified (owner table and SQL). Any
-  other difference, or a uniqueness conflict while repairing, rolls back and
-  fails with the distinct "incompatible database" error (no move-aside, version
-  stays 1); busy and I/O errors are rethrown unchanged. `beforeOpen` runs `verifyDevSchema`
+  recovery, and runs `onUpgrade` in one transaction for older versions
+  (`from < currentSchemaVersion`; idempotent so an interrupted upgrade reopens
+  cleanly: `< 2` creates `skins` and `skins_repo_entry`, `< 3` creates
+  `saved_item_tracks` and `saved_item_tracks_track`). A read-only
+  `preflightBaseline` compares the file with the supported baseline and refuses
+  case-insensitive name collisions with the objects it creates; known additive
+  gaps (missing indexes) are repaired and the new tables/indexes created inside
+  one `BEGIN IMMEDIATE` transaction, then every new object is verified (owner
+  table and SQL) before switching to WAL. Any other difference, or a uniqueness
+  conflict while repairing, rolls back and fails with the distinct "incompatible
+  database" error (no move-aside, version and journal mode unchanged); busy and
+  I/O errors are rethrown unchanged. `beforeOpen` runs `verifyDevSchema`
   (`lib/src/database/schema_guard.dart`) only when no migration ran
   (`details.versionBefore == details.versionNow`), comparing `dumpSchema` of a
   fresh in-memory `_ReferenceAppDatabase` against the opened file (skipping
@@ -100,7 +103,8 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   `saved_items.kind`, `plugins.kind`, `ai_conversations.permission`,
   `ai_messages.role`, `ai_messages.state`) are validated by Dart constants so
   adding values needs no table rebuild.
-- Every synced table carries `uid TEXT NOT NULL UNIQUE`. Deterministic `uid`s
+- Not every table is synced (device-local, derived, and cache tables carry no
+  `uid`). Every synced table carries `uid TEXT NOT NULL UNIQUE`. Deterministic `uid`s
   (`stableUid(prefix, parts)` = `'<prefix>:' + stableHashHex(parts, 16)`) are
   used only for stable natural keys; every other synced row uses `newUlid`
   (local sources, normal/mood/imported playlists and their entries, plays,
@@ -435,7 +439,8 @@ Owner: `library` (see [playlists.md](playlists.md)).
 |---|---|---|---|
 | `playlists` | synced (except `queue`) | Normal, imported, `favorites`, `mood`, and saved `queue` rows (`PlaylistKind`) | Unique `uid`; FK `origin_source_id -> sources.id` RESTRICT; partial uniques `playlists_favorites_unique`, `playlists_mood_name_unique` (mood callers **must** set non-null `name_key`), `playlists_origin_unique`; index `playlists_origin_source`; trigger `custom_covers_playlist_delete`. Saved queues (`kind = 'queue'`, `saved_queue_store.dart`): max 20 (`savedQueueLimit`), min 2 tracks (`savedQueueMinTracks`), never synced, never listed as playlists. |
 | `playlist_entries` | synced (except `queue`) | Ordered playlist/queue items (`sort_key` base62 fractional key) | Unique `uid`; FK `playlist_id -> playlists.id` CASCADE, `track_id -> tracks.id` RESTRICT; `playlist_entries_order`, `playlist_entries_track`; triggers `playlist_entries_library_insert`, `playlist_entries_library_revive`. |
-| `saved_items` | synced | Saved remote albums, artists, or remote playlists (`SavedItemKind`) | Unique `uid`; FK `source_id -> sources.id` RESTRICT; `saved_items_lookup`. |
+| `saved_items` | synced | Saved remote albums, artists, or remote playlists (`SavedItemKind`) | Unique `uid`; FK `source_id -> sources.id` RESTRICT; `saved_items_lookup`. `snapshot_json` key `_unsave` holds the local un-save undo action id: sync must ignore it and must not rewrite a tombstoned row inside the undo window. |
+| `saved_item_tracks` | per device (not synced) | Tracks held in the Library by a saved remote album or playlist (`position`, `kept` CHECK 0/1, `added_at`, `deleted_at`) | PK `(saved_item_id, track_id)`; FK `saved_item_id -> saved_items.id` CASCADE, `track_id -> tracks.id` RESTRICT (not in `trackOwnedChildTables`, pins tracks from GC); index `saved_item_tracks_track`; no `uid` or `updated_at`. |
 
 ### Lyrics and translation (`lyrics_tables.dart`, `lyrics_translation_tables.dart`)
 
@@ -485,7 +490,7 @@ Three planned groups remain uncoded (all lyrics/translation tables above are cod
   `track_duplicates.dart`, and `watchCustomCoverKey`
   (`custom_covers_store.dart`), which take `AppDatabase`.
 - **Barrel (`lib/src/database/database.dart`):** Exports `app_database.dart`,
-  all 33 coded Drift tables (`tables.dart`), and the core stores/helpers
+  all 34 coded Drift tables (`tables.dart`), and the core stores/helpers
   (including `saved_queue_store.dart`, `writeTrackNames` /
   `writeTrackNamesBatch` in `track_names_write.dart`, `runPlayStatsBulk` only
   from `play_stats_bulk.dart`, and `CustomCoverKinds` — the typed
