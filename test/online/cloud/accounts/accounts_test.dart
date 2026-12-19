@@ -606,7 +606,9 @@ void main() {
     expect(find.textContaining('không chứa “Albums”'), findsOneWidget);
     expect(find.text('Bỏ 1 thư mục khỏi Thư viện?'), findsOneWidget);
     expect(
-      find.textContaining('Lịch sử giữ tên bài. Bài đã ♥'),
+      find.bySemanticsLabel(
+        RegExp(RegExp.escape('Lịch sử giữ tên bài. Bài đã ♥')),
+      ),
       findsOneWidget,
     );
     await tap(t, 'Huỷ');
@@ -679,7 +681,9 @@ void main() {
     await tap(t, 'Xoá tài khoản');
     expect(find.textContaining('48 bài đã thêm'), findsOneWidget);
     expect(
-      find.textContaining('Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ'),
+      find.bySemanticsLabel(
+        RegExp(RegExp.escape('Bài đã ♥ hoặc trong playlist vẫn ở lại, mờ')),
+      ),
       findsOneWidget,
     );
     await t.tap(

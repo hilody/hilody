@@ -262,7 +262,7 @@ void main() {
 
       expect(find.text('Bỏ “Nextcloud” khỏi Thư viện?'), findsOneWidget);
       expect(
-        find.text(
+        find.bySemanticsLabel(
           'Bài trong thư mục này rời thư viện. Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện. Lịch sử giữ tên bài.',
         ),
         findsOneWidget,
@@ -303,7 +303,11 @@ void main() {
 
       expect(find.text('Bỏ “Albums” khỏi Thư viện?'), findsOneWidget);
       expect(
-        find.textContaining('Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện.'),
+        find.bySemanticsLabel(
+          RegExp(
+            RegExp.escape('Bài đã ♥ hoặc trong playlist vẫn ở lại Thư viện.'),
+          ),
+        ),
         findsOneWidget,
       );
       expect(find.textContaining('Lịch sử giữ tên bài.'), findsOneWidget);

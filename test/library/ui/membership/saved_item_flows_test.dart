@@ -364,7 +364,9 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.text('Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.'),
+          find.bySemanticsLabel(
+            'Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.',
+          ),
           findsOneWidget,
         );
         expect(find.byType(KDestructiveButton), findsNothing);
@@ -441,7 +443,9 @@ void main() {
           findsOneWidget,
         );
         expect(
-          find.text('Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.'),
+          find.bySemanticsLabel(
+            'Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.',
+          ),
           findsNothing,
         );
         expect(find.byType(KDestructiveButton), findsNothing);
@@ -475,7 +479,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(
-          find.text('Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.'),
+          find.bySemanticsLabel(
+            'Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.',
+          ),
           findsOneWidget,
         );
         expect(find.text('Huỷ').hitTestable(), findsOneWidget);

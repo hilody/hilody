@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hilody_ui/hilody_ui.dart' show confirmAction, showAppSnackBarOn;
+import 'package:hilody_ui/hilody_ui.dart'
+    show KHeartText, confirmAction, showAppSnackBarOn;
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
     show ScaffoldMessenger, ScaffoldMessengerState;
@@ -110,7 +111,9 @@ Future<bool> unsaveItemAndSay(
       root,
       title: dialogText.title,
       message: dialogText.body,
-      details: dialogText.details == null ? null : Text(dialogText.details!),
+      details: dialogText.details == null
+          ? null
+          : KHeartText(dialogText.details!),
       confirmLabel: dialogText.confirmLabel,
       destructive: false,
     );

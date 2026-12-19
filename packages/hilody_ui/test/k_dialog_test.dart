@@ -438,4 +438,41 @@ void main() {
       expect(find.byType(KDestructiveButton), findsNothing);
     });
   });
+
+  group('KHeartText', () {
+    testWidgets('draws each heart as the filled icon in primary', (
+      tester,
+    ) async {
+      await tester.pumpWidget(host(const KHeartText('A ♥ b ♥ c')));
+      final icons = tester.widgetList<Icon>(find.byType(Icon)).toList();
+      expect(icons, hasLength(2));
+      final primary = Theme.of(tester.element(find.byType(KHeartText)))
+          .colorScheme
+          .primary;
+      for (final icon in icons) {
+        expect(icon.icon, KIcons.heartFilled);
+        expect(icon.color, primary);
+      }
+      expect(find.bySemanticsLabel('A ♥ b ♥ c'), findsOneWidget);
+    });
+
+    testWidgets('dialog message uses it', (tester) async {
+      await tester.pumpWidget(
+        host(
+          _opener(
+            (context) => confirmAction(
+              context,
+              title: 'T',
+              message: 'Bài đã ♥ vẫn ở lại.',
+              confirmLabel: 'OK',
+            ),
+            [],
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(KIcons.heartFilled), findsOneWidget);
+    });
+  });
 }

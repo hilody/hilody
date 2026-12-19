@@ -1448,7 +1448,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Bỏ 2 bài khỏi thư viện?'), findsOneWidget);
       expect(
-        find.text('Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.'),
+        find.bySemanticsLabel(
+          'Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.',
+        ),
         findsNothing,
       );
       await tester.tap(find.text('Huỷ'));
@@ -1466,7 +1468,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Bỏ 1 bài khỏi thư viện?'), findsOneWidget);
       expect(
-        find.text('Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.'),
+        find.bySemanticsLabel(
+          'Bài đã ♥, trong playlist hoặc thêm riêng vẫn ở lại.',
+        ),
         findsOneWidget,
       );
 
