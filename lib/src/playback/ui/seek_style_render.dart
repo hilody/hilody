@@ -85,21 +85,26 @@ class SeekStyleRender {
 
 /// Renders [draw] with the page colours [paint] against [scheme]. [decoded]
 /// is the plugin's skin provider value: its images are used only while it
-/// holds a settled value, otherwise the skin has none ([skinBaseOf]).
+/// holds a settled value, otherwise the skin has none ([skinBaseOf]). When a
+/// caller already owns a [DecodedSkin] directly (e.g. off-screen preview
+/// capture), it may pass [decodedSkin] instead of wrapping in [AsyncValue].
 SeekStyleRender renderSeekStyle(
   SeekStyleDraw draw, {
   required SeekPaint paint,
   required ColorScheme scheme,
   AsyncValue<DecodedSkin>? decoded,
+  DecodedSkin? decodedSkin,
 }) {
   final page = seekColoursOf(paint, scheme);
   final seekbar = draw.skin?.spec;
   if (seekbar == null) {
     return SeekStyleRender._(paint, page, null);
   }
-  final images = decoded != null && decoded.hasValue && !decoded.isLoading
-      ? decoded.requireValue
-      : null;
+  final images =
+      decodedSkin ??
+      (decoded != null && decoded.hasValue && !decoded.isLoading
+          ? decoded.requireValue
+          : null);
   final skin = images == null ? skinBaseOf(seekbar) : skinOf(seekbar, images);
   final resolved = resolveSkinColours(
     skin,

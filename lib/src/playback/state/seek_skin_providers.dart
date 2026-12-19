@@ -165,6 +165,54 @@ Future<DecodedSkin?> decodeSkin(
 
 bool _never() => false;
 
+/// Reads every referenced asset of an installed [style] via
+/// [InstalledSkinSeekStyle.readAsset] and decodes them at [dpr]. Returns null
+/// if [isCancelled] turns true while reading or decoding.
+Future<DecodedSkin?> decodeInstalledSkin(
+  InstalledSkinSeekStyle style,
+  double dpr, {
+  SeekSkinLoader loader = const SeekSkinLoader(),
+  bool Function() isCancelled = _never,
+}) async {
+  final spec = style.spec;
+  if (spec == null || !style.isReadable) {
+    return DecodedSkin(problems: const {'skin.json': 'unreadable'});
+  }
+  final assets = <String, Uint8List>{};
+  final reader = style.readAsset;
+  for (final path in referencedAssets(spec)) {
+    if (isCancelled()) return null;
+    final name = assetNameOf(path);
+    if (name == null) continue;
+    Uint8List? bytes;
+    if (reader != null) {
+      try {
+        bytes = await Future.sync(() => reader(name)).timeout(loader.timeBox);
+      } on TimeoutException {
+        _log.warning('A skin asset read timed out');
+        if (isCancelled()) return null;
+        return DecodedSkin(problems: {name: 'timeout'});
+      } on Object catch (e) {
+        // Any read failure is a missing asset, never an error state.
+        _log.warning('A skin asset read failed: ${e.runtimeType}');
+      }
+    }
+    if (isCancelled()) return null;
+    if (bytes == null) {
+      _log.warning('A skin asset could not be read');
+    } else {
+      assets[name] = bytes;
+    }
+  }
+  return decodeSkin(
+    spec,
+    assets,
+    dpr,
+    loader: loader,
+    isCancelled: isCancelled,
+  );
+}
+
 /// The decoder of skin images; tests replace it.
 final seekSkinLoaderProvider = Provider<SeekSkinLoader>(
   (ref) => const SeekSkinLoader(),
@@ -256,42 +304,15 @@ final seekSkinStyleProvider = FutureProvider.autoDispose
       final dpr = normalizeSkinDpr(key.dpr);
       var disposed = false;
       ref.onDispose(() => disposed = true);
-      final skin = await _decodeQueued(ref, (isCancelled) async {
-        final assets = <String, Uint8List>{};
-        final reader = style.readAsset;
-        for (final path in referencedAssets(spec)) {
-          if (isCancelled()) return null;
-          final name = assetNameOf(path);
-          if (name == null) continue;
-          Uint8List? bytes;
-          if (reader != null) {
-            try {
-              bytes = await Future.sync(() => reader(name))
-                  .timeout(loader.timeBox);
-            } on TimeoutException {
-              _log.warning('A skin asset read timed out');
-              if (isCancelled()) return null;
-              return DecodedSkin(problems: {name: 'timeout'});
-            } on Object catch (e) {
-              // Any read failure is a missing asset, never an error state.
-              _log.warning('A skin asset read failed: ${e.runtimeType}');
-            }
-          }
-          if (isCancelled()) return null;
-          if (bytes == null) {
-            _log.warning('A skin asset could not be read');
-          } else {
-            assets[name] = bytes;
-          }
-        }
-        return decodeSkin(
-          spec,
-          assets,
+      final skin = await _decodeQueued(
+        ref,
+        (isCancelled) => decodeInstalledSkin(
+          style,
           dpr,
           loader: loader,
           isCancelled: isCancelled,
-        );
-      });
+        ),
+      );
       if (!disposed && hasSkinDecodeFailure(skin)) {
         _log.warning(
           'A skin failed to decode and is marked unreadable: '
