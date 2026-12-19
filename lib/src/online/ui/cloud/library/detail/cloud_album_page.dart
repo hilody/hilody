@@ -95,6 +95,7 @@ class _CloudAlbumBodyState extends ConsumerState<_CloudAlbumBody> {
     final provider = cloudAlbumDetailProvider((kind: kind.name, id: albumId));
     final asyncDetail = ref.watch(provider);
     if (asyncDetail.value case BrowseItems<CloudAlbumDetail>(:final value)) {
+      final controller = ref.read(provider.notifier);
       _refresher.maybeRefresh(
         context,
         isMounted: () => mounted,
@@ -110,6 +111,8 @@ class _CloudAlbumBodyState extends ConsumerState<_CloudAlbumBody> {
         year: value.album.year,
         declaredSongCount: value.album.songCount,
         songs: value.songs,
+        fromCache: controller.servedFromCache,
+        onRefreshStale: controller.refreshInBackground,
         log: _log,
       );
     }

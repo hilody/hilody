@@ -26,27 +26,48 @@ typedef _DetailInvalidator = void Function(
   String id,
 );
 
+typedef _DetailCacheProbe = bool Function(
+  LibraryBrowseService service,
+  String uid,
+  String id,
+);
+
 /// Auto-disposed controller for a cloud library detail screen (album, artist,
 /// or playlist). Exposes [refresh] to invalidate the cached service entry and
-/// rebuild through Riverpod's single `build` lifecycle.
+/// rebuild through Riverpod's single `build` lifecycle, and
+/// [refreshInBackground] to revalidate a cached entry without blanking the UI.
 final class CloudDetailController<T> extends AsyncNotifier<BrowseResult<T>?> {
-  CloudDetailController(this.arg, this._load, this._invalidate);
+  CloudDetailController(
+    this.arg,
+    this._load,
+    this._invalidate,
+    this._hasCached,
+  );
 
   final CloudDetailArgs arg;
   final _DetailLoader<T> _load;
   final _DetailInvalidator _invalidate;
+  final _DetailCacheProbe _hasCached;
 
   CancelToken? _activeCancel;
   int _requestGen = 0;
   bool _disposed = false;
   bool _forceRefresh = false;
+  bool _servedFromCache = false;
+  bool _bgRefreshing = false;
   String? _accountUid;
+
+  /// True when the current [BrowseItems] value came directly from the session
+  /// cache rather than a fresh network fetch.
+  bool get servedFromCache => _servedFromCache;
 
   @override
   Future<BrowseResult<T>?> build() async {
     _disposed = false;
     final forceRefresh = _forceRefresh;
     _forceRefresh = false;
+    _servedFromCache = false;
+    _bgRefreshing = false;
     final uid = ref.watch(viewedCloudAccountUidProvider(arg.kind));
     _accountUid = uid;
     final service = ref.watch(libraryBrowseServiceProvider(arg.kind));
@@ -55,16 +76,21 @@ final class CloudDetailController<T> extends AsyncNotifier<BrowseResult<T>?> {
       _cancelInFlight();
     });
     if (uid == null) return null;
+    final wasCached = !forceRefresh && _hasCached(service, uid, arg.id);
     final gen = ++_requestGen;
     final token = _startToken();
     try {
-      return await _load(
+      final result = await _load(
         service,
         uid,
         arg.id,
         refresh: forceRefresh,
         cancel: token,
       );
+      if (!_disposed && gen == _requestGen) {
+        _servedFromCache = wasCached && result is BrowseItems<T>;
+      }
+      return result;
     } catch (error) {
       if (_disposed || gen != _requestGen) {
         return const BrowseFailure(SourceError(SourceErrorKind.cancelled));
@@ -89,6 +115,40 @@ final class CloudDetailController<T> extends AsyncNotifier<BrowseResult<T>?> {
       await future;
     } catch (_) {
       // Provider was disposed or superseded before the refresh settled.
+    }
+  }
+
+  /// Fetches fresh detail data in the background while keeping the cached
+  /// [state] displayed. Updates [state] only on a successful [BrowseItems]
+  /// response so offline or transient errors never blank cached content.
+  Future<void> refreshInBackground() async {
+    if (_disposed || _bgRefreshing) return;
+    final uid = _accountUid;
+    if (uid == null) return;
+    final service = ref.read(libraryBrowseServiceProvider(arg.kind));
+    _bgRefreshing = true;
+    final gen = ++_requestGen;
+    final token = _startToken();
+    try {
+      final result = await _load(
+        service,
+        uid,
+        arg.id,
+        refresh: true,
+        cancel: token,
+      );
+      if (_disposed || gen != _requestGen) return;
+      if (result is BrowseItems<T>) {
+        _servedFromCache = false;
+        state = AsyncData(result);
+      }
+    } catch (_) {
+      // Keep the already-displayed cached detail intact on background error.
+    } finally {
+      if (gen == _requestGen) {
+        _bgRefreshing = false;
+      }
+      _clearToken(token);
     }
   }
 
@@ -125,6 +185,7 @@ final cloudAlbumDetailProvider = AsyncNotifierProvider.autoDispose
         (service, uid, id, {refresh = false, required cancel}) =>
             service.album(uid, id, refresh: refresh, cancel: cancel),
         (service, uid, id) => service.invalidateAlbum(uid, id),
+        (service, uid, id) => service.hasCachedAlbum(uid, id),
       ),
     );
 
@@ -141,6 +202,7 @@ final cloudArtistDetailProvider = AsyncNotifierProvider.autoDispose
         (service, uid, id, {refresh = false, required cancel}) =>
             service.artist(uid, id, refresh: refresh, cancel: cancel),
         (service, uid, id) => service.invalidateArtist(uid, id),
+        (service, uid, id) => service.hasCachedArtist(uid, id),
       ),
     );
 
@@ -158,6 +220,7 @@ final cloudPlaylistDetailProvider = AsyncNotifierProvider.autoDispose
         (service, uid, id, {refresh = false, required cancel}) =>
             service.playlist(uid, id, refresh: refresh, cancel: cancel),
         (service, uid, id) => service.invalidatePlaylist(uid, id),
+        (service, uid, id) => service.hasCachedPlaylist(uid, id),
       ),
     );
 

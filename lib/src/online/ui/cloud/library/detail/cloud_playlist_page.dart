@@ -95,6 +95,7 @@ class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
     ));
     final asyncDetail = ref.watch(provider);
     if (asyncDetail.value case BrowseItems<CloudPlaylistDetail>(:final value)) {
+      final controller = ref.read(provider.notifier);
       _refresher.maybeRefresh(
         context,
         isMounted: () => mounted,
@@ -109,6 +110,8 @@ class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
         artistLine: '',
         declaredSongCount: value.playlist.songCount,
         songs: value.songs,
+        fromCache: controller.servedFromCache,
+        onRefreshStale: controller.refreshInBackground,
         log: _log,
       );
     }

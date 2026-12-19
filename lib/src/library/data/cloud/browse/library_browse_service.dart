@@ -165,6 +165,27 @@ final class LibraryBrowseService {
     fetch: (browse, token) => browse.playlist(id, cancel: token),
   );
 
+  /// True when the album detail for `(uid, id)` is currently in the session cache.
+  bool hasCachedAlbum(String uid, String id) => _cache.hasEntryWhere(
+    cacheKind,
+    uid,
+    (key) => key == (detailKind: 'album', id: id),
+  );
+
+  /// True when the artist detail for `(uid, id)` is currently in the session cache.
+  bool hasCachedArtist(String uid, String id) => _cache.hasEntryWhere(
+    cacheKind,
+    uid,
+    (key) => key == (detailKind: 'artist', id: id),
+  );
+
+  /// True when the playlist detail for `(uid, id)` is currently in the session cache.
+  bool hasCachedPlaylist(String uid, String id) => _cache.hasEntryWhere(
+    cacheKind,
+    uid,
+    (key) => key == (detailKind: 'playlist', id: id),
+  );
+
   /// Invalidates the cached album detail for `(uid, id)`.
   void invalidateAlbum(String uid, String id) =>
       _cache.invalidate(cacheKind, uid, (detailKind: 'album', id: id));

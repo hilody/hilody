@@ -232,6 +232,7 @@ final class CloudSavedDetailRefresher {
   (CloudKind, String, String)? _trackedKey;
   int _refreshCount = 0;
   Object? _lastRefreshedDetail;
+  bool _bgRefreshRequested = false;
 
   /// Resets the visit counters whenever `(kind, accountUid, remoteId)` changes.
   void trackVisit(CloudKind kind, String accountUid, String remoteId) {
@@ -240,12 +241,18 @@ final class CloudSavedDetailRefresher {
       _trackedKey = key;
       _refreshCount = 0;
       _lastRefreshedDetail = null;
+      _bgRefreshRequested = false;
     }
   }
 
   /// Schedules a background refresh of an already-saved Subsonic collection
   /// when [responseAccountUid] and [responseId] match the route and the visit
   /// cap has not been reached.
+  ///
+  /// When [fromCache] is true (reopened in the same session from the in-memory
+  /// browse cache), checks whether the item is saved and, if so, calls
+  /// [onRefreshStale] once per visit so fresh server data replaces the cached
+  /// view and enters the Library.
   void maybeRefresh(
     BuildContext context, {
     required bool Function() isMounted,
@@ -261,10 +268,36 @@ final class CloudSavedDetailRefresher {
     int? year,
     int? declaredSongCount,
     required List<CloudSongItem> songs,
+    required bool fromCache,
+    required Future<void> Function() onRefreshStale,
     required Logger log,
   }) {
     if (kind != CloudKind.subsonic) return;
     if (responseAccountUid != accountUid || responseId != remoteId) return;
+    final savedKind = cloudSavedItemKind(kind, isPlaylist: isPlaylist);
+    if (savedKind == null) return;
+    if (fromCache) {
+      if (_bgRefreshRequested) return;
+      _bgRefreshRequested = true;
+      final container = ProviderScope.containerOf(context, listen: false);
+      unawaited(
+        Future<void>.microtask(() async {
+          if (!isMounted()) return;
+          try {
+            final savedIds = await container
+                .read(savedItemsProvider)
+                .savedRemoteIds(accountUid, savedKind, [remoteId]);
+            if (!isMounted() || !savedIds.contains(remoteId)) return;
+            await onRefreshStale();
+          } on Object catch (e) {
+            log.warning(
+              'cloud saved item background refresh failed: ${e.runtimeType}',
+            );
+          }
+        }),
+      );
+      return;
+    }
     if (songs.isEmpty) return;
     if (_refreshCount >= maxPerVisit) return;
     if (identical(_lastRefreshedDetail, detail)) return;

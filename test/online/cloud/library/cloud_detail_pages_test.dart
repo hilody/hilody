@@ -1654,4 +1654,248 @@ void main() {
       expect(call.tracks, hasLength(1000));
     },
   );
+
+  testWidgets(
+    'reopening a saved Subsonic playlist shows cached songs at once, refreshes in background, and adds new server songs to Library',
+    (tester) async {
+      var loads = 0;
+      Completer<Result<CloudPlaylistDetail, SourceError>>? secondGate;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          if (loads == 1) {
+            return Ok(
+              CloudPlaylistDetail(
+                playlist: const CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: 'pl-saved',
+                  name: 'E2E Playlist',
+                  songCount: 2,
+                ),
+                songs: [
+                  _song('s-1', 'Shape of You', 'Ed Sheeran'),
+                  _song('s-2', 'Blinding Lights', 'The Weeknd'),
+                ],
+              ),
+            );
+          }
+          return secondGate!.future;
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-saved');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      expect(loads, 1);
+      expect(find.text('Shape of You'), findsOneWidget);
+      expect(find.text('Blinding Lights'), findsOneWidget);
+      expect(find.text('Playlist · Navidrome Home · 2 bài'), findsOneWidget);
+
+      // Save the playlist to the Library via the page's "Thêm vào…" menu.
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
+
+      final initialTracks = await env.db.select(env.db.tracks).get();
+      expect(
+        initialTracks.where((t) => t.inLibrary == 1).map((t) => t.locator),
+        unorderedEquals(['s-1', 's-2']),
+      );
+
+      // Leave the playlist page so the detail provider disposes while the
+      // session cache keeps the 2-song detail.
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      expect(find.text('other-page'), findsOneWidget);
+
+      // Server adds a 3rd song; gate the second fetch to verify instant cache display.
+      secondGate = Completer<Result<CloudPlaylistDetail, SourceError>>();
+      addTearDown(() {
+        if (!secondGate!.isCompleted) {
+          secondGate.complete(
+            const Err(SourceError(SourceErrorKind.cancelled)),
+          );
+        }
+      });
+      env.router.go(path);
+      await tester.pump();
+      await tester.pump();
+
+      // Cached 2 songs render immediately without a loading skeleton.
+      expect(find.byType(DetailSkeleton), findsNothing);
+      expect(find.text('Shape of You'), findsOneWidget);
+      expect(find.text('Blinding Lights'), findsOneWidget);
+      expect(find.text('Playlist · Navidrome Home · 2 bài'), findsOneWidget);
+
+      // Complete the background refresh with the new 3rd song.
+      secondGate.complete(
+        Ok(
+          CloudPlaylistDetail(
+            playlist: const CloudPlaylistCard(
+              accountUid: 'sub-1',
+              id: 'pl-saved',
+              name: 'E2E Playlist',
+              songCount: 3,
+            ),
+            songs: [
+              _song('s-1', 'Shape of You', 'Ed Sheeran'),
+              _song('s-2', 'Blinding Lights', 'The Weeknd'),
+              _song('s-3', 'Levitating', 'Dua Lipa'),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('Playlist · Navidrome Home · 3 bài'), findsOneWidget);
+      expect(find.text('Levitating'), findsOneWidget);
+
+      final updatedTracks = await env.db.select(env.db.tracks).get();
+      expect(
+        updatedTracks.where((t) => t.inLibrary == 1).map((t) => t.locator),
+        unorderedEquals(['s-1', 's-2', 's-3']),
+      );
+    },
+  );
+
+  testWidgets(
+    'reopening an unsaved Subsonic playlist uses the session cache with zero extra requests',
+    (tester) async {
+      var loads = 0;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          return Ok(
+            CloudPlaylistDetail(
+              playlist: const CloudPlaylistCard(
+                accountUid: 'sub-1',
+                id: 'pl-unsaved',
+                name: 'Unsaved Mix',
+                songCount: 1,
+              ),
+              songs: [_song('u-1', 'Shape of You', 'Ed Sheeran')],
+            ),
+          );
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-unsaved');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      expect(loads, 1);
+
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.router.go(path);
+      await tester.pumpAndSettle();
+
+      expect(loads, 1);
+      expect(find.text('Shape of You'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'reopening a saved Subsonic playlist keeps cached content if background refresh fails',
+    (tester) async {
+      var loads = 0;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          if (loads == 1) {
+            return Ok(
+              CloudPlaylistDetail(
+                playlist: const CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: 'pl-offline',
+                  name: 'Offline Mix',
+                  songCount: 1,
+                ),
+                songs: [_song('o-1', 'Shape of You', 'Ed Sheeran')],
+              ),
+            );
+          }
+          return const Err(SourceError(SourceErrorKind.unreachable));
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-offline');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
+
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.router.go(path);
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('Shape of You'), findsOneWidget);
+      expect(find.textContaining('Không kết nối được'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'reopening a saved Subsonic album refreshes in background and adds new songs to Library',
+    (tester) async {
+      var loads = 0;
+      final browse = _FakeDetailBrowse(
+        onAlbum: (id) async {
+          loads++;
+          return Ok(
+            CloudAlbumDetail(
+              album: CloudAlbumCard(
+                accountUid: 'sub-1',
+                id: 'al-saved',
+                title: 'After Hours',
+                artist: 'The Weeknd',
+                songCount: loads == 1 ? 1 : 2,
+              ),
+              songs: [
+                _song('a-1', 'Blinding Lights', 'The Weeknd'),
+                if (loads >= 2) _song('a-2', 'Save Your Tears', 'The Weeknd'),
+              ],
+            ),
+          );
+        },
+      );
+
+      final path = cloudAlbumPath('subsonic', 'sub-1', 'al-saved');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+      );
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thư viện'));
+      await tester.pumpAndSettle();
+
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      env.router.go(path);
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('Save Your Tears'), findsOneWidget);
+      final updatedTracks = await env.db.select(env.db.tracks).get();
+      expect(
+        updatedTracks.where((t) => t.inLibrary == 1).map((t) => t.locator),
+        unorderedEquals(['a-1', 'a-2']),
+      );
+    },
+  );
 }
