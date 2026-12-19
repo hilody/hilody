@@ -72,6 +72,51 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appSidebarSleepNoTrack => 'Sleep timer, no song playing';
 
   @override
+  String get appDbRefusedNewerTitle =>
+      'Data was created by a newer version of Hilody';
+
+  @override
+  String get appDbRefusedIncompatibleTitle =>
+      'Data is not compatible with this version of Hilody';
+
+  @override
+  String get appDbRefusedNewerBody =>
+      'This database was created by a newer version of Hilody, so this version cannot open it. Update Hilody to the latest version to keep your data, or delete the database to start fresh.';
+
+  @override
+  String get appDbRefusedIncompatibleBody =>
+      'This database is not compatible with this version of Hilody and cannot be opened safely. Update Hilody to a matching version, or delete the database to start fresh.';
+
+  @override
+  String get appDbRefusedDeleteAction => 'Delete data and start over';
+
+  @override
+  String get appDbRefusedConfirmTitle => 'Delete data and start over?';
+
+  @override
+  String get appDbRefusedConfirmBody =>
+      'This deletes only Hilody\'s database files (scanned library, playlists, history, and plugin or skin records), then restarts startup. Your music files on this device will not be affected.';
+
+  @override
+  String get appDbRefusedConfirmButton => 'Delete and start over';
+
+  @override
+  String get appDbRefusedCancelButton => 'Cancel';
+
+  @override
+  String get appDbRefusedDeleteFailed =>
+      'Could not delete the database files. Try again or check file permissions.';
+
+  @override
+  String get appDbRefusedTechTitle => 'Technical details';
+
+  @override
+  String get appDbRefusedCopyButton => 'Copy';
+
+  @override
+  String get appDbRefusedCopied => 'Technical details copied.';
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override

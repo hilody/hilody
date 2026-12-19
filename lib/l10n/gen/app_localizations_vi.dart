@@ -72,6 +72,50 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appSidebarSleepNoTrack => 'Hẹn giờ ngủ, chưa có bài đang phát';
 
   @override
+  String get appDbRefusedNewerTitle => 'Dữ liệu thuộc phiên bản Hilody mới hơn';
+
+  @override
+  String get appDbRefusedIncompatibleTitle =>
+      'Dữ liệu không tương thích với phiên bản Hilody này';
+
+  @override
+  String get appDbRefusedNewerBody =>
+      'Cơ sở dữ liệu này được tạo bởi phiên bản Hilody mới hơn nên phiên bản này không thể mở. Hãy cập nhật Hilody lên bản mới nhất để giữ nguyên dữ liệu, hoặc xoá cơ sở dữ liệu hiện tại để bắt đầu lại.';
+
+  @override
+  String get appDbRefusedIncompatibleBody =>
+      'Cơ sở dữ liệu này không tương thích với phiên bản Hilody này nên không thể mở an toàn. Hãy cập nhật Hilody lên phiên bản phù hợp, hoặc xoá cơ sở dữ liệu hiện tại để bắt đầu lại.';
+
+  @override
+  String get appDbRefusedDeleteAction => 'Xoá dữ liệu và bắt đầu lại';
+
+  @override
+  String get appDbRefusedConfirmTitle => 'Xoá dữ liệu và bắt đầu lại?';
+
+  @override
+  String get appDbRefusedConfirmBody =>
+      'Thao tác này chỉ xoá các tệp cơ sở dữ liệu của Hilody (thư viện đã quét, playlist, lịch sử, danh sách plugin và skin), rồi khởi động lại. Các tệp nhạc trên thiết bị sẽ không bị ảnh hưởng.';
+
+  @override
+  String get appDbRefusedConfirmButton => 'Xoá và bắt đầu lại';
+
+  @override
+  String get appDbRefusedCancelButton => 'Huỷ';
+
+  @override
+  String get appDbRefusedDeleteFailed =>
+      'Không thể xoá các tệp cơ sở dữ liệu. Hãy thử lại hoặc kiểm tra quyền truy cập tệp.';
+
+  @override
+  String get appDbRefusedTechTitle => 'Chi tiết kỹ thuật';
+
+  @override
+  String get appDbRefusedCopyButton => 'Sao chép';
+
+  @override
+  String get appDbRefusedCopied => 'Đã sao chép chi tiết kỹ thuật.';
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override

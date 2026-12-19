@@ -28,5 +28,18 @@
       }
     }
   },
-  "appSidebarSleepNoTrack": "Sleep timer, no song playing"
+  "appSidebarSleepNoTrack": "Sleep timer, no song playing",
+  "appDbRefusedNewerTitle": "Data was created by a newer version of Hilody",
+  "appDbRefusedIncompatibleTitle": "Data is not compatible with this version of Hilody",
+  "appDbRefusedNewerBody": "This database was created by a newer version of Hilody, so this version cannot open it. Update Hilody to the latest version to keep your data, or delete the database to start fresh.",
+  "appDbRefusedIncompatibleBody": "This database is not compatible with this version of Hilody and cannot be opened safely. Update Hilody to a matching version, or delete the database to start fresh.",
+  "appDbRefusedDeleteAction": "Delete data and start over",
+  "appDbRefusedConfirmTitle": "Delete data and start over?",
+  "appDbRefusedConfirmBody": "This deletes only Hilody's database files (scanned library, playlists, history, and plugin or skin records), then restarts startup. Your music files on this device will not be affected.",
+  "appDbRefusedConfirmButton": "Delete and start over",
+  "appDbRefusedCancelButton": "Cancel",
+  "appDbRefusedDeleteFailed": "Could not delete the database files. Try again or check file permissions.",
+  "appDbRefusedTechTitle": "Technical details",
+  "appDbRefusedCopyButton": "Copy",
+  "appDbRefusedCopied": "Technical details copied."
 }

@@ -218,6 +218,84 @@ abstract class AppLocalizations {
   /// **'Sleep timer, no song playing'**
   String get appSidebarSleepNoTrack;
 
+  /// No description provided for @appDbRefusedNewerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data was created by a newer version of Hilody'**
+  String get appDbRefusedNewerTitle;
+
+  /// No description provided for @appDbRefusedIncompatibleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data is not compatible with this version of Hilody'**
+  String get appDbRefusedIncompatibleTitle;
+
+  /// No description provided for @appDbRefusedNewerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This database was created by a newer version of Hilody, so this version cannot open it. Update Hilody to the latest version to keep your data, or delete the database to start fresh.'**
+  String get appDbRefusedNewerBody;
+
+  /// No description provided for @appDbRefusedIncompatibleBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This database is not compatible with this version of Hilody and cannot be opened safely. Update Hilody to a matching version, or delete the database to start fresh.'**
+  String get appDbRefusedIncompatibleBody;
+
+  /// No description provided for @appDbRefusedDeleteAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete data and start over'**
+  String get appDbRefusedDeleteAction;
+
+  /// No description provided for @appDbRefusedConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete data and start over?'**
+  String get appDbRefusedConfirmTitle;
+
+  /// No description provided for @appDbRefusedConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes only Hilody\'s database files (scanned library, playlists, history, and plugin or skin records), then restarts startup. Your music files on this device will not be affected.'**
+  String get appDbRefusedConfirmBody;
+
+  /// No description provided for @appDbRefusedConfirmButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete and start over'**
+  String get appDbRefusedConfirmButton;
+
+  /// No description provided for @appDbRefusedCancelButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get appDbRefusedCancelButton;
+
+  /// No description provided for @appDbRefusedDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete the database files. Try again or check file permissions.'**
+  String get appDbRefusedDeleteFailed;
+
+  /// No description provided for @appDbRefusedTechTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical details'**
+  String get appDbRefusedTechTitle;
+
+  /// No description provided for @appDbRefusedCopyButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get appDbRefusedCopyButton;
+
+  /// No description provided for @appDbRefusedCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Technical details copied.'**
+  String get appDbRefusedCopied;
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:

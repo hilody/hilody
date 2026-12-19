@@ -22,6 +22,39 @@ bool isNewerSchemaError(Object error) => '$error'.contains(newerSchemaMessage);
 bool isIncompatibleMigrationError(Object error) =>
     '$error'.contains(incompatibleMigrationBaselineMessage);
 
+/// Classification of a database refused by the schema guard or migration
+/// preflight.
+enum RefusedDatabaseReason { newerVersion, olderOrIncompatible }
+
+/// Returns why opening the database was refused, or null when [error] is some
+/// other startup failure.
+RefusedDatabaseReason? refusedDatabaseReasonOf(Object error) {
+  if (isNewerSchemaError(error)) return RefusedDatabaseReason.newerVersion;
+  if (isOldSchemaError(error) || isIncompatibleMigrationError(error)) {
+    return RefusedDatabaseReason.olderOrIncompatible;
+  }
+  return null;
+}
+
+/// Deletes only the refused SQLite database [file] and its journal sidecars
+/// (`-wal`, `-shm`, `-journal`) in the same directory. Never follows symlinks
+/// and never touches directories or other files.
+///
+/// Sidecars are deleted before the main database file so an interrupted delete
+/// never leaves a stale WAL beside a newly created database.
+Future<void> deleteRefusedDatabaseFiles(File file) async {
+  final dir = file.parent;
+  final name = p.basename(file.path);
+  for (final suffix in const ['-wal', '-shm', '-journal', '']) {
+    final target = File(p.join(dir.path, '$name$suffix'));
+    final type = FileSystemEntity.typeSync(target.path, followLinks: false);
+    if (type == FileSystemEntityType.file) {
+      await target.delete();
+    }
+  }
+  _log.warning('refused database files deleted by user request');
+}
+
 /// Moves the database [file] with its `-wal` and `-shm` files, and the folders
 /// [companions] next to it, into a new folder `old-<time>`, so the next open
 /// makes a new database. Nothing is deleted. The database must be closed.

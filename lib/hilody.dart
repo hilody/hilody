@@ -14,9 +14,11 @@ import 'package:media_kit/media_kit.dart';
 import 'hilody_bootstrap.dart';
 import 'hilody_error_app.dart';
 import 'hilody_ios_start.dart';
+import 'hilody_refused_db_app.dart';
 import 'src/ai/ai_extension.dart';
 import 'src/ai/ui/chat_host.dart';
 import 'src/database/app_database.dart';
+import 'src/database/old_database_file.dart';
 import 'src/database/state/database_providers.dart';
 import 'src/extension/hilody_extension.dart';
 import 'src/extension/state/extension_providers.dart';
@@ -57,6 +59,9 @@ import 'src/platform/data/local_files/documents_audio_catalog.dart';
 import 'src/platform/state/storage_volumes_provider.dart';
 import 'src/platform/data/media_store/media_store_channel_client.dart';
 import 'src/platform/data/native_library.dart';
+import 'src/platform/domain/app_paths.dart';
+import 'src/platform/domain/setting.dart';
+import 'src/platform/domain/settings_store.dart';
 import 'src/platform/state/device_id_provider.dart';
 import 'src/platform/state/edge_to_edge_provider.dart';
 import 'src/platform/state/platform_providers.dart';
@@ -330,19 +335,63 @@ Widget buildHilodyRoot({
   );
 }
 
+/// Builds the startup error app for [error]: [HilodyRefusedDbApp] when the
+/// schema guard or migration preflight refused the database and [paths] are
+/// known, else [HilodyErrorApp].
+Widget buildStartupErrorApp({
+  required Object error,
+  required AppPaths? paths,
+  required SettingsStore? settings,
+  required Future<void> Function() onRestart,
+}) {
+  final refusedReason = refusedDatabaseReasonOf(error);
+  if (refusedReason != null && paths != null) {
+    final dbFile = File('${paths.dataDir.path}/$databaseFileName');
+    final savedLang = settings == null
+        ? null
+        : readSetting(settings, savedAppLanguageSetting);
+    final locale = savedLang == null ? null : Locale(savedLang.name);
+    return HilodyRefusedDbApp(
+      reason: refusedReason,
+      technicalDetail: '$error',
+      locale: locale,
+      onDeleteAndRestart: () async {
+        await deleteRefusedDatabaseFiles(dbFile);
+        await onRestart();
+      },
+    );
+  }
+  return HilodyErrorApp(error: error);
+}
+
+bool _loggingInitialized = false;
+
 /// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
 /// [extensions] are registered after the built-in ones. [overrides] are extra
 /// provider overrides, added to the app's own; overriding a provider that is
 /// already overridden here is an error, so tests override inner providers such
-/// as `onlineRemotePlaybackProvider`. A startup failure is logged and shown by
-/// a minimal error app instead of leaving a blank window.
+/// as `onlineRemotePlaybackProvider`. A refused database opens
+/// [HilodyRefusedDbApp] (allowing the user to delete only the refused database
+/// files and restart); any other startup failure is logged and shown by
+/// [HilodyErrorApp].
 Future<void> runHilody({
   List<HilodyExtension> extensions = const [],
   List<Override> overrides = const [],
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
-  setupLogging();
+  if (!_loggingInitialized) {
+    _loggingInitialized = true;
+    setupLogging();
+  }
+  await _launchHilody(extensions: extensions, overrides: overrides);
+}
 
+Future<void> _launchHilody({
+  required List<HilodyExtension> extensions,
+  required List<Override> overrides,
+}) async {
+  AppPaths? resolvedPaths;
+  SettingsStore? resolvedSettings;
   final BootstrapResult started;
   final String? documents;
   try {
@@ -352,9 +401,12 @@ Future<void> runHilody({
     started = await bootstrap(
       extensions: [...builtInExtensions, ...extensions],
       loadNative: loadNativeLibrary,
-      createPaths: () => createAppPaths(documents: documents),
-      openSettings: (paths) =>
-          JsonSettingsStore.open(File('${paths.configDir.path}/settings.json')),
+      createPaths: () async =>
+          resolvedPaths = await createAppPaths(documents: documents),
+      openSettings: (paths) async =>
+          resolvedSettings = await JsonSettingsStore.open(
+            File('${paths.configDir.path}/settings.json'),
+          ),
       loadDeviceId: (paths) =>
           FileDeviceId(File('${paths.dataDir.path}/device_id')).load(),
       openDatabase: (paths) =>
@@ -371,7 +423,15 @@ Future<void> runHilody({
     );
   } on Object catch (e, st) {
     Logger('startup').severe('Startup failed', e, st);
-    runApp(HilodyErrorApp(error: e));
+    runApp(
+      buildStartupErrorApp(
+        error: e,
+        paths: resolvedPaths,
+        settings: resolvedSettings,
+        onRestart: () =>
+            _launchHilody(extensions: extensions, overrides: overrides),
+      ),
+    );
     return;
   }
 
