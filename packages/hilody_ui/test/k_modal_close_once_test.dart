@@ -229,4 +229,17 @@ void main() {
     expect(find.text('below'), findsOneWidget);
     expect(rig.state.closings, 0);
   });
+
+  testWidgets(
+    'requestModalClose after dispose returns false without throwing',
+    (tester) async {
+      final rig = await _pump(tester);
+      rig.navigator.pop();
+      await tester.pumpAndSettle();
+      expect(rig.state.mounted, isFalse);
+      expect(rig.state.requestModalClose('late'), isFalse);
+      expect(rig.state.closings, 0);
+      expect(find.text('below'), findsOneWidget);
+    },
+  );
 }

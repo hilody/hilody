@@ -67,9 +67,12 @@ from `package:hilody/`. General Dart rules live in
   - Core hosts (`kShowBottomSheet`, `showKSheet`, `kShowDialogCard`,
     `showKDialog`, `showKSideSheet`, `showKAdaptiveSheet`) accept
     `ValueListenable<bool>? busy` backed by `KBusyModalScope`: while true, Back,
-    scrim taps, Esc, and bottom-sheet drag/fling (on both content and
-    `KSheetGrip`) are blocked, `KSheetGrip` hides its dismiss action, and modal
-    close controls read `KBusyModalScope.of(context)` to disable themselves.
+    scrim taps, Esc, bottom-sheet drag/fling (on both content and `KSheetGrip`),
+    and `DraggableScrollableSheet` min-extent dismissal are blocked, and
+    `KSheetGrip` hides its dismiss action. Close buttons (✕) and custom dismiss
+    actions at call sites are opt-in: they must read
+    `KBusyModalScope.of(context)` to disable themselves (or route through
+    `Navigator.maybePop`); calling `Navigator.pop` directly bypasses the lock.
   - `KModalCloseOnce.requestModalClose([Object? result])` pops the modal route
     at most once with an optional `result`; if another route covers the modal
     (including a second cover arriving before the deferred pop runs), the

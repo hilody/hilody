@@ -11,6 +11,12 @@ import 'support/finders.dart';
 import 'support/host.dart' show useWindow;
 import 'support/scaled_host.dart';
 
+class _TrackedBusy extends ValueNotifier<bool> {
+  _TrackedBusy(super.value);
+
+  bool get listened => hasListeners;
+}
+
 /// Shared modal body exposing:
 /// - a close button wired to `KBusyModalScope.of(context)` (disabled when busy),
 /// - a raw close button calling `maybePop` without checking busy (still blocked
@@ -268,6 +274,62 @@ void main() {
         expect(find.text('list sheet'), findsNothing);
       },
     );
+
+    testWidgets('busy=true blocks DraggableScrollableSheet min-extent close while keeping '
+        'scroll; busy=false restores close', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      final busy = ValueNotifier(true);
+      addTearDown(busy.dispose);
+
+      await tester.pumpWidget(
+        scaledHost(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => kShowBottomSheet<void>(
+                context,
+                maxHeightFraction: 0.85,
+                busy: busy,
+                builder: (_) => DraggableScrollableSheet(
+                  expand: false,
+                  initialChildSize: 0.6,
+                  minChildSize: 0.25,
+                  maxChildSize: 0.9,
+                  builder: (_, controller) => ListView.builder(
+                    controller: controller,
+                    itemCount: 30,
+                    itemBuilder: (_, i) =>
+                        SizedBox(height: 44, child: Text('drag row $i')),
+                  ),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(find.byType(KSheetGrip), findsOneWidget);
+      expect(find.text('drag row 1'), findsOneWidget);
+
+      // Dragging the inner DraggableScrollableSheet down to minExtent must
+      // not close the sheet while busy.
+      await tester.drag(find.text('drag row 1'), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      expect(find.byType(KSheetGrip), findsOneWidget);
+
+      // Dragging up still expands/scrolls the inner scrollable while busy.
+      await tester.drag(find.text('drag row 1'), const Offset(0, -250));
+      await tester.pumpAndSettle();
+      expect(find.byType(KSheetGrip), findsOneWidget);
+
+      // Once idle, dragging down to minExtent closes the sheet again.
+      busy.value = false;
+      await tester.pumpAndSettle();
+      await tester.drag(find.text('drag row 1'), const Offset(0, 500));
+      await tester.pumpAndSettle();
+      expect(find.byType(KSheetGrip), findsNothing);
+    });
   });
 
   group('dialog busy lock', () {
@@ -397,6 +459,202 @@ void main() {
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         expect(find.text('busy side'), findsNothing);
+      },
+    );
+
+    for (final (name, open) in [
+      (
+        'showKSideSheet (rowArrows: false)',
+        (BuildContext c, ValueNotifier<bool> busy, WidgetBuilder b) =>
+            showKSideSheet<void>(c, busy: busy, rowArrows: false, builder: b),
+      ),
+      (
+        'showKSideSheet (rowArrows: true)',
+        (BuildContext c, ValueNotifier<bool> busy, WidgetBuilder b) =>
+            showKSideSheet<void>(c, busy: busy, rowArrows: true, builder: b),
+      ),
+      (
+        'showKAdaptiveSheet (desktop)',
+        (BuildContext c, ValueNotifier<bool> busy, WidgetBuilder b) =>
+            showKAdaptiveSheet<void>(c, busy: busy, builder: b),
+      ),
+    ]) {
+      testWidgets(
+        '$name builder reads KBusyModalScope.of(context) directly and updates true -> false',
+        (tester) async {
+          useWindow(tester, const Size(1300, 800));
+          final busy = ValueNotifier(true);
+          addTearDown(busy.dispose);
+
+          await tester.pumpWidget(
+            scaledHost(
+              Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => open(context, busy, (sheetContext) {
+                    final locked = KBusyModalScope.of(sheetContext);
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(locked ? 'builder: busy' : 'builder: idle'),
+                        KIconButton(
+                          icon: KIcons.close,
+                          tooltip: 'Direct close',
+                          onPressed: locked
+                              ? null
+                              : () => Navigator.of(sheetContext).pop(),
+                        ),
+                      ],
+                    );
+                  }),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('open'));
+          await tester.pumpAndSettle();
+          expect(find.text('builder: busy'), findsOneWidget);
+          expect(
+            tester.widget<KIconButton>(byIconButton('Direct close')).onPressed,
+            isNull,
+          );
+
+          busy.value = false;
+          await tester.pumpAndSettle();
+          expect(find.text('builder: idle'), findsOneWidget);
+          expect(
+            tester.widget<KIconButton>(byIconButton('Direct close')).onPressed,
+            isNotNull,
+          );
+
+          await tester.tap(byIconButton('Direct close'));
+          await tester.pumpAndSettle();
+          expect(find.text('builder: idle'), findsNothing);
+        },
+      );
+    }
+  });
+
+  group('synchronous Back lock on busy toggle', () {
+    for (final (name, size, open) in [
+      (
+        'bottom sheet',
+        const Size(400, 800),
+        (BuildContext c, ValueNotifier<bool> busy) => showKSheet<void>(
+          c,
+          busy: busy,
+          builder: (_) => const _ModalBody(label: 'sync modal'),
+        ),
+      ),
+      (
+        'dialog',
+        const Size(1300, 800),
+        (BuildContext c, ValueNotifier<bool> busy) => showKDialog<void>(
+          c,
+          busy: busy,
+          builder: (_) => const Dialog(child: _ModalBody(label: 'sync modal')),
+        ),
+      ),
+      (
+        'side sheet',
+        const Size(1300, 800),
+        (BuildContext c, ValueNotifier<bool> busy) => showKSideSheet<void>(
+          c,
+          busy: busy,
+          builder: (_) => const _ModalBody(label: 'sync modal'),
+        ),
+      ),
+    ]) {
+      testWidgets(
+        '$name blocks Back immediately after busy=true without a frame pump',
+        (tester) async {
+          useWindow(tester, size);
+          final busy = _TrackedBusy(false);
+          addTearDown(busy.dispose);
+
+          await tester.pumpWidget(
+            scaledHost(
+              Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => open(context, busy),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.text('open'));
+          await tester.pumpAndSettle();
+          expect(find.text('sync modal'), findsOneWidget);
+
+          // Flip busy to true and invoke Back synchronously without pumping.
+          busy.value = true;
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.text('sync modal'), findsOneWidget);
+
+          // Flip busy back to false and invoke Back synchronously without pumping.
+          busy.value = false;
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+          expect(find.text('sync modal'), findsNothing);
+          expect(busy.listened, isFalse);
+        },
+      );
+    }
+
+    testWidgets(
+      'swapping busy listenable detaches old notifier and tracks new one synchronously',
+      (tester) async {
+        useWindow(tester, const Size(1300, 800));
+        final first = _TrackedBusy(false);
+        final second = _TrackedBusy(false);
+        final active = ValueNotifier<ValueNotifier<bool>>(first);
+        addTearDown(() {
+          first.dispose();
+          second.dispose();
+          active.dispose();
+        });
+
+        await tester.pumpWidget(
+          scaledHost(
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showKDialog<void>(
+                  context,
+                  builder: (_) => ValueListenableBuilder<ValueNotifier<bool>>(
+                    valueListenable: active,
+                    builder: (_, current, child) =>
+                        KBusyModalScope(busy: current, child: child!),
+                    child: const Dialog(child: Text('swap modal')),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        expect(first.listened, isTrue);
+        expect(second.listened, isFalse);
+
+        active.value = second;
+        await tester.pump();
+        expect(first.listened, isFalse);
+        expect(second.listened, isTrue);
+
+        // Old listenable no longer blocks; new listenable blocks synchronously.
+        first.value = true;
+        second.value = true;
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('swap modal'), findsOneWidget);
+
+        second.value = false;
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('swap modal'), findsNothing);
+        expect(second.listened, isFalse);
       },
     );
   });

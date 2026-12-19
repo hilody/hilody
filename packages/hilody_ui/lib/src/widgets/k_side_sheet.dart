@@ -83,8 +83,8 @@ Future<T?> showKSideSheet<T>(
                 child: KRowEdgesScope(
                   edges: KRowEdges.inset,
                   child: rowArrows
-                      ? _RowArrows(child: builder(context))
-                      : builder(context),
+                      ? _RowArrows(child: Builder(builder: builder))
+                      : Builder(builder: builder),
                 ),
               ),
             ),

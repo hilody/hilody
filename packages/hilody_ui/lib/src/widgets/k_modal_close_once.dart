@@ -18,8 +18,9 @@ mixin KModalCloseOnce<T extends StatefulWidget> on State<T> {
   /// closing or its route is gone (Esc, Back or the scrim got there first), so
   /// callers do not act twice.
   bool requestModalClose([Object? result]) {
+    if (!mounted || _closing) return false;
     final route = ModalRoute.of(context);
-    if (_closing || route == null || !route.isActive) return false;
+    if (route == null || !route.isActive) return false;
     _closing = true;
     if (route.isCurrent) {
       _popNow(result);
