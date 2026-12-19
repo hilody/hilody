@@ -58,26 +58,27 @@ const _p = 'SKINSTORE-CHECK';
 ///    `firefly` disappears and random turns off.
 ///
 /// Fixture zips come from `test/plugins/fixtures/skins/zips/` (built in
-/// `hilody-skins` via `python3 tools/build.py`).
+/// `hilody-skins` via `python3 tools/build.py`). Run commands from
+/// `hilody-community/`.
 ///
 /// Linux:
 /// ```bash
-/// ART=$(.claude/scripts/it-prepare.sh <ref> linux skin_store_selfcheck_test.dart)
-/// SKIN_ZIPS=test/plugins/fixtures/skins/zips SHOT_DIR=<dir> .claude/scripts/it-run.sh "$ART"
+/// ART=$(../.claude/scripts/it-prepare.sh <ref> linux skin_store_selfcheck_test.dart)
+/// SKIN_ZIPS=test/plugins/fixtures/skins/zips SHOT_DIR=<dir> ../.claude/scripts/it-run.sh "$ART"
 /// # Offline mode on Linux: add SKIN_OFFLINE=1
 /// ```
 ///
 /// Android phone (`pm clear` + push BEFORE `it-run.sh`, NEVER pass `--clear`):
 /// ```bash
-/// adb -s 12f5c1bf0505 shell pm clear io.github.hilody.hilody
-/// adb -s 12f5c1bf0505 shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_AUDIO
-/// adb -s 12f5c1bf0505 shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_IMAGES
-/// adb -s 12f5c1bf0505 shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips
-/// adb -s 12f5c1bf0505 push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
+/// adb -s <serial> shell pm clear io.github.hilody.hilody
+/// adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_AUDIO
+/// adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_IMAGES
+/// adb -s <serial> shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips
+/// adb -s <serial> push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
 /// # Optional offline mode on Android:
-/// # adb -s 12f5c1bf0505 shell touch /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/OFFLINE
-/// ART=$(.claude/scripts/it-prepare.sh <ref> android skin_store_selfcheck_test.dart)
-/// .claude/scripts/it-run.sh "$ART"
+/// # adb -s <serial> shell touch /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/OFFLINE
+/// ART=$(../.claude/scripts/it-prepare.sh <ref> android skin_store_selfcheck_test.dart)
+/// ../.claude/scripts/it-run.sh "$ART"
 /// ```
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

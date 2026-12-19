@@ -388,9 +388,6 @@ Widget buildStartupErrorApp({
 
 bool _loggingInitialized = false;
 bool _mediaKitInitialized = false;
-final Future<String> Function() _loadNativeOnce = onceNativeLoader(
-  loadNativeLibrary,
-);
 
 /// Starts the app: native library, paths, settings, device id, database, extensions, then the UI.
 /// [extensions] are registered after the built-in ones. [overrides] are extra
@@ -429,7 +426,7 @@ Future<void> _launchHilody({
     documents = Platform.isIOS ? await iosDocumentsPath() : null;
     started = await bootstrap(
       extensions: [...builtInExtensions, ...extensions],
-      loadNative: _loadNativeOnce,
+      loadNative: loadNativeLibrary,
       createPaths: () async =>
           resolvedPaths = await createAppPaths(documents: documents),
       openSettings: (paths) async =>

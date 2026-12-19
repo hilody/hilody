@@ -85,18 +85,26 @@ Skin selfchecks (`skin_store_selfcheck_test.dart`,
   access.
 - **Android phone:** run `pm clear` and push `skinzips/` **before** `it-run.sh`,
   and invoke `it-run.sh` **without** `--clear` (`--clear` runs `pm clear`,
-  which wipes `/sdcard/Android/data/io.github.hilody.hilody/files/skinzips/`):
+  which wipes `/sdcard/Android/data/io.github.hilody.hilody/files/skinzips/`).
+  Run from `hilody-community/` so both the fixture path and `../.claude/scripts/`
+  resolve:
 
 ```bash
-adb -s 12f5c1bf0505 shell pm clear io.github.hilody.hilody
-adb -s 12f5c1bf0505 shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_AUDIO
-adb -s 12f5c1bf0505 shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_IMAGES
-adb -s 12f5c1bf0505 shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips
-adb -s 12f5c1bf0505 push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
+adb -s <serial> shell pm clear io.github.hilody.hilody
+adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_AUDIO
+adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_IMAGES
+adb -s <serial> shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips
+adb -s <serial> push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
 # Optional: select offline mode for skin_store_selfcheck_test.dart on Android:
-# adb -s 12f5c1bf0505 shell touch /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/OFFLINE
-ART=$(.claude/scripts/it-prepare.sh <ref> android <test_file.dart>)
-.claude/scripts/it-run.sh "$ART"
+# adb -s <serial> shell touch /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/OFFLINE
+# Outside 20:00–24:00 (for selfchecks that start playback: random, Lottie):
+# save current media volume, mute before running, restore afterwards:
+# adb -s <serial> shell cmd media_session volume --stream 3 --get
+# adb -s <serial> shell cmd media_session volume --stream 3 --set 0
+ART=$(../.claude/scripts/it-prepare.sh <ref> android <test_file.dart>)
+../.claude/scripts/it-run.sh "$ART"
+# Restore saved media volume afterwards:
+# adb -s <serial> shell cmd media_session volume --stream 3 --set <saved>
 ```
 
 - **Online vs offline mode (`skin_store_selfcheck_test.dart`):** online mode
@@ -108,10 +116,13 @@ ART=$(.claude/scripts/it-prepare.sh <ref> android <test_file.dart>)
   loopback update repository.
 - **Phone sound rule (outside 20:00–24:00 local time):**
   `seek_skin_random_selfcheck_test.dart` and `seek_lottie_selfcheck_test.dart`
-  call `playTracks`. Outside 20:00–24:00, set media volume to 0
-  (`adb -s 12f5c1bf0505 shell cmd media_session volume --stream 3 --set 0`) and
-  turn off the app setting "Tạm dừng khi âm lượng về 0" before running, then
-  restore both afterwards.
+  call `playTracks`. Each selfcheck turns off the app setting "Tạm dừng khi âm
+  lượng về 0" (`pauseAtSilenceProvider`) itself after the harness seeds settings
+  and before any playback, and restores it in verified cleanup. Outside
+  20:00–24:00, read and save the current media volume with
+  `adb -s <serial> shell cmd media_session volume --stream 3 --get`, set media
+  volume to 0 (`adb -s <serial> shell cmd media_session volume --stream 3 --set 0`)
+  before running `it-run.sh`, and restore it afterwards (`--set <saved>`).
 
 ## Limits
 

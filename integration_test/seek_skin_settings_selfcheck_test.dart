@@ -35,23 +35,24 @@ const _p = 'SKINSETTINGS-CHECK';
 ///    fallback row, selects `cat`, verifies `seekFallbackChoiceProvider` updates
 ///    and the `cat` card shows ★ without changing the chosen main style (`neon`).
 ///
-/// Fixture zips come from `test/plugins/fixtures/skins/zips/`.
+/// Fixture zips come from `test/plugins/fixtures/skins/zips/`. Run commands
+/// from `hilody-community/`.
 ///
 /// Linux:
 /// ```bash
-/// ART=$(.claude/scripts/it-prepare.sh <ref> linux seek_skin_settings_selfcheck_test.dart)
-/// SKIN_ZIPS=test/plugins/fixtures/skins/zips SHOT_DIR=<dir> .claude/scripts/it-run.sh "$ART"
+/// ART=$(../.claude/scripts/it-prepare.sh <ref> linux seek_skin_settings_selfcheck_test.dart)
+/// SKIN_ZIPS=test/plugins/fixtures/skins/zips SHOT_DIR=<dir> ../.claude/scripts/it-run.sh "$ART"
 /// ```
 ///
 /// Android phone (`pm clear` + push BEFORE `it-run.sh`, NEVER pass `--clear`):
 /// ```bash
-/// adb -s 12f5c1bf0505 shell pm clear io.github.hilody.hilody
-/// adb -s 12f5c1bf0505 shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_AUDIO
-/// adb -s 12f5c1bf0505 shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_IMAGES
-/// adb -s 12f5c1bf0505 shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips
-/// adb -s 12f5c1bf0505 push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
-/// ART=$(.claude/scripts/it-prepare.sh <ref> android seek_skin_settings_selfcheck_test.dart)
-/// .claude/scripts/it-run.sh "$ART"
+/// adb -s <serial> shell pm clear io.github.hilody.hilody
+/// adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_AUDIO
+/// adb -s <serial> shell pm grant io.github.hilody.hilody android.permission.READ_MEDIA_IMAGES
+/// adb -s <serial> shell mkdir -p /sdcard/Android/data/io.github.hilody.hilody/files/skinzips
+/// adb -s <serial> push test/plugins/fixtures/skins/zips/. /sdcard/Android/data/io.github.hilody.hilody/files/skinzips/
+/// ART=$(../.claude/scripts/it-prepare.sh <ref> android seek_skin_settings_selfcheck_test.dart)
+/// ../.claude/scripts/it-run.sh "$ART"
 /// ```
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();

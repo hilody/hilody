@@ -137,36 +137,213 @@ void main() {
   });
 
   group('removeSkinOrFail & cleanupSkinSelfcheck', () {
-    test(
-      'removeSkinOrFail throws and keeps id on RemoveResult.failed',
-      () async {
-        final skinStream = StreamController<List<SkinRow>>.broadcast();
-        addTearDown(skinStream.close);
-
-        final fakeSkinOps = _FakeSkinOps((_) async => RemoveResult.failed);
-        final container = ProviderContainer(
-          overrides: [
-            skinOpsProvider.overrideWithValue(fakeSkinOps),
-            installedSkinRowsProvider.overrideWith((_) => skinStream.stream),
-          ],
-        );
-        addTearDown(container.dispose);
-
-        final installedByRun = {'skin-a'};
-        await expectLater(
-          removeSkinOrFail(
-            container,
-            'skin-a',
-            installedByRun: installedByRun,
-            pumpUntil: (cond, {required what}) async {
-              if (!cond()) throw TestFailure('condition not met: $what');
-            },
+    test('removeSkinOrFail throws and keeps id on RemoveResult.failed even when row is already absent', () async {
+      final fakeSkinOps = _FakeSkinOps((_) async => RemoveResult.failed);
+      final container = ProviderContainer(
+        overrides: [
+          skinOpsProvider.overrideWithValue(fakeSkinOps),
+          installedSkinRowsProvider.overrideWith(
+            (_) => Stream.value(const <SkinRow>[]),
           ),
-          throwsA(isA<TestFailure>()),
-        );
-        expect(installedByRun, {'skin-a'});
-      },
-    );
+        ],
+      );
+      addTearDown(container.dispose);
+      final sub = container.listen(installedSkinRowsProvider, (_, _) {});
+      addTearDown(sub.close);
+      await container.read(installedSkinRowsProvider.future);
+
+      final installedByRun = {'skin-a'};
+      await expectLater(
+        removeSkinOrFail(
+          container,
+          'skin-a',
+          installedByRun: installedByRun,
+          pumpUntil: (cond, {required what}) async {
+            if (!cond()) throw TestFailure('condition not met: $what');
+          },
+        ),
+        throwsA(
+          isA<TestFailure>().having(
+            (f) => f.message,
+            'message',
+            contains('returned'),
+          ),
+        ),
+      );
+      expect(installedByRun, {'skin-a'});
+    });
+
+    test('removeSkinOrFail throws and keeps id when remove succeeds but row stays present', () async {
+      final fakeSkinOps = _FakeSkinOps((_) async => RemoveResult.removed);
+      final container = ProviderContainer(
+        overrides: [
+          skinOpsProvider.overrideWithValue(fakeSkinOps),
+          installedSkinRowsProvider.overrideWith(
+            (_) => Stream.value([_skinRow('skin-a')]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final sub = container.listen(installedSkinRowsProvider, (_, _) {});
+      addTearDown(sub.close);
+      await container.read(installedSkinRowsProvider.future);
+
+      final installedByRun = {'skin-a'};
+      await expectLater(
+        removeSkinOrFail(
+          container,
+          'skin-a',
+          installedByRun: installedByRun,
+          pumpUntil: (cond, {required what}) async {
+            if (!cond()) throw TestFailure('timed out waiting for $what');
+          },
+        ),
+        throwsA(
+          isA<TestFailure>().having(
+            (f) => f.message,
+            'message',
+            contains('disappeared'),
+          ),
+        ),
+      );
+      expect(installedByRun, {'skin-a'});
+    });
+
+    test('cleanupSkinSelfcheck fails and keeps skin id on RemoveResult.failed even when row is already absent', () async {
+      final fakeSkinOps = _FakeSkinOps((_) async => RemoveResult.failed);
+      final container = ProviderContainer(
+        overrides: [
+          skinOpsProvider.overrideWithValue(fakeSkinOps),
+          installedSkinRowsProvider.overrideWith(
+            (_) => Stream.value(const <SkinRow>[]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final sub = container.listen(installedSkinRowsProvider, (_, _) {});
+      addTearDown(sub.close);
+      await container.read(installedSkinRowsProvider.future);
+
+      final installedByRun = {'skin-a'};
+      await expectLater(
+        cleanupSkinSelfcheck(
+          container: container,
+          pumpUntil: (cond, {required what}) async {
+            if (!cond()) throw TestFailure('timed out waiting for $what');
+          },
+          prefix: 'TEST',
+          installedByRun: installedByRun,
+        ),
+        throwsA(
+          isA<TestFailure>().having(
+            (f) => f.message,
+            'message',
+            allOf(contains('skin-a'), contains('returned')),
+          ),
+        ),
+      );
+      expect(installedByRun, {'skin-a'});
+    });
+
+    test('cleanupSkinSelfcheck fails and keeps skin id when remove succeeds but row stays present', () async {
+      final fakeSkinOps = _FakeSkinOps((_) async => RemoveResult.removed);
+      final container = ProviderContainer(
+        overrides: [
+          skinOpsProvider.overrideWithValue(fakeSkinOps),
+          installedSkinRowsProvider.overrideWith(
+            (_) => Stream.value([_skinRow('skin-a')]),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final sub = container.listen(installedSkinRowsProvider, (_, _) {});
+      addTearDown(sub.close);
+      await container.read(installedSkinRowsProvider.future);
+
+      final installedByRun = {'skin-a'};
+      await expectLater(
+        cleanupSkinSelfcheck(
+          container: container,
+          pumpUntil: (cond, {required what}) async {
+            if (!cond()) throw TestFailure('timed out waiting for $what');
+          },
+          prefix: 'TEST',
+          installedByRun: installedByRun,
+        ),
+        throwsA(
+          isA<TestFailure>().having(
+            (f) => f.message,
+            'message',
+            allOf(contains('skin-a'), contains('disappeared')),
+          ),
+        ),
+      );
+      expect(installedByRun, {'skin-a'});
+    });
+
+    test('cleanupSkinSelfcheck fails and keeps repo id on RepoRemoveResult.failed even when row is already absent', () async {
+      final fakeStoreOps = _FakeStoreOps((_) async => RepoRemoveResult.failed);
+      final container = ProviderContainer(
+        overrides: [
+          storeOpsProvider.overrideWithValue(fakeStoreOps),
+          repoViewsProvider.overrideWith((_) => const AsyncData(<RepoView>[])),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final addedRepoIds = {10};
+      await expectLater(
+        cleanupSkinSelfcheck(
+          container: container,
+          pumpUntil: (cond, {required what}) async {
+            if (!cond()) throw TestFailure('timed out waiting for $what');
+          },
+          prefix: 'TEST',
+          installedByRun: <String>{},
+          addedRepoIds: addedRepoIds,
+        ),
+        throwsA(
+          isA<TestFailure>().having(
+            (f) => f.message,
+            'message',
+            allOf(contains('repo 10'), contains('returned')),
+          ),
+        ),
+      );
+      expect(addedRepoIds, {10});
+    });
+
+    test('cleanupSkinSelfcheck fails and keeps repo id when remove succeeds but row stays present', () async {
+      final fakeStoreOps = _FakeStoreOps((_) async => RepoRemoveResult.removed);
+      final container = ProviderContainer(
+        overrides: [
+          storeOpsProvider.overrideWithValue(fakeStoreOps),
+          repoViewsProvider.overrideWith((_) => AsyncData([_repoView(10)])),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final addedRepoIds = {10};
+      await expectLater(
+        cleanupSkinSelfcheck(
+          container: container,
+          pumpUntil: (cond, {required what}) async {
+            if (!cond()) throw TestFailure('timed out waiting for $what');
+          },
+          prefix: 'TEST',
+          installedByRun: <String>{},
+          addedRepoIds: addedRepoIds,
+        ),
+        throwsA(
+          isA<TestFailure>().having(
+            (f) => f.message,
+            'message',
+            allOf(contains('repo 10'), contains('disappeared')),
+          ),
+        ),
+      );
+      expect(addedRepoIds, {10});
+    });
 
     test('cleanupSkinSelfcheck attempts every item, retains failed ids, and fails at end', () async {
       final skins = [_skinRow('skin-fail'), _skinRow('skin-ok')];

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -13,6 +14,7 @@ import 'package:hilody/hilody_refused_db_app.dart';
 import 'package:hilody/src/database/old_database_file.dart';
 import 'package:hilody/src/database/schema_guard.dart';
 import 'package:hilody/src/platform/data/json_settings_store.dart';
+import 'package:hilody/src/platform/data/native_library.dart';
 import 'package:hilody/src/platform/domain/setting.dart';
 import 'package:hilody/src/plugins/data/install/sweep_and_restore.dart';
 import 'package:hilody/src/plugins/data/logs/plugin_run_log.dart';
@@ -130,6 +132,25 @@ void main() {
       expect(rawCalls, 1);
       expect(first.nativeVersions, 'rust-1.0');
       expect(second.nativeVersions, 'rust-1.0');
+    });
+
+    test('shares a single in-flight load across concurrent callers', () async {
+      var rawCalls = 0;
+      final completer = Completer<String>();
+      final loadOnce = onceNativeLoader(() {
+        rawCalls++;
+        return completer.future;
+      });
+
+      final first = loadOnce();
+      final second = loadOnce();
+      completer.complete('rust-concurrent');
+
+      expect(await Future.wait([first, second]), [
+        'rust-concurrent',
+        'rust-concurrent',
+      ]);
+      expect(rawCalls, 1);
     });
 
     test(
