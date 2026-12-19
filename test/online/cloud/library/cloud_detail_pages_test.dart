@@ -3,7 +3,7 @@ import 'dart:convert' show base64Decode;
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +13,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody/src/database/database.dart' hide CoverColors, SavedItems;
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
+import 'package:hilody/src/library/data/membership/membership_writes.dart';
 import 'package:hilody/src/library/data/membership/saved_item_store.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/data/scan/native_cover_maker.dart';
@@ -27,8 +28,10 @@ import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:logging/logging.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
 import 'package:hilody/src/media/domain/cover_files.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/state/remote_cover_colors_provider.dart';
 import 'package:hilody/src/online/data/cache/online_cover_colors.dart';
+import 'package:hilody/src/online/data/lookup/online_library_locators.dart';
 import 'package:hilody/src/online/state/online_cover_providers.dart';
 import 'package:hilody/src/online/ui/cloud/cloud_routes.dart';
 import 'package:hilody/src/online/ui/detail/detail_states.dart'
@@ -2335,6 +2338,184 @@ void main() {
         updatedTracks.where((t) => t.inLibrary == 1).map((t) => t.locator),
         unorderedEquals(['a-1', 'a-2']),
       );
+    },
+  );
+
+  testWidgets(
+    'reopening an already-saved Subsonic playlist adds new songs to Library, keeps user-removed songs out, and preserves already-in-Library songs',
+    (tester) async {
+      final keepSong = _song('p-keep', 'Thờ Ơ (part 1)', 'Gapless Test');
+      final removedSong = _song('p-removed', 'Thờ Ơ (part 2)', 'Gapless Test');
+      final existingSong = _song('p-existing', 'Moon', 'Fixture');
+      final newSong = _song('p-new', 'Levitating', 'Dua Lipa');
+
+      var loads = 0;
+      Completer<Result<CloudPlaylistDetail, SourceError>>? reopenGate;
+      final browse = _FakeDetailBrowse(
+        onPlaylist: (id) async {
+          loads++;
+          if (loads == 1) {
+            return Ok(
+              CloudPlaylistDetail(
+                playlist: const CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: 'pl-reopen-guard',
+                  name: 'E2E Playlist',
+                  songCount: 2,
+                ),
+                songs: [keepSong, removedSong],
+              ),
+            );
+          }
+          return reopenGate!.future;
+        },
+      );
+
+      final path = cloudPlaylistPath('subsonic', 'sub-1', 'pl-reopen-guard');
+      final env = await _pumpDetailRoute(
+        tester,
+        initialLocation: path,
+        browse: browse,
+        seedDb: (db, _) async {
+          final writer = BrowseTrackWriter(db, now: () => 1000);
+          await writer.saveItem(
+            'sub-1',
+            kind: SavedItemKind.playlistRemote,
+            remoteId: 'pl-reopen-guard',
+            snapshot: const SavedItemSnapshot(
+              title: 'E2E Playlist',
+              artistLine: '',
+              trackCount: 2,
+              capped: false,
+            ),
+            songs: [keepSong, removedSong],
+            complete: true,
+            capped: false,
+          );
+          // Song already in Library independently before being added to the
+          // playlist on the server.
+          await writer.addToLibrary('sub-1', [existingSong]);
+        },
+      );
+
+      expect(loads, 1);
+      expect(find.text('Playlist · Navidrome Home · 2 bài'), findsOneWidget);
+
+      final afterFirstOpen = await env.db.select(env.db.tracks).get();
+      expect(
+        afterFirstOpen
+            .where((t) => t.inLibrary == 1 && t.lib == 1)
+            .map((t) => t.locator),
+        unorderedEquals(['p-keep', 'p-removed', 'p-existing']),
+      );
+
+      // Leave the page so the detail provider disposes while keeping cache.
+      env.router.go('/online/other');
+      await tester.pumpAndSettle();
+      expect(find.text('other-page'), findsOneWidget);
+
+      // User removes p-removed from the Library -> tombstones its hold in
+      // saved_item_tracks so the reopen refresh must not bring it back.
+      final removedId = TrackId(
+        afterFirstOpen.singleWhere((t) => t.locator == 'p-removed').id,
+      );
+      await env.db.transaction(
+        () => removeRemoteWrite(env.db, [removedId], 2000),
+      );
+
+      // Wait past the 30s cooldown; server now lists the original songs, a
+      // brand-new song, and the song that was already in Library.
+      env.advanceClock(const Duration(seconds: 31));
+      reopenGate = Completer<Result<CloudPlaylistDetail, SourceError>>();
+      addTearDown(() {
+        if (!reopenGate!.isCompleted) {
+          reopenGate.complete(
+            const Err(SourceError(SourceErrorKind.cancelled)),
+          );
+        }
+      });
+      env.router.go(path);
+      await tester.pump();
+      await tester.pump();
+
+      // Cached songs appear immediately while background refresh runs.
+      expect(find.byType(DetailSkeleton), findsNothing);
+      expect(find.text('Playlist · Navidrome Home · 2 bài'), findsOneWidget);
+
+      reopenGate.complete(
+        Ok(
+          CloudPlaylistDetail(
+            playlist: const CloudPlaylistCard(
+              accountUid: 'sub-1',
+              id: 'pl-reopen-guard',
+              name: 'E2E Playlist',
+              songCount: 4,
+            ),
+            songs: [keepSong, removedSong, newSong, existingSong],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(loads, 2);
+      expect(find.text('Playlist · Navidrome Home · 4 bài'), findsOneWidget);
+      expect(find.text('Levitating'), findsOneWidget);
+      expect(find.text('Moon'), findsOneWidget);
+
+      final tracks = {
+        for (final t in await env.db.select(env.db.tracks).get()) t.locator: t,
+      };
+      // Brand-new song joined the Library.
+      expect(tracks['p-new']?.inLibrary, 1);
+      expect(tracks['p-new']?.lib, 1);
+      // Original saved song stays in the Library.
+      expect(tracks['p-keep']?.inLibrary, 1);
+      expect(tracks['p-keep']?.lib, 1);
+      // User-removed song stayed out of the Library.
+      expect(tracks['p-removed']?.inLibrary, 0);
+      expect(tracks['p-removed']?.lib, 0);
+      // Already-in-Library song stayed in the Library with its original date.
+      expect(tracks['p-existing']?.inLibrary, 1);
+      expect(tracks['p-existing']?.lib, 1);
+      expect(tracks['p-existing']?.addedAt, 1000);
+
+      // Online song menu lookup agrees with Library membership.
+      final inLibraryLocators = await OnlineLibraryLocators(env.db)
+          .read('sub-1', ['p-keep', 'p-removed', 'p-new', 'p-existing']);
+      expect(
+        inLibraryLocators,
+        unorderedEquals(['p-keep', 'p-new', 'p-existing']),
+      );
+
+      // saved_item_tracks keeps the tombstone on p-removed and pins p-existing.
+      final holdRows = await env.db
+          .customSelect(
+            'SELECT t.locator, sit.kept, sit.deleted_at '
+            'FROM saved_item_tracks sit '
+            'JOIN saved_items si ON si.id = sit.saved_item_id '
+            'JOIN tracks t ON t.id = sit.track_id '
+            'WHERE si.uid = ?',
+            variables: [
+              Variable.withString(
+                savedItemUid(
+                  'sub-1',
+                  SavedItemKind.playlistRemote,
+                  'pl-reopen-guard',
+                ),
+              ),
+            ],
+          )
+          .get();
+      final holdsByLocator = {
+        for (final r in holdRows)
+          r.read<String>('locator'): (
+            kept: r.read<int>('kept'),
+            deletedAt: r.readNullable<int>('deleted_at'),
+          ),
+      };
+      expect(holdsByLocator['p-new'], (kept: 0, deletedAt: null));
+      expect(holdsByLocator['p-existing'], (kept: 1, deletedAt: null));
+      expect(holdsByLocator['p-removed']?.deletedAt, 2000);
     },
   );
 }
