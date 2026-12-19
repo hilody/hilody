@@ -27,6 +27,25 @@ final class ChatInputTooLarge extends ChatInputResult {
   final int limit;
 }
 
+/// A request never ends with an assistant turn (Gemini answers 400, Claude
+/// rejects prefill): the cut-off partial text of a failed round is dropped, so
+/// Retry asks again from the last user or tool message. A turn with calls stays.
+List<Map<String, Object?>> dropTrailingPlainAssistant(
+  List<Map<String, Object?>> messages,
+) {
+  var end = messages.length;
+  while (end > 0 && _isPlainAssistant(messages[end - 1])) {
+    end--;
+  }
+  return end == messages.length ? messages : messages.sublist(0, end);
+}
+
+bool _isPlainAssistant(Map<String, Object?> m) =>
+    m['role'] == 'assistant' &&
+    !(m['parts']! as List<Object?>).any(
+      (p) => p is Map && p['type'] == 'tool_call',
+    );
+
 enum _Mode { whole, flat, dropped, userOnly }
 
 /// Builds the input of one round.
@@ -87,7 +106,7 @@ ChatInputResult buildChatInput({
       'model': binding.model,
       'system': system,
       'boundary': boundary,
-      'messages': mergeSameRole(messages),
+      'messages': dropTrailingPlainAssistant(mergeSameRole(messages)),
       'tools': [for (final t in offered) t.toWire()],
       'toolChoice': finalRound ? 'none' : 'auto',
       'options': {'maxOutputTokens': maxOutputTokens},

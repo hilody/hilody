@@ -43,6 +43,33 @@ List<String> roles(ChatInputResult r) => [
 ];
 
 void main() {
+  test('a failed round with partial text never ends the request', () {
+    final r = build([
+      user('q'),
+      ...round('a', 1, '', ['res']),
+      row(
+        AiMessageRole.assistant,
+        const [],
+        state: AiMessageState.error,
+        live: 'partial [[t:1]]',
+      ),
+    ]);
+    expect(roles(r), ['user', 'assistant', 'tool']);
+  });
+
+  test('a lone failed round with partial text leaves the user last', () {
+    final r = build([
+      user('q'),
+      row(
+        AiMessageRole.assistant,
+        const [],
+        state: AiMessageState.error,
+        live: 'partial',
+      ),
+    ]);
+    expect(roles(r), ['user']);
+  });
+
   test('display and variable of a data part never reach the request', () {
     final plain = built(
       build([
