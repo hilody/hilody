@@ -147,6 +147,22 @@ void main() {
         createIfMissing: true,
       ),
     );
+    // Second live item also holds `remote`.
+    await db.transaction(
+      () => saveItemWrite(
+        db,
+        sourceId: savedSource,
+        sourceUid: sourceUid,
+        kind: SavedItemKind.album,
+        remoteId: 'live-alb-2',
+        snapshot: snap,
+        ids: [remote],
+        complete: true,
+        capped: false,
+        now: 1050,
+        createIfMissing: true,
+      ),
+    );
     // Tombstone the row of `other` in the live item (still in Library via add).
     await db.customStatement(
       'UPDATE saved_item_tracks SET deleted_at = 1100 WHERE track_id = ?',
@@ -176,9 +192,18 @@ void main() {
       remoteId: 'gone-alb',
     ), 1200);
 
+    final liveItems = await (db.select(
+      db.savedItems,
+    )..where((s) => s.deletedAt.isNull())).get();
+    final liveIds = {for (final i in liveItems) i.remoteId: i.id};
+
     // `fourth` is remote but NOT in Library.
     final impact = await repo.impactOf([local, remote, other, third, fourth]);
     expect(impact.remoteInLibrary, {remote, other, third});
     expect(impact.savedHeld, {remote});
+    expect(impact.savedHeldRows, {
+      (itemId: liveIds['live-alb']!, trackId: remote),
+      (itemId: liveIds['live-alb-2']!, trackId: remote),
+    });
   });
 }

@@ -26,6 +26,7 @@ class MembershipImpact {
     required this.playlistsByTrack,
     this.writableEntryUids = const {},
     this.savedHeld = const {},
+    this.savedHeldRows = const {},
   });
 
   final Set<TrackId> localIds;
@@ -43,6 +44,11 @@ class MembershipImpact {
   /// album or playlist.
   final Set<TrackId> savedHeld;
 
+  /// Live `(itemId, trackId)` holds across every live saved album or playlist
+  /// for [remoteInLibrary], so a second saved item holding an already-held
+  /// song before confirmation is detected as unconfirmed loss.
+  final Set<HeldSavedRow> savedHeldRows;
+
   int get tracksInPlaylists => playlistsByTrack.length;
 }
 
@@ -52,6 +58,7 @@ class RemoteRemoval {
     Iterable<PlaylistRemoval> playlists, {
     Iterable<HeldSavedRow> heldRows = const [],
     this.removedAt,
+    this.actionId,
   }) : oldAddedAt = Map.unmodifiable(oldAddedAt),
        playlists = List.unmodifiable(playlists),
        heldRows = List.unmodifiable(heldRows);
@@ -60,6 +67,7 @@ class RemoteRemoval {
   final List<PlaylistRemoval> playlists;
   final List<HeldSavedRow> heldRows;
   final int? removedAt;
+  final String? actionId;
 
   static const _dates = MapEquality<TrackId, int>();
   static const _playlists = ListEquality<PlaylistRemoval>();
@@ -71,7 +79,8 @@ class RemoteRemoval {
       _dates.equals(oldAddedAt, other.oldAddedAt) &&
       _playlists.equals(playlists, other.playlists) &&
       _holds.equals(heldRows, other.heldRows) &&
-      removedAt == other.removedAt;
+      removedAt == other.removedAt &&
+      actionId == other.actionId;
 
   @override
   int get hashCode => Object.hash(
@@ -79,6 +88,7 @@ class RemoteRemoval {
     Object.hashAll(playlists),
     Object.hashAll(heldRows),
     removedAt,
+    actionId,
   );
 }
 

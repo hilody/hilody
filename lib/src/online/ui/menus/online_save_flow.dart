@@ -190,8 +190,13 @@ Future<void> _undo(
   PlaylistSaved saved,
 ) async {
   try {
-    await saver.undo(saved);
-    if (messenger.mounted) showAppSnackBarOn(messenger, l10n.onlineSaveUndone);
+    final undone = await saver.undo(saved);
+    if (messenger.mounted) {
+      showAppSnackBarOn(
+        messenger,
+        undone ? l10n.onlineSaveUndone : l10n.plScreensDeleteFailed,
+      );
+    }
   } on Object catch (e) {
     _log.warning('undo failed: ${e.runtimeType}');
     if (messenger.mounted) {

@@ -90,20 +90,29 @@ trio). Readers always use stored columns and never recompute keys. Changing
     playlists/Favorites, tombstones every non-tombstoned `saved_item_tracks`
     row of the removed ids (including rows of tombstoned `saved_items`, via
     `tombstoneSavedItemHoldsWrite`, so a later undo of an un-save cannot revive
-    a held row for a song outside the Library), sets `in_library = 0`, and
-    bumps `updated_at` (GC grace), returning `RemoteRemoval` (including
-    `heldRows` and `removedAt`). `undoRemoteWrite` restores `added_at` before
-    reviving playlist entries and revives only `heldRows` whose `deleted_at`
-    still equals `removedAt` (`reviveSavedItemHoldsWrite`); `commitRemoteWrite`
-    finalises playlist tombstones while keeping `saved_item_tracks` tombstones
-    so refreshes never re-add removed songs. `impactQuery` also reports
-    `savedHeld` (subset of `remoteInLibrary` held by a live saved item via
-    `savedItemHolderSql`); `removeRemoteConfirmedWrite` and
+    a held row for a song outside the Library), sets `in_library = 0`, bumps
+    `updated_at` (GC grace), and records a unique ULID `actionId` on both the
+    track (`_libRemove` in `track_details.extra_tags`) and each affected saved
+    item (`_holdRemoves` in `saved_items.snapshot_json`), returning
+    `RemoteRemoval` (including `heldRows`, `removedAt`, and `actionId`).
+    `undoRemoteWrite` verifies `actionId` per track before restoring `added_at`
+    and playlist entries, notes ids already back in the Library before
+    restoring, revives only `heldRows` whose per-item `actionId` and
+    `deleted_at` still match (`reviveSavedItemHoldsWrite`, indexed on
+    `saved_item_tracks_track` with one JSON lookup per item), pins (`kept = 1`)
+    revived holds for ids that were already back in the Library, and clears the
+    action metadata; `commitRemoteWrite` checks `actionId` before finalising
+    playlist tombstones and clearing action metadata while keeping
+    `saved_item_tracks` tombstones so refreshes never re-add removed songs.
+    `impactQuery` also reports `savedHeld` (distinct tracks of
+    `remoteInLibrary` held by a live saved item) and `savedHeldRows` (per-item
+    `(itemId, trackId)` live holds); `removeRemoteConfirmedWrite` and
     `excludeOrRemoveConfirmed` verify `hasUnconfirmedLoss` (comparing
     `remoteInLibrary`, `favoriteRemote`, `playlistsByTrack`, per-entry
-    `writableEntryUids`, and `savedHeld`) inside the transaction so nothing
-    unwarned is removed if loss or saved-item holds grew while a dialog was
-    open.
+    `writableEntryUids`, `savedHeld`, and per-item `savedHeldRows`) inside the
+    transaction so nothing unwarned is removed if loss or saved-item holds
+    (including a second saved item holding an already-held song) grew while a
+    dialog was open.
   - Saved remote albums and playlists (`saved_items.dart`,
     `saved_item_writes.dart`, `saved_item_store.dart`, `savedItemsProvider`,
     `OnlineTrackWriter.saveItem` / `refreshSavedItem` (bodies in

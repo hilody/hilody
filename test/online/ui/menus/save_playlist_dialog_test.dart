@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/source_scripts.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
@@ -158,7 +159,34 @@ void main() {
     expect(find.text(_en.onlineSaved('After Hours', 1000)), findsNothing);
     await tester.tap(find.text(_en.libraryMenuUndo));
     await tester.pumpAndSettle();
-    expect(r.saver.undone, ['uid-1']);
+    expect(r.saver.undone, hasLength(1));
+    expect(r.saver.undone.single.uid, 'uid-1');
+    expect(r.saver.undone.single.addedToLibrary, const [TrackId(1)]);
+    expect(find.text(_en.onlineSaveUndone), findsOneWidget);
+  });
+
+  testWidgets('undo returning false announces failure instead of deleted', (
+    tester,
+  ) async {
+    final r = _Rig();
+    r.saver.undoReturns = false;
+    await r.pump(
+      tester,
+      snapshot: SaveSnapshot(
+        key: albumKey,
+        title: 'After Hours',
+        sourceName: 'Audius',
+        cards: [song('t0'), song('t1')],
+        total: 2,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(_en.libraryMenuUndo));
+    await tester.pumpAndSettle();
+    expect(r.saver.undone, hasLength(1));
+    expect(r.saver.undone.single.addedToLibrary, const [TrackId(1)]);
+    expect(find.text(_en.plScreensDeleteFailed), findsOneWidget);
+    expect(find.text(_en.onlineSaveUndone), findsNothing);
   });
 
   testWidgets('a list that fits at the cap keeps the plain text', (

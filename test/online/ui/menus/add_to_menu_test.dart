@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
 import 'package:hilody/src/online/state/detail/detail_state.dart';
@@ -173,7 +174,9 @@ void main() {
     expect(find.text(_en.onlineSaved('After Hours', 3)), findsOneWidget);
     await tester.tap(find.text(_en.libraryMenuUndo));
     await tester.pumpAndSettle();
-    expect(saver.undone, ['uid-1']);
+    expect(saver.undone, hasLength(1));
+    expect(saver.undone.single.uid, 'uid-1');
+    expect(saver.undone.single.addedToLibrary, const [TrackId(1)]);
     expect(find.text(_en.onlineSaveUndone), findsOneWidget);
   });
 

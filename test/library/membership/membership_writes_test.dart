@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide SavedItems;
@@ -285,6 +287,7 @@ void main() {
       ),
     );
     final item = await saveAlbum('alb-1', [remote, second], now: 1000);
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
 
     final changes = <String>[];
@@ -295,24 +298,29 @@ void main() {
 
     final firstReceipt = await repo.removeRemote([remote], 2000);
     await Future<void>.delayed(Duration.zero);
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
     expect(changes, contains('saved_item_tracks'));
     expect(firstReceipt.removedAt, 2000);
+    expect(firstReceipt.actionId, isNotNull);
     expect(firstReceipt.heldRows, [(itemId: item.id, trackId: remote)]);
     expect((await read(remote)).inLibrary, 0);
 
-    // Refresh of the still-saved album must NOT re-add the tombstoned song.
+    // Refresh of the still-saved album must NOT re-add the tombstoned song,
+    // and must preserve the pending hold-removal action id so Undo still works.
     await saveAlbum(
       'alb-1',
       [remote, second],
       now: 2500,
       createIfMissing: false,
     );
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
     expect((await read(remote)).inLibrary, 0);
 
     // Undo revives the row and brings the song back to Library.
     await repo.undoRemoteRemoval(firstReceipt, 3000);
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
     expect((await read(remote)).inLibrary, 1);
     var row =
@@ -325,13 +333,17 @@ void main() {
     expect(row.deletedAt, isNull);
 
     // A second removal at a newer timestamp supersedes firstReceipt; a stale
-    // undo of firstReceipt must keep the newer tombstone intact.
+    // undo of firstReceipt must keep BOTH membership and tombstone intact.
     final secondReceipt = await repo.removeRemote([remote], 4000);
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
     expect(secondReceipt.removedAt, 4000);
+    expect(secondReceipt.actionId, isNot(firstReceipt.actionId));
 
     await repo.undoRemoteRemoval(firstReceipt, 5000);
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
+    expect((await read(remote)).inLibrary, 0);
     row =
         await (db.select(db.savedItemTracks)..where(
               (r) =>
@@ -342,14 +354,376 @@ void main() {
     expect(row.deletedAt, 4000);
   });
 
+  for (final sameClock in [false, true]) {
+    test(
+      'stale removal receipt changes nothing and later receipt still undoes (${sameClock ? 'equal' : 'different'} timestamps)',
+      () async {
+        final item = await saveAlbum('alb-stale', [remote], now: 1000);
+        const ref = (
+          sourceUid: 'src:1',
+          kind: SavedItemKind.album,
+          remoteId: 'alb-stale',
+        );
+        final pl = await addPlaylist(db, uid: 'pl-stale', name: 'Stale');
+        await addEntry(db, pl, remote.value, sortKey: 'a0', uid: 'e-stale');
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+
+        final first = await repo.removeRemote([remote], 2000);
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect((await read(remote)).inLibrary, 0);
+
+        await repo.undoRemoteRemoval(first, 3000);
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect((await read(remote)).inLibrary, 1);
+        expect(await isSavedQuery(db, ref), isTrue);
+
+        final secondStamp = sameClock ? 2000 : 4000;
+        final second = await repo.removeRemote([remote], secondStamp);
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect(first.actionId, isNot(second.actionId));
+        expect(first, isNot(second));
+        expect((await read(remote)).inLibrary, 0);
+        expect(await isSavedQuery(db, ref), isFalse);
+
+        // Replay stale undo: membership, saved hold, and playlist entry stay removed.
+        await repo.undoRemoteRemoval(first, 5000);
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect((await read(remote)).inLibrary, 0);
+        expect(await isSavedQuery(db, ref), isFalse);
+        final holdAfterStaleUndo =
+            await (db.select(db.savedItemTracks)..where(
+                  (r) =>
+                      r.savedItemId.equals(item.id) &
+                      r.trackId.equals(remote.value),
+                ))
+                .getSingle();
+        expect(holdAfterStaleUndo.deletedAt, secondStamp);
+        final entryAfterStaleUndo = await db
+            .select(db.playlistEntries)
+            .getSingle();
+        expect(entryAfterStaleUndo.deletedAt, secondStamp);
+
+        // Replay stale commit: must not delete second's playlist tombstone or clear its action id.
+        await repo.commitRemoteRemoval(first);
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect(
+          (await db.select(db.playlistEntries).getSingle()).deletedAt,
+          secondStamp,
+        );
+
+        // Second receipt still undoes cleanly.
+        await repo.undoRemoteRemoval(second, 5500);
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect((await read(remote)).inLibrary, 1);
+        expect((await read(remote)).addedAt, 1000);
+        expect(await isSavedQuery(db, ref), isTrue);
+        final holdAfterUndo =
+            await (db.select(db.savedItemTracks)..where(
+                  (r) =>
+                      r.savedItemId.equals(item.id) &
+                      r.trackId.equals(remote.value),
+                ))
+                .getSingle();
+        expect(holdAfterUndo.deletedAt, isNull);
+        expect(
+          (await db.select(db.playlistEntries).getSingle()).deletedAt,
+          isNull,
+        );
+      },
+    );
+  }
+
+  test('explicit re-add during undo window preserves kept = 1 when removal undo revives the hold', () async {
+    final second = TrackId(
+      await addTrack(
+        db,
+        source,
+        locator: 'cloud-readd-2',
+        status: TrackStatus.remote,
+      ),
+    );
+    final item = await saveAlbum('alb-readd', [remote, second], now: 1000);
+    const ref = (
+      sourceUid: 'src:1',
+      kind: SavedItemKind.album,
+      remoteId: 'alb-readd',
+    );
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+
+    final receipt = await repo.removeRemote([remote], 2000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    expect((await read(remote)).inLibrary, 0);
+
+    // User explicitly adds `remote` back while the removal SnackBar is open.
+    final added = await repo.addRemote([remote], 2500);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    expect(added, (added: 1, already: 0, notRemote: 0));
+    expect((await read(remote)).inLibrary, 1);
+
+    // Undo of the removal revives (A, remote) AND pins it (kept = 1).
+    await repo.undoRemoteRemoval(receipt, 3000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    expect((await read(remote)).addedAt, 2500);
+    final revivedRow =
+        await (db.select(db.savedItemTracks)..where(
+              (r) =>
+                  r.savedItemId.equals(item.id) &
+                  r.trackId.equals(remote.value),
+            ))
+            .getSingle();
+    expect(revivedRow.deletedAt, isNull);
+    expect(revivedRow.kept, 1);
+
+    // Un-saving A must keep `remote` in the Library and release `second`.
+    await savedStore.unsave(ref, 4000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    expect((await read(remote)).inLibrary, 1);
+    expect((await read(second)).inLibrary, 0);
+  });
+
+  test('undo scoping: revives only matching (saved_item_id, track_id) pairs even at equal timestamps', () async {
+    final second = TrackId(
+      await addTrack(
+        db,
+        source,
+        locator: 'cloud-pair-2',
+        status: TrackStatus.remote,
+      ),
+    );
+    final itemA = await saveAlbum('alb-pair-a', [remote, second], now: 1000);
+    final itemB = await saveAlbum('alb-pair-b', [remote], now: 1100);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+
+    // Two different tracks removed at the exact same timestamp.
+    final r1 = await repo.removeRemote([remote], 2000);
+    final r2 = await repo.removeRemote([second], 2000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+
+    // Undoing r1 must revive only `remote`'s holds, leaving (itemA, second) tombstoned.
+    await repo.undoRemoteRemoval(r1, 3000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    expect((await read(remote)).inLibrary, 1);
+    expect((await read(second)).inLibrary, 0);
+    final rowSecond =
+        await (db.select(db.savedItemTracks)..where(
+              (r) =>
+                  r.savedItemId.equals(itemA.id) &
+                  r.trackId.equals(second.value),
+            ))
+            .getSingle();
+    expect(rowSecond.deletedAt, 2000);
+    expect(r2.removedAt, 2000);
+
+    // Direct pair scoping: both (itemA, remote) and (itemB, remote) share the
+    // same track_id, deleted_at, and actionId; reviving only (itemA, remote)
+    // must leave (itemB, remote) tombstoned.
+    final r3 = await repo.removeRemote([remote], 4000);
+    await db.transaction(
+      () => reviveSavedItemHoldsWrite(
+        db,
+        [(itemId: itemA.id, trackId: remote)],
+        4000,
+        r3.actionId!,
+      ),
+    );
+    final rowA =
+        await (db.select(db.savedItemTracks)..where(
+              (r) =>
+                  r.savedItemId.equals(itemA.id) &
+                  r.trackId.equals(remote.value),
+            ))
+            .getSingle();
+    final rowB =
+        await (db.select(db.savedItemTracks)..where(
+              (r) =>
+                  r.savedItemId.equals(itemB.id) &
+                  r.trackId.equals(remote.value),
+            ))
+            .getSingle();
+    expect(rowA.deletedAt, isNull);
+    expect(rowB.deletedAt, 4000);
+  });
+
+  test('revive uses covering index without scanning saved_item_tracks and handles 500 holding items', () async {
+    // Verify the SQLite query plan for the exact revive statement uses the
+    // index and performs neither a full table scan nor a correlated subquery.
+    final plan = await db
+        .customSelect(
+          'EXPLAIN QUERY PLAN $reviveSavedItemHoldsSql',
+          variables: [
+            Variable.withString('[${remote.value}]'),
+            Variable.withInt(2000),
+            Variable.withString('[[1,${remote.value}]]'),
+          ],
+        )
+        .get();
+    final details = [for (final r in plan) r.read<String>('detail')];
+    expect(
+      details.any(
+        (d) =>
+            d.contains('SEARCH saved_item_tracks USING') &&
+            d.contains('saved_item_tracks_track'),
+      ),
+      isTrue,
+      reason: 'expected indexed search on saved_item_tracks_track: $details',
+    );
+    expect(
+      details.any((d) => d.contains('SCAN saved_item_tracks')),
+      isFalse,
+      reason: 'unexpected full table scan: $details',
+    );
+    expect(
+      details.any((d) => d.contains('CORRELATED')),
+      isFalse,
+      reason: 'unexpected correlated subquery: $details',
+    );
+
+    // Functional scale check: one track held by 500 saved items.
+    const count = 500;
+    await db.transaction(() async {
+      for (var i = 0; i < count; i++) {
+        await saveItemWrite(
+          db,
+          sourceId: source,
+          sourceUid: 'src:1',
+          kind: SavedItemKind.album,
+          remoteId: 'alb-many-$i',
+          snapshot: snap,
+          ids: [remote],
+          complete: true,
+          capped: false,
+          now: 1000,
+          createIfMissing: true,
+        );
+      }
+    });
+    final receipt = await repo.removeRemote([remote], 2000);
+    expect(receipt.heldRows, hasLength(count));
+    expect((await read(remote)).inLibrary, 0);
+
+    await repo.undoRemoteRemoval(receipt, 3000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    expect((await read(remote)).inLibrary, 1);
+    final liveCount =
+        (await db
+                .customSelect(
+                  'SELECT COUNT(*) AS n FROM saved_item_tracks '
+                  'WHERE track_id = ? AND deleted_at IS NULL',
+                  variables: [Variable.withInt(remote.value)],
+                )
+                .getSingle())
+            .read<int>('n');
+    expect(liveCount, count);
+    final remainingMeta =
+        (await db
+                .customSelect(
+                  'SELECT COUNT(*) AS n FROM saved_items '
+                  "WHERE json_extract(snapshot_json, '\$._holdRemoves') IS NOT NULL",
+                )
+                .getSingle())
+            .read<int>('n');
+    expect(remainingMeta, 0);
+  });
+
+  test('emptying a saved item one song at a time through removeRemote leaves it not saved and re-save restores all songs', () async {
+    final second = TrackId(
+      await addTrack(
+        db,
+        source,
+        locator: 'cloud-empty-2',
+        status: TrackStatus.remote,
+      ),
+    );
+    const ref = (
+      sourceUid: 'src:1',
+      kind: SavedItemKind.album,
+      remoteId: 'alb-empty',
+    );
+    await saveAlbum('alb-empty', [remote, second], now: 1000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    expect(await isSavedQuery(db, ref), isTrue);
+
+    final r1 = await repo.removeRemote([remote], 2000);
+    await repo.commitRemoteRemoval(r1);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    expect(await isSavedQuery(db, ref), isTrue);
+
+    final r2 = await repo.removeRemote([second], 3000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    expect(await isSavedQuery(db, ref), isFalse);
+    expect(await savedStore.watchSaved(ref).first, isFalse);
+    expect(
+      await savedStore.savedRemoteIds('src:1', SavedItemKind.album, [
+        'alb-empty',
+      ]),
+      isEmpty,
+    );
+    await repo.commitRemoteRemoval(r2);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+
+    // Refresh on an emptied (not saved) item is a no-op.
+    final refreshResult = await db.transaction(
+      () => saveItemWrite(
+        db,
+        sourceId: source,
+        sourceUid: 'src:1',
+        kind: SavedItemKind.album,
+        remoteId: 'alb-empty',
+        snapshot: snap,
+        ids: [remote, second],
+        complete: true,
+        capped: false,
+        now: 3500,
+        createIfMissing: false,
+      ),
+    );
+    expect(refreshResult, isNull);
+    expect((await read(remote)).inLibrary, 0);
+    expect((await read(second)).inLibrary, 0);
+
+    // Explicit re-save brings both songs back cleanly.
+    await saveAlbum('alb-empty', [remote, second], now: 4000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    expect(await isSavedQuery(db, ref), isTrue);
+    expect((await read(remote)).inLibrary, 1);
+    expect((await read(second)).inLibrary, 1);
+    final rows = await db.select(db.savedItemTracks).get();
+    expect(rows, hasLength(2));
+    expect(rows.every((r) => r.deletedAt == null), isTrue);
+  });
+
   test('double-undo: removing a track tombstones rows of tombstoned saved items too so undoing un-save keeps it tombstoned', () async {
     final itemA = await saveAlbum('alb-a', [remote], now: 1000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
     final itemB = await saveAlbum('alb-b', [remote], now: 1100);
     const refB = (
       sourceUid: 'src:1',
       kind: SavedItemKind.album,
       remoteId: 'alb-b',
     );
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
 
     // Un-save B: B is tombstoned, (B, remote) stays non-tombstoned, remote
@@ -358,10 +732,12 @@ void main() {
     expect(unsaveB, isNotNull);
     expect(unsaveB!.oldAddedAt, isEmpty);
     expect((await read(remote)).inLibrary, 1);
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
 
     // Remove remote: tombstones BOTH (A, remote) and (B, remote).
     final removeReceipt = await repo.removeRemote([remote], 3000);
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
     expect(removeReceipt.removedAt, 3000);
     expect(removeReceipt.heldRows, [
@@ -373,6 +749,7 @@ void main() {
     // Undo un-save of B: B revives, but (B, remote) must remain tombstoned
     // and remote must remain out of Library.
     await savedStore.undoUnsave(unsaveB, 4000);
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
     expect((await read(remote)).inLibrary, 0);
     final rowB =
@@ -419,6 +796,63 @@ void main() {
     );
     expect(applied, isA<RemovalApplied<RemoteRemoval>>());
     expect((await read(remote)).inLibrary, 0);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+  });
+
+  test('removeRemoteConfirmed and excludeOrRemoveConfirmed reject a second saved item holding an already-held song without writing', () async {
+    final itemA = await saveAlbum('alb-first', [remote], now: 1000);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+    final confirmed = await repo.impactOf([local, remote]);
+    expect(confirmed.savedHeld, {remote});
+    expect(confirmed.savedHeldRows, {(itemId: itemA.id, trackId: remote)});
+
+    // Second saved item B also holds `remote` while the dialog is open.
+    final itemB = await saveAlbum('alb-second', [remote], now: 1500);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
+
+    final changed = await repo.removeRemoteConfirmed(
+      [remote],
+      2000,
+      confirmed: confirmed,
+    );
+    expect(changed, isA<RemovalImpactChanged<RemoteRemoval>>());
+    final fresh = (changed as RemovalImpactChanged<RemoteRemoval>).impact;
+    expect(fresh.savedHeld, {remote});
+    expect(fresh.savedHeldRows, {
+      (itemId: itemA.id, trackId: remote),
+      (itemId: itemB.id, trackId: remote),
+    });
+    expect((await read(remote)).inLibrary, 1);
+    final liveBefore = await (db.select(
+      db.savedItemTracks,
+    )..where((r) => r.deletedAt.isNull())).get();
+    expect(liveBefore, hasLength(2));
+
+    final mixedChanged = await repo.excludeOrRemoveConfirmed(
+      [local, remote],
+      2000,
+      confirmed: confirmed,
+    );
+    expect(mixedChanged, isA<RemovalImpactChanged<MembershipRemoval>>());
+    expect((await read(local)).excludedAt, isNull);
+    expect((await read(remote)).inLibrary, 1);
+
+    // Re-confirming with fresh impact tombstones both holds cleanly.
+    final applied = await repo.removeRemoteConfirmed(
+      [remote],
+      2500,
+      confirmed: fresh,
+    );
+    expect(applied, isA<RemovalApplied<RemoteRemoval>>());
+    expect((await read(remote)).inLibrary, 0);
+    final liveAfter = await (db.select(
+      db.savedItemTracks,
+    )..where((r) => r.deletedAt.isNull())).get();
+    expect(liveAfter, isEmpty);
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
   });
 
@@ -437,6 +871,7 @@ void main() {
       kind: SavedItemKind.album,
       remoteId: 'alb-pin',
     );
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
 
     final changes = <String>[];
@@ -447,6 +882,8 @@ void main() {
 
     final addResult = await repo.addRemote([remote], 2000);
     await Future<void>.delayed(Duration.zero);
+    await expectLibraryMembershipInvariant(db);
+    await expectSavedItemInvariant(db);
     expect(addResult, (added: 0, already: 1, notRemote: 0));
     expect(changes, contains('saved_item_tracks'));
 
@@ -460,8 +897,15 @@ void main() {
     expect(pinnedRow.kept, 1);
 
     await savedStore.unsave(ref, 3000);
+    await expectLibraryMembershipInvariant(db);
     await expectSavedItemInvariant(db);
     expect((await read(remote)).inLibrary, 1);
     expect((await read(second)).inLibrary, 0);
+    expect(
+      (jsonDecode(
+        (await db.select(db.savedItems).getSingle()).snapshotJson,
+      ) as Map<String, Object?>).containsKey('_holdRemoves'),
+      isFalse,
+    );
   });
 }

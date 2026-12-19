@@ -175,6 +175,8 @@ void main() {
         ],
       );
       final saved = result as PlaylistSaved;
+      await expectLibraryMembershipInvariant(db);
+      await expectSavedItemInvariant(db);
       expect(saved.count, 5);
       expect(saved.addedToLibrary, hasLength(4));
       expect(await libraryFlags(), {
@@ -210,6 +212,8 @@ void main() {
         complete: true,
         capped: false,
       );
+      await expectLibraryMembershipInvariant(db);
+      await expectSavedItemInvariant(db);
 
       clock = 3000;
       expect(await action.undo(saved), isTrue);
@@ -244,5 +248,43 @@ void main() {
       await expectSavedItemInvariant(db);
       expect(await libraryFlags(), {'a': 1, 'b': 1});
     });
+
+    test(
+      'undo rolls back playlist deletion if releasing tracks fails',
+      () async {
+        final result = await action.save(
+          installId,
+          title: 'Atomic',
+          fallbackName: 'Album · Audius',
+          cards: [track('a'), track('b')],
+        );
+        final saved = result as PlaylistSaved;
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect(saved.addedToLibrary, hasLength(2));
+
+        await db.customStatement(
+          'CREATE TRIGGER abort_release BEFORE UPDATE OF in_library ON tracks '
+          'WHEN new.in_library = 0 '
+          "BEGIN SELECT RAISE(ABORT, 'forced release failure'); END",
+        );
+        await expectLater(action.undo(saved), throwsA(anything));
+        await db.customStatement('DROP TRIGGER abort_release');
+
+        // Single transaction: playlist and its entries must still exist.
+        expect(await PlaylistRepository(db).loadPlaylist(saved.uid), isNotNull);
+        expect(await db.select(db.playlistEntries).get(), hasLength(2));
+        expect(await libraryFlags(), {'a': 1, 'b': 1});
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+
+        // Once the trigger is gone, undo succeeds cleanly.
+        expect(await action.undo(saved), isTrue);
+        expect(await PlaylistRepository(db).loadPlaylist(saved.uid), isNull);
+        expect(await libraryFlags(), {'a': 0, 'b': 0});
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+      },
+    );
   });
 }

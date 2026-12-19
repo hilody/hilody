@@ -64,9 +64,15 @@ void main() {
       receipt.playlists.map((p) => p.playlistUid),
       unorderedEquals(['favorites', 'first', 'second']),
     );
+    expect(receipt.actionId, isNotNull);
     expect(
       receipt,
-      RemoteRemoval({id: 1500}, receipt.playlists, removedAt: 3000),
+      RemoteRemoval(
+        {id: 1500},
+        receipt.playlists,
+        removedAt: 3000,
+        actionId: receipt.actionId,
+      ),
     );
     expect(() => receipt.oldAddedAt.clear(), throwsUnsupportedError);
     expect(() => receipt.playlists.clear(), throwsUnsupportedError);
@@ -114,54 +120,103 @@ void main() {
     expect(await collectOrphanTracks(db, now: remoteGraceMs + 4000), 1);
   });
 
-  test(
-    'RemoteRemoval equality and hashCode include heldRows and removedAt',
-    () async {
-      await db.transaction(
-        () => saveItemWrite(
-          db,
-          sourceId: source,
-          sourceUid: 'src:1',
-          kind: SavedItemKind.album,
-          remoteId: 'alb-eq',
-          snapshot: const SavedItemSnapshot(
-            title: 'Album',
-            artistLine: 'Artist',
-            trackCount: 1,
-            capped: false,
-          ),
-          ids: [id],
-          complete: true,
+  test('RemoteRemoval equality and hashCode include heldRows, removedAt, and actionId', () async {
+    await db.transaction(
+      () => saveItemWrite(
+        db,
+        sourceId: source,
+        sourceUid: 'src:1',
+        kind: SavedItemKind.album,
+        remoteId: 'alb-eq',
+        snapshot: const SavedItemSnapshot(
+          title: 'Album',
+          artistLine: 'Artist',
+          trackCount: 1,
           capped: false,
-          now: 1800,
-          createIfMissing: true,
         ),
-      );
-      final item = await db.select(db.savedItems).getSingle();
-      final receipt = await repo.removeRemote([id], 3000);
-      final same = RemoteRemoval(
-        {id: 1500},
-        receipt.playlists,
-        heldRows: [(itemId: item.id, trackId: id)],
-        removedAt: 3000,
-      );
-      final diffRows = RemoteRemoval(
-        {id: 1500},
-        receipt.playlists,
-        heldRows: [(itemId: item.id + 1, trackId: id)],
-        removedAt: 3000,
-      );
-      final diffTime = RemoteRemoval(
-        {id: 1500},
-        receipt.playlists,
-        heldRows: [(itemId: item.id, trackId: id)],
-        removedAt: 3001,
-      );
-      expect(receipt, same);
-      expect(receipt.hashCode, same.hashCode);
-      expect(receipt, isNot(diffRows));
-      expect(receipt, isNot(diffTime));
-      expect(() => receipt.heldRows.clear(), throwsUnsupportedError);
-    },
-  );
+        ids: [id],
+        complete: true,
+        capped: false,
+        now: 1800,
+        createIfMissing: true,
+      ),
+    );
+    final item = await db.select(db.savedItems).getSingle();
+    final receipt = await repo.removeRemote([id], 3000);
+    expect(receipt.actionId, isNotNull);
+    final same = RemoteRemoval(
+      {id: 1500},
+      receipt.playlists,
+      heldRows: [(itemId: item.id, trackId: id)],
+      removedAt: 3000,
+      actionId: receipt.actionId,
+    );
+    final diffRows = RemoteRemoval(
+      {id: 1500},
+      receipt.playlists,
+      heldRows: [(itemId: item.id + 1, trackId: id)],
+      removedAt: 3000,
+      actionId: receipt.actionId,
+    );
+    final diffTime = RemoteRemoval(
+      {id: 1500},
+      receipt.playlists,
+      heldRows: [(itemId: item.id, trackId: id)],
+      removedAt: 3001,
+      actionId: receipt.actionId,
+    );
+    final diffAction = RemoteRemoval(
+      {id: 1500},
+      receipt.playlists,
+      heldRows: [(itemId: item.id, trackId: id)],
+      removedAt: 3000,
+      actionId: '${receipt.actionId}-other',
+    );
+    expect(receipt, same);
+    expect(receipt.hashCode, same.hashCode);
+    expect(receipt, isNot(diffRows));
+    expect(receipt.hashCode, isNot(diffRows.hashCode));
+    expect(receipt, isNot(diffTime));
+    expect(receipt.hashCode, isNot(diffTime.hashCode));
+    expect(receipt, isNot(diffAction));
+    expect(receipt.hashCode, isNot(diffAction.hashCode));
+    expect(() => receipt.heldRows.clear(), throwsUnsupportedError);
+  });
+
+  for (final sameClock in [false, true]) {
+    test(
+      'stale undo and commit ignore a later removal (${sameClock ? 'equal' : 'different'} timestamps)',
+      () async {
+        await favorites.setFavorite([id], true);
+        final pl = await addPlaylist(db, uid: 'mix', name: 'Mix');
+        await addEntry(db, pl, id.value, sortKey: 'a0', uid: 'e1');
+
+        final first = await repo.removeRemote([id], 3000);
+        await repo.undoRemoteRemoval(first, 3500);
+
+        final secondStamp = sameClock ? 3000 : 4000;
+        final second = await repo.removeRemote([id], secondStamp);
+        expect(first.actionId, isNot(second.actionId));
+        expect(first, isNot(second));
+
+        // Stale undo with first must restore neither membership nor entries.
+        await repo.undoRemoteRemoval(first, 5000);
+        expect((await read()).inLibrary, 0);
+        expect(await live(), isEmpty);
+
+        // Stale commit with first must not delete second's tombstones.
+        await repo.commitRemoteRemoval(first);
+        final tombstones = await db.select(db.playlistEntries).get();
+        expect(tombstones, hasLength(2));
+        expect(tombstones.every((e) => e.deletedAt == secondStamp), isTrue);
+
+        // Second receipt still undoes cleanly.
+        await repo.undoRemoteRemoval(second, 5500);
+        expect((await read()).inLibrary, 1);
+        expect((await read()).addedAt, 1500);
+        expect(await live(), hasLength(2));
+        expect(await favorites.watchIds().first, {id});
+      },
+    );
+  }
 }

@@ -1,15 +1,19 @@
 import 'dart:async';
 
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/state/actions/online_save_playlist.dart';
 
 /// The save action of a test: records what it was asked to save and what
-/// was undone; [undoFails] makes the undo throw.
+/// was undone; [undoFails] makes the undo throw; [undoReturns] controls the
+/// boolean result of [undo].
 class FakeSavePlaylist implements OnlineSavePlaylist {
   final saved = <({String title, String fallback, List<String> ids})>[];
-  final undone = <String>[];
+  final undone = <PlaylistSaved>[];
   bool undoFails = false;
+  bool undoReturns = true;
   bool saveFails = false;
+  List<TrackId> nextAddedToLibrary = const [TrackId(1)];
 
   /// When set, a save waits for it before it answers.
   Completer<void>? gate;
@@ -32,13 +36,14 @@ class FakeSavePlaylist implements OnlineSavePlaylist {
       uid: 'uid-${saved.length}',
       name: savedPlaylistName(title, fallbackName),
       count: cards.length,
+      addedToLibrary: nextAddedToLibrary,
     );
   }
 
   @override
   Future<bool> undo(PlaylistSaved saved) async {
     if (undoFails) throw StateError('boom');
-    undone.add(saved.uid);
-    return true;
+    undone.add(saved);
+    return undoReturns;
   }
 }

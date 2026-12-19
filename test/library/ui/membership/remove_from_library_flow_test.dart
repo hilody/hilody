@@ -1150,6 +1150,115 @@ void main() {
     );
 
     testWidgets(
+      'dialog re-asks without writing when a first or second saved-item hold arrives while open',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final container = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          ],
+        );
+        addTearDown(container.dispose);
+        final src = await addSource(
+          db,
+          kind: SourceKind.plugin,
+          uid: 'src:audius',
+          name: 'Audius',
+          root: 'audius',
+        );
+        final track = TrackId(
+          await addLibraryTrack(
+            db,
+            source: src,
+            locator: 'r-reask',
+            title: 'Bellyache',
+            artists: ['Billie Eilish'],
+            album: 'dont smile at me',
+            status: TrackStatus.remote,
+          ),
+        );
+        await container.read(libraryMembershipProvider).addRemote([
+          track,
+        ], 1000);
+
+        Future<void> saveAlb(String remoteId, int now) => db.transaction(
+          () => saveItemWrite(
+            db,
+            sourceId: src,
+            sourceUid: 'src:audius',
+            kind: SavedItemKind.album,
+            remoteId: remoteId,
+            snapshot: const SavedItemSnapshot(
+              title: 'dont smile at me',
+              artistLine: 'Billie Eilish',
+              trackCount: 1,
+              capped: false,
+            ),
+            ids: [track],
+            complete: true,
+            capped: false,
+            now: now,
+            createIfMissing: true,
+          ),
+        );
+
+        final ctx = await _pumpHost(tester, container);
+        final flow = removeFromLibraryAndSay(
+          ctx,
+          [track],
+          singleTitle: 'Bellyache',
+          now: () => 3000,
+        );
+        await tester.pumpAndSettle();
+        const savedWarning =
+            'It also leaves the saved album or playlist and won’t be added back automatically.';
+        expect(find.text(savedWarning), findsNothing);
+
+        // First saved item arrives while the dialog is open -> re-asks with warning.
+        await saveAlb('alb-1', 1500);
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        expect(await _visibleIds(db), contains(track));
+        expect(find.text(savedWarning), findsOneWidget);
+
+        // Second saved item holding the SAME song arrives before second confirm -> re-asks again.
+        await saveAlb('alb-2', 2000);
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        expect(await _visibleIds(db), contains(track));
+        expect(find.text('Remove from library?'), findsOneWidget);
+        expect(
+          (await (db.select(
+            db.savedItemTracks,
+          )..where((r) => r.deletedAt.isNull())).get()),
+          hasLength(2),
+        );
+
+        // Confirming the third dialog removes the track and tombstones both holds.
+        await tester.tap(find.text('Remove from library'));
+        await tester.pumpAndSettle();
+        await flow;
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect(await _visibleIds(db), isNot(contains(track)));
+        final tombstoned = await db.select(db.savedItemTracks).get();
+        expect(tombstoned, hasLength(2));
+        expect(tombstoned.every((r) => r.deletedAt == 3000), isTrue);
+
+        // Undo brings back the track and both holds.
+        await tester.tap(find.text('Undo'));
+        await tester.pumpAndSettle();
+        await expectLibraryMembershipInvariant(db);
+        await expectSavedItemInvariant(db);
+        expect(await _visibleIds(db), contains(track));
+        final revived = await db.select(db.savedItemTracks).get();
+        expect(revived.every((r) => r.deletedAt == null), isTrue);
+      },
+    );
+
+    testWidgets(
       'shows merged saved-item warning for single song with loss, group, and at text scale 2.0',
       (tester) async {
         final fakeSingle = _FakeMembership(
