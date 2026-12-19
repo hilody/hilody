@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
 import 'package:hilody/src/library/domain/scan_status.dart';
+import 'package:hilody/src/platform/domain/storage_volumes.dart';
 import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
@@ -127,6 +129,19 @@ void main() {
         tester,
         initial: '/library/songs',
         scan: const ScanFailed('permission'),
+        // The banner is for a user who had a local folder and lost access.
+        folders: const [
+          MusicFolder(
+            sourceId: 1,
+            sourceUid: 'local-1',
+            root: '/storage/emulated/0/Music',
+            volume: StorageVolume(
+              root: '/storage/emulated/0',
+              kind: StorageVolumeKind.internal,
+            ),
+            name: 'Music',
+          ),
+        ],
       );
       await addLibraryTrack(h.db, source: h.sourceId, locator: 'a.flac');
       await h.settle(tester);
