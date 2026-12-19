@@ -194,15 +194,20 @@ void main() {
     });
   }
 
-  group('modal look', () {
-    Widget modalOpener({
-      Widget content = const SizedBox(height: 1000, child: Text('content')),
+  group('sheet and dialog behaviour', () {
+    Widget sheetOpener({
+      Widget content = const SizedBox(
+        width: KLayout.dialog,
+        height: 100,
+        child: Text('content'),
+      ),
+      double maxWidth = KLayout.sheet,
       FocusNode? returnFocus,
     }) => Builder(
       builder: (context) => TextButton(
         onPressed: () => showKSheet<void>(
           context,
-          dialog: KSheetDialog.modal,
+          maxWidth: maxWidth,
           returnFocus: returnFocus,
           builder: (_) => content,
         ),
@@ -214,37 +219,46 @@ void main() {
         .ancestor(of: find.text('content'), matching: find.byType(Material))
         .first;
 
-    for (final (scale, width) in [
-      (1.0, KLayout.dialogModal),
-      (2.0, KLayout.dialogModalLarge),
-    ]) {
-      testWidgets('dialog at 1200x600 and text $scale: ${width}dp, scrolls, '
-          'keeps 24 dp from the edges', (tester) async {
-        useWindow(tester, const Size(1200, 600));
-        await tester.pumpWidget(scaledHost(modalOpener(), textScale: scale));
-        await tester.tap(find.text('open'));
-        await tester.pumpAndSettle();
-        final rect = tester.getRect(card());
-        expect(rect.width, closeTo(width, 0.5));
-        expect(rect.top, greaterThanOrEqualTo(24));
-        expect(rect.bottom, lessThanOrEqualTo(600 - 24));
-        expect(find.byType(SingleChildScrollView), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      });
-    }
+    testWidgets('dialog honours custom maxWidth', (tester) async {
+      useWindow(tester, const Size(1200, 600));
+      await tester.pumpWidget(
+        scaledHost(
+          sheetOpener(
+            maxWidth: KLayout.dialog,
+            content: const SizedBox(
+              width: 1000,
+              height: 120,
+              child: Text('content'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(card()).width, closeTo(KLayout.dialog, 0.5));
+    });
 
     testWidgets('dialog scales in over the dialog token, not with reduced '
         'motion', (tester) async {
       useWindow(tester, const Size(1200, 600));
       await tester.pumpWidget(
-        scaledHost(modalOpener(content: const Text('content'))),
+        scaledHost(
+          sheetOpener(
+            maxWidth: KLayout.dialog,
+            content: const SizedBox(
+              width: KLayout.dialog,
+              height: 120,
+              child: Text('content'),
+            ),
+          ),
+        ),
       );
       await tester.tap(find.text('open'));
       await tester.pump();
       await tester.pump(KMotion.dialogIn ~/ 4);
-      expect(tester.getRect(card()).width, lessThan(KLayout.dialogModal));
+      expect(tester.getRect(card()).width, lessThan(KLayout.dialog));
       await tester.pumpAndSettle();
-      expect(tester.getRect(card()).width, closeTo(KLayout.dialogModal, 0.5));
+      expect(tester.getRect(card()).width, closeTo(KLayout.dialog, 0.5));
     });
 
     testWidgets('reduced motion shows the dialog at full size at once', (
@@ -253,21 +267,36 @@ void main() {
       useWindow(tester, const Size(1200, 600));
       await tester.pumpWidget(
         scaledHost(
-          modalOpener(content: const Text('content')),
+          sheetOpener(
+            maxWidth: KLayout.dialog,
+            content: const SizedBox(
+              width: KLayout.dialog,
+              height: 120,
+              child: Text('content'),
+            ),
+          ),
           reduceMotion: true,
         ),
       );
       await tester.tap(find.text('open'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 1));
-      expect(tester.getRect(card()).width, closeTo(KLayout.dialogModal, 0.5));
+      expect(tester.getRect(card()).width, closeTo(KLayout.dialog, 0.5));
     });
 
-    testWidgets('phone gets the soft sheet (surfaceContainerLow, 92 %)', (
+    testWidgets('phone gets the sheet (surfaceContainerLow, 85 %)', (
       tester,
     ) async {
       useWindow(tester, const Size(400, 800));
-      await tester.pumpWidget(scaledHost(modalOpener()));
+      await tester.pumpWidget(
+        scaledHost(
+          sheetOpener(
+            content: const SingleChildScrollView(
+              child: SizedBox(height: 1000, child: Text('content')),
+            ),
+          ),
+        ),
+      );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       final sheet = tester.widget<BottomSheet>(find.byType(BottomSheet));
@@ -276,7 +305,7 @@ void main() {
       expect(sheet.backgroundColor, scheme.surfaceContainerLow);
       expect(
         tester.getSize(find.byType(BottomSheet)).height,
-        lessThanOrEqualTo(800 * 0.92 + 0.5),
+        lessThanOrEqualTo(800 * 0.85 + 0.5),
       );
       expect(find.byType(Dialog), findsNothing);
     });
@@ -286,10 +315,11 @@ void main() {
     ) async {
       useWindow(tester, const Size(400, 800));
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
       var footer = 0;
       await tester.pumpWidget(
         scaledHost(
-          modalOpener(
+          sheetOpener(
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -316,7 +346,7 @@ void main() {
 
     for (final inset in [24.0, 48.0]) {
       testWidgets('bottom system inset $inset: footer fully visible and '
-          'tappable, 24 dp above the bar', (tester) async {
+          'tappable above the bar', (tester) async {
         useWindow(tester, const Size(400, 800));
         tester.view.padding = FakeViewPadding(bottom: inset);
         tester.view.viewPadding = FakeViewPadding(bottom: inset);
@@ -325,7 +355,7 @@ void main() {
         var taps = 0;
         await tester.pumpWidget(
           scaledHost(
-            modalOpener(
+            sheetOpener(
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -339,7 +369,7 @@ void main() {
         await tester.tap(find.text('open'));
         await tester.pumpAndSettle();
         final bottom = tester.getRect(find.byType(TextButton).last).bottom;
-        expect(bottom, lessThanOrEqualTo(800 - inset - 24 + 0.5));
+        expect(bottom, lessThanOrEqualTo(800 - inset - KSpace.x2 + 0.5));
         await tester.tap(find.text('ok'));
         expect(taps, 1);
       });
@@ -357,7 +387,7 @@ void main() {
             Column(
               children: [
                 Focus(focusNode: node, child: const Text('anchor')),
-                modalOpener(content: const Text('content'), returnFocus: node),
+                sheetOpener(content: const Text('content'), returnFocus: node),
               ],
             ),
           ),
@@ -390,7 +420,7 @@ void main() {
                     ? Focus(focusNode: node, child: const Text('anchor'))
                     : const SizedBox.shrink(),
               ),
-              modalOpener(content: const Text('content'), returnFocus: node),
+              sheetOpener(content: const Text('content'), returnFocus: node),
             ],
           ),
         ),
@@ -414,7 +444,7 @@ void main() {
       addTearDown(node.dispose);
       await tester.pumpWidget(
         scaledHost(
-          modalOpener(content: const Text('content'), returnFocus: node),
+          sheetOpener(content: const Text('content'), returnFocus: node),
         ),
       );
       await tester.tap(find.text('open'));
@@ -440,7 +470,7 @@ void main() {
             },
             child: app!,
           ),
-          home: Scaffold(body: modalOpener(content: const Text('content'))),
+          home: Scaffold(body: sheetOpener(content: const Text('content'))),
         ),
       );
       await tester.tap(find.text('open'));
@@ -463,7 +493,7 @@ void main() {
           addTearDown(node.dispose);
           await tester.pumpWidget(
             scaledHost(
-              modalOpener(
+              sheetOpener(
                 content: KStartTile(
                   title: '45 phút',
                   semanticLabel: '45 phút',
@@ -493,17 +523,17 @@ void main() {
     ) async {
       useWindow(tester, const Size(1200, 800));
       await tester.pumpWidget(
-        scaledHost(modalOpener(content: const Text('content'))),
+        scaledHost(sheetOpener(content: const Text('content'))),
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'KModalEscScope');
     });
 
-    testWidgets('scrim and shadow come from the scheme roles', (tester) async {
+    testWidgets('dialog scrim comes from the dim token', (tester) async {
       useWindow(tester, const Size(1200, 800));
       await tester.pumpWidget(
-        scaledHost(modalOpener(content: const Text('content'))),
+        scaledHost(sheetOpener(content: const Text('content'))),
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
@@ -511,14 +541,13 @@ void main() {
       final barrier = tester.widget<ModalBarrier>(
         find.byType(ModalBarrier).last,
       );
-      expect(barrier.color, scheme.scrim.withValues(alpha: 0.45));
-      expect(tester.widget<Material>(card()).shadowColor, scheme.shadow);
+      expect(barrier.color, scheme.scrim.withValues(alpha: KModalScrim.dim));
     });
 
     testWidgets('scrim tap closes the dialog', (tester) async {
       useWindow(tester, const Size(1200, 800));
       await tester.pumpWidget(
-        scaledHost(modalOpener(content: const Text('content'))),
+        scaledHost(sheetOpener(content: const Text('content'))),
       );
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();

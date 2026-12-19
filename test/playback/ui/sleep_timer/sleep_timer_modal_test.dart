@@ -39,11 +39,17 @@ void main() {
       expect(find.byType(BottomSheet), findsOneWidget);
     });
 
-    testWidgets('a wide window gets a dialog', (tester) async {
+    testWidgets('a wide window gets a dialog capped at KLayout.dialog', (
+      tester,
+    ) async {
       await pumpSleepModal(tester, size: _desktop);
       await openSleepModal(tester);
       expect(find.byType(BottomSheet), findsNothing);
       expect(modalOpen, findsOneWidget);
+      final card = find
+          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
+          .first;
+      expect(tester.getSize(card).width, closeTo(KLayout.dialog, 0.5));
     });
   });
 
@@ -177,12 +183,14 @@ void main() {
       ('320 x 640', const Size(320, 640), 1.0),
       ('320 x 640 at 200 %', const Size(320, 640), 2.0),
       ('400 x 800 at 200 %', const Size(400, 800), 2.0),
+      ('800 x 392 at 200 %', const Size(800, 392), 2.0),
       ('desktop at 200 %', _desktop, 2.0),
     ]) {
       testWidgets('every screen fits without overflow: $name', (tester) async {
         final host = await pumpSleepModal(tester, size: size, textScale: scale);
         await openSleepModal(tester);
         expect(tester.takeException(), isNull);
+        expect(find.byType(SingleChildScrollView), findsWidgets);
         await tapVisible(tester, find.text('Tuỳ chỉnh…'));
         expect(tester.takeException(), isNull);
         await tapVisible(tester, find.text('Số bài'));

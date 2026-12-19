@@ -39,10 +39,10 @@ class SleepTimerTilesView extends ConsumerWidget {
     final l10n = texts.l10n;
     final running = ref.watch(sleepTimerProvider.select((s) => s.active));
     // Action rows span the whole sheet (they keep their own gutter), so only
-    // the other content is padded. No footer and no bottom padding: the sheet
-    // keeps its own bottom gap under the last row.
+    // the other content is padded. Bottom padding keeps the last row clear of
+    // the card edge in the dialog form and adds breathing room in the sheet.
     return Padding(
-      padding: const EdgeInsets.only(top: KSpace.x2),
+      padding: const EdgeInsets.only(top: KSpace.x2, bottom: KSpace.x2),
       child: KStartArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

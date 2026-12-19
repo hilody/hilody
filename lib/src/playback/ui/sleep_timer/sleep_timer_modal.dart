@@ -12,13 +12,13 @@ import 'sleep_timer_running_view.dart';
 import 'sleep_timer_texts.dart';
 import 'sleep_timer_tiles_view.dart';
 
-/// Opens the sleep timer: a bottom sheet on phones, a dialog from 600 px, on
-/// the root navigator. It opens on the running screen while a timer runs, else
-/// on the tiles. [returnFocus], when given, gets focus back when it closes.
+/// Opens the sleep timer in a modal sheet on mobile or a dialog on desktop,
+/// on the root navigator. It opens on the running screen while a timer runs,
+/// else on the tiles. [returnFocus], when given, gets focus back when it closes.
 Future<void> showSleepTimer(BuildContext context, {FocusNode? returnFocus}) =>
     showKSheet<void>(
       context,
-      dialog: KSheetDialog.modal,
+      maxWidth: KLayout.dialog,
       useRootNavigator: true,
       returnFocus: returnFocus,
       builder: (_) => const _SleepTimerModal(),
@@ -188,31 +188,33 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal>
       scopesRoute: true,
       namesRoute: true,
       label: l10n.playbackSleepTimer,
-      child: switch (_screen) {
-        _Screen.tiles => SleepTimerTilesView(
-          focus: _focus,
-          onStart: _startAndClose,
-          onCustom: _openCustom,
-          onRunning: () => _show(_Screen.running),
-          closing: closing,
-        ),
-        _Screen.custom => SleepTimerCustomView(
-          draft: _draft,
-          focus: _focus,
-          onDraft: (d) => setState(() => _draft = d),
-          onBack: () => _show(_Screen.tiles),
-          onRunning: () => _show(_Screen.running),
-          onStart: () => _startAndClose(_draft.startOn),
-          onCancel: requestModalClose,
-        ),
-        _Screen.running => SleepTimerRunningView(
-          focus: _focus,
-          announcer: _announcer,
-          frozen: _frozen,
-          onOff: _turnOff,
-          onChange: _hasTrack ? _change : null,
-        ),
-      },
+      child: SingleChildScrollView(
+        child: switch (_screen) {
+          _Screen.tiles => SleepTimerTilesView(
+            focus: _focus,
+            onStart: _startAndClose,
+            onCustom: _openCustom,
+            onRunning: () => _show(_Screen.running),
+            closing: closing,
+          ),
+          _Screen.custom => SleepTimerCustomView(
+            draft: _draft,
+            focus: _focus,
+            onDraft: (d) => setState(() => _draft = d),
+            onBack: () => _show(_Screen.tiles),
+            onRunning: () => _show(_Screen.running),
+            onStart: () => _startAndClose(_draft.startOn),
+            onCancel: requestModalClose,
+          ),
+          _Screen.running => SleepTimerRunningView(
+            focus: _focus,
+            announcer: _announcer,
+            frozen: _frozen,
+            onOff: _turnOff,
+            onChange: _hasTrack ? _change : null,
+          ),
+        },
+      ),
     );
   }
 }
