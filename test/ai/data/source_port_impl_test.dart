@@ -269,7 +269,8 @@ void main() {
           .read<int>('c');
 
   setUp(() async {
-    now = DateTime(2026, 12, 19, 15, 0);
+    // Real time base: the tools compute their deadline from the real clock.
+    now = DateTime.now();
     db = openTestDb();
     pluginRows = PluginRows(db, clock: () => now.millisecondsSinceEpoch);
     configStore = configOf(db, pluginRows);
