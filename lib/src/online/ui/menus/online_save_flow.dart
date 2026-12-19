@@ -18,7 +18,6 @@ import '../../state/actions/online_library_state.dart' show savedItemKindOf;
 import '../../state/actions/online_save_playlist.dart';
 import '../../state/actions/save_install_guard.dart';
 import '../../state/actions/save_all_loader.dart';
-import '../../state/detail/detail_key.dart';
 import '../../state/online_browse_providers.dart';
 import '../../state/online_data_providers.dart' show onlineTrackWriterProvider;
 import '../detail/detail_lines.dart' show detailFallbackName;
@@ -29,6 +28,29 @@ export 'save_snapshot.dart';
 
 final _log = Logger('online.save_flow');
 
+/// Per-[ProviderContainer] in-flight guard preventing overlapping async runs
+/// for the same key.
+final class _ContainerActionGuard {
+  _ContainerActionGuard(String debugName)
+    : _running = Expando<Set<Object>>(debugName);
+
+  final Expando<Set<Object>> _running;
+
+  Future<void> run(
+    ProviderContainer container,
+    Object id,
+    Future<void> Function() action,
+  ) async {
+    final running = _running[container] ??= <Object>{};
+    if (!running.add(id)) return;
+    try {
+      await action();
+    } finally {
+      running.remove(id);
+    }
+  }
+}
+
 /// Saves [snapshot] as a new playlist and says so. No `next` to follow: it
 /// saves at once. Otherwise a dialog loads the pages first; Huỷ, Esc, Back or
 /// the scrim write nothing. [root] is the root navigator's context and
@@ -37,22 +59,25 @@ Future<void> saveAsNewPlaylist(
   ProviderContainer container,
   BuildContext root,
   SaveSnapshot snapshot,
-) async {
-  // One save per page at a time: a second trigger while it runs (a double
-  // tap, a tap on the closing menu) writes nothing.
-  final saving = _saving[container] ??= <DetailKey>{};
-  if (!saving.add(snapshot.key)) return;
-  try {
-    await _saveAsNewPlaylist(container, root, snapshot);
-  } finally {
-    saving.remove(snapshot.key);
-  }
-}
+) => guardOnlinePlaylistSave(
+  container,
+  snapshot.key,
+  () => _saveAsNewPlaylist(container, root, snapshot),
+);
 
-/// Pages whose save is running now, per app container.
-final _saving = Expando<Set<DetailKey>>('online saves running');
+/// Pages and collections whose save-as-playlist is running now, per app
+/// container.
+final _saving = _ContainerActionGuard('online saves running');
 
-/// Key for the per-collection in-flight guard on library saves.
+/// Runs [run] only if no save-as-playlist for [id] is already in flight on
+/// [container]. A second tap while the first runs does nothing.
+Future<void> guardOnlinePlaylistSave(
+  ProviderContainer container,
+  Object id,
+  Future<void> Function() run,
+) => _saving.run(container, id, run);
+
+/// Key for the per-collection in-flight guard on online library saves.
 typedef LibrarySaveId = ({
   String installId,
   OnlineCardKind kind,
@@ -61,25 +86,15 @@ typedef LibrarySaveId = ({
 
 /// Collections whose library save (fetch, paged load, or write) is running now,
 /// per app container.
-final _savingToLibrary = Expando<Set<LibrarySaveId>>(
-  'online library saves running',
-);
+final _savingToLibrary = _ContainerActionGuard('online library saves running');
 
 /// Runs [run] only if no library save for [id] is already in flight on
 /// [container]. A second tap while the first runs does nothing.
 Future<void> guardOnlineLibrarySave(
   ProviderContainer container,
-  LibrarySaveId id,
+  Object id,
   Future<void> Function() run,
-) async {
-  final saving = _savingToLibrary[container] ??= <LibrarySaveId>{};
-  if (!saving.add(id)) return;
-  try {
-    await run();
-  } finally {
-    saving.remove(id);
-  }
-}
+) => _savingToLibrary.run(container, id, run);
 
 /// Saves an online album or playlist [snapshot] to the library (and its songs
 /// into Library membership). Paged playlists reuse the loader dialog with

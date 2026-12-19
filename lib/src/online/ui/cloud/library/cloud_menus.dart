@@ -36,6 +36,8 @@ import '../../menus/online_add_to_menu.dart'
 import '../../menus/online_menu_footer.dart'
     show menuPageWithFooter, onlineQueueButton;
 import '../../menus/online_page_cancel.dart' show pageRouteOf;
+import '../../menus/online_save_flow.dart'
+    show guardOnlineLibrarySave, guardOnlinePlaylistSave;
 import '../cloud_kinds.dart';
 import '../cloud_routes.dart';
 import 'cloud_play.dart';
@@ -367,19 +369,28 @@ Future<void> openCloudCardMenu(
       );
     }
 
-    Future<void> save(BuildContext ctx) async {
-      final songs = await fetchTracks();
-      if (songs == null || !ctx.mounted) return;
-      await _saveAsNewPlaylist(
-        container,
-        ctx,
+    Future<void> save(BuildContext ctx) => guardOnlinePlaylistSave(
+      container,
+      (
         accountUid: accountUid,
-        accountName: accountName,
-        title: title,
+        kind: kind,
         isPlaylist: isPlaylist,
-        songs: songs,
-      );
-    }
+        remoteId: id,
+      ),
+      () async {
+        final songs = await fetchTracks();
+        if (songs == null || !ctx.mounted) return;
+        await _saveAsNewPlaylist(
+          container,
+          ctx,
+          accountUid: accountUid,
+          accountName: accountName,
+          title: title,
+          isPlaylist: isPlaylist,
+          songs: songs,
+        );
+      },
+    );
 
     final spec = MenuSpec(
       header: MenuHeader(
@@ -540,14 +551,23 @@ Future<void> openCloudAddToMenu(
           songs: songs,
           label: title,
         ),
-        save: (ctx) => _saveAsNewPlaylist(
+        save: (ctx) => guardOnlinePlaylistSave(
           container,
-          ctx,
-          accountUid: accountUid,
-          accountName: accountName,
-          title: title,
-          isPlaylist: isPlaylist,
-          songs: songs,
+          (
+            accountUid: accountUid,
+            kind: kind,
+            isPlaylist: isPlaylist,
+            remoteId: remoteId ?? 'title:$title',
+          ),
+          () => _saveAsNewPlaylist(
+            container,
+            ctx,
+            accountUid: accountUid,
+            accountName: accountName,
+            title: title,
+            isPlaylist: isPlaylist,
+            songs: songs,
+          ),
         ),
       ),
     );
@@ -681,14 +701,25 @@ Future<List<CloudSongItem>?> _loadCardTracks(
     if (isPlaylist) {
       final res = await service.playlist(accountUid, id, cancel: cancel);
       result = switch (res) {
-        BrowseItems(:final value) => BrowseItems(value.songs),
+        BrowseItems(:final value)
+            when value.playlist.accountUid == accountUid &&
+                value.playlist.id == id =>
+          BrowseItems(value.songs),
+        BrowseItems() => const BrowseFailure(
+          SourceError(SourceErrorKind.protocol),
+        ),
         BrowseOffline() => const BrowseOffline(),
         BrowseFailure(:final error) => BrowseFailure(error),
       };
     } else {
       final res = await service.album(accountUid, id, cancel: cancel);
       result = switch (res) {
-        BrowseItems(:final value) => BrowseItems(value.songs),
+        BrowseItems(:final value)
+            when value.album.accountUid == accountUid && value.album.id == id =>
+          BrowseItems(value.songs),
+        BrowseItems() => const BrowseFailure(
+          SourceError(SourceErrorKind.protocol),
+        ),
         BrowseOffline() => const BrowseOffline(),
         BrowseFailure(:final error) => BrowseFailure(error),
       };
@@ -881,7 +912,7 @@ Future<void> _saveCardToLibrary(
   required bool isPlaylist,
   String? albumArtist,
   int? year,
-}) => guardCloudLibrarySave(
+}) => guardOnlineLibrarySave(
   container,
   (accountUid: accountUid, kind: savedKind, remoteId: id),
   () async {
@@ -906,9 +937,16 @@ Future<void> _saveCardToLibrary(
         final res = await service.playlist(accountUid, id, cancel: cancel);
         switch (res) {
           case BrowseItems(:final value):
-            resolvedTitle = value.playlist.name;
-            declaredCount = value.playlist.songCount;
-            result = BrowseItems(value.songs);
+            if (value.playlist.accountUid != accountUid ||
+                value.playlist.id != id) {
+              result = const BrowseFailure(
+                SourceError(SourceErrorKind.protocol),
+              );
+            } else {
+              resolvedTitle = value.playlist.name;
+              declaredCount = value.playlist.songCount;
+              result = BrowseItems(value.songs);
+            }
           case BrowseOffline():
             result = const BrowseOffline();
           case BrowseFailure(:final error):
@@ -918,12 +956,18 @@ Future<void> _saveCardToLibrary(
         final res = await service.album(accountUid, id, cancel: cancel);
         switch (res) {
           case BrowseItems(:final value):
-            resolvedTitle = value.album.title;
-            resolvedArtistLine =
-                value.album.artist?.trim() ?? albumArtist?.trim() ?? '';
-            resolvedYear = value.album.year ?? year;
-            declaredCount = value.album.songCount;
-            result = BrowseItems(value.songs);
+            if (value.album.accountUid != accountUid || value.album.id != id) {
+              result = const BrowseFailure(
+                SourceError(SourceErrorKind.protocol),
+              );
+            } else {
+              resolvedTitle = value.album.title;
+              resolvedArtistLine =
+                  value.album.artist?.trim() ?? albumArtist?.trim() ?? '';
+              resolvedYear = value.album.year ?? year;
+              declaredCount = value.album.songCount;
+              result = BrowseItems(value.songs);
+            }
           case BrowseOffline():
             result = const BrowseOffline();
           case BrowseFailure(:final error):

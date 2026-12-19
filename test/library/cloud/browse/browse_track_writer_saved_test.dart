@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' show Value, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide SavedItems;
@@ -459,7 +461,8 @@ void main() {
 
     test('BrowseTrackWriter methods can be overridden by fakes', () async {
       final fake = _FakeBrowseTrackWriter();
-      final saved = await fake.saveItem(
+      final BrowseTrackWriter typed = fake;
+      final saved = await typed.saveItem(
         accountUid,
         kind: SavedItemKind.album,
         remoteId: 'al-f',
@@ -470,7 +473,7 @@ void main() {
       );
       expect(saved.added, 1);
       expect(
-        await fake.refreshSavedItem(
+        await typed.refreshSavedItem(
           accountUid,
           kind: SavedItemKind.album,
           remoteId: 'al-f',
@@ -481,19 +484,132 @@ void main() {
         ),
         isNotNull,
       );
-      final pl = await fake.saveAsNewPlaylist(
+      final pl = await typed.saveAsNewPlaylist(
         accountUid,
         name: 'Mix',
         songs: [_song(accountUid, 'f-1')],
       );
       expect(
-        await fake.undoSaveAsNewPlaylist(pl.playlistUid, const []),
+        await typed.undoSaveAsNewPlaylist(pl.playlistUid, const []),
         isTrue,
       );
       expect(fake.saveCalls, 1);
       expect(fake.refreshCalls, 1);
       expect(fake.savePlaylistCalls, 1);
       expect(fake.undoPlaylistCalls, 1);
+    });
+
+    test('saveItem and refreshSavedItem roll back tracks and holds when saved_item_tracks insert aborts', () async {
+      const triggerSql =
+          'CREATE TRIGGER abort_saved_item_tracks '
+          'BEFORE INSERT ON saved_item_tracks '
+          "BEGIN SELECT RAISE(ABORT, 'abort saved_item_tracks'); END";
+      await db.customStatement(triggerSql);
+
+      final s1 = _song(accountUid, 'ab-1');
+      final s2 = _song(accountUid, 'ab-2');
+
+      await expectLater(
+        () => writer.saveItem(
+          accountUid,
+          kind: SavedItemKind.album,
+          remoteId: 'al-ab',
+          snapshot: _albumSnap,
+          songs: [s1],
+          complete: true,
+          capped: false,
+        ),
+        throwsA(anything),
+      );
+      expect(await db.select(db.tracks).get(), isEmpty);
+      expect(await db.select(db.savedItems).get(), isEmpty);
+      expect(await db.select(db.savedItemTracks).get(), isEmpty);
+
+      // Drop trigger, seed saved album with s1, then re-arm trigger for refresh.
+      await db.customStatement('DROP TRIGGER abort_saved_item_tracks');
+      await writer.saveItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-ab',
+        snapshot: _albumSnap,
+        songs: [s1],
+        complete: true,
+        capped: false,
+      );
+      await db.customStatement(triggerSql);
+
+      clock += 50;
+      await expectLater(
+        () => writer.refreshSavedItem(
+          accountUid,
+          kind: SavedItemKind.album,
+          remoteId: 'al-ab',
+          snapshot: _albumSnap,
+          songs: [s1, s2],
+          complete: true,
+          capped: false,
+        ),
+        throwsA(anything),
+      );
+      final rows = await tracksByLocator();
+      expect(rows.keys, ['ab-1']);
+      expect(await db.select(db.savedItemTracks).get(), hasLength(1));
+
+      await db.customStatement('DROP TRIGGER abort_saved_item_tracks');
+      await expectLibraryMembershipInvariant(db);
+      await expectSavedItemInvariant(db);
+    });
+
+    test('refreshSavedItem respects mid-flight un-save via in-transaction re-check', () async {
+      final s1 = _song(accountUid, 'race-1');
+      final s2 = _song(accountUid, 'race-2');
+      await writer.saveItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-race',
+        snapshot: _albumSnap,
+        songs: [s1],
+        complete: true,
+        capped: false,
+      );
+
+      final ref = (
+        sourceUid: accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-race',
+      );
+      var fired = false;
+      Future<Unsave?>? unsaveFuture;
+      final racingWriter = BrowseTrackWriter(
+        db,
+        now: () {
+          if (!fired) {
+            fired = true;
+            unsaveFuture = savedItems.unsave(ref, clock + 10);
+            unawaited(unsaveFuture);
+          }
+          return clock + 50;
+        },
+      );
+
+      final result = await racingWriter.refreshSavedItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-race',
+        snapshot: _albumSnap,
+        songs: [s1, s2],
+        complete: true,
+        capped: false,
+      );
+      await unsaveFuture;
+
+      expect(fired, isTrue);
+      expect(result, isNull);
+      final rows = await tracksByLocator();
+      expect(rows.keys, ['race-1']);
+      expect(rows['race-1']!.inLibrary, 0);
+      await expectLibraryMembershipInvariant(db);
+      await expectSavedItemInvariant(db);
     });
   });
 
@@ -607,5 +723,40 @@ void main() {
         expect(await db.select(db.tracks).get(), isEmpty);
       },
     );
+
+    test('undoSaveAsNewPlaylist rolls back playlist deletion when releasing tracks aborts', () async {
+      final s1 = _song(accountUid, 'undo-ab-1');
+      final saved = await writer.saveAsNewPlaylist(
+        accountUid,
+        name: 'Atomic Mix',
+        songs: [s1],
+      );
+      expect(saved.addedToLibrary, hasLength(1));
+
+      await db.customStatement(
+        'CREATE TRIGGER abort_release_in_library '
+        'BEFORE UPDATE OF in_library ON tracks '
+        'WHEN new.in_library = 0 '
+        "BEGIN SELECT RAISE(ABORT, 'abort release'); END",
+      );
+
+      await expectLater(
+        () => writer.undoSaveAsNewPlaylist(
+          saved.playlistUid,
+          saved.addedToLibrary,
+        ),
+        throwsA(anything),
+      );
+
+      expect(
+        await PlaylistRepository(db).loadPlaylist(saved.playlistUid),
+        isNotNull,
+      );
+      expect((await tracksByLocator())['undo-ab-1']!.inLibrary, 1);
+
+      await db.customStatement('DROP TRIGGER abort_release_in_library');
+      await expectLibraryMembershipInvariant(db);
+      await expectSavedItemInvariant(db);
+    });
   });
 }

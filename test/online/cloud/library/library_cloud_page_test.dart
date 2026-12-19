@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -304,6 +306,24 @@ class _Env {
   final List<String> pushed;
 }
 
+class _GatedPlaylistWriter extends BrowseTrackWriter {
+  _GatedPlaylistWriter(super.db, this._gate);
+
+  final Completer<void> _gate;
+  int saveAsNewPlaylistCalls = 0;
+
+  @override
+  Future<SavedBrowsePlaylist> saveAsNewPlaylist(
+    String accountUid, {
+    required String name,
+    required List<CloudSongItem> songs,
+  }) async {
+    saveAsNewPlaylistCalls++;
+    await _gate.future;
+    return super.saveAsNewPlaylist(accountUid, name: name, songs: songs);
+  }
+}
+
 Future<_Env> _pumpSubsonic(
   WidgetTester tester, {
   List<CloudAccountView>? accounts,
@@ -311,6 +331,7 @@ Future<_Env> _pumpSubsonic(
   required Map<String, _FakeLibraryBrowse> adapters,
   OnlineLibraryLocators? libraryLocators,
   SavedItems? savedItems,
+  BrowseTrackWriter Function(AppDatabase db)? buildWriter,
   String initialLocation = '/online',
   bool useRealDetailRoutes = false,
   Future<void> Function(AppDatabase db, ProviderContainer container)?
@@ -376,7 +397,9 @@ Future<_Env> _pumpSubsonic(
         coverRequests.add(request);
         return null;
       }),
-      browseTrackWriterProvider.overrideWithValue(BrowseTrackWriter(db)),
+      browseTrackWriterProvider.overrideWithValue(
+        buildWriter?.call(db) ?? BrowseTrackWriter(db),
+      ),
       playbackCommandsProvider.overrideWithValue(commands),
       isCurrentTrackProvider.overrideWith((ref, id) => false),
       isPlayingProvider.overrideWithValue(false),
@@ -519,8 +542,6 @@ void main() {
       expect(find.text('Ed Sheeran'), findsOneWidget);
       expect(find.text('4 album'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Playlist'));
-      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Playlist'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Playlist'));
@@ -2010,22 +2031,37 @@ void main() {
   );
 
   testWidgets(
-    'Subsonic saved playlist page refreshes on open and logs refresh failure by type only',
+    'Subsonic saved playlist page refreshes on open, limits to at most two refreshes per visit, and logs refresh failure by type only',
     (tester) async {
       final song1 = _song('sub-1', 'pr-1', 'Levitating', 'Dua Lipa');
       final song2 = _song('sub-1', 'pr-2', 'Flowers', 'Miley Cyrus');
+      final song3 = _song('sub-1', 'pr-3', 'Espresso', 'Sabrina Carpenter');
+      final song4 = _song(
+        'sub-1',
+        'pr-4',
+        'Birds of a Feather',
+        'Billie Eilish',
+      );
       const playlistCard = CloudPlaylistCard(
         accountUid: 'sub-1',
         id: 'pl-ref',
         name: 'Workout Mix',
       );
+      var load = 0;
       final browse = _FakeLibraryBrowse(
-        onPlaylist: (_, _) async => Ok(
-          CloudPlaylistDetail(playlist: playlistCard, songs: [song1, song2]),
-        ),
+        onPlaylist: (_, _) async {
+          load++;
+          return Ok(
+            CloudPlaylistDetail(
+              playlist: playlistCard,
+              songs: [song1, song2, if (load >= 2) song3, if (load >= 3) song4],
+            ),
+          );
+        },
       );
 
-      // 1) Saved playlist refreshes on open and adds song2.
+      // 1) Saved playlist refreshes on open (1st) and 1st pull-to-refresh (2nd),
+      //    then 2nd pull-to-refresh (3rd load) is capped and does NOT add pr-4.
       final env = await _pumpSubsonic(
         tester,
         adapters: {'sub-1': browse},
@@ -2050,10 +2086,36 @@ void main() {
               );
         },
       );
-      final rows = await env.db.select(env.db.tracks).get();
+      var rows = await env.db.select(env.db.tracks).get();
       expect(
         rows.where((t) => t.inLibrary == 1).map((t) => t.locator),
         unorderedEquals(['pr-1', 'pr-2']),
+      );
+
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(load, 2);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(
+        rows.where((t) => t.inLibrary == 1).map((t) => t.locator),
+        unorderedEquals(['pr-1', 'pr-2', 'pr-3']),
+      );
+
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(load, 3);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(
+        rows.where((t) => t.inLibrary == 1).map((t) => t.locator),
+        unorderedEquals(['pr-1', 'pr-2', 'pr-3']),
       );
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 10));
@@ -2123,7 +2185,18 @@ void main() {
 
       final savedTracks = await env.db.select(env.db.tracks).get();
       expect(savedTracks.where((t) => t.inLibrary == 1), hasLength(1000));
-      expect(find.textContaining('1.000'), findsOneWidget);
+      expect(
+        find.text(
+          'Đã thêm 1.000 bài đầu của “Mega Mix” vào thư viện (tối đa 1.000 bài mỗi lần).',
+        ),
+        findsOneWidget,
+      );
+      final savedRow = (await env.db.select(env.db.savedItems).get()).single;
+      final snapshot = SavedItemSnapshot.fromJson(
+        jsonDecode(savedRow.snapshotJson) as Map<String, Object?>,
+      );
+      expect(snapshot.capped, isTrue);
+      expect(snapshot.trackCount, 1000);
 
       // Reopen and tap Bỏ khỏi thư viện at 200% text scale -> no overflow, both buttons reachable.
       await tester.longPress(find.text('Mega Mix'));
@@ -2135,6 +2208,447 @@ void main() {
       await tester.tap(find.text('Huỷ'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Subsonic short playlist response does not detach saved songs, while repeated entries matching declared count do',
+    (tester) async {
+      final songA = _song('sub-1', 'short-a', 'Song A', 'The Weeknd');
+      final songB = _song('sub-1', 'short-b', 'Song B', 'The Weeknd');
+      final songC = _song('sub-1', 'short-c', 'Song C', 'The Weeknd');
+      const playlistCard = CloudPlaylistCard(
+        accountUid: 'sub-1',
+        id: 'pl-short',
+        name: 'Short Mix',
+        songCount: 3,
+      );
+      var load = 0;
+      final browse = _FakeLibraryBrowse(
+        onPlaylist: (_, _) async {
+          load++;
+          return Ok(
+            CloudPlaylistDetail(
+              playlist: playlistCard,
+              // Load 1: short response (1 entry vs declared songCount 3).
+              // Load 2: complete uncapped list with repeated entry (3 entries == 3).
+              songs: load == 1 ? [songB] : [songB, songB, songC],
+            ),
+          );
+        },
+      );
+
+      final env = await _pumpSubsonic(
+        tester,
+        adapters: {'sub-1': browse},
+        initialLocation: cloudPlaylistPath('subsonic', 'sub-1', 'pl-short'),
+        useRealDetailRoutes: true,
+        beforePump: (db, container) async {
+          await container
+              .read(browseTrackWriterProvider)
+              .saveItem(
+                'sub-1',
+                kind: SavedItemKind.playlistRemote,
+                remoteId: 'pl-short',
+                snapshot: const SavedItemSnapshot(
+                  title: 'Short Mix',
+                  artistLine: '',
+                  trackCount: 1,
+                  capped: false,
+                ),
+                songs: [songA],
+                complete: true,
+                capped: false,
+              );
+        },
+      );
+
+      const ref = (
+        sourceUid: 'sub-1',
+        kind: SavedItemKind.playlistRemote,
+        remoteId: 'pl-short',
+      );
+      // Short response adds songB without detaching songA: impact is 2/2.
+      var rows = await env.db.select(env.db.tracks).get();
+      expect(
+        rows.where((t) => t.inLibrary == 1).map((t) => t.locator),
+        unorderedEquals(['short-a', 'short-b']),
+      );
+      expect(await env.container.read(savedItemsProvider).unsaveImpact(ref), (
+        leaving: 2,
+        total: 2,
+      ));
+
+      // Pull-to-refresh with 3 raw entries (repeated songB + songC) matching
+      // declared songCount 3: complete refresh detaches songA while keeping it
+      // in Library.
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pumpAndSettle();
+      expect(load, 2);
+      rows = await env.db.select(env.db.tracks).get();
+      expect(
+        rows.where((t) => t.inLibrary == 1).map((t) => t.locator),
+        unorderedEquals(['short-a', 'short-b', 'short-c']),
+      );
+      final liveHeld = await env.db
+          .customSelect(
+            'SELECT t.locator FROM saved_item_tracks sit '
+            'JOIN saved_items si ON si.id = sit.saved_item_id '
+            'JOIN tracks t ON t.id = sit.track_id '
+            'WHERE si.remote_id = ? AND sit.deleted_at IS NULL',
+            variables: [Variable.withString('pl-short')],
+          )
+          .get();
+      expect(
+        liveHeld.map((r) => r.read<String>('locator')),
+        unorderedEquals(['short-b', 'short-c']),
+      );
+      await expectLibraryMembershipInvariant(env.db);
+      await expectSavedItemInvariant(env.db);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
+    },
+  );
+
+  testWidgets(
+    'Subsonic overlapping Lưu thành playlist card and detail actions run only once and create one playlist',
+    (tester) async {
+      final gate = Completer<Result<CloudAlbumDetail, SourceError>>();
+      var fetchCount = 0;
+      const albumCard = CloudAlbumCard(
+        accountUid: 'sub-1',
+        id: 'al-pl-dbl',
+        title: 'After Hours',
+        artist: 'The Weeknd',
+        songCount: 1,
+      );
+      final song = _song('sub-1', 's-pl-dbl', 'Blinding Lights', 'The Weeknd');
+      final browse = _FakeLibraryBrowse(
+        onNewest: (_) async => const Ok(BrowsePage(items: [albumCard])),
+        onAlbum: (id, _) {
+          fetchCount++;
+          return gate.future;
+        },
+      );
+
+      final env = await _pumpSubsonic(tester, adapters: {'sub-1': browse});
+
+      await tester.longPress(find.text('After Hours'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu thành playlist'));
+      await tester.pumpAndSettle();
+      expect(fetchCount, 1);
+
+      // Reopen menu while first save-as-playlist fetch is still in flight.
+      await tester.longPress(find.text('After Hours'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu thành playlist'));
+      await tester.pumpAndSettle();
+      expect(fetchCount, 1);
+
+      gate.complete(Ok(CloudAlbumDetail(album: albumCard, songs: [song])));
+      await tester.pumpAndSettle();
+
+      final playlists = await env.db.select(env.db.playlists).get();
+      expect(playlists.where((p) => p.name == 'After Hours'), hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
+
+      // Detail Thêm vào… menu also guards overlapping "Lưu thành playlist mới".
+      final writeGate = Completer<void>();
+      late _GatedPlaylistWriter gatedWriter;
+      final detailEnv = await _pumpSubsonic(
+        tester,
+        adapters: {
+          'sub-1': _FakeLibraryBrowse(
+            onAlbum: (_, _) async =>
+                Ok(CloudAlbumDetail(album: albumCard, songs: [song])),
+          ),
+        },
+        initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-pl-dbl'),
+        useRealDetailRoutes: true,
+        buildWriter: (db) => gatedWriter = _GatedPlaylistWriter(db, writeGate),
+      );
+
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu thành playlist mới'));
+      await tester.pumpAndSettle();
+      expect(gatedWriter.saveAsNewPlaylistCalls, 1);
+
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu thành playlist mới'));
+      await tester.pumpAndSettle();
+      expect(gatedWriter.saveAsNewPlaylistCalls, 1);
+
+      writeGate.complete();
+      await tester.pumpAndSettle();
+      final detailPlaylists = await detailEnv.db
+          .select(detailEnv.db.playlists)
+          .get();
+      expect(
+        detailPlaylists.where((p) => p.name == 'After Hours'),
+        hasLength(1),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
+    },
+  );
+
+  testWidgets(
+    'Subsonic mismatched detail id does not refresh or save wrong collection, and re-tag notFound keeps songs',
+    (tester) async {
+      final oldAlbumSong = _song('sub-1', 'mm-al-1', 'Old Track', 'The Weeknd');
+      final newAlbumSong = _song(
+        'sub-1',
+        'mm-al-2',
+        'Wrong Track',
+        'The Weeknd',
+      );
+      final oldPlSong = _song('sub-1', 'mm-pl-1', 'Old Pl Track', 'Dua Lipa');
+      final newPlSong = _song('sub-1', 'mm-pl-2', 'Wrong Pl Track', 'Dua Lipa');
+      final retagSong = _song('sub-1', 'retag-1', 'Kept Track', 'The Weeknd');
+
+      // 1) Mismatched album detail id: request for al-ref returns al-new.
+      final albumEnv = await _pumpSubsonic(
+        tester,
+        adapters: {
+          'sub-1': _FakeLibraryBrowse(
+            onAlbum: (_, _) async => Ok(
+              CloudAlbumDetail(
+                album: const CloudAlbumCard(
+                  accountUid: 'sub-1',
+                  id: 'al-new',
+                  title: 'Wrong Album',
+                  artist: 'The Weeknd',
+                  songCount: 1,
+                ),
+                songs: [newAlbumSong],
+              ),
+            ),
+          ),
+        },
+        initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-ref'),
+        useRealDetailRoutes: true,
+        beforePump: (db, container) async {
+          await container
+              .read(browseTrackWriterProvider)
+              .saveItem(
+                'sub-1',
+                kind: SavedItemKind.album,
+                remoteId: 'al-ref',
+                snapshot: const SavedItemSnapshot(
+                  title: 'After Hours',
+                  artistLine: 'The Weeknd',
+                  trackCount: 1,
+                  capped: false,
+                ),
+                songs: [oldAlbumSong],
+                complete: true,
+                capped: false,
+              );
+        },
+      );
+      var rows = await albumEnv.db.select(albumEnv.db.tracks).get();
+      expect(rows.map((t) => t.locator), ['mm-al-1']);
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thư viện'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
+
+      // 2) Mismatched playlist detail id: request for pl-ref returns pl-new.
+      final plEnv = await _pumpSubsonic(
+        tester,
+        adapters: {
+          'sub-1': _FakeLibraryBrowse(
+            onPlaylist: (_, _) async => Ok(
+              CloudPlaylistDetail(
+                playlist: const CloudPlaylistCard(
+                  accountUid: 'sub-1',
+                  id: 'pl-new',
+                  name: 'Wrong Playlist',
+                  songCount: 1,
+                ),
+                songs: [newPlSong],
+              ),
+            ),
+          ),
+        },
+        initialLocation: cloudPlaylistPath('subsonic', 'sub-1', 'pl-ref'),
+        useRealDetailRoutes: true,
+        beforePump: (db, container) async {
+          await container
+              .read(browseTrackWriterProvider)
+              .saveItem(
+                'sub-1',
+                kind: SavedItemKind.playlistRemote,
+                remoteId: 'pl-ref',
+                snapshot: const SavedItemSnapshot(
+                  title: 'Road Trip',
+                  artistLine: '',
+                  trackCount: 1,
+                  capped: false,
+                ),
+                songs: [oldPlSong],
+                complete: true,
+                capped: false,
+              );
+        },
+      );
+      rows = await plEnv.db.select(plEnv.db.tracks).get();
+      expect(rows.map((t) => t.locator), ['mm-pl-1']);
+      await tester.tap(byIconButton('Thêm vào…'));
+      await tester.pumpAndSettle();
+      expect(find.text('Thư viện'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
+
+      // 3) Mismatched card save rejects response and writes nothing.
+      const card = CloudAlbumCard(
+        accountUid: 'sub-1',
+        id: 'al-card',
+        title: 'After Hours',
+        artist: 'The Weeknd',
+      );
+      final cardEnv = await _pumpSubsonic(
+        tester,
+        adapters: {
+          'sub-1': _FakeLibraryBrowse(
+            onNewest: (_) async => const Ok(BrowsePage(items: [card])),
+            onAlbum: (_, _) async => Ok(
+              CloudAlbumDetail(
+                album: const CloudAlbumCard(
+                  accountUid: 'sub-1',
+                  id: 'al-wrong',
+                  title: 'Wrong Album',
+                  artist: 'The Weeknd',
+                  songCount: 1,
+                ),
+                songs: [newAlbumSong],
+              ),
+            ),
+          ),
+        },
+      );
+      await tester.longPress(find.text('After Hours'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thêm vào thư viện'));
+      await tester.pumpAndSettle();
+      expect(await cardEnv.db.select(cardEnv.db.savedItems).get(), isEmpty);
+      expect(await cardEnv.db.select(cardEnv.db.tracks).get(), isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
+
+      // 4) Re-tag case: old album id returns notFound -> saved item keeps songs.
+      final retagEnv = await _pumpSubsonic(
+        tester,
+        adapters: {
+          'sub-1': _FakeLibraryBrowse(
+            onAlbum: (_, _) async =>
+                const Err(SourceError(SourceErrorKind.notFound)),
+          ),
+        },
+        initialLocation: cloudAlbumPath('subsonic', 'sub-1', 'al-retag'),
+        useRealDetailRoutes: true,
+        beforePump: (db, container) async {
+          await container
+              .read(browseTrackWriterProvider)
+              .saveItem(
+                'sub-1',
+                kind: SavedItemKind.album,
+                remoteId: 'al-retag',
+                snapshot: const SavedItemSnapshot(
+                  title: 'After Hours',
+                  artistLine: 'The Weeknd',
+                  trackCount: 1,
+                  capped: false,
+                ),
+                songs: [retagSong],
+                complete: true,
+                capped: false,
+              );
+        },
+      );
+      rows = await retagEnv.db.select(retagEnv.db.tracks).get();
+      expect(rows.where((t) => t.inLibrary == 1).map((t) => t.locator), [
+        'retag-1',
+      ]);
+      expect(
+        await retagEnv.container.read(savedItemsProvider).savedRemoteIds(
+          'sub-1',
+          SavedItemKind.album,
+          ['al-retag'],
+        ),
+        {'al-retag'},
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
+    },
+  );
+
+  testWidgets(
+    'Subsonic card save whose origin route is popped writes nothing',
+    (tester) async {
+      final gate = Completer<Result<CloudAlbumDetail, SourceError>>();
+      var fetchCount = 0;
+      const albumCard = CloudAlbumCard(
+        accountUid: 'sub-1',
+        id: 'al-pop',
+        title: 'After Hours',
+        artist: 'The Weeknd',
+        songCount: 1,
+      );
+      final song = _song('sub-1', 's-pop', 'Blinding Lights', 'The Weeknd');
+      final browse = _FakeLibraryBrowse(
+        onArtist: (_, _) async => const Ok(
+          CloudArtistDetail(
+            artist: CloudArtistCard(
+              accountUid: 'sub-1',
+              id: 'ar-pop',
+              name: 'The Weeknd',
+            ),
+            albums: [albumCard],
+          ),
+        ),
+        onAlbum: (_, _) {
+          fetchCount++;
+          return gate.future;
+        },
+      );
+
+      final env = await _pumpSubsonic(
+        tester,
+        adapters: {'sub-1': browse},
+        initialLocation: cloudArtistPath('subsonic', 'sub-1', 'ar-pop'),
+        useRealDetailRoutes: true,
+      );
+
+      await tester.ensureVisible(find.text('After Hours'));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('After Hours'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thêm vào thư viện'));
+      await tester.pumpAndSettle();
+      expect(fetchCount, 1);
+
+      // Pop the pushed artist detail route before the album fetch completes.
+      GoRouter.of(tester.element(find.text('After Hours'))).pop();
+      await tester.pumpAndSettle();
+
+      gate.complete(Ok(CloudAlbumDetail(album: albumCard, songs: [song])));
+      await tester.pumpAndSettle();
+
+      expect(await env.db.select(env.db.savedItems).get(), isEmpty);
+      expect(await env.db.select(env.db.tracks).get(), isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 10));
     },
   );
 }

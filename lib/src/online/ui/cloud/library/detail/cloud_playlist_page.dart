@@ -78,39 +78,7 @@ class _CloudPlaylistBody extends ConsumerStatefulWidget {
 }
 
 class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
-  static const _maxRefreshesPerVisit = 2;
-
-  (CloudKind, String, String)? _trackedKey;
-  int _refreshCount = 0;
-  CloudPlaylistDetail? _lastRefreshedDetail;
-
-  void _maybeRefresh(CloudPlaylistDetail detail) {
-    if (widget.kind != CloudKind.subsonic) return;
-    if (detail.playlist.accountUid != widget.account.uid) return;
-    if (detail.songs.isEmpty) return;
-    if (_refreshCount >= _maxRefreshesPerVisit) return;
-    if (identical(_lastRefreshedDetail, detail)) return;
-    _refreshCount++;
-    _lastRefreshedDetail = detail;
-    final container = ProviderScope.containerOf(context, listen: false);
-    unawaited(
-      Future<void>.microtask(() async {
-        if (!mounted) return;
-        await refreshCloudSavedCollection(
-          container,
-          kind: widget.kind,
-          accountUid: widget.account.uid,
-          remoteId: widget.playlistId,
-          isPlaylist: true,
-          title: detail.playlist.name,
-          artistLine: '',
-          declaredSongCount: detail.playlist.songCount,
-          songs: detail.songs,
-          log: _log,
-        );
-      }),
-    );
-  }
+  final _refresher = CloudSavedDetailRefresher();
 
   @override
   Widget build(BuildContext context) {
@@ -120,19 +88,29 @@ class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
     final playlistId = widget.playlistId;
     final accountUid = account.uid;
     final accountName = account.name;
-    final visitKey = (kind, accountUid, playlistId);
-    if (_trackedKey != visitKey) {
-      _trackedKey = visitKey;
-      _refreshCount = 0;
-      _lastRefreshedDetail = null;
-    }
+    _refresher.trackVisit(kind, accountUid, playlistId);
     final provider = cloudPlaylistDetailProvider((
       kind: kind.name,
       id: playlistId,
     ));
     final asyncDetail = ref.watch(provider);
     if (asyncDetail.value case BrowseItems<CloudPlaylistDetail>(:final value)) {
-      _maybeRefresh(value);
+      _refresher.maybeRefresh(
+        context,
+        isMounted: () => mounted,
+        detail: value,
+        kind: kind,
+        accountUid: accountUid,
+        remoteId: playlistId,
+        responseAccountUid: value.playlist.accountUid,
+        responseId: value.playlist.id,
+        isPlaylist: true,
+        title: value.playlist.name,
+        artistLine: '',
+        declaredSongCount: value.playlist.songCount,
+        songs: value.songs,
+        log: _log,
+      );
     }
     Future<void> refresh() => ref.read(provider.notifier).refresh();
     final listKey = 'cloud:playlist:$accountUid:$playlistId';
@@ -210,7 +188,9 @@ class _CloudPlaylistBodyState extends ConsumerState<_CloudPlaylistBody> {
                             kind: kind,
                             accountUid: accountUid,
                             accountName: accountName,
-                            remoteId: playlist.id,
+                            remoteId: playlist.id == playlistId
+                                ? playlistId
+                                : null,
                             title: playlist.name,
                             songCount: playlist.songCount,
                             isPlaylist: true,

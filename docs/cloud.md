@@ -354,7 +354,8 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   `maxPagedRows`), `CloudCover` (local hints -> `cloudBrowseCoverProvider`).
   `playCloudSongs`, `CloudFavoriteButton`, and queueing call
   `browseTrackWriterProvider.ensureTrack`. Saving a playlist (`_saveAsNewPlaylist`,
-  deduped, cap `maxPagedRows`) uses `browseTrackWriterProvider.saveAsNewPlaylist`,
+  deduped, cap `maxPagedRows`, guarded per item via `guardOnlinePlaylistSave`)
+  uses `browseTrackWriterProvider.saveAsNewPlaylist`,
   and its Undo action runs `undoSaveAsNewPlaylist` to delete the playlist and
   release newly added unheld songs in one transaction (reporting failure when
   the playlist is already gone). On Subsonic song menus (`openCloudSongMenu`),
@@ -367,13 +368,17 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   `savedItemsProvider.savedRemoteIds` (`menuLoadLimit` timeout; errors or
   timeouts omit the row and log type only): unsaved saves via
   `browseTrackWriterProvider.saveItem` + `saveItemAndSay` (deduped, cap
-  `maxPagedRows`, per-collection in-flight guard against double taps); saved
-  un-saves via `unsaveItemAndSay` (including saved items of tombstoned accounts
-  by UID; artist pages omit the row). Saved Subsonic `CloudAlbumPage` and
-  `CloudPlaylistPage` refresh on open via `refreshCloudSavedCollection` (at most
-  twice per visit, skipped for unsaved items, errors logged by type only); a
-  saved album whose Subsonic ID changed after server re-tagging keeps its songs
-  in v1. Both `CloudFavoriteButton` and `openCloudSongMenu` route favorites
+  `maxPagedRows`, shared per-collection in-flight guard `guardOnlineLibrarySave`,
+  rejecting mismatched response IDs); saved
+  un-saves via `unsaveItemAndSay` (artist pages omit the row; saved items of
+  tombstoned accounts are not reachable from cloud menus and can be un-saved by
+  UID through `SavedItemStore` when another path reaches them). Saved Subsonic
+  `CloudAlbumPage` and `CloudPlaylistPage` refresh on open via
+  `CloudSavedDetailRefresher` and `refreshCloudSavedCollection` (at most twice
+  per visit, skipped for unsaved items or mismatched response IDs, treating a
+  response as complete only when uncapped and received entry count matches
+  `songCount`, errors logged by type only); a saved album whose Subsonic ID
+  changed after server re-tagging keeps its songs in v1. Both `CloudFavoriteButton` and `openCloudSongMenu` route favorites
   through `favoriteAndSay` and `unfavoriteAndSay` (clearing
   `CloudFavoriteButton`'s optimistic state if the un-favorite dialog is
   cancelled).

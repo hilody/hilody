@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -15,18 +17,8 @@ import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../domain/contract/online_card.dart';
 import '../../../domain/paging/card_page_merge.dart' show maxPagedRows;
 import '../../../state/actions/online_library_state.dart' show savedItemKindOf;
+import '../../menus/online_save_flow.dart' show guardOnlineLibrarySave;
 import '../cloud_kinds.dart';
-
-/// Key for the per-collection in-flight guard on cloud library saves.
-typedef CloudLibrarySaveId = ({
-  String accountUid,
-  String kind,
-  String remoteId,
-});
-
-final _savingCloudToLibrary = Expando<Set<CloudLibrarySaveId>>(
-  'cloud library saves running',
-);
 
 /// Maps a cloud collection to its `saved_items.kind` value, or `null` when
 /// the cloud kind does not support saved collections (e.g. WebDAV).
@@ -36,22 +28,6 @@ String? cloudSavedItemKind(CloudKind kind, {required bool isPlaylist}) =>
         isPlaylist ? OnlineCardKind.playlist : OnlineCardKind.album,
       )
     : null;
-
-/// Runs [run] only if no library save for [id] is already in flight on
-/// [container]. A second tap while the first runs does nothing.
-Future<void> guardCloudLibrarySave(
-  ProviderContainer container,
-  CloudLibrarySaveId id,
-  Future<void> Function() run,
-) async {
-  final saving = _savingCloudToLibrary[container] ??= <CloudLibrarySaveId>{};
-  if (!saving.add(id)) return;
-  try {
-    await run();
-  } finally {
-    saving.remove(id);
-  }
-}
 
 /// Reads whether [ref] is saved locally, returning `null` on timeout or error
 /// (logging only the exception type) so callers never offer a wrong menu row.
@@ -103,7 +79,8 @@ prepareCloudSavedPayload({
   final toSave = unique.length > maxPagedRows
       ? unique.take(maxPagedRows).toList()
       : unique;
-  final complete = !capped;
+  final complete =
+      !capped && declaredSongCount != null && songs.length == declaredSongCount;
   return (
     songs: toSave,
     snapshot: SavedItemSnapshot(
@@ -131,7 +108,7 @@ Future<void> saveCloudSongsToLibrary(
   int? year,
   int? declaredSongCount,
   required List<CloudSongItem> songs,
-}) => guardCloudLibrarySave(
+}) => guardOnlineLibrarySave(
   container,
   (accountUid: accountUid, kind: savedKind, remoteId: remoteId),
   () => saveCloudSongsToLibraryGuarded(
@@ -149,7 +126,7 @@ Future<void> saveCloudSongsToLibrary(
 );
 
 /// Same as [saveCloudSongsToLibrary] when the caller already holds
-/// [guardCloudLibrarySave] (e.g. covering a card detail fetch beforehand).
+/// [guardOnlineLibrarySave] (e.g. covering a card detail fetch beforehand).
 Future<void> saveCloudSongsToLibraryGuarded(
   ProviderContainer container,
   BuildContext root, {
@@ -241,5 +218,76 @@ Future<void> refreshCloudSavedCollection(
         );
   } on Object catch (e) {
     log.warning('cloud saved item refresh failed: ${e.runtimeType}');
+  }
+}
+
+/// Tracks per-visit saved-collection refresh state for a cloud album or
+/// playlist detail page, capping refreshes at [maxPerVisit] distinct loaded
+/// detail payloads per `(kind, accountUid, remoteId)` visit.
+final class CloudSavedDetailRefresher {
+  CloudSavedDetailRefresher({this.maxPerVisit = 2});
+
+  final int maxPerVisit;
+
+  (CloudKind, String, String)? _trackedKey;
+  int _refreshCount = 0;
+  Object? _lastRefreshedDetail;
+
+  /// Resets the visit counters whenever `(kind, accountUid, remoteId)` changes.
+  void trackVisit(CloudKind kind, String accountUid, String remoteId) {
+    final key = (kind, accountUid, remoteId);
+    if (_trackedKey != key) {
+      _trackedKey = key;
+      _refreshCount = 0;
+      _lastRefreshedDetail = null;
+    }
+  }
+
+  /// Schedules a background refresh of an already-saved Subsonic collection
+  /// when [responseAccountUid] and [responseId] match the route and the visit
+  /// cap has not been reached.
+  void maybeRefresh(
+    BuildContext context, {
+    required bool Function() isMounted,
+    required Object detail,
+    required CloudKind kind,
+    required String accountUid,
+    required String remoteId,
+    required String responseAccountUid,
+    required String responseId,
+    required bool isPlaylist,
+    required String title,
+    required String artistLine,
+    int? year,
+    int? declaredSongCount,
+    required List<CloudSongItem> songs,
+    required Logger log,
+  }) {
+    if (kind != CloudKind.subsonic) return;
+    if (responseAccountUid != accountUid || responseId != remoteId) return;
+    if (songs.isEmpty) return;
+    if (_refreshCount >= maxPerVisit) return;
+    if (identical(_lastRefreshedDetail, detail)) return;
+    _refreshCount++;
+    _lastRefreshedDetail = detail;
+    final container = ProviderScope.containerOf(context, listen: false);
+    unawaited(
+      Future<void>.microtask(() async {
+        if (!isMounted()) return;
+        await refreshCloudSavedCollection(
+          container,
+          kind: kind,
+          accountUid: accountUid,
+          remoteId: remoteId,
+          isPlaylist: isPlaylist,
+          title: title,
+          artistLine: artistLine,
+          year: year,
+          declaredSongCount: declaredSongCount,
+          songs: songs,
+          log: log,
+        );
+      }),
+    );
   }
 }
