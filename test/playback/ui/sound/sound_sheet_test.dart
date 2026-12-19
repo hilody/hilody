@@ -63,7 +63,9 @@ void main() {
   ) async {
     await _pumpSheet(tester, size: const Size(800, 900));
     final sheet = tester.getRect(find.byType(SoundSheet));
-    expect(sheet.width, 800, reason: 'not a dialog on a wide mobile window');
+    // Still a bottom sheet on a wide mobile window, capped and centred.
+    expect(sheet.width, KLayout.sheet, reason: 'not a dialog');
+    expect(sheet.center.dx, 400);
     expect(sheet.bottom, greaterThan(850));
     expect(find.text('Sound'), findsOneWidget);
     expect(find.byIcon(KIcons.close), findsNothing);
