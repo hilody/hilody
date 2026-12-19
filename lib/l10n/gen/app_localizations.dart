@@ -5749,7 +5749,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarColourHint.
   ///
   /// In en, this message translates to:
-  /// **'Shared by every style, except plugin styles that keep their own colours.'**
+  /// **'Shared by every style, except skins that keep their own colours.'**
   String get settingsSeekBarColourHint;
 
   /// No description provided for @settingsSeekBarColourReset.
@@ -13944,7 +13944,7 @@ abstract class AppLocalizations {
   /// No description provided for @pluginsReasonSeekbarCode.
   ///
   /// In en, this message translates to:
-  /// **'{detail}: a seek bar plugin cannot contain code'**
+  /// **'{detail}: a skin cannot contain code'**
   String pluginsReasonSeekbarCode(String detail);
 
   /// No description provided for @pluginsReasonAssetMissing.

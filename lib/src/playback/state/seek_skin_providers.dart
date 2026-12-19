@@ -232,8 +232,8 @@ SeekSkinStyleKey seekSkinStyleKey(InstalledSkinSeekStyle style, double dpr) =>
 /// The decoded images of an installed seek bar skin, read through
 /// [InstalledSkinSeekStyle.readAsset].
 ///
-/// Uses the same concurrency queue (at most two decodes at once), single
-/// timeout retry, and disposal contract as [seekSkinProvider]. Each asset read
+/// Runs through the shared decode concurrency queue (at most two decodes at
+/// once), single timeout retry, and disposal contract. Each asset read
 /// is bounded by [SeekSkinLoader.timeBox], routing expiry or a reader
 /// [TimeoutException] through the timeout retry path so hung reads cannot
 /// starve the queue. Stamps already in [skinDecodeFailuresProvider] short-
@@ -367,8 +367,8 @@ class HeldSkinPackage {
 }
 
 /// The decoded skin of a package that is not installed yet, for the preview
-/// on the install screen. Same queue and disposal contract as
-/// [seekSkinProvider].
+/// on the install screen. Uses the same queue and disposal contract as
+/// [seekSkinStyleProvider].
 final packageSkinProvider = FutureProvider.autoDispose
     .family<DecodedSkin, HeldSkinPackage>((ref, package) async {
       final loader = ref.read(seekSkinLoaderProvider);

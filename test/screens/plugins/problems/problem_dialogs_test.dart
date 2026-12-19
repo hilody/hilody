@@ -15,6 +15,7 @@ import 'package:hilody/src/plugins/domain/package/seekbar_spec_read.dart';
 import 'package:hilody/src/screens/plugins/install/package_controller.dart';
 import 'package:hilody/src/screens/plugins/install/package_flow.dart';
 import 'package:hilody/src/screens/plugins/problems/problem_texts.dart';
+import 'package:hilody/src/screens/skins/problems/skin_problem_dialog.dart';
 
 import '../support/install_fixtures.dart';
 
@@ -489,18 +490,36 @@ void main() {
         );
       });
 
-      testWidgets('a seek bar package with code says it cannot have any', (
+      testWidgets('a skin package with code says a skin cannot contain code', (
         tester,
       ) async {
+        final en = AppLocalizationsEn();
+        final vi = AppLocalizationsVi();
+        final enProblem = skinProblemOfPrepareFailure(
+          en,
+          const PackageUnreadable(CodeNotAllowed('src/main.js')),
+          subject: 'bad-skin.zip',
+          isFile: true,
+        );
+        expect(enProblem, isNotNull);
+        expect(enProblem!.reasons, ['src/main.js: a skin cannot contain code']);
+        final viProblem = skinProblemOfPrepareFailure(
+          vi,
+          const PackageUnreadable(CodeNotAllowed('src/main.js')),
+          subject: 'bad-skin.zip',
+          isFile: true,
+        );
+        expect(viProblem!.reasons, ['src/main.js: skin không được có mã']);
+
         final ops = FakeInstallOps();
-        await _open(
+        await pumpFlowHost(
           tester,
-          ops,
-          () => const Err(PackageUnreadable(CodeNotAllowed('src/main.js'))),
-          wide: wide,
+          ops: ops,
+          size: wide ? wideWindow : narrowWindow,
+          onTap: (BuildContext c) => showSkinProblemDialog(c, enProblem),
         );
         expect(
-          find.text('src/main.js: a seek bar plugin cannot contain code'),
+          find.text('src/main.js: a skin cannot contain code'),
           findsOneWidget,
         );
       });

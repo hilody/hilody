@@ -1239,7 +1239,7 @@
   "pluginsRemoveKeepCovers": "Covers already downloaded for those songs",
   "pluginsRemoveKeep": "Kept",
   "pluginsPageConnectionRow": "Requests at once, spacing",
-  "pluginsReasonSeekbarCode": "{detail}: a seek bar plugin cannot contain code",
+  "pluginsReasonSeekbarCode": "{detail}: a skin cannot contain code",
   "@pluginsReasonSeekbarCode": {
     "placeholders": {
       "detail": {

@@ -3122,7 +3122,7 @@
     }
   },
   "settingsSeekBarColourTitle": "Colour",
-  "settingsSeekBarColourHint": "Shared by every style, except plugin styles that keep their own colours.",
+  "settingsSeekBarColourHint": "Shared by every style, except skins that keep their own colours.",
   "settingsSeekBarColourReset": "Reset colour: App colour · One colour",
   "settingsSeekBarColourResetDone": "Colour reset.",
   "settingsSeekBarColourUndo": "Undo",
@@ -7149,7 +7149,7 @@
   "pluginsRemoveKeepCovers": "Covers already downloaded for those songs",
   "pluginsRemoveKeep": "Kept",
   "pluginsPageConnectionRow": "Requests at once, spacing",
-  "pluginsReasonSeekbarCode": "{detail}: a seek bar plugin cannot contain code",
+  "pluginsReasonSeekbarCode": "{detail}: a skin cannot contain code",
   "@pluginsReasonSeekbarCode": {
     "placeholders": {
       "detail": {

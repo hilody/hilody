@@ -2,10 +2,9 @@ import 'dart:typed_data';
 
 import 'image_header.dart';
 import 'lottie_rules.dart';
-import 'package_limits.dart';
+import 'package_limits.dart' show assetFileName;
 import 'package_problem.dart';
 import 'seekbar_spec.dart';
-import 'zip_reader.dart';
 
 /// The bare file name of a package path `assets/<name>`, or null when [path]
 /// is not one.
@@ -26,43 +25,6 @@ Set<String> referencedAssets(SeekbarSpec spec) {
     },
     ?spec.emitter?.image,
   };
-}
-
-/// The assets a seekbar package keeps: the files [spec] names, inflated from
-/// [contents] and checked, by bare file name. A package that carries code, is
-/// over its caps, or lacks or breaks a named file is refused. Files the spec
-/// does not name are dropped (never inflated).
-Map<String, Uint8List> readSeekbarAssets({
-  required SeekbarSpec spec,
-  required ZipContents contents,
-  required int zipSize,
-}) {
-  if (contents.scripts.isNotEmpty) {
-    // Seekbar plugins carry no code.
-    final first = (contents.scripts.keys.toList()..sort()).first;
-    throw PackageProblemError(CodeNotAllowed('src/$first'));
-  }
-  if (zipSize > maxSeekbarPackageBytes) {
-    throw const PackageProblemError(PackageTooLarge());
-  }
-  final assets = <String, Uint8List>{};
-  for (final path in referencedAssets(spec)) {
-    final name = assetNameOf(path);
-    final entry = name == null ? null : contents.assetHeaders[name];
-    if (name == null || entry == null) {
-      throw PackageProblemError(MissingAsset(path));
-    }
-    assets[name] = entry.inflate(assetByteCap(name));
-  }
-  var unpacked = contents.manifest.length + (contents.icon?.length ?? 0);
-  for (final data in assets.values) {
-    unpacked += data.length;
-  }
-  if (unpacked > maxSeekbarUnpackedBytes) {
-    throw const PackageProblemError(PackageTooLarge());
-  }
-  checkSeekbarAssets(spec, assets);
-  return Map.unmodifiable(assets);
 }
 
 /// The first Lottie rule [thumb]'s file [bytes] breaks, or null.

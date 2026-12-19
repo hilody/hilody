@@ -1,6 +1,14 @@
 import 'dart:io';
 
-import 'package:drift/drift.dart' show MigrationStrategy, driftRuntimeOptions;
+import 'package:drift/drift.dart'
+    show
+        ApplyInterceptor,
+        MigrationStrategy,
+        OpeningDetails,
+        QueryExecutor,
+        QueryExecutorUser,
+        QueryInterceptor,
+        driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
@@ -71,12 +79,13 @@ void main() {
       return d;
     }
 
-    void seedFrozenV3(
-      File target, {
+    void seedFrozenVersion(
+      File target,
+      int version, {
       void Function(sqlite.Database)? mutate,
       bool deleteMode = false,
     }) {
-      final schemaSql = File('test/database/fixtures/schema_v3.sql')
+      final schemaSql = File('test/database/fixtures/schema_v$version.sql')
           .readAsStringSync();
       final raw = sqlite.sqlite3.open(target.path);
       try {
@@ -90,6 +99,12 @@ void main() {
         raw.close();
       }
     }
+
+    void seedFrozenV3(
+      File target, {
+      void Function(sqlite.Database)? mutate,
+      bool deleteMode = false,
+    }) => seedFrozenVersion(target, 3, mutate: mutate, deleteMode: deleteMode);
 
     Future<int> userVersionOf(AppDatabase db) async =>
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
@@ -108,6 +123,8 @@ void main() {
       expect(await userVersionOf(reopened), 4);
     });
 
+    // v4 has no DDL change over v3; the next schema bump with DDL changes turns
+    // this into a v3-minus-new-objects assertion (like schema_v3_migration_test).
     test('frozen schema_v3 fixture equals reference schema', () async {
       final ref = openTestDb();
       addTearDown(ref.close);
@@ -221,6 +238,68 @@ void main() {
       expect(afterReopen.read<int>('n'), 2);
     });
 
+    for (final fromVersion in [1, 2]) {
+      test(
+        'v$fromVersion DB with seekbar rows upgrades to v4, removes seekbar rows/data/dirs and keeps other plugins',
+        () async {
+          final seekbarDir = createPluginPackageDir(_seekbarId1, 'v1-1000');
+          final lyricsDir = createPluginPackageDir(_lyricsId, 'v1-1000');
+          seedFrozenVersion(
+            file,
+            fromVersion,
+            mutate: (raw) {
+              insertPlugin(
+                raw,
+                installId: _seekbarId1,
+                kind: 'seekbar',
+                name: 'Legacy Seekbar',
+                packageDir: 'v1-1000',
+                withData: true,
+              );
+              insertPlugin(
+                raw,
+                installId: _lyricsId,
+                kind: 'lyrics',
+                name: 'LRCLIB',
+                withData: true,
+              );
+            },
+          );
+
+          final upgraded = AppDatabase.file(file);
+          addTearDown(upgraded.close);
+          expect(await userVersionOf(upgraded), 4);
+          await upgraded.verifySchemaMatchesReference();
+
+          final remaining = await upgraded
+              .customSelect(
+                'SELECT install_id, kind FROM plugins ORDER BY install_id',
+              )
+              .get();
+          expect(
+            [
+              for (final r in remaining)
+                (r.read<String>('install_id'), r.read<String>('kind')),
+            ],
+            [(_lyricsId, 'lyrics')],
+          );
+          final remainingData = await upgraded
+              .customSelect('SELECT install_id FROM plugin_data')
+              .get();
+          expect(
+            [for (final r in remainingData) r.read<String>('install_id')],
+            [_lyricsId],
+          );
+          expect(seekbarDir.existsSync(), isFalse);
+          expect(
+            Directory('${dir.path}/plugins/$_seekbarId1').existsSync(),
+            isFalse,
+          );
+          expect(lyricsDir.existsSync(), isTrue);
+        },
+      );
+    }
+
     test('migration v4 is idempotent when re-run on v3 with no seekbar rows or missing dirs', () async {
       final lyricsDir = createPluginPackageDir(_lyricsId, 'v1-1000');
       seedFrozenV3(
@@ -267,17 +346,28 @@ void main() {
     });
 
     test('migration v4 ignores bad install_id / package_dir shapes and never follows symlinks', () async {
-      final outside = Directory('${dir.path}/outside_secret')..createSync();
-      final secretFile = File('${outside.path}/keep.txt')
-        ..writeAsStringSync('keep');
-      final pluginsDir = Directory('${dir.path}/plugins')..createSync();
-      Link('${pluginsDir.path}/$_seekbarSymlinkId').createSync(outside.path);
-      final escapingTarget = Directory('${dir.path}/escape_target')
+      // Every outside target contains a real `v1-1000/keep.txt` so a buggy
+      // cleanup that only deletes version folders would still remove it.
+      final outsideParent = Directory('${dir.path}/outside_secret')
         ..createSync();
-      File('${escapingTarget.path}/keep.txt').writeAsStringSync('keep');
+      final outsideParentVersion = Directory('${outsideParent.path}/v1-1000')
+        ..createSync();
+      final outsideParentSecret = File('${outsideParentVersion.path}/keep.txt')
+        ..writeAsStringSync('keep');
+
+      final escapingVersionTarget = Directory('${dir.path}/escape_target')
+        ..createSync();
+      final escapingVersionSecret = File(
+        '${escapingVersionTarget.path}/keep.txt',
+      )..writeAsStringSync('keep');
+
+      final pluginsDir = Directory('${dir.path}/plugins')..createSync();
+      final parentSymlink = Link('${pluginsDir.path}/$_seekbarSymlinkId')
+        ..createSync(outsideParent.path);
       final validParent = Directory('${pluginsDir.path}/$_seekbarId1')
         ..createSync();
-      Link('${validParent.path}/v1-1000').createSync(escapingTarget.path);
+      final versionSymlink = Link('${validParent.path}/v1-1000')
+        ..createSync(escapingVersionTarget.path);
 
       seedFrozenV3(
         file,
@@ -300,8 +390,15 @@ void main() {
             raw,
             installId: _seekbarId1,
             kind: 'seekbar',
+            name: 'Symlink Version',
+            packageDir: 'v1-1000',
+          );
+          insertPlugin(
+            raw,
+            installId: _seekbarId2,
+            kind: 'seekbar',
             name: 'Bad Package Dir',
-            packageDir: '../../outside_secret',
+            packageDir: '../../outside_secret/v1-1000',
           );
         },
       );
@@ -314,10 +411,89 @@ void main() {
           .get();
       expect(rows, isEmpty);
 
-      // External targets and symlinked directories were never deleted.
-      expect(secretFile.existsSync(), isTrue);
-      expect(File('${escapingTarget.path}/keep.txt').existsSync(), isTrue);
+      // External targets and symlink entries themselves were never deleted.
+      expect(outsideParentSecret.existsSync(), isTrue);
+      expect(escapingVersionSecret.existsSync(), isTrue);
+      expect(
+        FileSystemEntity.typeSync(parentSymlink.path, followLinks: false),
+        FileSystemEntityType.link,
+      );
+      expect(
+        FileSystemEntity.typeSync(versionSymlink.path, followLinks: false),
+        FileSystemEntityType.link,
+      );
     });
+
+    test(
+      'migration v4 never follows a symlinked plugins root directory',
+      () async {
+        final outsideRoot = Directory('${dir.path}/outside_plugins_root')
+          ..createSync();
+        final targetFile =
+            File('${outsideRoot.path}/$_seekbarId1/v1-1000/keep.txt')
+              ..createSync(recursive: true)
+              ..writeAsStringSync('keep');
+        final pluginsLink = Link('${dir.path}/plugins')
+          ..createSync(outsideRoot.path);
+
+        seedFrozenV3(
+          file,
+          mutate: (raw) {
+            insertPlugin(
+              raw,
+              installId: _seekbarId1,
+              kind: 'seekbar',
+              name: 'Neon',
+              packageDir: 'v1-1000',
+            );
+          },
+        );
+
+        final upgraded = AppDatabase.file(file);
+        addTearDown(upgraded.close);
+        expect(await userVersionOf(upgraded), 4);
+        expect(targetFile.existsSync(), isTrue);
+        expect(
+          FileSystemEntity.typeSync(pluginsLink.path, followLinks: false),
+          FileSystemEntityType.link,
+        );
+      },
+    );
+
+    test(
+      'best-effort cleanup swallows pragma_database_list errors after commit',
+      () async {
+        final seekbarDir = createPluginPackageDir(_seekbarId1, 'v1-1000');
+        seedFrozenV3(
+          file,
+          mutate: (raw) {
+            insertPlugin(
+              raw,
+              installId: _seekbarId1,
+              kind: 'seekbar',
+              name: 'Neon',
+              packageDir: 'v1-1000',
+            );
+          },
+        );
+
+        final spy = _FailDatabaseListInterceptor();
+        final upgraded = AppDatabase(
+          NativeDatabase(file, setup: configureConnection).interceptWith(spy),
+        );
+        addTearDown(upgraded.close);
+        expect(await userVersionOf(upgraded), 4);
+        expect(spy.failedDatabaseList, isTrue);
+        final rows = await upgraded
+            .customSelect(
+              "SELECT install_id FROM plugins WHERE kind = 'seekbar'",
+            )
+            .get();
+        expect(rows, isEmpty);
+        // Dir remains because lookup failed, while migration itself succeeded.
+        expect(seekbarDir.existsSync(), isTrue);
+      },
+    );
 
     test('too-new database (v5) is refused unchanged', () async {
       final nextVersion = AppDatabase.currentSchemaVersion + 1;
@@ -421,4 +597,41 @@ class _RawCheckDatabase extends AppDatabase {
     onUpgrade: (_, _, _) async {},
     beforeOpen: (_) async {},
   );
+}
+
+class _FailDatabaseListInterceptor extends QueryInterceptor {
+  bool failedDatabaseList = false;
+
+  @override
+  Future<bool> ensureOpen(QueryExecutor executor, QueryExecutorUser user) =>
+      executor.ensureOpen(_InterceptedUser(user, this));
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    if (statement.toLowerCase().contains('pragma_database_list')) {
+      failedDatabaseList = true;
+      return Future<List<Map<String, Object?>>>.error(
+        StateError('simulated pragma_database_list failure'),
+      );
+    }
+    return executor.runSelect(statement, args);
+  }
+}
+
+class _InterceptedUser implements QueryExecutorUser {
+  _InterceptedUser(this._inner, this._interceptor);
+
+  final QueryExecutorUser _inner;
+  final QueryInterceptor _interceptor;
+
+  @override
+  int get schemaVersion => _inner.schemaVersion;
+
+  @override
+  Future<void> beforeOpen(QueryExecutor executor, OpeningDetails details) =>
+      _inner.beforeOpen(executor.interceptWith(_interceptor), details);
 }

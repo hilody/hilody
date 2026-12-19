@@ -241,17 +241,36 @@ void main() {
       expect(find.text('Neon'), findsNothing);
     });
 
-    testWidgets('a retired plugin:<id> stored value falls back to Bars', (
-      tester,
-    ) async {
-      await pump(
-        tester,
-        FakeInstalledSeekStyles([sampleStyle('neon')]),
-        stored: 'plugin:${sampleId('neon')}',
-      );
-      expect(find.text('Bars'), findsOneWidget);
-      expect(find.text('Neon'), findsNothing);
-    });
+    testWidgets(
+      'a retired plugin:<id> stored value falls back to Bars even while skins load or match the id',
+      (tester) async {
+        const retiredId = 'plugin-11111111111111111111111111111111';
+        const stored = 'plugin:$retiredId';
+
+        // While skins are loading, a real skin:<id> renders empty (tested
+        // above), whereas a retired plugin:<id> decodes straight to Bars.
+        await pump(tester, FakeInstalledSeekStyles(null), stored: stored);
+        expect(find.text('Bars'), findsOneWidget);
+
+        // Even if an entry carried the same id, plugin:<id> never resolves to it.
+        final neon = sampleStyle('neon');
+        final fakePluginIdSkin = InstalledSkinSeekStyle(
+          installId: retiredId,
+          name: 'Retired Plugin Name',
+          version: neon.version,
+          sha256: neon.sha256,
+          revision: neon.revision,
+          spec: neon.spec,
+        );
+        await pump(
+          tester,
+          FakeInstalledSeekStyles([fakePluginIdSkin]),
+          stored: stored,
+        );
+        expect(find.text('Bars'), findsOneWidget);
+        expect(find.text('Retired Plugin Name'), findsNothing);
+      },
+    );
   });
 
   testWidgets('Seek bar row shows the style and opens its page', (

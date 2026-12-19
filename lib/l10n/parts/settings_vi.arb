@@ -143,7 +143,7 @@
     }
   },
   "settingsSeekBarColourTitle": "Màu",
-  "settingsSeekBarColourHint": "Dùng chung cho mọi kiểu, trừ kiểu plugin đang giữ màu riêng.",
+  "settingsSeekBarColourHint": "Dùng chung cho mọi kiểu, trừ skin đang giữ màu riêng.",
   "settingsSeekBarColourReset": "Đặt lại màu: Màu app · Một màu",
   "settingsSeekBarColourResetDone": "Đã đặt lại màu.",
   "settingsSeekBarColourUndo": "Hoàn tác",

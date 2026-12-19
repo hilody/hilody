@@ -379,8 +379,8 @@ class AppDatabase extends $AppDatabase {
         });
         await _ensureWalMode();
         if (removedSeekbarPlugins.isNotEmpty) {
-          await deleteRemovedSeekbarPluginDirs(
-            await databaseFilePath(this),
+          await cleanUpRemovedSeekbarPluginDirs(
+            () => databaseFilePath(this),
             removedSeekbarPlugins,
           );
         }

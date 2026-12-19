@@ -3109,7 +3109,7 @@
     }
   },
   "settingsSeekBarColourTitle": "Màu",
-  "settingsSeekBarColourHint": "Dùng chung cho mọi kiểu, trừ kiểu plugin đang giữ màu riêng.",
+  "settingsSeekBarColourHint": "Dùng chung cho mọi kiểu, trừ skin đang giữ màu riêng.",
   "settingsSeekBarColourReset": "Đặt lại màu: Màu app · Một màu",
   "settingsSeekBarColourResetDone": "Đã đặt lại màu.",
   "settingsSeekBarColourUndo": "Hoàn tác",
@@ -7114,7 +7114,7 @@
   "pluginsRemoveKeepCovers": "Ảnh bìa đã tải của các bài đó",
   "pluginsRemoveKeep": "Vẫn giữ",
   "pluginsPageConnectionRow": "Yêu cầu cùng lúc, giãn cách",
-  "pluginsReasonSeekbarCode": "{detail}: plugin thanh tua không được có mã",
+  "pluginsReasonSeekbarCode": "{detail}: skin không được có mã",
   "@pluginsReasonSeekbarCode": {
     "placeholders": {
       "detail": {

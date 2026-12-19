@@ -4593,7 +4593,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarColourHint =>
-      'Shared by every style, except plugin styles that keep their own colours.';
+      'Shared by every style, except skins that keep their own colours.';
 
   @override
   String get settingsSeekBarColourReset =>
@@ -10141,7 +10141,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String pluginsReasonSeekbarCode(String detail) {
-    return '$detail: a seek bar plugin cannot contain code';
+    return '$detail: a skin cannot contain code';
   }
 
   @override

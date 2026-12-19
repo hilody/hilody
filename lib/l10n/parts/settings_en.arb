@@ -143,7 +143,7 @@
     }
   },
   "settingsSeekBarColourTitle": "Colour",
-  "settingsSeekBarColourHint": "Shared by every style, except plugin styles that keep their own colours.",
+  "settingsSeekBarColourHint": "Shared by every style, except skins that keep their own colours.",
   "settingsSeekBarColourReset": "Reset colour: App colour · One colour",
   "settingsSeekBarColourResetDone": "Colour reset.",
   "settingsSeekBarColourUndo": "Undo",

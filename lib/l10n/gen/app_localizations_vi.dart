@@ -4166,7 +4166,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsSeekBarColourHint =>
-      'Dùng chung cho mọi kiểu, trừ kiểu plugin đang giữ màu riêng.';
+      'Dùng chung cho mọi kiểu, trừ skin đang giữ màu riêng.';
 
   @override
   String get settingsSeekBarColourReset => 'Đặt lại màu: Màu app · Một màu';
@@ -9440,7 +9440,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String pluginsReasonSeekbarCode(String detail) {
-    return '$detail: plugin thanh tua không được có mã';
+    return '$detail: skin không được có mã';
   }
 
   @override

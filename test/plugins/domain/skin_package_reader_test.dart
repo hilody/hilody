@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/catalog/catalog_parser.dart';
@@ -353,5 +355,208 @@ void main() {
         expect(_refused(tooManyEntries), isA<TooManyEntries>());
       },
     );
+
+    Map<String, Object?> thumbSeekbar({
+      int frames = 1,
+      String image = 'assets/t.png',
+    }) => {
+      'track': {'kind': 'flat'},
+      'thumb': {
+        'image': image,
+        'frames': frames,
+        'size': [16, 16],
+      },
+    };
+
+    Map<String, Object?> thumbAndEmitterSeekbar() => {
+      ...thumbSeekbar(),
+      'emitter': {
+        'image': 'assets/p.webp',
+        'size': [8, 8],
+        'rate': 2,
+        'life': [1, 2],
+        'velocity': {
+          'x': [0, 1],
+          'y': [-5, 0],
+        },
+      },
+    };
+
+    Uint8List thumbZip(
+      Object image, {
+      String name = 'assets/t.png',
+      int frames = 1,
+    }) => buildZip({
+      'skin.json': jsonEncode(
+        _skinJson({'seekbar': thumbSeekbar(frames: frames)}),
+      ),
+      name: image,
+      'preview/seekbar-light.webp': previewOk,
+      'preview/seekbar-dark.webp': previewOk,
+    });
+
+    test('keeps only referenced assets, drops unused ones, and locks map', () {
+      final zip = buildZip({
+        'skin.json': jsonEncode(
+          _skinJson({'seekbar': thumbAndEmitterSeekbar()}),
+        ),
+        'assets/t.png': thumbPng,
+        'assets/p.webp': webpLossy(8, 8),
+        'assets/unused.png': 'junk',
+        'assets/unused.json': '{}',
+        'notes/readme.txt': 'hi',
+        'preview/seekbar-light.webp': previewOk,
+        'preview/seekbar-dark.webp': previewOk,
+      });
+      final pkg = _ok(zip);
+      expect(pkg.assets.keys, unorderedEquals(['t.png', 'p.webp']));
+      expect(pkg.assets['t.png'], thumbPng);
+      expect(() => pkg.assets['x'] = thumbPng, throwsUnsupportedError);
+
+      final noImages = _ok(
+        buildZip({
+          'skin.json': jsonEncode(_skinJson()),
+          'assets/unused.png': 'junk',
+          'preview/seekbar-light.webp': previewOk,
+          'preview/seekbar-dark.webp': previewOk,
+        }),
+      );
+      expect(noImages.assets, isEmpty);
+    });
+
+    test(
+      'sprite width dividing by frames is accepted; non-multiple is refused',
+      () {
+        expect(_ok(thumbZip(pngBytes(64, 16), frames: 4)).assets, hasLength(1));
+
+        final problem = _refused(thumbZip(pngBytes(16, 16), frames: 3));
+        expect(problem, isA<InvalidAsset>());
+        expect(problem.detail, 'assets/t.png');
+        expect((problem as InvalidAsset).reason, 'frames');
+      },
+    );
+
+    test('refuses animated PNG, >2048 px side, lying extension, and subfolder asset', () {
+      final animated = _refused(thumbZip(pngBytes(16, 16, animated: true)));
+      expect(animated, isA<InvalidAsset>());
+      expect((animated as InvalidAsset).reason, ImageProblem.animated);
+
+      final oversize = _refused(thumbZip(pngBytes(2049, 16))) as InvalidAsset;
+      expect(oversize.reason, ImageProblem.size);
+      expect((oversize.width, oversize.height), (2049, 16));
+
+      final lying = _refused(thumbZip(webpLossy(16, 16))) as InvalidAsset;
+      expect(lying.reason, ImageProblem.extension);
+
+      final nested = _refused(thumbZip(thumbPng, name: 'assets/sub/t.png'));
+      expect(nested, isA<MissingAsset>());
+      expect(nested.detail, 'assets/t.png');
+    });
+
+    test(
+      'accepts 512 KiB image and refuses >512 KiB image or >1 MiB unpacked/zip',
+      () {
+        expect(
+          _ok(thumbZip(_padded(thumbPng, 512 * 1024))).assets,
+          hasLength(1),
+        );
+
+        final overAsset = _refused(thumbZip(_padded(thumbPng, 512 * 1024 + 1)));
+        expect(overAsset, isA<PackageTooLarge>());
+        expect(overAsset.detail, 'assets/t.png');
+
+        final overUnpacked = _refused(
+          buildZip({
+            'skin.json': jsonEncode(
+              _skinJson({'seekbar': thumbAndEmitterSeekbar()}),
+            ),
+            'assets/t.png': _padded(thumbPng, 512 * 1024),
+            'assets/p.webp': _padded(webpLossy(8, 8), 512 * 1024),
+            'preview/seekbar-light.webp': previewOk,
+            'preview/seekbar-dark.webp': previewOk,
+          }),
+        );
+        expect(overUnpacked, isA<PackageTooLarge>());
+
+        final random = Random(7);
+        final noise = Uint8List.fromList(
+          List.generate(1100 * 1024, (_) => random.nextInt(256)),
+        );
+        final overZip = buildZip({
+          'skin.json': jsonEncode(_skinJson({'seekbar': thumbSeekbar()})),
+          'assets/t.png': thumbPng,
+          'other/noise.bin': noise,
+        });
+        expect(overZip.length, greaterThan(maxSeekbarPackageBytes));
+        expect(_refused(overZip), isA<PackageTooLarge>());
+      },
+    );
+
+    test('refuses hostile skin zips: size lies, bad CRC, encryption, duplicates, symlinks, 50 vs 51 entries', () {
+      final base = thumbZip(_padded(thumbPng, 3000));
+
+      final underDeclared = _refused(
+        patchEntry(base, 'assets/t.png', size: 100),
+      );
+      expect(underDeclared, isA<PackageTooLarge>());
+      expect(underDeclared.detail, 'assets/t.png');
+
+      final overDeclared = _refused(
+        patchEntry(base, 'assets/t.png', size: 600 * 1024),
+      );
+      expect(overDeclared, isA<PackageTooLarge>());
+      expect(overDeclared.detail, 'assets/t.png');
+
+      final shortData = _refused(patchEntry(base, 'assets/t.png', size: 4000));
+      expect(shortData, isA<NotAZip>());
+      expect(shortData.detail, contains('assets/t.png'));
+
+      final badCrc = _refused(patchEntry(base, 'assets/t.png', crc: 1));
+      expect(badCrc, isA<NotAZip>());
+      expect(badCrc.detail, contains('assets/t.png'));
+
+      expect(
+        _refused(patchEntry(base, 'assets/t.png', flags: 1)),
+        isA<NotAZip>(),
+      );
+      expect(
+        _refused(patchEntry(base, 'assets/t.png', method: 12)),
+        isA<NotAZip>(),
+      );
+
+      final data = Uint8List.fromList(utf8.encode('x'));
+      final dupZip = handZip([
+        HandEntry(
+          'skin.json',
+          Uint8List.fromList(utf8.encode(jsonEncode(_skinJson()))),
+        ),
+        HandEntry('assets/t.png', data, crc: getCrc32(data)),
+        HandEntry('assets/t.png', data, crc: getCrc32(data)),
+      ]);
+      expect(_refused(dupZip), isA<UnsafeEntry>());
+
+      final symlinkZip = buildZip(
+        {
+          'skin.json': jsonEncode(_skinJson({'seekbar': thumbSeekbar()})),
+          'assets/t.png': 'x',
+        },
+        modes: {'assets/t.png': 0xa1ff},
+      );
+      expect(_refused(symlinkZip), isA<UnsafeEntry>());
+
+      final fiftyEntries = buildZip({
+        'skin.json': jsonEncode(_skinJson({'seekbar': thumbSeekbar()})),
+        'assets/t.png': thumbPng,
+        for (var i = 0; i < 48; i++) 'other/$i.txt': 'x',
+      });
+      expect(_ok(fiftyEntries).assets, hasLength(1));
+
+      final fiftyOneEntries = buildZip({
+        'skin.json': jsonEncode(_skinJson({'seekbar': thumbSeekbar()})),
+        'assets/t.png': thumbPng,
+        for (var i = 0; i < 49; i++) 'other/$i.txt': 'x',
+      });
+      expect(_refused(fiftyOneEntries), isA<TooManyEntries>());
+    });
   });
 }

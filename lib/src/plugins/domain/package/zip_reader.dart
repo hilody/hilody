@@ -12,8 +12,8 @@ import 'zip_entry_names.dart';
 // `src/<name>.js`, flat; the whole file name is restricted.
 final _scriptPath = RegExp(r'^src/([A-Za-z0-9_.-]+\.js)$');
 
-/// The header of an `assets/<name>` entry. Reading the zip does not inflate
-/// it: only [inflate] does, and only a seekbar package asks for that.
+/// The header of an `assets/<name>` or preview entry. Reading the zip does not
+/// inflate it: only [inflate] does, and only a skin package asks for that.
 class ZipAssetEntry {
   const ZipAssetEntry._(this.path, this._header);
 
@@ -38,7 +38,6 @@ class ZipContents {
   const ZipContents({
     required this.manifest,
     required this.scripts,
-    this.assetHeaders = const {},
     this.icon,
     this.iconProblem,
   });
@@ -48,9 +47,6 @@ class ZipContents {
 
   /// `src/` files by name (`search.js`), bytes not yet decoded.
   final Map<String, Uint8List> scripts;
-
-  /// `assets/` entries by file name (`t.png`), headers only.
-  final Map<String, ZipAssetEntry> assetHeaders;
 
   /// `icon.png` bytes, null when absent or [iconProblem] says it is bad.
   final Uint8List? icon;
@@ -110,8 +106,7 @@ class SkinZipContents {
 /// Reads [bytes] as a plugin zip entirely in memory. Throws
 /// [PackageProblemError] for any rule broken; nothing is partly returned.
 ///
-/// Only `plugin.json`, `icon.png` and `src/<name>.js` are inflated; the
-/// `assets/<name>` entries are kept as headers for [ZipAssetEntry.inflate].
+/// Only `plugin.json`, `icon.png` and `src/<name>.js` are inflated.
 /// Other entries are ignored (a nested `plugin.zip` included) but their names, count
 /// and declared sizes still count toward the limits. Every inflate is capped
 /// at the entry's declared size, which is first checked against the entry's
@@ -130,17 +125,11 @@ ZipContents readZip(Uint8List bytes) {
   Uint8List? icon;
   String? droppedIcon;
   final scripts = <String, Uint8List>{};
-  final assetHeaders = <String, ZipAssetEntry>{};
   var inflatedTotal = 0;
   for (final header in headers) {
     if (isFinderMetadata(header.filename)) continue;
     final name = header.filename.substring(prefix.length);
     final scriptMatch = _scriptPath.firstMatch(name);
-    if (name.startsWith('assets/') &&
-        assetFileName.hasMatch(name.substring(7))) {
-      assetHeaders[name.substring(7)] = ZipAssetEntry._(name, header);
-      continue;
-    }
     final int cap;
     if (name == 'plugin.json') {
       cap = maxManifestBytes;
@@ -183,7 +172,6 @@ ZipContents readZip(Uint8List bytes) {
   return ZipContents(
     manifest: manifest,
     scripts: scripts,
-    assetHeaders: Map.unmodifiable(assetHeaders),
     icon: icon,
     iconProblem: droppedIcon,
   );

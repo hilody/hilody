@@ -10,6 +10,27 @@ final _log = Logger('database.migration');
 /// One seekbar plugin row removed during schema migration v4.
 typedef RemovedSeekbarPlugin = ({String installId, String? packageDir});
 
+/// Best-effort wrapper around [resolveDbPath] and
+/// [deleteRemovedSeekbarPluginDirs] so a failure looking up the database path
+/// after commit never fails `onUpgrade`.
+Future<void> cleanUpRemovedSeekbarPluginDirs(
+  Future<String> Function() resolveDbPath,
+  List<RemovedSeekbarPlugin> removed,
+) async {
+  if (removed.isEmpty) return;
+  final String dbPath;
+  try {
+    dbPath = await resolveDbPath();
+  } on Object catch (error) {
+    _log.warning(
+      'Could not resolve database path for seekbar plugin cleanup: '
+      '${error.runtimeType}',
+    );
+    return;
+  }
+  await deleteRemovedSeekbarPluginDirs(dbPath, removed);
+}
+
 /// Best-effort deletion of package directories for seekbar plugins removed by
 /// schema migration v4. Must run only after the database transaction commits.
 ///
