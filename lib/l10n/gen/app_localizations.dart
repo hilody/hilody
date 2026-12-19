@@ -19392,6 +19392,12 @@ abstract class AppLocalizations {
   /// **'Searched on {account}.'**
   String cloudSearchEmptyMessage(String account);
 
+  /// No description provided for @cloudSearchEmptyListedMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Only searched folders already opened on {account}.'**
+  String cloudSearchEmptyListedMessage(String account);
+
   /// No description provided for @cloudFolderFileCount.
   ///
   /// In en, this message translates to:

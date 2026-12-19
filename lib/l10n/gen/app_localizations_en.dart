@@ -14257,6 +14257,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String cloudSearchEmptyListedMessage(String account) {
+    return 'Only searched folders already opened on $account.';
+  }
+
+  @override
   String cloudFolderFileCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -13192,6 +13192,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String cloudSearchEmptyListedMessage(String account) {
+    return 'Chỉ tìm trong các thư mục đã mở trên $account.';
+  }
+
+  @override
   String cloudFolderFileCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
