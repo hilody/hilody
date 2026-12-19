@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'k_seek_frozen_time.dart';
 import 'k_seek_skin.dart';
 import 'k_seek_state.dart';
 import 'seek_clock.dart';
@@ -50,15 +51,21 @@ class KSeekSkinLayer extends StatefulWidget {
 
 class _KSeekSkinLayerState extends State<KSeekSkinLayer>
     with SingleTickerProviderStateMixin {
-  late final SeekClock _clock = SeekClock(this);
+  SeekClock? _liveClock;
+  SeekClock? _frozenClock;
+  double? _frozenTime;
   final SkinParticles _particles = SkinParticles();
 
+  SeekClock get _clock => _frozenClock ?? (_liveClock ??= SeekClock(this));
+
   bool get _motion =>
-      widget.animate && !MediaQuery.disableAnimationsOf(context);
+      widget.animate &&
+      (_frozenTime != null || !MediaQuery.disableAnimationsOf(context));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _frozenTime = KSeekFrozenTime.maybeOf(context);
     _configure();
   }
 
@@ -76,10 +83,23 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
   }
 
   void _configure() {
+    final frozen = _frozenTime;
+    if (frozen != null) {
+      _liveClock?.configure(target: 0, usesTime: false, instant: true);
+      if (_frozenClock == null || _frozenClock!.time != frozen) {
+        _frozenClock?.dispose();
+        _frozenClock = SeekClock.frozen(frozen);
+      }
+      return;
+    }
+    if (_frozenClock != null) {
+      _frozenClock!.dispose();
+      _frozenClock = null;
+    }
     final skin = widget.style.skin;
     final needsTime =
         _motion && (skin.emitter != null || (skin.thumb?.animated ?? false));
-    _clock.configure(
+    (_liveClock ??= SeekClock(this)).configure(
       target: needsTime && widget.playing ? 1 : 0,
       usesTime: needsTime,
       instant: !needsTime,
@@ -88,7 +108,8 @@ class _KSeekSkinLayerState extends State<KSeekSkinLayer>
 
   @override
   void dispose() {
-    _clock.dispose();
+    _liveClock?.dispose();
+    _frozenClock?.dispose();
     super.dispose();
   }
 

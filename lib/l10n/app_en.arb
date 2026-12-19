@@ -11861,5 +11861,31 @@
   "skinsReposFooter": "Shared with the plugin store. Removing a repository keeps plugins and skins installed from it, but they no longer get updates.",
   "@skinsReposFooter": {
     "description": "Footer note on the shared Repositories page when opened from the skin store."
+  },
+  "skinsPreviewExport": "Export preview images",
+  "@skinsPreviewExport": {
+    "description": "Button in Preview that exports light and dark 800x320 preview PNGs in a .zip file."
+  },
+  "skinsPreviewExportSaved": "Saved {name}",
+  "@skinsPreviewExportSaved": {
+    "description": "SnackBar after saving exported skin preview images.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsPreviewExportFailed": "Couldn't export the preview images.",
+  "@skinsPreviewExportFailed": {
+    "description": "SnackBar when exporting skin preview images fails."
+  },
+  "skinsPreviewExportBrokenAsset": "This skin has a broken file ({asset}), so it can't be exported.",
+  "@skinsPreviewExportBrokenAsset": {
+    "description": "SnackBar when a skin cannot be exported because one of its assets failed to decode.",
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
   }
 }

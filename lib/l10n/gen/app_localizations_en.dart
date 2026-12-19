@@ -15001,4 +15001,20 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get skinsReposFooter =>
       'Shared with the plugin store. Removing a repository keeps plugins and skins installed from it, but they no longer get updates.';
+
+  @override
+  String get skinsPreviewExport => 'Export preview images';
+
+  @override
+  String skinsPreviewExportSaved(String name) {
+    return 'Saved $name';
+  }
+
+  @override
+  String get skinsPreviewExportFailed => 'Couldn\'t export the preview images.';
+
+  @override
+  String skinsPreviewExportBrokenAsset(String asset) {
+    return 'This skin has a broken file ($asset), so it can\'t be exported.';
+  }
 }

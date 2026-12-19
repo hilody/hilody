@@ -184,8 +184,42 @@ UI lives in `lib/src/screens/skins/` (`SkinPaths`: `/settings/skins`,
     turns random off) unless `SeekRandomStateNotifier.changeVersion` advanced in
     the meantime.
   - **Dùng** selects an installed skin and turns random off if active.
+  - **Xuất ảnh xem trước** (`skin_preview_export_flow.dart`, hidden when
+    `documentPickerSupported` is false) renders both Light and Dark canonical
+    previews off-screen and exports them in one deterministic `.zip`
+    (`<skin-id>-preview.zip` containing `preview/seekbar-light.png` and
+    `preview/seekbar-dark.png`) via `DocumentPicker` (iOS `exportDocument`,
+    other platforms `createDocument` + Linux overwrite prompt + `discard` on
+    write error). Refuses while decoding or when `DecodedSkin.problems` is
+    non-empty.
   - Store and Xem thử share `manuallySelectedSeekSkinIdProvider` so "Đang dùng"
     always agrees (and is false while random mode is active).
+
+## Canonical preview rendering and CLI tool (`SkinPreviewFrame`)
+
+Code: `lib/src/screens/skins/preview/skin_preview_frame.dart`,
+`skin_preview_capture.dart`, `skin_preview_export_flow.dart`,
+`lib/src/plugins/domain/skins/skin_preview_archive.dart`, and
+`tool/skin_preview/render.sh`.
+
+- **Frame (`SkinPreviewFrame`):** `400 × 160` dp rasterised at `pixelRatio: 2.0`
+  (`seekbarPreviewWidth × seekbarPreviewHeight` = `800 × 320` px),
+  `buildHilodyTheme(brightness)` with `surface` background, `SeekPaint.defaults`
+  and `SeekStyleTuning.empty` (never user custom colours), `sampleSeekLevels`
+  (waveform always ready), 40 % playing state, `12` dp horizontal bleed inside
+  the outer box, `KSeekFrozenTime(time: 3.0)` (warmed up in `0.05` s steps so
+  particles/sparks reach steady state with 0 scheduled frames), and
+  `MediaQuery(disableAnimations: false, devicePixelRatio: 2.0, textScaler: 1)`.
+- **Off-screen capture (`captureWidgetPng`):** renders through an isolated
+  `PipelineOwner` + `BuildOwner` + `RenderView` + `RenderRepaintBoundary`,
+  disposes the `ui.Image` after `toByteData(png)` and disposes the freshly
+  DPR-2-decoded `DecodedSkin`. Shared by the in-app export button and CLI tool.
+- **CLI tool (`tool/skin_preview/render.sh <skin.zip>... --out <dir>`):** thin
+  wrapper around headless `flutter test`
+  (`test/screens/skins/preview/skin_preview_render_tool_test.dart`) writing
+  `<out>/<id>/seekbar-light.png` and `seekbar-dark.png`. Exits non-zero without
+  writing PNGs when a skin fails validation or decoding. WebP conversion belongs
+  to `hilody-skins`.
 - **Updates (`SkinUpdater`, `SkinUpdateAll`):** re-download, validate against
   catalog, decode (`SKINDEC`), write new `v<version>-<ms>/`, switch row in DB,
   then delete old folder.

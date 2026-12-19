@@ -107,9 +107,18 @@ class SkinOverlayPainter extends CustomPainter {
       particles.lastTime = time;
       return;
     }
-    final dt = math.max(0.0, time - particles.lastTime);
-    particles.lastTime = time;
-    particles.step(dt, emitter, spawn: spawn, x: x, y: size.height / 2);
+    if (clock?.isFrozen ?? false) {
+      if (spawn) {
+        particles.warmUpIfNeeded(time, emitter, x: x, y: size.height / 2);
+      } else {
+        particles.clear();
+        particles.lastTime = time;
+      }
+    } else {
+      final dt = math.max(0.0, time - particles.lastTime);
+      particles.lastTime = time;
+      particles.step(dt, emitter, spawn: spawn, x: x, y: size.height / 2);
+    }
     final capped = capSkinSize(emitter.size);
     final tint = emitterTint;
     _particlePaint.colorFilter = skinTintFilter(tint);

@@ -13,6 +13,12 @@ import '../domain/document_picker.dart';
 bool get documentPickerSupported =>
     Platform.isLinux || Platform.isAndroid || Platform.isIOS;
 
+/// Provider wrapper around [documentPickerSupported] so widget tests can
+/// override platform support cleanly.
+final documentPickerSupportedProvider = Provider<bool>(
+  (ref) => documentPickerSupported,
+);
+
 /// Document picker of the running platform. Tests override it.
 final documentPickerProvider = Provider<DocumentPicker>((ref) {
   if (Platform.isLinux) return LinuxDocumentPicker();

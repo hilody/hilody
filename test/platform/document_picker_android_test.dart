@@ -139,6 +139,54 @@ void main() {
       expect(target.exists, isFalse);
     });
 
+    test('malformed platform maps become DocumentPickerException instead of TypeError', () async {
+      for (final badMap in [
+        <String, Object?>{},
+        <String, Object?>{'uri': 123},
+        <String, Object?>{'uri': ''},
+      ]) {
+        handler = (_) async => badMap;
+        await expectLater(
+          picker.openDocument(_filter),
+          throwsA(
+            isA<DocumentPickerException>().having(
+              (e) => e.failure,
+              'failure',
+              DocumentPickerFailure.failed,
+            ),
+          ),
+        );
+        await expectLater(
+          picker.createDocument(suggestedName: 'a.zip'),
+          throwsA(
+            isA<DocumentPickerException>().having(
+              (e) => e.failure,
+              'failure',
+              DocumentPickerFailure.failed,
+            ),
+          ),
+        );
+      }
+
+      // Non-string optional fields fall back safely without throwing.
+      handler = (_) async => {
+        'uri': 'content://x/9',
+        'name': 42,
+        'displayName': 99,
+        'authority': true,
+        'documentId': 123,
+      };
+      final opened = await picker.openDocument(_filter);
+      expect(opened!.handle, 'content://x/9');
+      expect(opened.name, 'content://x/9');
+      expect(opened.localPath, isNull);
+
+      final created = await picker.createDocument(suggestedName: 'a.zip');
+      expect(created!.handle, 'content://x/9');
+      expect(created.name, 'a.zip');
+      expect(created.localPath, isNull);
+    });
+
     test('dialog failures become DocumentPickerException', () async {
       Future<void> expectFailure(
         Object error,

@@ -75,8 +75,14 @@ class AndroidDocumentPicker implements DocumentPicker {
       'mimeTypes': _mimeTypesFor(filter),
     });
     if (map == null) return null;
-    final uri = map['uri'] as String;
-    final name = (map['name'] as String?) ?? uri;
+    final uri = _stringOrNull(map['uri']);
+    if (uri == null || uri.isEmpty) {
+      throw const DocumentPickerException(
+        DocumentPickerFailure.failed,
+        'missing uri',
+      );
+    }
+    final name = _stringOrNull(map['name']) ?? uri;
     return PickedDocument(
       name: name,
       handle: uri,
@@ -113,9 +119,15 @@ class AndroidDocumentPicker implements DocumentPicker {
   }) async {
     final map = await _documents.pick('create', {'name': suggestedName});
     if (map == null) return null;
-    final uri = map['uri'] as String;
+    final uri = _stringOrNull(map['uri']);
+    if (uri == null || uri.isEmpty) {
+      throw const DocumentPickerException(
+        DocumentPickerFailure.failed,
+        'missing uri',
+      );
+    }
     return SaveTarget(
-      name: (map['displayName'] as String?) ?? suggestedName,
+      name: _stringOrNull(map['displayName']) ?? suggestedName,
       handle: uri,
       localPath: await _pathOf(map),
     );
@@ -151,8 +163,8 @@ class AndroidDocumentPicker implements DocumentPicker {
   }
 
   Future<String?> _pathOf(Map<Object?, Object?> map) async {
-    final authority = map['authority'] as String?;
-    final id = map['documentId'] as String?;
+    final authority = _stringOrNull(map['authority']);
+    final id = _stringOrNull(map['documentId']);
     if (authority == null || id == null) return null;
     try {
       return documentPathOf(authority, id, await _primaryRoot());
@@ -160,4 +172,6 @@ class AndroidDocumentPicker implements DocumentPicker {
       return null;
     }
   }
+
+  static String? _stringOrNull(Object? value) => value is String ? value : null;
 }

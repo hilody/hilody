@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'k_seek_frozen_time.dart';
 import 'k_seek_skin.dart';
 
 /// Longest step one frame may advance the particles, in seconds.
@@ -15,9 +16,12 @@ const int skinParticleStride = 8;
 /// them. Positions are band-relative dp; a particle lives where it was
 /// dropped and does not follow the position.
 class SkinParticles {
-  SkinParticles({int seed = 0x2545F491}) : _state = seed == 0 ? 1 : seed;
+  SkinParticles({int seed = 0x2545F491})
+    : _initialSeed = seed == 0 ? 1 : seed,
+      _state = seed == 0 ? 1 : seed;
 
   final Float32List data = Float32List(skinMaxParticles * skinParticleStride);
+  final int _initialSeed;
   int _state;
 
   /// Live particles; the first [count] slots of [data].
@@ -25,6 +29,13 @@ class SkinParticles {
 
   /// The clock time of the last [step] (the overlay derives dt from it).
   double lastTime = 0;
+
+  // Cached frozen warm-up inputs so repeated paints at the same frozen time
+  // keep the exact same particle state without stepping again.
+  double? _warmedTime;
+  double? _warmedX;
+  double? _warmedY;
+  KSkinEmitter? _warmedEmitter;
 
   /// A number in [0, 1).
   double nextDouble() {
@@ -41,6 +52,86 @@ class SkinParticles {
 
   void clear() {
     count = 0;
+    _clearWarmCache();
+  }
+
+  void _clearWarmCache() {
+    _warmedTime = null;
+    _warmedX = null;
+    _warmedY = null;
+    _warmedEmitter = null;
+  }
+
+  /// Clears live particles and restores the PRNG seed and clock time to zero.
+  void reset() {
+    count = 0;
+    _state = _initialSeed;
+    lastTime = 0;
+    _clearWarmCache();
+  }
+
+  /// Deterministically simulates particles from 0 to [targetTime] in
+  /// [stepSize]-second steps (default [skinMaxStep] = 0.05 s) and sets
+  /// [lastTime] to [targetTime].
+  ///
+  /// Throws [ArgumentError] if [targetTime] is non-finite, negative, or exceeds
+  /// [kSeekMaxFrozenTime], or if [stepSize] is non-finite or `<= 0`. Caps the
+  /// simulation to at most [kSeekMaxWarmUpSteps] steps.
+  void warmUpTo(
+    double targetTime,
+    KSkinEmitter emitter, {
+    required double x,
+    required double y,
+    double stepSize = skinMaxStep,
+  }) {
+    final end = validateSeekFrozenTime(targetTime);
+    if (!stepSize.isFinite || stepSize <= 0) {
+      throw ArgumentError.value(stepSize, 'stepSize', 'Must be finite and > 0');
+    }
+    reset();
+    if (end > 0) {
+      final dt = math.min(stepSize, skinMaxStep);
+      final fullSteps = (end / dt).floor();
+      if (fullSteps < kSeekMaxWarmUpSteps) {
+        var elapsed = 0.0;
+        for (var i = 0; i < fullSteps; i++) {
+          step(dt, emitter, spawn: true, x: x, y: y);
+          elapsed += dt;
+        }
+        final remaining = end - elapsed;
+        if (remaining > 1e-9) {
+          step(remaining, emitter, spawn: true, x: x, y: y);
+        }
+      } else {
+        final cappedDt = end / kSeekMaxWarmUpSteps;
+        for (var i = 0; i < kSeekMaxWarmUpSteps; i++) {
+          step(cappedDt, emitter, spawn: true, x: x, y: y);
+        }
+      }
+    }
+    lastTime = end;
+    _warmedTime = end;
+    _warmedX = x;
+    _warmedY = y;
+    _warmedEmitter = emitter;
+  }
+
+  /// Runs [warmUpTo] unless already warmed up for the exact same frozen inputs.
+  void warmUpIfNeeded(
+    double targetTime,
+    KSkinEmitter emitter, {
+    required double x,
+    required double y,
+    double stepSize = skinMaxStep,
+  }) {
+    final end = validateSeekFrozenTime(targetTime);
+    if (_warmedTime == end &&
+        _warmedX == x &&
+        _warmedY == y &&
+        identical(_warmedEmitter, emitter)) {
+      return;
+    }
+    warmUpTo(end, emitter, x: x, y: y, stepSize: stepSize);
   }
 
   /// Moves every particle by [dt] seconds (at most [skinMaxStep]), drops the

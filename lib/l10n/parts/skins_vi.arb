@@ -673,5 +673,23 @@
       }
     }
   },
-  "skinsReposFooter": "Trang dùng chung với Kho plugin. Gỡ một repository thì plugin và skin đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa."
+  "skinsReposFooter": "Trang dùng chung với Kho plugin. Gỡ một repository thì plugin và skin đã cài từ đó vẫn giữ, nhưng không nhận cập nhật nữa.",
+  "skinsPreviewExport": "Xuất ảnh xem trước",
+  "skinsPreviewExportSaved": "Đã lưu {name}",
+  "@skinsPreviewExportSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "skinsPreviewExportFailed": "Không xuất được ảnh xem trước.",
+  "skinsPreviewExportBrokenAsset": "Skin này có tệp hỏng ({asset}), không xuất được.",
+  "@skinsPreviewExportBrokenAsset": {
+    "placeholders": {
+      "asset": {
+        "type": "String"
+      }
+    }
+  }
 }

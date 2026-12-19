@@ -24,6 +24,9 @@ class SkinPreviewPanel extends StatelessWidget {
     required this.onInstallAndUse,
     required this.onUseInstalled,
     required this.onUpdateInstalled,
+    this.showExport = false,
+    this.canExport = false,
+    this.onExportPreview,
   });
 
   final SkinPreviewViewData data;
@@ -38,6 +41,9 @@ class SkinPreviewPanel extends StatelessWidget {
   final VoidCallback onInstallAndUse;
   final void Function(String installId, String name) onUseInstalled;
   final void Function(String installId, String name) onUpdateInstalled;
+  final bool showExport;
+  final bool canExport;
+  final VoidCallback? onExportPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -109,6 +115,12 @@ class SkinPreviewPanel extends StatelessWidget {
               sideBySide: sideBySide,
             ),
           _actionButtons(l10n),
+          if (showExport)
+            OutlinedButton.icon(
+              icon: const Icon(KIcons.fileExport, size: KIconSize.sm),
+              label: Text(l10n.skinsPreviewExport),
+              onPressed: canExport ? onExportPreview : null,
+            ),
         ],
       ),
     );
