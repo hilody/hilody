@@ -263,6 +263,14 @@ optional `PluginPauses` update. `PluginRunner.run` never throws.
   overflow collapses free text/paths to `…`), path segments >= 16 token chars,
   and non-streaming hidden input (>= 8 UTF-16 units). Short or transformed
   secrets can survive.
+- **Contacted hosts on `RunOutcome` (`run_outcome.dart`, `fetch_judgement.dart`,
+  `plugin_runner.dart`).** Outcomes of dispatched runs (`RunOk`,
+  `RunScriptError`, `RunFailed`, `RunCancelled`) carry `contactedHosts`
+  (distinct non-empty lower-case hosts of non-blocked requests from
+  `JobContext.requests`, in first-seen order) and `hostsMore` (true when more
+  than the per-run cap of 100 requests occurred). Pre-dispatch outcomes
+  (`RunBusy`, `RunPaused`, `RunNeedsConfig`, `RunUnavailable`, pre-dispatch
+  `RunCancelled`) leave `contactedHosts` empty and `hostsMore` false.
 
 ### Canonical `RunFault` mapping
 

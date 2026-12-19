@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../playback/domain/remote_playback.dart';
 import '../../platform/state/network_cost_provider.dart';
-import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
 import '../../plugins/domain/run/source_lyrics_port.dart';
@@ -14,13 +13,7 @@ import '../data/proxy/install_watcher.dart';
 import '../../playback/data/stream_proxy/proxy_limits.dart';
 import 'online_data_providers.dart';
 
-/// The ids of the streaming plugins the Free rule locks now. The proxy asks
-/// it through the lock gate, and only here: a test overrides this one
-/// provider instead of the ones the plugin actions watch.
-final onlineStreamingLocksProvider = Provider<Future<Set<String>> Function()>(
-  (ref) =>
-      () => ref.read(pluginActionsProvider).gate.lockedIds(),
-);
+export 'online_data_providers.dart' show onlineStreamingLocksProvider;
 
 /// Sizes and times of the playback proxy. Only tests override it.
 final onlineProxyLimitsProvider = Provider<ProxyLimits>(

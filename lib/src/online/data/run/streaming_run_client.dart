@@ -9,10 +9,13 @@ import '../../domain/contract/online_page.dart';
 import '../../domain/contract/stream_answer.dart';
 import '../../domain/failure/online_failure.dart';
 import '../contract/autocomplete_reader.dart';
+import 'ai_run_options.dart';
 import 'install_run_queue.dart';
 import 'isolate_runner.dart';
 import 'run_finish.dart';
 import 'run_reads.dart';
+
+export 'ai_run_options.dart' show AiRunOptions;
 
 const autocompleteTimeout = Duration(seconds: 5);
 const pageRunTimeout = Duration(seconds: 20);
@@ -39,6 +42,7 @@ class StreamingRunClient {
     InstallRunQueue? queue,
     this._refreshAlbums,
     Duration streamWait = streamQueueWait,
+    this._lockedIds,
   }) : _isolate = run,
        _queueWait = streamWait,
        _queue = queue ?? InstallRunQueue();
@@ -48,6 +52,7 @@ class StreamingRunClient {
   final IsolateRunner _isolate;
   final InstallRunQueue _queue;
   final Duration _queueWait;
+  final Future<Set<String>> Function()? _lockedIds;
   final _autocompletes = <String, RunCancel>{};
 
   Future<OnlineResult<PageRead>> search(
@@ -56,19 +61,24 @@ class StreamingRunClient {
     String? next,
     String? filter,
     RunCancel? cancel,
-  }) async {
-    return _queued<PageRead>(
-      installId,
-      PluginRunRequest(
-        installId: installId,
-        script: 'search',
-        input: {'query': checkedQuery(query), 'next': ?next, 'filter': ?filter},
-        timeout: pageRunTimeout,
-        kinds: const {PluginKind.streaming},
-        logInput: false,
-      ),
-      preemptedIf: endedByCaller,
+    AiRunOptions? aiOptions,
+  }) {
+    final request = PluginRunRequest(
+      installId: installId,
+      script: 'search',
+      input: {'query': checkedQuery(query), 'next': ?next, 'filter': ?filter},
+      timeout: pageRunTimeout,
+      kinds: const {PluginKind.streaming},
+      logInput: false,
+    );
+    return runQueuedOnline<PageRead>(
+      queue: _queue,
+      runner: _runner,
+      installId: installId,
+      request: request,
+      lockedIds: _lockedIds,
       cancel: cancel,
+      aiOptions: aiOptions,
       finish: (outcome) => finishOnlineRun<PageRead>(
         _runner,
         installId,
@@ -77,7 +87,9 @@ class StreamingRunClient {
         OnlineScriptRole.page,
         (json) => readSearchIn(_isolate, json, next),
         isEmpty: pageReadIsEmpty,
-        refreshAlbums: _refreshAlbums,
+        refreshAlbums: (aiOptions?.refreshAlbums ?? true)
+            ? _refreshAlbums
+            : null,
         notes: (read) => read.rejectionSummary,
       ),
     );
@@ -108,7 +120,6 @@ class StreamingRunClient {
         logInput: false,
         urgent: urgent,
       ),
-      priority: true,
       urgent: urgent,
       cancel: cancel,
       maxWait: maxWait ?? _queueWait,
@@ -221,13 +232,12 @@ class StreamingRunClient {
   /// Cancels the install's running autocomplete (it returns `OnlineAbandoned`).
   void cancelAutocomplete(String id) => _autocompletes.remove(id)?.cancel();
 
-  /// Queues the run of [request]; past [maxWait] the call is `busy`.
+  /// Queues a priority `stream` run of [request]; past [maxWait] the call is
+  /// `busy`.
   Future<OnlineResult<T>> _queued<T>(
     String installId,
     PluginRunRequest request, {
-    bool priority = false,
     bool urgent = false,
-    bool Function(RunOutcome outcome)? preemptedIf,
     RunCancel? cancel,
     Duration? maxWait,
     required Future<OnlineResult<T>> Function(RunOutcome outcome) finish,
@@ -237,9 +247,8 @@ class StreamingRunClient {
       result = await _queue.run<RunOutcome>(
         installId,
         (turn) => _runner.run(request, cancel: turn),
-        priority: priority,
+        priority: true,
         urgent: urgent,
-        preemptedIf: preemptedIf,
         cancel: cancel,
         maxWait: maxWait,
       );

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart' show addTearDown;
 import 'package:hilody/src/database/tables.dart' show PluginRow;
+import 'package:hilody/src/online/data/run/ai_run_options.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
 import 'package:hilody/src/online/domain/contract/online_detail.dart';
@@ -91,6 +92,7 @@ class FakeDetailBrowse extends FakeBrowse {
     String? next,
     String? albumTitle,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) => _add('album', id, next, cancel).future;
 
   @override
@@ -99,6 +101,7 @@ class FakeDetailBrowse extends FakeBrowse {
     String id, {
     String? next,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) => _add('playlist', id, next, cancel).future;
 
   @override
@@ -107,6 +110,7 @@ class FakeDetailBrowse extends FakeBrowse {
     String id, {
     String? next,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) => _add('artist', id, next, cancel).future;
 }
 

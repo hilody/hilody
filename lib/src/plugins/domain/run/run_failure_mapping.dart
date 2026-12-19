@@ -23,6 +23,8 @@ RunOutcome mapEngineResult(
   RunCancelCause cause = RunCancelCause.none,
   Duration? rateLimitSeen,
   String pluginVersion = '',
+  List<String> contactedHosts = const [],
+  bool hostsMore = false,
 }) {
   final failure = result.fetchFailure;
   return switch (result.status) {
@@ -31,6 +33,8 @@ RunOutcome mapEngineResult(
       fetchFailure: failure,
       rateLimitSeen: rateLimitSeen,
       pluginVersion: pluginVersion,
+      contactedHosts: contactedHosts,
+      hostsMore: hostsMore,
     ),
     EngineStatus.scriptError => RunScriptError(
       _kindOf(result.errorKind),
@@ -38,35 +42,57 @@ RunOutcome mapEngineResult(
       retryAfter: clampRetryAfter(result.retryAfterSec),
       fetchFailure: failure,
       pluginVersion: pluginVersion,
+      contactedHosts: contactedHosts,
+      hostsMore: hostsMore,
     ),
     EngineStatus.timeout => RunFailed(
       RunFailReason.timeout,
       fetchFailure: failure,
+      contactedHosts: contactedHosts,
+      hostsMore: hostsMore,
     ),
     EngineStatus.memory => RunFailed(
       RunFailReason.memory,
       fetchFailure: failure,
+      contactedHosts: contactedHosts,
+      hostsMore: hostsMore,
     ),
-    EngineStatus.stack => RunFailed(RunFailReason.stack, fetchFailure: failure),
+    EngineStatus.stack => RunFailed(
+      RunFailReason.stack,
+      fetchFailure: failure,
+      contactedHosts: contactedHosts,
+      hostsMore: hostsMore,
+    ),
     EngineStatus.outputTooLarge => RunFailed(
       RunFailReason.outputTooLarge,
       fetchFailure: failure,
+      contactedHosts: contactedHosts,
+      hostsMore: hostsMore,
     ),
     EngineStatus.internal => RunFailed(
       RunFailReason.internal,
       fetchFailure: failure,
+      contactedHosts: contactedHosts,
+      hostsMore: hostsMore,
     ),
     EngineStatus.cancelled => switch (cause) {
-      RunCancelCause.pluginChanged => const RunCancelled(
+      RunCancelCause.pluginChanged => RunCancelled(
         RunCancelReason.pluginChanged,
+        contactedHosts: contactedHosts,
+        hostsMore: hostsMore,
       ),
       RunCancelCause.deadline => RunFailed(
         RunFailReason.timeout,
         fetchFailure: failure,
+        contactedHosts: contactedHosts,
+        hostsMore: hostsMore,
       ),
       // No recorded cause (the runtime was reset): nobody to tell.
-      RunCancelCause.caller ||
-      RunCancelCause.none => const RunCancelled(RunCancelReason.caller),
+      RunCancelCause.caller || RunCancelCause.none => RunCancelled(
+        RunCancelReason.caller,
+        contactedHosts: contactedHosts,
+        hostsMore: hostsMore,
+      ),
     },
     EngineStatus.busy => const RunBusy(),
   };

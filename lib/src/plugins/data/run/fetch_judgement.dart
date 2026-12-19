@@ -77,6 +77,24 @@ class JobContext {
   /// What the log keeps of each request of the run (no query string, header
   /// or body), refused ones included.
   final List<RunLogRequest> requests = [];
+
+  /// True when the run made more requests than [_maxRecordedRequests], so
+  /// [requests] (and [contactedHosts]) is capped.
+  bool requestsCapped = false;
+
+  /// Distinct non-empty hosts of non-blocked requests recorded in this run,
+  /// in first-seen order.
+  List<String> get contactedHosts {
+    final hosts = <String>[];
+    final seen = <String>{};
+    for (final r in requests) {
+      if (r.blocked) continue;
+      final host = r.host.toLowerCase();
+      if (host.isEmpty) continue;
+      if (seen.add(host)) hosts.add(host);
+    }
+    return hosts.isEmpty ? const [] : List.unmodifiable(hosts);
+  }
 }
 
 /// Most requests one run's record keeps.
@@ -236,7 +254,10 @@ void recordFetch(
   int? status,
   int ms,
 ) {
-  if (context.requests.length >= _maxRecordedRequests) return;
+  if (context.requests.length >= _maxRecordedRequests) {
+    context.requestsCapped = true;
+    return;
+  }
   final uri = Uri.tryParse(request.url);
   context.requests.add(
     RunLogRequest(

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/library/state/play/play_requests.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/data/run/ai_run_options.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
@@ -45,6 +46,7 @@ class _Client extends FakeDetailBrowse {
     String trackId, {
     String? next,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) {
     if (throwSync) throw ArgumentError('bad id');
     final c = FakeCall<PageRead>('related', cancel);

@@ -10,11 +10,14 @@ import '../../domain/contract/script_call.dart';
 import '../../domain/failure/online_failure.dart';
 import '../../domain/link/pasted_link.dart';
 import '../contract/card_reader.dart';
+import 'ai_run_options.dart';
 import 'browse_run.dart';
 import 'install_run_queue.dart';
 import 'isolate_runner.dart';
 import 'run_finish.dart';
 import 'run_reads.dart';
+
+export 'ai_run_options.dart' show AiRunOptions;
 
 /// Runs the browse scripts of a streaming plugin (`home`, tabs and lazy
 /// sections, `genre`, `album`, `playlist`, `artist`, `related`, `resolve`).
@@ -40,6 +43,7 @@ class OnlineBrowseClient {
   Future<OnlineResult<HomeRead>> home(
     DeclaredScripts scripts, {
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) => _run<HomeRead>(
     scripts,
     'home',
@@ -48,6 +52,7 @@ class OnlineBrowseClient {
     cancel,
     isEmpty: homeReadIsEmpty,
     notes: (r) => r.rejectionSummary,
+    aiOptions: aiOptions,
   );
 
   /// A tab or "see all" page: the script and input of [call].
@@ -56,6 +61,7 @@ class OnlineBrowseClient {
     ScriptCall call, {
     String? next,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) => _pageOf(
     scripts,
     _own(scripts, call),
@@ -63,6 +69,7 @@ class OnlineBrowseClient {
     false,
     next,
     cancel,
+    aiOptions: aiOptions,
   );
 
   /// The cards of a lazy section.
@@ -82,6 +89,7 @@ class OnlineBrowseClient {
   Future<OnlineResult<GenreListRead>> genres(
     DeclaredScripts scripts, {
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) => _run<GenreListRead>(
     scripts,
     'genre',
@@ -90,6 +98,7 @@ class OnlineBrowseClient {
     cancel,
     isEmpty: genreReadIsEmpty,
     notes: (r) => r.rejectionSummary,
+    aiOptions: aiOptions,
   );
 
   Future<OnlineResult<DetailRead>> album(
@@ -98,21 +107,32 @@ class OnlineBrowseClient {
     String? next,
     String? albumTitle,
     required RunCancel cancel,
-  }) => _detail(scripts, 'album', id, next, cancel, albumTitle: albumTitle);
+    AiRunOptions? aiOptions,
+  }) => _detail(
+    scripts,
+    'album',
+    id,
+    next,
+    cancel,
+    albumTitle: albumTitle,
+    aiOptions: aiOptions,
+  );
 
   Future<OnlineResult<DetailRead>> playlist(
     DeclaredScripts scripts,
     String id, {
     String? next,
     required RunCancel cancel,
-  }) => _detail(scripts, 'playlist', id, next, cancel);
+    AiRunOptions? aiOptions,
+  }) => _detail(scripts, 'playlist', id, next, cancel, aiOptions: aiOptions);
 
   Future<OnlineResult<DetailRead>> artist(
     DeclaredScripts scripts,
     String id, {
     String? next,
     required RunCancel cancel,
-  }) => _detail(scripts, 'artist', id, next, cancel);
+    AiRunOptions? aiOptions,
+  }) => _detail(scripts, 'artist', id, next, cancel, aiOptions: aiOptions);
 
   /// Tracks related to [trackId].
   Future<OnlineResult<PageRead>> related(
@@ -120,6 +140,7 @@ class OnlineBrowseClient {
     String trackId, {
     String? next,
     required RunCancel cancel,
+    AiRunOptions? aiOptions,
   }) => _pageOf(
     scripts,
     'related',
@@ -127,6 +148,7 @@ class OnlineBrowseClient {
     false,
     next,
     cancel,
+    aiOptions: aiOptions,
   );
 
   /// The card a pasted link stands for.
@@ -161,8 +183,9 @@ class OnlineBrowseClient {
     Map<String, Object?> input,
     bool lazyAnswer,
     String? next,
-    RunCancel cancel,
-  ) => _run<PageRead>(
+    RunCancel cancel, {
+    AiRunOptions? aiOptions,
+  }) => _run<PageRead>(
     scripts,
     script,
     input,
@@ -170,6 +193,7 @@ class OnlineBrowseClient {
     cancel,
     isEmpty: pageReadIsEmpty,
     notes: (r) => r.rejectionSummary,
+    aiOptions: aiOptions,
   );
 
   Future<OnlineResult<DetailRead>> _detail(
@@ -179,6 +203,7 @@ class OnlineBrowseClient {
     String? next,
     RunCancel cancel, {
     String? albumTitle,
+    AiRunOptions? aiOptions,
   }) => _run<DetailRead>(
     scripts,
     script,
@@ -194,6 +219,7 @@ class OnlineBrowseClient {
     cancel,
     isEmpty: (r) => r.detail.isEmpty,
     notes: (r) => r.rejectionSummary,
+    aiOptions: aiOptions,
   );
 }
 

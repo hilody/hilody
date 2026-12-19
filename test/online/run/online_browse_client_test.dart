@@ -7,12 +7,15 @@ import 'package:hilody/src/online/data/run/online_browse_client.dart';
 import 'package:hilody/src/online/data/run/streaming_run_client.dart';
 import 'package:hilody/src/online/domain/contract/declared_scripts.dart';
 import 'package:hilody/src/online/domain/contract/home_answer.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/domain/contract/online_page.dart';
 import 'package:hilody/src/online/domain/contract/script_call.dart';
 import 'package:hilody/src/online/domain/failure/online_failure.dart';
 import 'package:hilody/src/online/domain/link/pasted_link.dart';
 import 'package:hilody/src/plugins/data/run/run_cancel.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/domain/run/run_request.dart';
 
 import '../../lyrics/support/fake_plugin_runner.dart';
 
@@ -453,6 +456,249 @@ void main() {
       runner.answer(id, 'album', RunOk(empty));
       final r = await client.album(scripts, 'a1', cancel: RunCancel());
       expect(r, isA<OnlineOk>());
+    });
+  });
+
+  group('AiRunOptions on browse', () {
+    RunOk streamOk() => RunOk(
+      jsonEncode({
+        'url': 'https://cdn.example.com/a.mp3',
+        'mimeType': 'audio/mpeg',
+      }),
+    );
+
+    test('yieldsToPriority: a non-urgent prefetch cuts AI browse once and it retries', () async {
+      final streams = StreamingRunClient(runner, queue: queue);
+      var n = 0;
+      runner
+        ..on(
+          id,
+          'album',
+          (_, _) => ++n == 1 ? Completer<RunOutcome>().future : detail(),
+        )
+        ..answer(id, 'stream', streamOk());
+      final aiAlbum = client.album(
+        scripts,
+        'a1',
+        cancel: RunCancel(),
+        aiOptions: const AiRunOptions(yieldsToPriority: true),
+      );
+      await pumpEventQueue();
+      final prefetch = streams.stream(id, 'x', urgent: false);
+      await pumpEventQueue();
+      expect(runner.cancelled, hasLength(1));
+      expect(await prefetch, isA<OnlineOk>());
+      expect(await aiAlbum, isA<OnlineOk>());
+      expect(runner.calls.map((c) => c.script), ['album', 'stream', 'album']);
+    });
+
+    testWidgets(
+      'maxWait: AI browse fails busy after maxWait when lane is held',
+      (tester) async {
+        final streams = StreamingRunClient(runner, queue: queue);
+        runner.blockUntilCancelled(id, 'stream');
+        final streamCancel = RunCancel();
+        final holder = streams.stream(id, 'a', cancel: streamCancel);
+        await tester.pump();
+        OnlineResult<PageRead>? result;
+        final aiRelated = client
+            .related(
+              scripts,
+              't1',
+              cancel: RunCancel(),
+              aiOptions: const AiRunOptions(
+                yieldsToPriority: true,
+                maxWait: Duration(seconds: 5),
+              ),
+            )
+            .then((r) => result = r);
+        await tester.pump(const Duration(seconds: 4));
+        expect(result, isNull);
+        await tester.pump(const Duration(seconds: 2));
+        expect(result, isNotNull);
+        await aiRelated;
+        expect(failed(result!).kind, OnlineFailureKind.busy);
+        expect(runner.calls.map((c) => c.script), ['stream']);
+        streamCancel.cancel();
+        await holder;
+      },
+    );
+
+    test('refreshAlbums: false skips refresh; default caller refreshes and does not yield to prefetch', () async {
+      final refreshed = <List<OnlineCard>>[];
+      final refreshClient = OnlineBrowseClient(
+        runner,
+        queue,
+        () => lockedIds(),
+        run: <R>(f) async => f(),
+        refreshAlbums: (_, cards) async => refreshed.add(cards.toList()),
+      );
+      runner.answer(id, 'album', detail());
+      await refreshClient.album(
+        scripts,
+        'a1',
+        cancel: RunCancel(),
+        aiOptions: const AiRunOptions(refreshAlbums: false),
+      );
+      await pumpEventQueue();
+      expect(refreshed, isEmpty);
+
+      // Default caller (no aiOptions) still refreshes albums.
+      await refreshClient.album(scripts, 'a1', cancel: RunCancel());
+      await pumpEventQueue();
+      expect(refreshed, hasLength(1));
+
+      // Default caller does not yield to a non-urgent prefetch.
+      final streams = StreamingRunClient(runner, queue: queue);
+      runner
+        ..blockUntilCancelled(id, 'home')
+        ..answer(id, 'stream', streamOk());
+      final homeCancel = RunCancel();
+      final tabHome = refreshClient.home(scripts, cancel: homeCancel);
+      await pumpEventQueue();
+      final prefetchCancel = RunCancel();
+      final prefetch = streams.stream(
+        id,
+        'x',
+        urgent: false,
+        cancel: prefetchCancel,
+      );
+      await pumpEventQueue();
+      expect(runner.cancelled, isEmpty);
+      prefetchCancel.cancel();
+      await prefetch;
+      homeCancel.cancel();
+      await tabHome;
+    });
+
+    test('onStart and onFinish wire through home, genres, page, album, playlist, artist, related', () async {
+      runner
+        ..answer(
+          id,
+          'home',
+          RunOk(page().outputJson, contactedHosts: const ['h.example.com']),
+        )
+        ..answer(
+          id,
+          'genre',
+          RunOk(
+            genreList().outputJson,
+            contactedHosts: const ['g.example.com'],
+          ),
+        )
+        ..answer(
+          id,
+          'tab',
+          RunOk(page().outputJson, contactedHosts: const ['p.example.com']),
+        )
+        ..answer(
+          id,
+          'album',
+          RunOk(detail().outputJson, contactedHosts: const ['a.example.com']),
+        )
+        ..answer(
+          id,
+          'playlist',
+          RunOk(detail().outputJson, contactedHosts: const ['pl.example.com']),
+        )
+        ..answer(
+          id,
+          'artist',
+          RunOk(detail().outputJson, contactedHosts: const ['ar.example.com']),
+        )
+        ..answer(
+          id,
+          'related',
+          RunOk(page().outputJson, contactedHosts: const ['r.example.com']),
+        );
+      final started = <String>[];
+      final hosts = <List<String>>[];
+      final opts = AiRunOptions(
+        refreshAlbums: false,
+        onStart: (PluginRunRequest req) async {
+          started.add(req.script);
+          return true;
+        },
+        onFinish: (RunOutcome o) => hosts.add(o.contactedHosts),
+      );
+      final cancel = RunCancel();
+      await client.home(scripts, cancel: cancel, aiOptions: opts);
+      await client.genres(scripts, cancel: cancel, aiOptions: opts);
+      await client.page(
+        scripts,
+        const ScriptCall(installId: id, script: 'tab', input: 'in'),
+        cancel: cancel,
+        aiOptions: opts,
+      );
+      await client.album(scripts, 'a1', cancel: cancel, aiOptions: opts);
+      await client.playlist(scripts, 'p1', cancel: cancel, aiOptions: opts);
+      await client.artist(scripts, 'ar1', cancel: cancel, aiOptions: opts);
+      await client.related(scripts, 't1', cancel: cancel, aiOptions: opts);
+      expect(started, [
+        'home',
+        'genre',
+        'tab',
+        'album',
+        'playlist',
+        'artist',
+        'related',
+      ]);
+      expect(hosts, [
+        ['h.example.com'],
+        ['g.example.com'],
+        ['p.example.com'],
+        ['a.example.com'],
+        ['pl.example.com'],
+        ['ar.example.com'],
+        ['r.example.com'],
+      ]);
+    });
+
+    test('onStart returning false, throwing, or cancel during await aborts without running', () async {
+      runner.answer(id, 'home', page());
+      var finished = false;
+      final falseResult = await client.home(
+        scripts,
+        cancel: RunCancel(),
+        aiOptions: AiRunOptions(
+          onStart: (_) async => false,
+          onFinish: (_) => finished = true,
+        ),
+      );
+      expect(falseResult, isA<OnlineAbandoned<HomeRead>>());
+      expect(runner.calls, isEmpty);
+      expect(finished, isFalse);
+
+      final throwResult = await client.genres(
+        scripts,
+        cancel: RunCancel(),
+        aiOptions: AiRunOptions(
+          onStart: (_) async => throw StateError('store full'),
+          onFinish: (_) => finished = true,
+        ),
+      );
+      expect(throwResult, isA<OnlineAbandoned>());
+      expect(runner.calls, isEmpty);
+      expect(runner.rejectedOutputs, isEmpty);
+      expect(finished, isFalse);
+
+      final gate = Completer<bool>();
+      final cancel = RunCancel();
+      final cancelFuture = client.album(
+        scripts,
+        'a1',
+        cancel: cancel,
+        aiOptions: AiRunOptions(
+          onStart: (_) => gate.future,
+          onFinish: (_) => finished = true,
+        ),
+      );
+      await pumpEventQueue();
+      cancel.cancel();
+      gate.complete(true);
+      expect(await cancelFuture, isA<OnlineAbandoned>());
+      expect(runner.calls, isEmpty);
+      expect(finished, isFalse);
     });
   });
 }

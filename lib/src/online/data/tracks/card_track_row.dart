@@ -8,6 +8,20 @@ import '../../domain/contract/item_ref.dart';
 import '../../domain/contract/online_card.dart';
 import 'card_library_names.dart';
 
+/// Throws [ArgumentError] unless [card] is a track with a non-URL, valid UTF-16
+/// id.
+void validateTrackCard(OnlineCard card) {
+  if (card.kind != OnlineCardKind.track) {
+    throw ArgumentError.value(card.kind.name, 'card', 'only tracks are saved');
+  }
+  if (isUrlShapedId(card.id)) {
+    throw ArgumentError.value('<id>', 'card.id', 'looks like a URL');
+  }
+  if (hasUnpairedSurrogate(card.id)) {
+    throw ArgumentError.value('<id>', 'card.id', 'is not valid text');
+  }
+}
+
 /// The snapshot row of a track card. `locator` and `rel_path` are the
 /// plugin's id as it came (no format is derived from it). Optional fields
 /// are left absent when the card has none, so a later write never erases
@@ -28,15 +42,7 @@ TracksCompanion cardTrackRow(
   AlbumGrouping grouping = AlbumGrouping.defaults,
   Value<String?> detectedLanguage = const Value(null),
 }) {
-  if (card.kind != OnlineCardKind.track) {
-    throw ArgumentError.value(card.kind.name, 'card', 'only tracks are saved');
-  }
-  if (isUrlShapedId(card.id)) {
-    throw ArgumentError.value('<id>', 'card.id', 'looks like a URL');
-  }
-  if (hasUnpairedSurrogate(card.id)) {
-    throw ArgumentError.value('<id>', 'card.id', 'is not valid text');
-  }
+  validateTrackCard(card);
   final artist = card.artist;
   final album = card.album?.name ?? storedAlbum;
   final key = (libraryNames ?? cardLibraryNames(card, storedAlbum: storedAlbum))

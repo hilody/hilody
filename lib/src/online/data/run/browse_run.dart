@@ -1,10 +1,10 @@
 import '../../../plugins/data/run/plugin_runner.dart';
 import '../../../plugins/data/run/run_cancel.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
-import '../../../plugins/domain/run/run_outcome.dart';
 import '../../../plugins/domain/run/run_request.dart';
 import '../../domain/contract/declared_scripts.dart';
 import '../../domain/failure/online_failure.dart';
+import 'ai_run_options.dart';
 import 'install_run_queue.dart';
 import 'run_finish.dart';
 import 'streaming_run_client.dart' show pageRunTimeout;
@@ -41,11 +41,21 @@ class BrowseRunner {
     RunCancel cancel, {
     bool Function(T value)? isEmpty,
     String? Function(T value)? notes,
+    AiRunOptions? aiOptions,
   }) {
     if (_ownCalls.contains(script)) {
       throw ArgumentError('$script has its own client call');
     }
-    return _run<T>(scripts, script, input, read, cancel, isEmpty, notes);
+    return _run<T>(
+      scripts,
+      script,
+      input,
+      read,
+      cancel,
+      isEmpty,
+      notes,
+      aiOptions,
+    );
   }
 
   Future<OnlineResult<T>> _run<T>(
@@ -56,9 +66,9 @@ class BrowseRunner {
     RunCancel cancel,
     bool Function(T value)? isEmpty,
     String? Function(T value)? notes,
-  ) async {
+    AiRunOptions? aiOptions,
+  ) {
     final installId = scripts.installId;
-    if (await _isLocked(installId)) return _noScript<T>();
     final request = PluginRunRequest(
       installId: installId,
       script: script,
@@ -67,18 +77,15 @@ class BrowseRunner {
       kinds: const {PluginKind.streaming},
       logInput: false,
     );
-    final result = await _queue.run(
-      installId,
-      // Checked again: the turn may come long after the first check.
-      (turn) async => await _isLocked(installId)
-          ? const RunUnavailable(RunUnavailableReason.noScript)
-          : await _runner.run(request, cancel: turn),
-      preemptedIf: endedByCaller,
+    return runQueuedOnline<T>(
+      queue: _queue,
+      runner: _runner,
+      installId: installId,
+      request: request,
+      lockedIds: _lockedIds,
       cancel: cancel,
-    );
-    return finishQueued(
-      result,
-      (outcome) => finishOnlineRun<T>(
+      aiOptions: aiOptions,
+      finish: (outcome) => finishOnlineRun<T>(
         _runner,
         installId,
         script,
@@ -88,20 +95,10 @@ class BrowseRunner {
         isEmpty: isEmpty,
         notes: notes,
         readerErrorUsesSticky: true,
-        refreshAlbums: _refreshAlbums,
+        refreshAlbums: (aiOptions?.refreshAlbums ?? true)
+            ? _refreshAlbums
+            : null,
       ),
     );
   }
-
-  /// A lock state that cannot be read counts as locked (fail closed).
-  Future<bool> _isLocked(String installId) async {
-    try {
-      return (await _lockedIds()).contains(installId);
-    } on Object {
-      return true;
-    }
-  }
 }
-
-OnlineResult<T> _noScript<T>() =>
-    OnlineFailed<T>(OnlineFailure(OnlineFailureKind.noScript));
