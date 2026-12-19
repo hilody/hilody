@@ -111,15 +111,19 @@ void main() {
           '${zipDir.path}/cat.zip',
           installedByRun: installedByRun,
         );
-        await app.pumpUntil(() {
-          final byId = container
-              .read(installedSkinSeekStylesProvider)
-              .value
-              ?.byId;
-          return byId != null &&
-              byId.containsKey(neonId) &&
-              byId.containsKey(catId);
-        }, what: 'neon and cat visible in installedSkinSeekStylesProvider');
+        await app.pumpUntil(
+          () {
+            final byId = container
+                .read(installedSkinSeekStylesProvider)
+                .value
+                ?.byId;
+            return byId != null &&
+                byId.containsKey(neonId) &&
+                byId.containsKey(catId);
+          },
+          what: 'neon and cat visible in installedSkinSeekStylesProvider',
+          listen: [installedSkinSeekStylesProvider],
+        );
 
         await container
             .read(seekRandomStateProvider.notifier)
@@ -138,14 +142,26 @@ void main() {
         final pageL10n = AppLocalizations.of(
           tester.element(find.byType(SeekBarSkinsPage)),
         );
-        final neonStyle = container
-            .read(installedSkinSeekStylesProvider)
-            .requireValue
-            .byId[neonId]!;
-        final catStyle = container
-            .read(installedSkinSeekStylesProvider)
-            .requireValue
-            .byId[catId]!;
+        final (neonStyle, catStyle) = await withActiveProviders(
+          container,
+          [installedSkinSeekStylesProvider],
+          () async {
+            await app.pumpUntil(() {
+              final byId = container
+                  .read(installedSkinSeekStylesProvider)
+                  .value
+                  ?.byId;
+              return byId != null &&
+                  byId.containsKey(neonId) &&
+                  byId.containsKey(catId);
+            }, what: 'neon and cat ready on SeekBarSkinsPage');
+            final byId = container
+                .read(installedSkinSeekStylesProvider)
+                .requireValue
+                .byId;
+            return (byId[neonId]!, byId[catId]!);
+          },
+        );
         expect(
           catStyle.canBeFallback,
           isTrue,

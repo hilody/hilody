@@ -275,15 +275,19 @@ void main() {
           '${zipDir.path}/firefly.zip',
           installedByRun: installedByRun,
         );
-        await app.pumpUntil(() {
-          final byId = container
-              .read(installedSkinSeekStylesProvider)
-              .value
-              ?.byId;
-          return byId != null &&
-              byId.containsKey(skinA) &&
-              byId.containsKey(skinB);
-        }, what: 'both skins in installedSkinSeekStylesProvider');
+        await app.pumpUntil(
+          () {
+            final byId = container
+                .read(installedSkinSeekStylesProvider)
+                .value
+                ?.byId;
+            return byId != null &&
+                byId.containsKey(skinA) &&
+                byId.containsKey(skinB);
+          },
+          what: 'both skins in installedSkinSeekStylesProvider',
+          listen: [installedSkinSeekStylesProvider],
+        );
 
         // Play a 2-track queue from fixture tracks and open Now Playing.
         final ids = await app.trackIdsByTitle();
@@ -296,6 +300,7 @@ void main() {
         await app.pumpUntil(
           () => container.read(nowPlayingProvider).value?.trackId == track1,
           what: 'track 1 playing',
+          listen: [nowPlayingProvider],
         );
         await player.pause();
 
@@ -328,6 +333,7 @@ void main() {
         await app.pumpUntil(
           () => drawnSkinId() == skinA || drawnSkinId() == skinB,
           what: 'random skin picked for track 1',
+          listen: [seekRandomResolvedStyleProvider],
         );
         final skinOnTrack1 = drawnSkinId()!;
         await expectMountedMainBarSkin(
@@ -343,11 +349,13 @@ void main() {
         await app.pumpUntil(
           () => container.read(nowPlayingProvider).value?.trackId == track2,
           what: 'track 2 playing',
+          listen: [nowPlayingProvider],
         );
         await player.pause();
         await app.pumpUntil(
           () => drawnSkinId() != null && drawnSkinId() != skinOnTrack1,
           what: 'random skin to change on next track',
+          listen: [seekRandomResolvedStyleProvider],
         );
         final skinOnTrack2 = drawnSkinId()!;
         expect(skinOnTrack2, isNot(skinOnTrack1));
@@ -373,6 +381,7 @@ void main() {
           () =>
               !container.read(seekSkinRandomProvider) && drawnSkinId() == skinA,
           what: 'random off and skinA drawn',
+          listen: [seekRandomResolvedStyleProvider],
         );
         await expectMountedMainBarSkin(
           expectedId: skinA,
@@ -384,6 +393,7 @@ void main() {
         await app.pumpUntil(
           () => container.read(nowPlayingProvider).value?.trackId == track1,
           what: 'back on track 1 with random off',
+          listen: [nowPlayingProvider],
         );
         await player.pause();
         await settle();

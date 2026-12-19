@@ -187,11 +187,17 @@ void main() {
       //    list required) or pushed zip from skinzips/ (explicit offline mode).
       String? ranMode;
       if (!offline) {
-        await app.pumpUntil(
-          () => container.read(repoViewsProvider).hasValue,
-          what: 'repoViewsProvider settled',
+        final reposBefore = await withActiveProviders(
+          container,
+          [repoViewsProvider],
+          () async {
+            await app.pumpUntil(
+              () => container.read(repoViewsProvider).hasValue,
+              what: 'repoViewsProvider settled',
+            );
+            return container.read(repoViewsProvider).requireValue;
+          },
         );
-        final reposBefore = container.read(repoViewsProvider).requireValue;
         if (reposBefore.isNotEmpty) {
           throw TestFailure(
             'Online skin store UI check requires an empty repository list '
@@ -215,15 +221,23 @@ void main() {
         );
         await shot('repo-suggestion');
         await tester.tap(suggestion);
-        await app.pumpUntil(() {
-          final views = container.read(repoViewsProvider).value;
-          return views != null &&
-              views.any((r) => isHilodySkinRepo(r.url) && r.errorKind == null);
-        }, what: 'Hilody skins repo added via suggestion row');
-        final added = container
-            .read(repoViewsProvider)
-            .requireValue
-            .firstWhere((r) => isHilodySkinRepo(r.url));
+        final added = await withActiveProviders(
+          container,
+          [repoViewsProvider],
+          () async {
+            await app.pumpUntil(() {
+              final views = container.read(repoViewsProvider).value;
+              return views != null &&
+                  views.any(
+                    (r) => isHilodySkinRepo(r.url) && r.errorKind == null,
+                  );
+            }, what: 'Hilody skins repo added via suggestion row');
+            return container
+                .read(repoViewsProvider)
+                .requireValue
+                .firstWhere((r) => isHilodySkinRepo(r.url));
+          },
+        );
         addedRepoIds.add(added.id);
         ranMode = 'online';
         debugPrint('$_p added official Hilody skins repo id=${added.id}');
@@ -283,9 +297,9 @@ void main() {
       final repoSkinId = repoSkinInstallId(server.catalogUrl, testSkinSlug);
 
       // Ensure clean profile before installing.
-      final existingBefore = await container.read(
-        installedSkinRowsProvider.future,
-      );
+      final existingBefore = await withActiveProviders(container, [
+        installedSkinRowsProvider,
+      ], () => container.read(installedSkinRowsProvider.future));
       if (existingBefore.any((s) => s.installId == repoSkinId)) {
         throw TestFailure(
           'Profile already has $repoSkinId; clear app data before pushing '
@@ -300,10 +314,14 @@ void main() {
         () => find.byType(SkinStorePage).evaluate().isNotEmpty,
         what: 'SkinStorePage',
       );
-      await app.pumpUntil(() {
-        final items = container.read(skinStoreItemsProvider).value;
-        return items != null && items.any((i) => i.installId == repoSkinId);
-      }, what: 'Selfcheck Neon entry in skinStoreItemsProvider');
+      await app.pumpUntil(
+        () {
+          final items = container.read(skinStoreItemsProvider).value;
+          return items != null && items.any((i) => i.installId == repoSkinId);
+        },
+        what: 'Selfcheck Neon entry in skinStoreItemsProvider',
+        listen: [skinStoreItemsProvider],
+      );
       await setStoreSearch(testSkinName);
 
       final cardFinder = find.byWidgetPredicate(
@@ -356,25 +374,31 @@ void main() {
 
       // Tap "Cài và dùng": installs v1 and selects it as active style.
       await tester.tap(installAndUseBtn);
-      await app.pumpUntil(() {
-        final installed = container.read(installedSkinSeekStylesProvider).value;
-        return installed != null && installed.byId.containsKey(repoSkinId);
-      }, what: 'Selfcheck Neon v1 installed');
-      installedByRun.add(repoSkinId);
-      await app.pumpUntil(
-        () =>
-            container.read(seekStyleChoiceProvider) ==
-            SkinSeekStyle(repoSkinId),
-        what: 'Selfcheck Neon selected by Cài và dùng',
+      final installedV1Version = await withActiveProviders(
+        container,
+        [installedSkinSeekStylesProvider],
+        () async {
+          await app.pumpUntil(() {
+            final installed = container
+                .read(installedSkinSeekStylesProvider)
+                .value;
+            return installed != null && installed.byId.containsKey(repoSkinId);
+          }, what: 'Selfcheck Neon v1 installed');
+          installedByRun.add(repoSkinId);
+          await app.pumpUntil(
+            () =>
+                container.read(seekStyleChoiceProvider) ==
+                SkinSeekStyle(repoSkinId),
+            what: 'Selfcheck Neon selected by Cài và dùng',
+          );
+          return container
+              .read(installedSkinSeekStylesProvider)
+              .requireValue
+              .byId[repoSkinId]!
+              .version;
+        },
       );
-      expect(
-        container
-            .read(installedSkinSeekStylesProvider)
-            .requireValue
-            .byId[repoSkinId]!
-            .version,
-        1,
-      );
+      expect(installedV1Version, 1);
       debugPrint('$_p installed v1 and selected $repoSkinId');
 
       // 3. Publish v2 on the loopback server, refresh, and update in place.
@@ -384,11 +408,15 @@ void main() {
           .refresh(localRepoId);
       expect(refreshRes?.error, isNull, reason: 'local repo refresh failed');
 
-      await app.pumpUntil(() {
-        final view = container.read(skinStoreViewProvider).value;
-        return view != null &&
-            view.updates.any((i) => i.installId == repoSkinId);
-      }, what: 'v2 shown in Cập nhật');
+      await app.pumpUntil(
+        () {
+          final view = container.read(skinStoreViewProvider).value;
+          return view != null &&
+              view.updates.any((i) => i.installId == repoSkinId);
+        },
+        what: 'v2 shown in Cập nhật',
+        listen: [skinStoreViewProvider],
+      );
 
       final updateBtn = find.widgetWithText(
         FilledButton,
@@ -399,10 +427,16 @@ void main() {
         what: 'Update to v2 button in Xem thử',
       );
       await tester.tap(updateBtn);
-      await app.pumpUntil(() {
-        final installed = container.read(installedSkinSeekStylesProvider).value;
-        return installed?.byId[repoSkinId]?.version == 2;
-      }, what: 'Selfcheck Neon updated to v2');
+      await app.pumpUntil(
+        () {
+          final installed = container
+              .read(installedSkinSeekStylesProvider)
+              .value;
+          return installed?.byId[repoSkinId]?.version == 2;
+        },
+        what: 'Selfcheck Neon updated to v2',
+        listen: [installedSkinSeekStylesProvider],
+      );
       debugPrint('$_p updated $repoSkinId to v2');
 
       // 4. Install second skin from pushed zip (`firefly.zip`), switch away
@@ -414,10 +448,16 @@ void main() {
         '${zipDir.path}/firefly.zip',
         installedByRun: installedByRun,
       );
-      await app.pumpUntil(() {
-        final installed = container.read(installedSkinSeekStylesProvider).value;
-        return installed != null && installed.byId.containsKey(fireflyId);
-      }, what: 'firefly skin visible in installed styles');
+      await app.pumpUntil(
+        () {
+          final installed = container
+              .read(installedSkinSeekStylesProvider)
+              .value;
+          return installed != null && installed.byId.containsKey(fireflyId);
+        },
+        what: 'firefly skin visible in installed styles',
+        listen: [installedSkinSeekStylesProvider],
+      );
 
       await container
           .read(seekStyleChoiceProvider.notifier)
@@ -475,15 +515,32 @@ void main() {
       final storeL10n = AppLocalizations.of(
         tester.element(find.byType(SkinStorePage)),
       );
-      final fireflyName = container
-          .read(installedSkinSeekStylesProvider)
-          .requireValue
-          .byId[fireflyId]!
-          .name;
-      await app.pumpUntil(() {
-        final items = container.read(skinStoreItemsProvider).value;
-        return items != null && items.any((i) => i.installId == fireflyId);
-      }, what: 'firefly entry in skinStoreItemsProvider');
+      final fireflyName = await withActiveProviders(
+        container,
+        [installedSkinSeekStylesProvider, skinStoreItemsProvider],
+        () async {
+          await app.pumpUntil(
+            () =>
+                container
+                    .read(installedSkinSeekStylesProvider)
+                    .value
+                    ?.byId
+                    .containsKey(fireflyId) ??
+                false,
+            what: 'firefly in installedSkinSeekStylesProvider',
+          );
+          final name = container
+              .read(installedSkinSeekStylesProvider)
+              .requireValue
+              .byId[fireflyId]!
+              .name;
+          await app.pumpUntil(() {
+            final items = container.read(skinStoreItemsProvider).value;
+            return items != null && items.any((i) => i.installId == fireflyId);
+          }, what: 'firefly entry in skinStoreItemsProvider');
+          return name;
+        },
+      );
       // Clear any lingering search query before filtering to firefly.
       await setStoreSearch('');
       await setStoreSearch(fireflyName);
@@ -513,15 +570,21 @@ void main() {
       await shot('remove-random-warning');
 
       await tester.tap(find.byType(KDestructiveButton));
-      await app.pumpUntil(() {
-        final installed = container.read(installedSkinSeekStylesProvider).value;
-        final rows = container.read(installedSkinRowsProvider).value;
-        return installed != null &&
-            rows != null &&
-            !installed.byId.containsKey(fireflyId) &&
-            rows.every((r) => r.installId != fireflyId) &&
-            !container.read(seekSkinRandomProvider);
-      }, what: 'firefly removed from UI + DB and random turned off');
+      await app.pumpUntil(
+        () {
+          final installed = container
+              .read(installedSkinSeekStylesProvider)
+              .value;
+          final rows = container.read(installedSkinRowsProvider).value;
+          return installed != null &&
+              rows != null &&
+              !installed.byId.containsKey(fireflyId) &&
+              rows.every((r) => r.installId != fireflyId) &&
+              !container.read(seekSkinRandomProvider);
+        },
+        what: 'firefly removed from UI + DB and random turned off',
+        listen: [installedSkinSeekStylesProvider, installedSkinRowsProvider],
+      );
       installedByRun.remove(fireflyId);
       await setStoreSearch('');
       debugPrint('$_p removed $fireflyId and random turned off');

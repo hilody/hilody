@@ -203,7 +203,7 @@ void main() {
         ];
         expect(
           chips.first.label,
-          l10n.pluginsFilterKindAll,
+          isA<Text>().having((t) => t.data, 'data', l10n.pluginsFilterKindAll),
           reason: 'D6: Tất cả chip must be first',
         );
         expect(

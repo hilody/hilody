@@ -1,11 +1,22 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/platform/domain/document_picker.dart';
+import 'package:hilody/src/plugins/domain/install/install_result.dart';
 import 'package:hilody/src/plugins/domain/install/repo_results.dart';
+import 'package:hilody/src/plugins/domain/package/seekbar_spec.dart';
+import 'package:hilody/src/plugins/domain/package/skin_warning.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_install_rules.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_manifest.dart';
+import 'package:hilody/src/plugins/domain/skins/skin_package.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/skins/skin_store_providers.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart';
@@ -14,10 +25,18 @@ import 'package:hilody/src/plugins/state/store_view_models.dart';
 import '../../integration_test/support/skin_selfcheck_support.dart';
 
 class _FakeSkinOps implements SkinOps {
-  _FakeSkinOps(this._onRemove);
+  _FakeSkinOps(this._onRemove, {this.onPrepareFile, this.onInstall});
 
   final Future<RemoveResult> Function(String installId) _onRemove;
+  final SkinPrepareOperation Function(PickedDocument doc)? onPrepareFile;
+  final Future<SkinInstallResult> Function(String token)? onInstall;
   final List<String> removeCalls = [];
+
+  @override
+  SkinPrepareOperation prepareFile(PickedDocument doc) => onPrepareFile!(doc);
+
+  @override
+  Future<SkinInstallResult> install(String token) => onInstall!(token);
 
   @override
   Future<RemoveResult> remove(String installId) {
@@ -28,6 +47,33 @@ class _FakeSkinOps implements SkinOps {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+HeldSkinPackage _heldSkin(String installId) => HeldSkinPackage(
+  token: 'tok-$installId',
+  package: SkinPackage(
+    manifestBytes: Uint8List(0),
+    manifestText: '{}',
+    manifest: SkinManifest(
+      schema: 1,
+      id: installId,
+      version: 1,
+      name: installId,
+      author: 'test',
+      license: 'MIT',
+      description: '',
+      seekbarPreview: SkinPreviewPaths.empty,
+      seekbar: const SeekbarSpec(track: WaveTrack(kind: WaveKind.bars)),
+    ),
+    assets: const {},
+    seekbarPreview: SkinPreviewImages.empty,
+    warnings: SkinWarnings.empty,
+    sha256: 'a' * 64,
+    size: 128,
+  ),
+  installId: installId,
+  source: const FileSkinSource('test.zip'),
+  rowGeneration: const SkinRowGeneration.absent(),
+);
 
 class _FakeStoreOps implements StoreOps {
   _FakeStoreOps(this._onRemove);
@@ -417,5 +463,218 @@ void main() {
       expect(installedByRun, {'skin-fail'});
       expect(addedRepoIds, {10});
     });
+  });
+
+  group('Riverpod 3 listener keep-alive (no external container.listen)', () {
+    test('installSkinZipOrFail keeps installedSkinRowsProvider listened while awaiting .future and closes subscription after', () async {
+      // Stream that only emits while actively listened (unpaused), matching
+      // Riverpod 3 pausing providers with zero listeners.
+      var active = 0;
+      var paused = 0;
+      late StreamController<List<SkinRow>> controller;
+      controller = StreamController<List<SkinRow>>(
+        onListen: () {
+          active++;
+          Future<void>.microtask(() {
+            if (active > 0 && !controller.isClosed) {
+              controller.add(const <SkinRow>[]);
+            }
+          });
+        },
+        onPause: () {
+          active--;
+          paused++;
+        },
+        onResume: () {
+          active++;
+          Future<void>.microtask(() {
+            if (active > 0 && !controller.isClosed) {
+              controller.add(const <SkinRow>[]);
+            }
+          });
+        },
+        onCancel: () {
+          active--;
+        },
+      );
+      addTearDown(controller.close);
+
+      final fakeSkinOps = _FakeSkinOps(
+        (_) async => RemoveResult.removed,
+        onPrepareFile: (_) => SkinPrepareOperation(
+          CancelToken(),
+          const Stream.empty(),
+          Future.value(Ok(_heldSkin('file:neon'))),
+        ),
+        onInstall: (_) async =>
+            const SkinInstalled('file:neon', InstallOutcome.installed),
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          skinOpsProvider.overrideWithValue(fakeSkinOps),
+          installedSkinRowsProvider.overrideWith((_) => controller.stream),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final installedByRun = <String>{};
+      // No external container.listen: installSkinZipOrFail itself must keep
+      // installedSkinRowsProvider alive so .future resolves instead of hanging.
+      final id = await installSkinZipOrFail(
+        container,
+        '${tmp.path}/neon.zip',
+        installedByRun: installedByRun,
+      ).timeout(const Duration(seconds: 2));
+
+      expect(id, 'file:neon');
+      expect(installedByRun, {'file:neon'});
+      // Subscription must be closed after installSkinZipOrFail returns.
+      await Future<void>.delayed(Duration.zero);
+      expect(active, 0);
+      expect(paused, greaterThanOrEqualTo(1));
+    });
+
+    test('removeSkinOrFail and cleanupSkinSelfcheck keep stream-backed providers listened without external listeners', () async {
+      final skins = <SkinRow>[_skinRow('skin-a'), _skinRow('skin-b')];
+      final repos = <RepoView>[_repoView(7)];
+      var skinActive = 0;
+      var repoActive = 0;
+      late StreamController<List<SkinRow>> skinCtrl;
+      skinCtrl = StreamController<List<SkinRow>>(
+        onListen: () {
+          skinActive++;
+          Future<void>.microtask(() {
+            if (skinActive > 0 && !skinCtrl.isClosed) {
+              skinCtrl.add(List.of(skins));
+            }
+          });
+        },
+        onPause: () => skinActive--,
+        onResume: () {
+          skinActive++;
+          Future<void>.microtask(() {
+            if (skinActive > 0 && !skinCtrl.isClosed) {
+              skinCtrl.add(List.of(skins));
+            }
+          });
+        },
+        onCancel: () => skinActive--,
+      );
+      addTearDown(skinCtrl.close);
+
+      late StreamController<List<RepoView>> repoCtrl;
+      repoCtrl = StreamController<List<RepoView>>(
+        onListen: () {
+          repoActive++;
+          Future<void>.microtask(() {
+            if (repoActive > 0 && !repoCtrl.isClosed) {
+              repoCtrl.add(List.of(repos));
+            }
+          });
+        },
+        onPause: () => repoActive--,
+        onResume: () {
+          repoActive++;
+          Future<void>.microtask(() {
+            if (repoActive > 0 && !repoCtrl.isClosed) {
+              repoCtrl.add(List.of(repos));
+            }
+          });
+        },
+        onCancel: () => repoActive--,
+      );
+      addTearDown(repoCtrl.close);
+
+      final fakeRepoStream = StreamProvider<List<RepoView>>(
+        (_) => repoCtrl.stream,
+      );
+      final fakeSkinOps = _FakeSkinOps((id) async {
+        skins.removeWhere((r) => r.installId == id);
+        if (skinActive > 0 && !skinCtrl.isClosed) {
+          skinCtrl.add(List.of(skins));
+        }
+        return RemoveResult.removed;
+      });
+      final fakeStoreOps = _FakeStoreOps((id) async {
+        repos.removeWhere((r) => r.id == id);
+        if (repoActive > 0 && !repoCtrl.isClosed) {
+          repoCtrl.add(List.of(repos));
+        }
+        return RepoRemoveResult.removed;
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          skinOpsProvider.overrideWithValue(fakeSkinOps),
+          storeOpsProvider.overrideWithValue(fakeStoreOps),
+          installedSkinRowsProvider.overrideWith((_) => skinCtrl.stream),
+          repoViewsProvider.overrideWith((ref) => ref.watch(fakeRepoStream)),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      Future<void> poll(bool Function() cond, {required String what}) async {
+        for (var i = 0; i < 20; i++) {
+          await Future<void>.delayed(Duration.zero);
+          if (cond()) return;
+        }
+        throw TestFailure('timed out waiting for $what');
+      }
+
+      final installedByRun = {'skin-a', 'skin-b'};
+      final addedRepoIds = {7};
+      await removeSkinOrFail(
+        container,
+        'skin-a',
+        installedByRun: installedByRun,
+        pumpUntil: poll,
+      );
+      expect(installedByRun, {'skin-b'});
+
+      await cleanupSkinSelfcheck(
+        container: container,
+        pumpUntil: poll,
+        prefix: 'TEST',
+        installedByRun: installedByRun,
+        addedRepoIds: addedRepoIds,
+      );
+      expect(installedByRun, isEmpty);
+      expect(addedRepoIds, isEmpty);
+
+      // Subscriptions must be closed after helpers finish.
+      await Future<void>.delayed(Duration.zero);
+      expect(skinActive, 0);
+      expect(repoActive, 0);
+    });
+
+    test(
+      'withActiveProviders closes subscriptions when action throws',
+      () async {
+        var active = 0;
+        final provider = StreamProvider<int>((ref) {
+          final ctrl = StreamController<int>(
+            onListen: () => active++,
+            onPause: () => active--,
+            onResume: () => active++,
+            onCancel: () => active--,
+          );
+          ref.onDispose(ctrl.close);
+          return ctrl.stream;
+        });
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        await expectLater(
+          withActiveProviders(container, [provider], () async {
+            expect(active, 1);
+            throw StateError('boom');
+          }),
+          throwsStateError,
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(active, 0);
+      },
+    );
   });
 }

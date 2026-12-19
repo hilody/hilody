@@ -5,7 +5,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
 import 'package:hilody/hilody_error_app.dart';
@@ -30,19 +30,31 @@ class RunningApp {
 
   /// Pumps frames until [condition] holds, failing with [what] after
   /// [timeout]. Real time: the app does real I/O (scan, FFI, mpv).
+  ///
+  /// Any provider passed in [listen] stays actively listened for the duration
+  /// of the poll and is closed on exit (Riverpod 3 pauses unlistened
+  /// providers).
   Future<void> pumpUntil(
     FutureOr<bool> Function() condition, {
     required String what,
     Duration timeout = const Duration(seconds: 60),
     Duration step = const Duration(milliseconds: 100),
+    Iterable<ProviderListenable<Object?>> listen = const [],
   }) async {
-    final deadline = DateTime.now().add(timeout);
-    while (!await condition()) {
-      if (DateTime.now().isAfter(deadline)) {
-        throw TestFailure('Timed out after $timeout waiting for: $what');
+    final subs = [for (final p in listen) container.listen(p, (_, _) {})];
+    try {
+      final deadline = DateTime.now().add(timeout);
+      while (!await condition()) {
+        if (DateTime.now().isAfter(deadline)) {
+          throw TestFailure('Timed out after $timeout waiting for: $what');
+        }
+        await Future<void>.delayed(step);
+        await tester.pump();
       }
-      await Future<void>.delayed(step);
-      await tester.pump();
+    } finally {
+      for (final sub in subs) {
+        sub.close();
+      }
     }
   }
 

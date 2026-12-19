@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/rendering.dart' show OffsetLayer;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
@@ -40,6 +41,27 @@ typedef SelfcheckPumpUntil = Future<void> Function(
   bool Function() condition, {
   required String what,
 });
+
+/// Keeps every provider in [providers] actively listened while awaiting
+/// [action], closing every subscription in `finally`.
+///
+/// Riverpod 3 pauses providers with no active listener, so awaiting
+/// `container.read(p.future)` or polling `container.read(p)` hangs when no
+/// mounted widget watches `p`.
+Future<R> withActiveProviders<R>(
+  ProviderContainer container,
+  Iterable<ProviderListenable<Object?>> providers,
+  Future<R> Function() action,
+) async {
+  final subs = [for (final p in providers) container.listen(p, (_, _) {})];
+  try {
+    return await action();
+  } finally {
+    for (final sub in subs) {
+      sub.close();
+    }
+  }
+}
 
 /// Reads a skin zip from a plain file path (and optionally returns a queued
 /// path from [openDocument]), standing in for the system file picker dialog.
@@ -282,7 +304,9 @@ Future<String> installSkinZipOrFail(
   required Set<String> installedByRun,
 }) async {
   final ops = container.read(skinOpsProvider);
-  final existing = await container.read(installedSkinRowsProvider.future);
+  final existing = await withActiveProviders(container, [
+    installedSkinRowsProvider,
+  ], () => container.read(installedSkinRowsProvider.future));
   final existingIds = {for (final v in existing) v.installId};
 
   final fileName = zipPath.split('/').last;
@@ -339,10 +363,14 @@ Future<void> removeSkinOrFail(
   if (result == RemoveResult.failed) {
     throw TestFailure('skinOps.remove($installId) returned $result');
   }
-  await pumpUntil(() {
-    final rows = container.read(installedSkinRowsProvider).value;
-    return rows != null && rows.every((r) => r.installId != installId);
-  }, what: 'skin row $installId disappeared after remove ($result)');
+  await withActiveProviders(
+    container,
+    [installedSkinRowsProvider],
+    () => pumpUntil(() {
+      final rows = container.read(installedSkinRowsProvider).value;
+      return rows != null && rows.every((r) => r.installId != installId);
+    }, what: 'skin row $installId disappeared after remove ($result)'),
+  );
   installedByRun.remove(installId);
 }
 
@@ -379,10 +407,14 @@ Future<void> cleanupSkinSelfcheck({
         errors.add('skin $id remove returned $result');
         continue;
       }
-      await pumpUntil(() {
-        final rows = container.read(installedSkinRowsProvider).value;
-        return rows != null && rows.every((r) => r.installId != id);
-      }, what: 'cleanup skin $id row disappeared');
+      await withActiveProviders(
+        container,
+        [installedSkinRowsProvider],
+        () => pumpUntil(() {
+          final rows = container.read(installedSkinRowsProvider).value;
+          return rows != null && rows.every((r) => r.installId != id);
+        }, what: 'cleanup skin $id row disappeared'),
+      );
       installedByRun.remove(id);
     } on Object catch (e) {
       errors.add('skin $id cleanup failed: $e');
@@ -397,10 +429,14 @@ Future<void> cleanupSkinSelfcheck({
           errors.add('repo $repoId remove returned $result');
           continue;
         }
-        await pumpUntil(() {
-          final repos = container.read(repoViewsProvider).value;
-          return repos != null && repos.every((r) => r.id != repoId);
-        }, what: 'cleanup repo $repoId row disappeared');
+        await withActiveProviders(
+          container,
+          [repoViewsProvider],
+          () => pumpUntil(() {
+            final repos = container.read(repoViewsProvider).value;
+            return repos != null && repos.every((r) => r.id != repoId);
+          }, what: 'cleanup repo $repoId row disappeared'),
+        );
         addedRepoIds.remove(repoId);
       } on Object catch (e) {
         errors.add('repo $repoId cleanup failed: $e');

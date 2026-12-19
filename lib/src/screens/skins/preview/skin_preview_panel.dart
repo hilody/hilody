@@ -45,6 +45,7 @@ class SkinPreviewPanel extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final sideBySide = desktop || KPreviewSplitLayout.isSideBySideOf(context);
     final waveBased =
         data.draw != null && waveSeekBarStyles.contains(data.draw!.base);
 
@@ -61,8 +62,13 @@ class SkinPreviewPanel extends StatelessWidget {
     ];
 
     final content = SingleChildScrollView(
-      padding: desktop
-          ? const EdgeInsets.fromLTRB(KSpace.x6, 0, KSpace.x6, KSpace.x6)
+      padding: sideBySide
+          ? EdgeInsets.fromLTRB(
+              KSpace.x6,
+              0,
+              KSpace.x6,
+              KSpace.x6 + bottomInset,
+            )
           : EdgeInsets.fromLTRB(
               KSpace.x6,
               KSpace.x4,
@@ -96,13 +102,18 @@ class SkinPreviewPanel extends StatelessWidget {
           if (data.warnings.isNotEmpty)
             SkinWarningsRow(warnings: data.warnings),
           if (!waiting && data.draw != null)
-            _controlsRow(context, l10n: l10n, waveBased: waveBased),
+            _controlsRow(
+              context,
+              l10n: l10n,
+              waveBased: waveBased,
+              sideBySide: sideBySide,
+            ),
           _actionButtons(l10n),
         ],
       ),
     );
 
-    if (desktop) return content;
+    if (sideBySide) return content;
     return Material(
       color: scheme.surfaceContainerLow,
       borderRadius: BorderRadius.vertical(top: KRadius.xl.topLeft),
@@ -115,6 +126,7 @@ class SkinPreviewPanel extends StatelessWidget {
     BuildContext context, {
     required AppLocalizations l10n,
     required bool waveBased,
+    required bool sideBySide,
   }) {
     final themeSeg = KSegmented<bool>(
       semanticLabel: l10n.skinsPreviewThemeLabel,
@@ -135,7 +147,7 @@ class SkinPreviewPanel extends StatelessWidget {
         KSegment(value: false, label: l10n.skinsPreviewWaveNo),
       ],
     );
-    if (desktop || isLargeText(context)) {
+    if (sideBySide || isLargeText(context)) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: KSpace.x2,

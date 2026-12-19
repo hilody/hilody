@@ -142,13 +142,17 @@ void main() {
           '${zipDir.path}/vinyl.zip',
           installedByRun: installedByRun,
         );
-        await app.pumpUntil(() {
-          final byId = container
-              .read(installedSkinSeekStylesProvider)
-              .value
-              ?.byId;
-          return byId != null && byId.containsKey(vinylId);
-        }, what: 'vinyl skin in installedSkinSeekStylesProvider');
+        await app.pumpUntil(
+          () {
+            final byId = container
+                .read(installedSkinSeekStylesProvider)
+                .value
+                ?.byId;
+            return byId != null && byId.containsKey(vinylId);
+          },
+          what: 'vinyl skin in installedSkinSeekStylesProvider',
+          listen: [installedSkinSeekStylesProvider],
+        );
 
         await container.read(appMotionProvider.notifier).set(true);
         await container
@@ -166,6 +170,7 @@ void main() {
         await app.pumpUntil(
           () => container.read(nowPlayingProvider).value?.trackId == track,
           what: 'fixture track loaded',
+          listen: [nowPlayingProvider],
         );
         await player.pause();
 
@@ -207,13 +212,19 @@ void main() {
         );
         await settle();
 
-        final resolved = container.read(seekRandomResolvedStyleProvider);
+        final (resolved, vinylStyle) = await withActiveProviders(
+          container,
+          [seekRandomResolvedStyleProvider, installedSkinSeekStylesProvider],
+          () async => (
+            container.read(seekRandomResolvedStyleProvider),
+            container
+                .read(installedSkinSeekStylesProvider)
+                .requireValue
+                .byId[vinylId]!,
+          ),
+        );
         expect(resolved.shownMain, isA<DrawnSkin>());
         expect((resolved.shownMain! as DrawnSkin).skin.installId, vinylId);
-        final vinylStyle = container
-            .read(installedSkinSeekStylesProvider)
-            .requireValue
-            .byId[vinylId]!;
         expect(
           container.read(skinDecodeFailuresProvider).isFailed(vinylStyle),
           isFalse,

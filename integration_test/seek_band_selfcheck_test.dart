@@ -550,15 +550,23 @@ void main() {
       await app.pumpUntil(
         () => container.read(nowPlayingProvider).value?.trackId == id,
         what: 'the fixture track to be playing',
+        listen: [nowPlayingProvider],
       );
       await player.pause();
-      await app.pumpUntil(
-        () => duration() != null,
-        what: 'the duration of the fixture track',
-      );
-      await player.seek(duration()! ~/ 4);
+      final posSub = container.listen(playbackPositionProvider, (_, _) {});
+      final Duration fixtureDuration;
+      try {
+        await app.pumpUntil(
+          () => duration() != null,
+          what: 'the duration of the fixture track',
+        );
+        fixtureDuration = duration()!;
+      } finally {
+        posSub.close();
+      }
+      await player.seek(fixtureDuration ~/ 4);
       await settle();
-      debugPrint('$_p fixture duration ${duration()}');
+      debugPrint('$_p fixture duration $fixtureDuration');
 
       Future<void> mobilePhase(
         String prefix,

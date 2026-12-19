@@ -22,6 +22,8 @@ import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_panel.dart';
+import 'package:hilody/src/screens/skins/preview/skin_preview_stage_area.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_target.dart';
 import 'package:hilody/src/screens/skins/skin_paths.dart';
 import 'package:hilody/src/screens/skins/store/skin_store_card.dart';
@@ -1663,6 +1665,88 @@ void main() {
         );
         await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
         await tester.pumpAndSettle();
+      },
+    );
+  });
+
+  group('landscape phone layout', () {
+    testWidgets(
+      '915x412 Xem thử splits side-by-side so seek bar stage, title, artist, and controls stay fully visible without panel overlap',
+      (tester) async {
+        final neon = skinStoreItemOf(
+          1,
+          id: 'neon',
+          name: 'Aurora',
+          state: SkinStoreItemState.installed,
+        );
+        final fixture = SkinStoreFixture(
+          repos: const [_hilodyRepo],
+          items: [neon],
+        );
+        await pumpSkinPreview(
+          tester,
+          fixture,
+          target: InstalledSkinPreviewTarget(neon.installId),
+          size: const Size(915, 412),
+          reduceMotion: true,
+        );
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+
+        final stageFinder = find.byType(SkinPreviewStageArea);
+        final panelFinder = find.byType(SkinPreviewPanel);
+        final seekBarFinder = find.byType(KSeekBleedFrame);
+        final titleFinder = find.text('Shape of You');
+        final artistFinder = find.text('Ed Sheeran');
+        final playFinder = find.byTooltip('Play');
+
+        expect(stageFinder, findsOneWidget);
+        expect(panelFinder, findsOneWidget);
+        expect(seekBarFinder, findsOneWidget);
+        expect(titleFinder, findsOneWidget);
+        expect(artistFinder, findsOneWidget);
+        expect(playFinder, findsOneWidget);
+
+        final stageRect = tester.getRect(stageFinder);
+        final panelRect = tester.getRect(panelFinder);
+        final seekBarRect = tester.getRect(seekBarFinder);
+        final titleRect = tester.getRect(titleFinder);
+        final artistRect = tester.getRect(artistFinder);
+        final playRect = tester.getRect(playFinder);
+
+        // Side-by-side split: stage on left, panel on right, zero overlap.
+        expect(stageRect.right, lessThanOrEqualTo(panelRect.left + 1));
+        expect(stageRect.overlaps(panelRect), isFalse);
+        expect(
+          stageRect.height,
+          greaterThanOrEqualTo(KPreviewSplitLayout.defaultMinStageHeight),
+        );
+
+        // Seek bar, track title, artist, and controls all sit completely inside
+        // the stage bounds and never overlap the panel.
+        for (final (label, rect) in [
+          ('seek bar', seekBarRect),
+          ('title', titleRect),
+          ('artist', artistRect),
+          ('play button', playRect),
+        ]) {
+          expect(
+            rect.top,
+            greaterThanOrEqualTo(stageRect.top - 0.5),
+            reason: '$label top ($rect) must stay inside stage ($stageRect)',
+          );
+          expect(
+            rect.bottom,
+            lessThanOrEqualTo(stageRect.bottom + 0.5),
+            reason: '$label bottom ($rect) must stay inside stage ($stageRect)',
+          );
+          expect(
+            rect.overlaps(panelRect),
+            isFalse,
+            reason: '$label ($rect) must not overlap panel ($panelRect)',
+          );
+        }
+        expect(seekBarRect.height, greaterThanOrEqualTo(seekBandHeight - 0.5));
       },
     );
   });

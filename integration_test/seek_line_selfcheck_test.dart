@@ -132,6 +132,7 @@ void main() {
       await app.pumpUntil(
         () => container.read(nowPlayingProvider).value?.trackId == id,
         what: 'the fixture track to be playing',
+        listen: [nowPlayingProvider],
       );
       await player.pause();
 
