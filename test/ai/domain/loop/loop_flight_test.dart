@@ -28,12 +28,14 @@ class _SpyStore extends LoopStoreAdapter {
   }
 }
 
-/// Runs [onOpenCards] once, right after the open cards were read (the stop
-/// branch of the pump), and still returns what was read before it.
+/// Runs [onOpenCards] once, right after the open cards were read (the switch
+/// cleanup stop branch of the pump), or [onCloseOpenCards] right before a
+/// user-Stop transaction commits.
 class _AnswerAfterRead extends LoopStoreAdapter {
   _AnswerAfterRead(super.store);
 
   Future<void> Function()? onOpenCards;
+  Future<void> Function()? onCloseOpenCards;
 
   @override
   Future<List<AiMessage>> openCards(int conversationId) async {
@@ -42,6 +44,24 @@ class _AnswerAfterRead extends LoopStoreAdapter {
     onOpenCards = null;
     await hook?.call();
     return rows;
+  }
+
+  @override
+  Future<int?> closeOpenCards(
+    int conversationId, {
+    required List<AiPart>? Function(AiMessage card) skipParts,
+    List<AiPart>? appendUser,
+  }) async {
+    if (appendUser == null) {
+      final hook = onCloseOpenCards;
+      onCloseOpenCards = null;
+      await hook?.call();
+    }
+    return super.closeOpenCards(
+      conversationId,
+      skipParts: skipParts,
+      appendUser: appendUser,
+    );
   }
 }
 
@@ -451,7 +471,7 @@ void main() {
         );
         await rig.send('go');
         final second = callIdOf((await rig.cards()).last);
-        spy.onOpenCards = () async {
+        spy.onCloseOpenCards = () async {
           expect(await rig.driver.deny(second), CardAnswer.accepted);
         };
 

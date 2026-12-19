@@ -8,8 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../state/chat_messages_provider.dart';
 import '../state/chat_providers.dart';
+import '../state/chat_view/card_view.dart';
 import '../state/chat_view/message_view.dart';
 import 'assistant_message.dart';
+import 'cards/turn_notice_card.dart';
 import 'chat_card_slot.dart';
 import 'chat_jump_button.dart';
 import 'composer/chat_plugin_icon.dart';
@@ -67,6 +69,8 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
   List<ChatItem> _items = const [];
   Set<int> _known = const {};
   List<dynamic>? _derivedFrom;
+  TurnNoticeKind? _derivedNotice;
+  bool _hasDerived = false;
 
   @override
   void initState() {
@@ -83,12 +87,21 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
     super.dispose();
   }
 
-  void _derive() {
+  void _derive(TurnNoticeKind? notice) {
     final messages = widget.messages.messages;
-    if (identical(_derivedFrom, messages)) return;
+    if (_hasDerived &&
+        identical(_derivedFrom, messages) &&
+        _derivedNotice == notice) {
+      return;
+    }
+    _hasDerived = true;
+    final sameMessages = identical(_derivedFrom, messages);
     _derivedFrom = messages;
-    _items = chatItemsOf(messages);
-    _known = knownTrackIds(messages, cache: _knownCache);
+    _derivedNotice = notice;
+    _items = chatItemsOf(messages, turnNotice: notice, deriveNotice: false);
+    if (!sameMessages) {
+      _known = knownTrackIds(messages, cache: _knownCache);
+    }
   }
 
   bool _onMetrics(ScrollMetricsNotification n) {
@@ -196,6 +209,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
           return card == null ? const SizedBox.shrink() : _spaced(card);
         },
       ),
+      ChatTurnNoticeItem() => _spaced(TurnNoticeCard(item: item)),
     };
     // Keyed by row kind too: a failed answer draws its text and its card.
     return KeyedSubtree(key: ValueKey('${item.runtimeType}-$id'), child: child);
@@ -208,7 +222,8 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
 
   @override
   Widget build(BuildContext context) {
-    _derive();
+    final notice = ref.watch(chatTurnNoticeProvider(widget.conversationId));
+    _derive(notice);
     final items = _items;
     var centre = items.indexWhere((i) => i.message.id >= _centerId);
     if (centre < 0) centre = items.length;

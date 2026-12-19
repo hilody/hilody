@@ -2,8 +2,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_message.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/domain/loop/card_results.dart';
+import 'package:hilody/src/ai/domain/settings/tool_groups.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool.dart';
+import 'package:hilody/src/ai/domain/tools/ai_tool_registry.dart';
+import 'package:hilody/src/ai/domain/tools/read_tools.dart';
+import 'package:hilody/src/ai/domain/tools/tool_env.dart';
+import 'package:hilody/src/ai/domain/tools/write_tools.dart';
+import 'package:hilody/src/ai/state/chat_providers.dart';
 
 import 'card_harness.dart';
+
+class _ProWriteTool extends AiTool {
+  const _ProWriteTool();
+
+  @override
+  String get name => 'pro_tag_tracks';
+  @override
+  String get description => 'Updates track tags.';
+  @override
+  AiToolGroup get group => AiToolGroup.queueEdit;
+  @override
+  ToolRisk get risk => ToolRisk.write;
+  @override
+  Map<String, Object?> get parameters => const {
+    'type': 'object',
+    'properties': <String, Object?>{},
+  };
+
+  @override
+  Future<ToolOutcome> call(Map<String, Object?> args, ToolEnv env) async =>
+      const ToolOutcome.ok('{}');
+}
 
 AiMessage _unknown(ToolCallPart call, {String? result}) => toolRow(
   2,
@@ -52,4 +81,84 @@ void main() {
     );
     expectNoButtons();
   });
+
+  testWidgets('live save failure uses neutral interrupted wording (state 3)', (
+    tester,
+  ) async {
+    final call = writeCall('queue_tracks', {
+      'trackIds': [1, 2, 3, 4, 5],
+    });
+    final row = _unknown(call);
+    await pumpCard(
+      tester,
+      row,
+      messages: [userRow(1), row],
+      view: internalErrorView,
+    );
+    expect(
+      find.text('Không rõ kết quả: thêm 5 bài vào hàng đợi'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Việc này bị gián đoạn, không rõ đã xong chưa. '
+        'Xem Hàng đợi trước khi nhờ AI làm lại.',
+      ),
+      findsOneWidget,
+    );
+    expectNoButtons();
+  });
+
+  testWidgets(
+    'a read tool unknown after live save failure omits queue advice',
+    (tester) async {
+      final call = writeCall('search_library', {'query': 'synth-pop'});
+      final row = _unknown(call);
+      await pumpCard(
+        tester,
+        row,
+        messages: [userRow(1), row],
+        view: internalErrorView,
+      );
+      expect(find.text('Không rõ kết quả: Tìm trong thư viện'), findsOneWidget);
+      expect(
+        find.text('Việc này bị gián đoạn, không rõ đã xong chưa.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Xem Hàng đợi'), findsNothing);
+      expectNoButtons();
+    },
+  );
+
+  testWidgets(
+    'F6: a non-listed write tool registered with ToolRisk.write keeps the '
+    'check-before-retrying hint',
+    (tester) async {
+      final call = writeCall('pro_tag_tracks', const {});
+      final row = _unknown(call);
+      await pumpCard(
+        tester,
+        row,
+        messages: [userRow(1), row],
+        extra: [
+          aiToolRegistryProvider.overrideWithValue(
+            AiToolRegistry([
+              readToolProvider,
+              writeToolProvider,
+              const BuiltinToolProvider([_ProWriteTool()]),
+            ]),
+          ),
+        ],
+      );
+      expect(find.text('Không rõ kết quả: pro_tag_tracks'), findsOneWidget);
+      expect(
+        find.text(
+          'Hilody bị đóng khi việc này đang chạy nên không biết đã xong chưa. '
+          'Xem Hàng đợi trước khi nhờ AI làm lại.',
+        ),
+        findsOneWidget,
+      );
+      expectNoButtons();
+    },
+  );
 }

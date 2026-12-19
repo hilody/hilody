@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 import 'package:logging/logging.dart';
 
 import '../../../database/app_database.dart';
+import '../../../database/playlist_entry_sql.dart';
 import '../../../database/row_uids.dart';
 import '../../../database/tables.dart';
 import '../../../database/track_visibility.dart';
@@ -59,10 +60,12 @@ class SavedOnlinePlaylist {
   const SavedOnlinePlaylist({
     required this.playlistUid,
     required this.trackCount,
+    this.addedToLibrary = const [],
   });
 
   final String playlistUid;
   final int trackCount;
+  final List<TrackId> addedToLibrary;
 }
 
 // A page title can fill a gap, but cannot rename or relink a saved album.
@@ -258,13 +261,41 @@ class OnlineTrackWriter {
     ];
     final now = _now();
     return _write(installId, unique, (db, _, ids, _) async {
+      final notInLibrary = await db
+          .customSelect(
+            "SELECT id FROM tracks WHERE status = 'remote' AND in_library = 0 "
+            'AND id IN $jsonEach',
+            variables: [jsonList(ids.map((id) => id.value))],
+          )
+          .get();
+      final addedToLibrary = [
+        for (final row in notInLibrary) TrackId(row.read<int>('id')),
+      ];
       final uid = await PlaylistRepository(
         db,
         now: () => now,
       ).createPlaylist(name: name, tracks: ids);
-      return SavedOnlinePlaylist(playlistUid: uid, trackCount: ids.length);
+      return SavedOnlinePlaylist(
+        playlistUid: uid,
+        trackCount: ids.length,
+        addedToLibrary: addedToLibrary,
+      );
     }, now: now);
   }
+
+  /// Deletes [playlistUid] and removes the songs in [addedToLibrary] that no
+  /// other live writable playlist or saved item holds, in one transaction.
+  /// Returns `false` (leaving all tracks untouched) when the playlist is
+  /// already gone.
+  Future<bool> undoSaveAsNewPlaylist(
+    String playlistUid,
+    Iterable<TrackId> addedToLibrary,
+  ) => _db.transaction(() async {
+    final deleted = await PlaylistRepository(_db).deletePlaylist(playlistUid);
+    if (!deleted) return false;
+    await releaseUnheldWrite(_db, addedToLibrary, _now());
+    return true;
+  });
 
   void _checkCount(List<OnlineCard> cards, int max) {
     if (cards.isEmpty || cards.length > max) {

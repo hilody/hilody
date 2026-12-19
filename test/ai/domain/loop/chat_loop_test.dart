@@ -60,6 +60,7 @@ List<AiMessage> _round(
 LoopAction _next(
   List<AiMessage> rows, {
   bool armed = true,
+  bool continueInterrupted = false,
   ChatCapabilities caps = _tools,
   LoopSettings settings = const LoopSettings(),
 }) => const ChatLoop().next(
@@ -68,6 +69,7 @@ LoopAction _next(
   caps,
   armed: armed,
   now: _now,
+  continueInterrupted: continueInterrupted,
 );
 
 void main() {
@@ -318,7 +320,7 @@ void main() {
         ),
         _row(AiMessageRole.tool, AiMessageState.allowed, parts: [c2]),
       ];
-      final action = _next(rows, armed: true);
+      final action = _next(rows, armed: true, continueInterrupted: true);
       expect(
         action,
         isA<SkipCards>()
@@ -326,6 +328,41 @@ void main() {
             .having((s) => s.text, 'text', writeStillRunningText)
             .having((s) => s.haltTurn, 'haltTurn', isTrue),
       );
+    });
+
+    test('a result-less unknown or error card skips allowed siblings as '
+        'interrupted, halting unless continueInterrupted is set', () {
+      for (final state in [AiMessageState.unknown, AiMessageState.error]) {
+        final c1 = _call('c1_${state.name}');
+        final c2 = _call('c2_${state.name}');
+        final rows = [
+          _row(
+            AiMessageRole.assistant,
+            AiMessageState.complete,
+            parts: [c1, c2],
+          ),
+          _row(AiMessageRole.tool, state, parts: [c1]),
+          _row(AiMessageRole.tool, AiMessageState.allowed, parts: [c2]),
+        ];
+        expect(
+          _next(rows, armed: true),
+          isA<SkipCards>()
+              .having((s) => s.cards.map((c) => c.id), 'cards', [rows[2].id])
+              .having((s) => s.text, 'text', interruptedSkippedText)
+              .having((s) => s.reason, 'reason', 'interrupted')
+              .having((s) => s.haltTurn, 'haltTurn', isTrue),
+          reason: '${state.name} halts by default',
+        );
+        expect(
+          _next(rows, armed: true, continueInterrupted: true),
+          isA<SkipCards>()
+              .having((s) => s.cards.map((c) => c.id), 'cards', [rows[2].id])
+              .having((s) => s.text, 'text', interruptedSkippedText)
+              .having((s) => s.reason, 'reason', 'interrupted')
+              .having((s) => s.haltTurn, 'haltTurn', isFalse),
+          reason: '${state.name} continues on retry',
+        );
+      }
     });
 
     test('an auto-mode row skipped by stop with batchStoppedCode skips '

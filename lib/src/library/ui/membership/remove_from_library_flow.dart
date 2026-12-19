@@ -102,6 +102,7 @@ Future<void> removeFromLibraryAndSay(
       count: targets.length,
       favorites: impact.favoriteRemote.length,
       inPlaylists: impact.tracksInPlaylists,
+      savedHeld: impact.savedHeld.length,
       singleTitle: resolvedTitle,
       groupName: groupName,
     );
@@ -109,7 +110,7 @@ Future<void> removeFromLibraryAndSay(
       root,
       title: dialogText.title,
       message: dialogText.body,
-      details: dialogText.loss == null ? null : Text(dialogText.loss!),
+      details: dialogText.details == null ? null : Text(dialogText.details!),
       confirmLabel: dialogText.confirmLabel,
       destructive: dialogText.hasLoss,
     );
@@ -227,6 +228,7 @@ Future<void> excludeOrRemoveAndSay(
       remote: remoteCount,
       favorites: impact.favoriteRemote.length,
       inPlaylists: impact.tracksInPlaylists,
+      savedHeld: impact.savedHeld.length,
     );
     final confirmed = await confirmAction(
       root,

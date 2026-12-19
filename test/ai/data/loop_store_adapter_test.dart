@@ -218,4 +218,35 @@ void main() {
       );
     },
   );
+
+  test('closeOpenCards delegates and translates AiStoreTooLarge to '
+      'LoopStoreTooLarge', () async {
+    await addUser(store, chat, 'hi');
+    final round = await toolRound(store, chat, callId: 'c1');
+
+    await expectLater(
+      adapter.closeOpenCards(
+        chat,
+        skipParts: (_) => const [TextPart('never')],
+        appendUser: [TextPart('x' * 5000)],
+      ),
+      throwsA(isA<LoopStoreTooLarge>()),
+    );
+    expect(
+      (await store.message(round.card))!.message.state,
+      AiMessageState.allowed,
+    );
+
+    final userId = await adapter.closeOpenCards(
+      chat,
+      skipParts: (_) => null,
+      appendUser: const [TextPart('next')],
+    );
+    expect(userId, isNotNull);
+    expect(
+      (await store.message(round.card))!.message.state,
+      AiMessageState.skipped,
+    );
+    expect((await store.message(userId!))!.message.role, AiMessageRole.user);
+  });
 }

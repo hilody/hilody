@@ -289,11 +289,46 @@ void main() {
     ) async {
       final row = _stored('server');
       final setup = await pumpCard(tester, row, messages: [userRow(1), row]);
+      final done = Completer<void>();
+      setup.session.retryResult = DriverStarted(done.future);
       await tester.tap(find.text('Thử lại'));
       await tester.tap(find.text('Thử lại'));
       await settle(tester);
       expect(_retries(setup), 1);
+      done.complete();
+      await settle(tester);
     });
+
+    testWidgets(
+      '09-14: retry whose done completes with no row and no state change '
+      're-enables Thử lại',
+      (tester) async {
+        final row = _stored('server');
+        final setup = await pumpCard(tester, row, messages: [userRow(1), row]);
+        final done = Completer<void>();
+        setup.session.retryResult = DriverStarted(done.future);
+        final button = find.text('Thử lại');
+
+        expect(tester.getSemantics(button), isSemantics(isEnabled: true));
+        await tester.tap(button);
+        await tester.pump();
+        expect(tester.getSemantics(button), isSemantics(isEnabled: false));
+
+        // Flight finishes without adding any row or changing turnState.
+        done.complete();
+        await settle(tester);
+        expect(tester.getSemantics(button), isSemantics(isEnabled: true));
+
+        // User can tap Thử lại again.
+        final secondDone = Completer<void>();
+        setup.session.retryResult = DriverStarted(secondDone.future);
+        await tester.tap(button);
+        await settle(tester);
+        expect(_retries(setup), 2);
+        secondDone.complete();
+        await settle(tester);
+      },
+    );
 
     testWidgets('Thử lại can be tried again when the turn did not start', (
       tester,

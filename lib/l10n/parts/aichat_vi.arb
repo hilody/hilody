@@ -1106,6 +1106,14 @@
   "@aiChatCardWhyLimit": {
     "description": "Reason line of a call skipped because of the item limit."
   },
+  "aiChatCardWhyInterrupted": "Việc trước trong lượt này bị gián đoạn.",
+  "@aiChatCardWhyInterrupted": {
+    "description": "Reason line of a call skipped after an earlier action in the same turn was interrupted."
+  },
+  "aiChatCardWhyClosed": "Lượt bị gián đoạn khi đóng Hilody.",
+  "@aiChatCardWhyClosed": {
+    "description": "Reason line of an allowed call skipped because Hilody closed before it started."
+  },
   "aiChatCardUnknownTitle": "Không rõ kết quả: {action}",
   "@aiChatCardUnknownTitle": {
     "description": "Title of a card whose write was cut off.",
@@ -1122,6 +1130,10 @@
   "aiChatCardUnknownTimedOut": "Việc này chạy quá lâu nên không biết đã xong chưa.",
   "@aiChatCardUnknownTimedOut": {
     "description": "First sentence of the unknown-result card."
+  },
+  "aiChatCardUnknownInterrupted": "Việc này bị gián đoạn, không rõ đã xong chưa.",
+  "@aiChatCardUnknownInterrupted": {
+    "description": "First sentence of the unknown-result card when interrupted while Hilody stayed open."
   },
   "aiChatCardLookQueue": "Xem Hàng đợi trước khi nhờ AI làm lại.",
   "@aiChatCardLookQueue": {
@@ -1342,6 +1354,11 @@
   "aiChatErrCutOffTitle": "Lượt trả lời bị ngắt khi đóng Hilody",
   "aiChatErrCutOffBody": "Phần đã nhận vẫn ở trên. Hilody không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.",
   "aiChatErrCutOffBodyEmpty": "Hilody chưa nhận được chữ nào của câu trả lời trước khi đóng. Hilody không tự gửi lại khi mở; bấm Thử lại để AI trả lời.",
+  "aiChatErrCutOffBodyActions": "Các việc còn lại không chạy. Hilody không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.",
+  "aiChatErrSaveFailedTitle": "Hilody chưa lưu được kết quả của việc vừa làm",
+  "aiChatErrSaveFailedBody": "Các việc còn lại không chạy. Bấm Thử lại để AI làm tiếp.",
+  "aiChatErrStopSaveFailedTitle": "Hilody chưa lưu được lệnh Dừng",
+  "aiChatErrStopSaveFailedBody": "Các việc còn lại không chạy. Bấm Thử lại để lưu lại.",
   "aiChatActionOpenPlugin": "Mở plugin",
   "@aiChatActionOpenPlugin": {
     "description": "Button of the broken-plugin error card."

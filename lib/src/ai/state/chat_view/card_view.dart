@@ -6,13 +6,16 @@ import 'package:logging/logging.dart';
 import '../../../plugins/state/plugin_store_providers.dart';
 import '../../domain/conversation/ai_message.dart';
 import '../../domain/conversation/parts.dart';
-import '../../domain/loop/card_results.dart' show isTooLargeRow;
+import '../../domain/loop/card_results.dart'
+    show internalErrorView, isInterruptedBarrier, isTooLargeRow;
+import '../../domain/loop/loop_state.dart';
 import '../../domain/output/chat_outcome.dart';
 import '../../domain/tools/ai_tool.dart';
 import '../chat_messages_provider.dart';
 import '../chat_providers.dart';
 import '../chat_session.dart';
 import '../chat_session_env.dart';
+import 'message_view.dart';
 
 final _log = Logger('ai.card_view');
 
@@ -75,6 +78,80 @@ final chatCardLiveProvider = Provider.autoDispose
       final edges = ref.watch(chatTurnEdgesProvider(position.conversationId));
       return position.seq > edges.latestUserSeq;
     });
+
+/// The trailing recovery notice for the newest turn of [conversationId], or
+/// null when none applies.
+final chatTurnNoticeProvider = Provider.autoDispose
+    .family<TurnNoticeKind?, int>((ref, conversationId) {
+      final messages = ref.watch(
+        chatMessagesProvider(conversationId)
+            .select((m) => m.value?.messages ?? const <AiMessage>[]),
+      );
+      final session = ref.watch(chatSessionProvider);
+      final isOpen = session.conversationId == conversationId;
+      final saveFailed =
+          isOpen &&
+          session.turnState == TurnState.error &&
+          identical(session.lastView, internalErrorView);
+      return turnNoticeOf(
+        messages,
+        runningTools: isOpen && session.turnState == TurnState.runningTools,
+        streaming: isOpen && session.turnState == TurnState.streaming,
+        saveFailed: saveFailed,
+        hasStopDebt: isOpen && session.hasStopDebt,
+        recoveryPending: isOpen && session.recoveryPending,
+        liveSaveFailed: isOpen && session.liveSaveFailed,
+      );
+    });
+
+/// Whether [conversationId] has a failed uncommitted user Stop or pending
+/// restart recovery, so confirmation cards must keep Allow / Deny disabled
+/// until it settles.
+final chatCardSettlementPendingProvider = Provider.autoDispose
+    .family<bool, int>((ref, conversationId) {
+      return ref.watch(
+        chatSessionProvider.select(
+          (s) =>
+              s.conversationId == conversationId &&
+              (s.recoveryPending ||
+                  (s.hasStopDebt &&
+                      s.turnState == TurnState.error &&
+                      identical(s.lastView, internalErrorView))),
+        ),
+      );
+    });
+
+/// Whether [message]'s round has an interrupted call or barrier sibling, used
+/// by `SkippedCard` and `ConfirmCard` to pick the right reason/look.
+enum CardRoundInterruption {
+  /// No interruption barrier in the round (or no round context).
+  none,
+
+  /// A card in the round started and lost its outcome (unknown/error without
+  /// result, or running while not executing tools), or was skipped as
+  /// interrupted alongside such a card.
+  priorCall,
+
+  /// The round has a preceding assistant and no prior interrupted call (e.g.,
+  /// D5/D6 restart recovery on unstarted allowed cards).
+  closedWithoutPriorCall,
+}
+
+/// Classifies the round surrounding [message] in [messages].
+CardRoundInterruption cardRoundInterruptionOf(
+  List<AiMessage> messages,
+  AiMessage message,
+) {
+  final round = roundCardsOf(messages, message);
+  if (round == null) return CardRoundInterruption.none;
+  if (hasInterruptedCallInRound(round)) {
+    return CardRoundInterruption.priorCall;
+  }
+  if (round.any(isInterruptedBarrier)) {
+    return CardRoundInterruption.closedWithoutPriorCall;
+  }
+  return CardRoundInterruption.none;
+}
 
 /// The live outcome of the round that just failed, for the newest message
 /// only: it knows more than the stored error (the host a network card names,

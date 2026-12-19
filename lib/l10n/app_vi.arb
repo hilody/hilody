@@ -1953,6 +1953,44 @@
       }
     }
   },
+  "libraryRemoveSavedOne": "Bài cũng rời album / playlist đã lưu và không tự thêm lại.",
+  "libraryRemoveSavedMany": "{count, plural, other{{count} bài cũng rời album / playlist đã lưu và không tự thêm lại.}}",
+  "@libraryRemoveSavedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryRemoveLossAndSavedOne": "Bài cũng bị bỏ khỏi {kind, select, both{Yêu thích và playlist} playlist{playlist} other{Yêu thích}}, nhưng vẫn còn trong Lịch sử, và rời album / playlist đã lưu (không tự thêm lại).",
+  "@libraryRemoveLossAndSavedOne": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryRemoveLossAndSavedMany": "{kind, select, both{{favorites} bài cũng bị bỏ khỏi Yêu thích, {playlists} bài bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử} playlist{{playlists} bài cũng bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử} other{{favorites} bài cũng bị bỏ khỏi Yêu thích; các bài vẫn còn trong Lịch sử}}, và {saved} bài rời album / playlist đã lưu (không tự thêm lại).",
+  "@libraryRemoveLossAndSavedMany": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "saved": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "libraryRemoveConfirmMany": "{count, plural, other{Bỏ {count} bài}}",
   "@libraryRemoveConfirmMany": {
     "placeholders": {
@@ -2035,6 +2073,26 @@
   "@libraryMixedLossPlaylist": {
     "placeholders": {
       "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMixedLossAndSaved": "{kind, select, both{{favorites} bài cũng bị bỏ khỏi Yêu thích, {playlists} bài bị bỏ khỏi playlist} playlist{{playlists} bài cũng bị bỏ khỏi playlist} other{{favorites} bài cũng bị bỏ khỏi Yêu thích}}, và {saved} bài rời album / playlist đã lưu (không tự thêm lại).",
+  "@libraryMixedLossAndSaved": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "favorites": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "playlists": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "saved": {
         "type": "int",
         "format": "decimalPattern"
       }
@@ -8499,6 +8557,14 @@
   "@aiChatCardWhyLimit": {
     "description": "Reason line of a call skipped because of the item limit."
   },
+  "aiChatCardWhyInterrupted": "Việc trước trong lượt này bị gián đoạn.",
+  "@aiChatCardWhyInterrupted": {
+    "description": "Reason line of a call skipped after an earlier action in the same turn was interrupted."
+  },
+  "aiChatCardWhyClosed": "Lượt bị gián đoạn khi đóng Hilody.",
+  "@aiChatCardWhyClosed": {
+    "description": "Reason line of an allowed call skipped because Hilody closed before it started."
+  },
   "aiChatCardUnknownTitle": "Không rõ kết quả: {action}",
   "@aiChatCardUnknownTitle": {
     "description": "Title of a card whose write was cut off.",
@@ -8515,6 +8581,10 @@
   "aiChatCardUnknownTimedOut": "Việc này chạy quá lâu nên không biết đã xong chưa.",
   "@aiChatCardUnknownTimedOut": {
     "description": "First sentence of the unknown-result card."
+  },
+  "aiChatCardUnknownInterrupted": "Việc này bị gián đoạn, không rõ đã xong chưa.",
+  "@aiChatCardUnknownInterrupted": {
+    "description": "First sentence of the unknown-result card when interrupted while Hilody stayed open."
   },
   "aiChatCardLookQueue": "Xem Hàng đợi trước khi nhờ AI làm lại.",
   "@aiChatCardLookQueue": {
@@ -8735,6 +8805,11 @@
   "aiChatErrCutOffTitle": "Lượt trả lời bị ngắt khi đóng Hilody",
   "aiChatErrCutOffBody": "Phần đã nhận vẫn ở trên. Hilody không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.",
   "aiChatErrCutOffBodyEmpty": "Hilody chưa nhận được chữ nào của câu trả lời trước khi đóng. Hilody không tự gửi lại khi mở; bấm Thử lại để AI trả lời.",
+  "aiChatErrCutOffBodyActions": "Các việc còn lại không chạy. Hilody không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.",
+  "aiChatErrSaveFailedTitle": "Hilody chưa lưu được kết quả của việc vừa làm",
+  "aiChatErrSaveFailedBody": "Các việc còn lại không chạy. Bấm Thử lại để AI làm tiếp.",
+  "aiChatErrStopSaveFailedTitle": "Hilody chưa lưu được lệnh Dừng",
+  "aiChatErrStopSaveFailedBody": "Các việc còn lại không chạy. Bấm Thử lại để lưu lại.",
   "aiChatActionOpenPlugin": "Mở plugin",
   "@aiChatActionOpenPlugin": {
     "description": "Button of the broken-plugin error card."

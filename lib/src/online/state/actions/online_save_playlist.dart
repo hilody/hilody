@@ -1,9 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
-import '../../../library/domain/playlists/playlist_store.dart';
 import '../../../library/domain/playlists/playlist_text_rules.dart';
-import '../../../library/state/playlists/playlist_providers.dart';
+import '../../../media/domain/track_id.dart';
 import '../../data/tracks/online_track_writer.dart';
 import '../../domain/contract/online_card.dart';
 import '../online_data_providers.dart';
@@ -20,11 +19,13 @@ final class PlaylistSaved extends SavePlaylistResult {
     required this.uid,
     required this.name,
     required this.count,
+    this.addedToLibrary = const [],
   });
 
   final String uid;
   final String name;
   final int count;
+  final List<TrackId> addedToLibrary;
 }
 
 /// Nothing was written: the plugin cannot be written for, or the write
@@ -42,12 +43,12 @@ String savedPlaylistName(String title, String fallback) {
 }
 
 /// Saves the tracks of an album or artist page as a new playlist, in one
-/// transaction, and takes the playlist back out again on undo.
+/// transaction, and takes the playlist (and newly added songs) back out on
+/// undo.
 class OnlineSavePlaylist {
-  OnlineSavePlaylist(this._writer, this._playlists);
+  OnlineSavePlaylist(this._writer);
 
   final OnlineTrackWriter _writer;
-  final PlaylistStore _playlists;
 
   /// Writes the track cards of [cards] (a repeated id once, the first
   /// [maxPlaylistCards]) and the playlist. Never throws.
@@ -74,6 +75,7 @@ class OnlineSavePlaylist {
         uid: saved.playlistUid,
         name: name,
         count: saved.trackCount,
+        addedToLibrary: saved.addedToLibrary,
       );
     } on OnlineWriteRefused {
       _log.warning('save refused, ${tracks.length} cards');
@@ -84,14 +86,13 @@ class OnlineSavePlaylist {
     }
   }
 
-  /// Deletes the playlist [uid] (its tracks stay in the library). Throws what
-  /// the store throws; false when it was already gone.
-  Future<bool> undo(String uid) => _playlists.deletePlaylist(uid);
+  /// Deletes the saved playlist and releases the tracks it newly put in the
+  /// library when nothing else holds them. Throws what the writer throws;
+  /// false when the playlist was already gone.
+  Future<bool> undo(PlaylistSaved saved) =>
+      _writer.undoSaveAsNewPlaylist(saved.uid, saved.addedToLibrary);
 }
 
 final onlineSavePlaylistProvider = Provider<OnlineSavePlaylist>(
-  (ref) => OnlineSavePlaylist(
-    ref.watch(onlineTrackWriterProvider),
-    ref.watch(playlistStoreProvider),
-  ),
+  (ref) => OnlineSavePlaylist(ref.watch(onlineTrackWriterProvider)),
 );

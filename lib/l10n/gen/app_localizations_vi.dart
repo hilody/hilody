@@ -2699,6 +2699,63 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get libraryRemoveSavedOne =>
+      'Bài cũng rời album / playlist đã lưu và không tự thêm lại.';
+
+  @override
+  String libraryRemoveSavedMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString bài cũng rời album / playlist đã lưu và không tự thêm lại.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveLossAndSavedOne(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'both': 'Yêu thích và playlist',
+      'playlist': 'playlist',
+      'other': 'Yêu thích',
+    });
+    return 'Bài cũng bị bỏ khỏi $_temp0, nhưng vẫn còn trong Lịch sử, và rời album / playlist đã lưu (không tự thêm lại).';
+  }
+
+  @override
+  String libraryRemoveLossAndSavedMany(
+    String kind,
+    int favorites,
+    int playlists,
+    int saved,
+  ) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+    final intl.NumberFormat savedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String savedString = savedNumberFormat.format(saved);
+
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'both':
+          '$favoritesString bài cũng bị bỏ khỏi Yêu thích, $playlistsString bài bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử',
+      'playlist':
+          '$playlistsString bài cũng bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử',
+      'other':
+          '$favoritesString bài cũng bị bỏ khỏi Yêu thích; các bài vẫn còn trong Lịch sử',
+    });
+    return '$_temp0, và $savedString bài rời album / playlist đã lưu (không tự thêm lại).';
+  }
+
+  @override
   String libraryRemoveConfirmMany(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -2821,6 +2878,32 @@ class AppLocalizationsVi extends AppLocalizations {
       other: '$playlistsString bài cũng bị bỏ khỏi playlist.',
     );
     return '$_temp0';
+  }
+
+  @override
+  String libraryMixedLossAndSaved(
+    String kind,
+    int favorites,
+    int playlists,
+    int saved,
+  ) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+    final intl.NumberFormat savedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String savedString = savedNumberFormat.format(saved);
+
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'both':
+          '$favoritesString bài cũng bị bỏ khỏi Yêu thích, $playlistsString bài bị bỏ khỏi playlist',
+      'playlist': '$playlistsString bài cũng bị bỏ khỏi playlist',
+      'other': '$favoritesString bài cũng bị bỏ khỏi Yêu thích',
+    });
+    return '$_temp0, và $savedString bài rời album / playlist đã lưu (không tự thêm lại).';
   }
 
   @override
@@ -10459,6 +10542,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiChatCardWhyLimit => 'AI đã đạt giới hạn thay đổi cho tin này.';
 
   @override
+  String get aiChatCardWhyInterrupted =>
+      'Việc trước trong lượt này bị gián đoạn.';
+
+  @override
+  String get aiChatCardWhyClosed => 'Lượt bị gián đoạn khi đóng Hilody.';
+
+  @override
   String aiChatCardUnknownTitle(String action) {
     return 'Không rõ kết quả: $action';
   }
@@ -10470,6 +10560,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get aiChatCardUnknownTimedOut =>
       'Việc này chạy quá lâu nên không biết đã xong chưa.';
+
+  @override
+  String get aiChatCardUnknownInterrupted =>
+      'Việc này bị gián đoạn, không rõ đã xong chưa.';
 
   @override
   String get aiChatCardLookQueue => 'Xem Hàng đợi trước khi nhờ AI làm lại.';
@@ -10676,6 +10770,25 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get aiChatErrCutOffBodyEmpty =>
       'Hilody chưa nhận được chữ nào của câu trả lời trước khi đóng. Hilody không tự gửi lại khi mở; bấm Thử lại để AI trả lời.';
+
+  @override
+  String get aiChatErrCutOffBodyActions =>
+      'Các việc còn lại không chạy. Hilody không tự gửi lại khi mở; bấm Thử lại để AI làm tiếp.';
+
+  @override
+  String get aiChatErrSaveFailedTitle =>
+      'Hilody chưa lưu được kết quả của việc vừa làm';
+
+  @override
+  String get aiChatErrSaveFailedBody =>
+      'Các việc còn lại không chạy. Bấm Thử lại để AI làm tiếp.';
+
+  @override
+  String get aiChatErrStopSaveFailedTitle => 'Hilody chưa lưu được lệnh Dừng';
+
+  @override
+  String get aiChatErrStopSaveFailedBody =>
+      'Các việc còn lại không chạy. Bấm Thử lại để lưu lại.';
 
   @override
   String get aiChatActionOpenPlugin => 'Mở plugin';

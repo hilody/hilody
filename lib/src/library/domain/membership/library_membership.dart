@@ -8,6 +8,7 @@ import '../playlists/playlist_models.dart';
 typedef RemoteAdd = ({int added, int already, int notRemote});
 typedef SongKinds = ({int local, int remote});
 typedef AffectedPlaylist = ({String uid, String name});
+typedef HeldSavedRow = ({int itemId, TrackId trackId});
 typedef ExcludedSong = ({
   TrackId id,
   String title,
@@ -24,6 +25,8 @@ class MembershipImpact {
     required this.favoriteRemote,
     required this.playlistsByTrack,
     this.writableEntryUids = const {},
+    this.savedHeld = const {},
+    this.savedHeldRows = const {},
   });
 
   final Set<TrackId> localIds;
@@ -37,30 +40,55 @@ class MembershipImpact {
   /// before confirmation is detected as unconfirmed loss.
   final Set<String> writableEntryUids;
 
+  /// Subset of [remoteInLibrary] with a non-tombstoned row in a live saved
+  /// album or playlist.
+  final Set<TrackId> savedHeld;
+
+  /// Live `(itemId, trackId)` holds across every live saved album or playlist
+  /// for [remoteInLibrary], so a second saved item holding an already-held
+  /// song before confirmation is detected as unconfirmed loss.
+  final Set<HeldSavedRow> savedHeldRows;
+
   int get tracksInPlaylists => playlistsByTrack.length;
 }
 
 class RemoteRemoval {
   RemoteRemoval(
     Map<TrackId, int> oldAddedAt,
-    Iterable<PlaylistRemoval> playlists,
-  ) : oldAddedAt = Map.unmodifiable(oldAddedAt),
-      playlists = List.unmodifiable(playlists);
+    Iterable<PlaylistRemoval> playlists, {
+    Iterable<HeldSavedRow> heldRows = const [],
+    this.removedAt,
+  }) : oldAddedAt = Map.unmodifiable(oldAddedAt),
+       playlists = List.unmodifiable(playlists),
+       heldRows = List.unmodifiable(heldRows);
 
   final Map<TrackId, int> oldAddedAt;
   final List<PlaylistRemoval> playlists;
+  final List<HeldSavedRow> heldRows;
+
+  /// Monotonic per-database removal stamp written to playlist and saved-hold
+  /// tombstones and tracked in the pending removal guard.
+  final int? removedAt;
 
   static const _dates = MapEquality<TrackId, int>();
+  static const _playlists = ListEquality<PlaylistRemoval>();
+  static const _holds = ListEquality<HeldSavedRow>();
 
   @override
   bool operator ==(Object other) =>
       other is RemoteRemoval &&
       _dates.equals(oldAddedAt, other.oldAddedAt) &&
-      const ListEquality<PlaylistRemoval>().equals(playlists, other.playlists);
+      _playlists.equals(playlists, other.playlists) &&
+      _holds.equals(heldRows, other.heldRows) &&
+      removedAt == other.removedAt;
 
   @override
-  int get hashCode =>
-      Object.hash(_dates.hash(oldAddedAt), Object.hashAll(playlists));
+  int get hashCode => Object.hash(
+    _dates.hash(oldAddedAt),
+    Object.hashAll(playlists),
+    Object.hashAll(heldRows),
+    removedAt,
+  );
 }
 
 class Exclusion {

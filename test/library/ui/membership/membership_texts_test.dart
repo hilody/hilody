@@ -372,4 +372,261 @@ void main() {
       expect(fiveEach.confirmLabel, 'Remove 10 songs');
     });
   });
+
+  group('savedHeld warnings', () {
+    test(
+      'single song with savedHeld: standalone vs merged with loss in vi and en',
+      () {
+        // No loss + savedHeld: standalone saved sentence, NOT destructive.
+        final plainVi = removeFromLibraryDialogText(
+          vi,
+          count: 1,
+          favorites: 0,
+          inPlaylists: 0,
+          savedHeld: 1,
+          singleTitle: 'Bellyache',
+        );
+        expect(plainVi.loss, isNull);
+        expect(
+          plainVi.saved,
+          'Bài cũng rời album / playlist đã lưu và không tự thêm lại.',
+        );
+        expect(
+          plainVi.details,
+          'Bài cũng rời album / playlist đã lưu và không tự thêm lại.',
+        );
+        expect(plainVi.hasLoss, isFalse);
+
+        final plainEn = removeFromLibraryDialogText(
+          en,
+          count: 1,
+          favorites: 0,
+          inPlaylists: 0,
+          savedHeld: 1,
+          singleTitle: 'Bellyache',
+        );
+        expect(plainEn.loss, isNull);
+        expect(
+          plainEn.saved,
+          'It also leaves the saved album or playlist and won’t be added back automatically.',
+        );
+        expect(plainEn.hasLoss, isFalse);
+
+        // Loss + savedHeld: merged into one sentence (never two "Bài cũng…"), destructive.
+        final bothVi = removeFromLibraryDialogText(
+          vi,
+          count: 1,
+          favorites: 1,
+          inPlaylists: 1,
+          savedHeld: 1,
+          singleTitle: 'Blinding Lights',
+        );
+        expect(
+          bothVi.loss,
+          'Bài cũng bị bỏ khỏi Yêu thích và playlist, nhưng vẫn còn trong Lịch sử, và rời album / playlist đã lưu (không tự thêm lại).',
+        );
+        expect(bothVi.saved, isNull);
+        expect(bothVi.details, bothVi.loss);
+        expect(bothVi.hasLoss, isTrue);
+
+        final plOnlyVi = removeFromLibraryDialogText(
+          vi,
+          count: 1,
+          favorites: 0,
+          inPlaylists: 1,
+          savedHeld: 1,
+          singleTitle: 'Blinding Lights',
+        );
+        expect(
+          plOnlyVi.loss,
+          'Bài cũng bị bỏ khỏi playlist, nhưng vẫn còn trong Lịch sử, và rời album / playlist đã lưu (không tự thêm lại).',
+        );
+        expect(plOnlyVi.saved, isNull);
+        expect(plOnlyVi.hasLoss, isTrue);
+
+        final favOnlyVi = removeFromLibraryDialogText(
+          vi,
+          count: 1,
+          favorites: 1,
+          inPlaylists: 0,
+          savedHeld: 1,
+          singleTitle: 'Blinding Lights',
+        );
+        expect(
+          favOnlyVi.loss,
+          'Bài cũng bị bỏ khỏi Yêu thích, nhưng vẫn còn trong Lịch sử, và rời album / playlist đã lưu (không tự thêm lại).',
+        );
+        expect(favOnlyVi.saved, isNull);
+        expect(favOnlyVi.hasLoss, isTrue);
+
+        final bothEn = removeFromLibraryDialogText(
+          en,
+          count: 1,
+          favorites: 1,
+          inPlaylists: 1,
+          savedHeld: 1,
+          singleTitle: 'Blinding Lights',
+        );
+        expect(
+          bothEn.loss,
+          'It will also be removed from Favorites and playlists, but stays in History, and leaves the saved album or playlist (won’t be added back automatically).',
+        );
+        expect(bothEn.saved, isNull);
+        expect(bothEn.hasLoss, isTrue);
+      },
+    );
+
+    test(
+      'many songs with savedHeld: standalone vs merged with loss in vi and en',
+      () {
+        // Standalone (no loss), NOT destructive.
+        final plainVi = removeFromLibraryDialogText(
+          vi,
+          count: 8,
+          favorites: 0,
+          inPlaylists: 0,
+          savedHeld: 8,
+          groupName: 'After Hours',
+        );
+        expect(plainVi.loss, isNull);
+        expect(
+          plainVi.saved,
+          '8 bài cũng rời album / playlist đã lưu và không tự thêm lại.',
+        );
+        expect(plainVi.details, plainVi.saved);
+        expect(plainVi.hasLoss, isFalse);
+
+        final oneEn = removeFromLibraryDialogText(
+          en,
+          count: 3,
+          favorites: 0,
+          inPlaylists: 0,
+          savedHeld: 1,
+        );
+        expect(
+          oneEn.saved,
+          '1 song also leaves a saved album or playlist and won’t be added back automatically.',
+        );
+        expect(oneEn.hasLoss, isFalse);
+
+        final eightEn = removeFromLibraryDialogText(
+          en,
+          count: 8,
+          favorites: 0,
+          inPlaylists: 0,
+          savedHeld: 8,
+          groupName: 'After Hours',
+        );
+        expect(
+          eightEn.saved,
+          '8 songs also leave saved albums or playlists and won’t be added back automatically.',
+        );
+        expect(eightEn.hasLoss, isFalse);
+
+        // Merged with loss, destructive.
+        final manyVi = removeFromLibraryDialogText(
+          vi,
+          count: 8,
+          favorites: 2,
+          inPlaylists: 3,
+          savedHeld: 8,
+          groupName: 'After Hours',
+        );
+        expect(
+          manyVi.loss,
+          '2 bài cũng bị bỏ khỏi Yêu thích, 3 bài bị bỏ khỏi playlist; các bài vẫn còn trong Lịch sử, và 8 bài rời album / playlist đã lưu (không tự thêm lại).',
+        );
+        expect(manyVi.saved, isNull);
+        expect(manyVi.hasLoss, isTrue);
+
+        final manyEn = removeFromLibraryDialogText(
+          en,
+          count: 8,
+          favorites: 2,
+          inPlaylists: 3,
+          savedHeld: 8,
+          groupName: 'After Hours',
+        );
+        expect(
+          manyEn.loss,
+          '2 songs will also be removed from Favorites, 3 songs from playlists; they stay in History, and 8 songs leave saved albums or playlists (won’t be added back automatically).',
+        );
+        expect(manyEn.saved, isNull);
+        expect(manyEn.hasLoss, isTrue);
+
+        final manyOneEn = removeFromLibraryDialogText(
+          en,
+          count: 3,
+          favorites: 1,
+          inPlaylists: 0,
+          savedHeld: 1,
+        );
+        expect(
+          manyOneEn.loss,
+          '1 song will also be removed from Favorites; it stays in History, and 1 song leaves a saved album or playlist (won’t be added back automatically).',
+        );
+        expect(manyOneEn.hasLoss, isTrue);
+      },
+    );
+
+    test('mixedHideDialogText with savedHeld in vi and en', () {
+      // No loss + savedHeld: appended, NOT destructive.
+      final plainVi = mixedHideDialogText(
+        vi,
+        local: 3,
+        remote: 2,
+        favorites: 0,
+        inPlaylists: 0,
+        savedHeld: 2,
+      );
+      expect(
+        plainVi.remoteBody,
+        '2 bài trực tuyến bị bỏ khỏi Thư viện. 2 bài cũng rời album / playlist đã lưu và không tự thêm lại.',
+      );
+      expect(plainVi.hasLoss, isFalse);
+
+      final plainEn = mixedHideDialogText(
+        en,
+        local: 1,
+        remote: 1,
+        favorites: 0,
+        inPlaylists: 0,
+        savedHeld: 1,
+      );
+      expect(
+        plainEn.remoteBody,
+        '1 online song will be removed from your library. 1 song also leaves a saved album or playlist and won’t be added back automatically.',
+      );
+      expect(plainEn.hasLoss, isFalse);
+
+      // Loss + savedHeld: merged into loss clause, destructive.
+      final bothVi = mixedHideDialogText(
+        vi,
+        local: 3,
+        remote: 2,
+        favorites: 1,
+        inPlaylists: 2,
+        savedHeld: 2,
+      );
+      expect(
+        bothVi.remoteBody,
+        '2 bài trực tuyến bị bỏ khỏi Thư viện. 1 bài cũng bị bỏ khỏi Yêu thích, 2 bài bị bỏ khỏi playlist, và 2 bài rời album / playlist đã lưu (không tự thêm lại).',
+      );
+      expect(bothVi.hasLoss, isTrue);
+
+      final bothEn = mixedHideDialogText(
+        en,
+        local: 3,
+        remote: 2,
+        favorites: 1,
+        inPlaylists: 2,
+        savedHeld: 2,
+      );
+      expect(
+        bothEn.remoteBody,
+        '2 online songs will be removed from your library. 1 song will also be removed from Favorites, 2 songs from playlists, and 2 songs leave saved albums or playlists (won’t be added back automatically).',
+      );
+      expect(bothEn.hasLoss, isTrue);
+    });
+  });
 }

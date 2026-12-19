@@ -6,17 +6,23 @@ class RemoveDialogText {
     required this.title,
     required this.body,
     required this.loss,
+    this.saved,
     required this.confirmLabel,
   });
 
   final String title;
   final String body;
   final String? loss;
+  final String? saved;
   final String confirmLabel;
 
   /// Whether Favorites or playlists lose entries, making the confirm button
   /// destructive.
   bool get hasLoss => loss != null;
+
+  /// Secondary warning paragraph shown below [body], or `null` when neither
+  /// Favorites/playlists nor saved albums/playlists are affected.
+  String? get details => loss ?? saved;
 }
 
 /// Text of the confirmation dialog when hiding local songs and removing online
@@ -58,6 +64,7 @@ RemoveDialogText removeFromLibraryDialogText(
   required int count,
   required int favorites,
   required int inPlaylists,
+  int savedHeld = 0,
   String? singleTitle,
   String? groupName,
 }) {
@@ -75,7 +82,11 @@ RemoveDialogText removeFromLibraryDialogText(
     single: single,
     favorites: favorites,
     inPlaylists: inPlaylists,
+    savedHeld: savedHeld,
   );
+  final saved = loss == null
+      ? _removeSavedSentence(l10n, single: single, savedHeld: savedHeld)
+      : null;
   final confirmLabel = single
       ? l10n.libraryMenuRemoveFromLibrary
       : l10n.libraryRemoveConfirmMany(count);
@@ -83,6 +94,7 @@ RemoveDialogText removeFromLibraryDialogText(
     title: title,
     body: body,
     loss: loss,
+    saved: saved,
     confirmLabel: confirmLabel,
   );
 }
@@ -92,20 +104,47 @@ String? _removeLossSentence(
   required bool single,
   required int favorites,
   required int inPlaylists,
+  required int savedHeld,
 }) {
   final hasFav = favorites > 0;
   final hasPl = inPlaylists > 0;
   if (!hasFav && !hasPl) return null;
+  final hasSaved = savedHeld > 0;
+  final kind = hasFav && hasPl
+      ? 'both'
+      : hasPl
+      ? 'playlist'
+      : 'favorite';
   if (single) {
+    if (hasSaved) return l10n.libraryRemoveLossAndSavedOne(kind);
     if (hasFav && hasPl) return l10n.libraryRemoveLossOneBoth;
     if (hasPl) return l10n.libraryRemoveLossOnePlaylist;
     return l10n.libraryRemoveLossOneFavorite;
+  }
+  if (hasSaved) {
+    return l10n.libraryRemoveLossAndSavedMany(
+      kind,
+      favorites,
+      inPlaylists,
+      savedHeld,
+    );
   }
   if (hasFav && hasPl) {
     return l10n.libraryRemoveLossManyBoth(favorites, inPlaylists);
   }
   if (hasFav) return l10n.libraryRemoveLossManyFavorite(favorites);
   return l10n.libraryRemoveLossManyPlaylist(inPlaylists);
+}
+
+String? _removeSavedSentence(
+  AppLocalizations l10n, {
+  required bool single,
+  required int savedHeld,
+}) {
+  if (savedHeld <= 0) return null;
+  return single
+      ? l10n.libraryRemoveSavedOne
+      : l10n.libraryRemoveSavedMany(savedHeld);
 }
 
 /// SnackBar message after removing [count] online songs from the library.
@@ -125,31 +164,51 @@ MixedHideDialogText mixedHideDialogText(
   required int remote,
   required int favorites,
   required int inPlaylists,
+  int savedHeld = 0,
 }) {
   final total = local + remote;
-  final loss = _mixedLossSentence(
+  final hasLoss = favorites > 0 || inPlaylists > 0;
+  final extra = _mixedExtraSentence(
     l10n,
     favorites: favorites,
     inPlaylists: inPlaylists,
+    savedHeld: savedHeld,
   );
   final baseRemote = l10n.libraryMixedHideRemote(remote);
   return MixedHideDialogText(
     title: l10n.libraryMixedHideTitle(total),
     localBody: l10n.libraryMixedHideLocal(local),
-    remoteBody: loss == null ? baseRemote : '$baseRemote $loss',
-    hasLoss: loss != null,
+    remoteBody: extra == null ? baseRemote : '$baseRemote $extra',
+    hasLoss: hasLoss,
     confirmLabel: l10n.libraryMixedHideConfirm(total),
   );
 }
 
-String? _mixedLossSentence(
+String? _mixedExtraSentence(
   AppLocalizations l10n, {
   required int favorites,
   required int inPlaylists,
+  required int savedHeld,
 }) {
   final hasFav = favorites > 0;
   final hasPl = inPlaylists > 0;
-  if (!hasFav && !hasPl) return null;
+  final hasSaved = savedHeld > 0;
+  if (!hasFav && !hasPl) {
+    return hasSaved ? l10n.libraryRemoveSavedMany(savedHeld) : null;
+  }
+  if (hasSaved) {
+    final kind = hasFav && hasPl
+        ? 'both'
+        : hasPl
+        ? 'playlist'
+        : 'favorite';
+    return l10n.libraryMixedLossAndSaved(
+      kind,
+      favorites,
+      inPlaylists,
+      savedHeld,
+    );
+  }
   if (hasFav && hasPl) {
     return l10n.libraryMixedLossBoth(favorites, inPlaylists);
   }

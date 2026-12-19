@@ -7,6 +7,11 @@ import '../input/chat_input_builder.dart';
 import '../settings/tool_groups.dart';
 import '../tools/ai_tool_registry.dart';
 import '../tools/tool_env.dart';
+import 'detached_writes.dart';
+import 'stop_debt.dart';
+
+export 'detached_writes.dart';
+export 'stop_debt.dart';
 
 bool _allGroupsOn(AiToolGroup group) => true;
 
@@ -63,6 +68,13 @@ abstract interface class LoopEnvironment {
 
   /// The ports tools use (the driver adds the turn's item usage).
   ToolEnv get toolEnv;
+
+  /// App-scoped tracker of timed-out write futures still pending past grace.
+  DetachedWriteTracker get detachedWrites;
+
+  /// Session-scoped tracker of uncommitted user Stops (survives driver
+  /// replacement).
+  StopDebtTracker get stopDebt;
 
   Future<LoopSettings> settings();
 
@@ -224,6 +236,24 @@ abstract interface class LoopStore {
     int messageId, {
     required String approvalHash,
     List<int>? approvedTrackIds,
+  });
+
+  /// Atomically closes every open (`pending` or `allowed`) tool card of
+  /// [conversationId] as `skipped`, moves every `running` row of the
+  /// conversation to `unknown`, and optionally appends a user message
+  /// ([appendUser]) — all in one transaction.
+  ///
+  /// Open tool rows are re-selected inside the transaction; [skipParts] builds
+  /// the replacement parts for each row that carries a [ToolCallPart] (a row
+  /// without one, when [skipParts] returns null, or when the encoded skip
+  /// parts exceed the row cap, is quarantined with a state-only move). Returns
+  /// the appended user message id when [appendUser] is given, or null
+  /// otherwise. Throws [LoopStoreTooLarge] without mutating anything when
+  /// [appendUser] exceeds the row cap.
+  Future<int?> closeOpenCards(
+    int conversationId, {
+    required List<AiPart>? Function(AiMessage card) skipParts,
+    List<AiPart>? appendUser,
   });
 
   /// Call when a turn ends (flattens it when a blob was too large).

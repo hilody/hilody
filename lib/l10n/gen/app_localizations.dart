@@ -3912,6 +3912,35 @@ abstract class AppLocalizations {
   /// **'{playlists, plural, =1{1 song will also be removed from playlists; it stays in History.} other{{playlists} songs will also be removed from playlists; they stay in History.}}'**
   String libraryRemoveLossManyPlaylist(int playlists);
 
+  /// No description provided for @libraryRemoveSavedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'It also leaves the saved album or playlist and won’t be added back automatically.'**
+  String get libraryRemoveSavedOne;
+
+  /// No description provided for @libraryRemoveSavedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 song also leaves a saved album or playlist and won’t be added back automatically.} other{{count} songs also leave saved albums or playlists and won’t be added back automatically.}}'**
+  String libraryRemoveSavedMany(int count);
+
+  /// No description provided for @libraryRemoveLossAndSavedOne.
+  ///
+  /// In en, this message translates to:
+  /// **'It will also be removed from {kind, select, both{Favorites and playlists} playlist{playlists} other{Favorites}}, but stays in History, and leaves the saved album or playlist (won’t be added back automatically).'**
+  String libraryRemoveLossAndSavedOne(String kind);
+
+  /// No description provided for @libraryRemoveLossAndSavedMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, both{{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}; they stay in History} playlist{{playlists, plural, =1{1 song will also be removed from playlists; it stays in History} other{{playlists} songs will also be removed from playlists; they stay in History}}} other{{favorites, plural, =1{1 song will also be removed from Favorites; it stays in History} other{{favorites} songs will also be removed from Favorites; they stay in History}}}}, and {saved, plural, =1{1 song leaves a saved album or playlist (won’t be added back automatically).} other{{saved} songs leave saved albums or playlists (won’t be added back automatically).}}'**
+  String libraryRemoveLossAndSavedMany(
+    String kind,
+    int favorites,
+    int playlists,
+    int saved,
+  );
+
   /// No description provided for @libraryRemoveConfirmMany.
   ///
   /// In en, this message translates to:
@@ -3983,6 +4012,17 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{playlists, plural, =1{1 song will also be removed from playlists.} other{{playlists} songs will also be removed from playlists.}}'**
   String libraryMixedLossPlaylist(int playlists);
+
+  /// No description provided for @libraryMixedLossAndSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, both{{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}, {playlists, plural, =1{1 song from playlists} other{{playlists} songs from playlists}}} playlist{{playlists, plural, =1{1 song will also be removed from playlists} other{{playlists} songs will also be removed from playlists}}} other{{favorites, plural, =1{1 song will also be removed from Favorites} other{{favorites} songs will also be removed from Favorites}}}}, and {saved, plural, =1{1 song leaves a saved album or playlist (won’t be added back automatically).} other{{saved} songs leave saved albums or playlists (won’t be added back automatically).}}'**
+  String libraryMixedLossAndSaved(
+    String kind,
+    int favorites,
+    int playlists,
+    int saved,
+  );
 
   /// No description provided for @libraryMixedHideConfirm.
   ///
@@ -15440,6 +15480,18 @@ abstract class AppLocalizations {
   /// **'The AI reached its change limit for this message.'**
   String get aiChatCardWhyLimit;
 
+  /// Reason line of a call skipped after an earlier action in the same turn was interrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'An earlier action in this turn was interrupted.'**
+  String get aiChatCardWhyInterrupted;
+
+  /// Reason line of an allowed call skipped because Hilody closed before it started.
+  ///
+  /// In en, this message translates to:
+  /// **'This turn was interrupted when Hilody closed.'**
+  String get aiChatCardWhyClosed;
+
   /// Title of a card whose write was cut off.
   ///
   /// In en, this message translates to:
@@ -15457,6 +15509,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This took too long, so it is not known whether it finished.'**
   String get aiChatCardUnknownTimedOut;
+
+  /// First sentence of the unknown-result card when interrupted while Hilody stayed open.
+  ///
+  /// In en, this message translates to:
+  /// **'This action was interrupted, so it is not known whether it finished.'**
+  String get aiChatCardUnknownInterrupted;
 
   /// Last sentence of the unknown-result card for a queue change.
   ///
@@ -15763,6 +15821,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing of the answer had arrived when Hilody closed. Hilody does not resend when it opens; tap Try again to let the AI answer.'**
   String get aiChatErrCutOffBodyEmpty;
+
+  /// No description provided for @aiChatErrCutOffBodyActions.
+  ///
+  /// In en, this message translates to:
+  /// **'The remaining actions did not run. Hilody does not resend when it opens; tap Try again to let the AI go on.'**
+  String get aiChatErrCutOffBodyActions;
+
+  /// No description provided for @aiChatErrSaveFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody could not save the result of the last action'**
+  String get aiChatErrSaveFailedTitle;
+
+  /// No description provided for @aiChatErrSaveFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The remaining actions did not run. Tap Try again to let the AI go on.'**
+  String get aiChatErrSaveFailedBody;
+
+  /// No description provided for @aiChatErrStopSaveFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody could not save the Stop'**
+  String get aiChatErrStopSaveFailedTitle;
+
+  /// No description provided for @aiChatErrStopSaveFailedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The remaining actions did not run. Tap Try again to save it again.'**
+  String get aiChatErrStopSaveFailedBody;
 
   /// Button of the broken-plugin error card.
   ///

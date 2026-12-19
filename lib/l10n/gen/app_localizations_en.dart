@@ -2932,6 +2932,94 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get libraryRemoveSavedOne =>
+      'It also leaves the saved album or playlist and won’t be added back automatically.';
+
+  @override
+  String libraryRemoveSavedMany(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$countString songs also leave saved albums or playlists and won’t be added back automatically.',
+      one: '1 song also leaves a saved album or playlist and won’t be added back automatically.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryRemoveLossAndSavedOne(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'both': 'Favorites and playlists',
+      'playlist': 'playlists',
+      'other': 'Favorites',
+    });
+    return 'It will also be removed from $_temp0, but stays in History, and leaves the saved album or playlist (won’t be added back automatically).';
+  }
+
+  @override
+  String libraryRemoveLossAndSavedMany(
+    String kind,
+    int favorites,
+    int playlists,
+    int saved,
+  ) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+    final intl.NumberFormat savedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String savedString = savedNumberFormat.format(saved);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString songs will also be removed from Favorites',
+      one: '1 song will also be removed from Favorites',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString songs from playlists',
+      one: '1 song from playlists',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other:
+          '$playlistsString songs will also be removed from playlists; they stay in History',
+      one: '1 song will also be removed from playlists; it stays in History',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other:
+          '$favoritesString songs will also be removed from Favorites; they stay in History',
+      one: '1 song will also be removed from Favorites; it stays in History',
+    );
+    String _temp4 = intl.Intl.selectLogic(kind, {
+      'both': '$_temp0, $_temp1; they stay in History',
+      'playlist': '$_temp2',
+      'other': '$_temp3',
+    });
+    String _temp5 = intl.Intl.pluralLogic(
+      saved,
+      locale: localeName,
+      other:
+          '$savedString songs leave saved albums or playlists (won’t be added back automatically).',
+      one: '1 song leaves a saved album or playlist (won’t be added back automatically).',
+    );
+    return '$_temp4, and $_temp5';
+  }
+
+  @override
   String libraryRemoveConfirmMany(int count) {
     final intl.NumberFormat countNumberFormat =
         intl.NumberFormat.decimalPattern(localeName);
@@ -3073,6 +3161,62 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 song will also be removed from playlists.',
     );
     return '$_temp0';
+  }
+
+  @override
+  String libraryMixedLossAndSaved(
+    String kind,
+    int favorites,
+    int playlists,
+    int saved,
+  ) {
+    final intl.NumberFormat favoritesNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String favoritesString = favoritesNumberFormat.format(favorites);
+    final intl.NumberFormat playlistsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String playlistsString = playlistsNumberFormat.format(playlists);
+    final intl.NumberFormat savedNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String savedString = savedNumberFormat.format(saved);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString songs will also be removed from Favorites',
+      one: '1 song will also be removed from Favorites',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString songs from playlists',
+      one: '1 song from playlists',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      playlists,
+      locale: localeName,
+      other: '$playlistsString songs will also be removed from playlists',
+      one: '1 song will also be removed from playlists',
+    );
+    String _temp3 = intl.Intl.pluralLogic(
+      favorites,
+      locale: localeName,
+      other: '$favoritesString songs will also be removed from Favorites',
+      one: '1 song will also be removed from Favorites',
+    );
+    String _temp4 = intl.Intl.selectLogic(kind, {
+      'both': '$_temp0, $_temp1',
+      'playlist': '$_temp2',
+      'other': '$_temp3',
+    });
+    String _temp5 = intl.Intl.pluralLogic(
+      saved,
+      locale: localeName,
+      other:
+          '$savedString songs leave saved albums or playlists (won’t be added back automatically).',
+      one: '1 song leaves a saved album or playlist (won’t be added back automatically).',
+    );
+    return '$_temp4, and $_temp5';
   }
 
   @override
@@ -11317,6 +11461,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'The AI reached its change limit for this message.';
 
   @override
+  String get aiChatCardWhyInterrupted =>
+      'An earlier action in this turn was interrupted.';
+
+  @override
+  String get aiChatCardWhyClosed =>
+      'This turn was interrupted when Hilody closed.';
+
+  @override
   String aiChatCardUnknownTitle(String action) {
     return 'Result unknown: $action';
   }
@@ -11328,6 +11480,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiChatCardUnknownTimedOut =>
       'This took too long, so it is not known whether it finished.';
+
+  @override
+  String get aiChatCardUnknownInterrupted =>
+      'This action was interrupted, so it is not known whether it finished.';
 
   @override
   String get aiChatCardLookQueue =>
@@ -11565,6 +11721,25 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aiChatErrCutOffBodyEmpty =>
       'Nothing of the answer had arrived when Hilody closed. Hilody does not resend when it opens; tap Try again to let the AI answer.';
+
+  @override
+  String get aiChatErrCutOffBodyActions =>
+      'The remaining actions did not run. Hilody does not resend when it opens; tap Try again to let the AI go on.';
+
+  @override
+  String get aiChatErrSaveFailedTitle =>
+      'Hilody could not save the result of the last action';
+
+  @override
+  String get aiChatErrSaveFailedBody =>
+      'The remaining actions did not run. Tap Try again to let the AI go on.';
+
+  @override
+  String get aiChatErrStopSaveFailedTitle => 'Hilody could not save the Stop';
+
+  @override
+  String get aiChatErrStopSaveFailedBody =>
+      'The remaining actions did not run. Tap Try again to save it again.';
 
   @override
   String get aiChatActionOpenPlugin => 'Open plugin';
