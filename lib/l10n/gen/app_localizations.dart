@@ -12017,6 +12017,48 @@ abstract class AppLocalizations {
   /// **'{name}: off · only fetched when you tap'**
   String lyricsSettingsPlayingSourceOffToast(String name);
 
+  /// No description provided for @lyricsReadingCreditOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterated on device'**
+  String get lyricsReadingCreditOnDevice;
+
+  /// No description provided for @lyricsReadingCreditBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterated by {source}'**
+  String lyricsReadingCreditBy(String source);
+
+  /// No description provided for @lyricsReadingCreditCombined.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterated by {plugin} + On device'**
+  String lyricsReadingCreditCombined(String plugin);
+
+  /// No description provided for @lyricsReadingDictNoticeJa.
+  ///
+  /// In en, this message translates to:
+  /// **'Kanji has no reading yet: Japanese dictionary not downloaded'**
+  String get lyricsReadingDictNoticeJa;
+
+  /// No description provided for @lyricsReadingDictNoticeZh.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese characters have no reading yet: Chinese dictionary not downloaded'**
+  String get lyricsReadingDictNoticeZh;
+
+  /// No description provided for @lyricsReadingDictDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get lyricsReadingDictDismiss;
+
+  /// No description provided for @lyricsReadingDictDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get lyricsReadingDictDownload;
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:
