@@ -23,7 +23,7 @@ Future<List<StoredTrackRow>> storedRowsOf(
   while (true) {
     final page = await db
         .customSelect(
-          'SELECT t.id, t.uid, t.locator, t.mtime_ms, t.size_bytes, t.revision, '
+          'SELECT t.id, t.locator, t.mtime_ms, t.size_bytes, t.revision, '
           't.tags_version, t.keys_version, t.status, t.duration_ms, '
           't.album_base_title_key, d.lrc_locator, '
           'd.lrc_revision, d.track_id IS NOT NULL AS has_details '
@@ -43,7 +43,6 @@ Future<List<StoredTrackRow>> storedRowsOf(
       rows.add(
         StoredTrackRow(
           id: r.read<int>('id'),
-          uid: r.read<String>('uid'),
           locator: r.read<String>('locator'),
           mtimeMs: r.readNullable<int>('mtime_ms'),
           sizeBytes: r.readNullable<int>('size_bytes'),

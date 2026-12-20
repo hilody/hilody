@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/database/track_relocate.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
-import 'package:hilody/src/library/data/scan/stored_rows.dart';
 import 'package:hilody/src/library/domain/scan/native_failure.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
@@ -220,34 +219,26 @@ void main() {
     });
   });
 
-  test(
-    'storedRowsOf reads authoritative tracks.uid including after relocate',
-    () async {
-      final sourceId = await addSource(db, uid: 'src:stored-uid');
-      final originalUid = trackUid('src:stored-uid', 'old.flac');
-      final trackId = await addTrack(
-        db,
-        sourceId,
-        locator: 'old.flac',
-        uid: originalUid,
-      );
-      expect(
-        await relocateTrack(
-          db,
-          sourceId,
-          trackId,
-          'new.flac',
-          'new.flac',
-          2000,
-        ),
-        isA<Relocated>(),
-      );
+  test('live locator lookup reads authoritative tracks.uid including after relocate', () async {
+    final sourceId = await addSource(db, uid: 'src:stored-uid');
+    final originalUid = trackUid('src:stored-uid', 'old.flac');
+    final trackId = await addTrack(
+      db,
+      sourceId,
+      locator: 'old.flac',
+      uid: originalUid,
+    );
+    expect(
+      await relocateTrack(db, sourceId, trackId, 'new.flac', 'new.flac', 2000),
+      isA<Relocated>(),
+    );
 
-      final stored = await storedRowsOf(db, sourceId);
-      expect(stored, hasLength(1));
-      expect(stored.single.locator, 'new.flac');
-      expect(stored.single.uid, originalUid);
-      expect(stored.single.uid, isNot(trackUid('src:stored-uid', 'new.flac')));
-    },
-  );
+    final stored = await readLiveTrackUidsByLocators(db, sourceId, [
+      'old.flac',
+      'new.flac',
+    ]);
+    expect(stored, hasLength(1));
+    expect(stored['new.flac'], originalUid);
+    expect(stored['new.flac'], isNot(trackUid('src:stored-uid', 'new.flac')));
+  });
 }

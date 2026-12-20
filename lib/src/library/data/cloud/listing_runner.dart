@@ -481,7 +481,6 @@ class ListingRunner {
                 ? null
                 : StoredTrackRow(
                     id: old.id,
-                    uid: old.uid,
                     locator: old.locator,
                     status: old.status,
                     revision: old.revision,
@@ -546,7 +545,6 @@ class ListingRunner {
         tagsVersion: nextTagsVersion,
         stored: StoredTrackRow(
           id: track.id,
-          uid: track.uid,
           locator: track.locator,
           status: track.status,
           revision: track.revision,

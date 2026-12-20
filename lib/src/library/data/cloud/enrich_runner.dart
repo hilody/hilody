@@ -403,7 +403,6 @@ class EnrichRunner {
     tagsVersion: cloudTagsVersion,
     stored: StoredTrackRow(
       id: track.id,
-      uid: track.uid,
       locator: track.locator,
       status: track.status,
       revision: track.revision,
