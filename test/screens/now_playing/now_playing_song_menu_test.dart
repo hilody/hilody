@@ -10,6 +10,7 @@ import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
@@ -41,6 +42,11 @@ final _routes = <RouteBase>[
   GoRoute(
     path: '/library/artists/:id',
     builder: (context, state) => const Scaffold(body: Text('artist page')),
+  ),
+  GoRoute(
+    path: lyricsSettingsLocation,
+    builder: (context, state) =>
+        const Scaffold(body: Text('lyrics settings page')),
   ),
 ];
 
@@ -534,19 +540,26 @@ void main() {
   });
 
   group('returnFocus', () {
-    Future<(UiHost, FocusNode)> pumpFocus(WidgetTester tester) async {
+    Future<(UiHost, FocusNode)> pumpFocus(
+      WidgetTester tester, {
+      Size size = const Size(390, 900),
+    }) async {
       final node = FocusNode(debugLabel: 'more');
       addTearDown(node.dispose);
       final host = await pumpPlayerPanel(
         tester,
         shellBody: Focus(focusNode: node, child: const Text('home')),
         shellRoutes: _routes,
-        size: const Size(390, 900),
+        size: size,
         play: false,
         overrides: [
           sleepTimerProvider.overrideWith(FakeSleepTimer.new),
           ...sleepEstimates(),
+          ...translationOverrides(),
           songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+          trackLyricsProvider.overrideWith(
+            (ref, id) => LyricsShown(syncedLyrics(2)),
+          ),
         ],
       );
       await host.run(tester, () async {
@@ -610,6 +623,43 @@ void main() {
       expect(node.hasFocus, isFalse);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'M4 desktop: opening Settings from Translate over Now Playing ⋮ menu closes Translate, menu, and Now Playing without returning focus to ⋮',
+      (tester) async {
+        final (host, node) = await pumpFocus(
+          tester,
+          size: const Size(1400, 900),
+        );
+        var closed = 0;
+        unawaited(
+          openNowPlayingSongMenu(
+            tester.element(find.text('home', skipOffstage: false)),
+            returnFocus: node,
+            closeNowPlaying: () => closed++,
+          ),
+        );
+        await menuLoads(tester);
+
+        await tester.tap(find.text('Translate lyrics…'));
+        await tester.pumpAndSettle();
+        expect(find.text('Translate lyrics'), findsOneWidget);
+
+        await tester.tap(find.byIcon(KIcons.settings));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Translate lyrics'), findsNothing);
+        expect(find.text('Sleep timer'), findsNothing);
+        expect(find.text('lyrics settings page'), findsOneWidget);
+        expect(
+          host.router!.routerDelegate.currentConfiguration.uri.toString(),
+          lyricsTranslationSettingsLocation,
+        );
+        expect(closed, 1);
+        expect(node.hasFocus, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
   group('from the format line', () {
     Future<UiHost> pumpWithFormat(WidgetTester tester) async {
