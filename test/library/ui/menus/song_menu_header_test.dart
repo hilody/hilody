@@ -7,39 +7,54 @@ import 'menu_fixtures.dart';
 void main() {
   const art = TrackArt.local(coverKey: null, seed: 'x');
 
-  test('a local song reads "artists · album" and has no note', () {
-    final h = songMenuHeader(
-      l10n,
-      title: 'So What',
-      art: art,
-      artist: 'Miles',
-      album: 'Blue',
-    );
-    expect(h.subtitle, 'Miles · Blue');
-    expect(h.note, isNull);
-  });
+  test(
+    'a local song shows artist on line 2 and duration on line 3 (no album)',
+    () {
+      final h = songMenuHeader(
+        l10n,
+        title: 'So What',
+        art: art,
+        artist: 'Miles',
+        duration: const Duration(minutes: 9, seconds: 22),
+      );
+      expect(h.title, 'So What');
+      expect(h.subtitle, 'Miles');
+      expect(h.note, '9:22');
+      expect(h.fixedThreeLines, isTrue);
+      expect(h.noteDanger, isFalse);
+    },
+  );
 
-  test('a local song without an album shows the artist alone', () {
-    final h = songMenuHeader(l10n, title: 'T', art: art, artist: 'Miles');
-    expect(h.subtitle, 'Miles');
-  });
+  test(
+    'a local song without duration or artist keeps empty slots for 3 lines',
+    () {
+      final h = songMenuHeader(l10n, title: 'T', art: art);
+      expect(h.subtitle, '');
+      expect(h.note, '');
+      expect(h.fixedThreeLines, isTrue);
+    },
+  );
 
-  test('a remote song shows "artist · album" and "source · m:ss"', () {
-    final h = songMenuHeader(
-      l10n,
-      title: 'Blinding Lights',
-      art: art,
-      artist: 'The Weeknd',
-      album: 'After Hours',
-      remote: true,
-      sourceName: 'Audius',
-      duration: const Duration(minutes: 3, seconds: 20),
-    );
-    expect(h.subtitle, 'The Weeknd · After Hours');
-    expect(h.note, 'Audius · 3:20');
-  });
+  test(
+    'a remote song shows artist on line 2 and "m:ss · source" on line 3',
+    () {
+      final h = songMenuHeader(
+        l10n,
+        title: 'Blinding Lights',
+        art: art,
+        artist: 'The Weeknd',
+        remote: true,
+        sourceName: 'Audius',
+        duration: const Duration(minutes: 3, seconds: 20),
+      );
+      expect(h.subtitle, 'The Weeknd');
+      expect(h.note, '3:20 · Audius');
+      expect(h.fixedThreeLines, isTrue);
+      expect(h.noteDanger, isFalse);
+    },
+  );
 
-  test('a remote song with no artist says "Unknown artist"', () {
+  test('a remote song with no artist says "Unknown artist" and source alone without duration', () {
     final h = songMenuHeader(
       l10n,
       title: 'T',
@@ -50,19 +65,33 @@ void main() {
     );
     expect(h.subtitle, 'Unknown artist');
     expect(h.note, 'Audius');
+    expect(h.noteDanger, isFalse);
   });
 
-  test('a removed plugin replaces the note', () {
-    final h = songMenuHeader(
+  test('a removed plugin formats "m:ss · Plugin removed · source" and flags noteDanger', () {
+    final withDuration = songMenuHeader(
       l10n,
       title: 'T',
       art: art,
       artist: 'A',
       remote: true,
       sourceName: 'Audius',
-      duration: const Duration(seconds: 5),
+      duration: const Duration(minutes: 3, seconds: 20),
       pluginGone: true,
     );
-    expect(h.note, 'Plugin removed · Audius');
+    expect(withDuration.note, '3:20 · Plugin removed · Audius');
+    expect(withDuration.noteDanger, isTrue);
+
+    final withoutDuration = songMenuHeader(
+      l10n,
+      title: 'T',
+      art: art,
+      artist: 'A',
+      remote: true,
+      sourceName: 'Audius',
+      pluginGone: true,
+    );
+    expect(withoutDuration.note, 'Plugin removed · Audius');
+    expect(withoutDuration.noteDanger, isTrue);
   });
 }

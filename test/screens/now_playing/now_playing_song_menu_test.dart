@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
@@ -198,9 +199,16 @@ void main() {
       expect(find.text('Play next'), findsNothing);
       expect(find.text('Add to queue'), findsNothing);
       expect(find.text('Next'), findsNothing);
-      // The header is the playing song's.
+      // The header is the playing song's (artist on line 2, no album).
       expect(find.text('T0'), findsWidgets);
-      expect(find.text('Art One · Alb'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(MenuHeaderView),
+          matching: find.text('Art One'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Art One · Alb'), findsNothing);
     },
   );
 
@@ -393,7 +401,14 @@ void main() {
     await host.run(tester, host.h.c.next);
     await tester.pump(const Duration(milliseconds: 300));
     // Header and rows are still the first song's.
-    expect(find.text('Art One · Alb'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MenuHeaderView),
+        matching: find.text('Art One'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Art One · Alb'), findsNothing);
     expect(find.text('T0'), findsWidgets);
     await tester.tap(find.text('Add to favorites'));
     await settleIo(tester);

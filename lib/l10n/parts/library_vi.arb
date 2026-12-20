@@ -453,6 +453,7 @@
   "libraryMenuArtistAlbums": "Album của nghệ sĩ",
   "libraryMenuReveal": "Mở trong trình quản lý tệp",
   "libraryMenuNoAlbum": "Không có album",
+  "libraryMenuUntitledAlbum": "Album không tên",
   "libraryMenuNoArtist": "Không có nghệ sĩ",
   "libraryMenuAppearsCount": "xuất hiện trong {count}",
   "@libraryMenuAppearsCount": {
@@ -487,6 +488,15 @@
       }
     }
   },
+  "libraryMenuCopyFieldLinkLoading": "Link {source} · đang lấy…",
+  "@libraryMenuCopyFieldLinkLoading": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryMenuCopyFieldLinkLoadingGeneric": "Link · đang lấy…",
   "libraryMenuCopyFieldAlbumName": "Tên album",
   "libraryMenuCopyFieldArtistAlbum": "Nghệ sĩ – Album",
   "libraryMenuCopyFieldArtistName": "Tên nghệ sĩ",

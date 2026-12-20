@@ -65,8 +65,8 @@
       }
     }
   },
-  "coverPickDesktop": "Choose image from device…",
-  "@coverPickDesktop": {
+  "coverPick": "Choose image from device…",
+  "@coverPick": {
     "description": "Action button that opens the image chooser."
   },
   "coverPickedReading": "Reading image…",

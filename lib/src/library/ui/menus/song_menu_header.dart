@@ -5,56 +5,62 @@ import '../../../foundation/format/duration_clock.dart';
 import '../../../media/domain/track_art.dart';
 import 'menu_model.dart';
 
-/// The head of every song menu (library row, plugin row, online card), so the
-/// three cannot drift.
+/// The head of every song menu (L, O, C, R, E, Q, N), always 3 single-line
+/// slots (empty lines keep their height), no album in the header:
 ///
-/// A local song: "artists · album". A remote song (a plugin row or an online
-/// card): the artist (or "Unknown artist"), and a note line "source · m:ss"
-/// (the source alone when the length is unknown). [pluginGone] replaces the
-/// note with "Plugin removed · source". [artist] is the already joined artist
-/// text; [sourceName] is only read for a remote song.
+/// - Line 1: song title
+/// - Line 2: artist (for remote songs without one: "Unknown artist"; for local
+///   songs without one: empty slot preserving line height)
+/// - Line 3: duration first, source second:
+///   - local: `m:ss` (or empty slot when duration is unknown)
+///   - remote (plugin / cloud): `m:ss · <source>` (or `<source>` when duration
+///     is unknown); removed plugin: `m:ss · Plugin removed · <source>` (or
+///     `Plugin removed · <source>`), coloured `colorScheme.error` without
+///     strikethrough.
 MenuHeader songMenuHeader(
   AppLocalizations l10n, {
   required String title,
   required TrackArt art,
   Widget Function(BuildContext context, double side)? leadingBuilder,
   String? artist,
-  String? album,
   bool remote = false,
   String? sourceName,
   Duration? duration,
   bool pluginGone = false,
 }) {
-  final artistText = artist == null || artist.isEmpty ? null : artist;
+  final trimmedArtist = artist?.trim();
+  final artistText = trimmedArtist == null || trimmedArtist.isEmpty
+      ? null
+      : trimmedArtist;
+  final clock = duration == null ? null : formatClock(duration);
   if (!remote) {
     return MenuHeader(
       image: MenuImage.track,
       title: title,
-      subtitle: [
-        artistText,
-        album,
-      ].whereType<String>().where((s) => s.isNotEmpty).join(' · '),
+      subtitle: artistText ?? '',
+      note: clock ?? '',
+      fixedThreeLines: true,
       art: art,
       leadingBuilder: leadingBuilder,
     );
   }
-  final source = sourceName == null || sourceName.isEmpty ? null : sourceName;
-  final String? note;
-  if (pluginGone && source != null) {
-    note = l10n.libraryMenuPluginGone(source);
-  } else if (duration == null) {
-    note = source;
-  } else {
-    final clock = formatClock(duration);
-    note = source == null ? clock : '$source · $clock';
-  }
-  final artistLabel = artistText ?? l10n.libraryInfoUnknownArtist;
-  final albumText = album == null || album.isEmpty ? null : album;
+  final trimmedSource = sourceName?.trim();
+  final source = trimmedSource == null || trimmedSource.isEmpty
+      ? null
+      : trimmedSource;
+  final sourcePart = source == null
+      ? null
+      : pluginGone
+      ? l10n.libraryMenuPluginGone(source)
+      : source;
+  final note = [?clock, ?sourcePart].join(' · ');
   return MenuHeader(
     image: MenuImage.track,
     title: title,
-    subtitle: albumText == null ? artistLabel : '$artistLabel · $albumText',
+    subtitle: artistText ?? l10n.libraryInfoUnknownArtist,
     note: note,
+    noteDanger: pluginGone && sourcePart != null,
+    fixedThreeLines: true,
     art: art,
     leadingBuilder: leadingBuilder,
   );

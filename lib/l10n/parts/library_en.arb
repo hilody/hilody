@@ -453,6 +453,7 @@
   "libraryMenuArtistAlbums": "Albums by artist",
   "libraryMenuReveal": "Show in file manager",
   "libraryMenuNoAlbum": "No album",
+  "libraryMenuUntitledAlbum": "Untitled album",
   "libraryMenuNoArtist": "No artist",
   "libraryMenuAppearsCount": "appears on {count}",
   "@libraryMenuAppearsCount": {
@@ -487,6 +488,15 @@
       }
     }
   },
+  "libraryMenuCopyFieldLinkLoading": "{source} link · loading…",
+  "@libraryMenuCopyFieldLinkLoading": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryMenuCopyFieldLinkLoadingGeneric": "Link · loading…",
   "libraryMenuCopyFieldAlbumName": "Album name",
   "libraryMenuCopyFieldArtistAlbum": "Artist – Album",
   "libraryMenuCopyFieldArtistName": "Artist name",
@@ -500,8 +510,8 @@
   "libraryMenuBarQueueEnd": "Queue",
   "libraryMenuAddToQueueEnd": "Add to end of queue",
   "libraryMenuBarFavorite": "Favorite",
-  "libraryMenuBarFavorited": "Liked",
-  "libraryMenuBarFavoriteAll": "Like all",
+  "libraryMenuBarFavorited": "Favorited",
+  "libraryMenuBarFavoriteAll": "Favorite all",
   "libraryMenuBarUnfavoriteAll": "Remove all from favorites",
   "libraryMenuBarPlaylist": "Playlist",
   "libraryMenuBarSelect": "Select",

@@ -1412,6 +1412,12 @@ abstract class AppLocalizations {
   /// **'Move up next'**
   String get playbackRowPlayNext;
 
+  /// No description provided for @playbackRowAlreadyNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Already up next'**
+  String get playbackRowAlreadyNext;
+
   /// No description provided for @playbackAskAi.
   ///
   /// In en, this message translates to:
@@ -2758,6 +2764,12 @@ abstract class AppLocalizations {
   /// **'No album'**
   String get libraryMenuNoAlbum;
 
+  /// No description provided for @libraryMenuUntitledAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled album'**
+  String get libraryMenuUntitledAlbum;
+
   /// No description provided for @libraryMenuNoArtist.
   ///
   /// In en, this message translates to:
@@ -2835,6 +2847,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{source} link'**
   String libraryMenuCopyFieldLinkSource(String source);
+
+  /// No description provided for @libraryMenuCopyFieldLinkLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} link · loading…'**
+  String libraryMenuCopyFieldLinkLoading(String source);
+
+  /// No description provided for @libraryMenuCopyFieldLinkLoadingGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'Link · loading…'**
+  String get libraryMenuCopyFieldLinkLoadingGeneric;
 
   /// No description provided for @libraryMenuCopyFieldAlbumName.
   ///
@@ -2917,13 +2941,13 @@ abstract class AppLocalizations {
   /// No description provided for @libraryMenuBarFavorited.
   ///
   /// In en, this message translates to:
-  /// **'Liked'**
+  /// **'Favorited'**
   String get libraryMenuBarFavorited;
 
   /// No description provided for @libraryMenuBarFavoriteAll.
   ///
   /// In en, this message translates to:
-  /// **'Like all'**
+  /// **'Favorite all'**
   String get libraryMenuBarFavoriteAll;
 
   /// No description provided for @libraryMenuBarUnfavoriteAll.
@@ -4700,6 +4724,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 song} other{{count} songs}} · music files stay'**
   String playlistMenuClearFavoritesHint(int count);
 
+  /// No description provided for @playlistMenuMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get playlistMenuMove;
+
   /// No description provided for @playlistMenuMoveUp.
   ///
   /// In en, this message translates to:
@@ -5482,7 +5512,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Choose image from device…'**
-  String get coverPickDesktop;
+  String get coverPick;
 
   /// Subtitle of the picked-image row while its preview is prepared.
   ///

@@ -17,6 +17,7 @@ import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/album_menu.dart';
 import 'package:hilody/src/library/ui/menus/artist_menu.dart';
 import 'package:hilody/src/library/ui/menus/folder_menu.dart';
+import 'package:hilody/src/library/ui/menus/go_to_menu.dart';
 import 'package:hilody/src/library/ui/menus/group_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_loaders.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
@@ -52,8 +53,7 @@ int _groupBucket(MenuItemId id) => switch (id) {
   MenuItemId.shuffle ||
   MenuItemId.playThis ||
   MenuItemId.playNext ||
-  MenuItemId.playlistMoveUp ||
-  MenuItemId.playlistMoveDown ||
+  MenuItemId.playlistMove ||
   MenuItemId.sleepTimer ||
   MenuItemId.showLyrics ||
   MenuItemId.translate ||
@@ -272,7 +272,6 @@ MenuSpec _remoteTrackMenu({
             ),
             webLink: 'https://audius.co/weeknd/blinding-lights',
           ),
-          copyLink: (_, _) async {},
           openLink: (_, _) async {},
         ),
   origin: const MenuOrigin.list(),
@@ -664,6 +663,89 @@ void main() {
       expect(folderRow.title, l10n.libraryMenuGoFolder);
       expect(folderRow.trailing, isNotNull);
     });
+
+    test('albumKey with empty title keeps Go to album with fallback name', () {
+      final key = albumKeyOf('Unknown', 'Artist');
+      final spec = buildSongMenu(
+        SongMenuData(
+          info: const TrackInfo(
+            id: TrackId(1),
+            title: 'So What',
+            status: TrackAvailability.present,
+            relPath: '1.flac',
+            album: '',
+          ),
+          links: TrackLinks(
+            albumKey: key,
+            albumTitle: '',
+            artists: const [],
+            albumArtists: const [],
+            folder: null,
+          ),
+          favorite: false,
+          selected: false,
+        ),
+        const MenuOrigin.list(),
+        env(),
+      );
+      final row = rowOf(spec, MenuItemId.goTo);
+      expect(row.enabled, isTrue);
+      expect(row.title, l10n.libraryMenuGoAlbum);
+      expect(row.subtitle, l10n.libraryMenuUntitledAlbum);
+      expect(row.action, MenuAction.go(LibraryLocations.album(key)));
+    });
+
+    test(
+      'Go to summary uses l10n plurals for genre, language, composer, playlist',
+      () {
+        final result = buildGoToRow(l10n, const [
+          GoDestination(
+            kind: GoDestKind.genre,
+            name: 'Jazz',
+            action: MenuAction.go('/g/1'),
+          ),
+          GoDestination(
+            kind: GoDestKind.genre,
+            name: 'Pop',
+            action: MenuAction.go('/g/2'),
+          ),
+          GoDestination(
+            kind: GoDestKind.language,
+            name: 'En',
+            action: MenuAction.go('/l/1'),
+          ),
+          GoDestination(
+            kind: GoDestKind.language,
+            name: 'Vi',
+            action: MenuAction.go('/l/2'),
+          ),
+          GoDestination(
+            kind: GoDestKind.composer,
+            name: 'A',
+            action: MenuAction.go('/c/1'),
+          ),
+          GoDestination(
+            kind: GoDestKind.composer,
+            name: 'B',
+            action: MenuAction.go('/c/2'),
+          ),
+          GoDestination(
+            kind: GoDestKind.playlist,
+            name: 'P1',
+            action: MenuAction.go('/p/1'),
+          ),
+          GoDestination(
+            kind: GoDestKind.playlist,
+            name: 'P2',
+            action: MenuAction.go('/p/2'),
+          ),
+        ]);
+        expect(
+          result.row!.subtitle,
+          '2 genres · 2 languages · 2 composers · 2 playlists',
+        );
+      },
+    );
   });
 
   group('Copy consolidated row & sub-page', () {
@@ -692,11 +774,10 @@ void main() {
       },
     );
 
-    test('cloud song Copy omits server path and link', () {
+    test('cloud song Copy omits Artist – Title, server path, and link; plugin keeps Artist – Title', () {
       final cloudC = _cloudBrowseSong();
       final cRows = cloudC.pages[copyPageKey]!.groups.single;
       expect(cRows.map((r) => r.title), [
-        'Billie Eilish – Ocean Eyes',
         'Ocean Eyes',
         'Billie Eilish',
         'dont smile at me',
@@ -705,20 +786,74 @@ void main() {
       final cloudR = _remoteTrackMenu(isCloud: true);
       final rRows = cloudR.pages[copyPageKey]!.groups.single;
       expect(rRows.map((r) => r.title), [
-        'The Weeknd – Blinding Lights',
         'Blinding Lights',
         'The Weeknd',
         'After Hours',
       ]);
+
+      final pluginO = _onlineBrowseSong();
+      expect(pluginO.pages[copyPageKey]!.groups.single.map((r) => r.title), [
+        'The Weeknd, Daft Punk – Starboy',
+        'Starboy',
+        'The Weeknd, Daft Punk',
+        'Starboy',
+        'https://audius.co/weeknd/starboy',
+      ]);
     });
 
-    test('removed plugin omits Link from Copy sub-page', () {
+    test('removed plugin retains stored webUrl in Copy sub-page', () {
       final removed = _remoteTrackMenu(state: TrackSourceState.removed);
       final rows = removed.pages[copyPageKey]!.groups.single;
       expect(
         rows.map((r) => r.title),
-        isNot(contains('https://audius.co/weeknd/blinding-lights')),
+        contains('https://audius.co/weeknd/blinding-lights'),
       );
+      expect(
+        rows.map((r) => r.action),
+        contains(
+          const MenuAction.copy('https://audius.co/weeknd/blinding-lights'),
+        ),
+      );
+    });
+
+    test('plugin link loading shows skeleton placeholder row when no link is known yet', () {
+      final spec = buildOnlineSongMenuSpec(
+        info: TrackInfo(
+          id: TrackId(9),
+          title: 'Blinding Lights',
+          status: TrackAvailability.remote,
+          relPath: 'r1',
+          artist: 'The Weeknd',
+          album: 'After Hours',
+          durationMs: 200000,
+          remote: const RemoteTrackInfo(
+            sourceId: 2,
+            installId: 'audius',
+            locator: 'r1',
+          ),
+        ),
+        trackLinks: trackLinks(
+          artists: const ['The Weeknd'],
+          album: 'After Hours',
+          folder: null,
+          sourceName: 'Audius',
+        ),
+        favorite: false,
+        selected: false,
+        inLibrary: true,
+        facts: OnlineMenuFacts(
+          state: TrackSourceState.available,
+          sourceName: 'Audius',
+          linkLoading: true,
+          openLink: (_, _) async {},
+        ),
+        origin: const MenuOrigin.list(),
+        env: env(),
+      );
+      final linkRow = spec.pages[copyPageKey]!.groups.single.last;
+      expect(linkRow.loading, isTrue);
+      expect(linkRow.subtitle, l10n.libraryMenuCopyFieldLinkLoading('Audius'));
+      expect(linkRow.action, isNull);
     });
 
     test('1 copyable field copies directly with kind-specific title', () {

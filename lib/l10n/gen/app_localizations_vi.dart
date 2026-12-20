@@ -823,6 +823,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackRowPlayNext => 'Đưa lên tiếp theo';
 
   @override
+  String get playbackRowAlreadyNext => 'Đã ở ngay tiếp theo';
+
+  @override
   String get playbackAskAi => 'Hỏi AI';
 
   @override
@@ -1827,6 +1830,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuNoAlbum => 'Không có album';
 
   @override
+  String get libraryMenuUntitledAlbum => 'Album không tên';
+
+  @override
   String get libraryMenuNoArtist => 'Không có nghệ sĩ';
 
   @override
@@ -1870,6 +1876,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String libraryMenuCopyFieldLinkSource(String source) {
     return 'Link $source';
   }
+
+  @override
+  String libraryMenuCopyFieldLinkLoading(String source) {
+    return 'Link $source · đang lấy…';
+  }
+
+  @override
+  String get libraryMenuCopyFieldLinkLoadingGeneric => 'Link · đang lấy…';
 
   @override
   String get libraryMenuCopyFieldAlbumName => 'Tên album';
@@ -3440,6 +3454,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get playlistMenuMove => 'Dời chỗ';
+
+  @override
   String get playlistMenuMoveUp => 'Lên một bậc';
 
   @override
@@ -4113,7 +4130,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get coverPickDesktop => 'Chọn ảnh từ máy…';
+  String get coverPick => 'Chọn ảnh từ máy…';
 
   @override
   String get coverPickedReading => 'Đang đọc ảnh…';

@@ -364,4 +364,108 @@ void main() {
     );
     expect(t.takeException(), isNull);
   });
+
+  testWidgets(
+    'KMenuRow.closesOnTap keeps menu open when false and closes when true',
+    (t) async {
+      final liked = ValueNotifier<bool>(false);
+      addTearDown(liked.dispose);
+      var calls = 0;
+      await _open(
+        t,
+        KMenuPage(
+          groups: [
+            [
+              KMenuRow(
+                title: 'Add to favorites',
+                onTitle: 'Remove from favorites',
+                icon: KIcons.heart,
+                onIcon: KIcons.heartFilled,
+                on: liked,
+                closesOnTap: () => liked.value,
+                onTap: () {
+                  calls++;
+                  liked.value = !liked.value;
+                },
+              ),
+            ],
+          ],
+        ),
+      );
+
+      // OFF -> closesOnTap returns false -> stays open and flips in place.
+      await t.tap(find.text('Add to favorites'));
+      await t.pumpAndSettle();
+      expect(calls, 1);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text('Remove from favorites'), findsOneWidget);
+
+      // ON -> closesOnTap returns true -> closes the menu once before running onTap.
+      await t.tap(find.text('Remove from favorites'));
+      await t.pumpAndSettle();
+      expect(calls, 2);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Add to favorites'), findsNothing);
+      expect(find.text('Remove from favorites'), findsNothing);
+      expect(find.text('open'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'KMenuRow.trailingActions renders enabled/disabled buttons in one row',
+    (t) async {
+      var moved = 0;
+      await _open(
+        t,
+        KMenuPage(
+          groups: [
+            [
+              KMenuRow(
+                title: 'Move',
+                icon: KIcons.dragHandle,
+                trailingActions: [
+                  KMenuTrailing(
+                    icon: KIcons.arrowUp,
+                    tooltip: 'Move up',
+                    enabled: false,
+                    onPressed: () => moved = -1,
+                  ),
+                  KMenuTrailing(
+                    icon: KIcons.arrowDown,
+                    tooltip: 'Move down',
+                    enabled: true,
+                    onPressed: () => moved = 1,
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
+
+      // Tapping the label itself does not close the menu.
+      await t.tap(find.text('Move'));
+      await t.pumpAndSettle();
+      expect(find.text('Move'), findsOneWidget);
+
+      // Disabled up button does nothing.
+      final up = find.byWidgetPredicate(
+        (w) => w is KIconButton && w.tooltip == 'Move up',
+      );
+      expect(t.widget<KIconButton>(up).onPressed, isNull);
+      await t.tap(up, warnIfMissed: false);
+      await t.pumpAndSettle();
+      expect(moved, 0);
+      expect(find.text('Move'), findsOneWidget);
+
+      // Enabled down button closes menu and fires callback.
+      final down = find.byWidgetPredicate(
+        (w) => w is KIconButton && w.tooltip == 'Move down',
+      );
+      await t.tap(down);
+      await t.pumpAndSettle();
+      expect(moved, 1);
+      expect(find.text('Move'), findsNothing);
+    },
+  );
 }

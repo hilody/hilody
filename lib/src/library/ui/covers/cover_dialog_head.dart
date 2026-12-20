@@ -49,7 +49,7 @@ class CoverDialogHead extends StatelessWidget {
               onPressed: onPick,
               icon: const Icon(KIcons.imageAdd, size: KIconSize.sm),
               label: Text(
-                l10n.coverPickDesktop,
+                l10n.coverPick,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

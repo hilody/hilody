@@ -157,7 +157,7 @@ void main() {
     await _openMore(tester);
 
     expect(find.text('Blinding Lights'), findsWidgets);
-    expect(find.text('Audius · 3:20'), findsOneWidget);
+    expect(find.text('3:20 · Audius'), findsOneWidget);
     expect(find.text(_en.libraryMenuBarFavorite), findsOneWidget);
     expect(find.text(_en.libraryMenuBarPlaylist), findsOneWidget);
     expect(find.text(_en.libraryMenuBarSelect), findsOneWidget);
@@ -350,6 +350,9 @@ void main() {
       expect(find.text(_en.libraryMenuBarFavorited), findsOneWidget);
       await tester.tap(find.text(_en.libraryMenuBarFavorited));
       await settleMenu(tester);
+      // Menu must close before showing the unfavorite confirmation dialog.
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text(_en.libraryMenuBarNext), findsNothing);
       expect(find.text(_en.libraryUnfavoriteTitleOne), findsOneWidget);
       await tester.tap(find.text(_en.libraryFavoriteRemove));
       await settleMenu(tester);

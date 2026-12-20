@@ -1,8 +1,50 @@
+import 'package:flutter/foundation.dart' show ValueListenable, VoidCallback;
 import 'package:flutter/widgets.dart' show IconData;
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import 'menu_model.dart';
+
+/// State of an asynchronously fetched link field in the Copy sub-page.
+sealed class CopyLinkState {
+  const CopyLinkState();
+}
+
+/// Link is still being fetched (≤ 3 s): shows a single-line skeleton bar and
+/// "Link {source} · đang lấy…" without jumping when the URL arrives.
+final class CopyLinkLoading extends CopyLinkState {
+  const CopyLinkLoading();
+}
+
+/// Link is ready to copy.
+final class CopyLinkReady extends CopyLinkState {
+  const CopyLinkReady(this.url);
+  final String url;
+}
+
+/// Fetch ended with no link available.
+final class CopyLinkUnavailable extends CopyLinkState {
+  const CopyLinkUnavailable();
+}
+
+/// Stateless projection of a [ValueListenable] so pure builders never allocate
+/// undisposed notifiers.
+class _DerivedListenable<S, T> implements ValueListenable<T> {
+  const _DerivedListenable(this._source, this._map);
+
+  final ValueListenable<S> _source;
+  final T Function(S) _map;
+
+  @override
+  T get value => _map(_source.value);
+
+  @override
+  void addListener(VoidCallback listener) => _source.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) =>
+      _source.removeListener(listener);
+}
 
 /// Semantic kind of one copyable field in the "Sao chép" row / sub-page.
 enum CopyFieldKind {
@@ -31,6 +73,8 @@ class CopyField {
     required this.value,
     this.sourceName,
     this.customAction,
+    this.loading = false,
+    this.liveLink,
   });
 
   final CopyFieldKind kind;
@@ -42,6 +86,20 @@ class CopyField {
   /// Optional override when copying needs a custom action instead of
   /// `MenuAction.copy(value)`.
   final MenuAction? customAction;
+
+  /// True when the link value is still being fetched (≤ 3 s) and no stored URL
+  /// is available yet.
+  final bool loading;
+
+  /// Optional live link state when a fetch is still in flight while the menu is
+  /// open, updating the row in place without changing its height.
+  final ValueListenable<CopyLinkState>? liveLink;
+
+  bool get _hasContent {
+    final live = liveLink;
+    if (live != null) return live.value is! CopyLinkUnavailable;
+    return loading || value.trim().isNotEmpty;
+  }
 }
 
 /// Output of [buildCopyRow]: the root row (null when 0 fields) and optional
@@ -64,10 +122,12 @@ class CopyRowResult {
 CopyRowResult buildCopyRow(AppLocalizations l10n, List<CopyField> fields) {
   final valid = [
     for (final f in fields)
-      if (f.value.trim().isNotEmpty) f,
+      if (f._hasContent) f,
   ];
   if (valid.isEmpty) return const CopyRowResult(null);
-  if (valid.length == 1) {
+  if (valid.length == 1 &&
+      !valid.single.loading &&
+      valid.single.liveLink == null) {
     final only = valid.single;
     final label = _fieldLabel(l10n, only);
     return CopyRowResult(
@@ -98,25 +158,76 @@ CopyRowResult buildCopyRow(AppLocalizations l10n, List<CopyField> fields) {
   final page = MenuPageSpec(
     title: l10n.libraryMenuCopy,
     groups: [
-      [
-        for (final (i, f) in valid.indexed)
-          MenuItemSpec(
-            MenuItemId.copy,
-            key: ('copy', f.kind, i),
-            icon: _iconOf(f.kind),
-            title: f.value,
-            subtitle: _fieldLabel(l10n, f),
-            action: f.customAction ?? MenuAction.copy(f.value),
-          ),
-      ],
+      [for (final (i, f) in valid.indexed) _copyPageRow(l10n, f, i)],
     ],
   );
   return CopyRowResult(row, page);
 }
 
-/// Standard copy fields for a song: Artist – Title, Title, Artist, Album, and
-/// either File path (local) or Link <source> (online plugin). Cloud songs pass
-/// neither [filePath] nor [webLink].
+MenuItemSpec _copyPageRow(AppLocalizations l10n, CopyField f, int index) {
+  final live = f.liveLink;
+  if (live != null) {
+    final current = live.value;
+    final initialTitle = current is CopyLinkReady ? current.url : '';
+    final initialSub = current is CopyLinkLoading
+        ? _linkLoadingLabel(l10n, f.sourceName)
+        : _fieldLabel(l10n, f);
+    return MenuItemSpec(
+      MenuItemId.copy,
+      key: ('copy', f.kind, index),
+      icon: _iconOf(f.kind),
+      title: initialTitle,
+      subtitle: initialSub,
+      loading: current is CopyLinkLoading,
+      liveLoading: _DerivedListenable(live, (s) => s is CopyLinkLoading),
+      liveTitle: _DerivedListenable(
+        live,
+        (s) => s is CopyLinkReady ? s.url : '',
+      ),
+      liveSubtitle: _DerivedListenable(
+        live,
+        (s) => s is CopyLinkLoading
+            ? _linkLoadingLabel(l10n, f.sourceName)
+            : _fieldLabel(l10n, f),
+      ),
+      action:
+          f.customAction ??
+          MenuAction.copyLive(
+            () => switch (live.value) {
+              CopyLinkReady(:final url) => url,
+              _ => null,
+            },
+          ),
+    );
+  }
+  if (f.loading) {
+    return MenuItemSpec(
+      MenuItemId.copy,
+      key: ('copy', f.kind, index),
+      icon: _iconOf(f.kind),
+      title: '',
+      subtitle: _linkLoadingLabel(l10n, f.sourceName),
+      loading: true,
+    );
+  }
+  return MenuItemSpec(
+    MenuItemId.copy,
+    key: ('copy', f.kind, index),
+    icon: _iconOf(f.kind),
+    title: f.value,
+    subtitle: _fieldLabel(l10n, f),
+    action: f.customAction ?? MenuAction.copy(f.value),
+  );
+}
+
+String _linkLoadingLabel(AppLocalizations l10n, String? sourceName) =>
+    sourceName != null && sourceName.isNotEmpty
+    ? l10n.libraryMenuCopyFieldLinkLoading(sourceName)
+    : l10n.libraryMenuCopyFieldLinkLoadingGeneric;
+
+/// Standard copy fields for a song: Artist – Title (omitted for cloud songs
+/// via [includeArtistTitle]: false), Title, Artist, Album, and either File path
+/// (local) or Link <source> (online plugin, with optional loading state).
 List<CopyField> songCopyFields({
   required String title,
   String? artist,
@@ -124,6 +235,9 @@ List<CopyField> songCopyFields({
   String? filePath,
   String? webLink,
   String? sourceName,
+  bool includeArtistTitle = true,
+  bool webLinkLoading = false,
+  ValueListenable<CopyLinkState>? liveWebLink,
 }) {
   final t = title.trim();
   final a = artist?.trim();
@@ -131,7 +245,7 @@ List<CopyField> songCopyFields({
   final fp = filePath?.trim();
   final url = webLink?.trim();
   return [
-    if (a != null && a.isNotEmpty && t.isNotEmpty)
+    if (includeArtistTitle && a != null && a.isNotEmpty && t.isNotEmpty)
       CopyField(kind: CopyFieldKind.artistTitle, value: '$a – $t'),
     if (t.isNotEmpty) CopyField(kind: CopyFieldKind.title, value: t),
     if (a != null && a.isNotEmpty)
@@ -141,7 +255,21 @@ List<CopyField> songCopyFields({
     if (fp != null && fp.isNotEmpty)
       CopyField(kind: CopyFieldKind.filePath, value: fp),
     if (url != null && url.isNotEmpty)
-      CopyField(kind: CopyFieldKind.link, value: url, sourceName: sourceName),
+      CopyField(kind: CopyFieldKind.link, value: url, sourceName: sourceName)
+    else if (liveWebLink != null && liveWebLink.value is! CopyLinkUnavailable)
+      CopyField(
+        kind: CopyFieldKind.link,
+        value: '',
+        sourceName: sourceName,
+        liveLink: liveWebLink,
+      )
+    else if (webLinkLoading)
+      CopyField(
+        kind: CopyFieldKind.link,
+        value: '',
+        sourceName: sourceName,
+        loading: true,
+      ),
   ];
 }
 

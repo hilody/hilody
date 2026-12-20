@@ -139,6 +139,7 @@
       }
     }
   },
+  "playlistMenuMove": "Dời chỗ",
   "playlistMenuMoveUp": "Lên một bậc",
   "playlistMenuMoveDown": "Xuống một bậc",
   "playlistMenuRemoveEntry": "Bỏ khỏi playlist",

@@ -486,6 +486,7 @@
   "playbackUndo": "Undo",
   "playbackRowPlay": "Play this track",
   "playbackRowPlayNext": "Move up next",
+  "playbackRowAlreadyNext": "Already up next",
   "playbackAskAi": "Ask AI",
   "playbackRemoveFromQueue": "Remove from queue",
   "playbackQueueStale": "That track is no longer in the queue",
@@ -1282,6 +1283,7 @@
   "libraryMenuArtistAlbums": "Albums by artist",
   "libraryMenuReveal": "Show in file manager",
   "libraryMenuNoAlbum": "No album",
+  "libraryMenuUntitledAlbum": "Untitled album",
   "libraryMenuNoArtist": "No artist",
   "libraryMenuAppearsCount": "appears on {count}",
   "@libraryMenuAppearsCount": {
@@ -1316,6 +1318,15 @@
       }
     }
   },
+  "libraryMenuCopyFieldLinkLoading": "{source} link · loading…",
+  "@libraryMenuCopyFieldLinkLoading": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryMenuCopyFieldLinkLoadingGeneric": "Link · loading…",
   "libraryMenuCopyFieldAlbumName": "Album name",
   "libraryMenuCopyFieldArtistAlbum": "Artist – Album",
   "libraryMenuCopyFieldArtistName": "Artist name",
@@ -1329,8 +1340,8 @@
   "libraryMenuBarQueueEnd": "Queue",
   "libraryMenuAddToQueueEnd": "Add to end of queue",
   "libraryMenuBarFavorite": "Favorite",
-  "libraryMenuBarFavorited": "Liked",
-  "libraryMenuBarFavoriteAll": "Like all",
+  "libraryMenuBarFavorited": "Favorited",
+  "libraryMenuBarFavoriteAll": "Favorite all",
   "libraryMenuBarUnfavoriteAll": "Remove all from favorites",
   "libraryMenuBarPlaylist": "Playlist",
   "libraryMenuBarSelect": "Select",
@@ -2399,6 +2410,7 @@
       }
     }
   },
+  "playlistMenuMove": "Move",
   "playlistMenuMoveUp": "Move up",
   "playlistMenuMoveDown": "Move down",
   "playlistMenuRemoveEntry": "Remove from playlist",
@@ -3017,8 +3029,8 @@
       }
     }
   },
-  "coverPickDesktop": "Choose image from device…",
-  "@coverPickDesktop": {
+  "coverPick": "Choose image from device…",
+  "@coverPick": {
     "description": "Action button that opens the image chooser."
   },
   "coverPickedReading": "Reading image…",

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -23,9 +24,10 @@ class OnlineMenuFacts {
   const OnlineMenuFacts({
     required this.state,
     required this.sourceName,
-    required this.copyLink,
     required this.openLink,
     this.links,
+    this.linkLoading = false,
+    this.liveLink,
   });
 
   /// Whether the source can play the song now.
@@ -38,8 +40,15 @@ class OnlineMenuFacts {
   /// or took too long (the linked rows are then left out).
   final OnlineSongLinks? links;
 
-  /// Copy / open the web link; the link is the argument.
-  final Future<void> Function(BuildContext context, String url) copyLink;
+  /// True while the web link is still being fetched (≤ 3 s) and no stored URL
+  /// is known yet.
+  final bool linkLoading;
+
+  /// Optional live link stream when the link fetch is still in flight while
+  /// the menu is open.
+  final ValueListenable<CopyLinkState>? liveLink;
+
+  /// Open the web link; the link is the argument.
   final Future<void> Function(BuildContext context, String url) openLink;
 
   /// Play next / Add to queue only for a song that can play.
@@ -53,8 +62,10 @@ class OnlineMenuFacts {
 ///   not yet in library)
 /// - Group 3 (This item): Lyrics source, Select (when no bar)
 /// - Group 3b (Go to + Copy): consolidated Go to (library destinations when
-///   [inLibrary], plugin pages when outside library) + Copy (cloud omits path
-///   and link; removed plugin omits link)
+///   [inLibrary], plugin pages when outside library) + Copy (cloud copies only
+///   title / artist / album; plugin keeps stored `remote.webUrl` even when
+///   removed or links have not arrived yet, and shows a skeleton Link row while
+///   fetching ≤ 3 s).
 /// - Group 4 (Advanced ›): A1 Source ("Open on <source>" for plugins),
 ///   A4 Remove ("Remove from library" when [inLibrary])
 /// - Action bar (5 slots) when [useActionBar] and playable.
@@ -87,16 +98,17 @@ MenuSpec buildOnlineSongMenuSpec({
     final albumKey = trackLinks.albumKey;
     if (albumKey != null &&
         !(origin is AlbumOrigin && origin.key == albumKey)) {
-      final albumName = trackLinks.albumTitle ?? info.album ?? '';
-      if (albumName.isNotEmpty) {
-        goDestinations.add(
-          GoDestination(
-            kind: GoDestKind.album,
-            name: albumName,
-            action: MenuAction.go(LibraryLocations.album(albumKey)),
-          ),
-        );
-      }
+      final rawAlbum = (trackLinks.albumTitle ?? info.album ?? '').trim();
+      final albumName = rawAlbum.isNotEmpty
+          ? rawAlbum
+          : l10n.libraryMenuUntitledAlbum;
+      goDestinations.add(
+        GoDestination(
+          kind: GoDestKind.album,
+          name: albumName,
+          action: MenuAction.go(LibraryLocations.album(albumKey)),
+        ),
+      );
     }
     if (trackLinks.artists.isEmpty) {
       goDestinations.add(
@@ -158,9 +170,19 @@ MenuSpec buildOnlineSongMenuSpec({
   final artistText = trackLinks.artists.isEmpty
       ? info.artist
       : trackLinks.artists.map((a) => a.name).join(', ');
-  // Copy fields: cloud songs have only title / artist / album; removed plugins
-  // omit the Link field.
-  final copyLinkUrl = isCloudOnly || removed ? null : links?.webLink;
+  // Copy fields: cloud songs have only title / artist / album (no "Artist –
+  // Title", path, or link). Plugin songs retain links?.webLink or stored
+  // info.remote?.webUrl even when the plugin is removed or facts have not
+  // arrived; while fetching (≤ 3 s) with no URL yet, show the loading Link row.
+  final liveUrl = links?.webLink?.trim();
+  final storedUrl = info.remote?.webUrl?.trim();
+  final copyLinkUrl = isCloudOnly
+      ? null
+      : (liveUrl != null && liveUrl.isNotEmpty)
+      ? liveUrl
+      : (storedUrl != null && storedUrl.isNotEmpty)
+      ? storedUrl
+      : null;
   final copyResult = buildCopyRow(
     l10n,
     songCopyFields(
@@ -169,6 +191,14 @@ MenuSpec buildOnlineSongMenuSpec({
       album: info.album,
       webLink: copyLinkUrl,
       sourceName: sourceName,
+      includeArtistTitle: !isCloudOnly,
+      webLinkLoading:
+          !isCloudOnly &&
+          copyLinkUrl == null &&
+          (pluginFacts?.linkLoading ?? false),
+      liveWebLink: !isCloudOnly && copyLinkUrl == null
+          ? pluginFacts?.liveLink
+          : null,
     ),
   );
 
@@ -257,7 +287,6 @@ MenuSpec buildOnlineSongMenuSpec({
       title: info.title,
       art: TrackArt.of(info),
       artist: artistText,
-      album: info.album,
       remote: true,
       sourceName: sourceName,
       duration: info.durationMs == null

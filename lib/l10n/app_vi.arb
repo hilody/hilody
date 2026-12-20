@@ -486,6 +486,7 @@
   "playbackUndo": "Hoàn tác",
   "playbackRowPlay": "Phát bài này",
   "playbackRowPlayNext": "Đưa lên tiếp theo",
+  "playbackRowAlreadyNext": "Đã ở ngay tiếp theo",
   "playbackAskAi": "Hỏi AI",
   "playbackRemoveFromQueue": "Bỏ khỏi hàng đợi",
   "playbackQueueStale": "Bài này không còn trong hàng đợi",
@@ -1282,6 +1283,7 @@
   "libraryMenuArtistAlbums": "Album của nghệ sĩ",
   "libraryMenuReveal": "Mở trong trình quản lý tệp",
   "libraryMenuNoAlbum": "Không có album",
+  "libraryMenuUntitledAlbum": "Album không tên",
   "libraryMenuNoArtist": "Không có nghệ sĩ",
   "libraryMenuAppearsCount": "xuất hiện trong {count}",
   "@libraryMenuAppearsCount": {
@@ -1316,6 +1318,15 @@
       }
     }
   },
+  "libraryMenuCopyFieldLinkLoading": "Link {source} · đang lấy…",
+  "@libraryMenuCopyFieldLinkLoading": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryMenuCopyFieldLinkLoadingGeneric": "Link · đang lấy…",
   "libraryMenuCopyFieldAlbumName": "Tên album",
   "libraryMenuCopyFieldArtistAlbum": "Nghệ sĩ – Album",
   "libraryMenuCopyFieldArtistName": "Tên nghệ sĩ",
@@ -2399,6 +2410,7 @@
       }
     }
   },
+  "playlistMenuMove": "Dời chỗ",
   "playlistMenuMoveUp": "Lên một bậc",
   "playlistMenuMoveDown": "Xuống một bậc",
   "playlistMenuRemoveEntry": "Bỏ khỏi playlist",
@@ -3004,8 +3016,8 @@
       }
     }
   },
-  "coverPickDesktop": "Chọn ảnh từ máy…",
-  "@coverPickDesktop": {
+  "coverPick": "Chọn ảnh từ máy…",
+  "@coverPick": {
     "description": "Action button that opens the image chooser."
   },
   "coverPickedReading": "Đang đọc ảnh…",

@@ -85,7 +85,7 @@ Future<bool?> _tryReadInLibrary(
 ///
 /// - Group 2 (Save): "Add to library" when [inLibrary] == false.
 /// - Group 3b (Go to + Copy): Album / Artist destinations (excluding own page)
-///   + Copy (Artist – Title, Title, Artist, Album; no path or link).
+///   + Copy (Title, Artist, Album; no Artist – Title, path or link).
 /// - Group 4 (Advanced ›): A4 Remove ("Remove from library" when
 ///   [inLibrary] == true).
 /// - Sticky 5-slot action bar: Next · Queue · Favorite (live in-place;
@@ -172,10 +172,16 @@ MenuSpec buildCloudSongMenu({
       ),
   ]);
 
-  // Cloud songs copy only Title / Artist / Album (no server path or link).
+  // Cloud songs copy only Title / Artist / Album (no Artist – Title, server
+  // path, or link).
   final copyResult = buildCopyRow(
     l10n,
-    songCopyFields(title: title, artist: artistName, album: albumName),
+    songCopyFields(
+      title: title,
+      artist: artistName,
+      album: albumName,
+      includeArtistTitle: false,
+    ),
   );
   final pages = <String, MenuPageSpec>{
     if (goResult.page != null) goToPageKey: goResult.page!,
@@ -237,7 +243,6 @@ MenuSpec buildCloudSongMenu({
             )
           : null,
       artist: artistName,
-      album: albumName,
       remote: true,
       sourceName: accountName,
       duration: cloudSongDuration(song),

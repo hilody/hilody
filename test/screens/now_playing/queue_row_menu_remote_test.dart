@@ -30,7 +30,12 @@ Future<void> _open(WidgetTester tester, RemoteSources sources) async {
     ],
     size: const Size(900, 1800),
   );
-  await h.run(tester, h.h.play);
+  await h.run(tester, () async {
+    await h.h.play();
+    // Play a later track so the remote row at index 0 is neither current nor
+    // already next, isolating source availability from position gating.
+    await h.h.c.playEntry(h.h.c.queueState.items[2].entryId);
+  });
   await tester.pump();
   await tester.tap(
     find.text('Shape of You').first,

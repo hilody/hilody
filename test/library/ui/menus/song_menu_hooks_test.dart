@@ -30,12 +30,13 @@ List<List<MenuItemId>> _ids(MenuSpec s) => [
 void main() {
   test('defaults return the spec as it is', () {
     final spec = _base();
-    expect(identical(withSongPageRows(spec), spec), isTrue);
+    expect(identical(withSongPageRows(spec, l10n: l10n), spec), isTrue);
   });
 
   test('leadingGroup is Group 1 (Context) before Save and Lyrics', () {
     final spec = withSongPageRows(
       _base(useActionBar: false),
+      l10n: l10n,
       leadingGroup: [
         _row(MenuItemId.sleepTimer),
         _row(MenuItemId.translate),
@@ -56,6 +57,7 @@ void main() {
   test('selectRow false drops Select from body when queueButtons is false', () {
     final spec = withSongPageRows(
       _base(),
+      l10n: l10n,
       selectRow: false,
       queueButtons: false,
     );
@@ -111,6 +113,7 @@ void main() {
       final replacement = _row(MenuItemId.select);
       final spec = withSongPageRows(
         _base(useActionBar: false),
+        l10n: l10n,
         queueButtons: false,
         selectReplacement: replacement,
       );
@@ -119,9 +122,29 @@ void main() {
     },
   );
 
+  test('selectReplacement uses explicit selected flag rather than inferring from icon', () {
+    final customAction = MenuAction.run((_) async {});
+    final spec = withSongPageRows(
+      _base(),
+      l10n: l10n,
+      selectReplacement: MenuItemSpec(
+        MenuItemId.select,
+        // Deliberately pass KIcons.select while selected is true to verify
+        // selection state is read from the field, not the icon.
+        icon: KIcons.select,
+        title: 'Custom select',
+        selected: true,
+        action: customAction,
+      ),
+    );
+    expect(spec.actionBar!.selectAction, customAction);
+    expect(spec.actionBar!.selected, isTrue);
+  });
+
   test('selectRow false wins over selectReplacement', () {
     final spec = withSongPageRows(
       _base(),
+      l10n: l10n,
       queueButtons: false,
       selectRow: false,
       selectReplacement: _row(MenuItemId.select),
@@ -132,6 +155,7 @@ void main() {
   test('tailGroup is Group 5, after Advanced', () {
     final spec = withSongPageRows(
       _base(),
+      l10n: l10n,
       tailGroup: [_row(MenuItemId.removeFromQueue)],
     );
     final ids = _ids(spec);
@@ -151,6 +175,7 @@ void main() {
             ],
         ],
       ),
+      l10n: l10n,
       tailGroup: [_row(MenuItemId.removeFromQueue)],
     );
     expect(_ids(spec).last, [MenuItemId.removeFromQueue]);

@@ -70,8 +70,8 @@ class FolderMenuData {
 
 /// Menu of a folder in the fixed group order.
 ///
-/// - Group 1 (Context): Play, Play direct only (tree with subfolders + direct
-///   songs), Shuffle (outside own page).
+/// - Group 1 (Context): Play, Shuffle, Play direct only (tree with subfolders
+///   + direct songs) outside own page.
 /// - Group 3b (Go to + Copy): Go to folder (outside own page, keeping trailing
 ///   file-manager button on local folders) + Copy › (Folder name, Path).
 /// - Group 4 (Advanced ›): A1 Source ("Show in file manager" on own local page),
@@ -151,7 +151,7 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
     playlistAction: playlistAction,
   );
 
-  // Group 1 (Context): Play · Play direct only · Shuffle.
+  // Group 1 (Context): Play · Shuffle · Play direct only.
   final play = playRows(
     l10n,
     data.ids,
@@ -160,7 +160,7 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
     playSubtitle: withSub ? l10n.libraryMenuIncludesSubfolders : null,
   );
   final contextGroup = <MenuItemSpec>[
-    if (play.isNotEmpty) play.first,
+    ...play,
     if (withSub && data.directIds.isNotEmpty)
       MenuItemSpec(
         MenuItemId.playDirect,
@@ -173,7 +173,6 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
           context: context,
         ),
       ),
-    if (play.length > 1) play[1],
   ];
   final saveGroup = bar != null
       ? const <MenuItemSpec>[]

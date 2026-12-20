@@ -12,6 +12,7 @@ import '../k_gap.dart';
 import '../k_focus_ring.dart';
 import '../k_icon_button.dart';
 import '../k_row_edges.dart';
+import '../k_skeleton_line.dart';
 import '../pro_badge.dart';
 import 'k_menu_page.dart';
 
@@ -102,10 +103,28 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
   @override
   Widget build(BuildContext context) {
     final live = widget.row.on;
-    if (live == null) return _tile(context, null);
+    final liveLoading = widget.row.liveLoading;
+    if (live == null && liveLoading == null) {
+      return _tile(context, null, widget.row.loading);
+    }
+    if (live != null && liveLoading == null) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: live,
+        builder: (context, on, _) => _tile(context, on, widget.row.loading),
+      );
+    }
+    if (live == null && liveLoading != null) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: liveLoading,
+        builder: (context, loading, _) => _tile(context, null, loading),
+      );
+    }
     return ValueListenableBuilder<bool>(
-      valueListenable: live,
-      builder: (context, on, _) => _tile(context, on),
+      valueListenable: live!,
+      builder: (context, on, _) => ValueListenableBuilder<bool>(
+        valueListenable: liveLoading!,
+        builder: (context, loading, _) => _tile(context, on, loading),
+      ),
     );
   }
 
@@ -129,9 +148,15 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
     );
   }
 
-  /// The row drawn for [on] (null = not a live toggle row).
-  Widget _tile(BuildContext context, bool? on) {
+  /// The row drawn for [on] (null = not a live toggle row) and [loading].
+  Widget _tile(BuildContext context, bool? on, bool loading) {
     final row = widget.row;
+    if (row.liveLoading != null &&
+        !loading &&
+        row.liveTitle != null &&
+        row.liveTitle!.value.isEmpty) {
+      return const SizedBox.shrink();
+    }
     final title = on == true ? row.onTitle ?? row.title : row.title;
     final icon = on == true ? row.onIcon ?? row.icon : row.icon;
     final scheme = Theme.of(context).colorScheme;
@@ -139,8 +164,11 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final color = row.danger ? scheme.error : scheme.onSurface;
     final soft = row.danger ? scheme.error : scheme.onSurfaceVariant;
+    final titleStyle = (mobile ? textTheme.bodyLarge : textTheme.bodyMedium)
+        ?.copyWith(color: color);
     final foldable = row.chips.isNotEmpty;
-    final VoidCallback? tap = !row.active
+    final hasTrailingActions = row.trailingActions.isNotEmpty;
+    final VoidCallback? tap = !row.active || loading
         ? null
         : row.opens != null
         ? () => widget.onOpen?.call()
@@ -148,8 +176,10 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
         ? () => _stay(() => setState(() => _expanded = !_expanded))
         : on != null && !(row.closesOnTap?.call() ?? false)
         ? () => _stay(row.onTap ?? () {})
+        : row.onTap == null && hasTrailingActions
+        ? null
         : () => widget.onActivate(row.onTap ?? () {});
-    final trailing = row.trailing;
+    final trailings = <KMenuTrailing>[?row.trailing, ...row.trailingActions];
     final edges = KRowEdgesScope.maybeOf(context);
     return Opacity(
       opacity: row.active ? 1 : 0.5,
@@ -157,8 +187,8 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
-            button: true,
-            enabled: row.active,
+            button: tap != null || !hasTrailingActions,
+            enabled: row.active && !loading,
             selected: on,
             hint: row.hint,
             child: Padding(
@@ -207,14 +237,16 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _text(
-                                    row.liveTitle,
-                                    title,
-                                    (mobile
-                                            ? textTheme.bodyLarge
-                                            : textTheme.bodyMedium)
-                                        ?.copyWith(color: color),
-                                  ),
+                                  if (loading)
+                                    KSkeletonLine(
+                                      fontSize: titleStyle?.fontSize ?? 16,
+                                      lineHeight:
+                                          titleStyle?.height ??
+                                          KSkeletonLine.defaultLineHeight,
+                                      widthFactor: 0.72,
+                                    )
+                                  else
+                                    _text(row.liveTitle, title, titleStyle),
                                   if (row.liveSubtitle != null ||
                                       row.subtitle != null)
                                     _line(
@@ -250,16 +282,15 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                                 ),
                               ),
                             ],
-                            if (trailing != null) ...[
+                            for (final t in trailings) ...[
                               const KGap(KSpace.x1),
-                              // The button is its own semantics node, not merged into
-                              // the row's.
+                              // Each trailing button is its own semantics node,
+                              // not merged into the row's.
                               KIconButton(
-                                tooltip: trailing.tooltip,
-                                icon: trailing.icon,
-                                onPressed: row.active
-                                    ? () =>
-                                          widget.onActivate(trailing.onPressed)
+                                tooltip: t.tooltip,
+                                icon: t.icon,
+                                onPressed: row.active && !loading && t.enabled
+                                    ? () => widget.onActivate(t.onPressed)
                                     : null,
                               ),
                             ],

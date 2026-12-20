@@ -182,7 +182,6 @@ MenuSpec buildOnlineSongMenu({
       title: card.title,
       art: TrackArt.remote(onlineCardCoverRef(installId, card), seed: card.id),
       artist: artistText,
-      album: card.album?.name,
       remote: true,
       sourceName: sourceName,
       duration: card.duration,

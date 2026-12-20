@@ -897,6 +897,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackRowPlayNext => 'Move up next';
 
   @override
+  String get playbackRowAlreadyNext => 'Already up next';
+
+  @override
   String get playbackAskAi => 'Ask AI';
 
   @override
@@ -2001,6 +2004,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuNoAlbum => 'No album';
 
   @override
+  String get libraryMenuUntitledAlbum => 'Untitled album';
+
+  @override
   String get libraryMenuNoArtist => 'No artist';
 
   @override
@@ -2046,6 +2052,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String libraryMenuCopyFieldLinkLoading(String source) {
+    return '$source link · loading…';
+  }
+
+  @override
+  String get libraryMenuCopyFieldLinkLoadingGeneric => 'Link · loading…';
+
+  @override
   String get libraryMenuCopyFieldAlbumName => 'Album name';
 
   @override
@@ -2085,10 +2099,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuBarFavorite => 'Favorite';
 
   @override
-  String get libraryMenuBarFavorited => 'Liked';
+  String get libraryMenuBarFavorited => 'Favorited';
 
   @override
-  String get libraryMenuBarFavoriteAll => 'Like all';
+  String get libraryMenuBarFavoriteAll => 'Favorite all';
 
   @override
   String get libraryMenuBarUnfavoriteAll => 'Remove all from favorites';
@@ -3789,6 +3803,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get playlistMenuMove => 'Move';
+
+  @override
   String get playlistMenuMoveUp => 'Move up';
 
   @override
@@ -4585,7 +4602,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get coverPickDesktop => 'Choose image from device…';
+  String get coverPick => 'Choose image from device…';
 
   @override
   String get coverPickedReading => 'Reading image…';

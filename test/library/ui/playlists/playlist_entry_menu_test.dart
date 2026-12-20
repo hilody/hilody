@@ -43,21 +43,24 @@ Future<void> _openMenu(WidgetTester t, String title) async {
 
 void main() {
   group('the group', () {
-    test('Up, Down and the removal; the ends are disabled', () {
-      final mid = _group();
-      expect(mid.map((r) => r.id), [
-        MenuItemId.playlistMoveUp,
-        MenuItemId.playlistMoveDown,
-        MenuItemId.playlistRemove,
-      ]);
-      expect(mid.every((r) => r.enabled), isTrue);
-      expect(_group(first: true).first.enabled, isFalse);
-      expect(_group(first: true)[1].enabled, isTrue);
-      expect(_group(last: true)[1].enabled, isFalse);
-      expect(_group(last: true).first.enabled, isTrue);
-    });
+    test(
+      'one Move row with ↑ / ↓ buttons and the removal; ends are disabled',
+      () {
+        final mid = _group();
+        expect(mid.map((r) => r.id), [
+          MenuItemId.playlistMove,
+          MenuItemId.playlistRemove,
+        ]);
+        expect(mid.first.trailingActions, hasLength(2));
+        expect(mid.first.trailingActions.every((t) => t.enabled), isTrue);
+        expect(_group(first: true).first.trailingActions[0].enabled, isFalse);
+        expect(_group(first: true).first.trailingActions[1].enabled, isTrue);
+        expect(_group(last: true).first.trailingActions[0].enabled, isTrue);
+        expect(_group(last: true).first.trailingActions[1].enabled, isFalse);
+      },
+    );
 
-    test('no stepping rows when the order is not the playlist order', () {
+    test('no stepping row when the order is not the playlist order', () {
       expect(_group(canStep: false).map((r) => r.id), [
         MenuItemId.playlistRemove,
       ]);
@@ -71,38 +74,41 @@ void main() {
   });
 
   group('on the page', () {
-    pageTest('Move up / Move down reorder the playlist, ends disabled', (
-      t,
-    ) async {
-      final semantics = t.ensureSemantics();
-      final (h, uid) = await openSeededPlaylist(t, _all);
-      final l10n = pageL10n(t);
-      await _openMenu(t, 'Alpha');
-      expect(canTap(t, find.text(l10n.playlistMenuMoveUp)), isFalse);
-      expect(canTap(t, find.text(l10n.playlistMenuMoveDown)), isTrue);
-      await t.tapAt(const Offset(2, 2));
-      await settlePlaylistPage(t);
-      await _openMenu(t, 'Cello');
-      expect(canTap(t, find.text(l10n.playlistMenuMoveUp)), isTrue);
-      expect(canTap(t, find.text(l10n.playlistMenuMoveDown)), isFalse);
-      await t.tapAt(const Offset(2, 2));
-      await settlePlaylistPage(t);
-      await _openMenu(t, 'Bravo');
-      expect(find.text(l10n.playlistMenuMoveUp), findsOneWidget);
-      expect(find.text(l10n.playlistMenuMoveDown), findsOneWidget);
-      expect(find.text(l10n.playlistMenuRemoveEntry), findsOneWidget);
-      await t.tap(find.text(l10n.playlistMenuMoveUp));
-      await settlePlaylistPage(t);
-      await expectStoredOrder(t, h, uid, ['Bravo', 'Alpha', 'Cello']);
-      expect(rowOrder(t, _all), ['Bravo', 'Alpha', 'Cello']);
+    pageTest(
+      'Move ↑ / ↓ buttons in one row reorder the playlist, ends disabled',
+      (t) async {
+        final semantics = t.ensureSemantics();
+        final (h, uid) = await openSeededPlaylist(t, _all);
+        final l10n = pageL10n(t);
+        await _openMenu(t, 'Alpha');
+        expect(find.text(l10n.playlistMenuMove), findsOneWidget);
+        expect(canTap(t, byIconButton(l10n.playlistMenuMoveUp)), isFalse);
+        expect(canTap(t, byIconButton(l10n.playlistMenuMoveDown)), isTrue);
+        await t.tapAt(const Offset(2, 2));
+        await settlePlaylistPage(t);
+        await _openMenu(t, 'Cello');
+        expect(canTap(t, byIconButton(l10n.playlistMenuMoveUp)), isTrue);
+        expect(canTap(t, byIconButton(l10n.playlistMenuMoveDown)), isFalse);
+        await t.tapAt(const Offset(2, 2));
+        await settlePlaylistPage(t);
+        await _openMenu(t, 'Bravo');
+        expect(find.text(l10n.playlistMenuMove), findsOneWidget);
+        expect(byIconButton(l10n.playlistMenuMoveUp), findsOneWidget);
+        expect(byIconButton(l10n.playlistMenuMoveDown), findsOneWidget);
+        expect(find.text(l10n.playlistMenuRemoveEntry), findsOneWidget);
+        await t.tap(byIconButton(l10n.playlistMenuMoveUp));
+        await settlePlaylistPage(t);
+        await expectStoredOrder(t, h, uid, ['Bravo', 'Alpha', 'Cello']);
+        expect(rowOrder(t, _all), ['Bravo', 'Alpha', 'Cello']);
 
-      // Bravo is now the first row: Up has nothing to do.
-      await _openMenu(t, 'Bravo');
-      await t.tap(find.text(l10n.playlistMenuMoveUp), warnIfMissed: false);
-      await settlePlaylistPage(t);
-      await expectStoredOrder(t, h, uid, ['Bravo', 'Alpha', 'Cello']);
-      semantics.dispose();
-    });
+        // Bravo is now the first row: Up has nothing to do.
+        await _openMenu(t, 'Bravo');
+        await t.tap(byIconButton(l10n.playlistMenuMoveUp), warnIfMissed: false);
+        await settlePlaylistPage(t);
+        await expectStoredOrder(t, h, uid, ['Bravo', 'Alpha', 'Cello']);
+        semantics.dispose();
+      },
+    );
 
     pageTest('the add-to-playlist picker from a row leaves the open playlist '
         'out', (t) async {
@@ -137,7 +143,7 @@ void main() {
         ),
       );
       await t.pump(const Duration(milliseconds: 100));
-      await t.tap(find.text(l10n.playlistMenuMoveDown));
+      await t.tap(byIconButton(l10n.playlistMenuMoveDown));
       await settlePlaylistPage(t);
       // Down from first: behind Alpha, so Alpha, Bravo, Cello.
       await expectStoredOrder(t, h, uid, ['Alpha', 'Bravo', 'Cello']);
@@ -159,7 +165,7 @@ void main() {
         () => !shownDetail(h, uid)!.entries.any((e) => e.info.title == 'Bravo'),
         what: 'Bravo to leave the page',
       );
-      await t.tap(find.text(l10n.playlistMenuMoveUp));
+      await t.tap(byIconButton(l10n.playlistMenuMoveUp));
       await settlePlaylistPage(t);
       expect(find.text(l10n.playlistSaveFailed), findsNothing);
       await expectStoredOrder(t, h, uid, ['Alpha', 'Cello']);
@@ -186,8 +192,9 @@ void main() {
       );
       await settlePlaylistPage(t);
       await _openMenu(t, 'Bravo');
-      expect(find.text(l10n.playlistMenuMoveUp), findsNothing);
-      expect(find.text(l10n.playlistMenuMoveDown), findsNothing);
+      expect(find.text(l10n.playlistMenuMove), findsNothing);
+      expect(byIconButton(l10n.playlistMenuMoveUp), findsNothing);
+      expect(byIconButton(l10n.playlistMenuMoveDown), findsNothing);
       expect(find.text(l10n.playlistMenuRemoveEntry), findsOneWidget);
     });
 
@@ -200,7 +207,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       await settlePlaylistPage(t);
       await _openMenu(t, 'Bravo');
-      expect(find.text(l10n.playlistMenuMoveUp), findsNothing);
+      expect(find.text(l10n.playlistMenuMove), findsNothing);
       expect(find.text(l10n.playlistMenuRemoveEntry), findsOneWidget);
     });
 
@@ -208,7 +215,7 @@ void main() {
       final (h, uid) = await openSeededPlaylist(t, _all);
       final l10n = pageL10n(t);
       await _openMenu(t, 'Cello');
-      await t.tap(find.text(l10n.playlistMenuMoveDown), warnIfMissed: false);
+      await t.tap(byIconButton(l10n.playlistMenuMoveDown), warnIfMissed: false);
       await settlePlaylistPage(t);
       await expectStoredOrder(t, h, uid, _all);
     });
@@ -237,7 +244,7 @@ void main() {
       await settlePlaylistPage(t);
       expect(find.text(l10n.playlistMenuRemoveEntry), findsOneWidget);
       expect(find.textContaining(l10n.playlistNotInLibrary), findsWidgets);
-      expect(find.text(l10n.playlistMenuMoveUp), findsNothing);
+      expect(find.text(l10n.playlistMenuMove), findsNothing);
       expect(find.text(l10n.libraryFavoriteAdd), findsNothing);
       expect(find.text(l10n.libraryMenuSelect), findsNothing);
       await t.tap(find.text(l10n.playlistMenuRemoveEntry));

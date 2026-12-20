@@ -52,8 +52,7 @@ enum MenuItemId {
   link,
   copyLink,
   openOnSource,
-  playlistMoveUp,
-  playlistMoveDown,
+  playlistMove,
   playlistRemove,
   playlistEdit,
   playlistDelete,
@@ -89,10 +88,12 @@ class MenuTrailingSpec {
     required this.icon,
     required this.tooltip,
     required this.action,
+    this.enabled = true,
   });
   final IconData icon;
   final String tooltip;
   final MenuAction action;
+  final bool enabled;
 }
 
 /// The cover of an album, shown in place of a row's icon.
@@ -130,15 +131,19 @@ class MenuItemSpec {
     this.chips = const [],
     this.chipsOpen = false,
     this.trailing,
+    this.trailingActions = const [],
     this.enabled = true,
     this.soon = false,
     this.danger = false,
     this.pro = false,
+    this.selected,
     this.cover,
     this.hint,
     this.shortcut,
     this.liveTitle,
     this.liveSubtitle,
+    this.loading = false,
+    this.liveLoading,
   });
 
   final MenuItemId id;
@@ -156,10 +161,15 @@ class MenuItemSpec {
   final List<MenuChipSpec> chips;
   final bool chipsOpen;
   final MenuTrailingSpec? trailing;
+  final List<MenuTrailingSpec> trailingActions;
   final bool enabled;
   final bool soon;
   final bool danger;
   final bool pro;
+
+  /// Explicit selection state for a custom [MenuItemId.select] replacement so
+  /// callers never infer selection state from an icon.
+  final bool? selected;
 
   /// Album cover drawn in place of [icon].
   final MenuCover? cover;
@@ -177,6 +187,13 @@ class MenuItemSpec {
   /// build time).
   final ValueListenable<String>? liveTitle;
   final ValueListenable<String>? liveSubtitle;
+
+  /// Draws a single-line skeleton placeholder in place of the title while data
+  /// is still being fetched (inert while loading).
+  final bool loading;
+
+  /// Live loading flag overriding [loading] while the menu is open.
+  final ValueListenable<bool>? liveLoading;
 
   /// Whether the row does anything when chosen.
   bool get active => enabled && !soon;
@@ -214,6 +231,8 @@ class MenuHeader {
     this.tileIcon,
     this.autoCovers = const [],
     this.note,
+    this.noteDanger = false,
+    this.fixedThreeLines = false,
     this.action,
   });
 
@@ -239,9 +258,17 @@ class MenuHeader {
   /// automatic cover when it has no custom one.
   final List<TrackArt> autoCovers;
 
-  /// Third line under the subtitle, one line with an ellipsis (a playlist's
-  /// description); null = none.
+  /// Third line under the subtitle, one line with an ellipsis (e.g. a song's
+  /// duration / source or a playlist's description); null = none.
   final String? note;
+
+  /// Colours [note] with `colorScheme.error` (e.g. removed plugin line on a
+  /// song menu header), without strikethrough.
+  final bool noteDanger;
+
+  /// True for song headers: always reserves exactly 3 single-line slots
+  /// (title / subtitle / note), each ellipsized, even when a line is empty.
+  final bool fixedThreeLines;
 
   /// Icon button at the header's end, centred on the image; null = none.
   final MenuTrailingSpec? action;

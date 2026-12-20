@@ -327,7 +327,7 @@ void main() {
     // The heart toggles in place. Close the sheet before reopening it.
     expect(_sheet(), findsOneWidget);
     expect(
-      find.descendant(of: _sheet(), matching: find.text('Liked')),
+      find.descendant(of: _sheet(), matching: find.text('Favorited')),
       findsOneWidget,
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -336,7 +336,7 @@ void main() {
     await tester.tap(_firstMore());
     await pumpMenu(tester);
     expect(
-      find.descendant(of: _sheet(), matching: find.text('Liked')),
+      find.descendant(of: _sheet(), matching: find.text('Favorited')),
       findsOneWidget,
     );
     await unmountApp(tester);

@@ -57,8 +57,8 @@ void main() {
     final spec = _menu();
     expect(rowIds(spec.groups), [
       MenuItemId.play,
-      MenuItemId.playDirect,
       MenuItemId.shuffle,
+      MenuItemId.playDirect,
       MenuItemId.goTo,
       MenuItemId.copy,
       MenuItemId.advanced,

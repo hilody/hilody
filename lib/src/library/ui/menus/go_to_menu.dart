@@ -200,17 +200,14 @@ String _kindLabel(AppLocalizations l10n, GoDestKind kind) => switch (kind) {
   GoDestKind.playlist => l10n.libraryMenuKindPlaylist,
 };
 
-String _kindCountLabel(
-  AppLocalizations l10n,
-  GoDestKind kind,
-  int count,
-) => switch (kind) {
-  GoDestKind.album => l10n.libraryAlbumCount(count),
-  GoDestKind.artist => l10n.libraryArtistCount(count),
-  GoDestKind.albumArtist => l10n.libraryMenuAlbumArtistCount(count),
-  GoDestKind.folder => l10n.libraryFolderCount(count),
-  GoDestKind.genre => '$count ${l10n.libraryMenuKindGenre.toLowerCase()}',
-  GoDestKind.language => '$count ${l10n.libraryMenuKindLanguage.toLowerCase()}',
-  GoDestKind.composer => '$count ${l10n.libraryMenuKindComposer.toLowerCase()}',
-  GoDestKind.playlist => '$count ${l10n.libraryMenuKindPlaylist.toLowerCase()}',
-};
+String _kindCountLabel(AppLocalizations l10n, GoDestKind kind, int count) =>
+    switch (kind) {
+      GoDestKind.album => l10n.libraryAlbumCount(count),
+      GoDestKind.artist => l10n.libraryArtistCount(count),
+      GoDestKind.albumArtist => l10n.libraryMenuAlbumArtistCount(count),
+      GoDestKind.folder => l10n.libraryFolderCount(count),
+      GoDestKind.genre => l10n.libraryGenreCount(count),
+      GoDestKind.language => l10n.libraryLanguageCount(count),
+      GoDestKind.composer => l10n.libraryComposerCount(count),
+      GoDestKind.playlist => l10n.playlistCount(count),
+    };

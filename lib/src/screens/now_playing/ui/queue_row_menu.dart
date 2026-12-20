@@ -67,6 +67,21 @@ void openQueueRowMenu(
       container.read(remoteSourcesProvider).stateOf(remote) ==
           TrackSourceState.available;
   final selected = container.read(isSelectedProvider(item.trackId));
+  final initialQueue = controller.queueState;
+  final initialIndex = initialQueue.indexOfEntry(item.entryId);
+  final initialCurrent = initialQueue.current;
+  final alreadyPlaying =
+      initialCurrent != null && initialIndex == initialCurrent;
+  final alreadyNext =
+      initialCurrent != null && initialIndex == initialCurrent + 1;
+  final canMoveUpNext = playable && !alreadyPlaying && !alreadyNext;
+  final moveUpNextReason = !playable
+      ? null
+      : alreadyPlaying
+      ? l10n.playbackNowPlaying
+      : alreadyNext
+      ? l10n.playbackRowAlreadyNext
+      : null;
   unawaited(
     openSongMenu(
       context,
@@ -88,13 +103,26 @@ void openQueueRowMenu(
           MenuItemId.playNext,
           icon: KIcons.playlistPlay,
           title: l10n.playbackRowPlayNext,
-          enabled: playable,
+          subtitle: moveUpNextReason,
+          enabled: canMoveUpNext,
           action: MenuAction.run(
             guarded(() async {
+              final q = controller.queueState;
+              final from = q.indexOfEntry(item.entryId);
+              final current = q.current;
+              if (current != null && (from == current || from == current + 1)) {
+                return;
+              }
+              final toIndex = current == null
+                  ? 0
+                  : from < current
+                  ? current
+                  : current + 1;
+              if (toIndex == from) return;
               try {
-                await controller.playNext([item.trackId]);
+                await controller.move(item.entryId, toIndex);
               } on Object catch (e, st) {
-                _log.warning('could not queue next: $e', e, st);
+                _log.warning('could not move up next: $e', e, st);
                 if (root.mounted) {
                   showAppSnackBar(root, l10n.libraryMenuQueueFailed);
                 }
@@ -111,6 +139,7 @@ void openQueueRowMenu(
         MenuItemId.select,
         icon: selected ? KIcons.deselect : KIcons.select,
         title: selected ? l10n.libraryMenuDeselect : l10n.libraryMenuSelect,
+        selected: selected,
         action: MenuAction.run(
           guarded(
             () async =>

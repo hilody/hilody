@@ -95,16 +95,17 @@ MenuSpec buildSongMenu(
       ),
     );
   } else if (!(origin is AlbumOrigin && origin.key == albumKey)) {
-    final albumName = links.albumTitle ?? info.album ?? '';
-    if (albumName.isNotEmpty) {
-      goDestinations.add(
-        GoDestination(
-          kind: GoDestKind.album,
-          name: albumName,
-          action: MenuAction.go(LibraryLocations.album(albumKey)),
-        ),
-      );
-    }
+    final rawAlbum = (links.albumTitle ?? info.album ?? '').trim();
+    final albumName = rawAlbum.isNotEmpty
+        ? rawAlbum
+        : l10n.libraryMenuUntitledAlbum;
+    goDestinations.add(
+      GoDestination(
+        kind: GoDestKind.album,
+        name: albumName,
+        action: MenuAction.go(LibraryLocations.album(albumKey)),
+      ),
+    );
   }
 
   if (links.artists.isEmpty) {
@@ -249,7 +250,6 @@ MenuSpec buildSongMenu(
       title: info.title,
       art: TrackArt.of(info),
       artist: artistText,
-      album: info.album,
       duration: info.durationMs == null
           ? null
           : Duration(milliseconds: info.durationMs!),
@@ -294,7 +294,7 @@ bool _isTailRemoval(MenuItemSpec item) =>
 /// 5. Remove from here ([tailGroup] + removal rows of [playlistGroup])
 MenuSpec withSongPageRows(
   MenuSpec spec, {
-  AppLocalizations? l10n,
+  required AppLocalizations l10n,
   List<MenuItemSpec> playlistGroup = const [],
   bool favoriteRow = true,
   bool selectRow = true,
@@ -373,8 +373,8 @@ MenuSpec withSongPageRows(
           MenuItemId.favorite,
           icon: bar.favoriteOn ? KIcons.heartFilled : KIcons.heart,
           title: bar.favoriteOn
-              ? (l10n?.libraryFavoriteRemove ?? 'Remove from favorites')
-              : (l10n?.libraryFavoriteAdd ?? 'Add to favorites'),
+              ? l10n.libraryFavoriteRemove
+              : l10n.libraryFavoriteAdd,
           action: MenuAction.favorite(bar.favoriteIds, on: !bar.favoriteOn),
         ),
       if (bar.playlistAction != null &&
@@ -382,7 +382,7 @@ MenuSpec withSongPageRows(
         MenuItemSpec(
           MenuItemId.playlist,
           icon: KIcons.playlistAdd,
-          title: l10n?.libraryMenuAddToPlaylist ?? 'Add to playlist…',
+          title: l10n.libraryMenuAddToPlaylist,
           action: bar.playlistAction,
         ),
     ];
@@ -397,8 +397,8 @@ MenuSpec withSongPageRows(
                   MenuItemId.select,
                   icon: bar.selected ? KIcons.deselect : KIcons.select,
                   title: bar.selected
-                      ? (l10n?.libraryMenuDeselect ?? 'Deselect')
-                      : (l10n?.libraryMenuSelect ?? 'Select'),
+                      ? l10n.libraryMenuDeselect
+                      : l10n.libraryMenuSelect,
                   action: bar.selectAction,
                 ));
       if (promotedSelect != null) {
@@ -417,20 +417,18 @@ MenuSpec withSongPageRows(
   if (keepBar) {
     if (!favoriteRow) {
       updatedBar = updatedBar!.copyWith(
-        favoriteDisabledReason:
-            l10n?.libraryMenuBarAlreadyFavorites ?? 'Already in Favorites',
+        favoriteDisabledReason: l10n.libraryMenuBarAlreadyFavorites,
       );
     }
     if (!selectRow) {
       updatedBar = updatedBar!.copyWith(
         selectAction: null,
-        selectDisabledReason:
-            l10n?.libraryMenuBarNoSelect ?? 'Selection unavailable here',
+        selectDisabledReason: l10n.libraryMenuBarNoSelect,
       );
     } else if (selectReplacement != null && selectReplacement.action != null) {
       updatedBar = updatedBar!.copyWith(
         selectAction: selectReplacement.action,
-        selected: selectReplacement.icon == KIcons.deselect,
+        selected: selectReplacement.selected ?? updatedBar.selected,
       );
     }
   }

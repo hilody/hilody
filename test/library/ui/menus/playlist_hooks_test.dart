@@ -72,16 +72,16 @@ void main() {
   group('song menu page rows', () {
     test('defaults return the menu unchanged', () {
       final spec = _song();
-      expect(identical(withSongPageRows(spec), spec), isTrue);
+      expect(identical(withSongPageRows(spec, l10n: l10n), spec), isTrue);
     });
 
-    test('playlist removal sits last (Group 5) after Advanced; move rows sit first', () {
+    test('playlist removal sits last (Group 5) after Advanced; move row sits first', () {
       final spec = _song();
       final extra = [
-        _row(MenuItemId.playlistMoveUp),
+        _row(MenuItemId.playlistMove),
         _row(MenuItemId.playlistRemove),
       ];
-      final out = withSongPageRows(spec, playlistGroup: extra);
+      final out = withSongPageRows(spec, l10n: l10n, playlistGroup: extra);
       expect(out.groups.first, [extra.first]);
       expect(out.groups.last, [extra.last]);
       expect(out.queueIds, spec.queueIds);
@@ -111,6 +111,7 @@ void main() {
     test('the origin travels in the spec', () {
       final spec = withSongPageRows(
         _song(origin: const MenuOrigin.playlist('p1')),
+        l10n: l10n,
         favoriteRow: false,
       );
       expect(spec.origin, const MenuOrigin.playlist('p1'));

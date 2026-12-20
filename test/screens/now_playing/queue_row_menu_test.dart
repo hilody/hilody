@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/playback/state/queue_row_infos.dart';
 import 'package:hilody/src/playback/ui/queue/queue_row.dart';
@@ -124,8 +127,15 @@ void main() {
     expect(find.text('Add to queue'), findsNothing);
     expect(find.text('Next'), findsNothing);
     expect(find.text(_moveUpNext), findsOneWidget);
-    // The header is the song's; Remove has its key hint on desktop panel.
-    expect(find.text('Art One · Alb'), findsOneWidget);
+    // The header is the song's (artist on line 2, no album); Remove has its key hint on desktop panel.
+    expect(
+      find.descendant(
+        of: find.byType(MenuHeaderView),
+        matching: find.text('Art One'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Art One · Alb'), findsNothing);
     expect(find.text('Delete'), findsOneWidget);
   });
 
@@ -165,20 +175,67 @@ void main() {
     expect(host.h.c.queueState.currentItem!.entryId, target);
   });
 
-  testWidgets('Move up next queues a copy right after the current entry', (
-    tester,
-  ) async {
-    final host = await _pump(tester);
-    final ids = [for (final i in host.h.c.queueState.items) i.entryId];
-    await _openMenu(tester, 'T4');
-    await host.tap(tester, find.text(_moveUpNext));
-    final q = host.h.c.queueState;
-    expect(q.length, 7);
-    expect(q.items[q.current! + 1].trackId, host.h.tracks[4]);
-    expect(q.items[q.current! + 1].entryId, isNot(ids[4]));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Playing next'), findsOneWidget);
-  });
+  testWidgets(
+    'Move up next moves the existing entry right after the current entry',
+    (tester) async {
+      final host = await _pump(tester);
+      final ids = [for (final i in host.h.c.queueState.items) i.entryId];
+      await _openMenu(tester, 'T4');
+      await host.tap(tester, find.text(_moveUpNext));
+      final q = host.h.c.queueState;
+      expect(q.length, 6);
+      expect(q.items[q.current! + 1].trackId, host.h.tracks[4]);
+      expect(q.items[q.current! + 1].entryId, ids[4]);
+      expect(q.items.where((i) => i.entryId == ids[4]), hasLength(1));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Playing next'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Move up next moves an entry before current right after current',
+    (tester) async {
+      final host = await _pump(tester);
+      final t3 = host.h.c.queueState.items[3].entryId;
+      final t0 = host.h.c.queueState.items[0].entryId;
+      await host.run(tester, () async => host.h.c.playEntry(t3));
+      await _openMenu(tester, 'T0');
+      await host.tap(tester, find.text(_moveUpNext));
+      final q = host.h.c.queueState;
+      expect(q.length, 6);
+      expect(q.currentItem!.entryId, t3);
+      expect(q.items[q.current! + 1].entryId, t0);
+      expect(q.items.where((i) => i.entryId == t0), hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'Move up next is disabled with a reason for the current and already-next rows',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester);
+
+      // T0 is currently playing.
+      await _openMenu(tester, 'T0');
+      expect(
+        tester.getSemantics(find.text(_moveUpNext)).flagsCollection.isEnabled,
+        Tristate.isFalse,
+      );
+      expect(find.text('Now playing'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // T1 is already immediately after current.
+      await _openMenu(tester, 'T1');
+      expect(
+        tester.getSemantics(find.text(_moveUpNext)).flagsCollection.isEnabled,
+        Tristate.isFalse,
+      );
+      expect(find.text('Already up next'), findsOneWidget);
+      semantics.dispose();
+    },
+  );
 
   testWidgets('Select toggles the queue selection and flips its label', (
     tester,

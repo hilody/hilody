@@ -132,7 +132,8 @@ void main() {
       expect(spec.actionBar, isNotNull);
       expect(spec.actionBar!.kind, MenuBarKind.song);
       expect(spec.header.title, 'So What');
-      expect(spec.header.subtitle, 'Miles · Blue');
+      expect(spec.header.subtitle, 'Miles');
+      expect(spec.header.note, '3:00');
     },
   );
 
@@ -299,7 +300,6 @@ void main() {
               ? TrackSourceState.removed
               : TrackSourceState.available,
           sourceName: 'Audius',
-          copyLink: (_, _) async {},
           openLink: (_, _) async {},
         ),
       ),
@@ -313,16 +313,22 @@ void main() {
       locator: 'x',
     );
 
-    test('shows artist · album and a source line', () {
+    test('shows artist on line 2 and "m:ss · source" on line 3', () {
       final h = head(remote: live);
-      expect(h.subtitle, 'The Weeknd · After Hours');
-      expect(h.note, 'Audius · 3:20');
+      expect(h.subtitle, 'The Weeknd');
+      expect(h.note, '3:20 · Audius');
+      expect(h.noteDanger, isFalse);
     });
 
-    test('a removed plugin says so and keeps the source name', () {
-      expect(head(pluginGone: true).note, 'Plugin removed · Audius');
-      expect(head(pluginGone: true).subtitle, 'The Weeknd · After Hours');
-    });
+    test(
+      'a removed plugin says so, keeps duration first, and marks noteDanger',
+      () {
+        final h = head(pluginGone: true);
+        expect(h.note, '3:20 · Plugin removed · Audius');
+        expect(h.subtitle, 'The Weeknd');
+        expect(h.noteDanger, isTrue);
+      },
+    );
   });
 
   test('the lyrics source row lives in Group 3 when active', () {
@@ -346,6 +352,7 @@ void main() {
   test('on a playlist page the removal sits last (Group 5) after Advanced', () {
     final spec = withSongPageRows(
       _menu(openLyrics: (_) async {}),
+      l10n: l10n,
       playlistGroup: [
         const MenuItemSpec(
           MenuItemId.playlistRemove,

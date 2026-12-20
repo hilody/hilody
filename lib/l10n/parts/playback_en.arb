@@ -166,6 +166,7 @@
   "playbackUndo": "Undo",
   "playbackRowPlay": "Play this track",
   "playbackRowPlayNext": "Move up next",
+  "playbackRowAlreadyNext": "Already up next",
   "playbackAskAi": "Ask AI",
   "playbackRemoveFromQueue": "Remove from queue",
   "playbackQueueStale": "That track is no longer in the queue",

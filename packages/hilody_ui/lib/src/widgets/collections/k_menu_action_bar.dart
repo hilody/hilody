@@ -37,9 +37,10 @@ class KMenuAction {
   final String? onLabel;
   final String? onTooltip;
 
-  /// When set on a toggle action ([on] != null) and returning true at tap time,
-  /// the menu closes once before running [onPressed] (e.g. un-favoriting an
-  /// online song opens a confirmation dialog).
+  /// When set on a toggle action ([on] != null) and returning true when the
+  /// tile builds (re-evaluated whenever [on] changes), the menu closes once
+  /// before running [onPressed] (e.g. un-favoriting an online song opens a
+  /// confirmation dialog).
   final bool Function()? closesOnTap;
 }
 

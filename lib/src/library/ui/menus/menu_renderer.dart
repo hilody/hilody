@@ -306,8 +306,18 @@ KMenuRow _row(
         : KMenuTrailing(
             icon: trailing.icon,
             tooltip: trailing.tooltip,
+            enabled: trailing.enabled,
             onPressed: () => runner.run(trailing.action),
           ),
+    trailingActions: [
+      for (final t in item.trailingActions)
+        KMenuTrailing(
+          icon: t.icon,
+          tooltip: t.tooltip,
+          enabled: t.enabled,
+          onPressed: () => runner.run(t.action),
+        ),
+    ],
     enabled: item.enabled,
     soonLabel: item.soon ? l10n.appComingSoon : null,
     danger: item.danger,
@@ -316,5 +326,7 @@ KMenuRow _row(
     hint: item.hint,
     liveTitle: item.liveTitle,
     liveSubtitle: item.liveSubtitle,
+    loading: item.loading,
+    liveLoading: item.liveLoading,
   );
 }

@@ -22,7 +22,7 @@ For module DAG rules and Android backup exclusions, see
 | `NetworkCost` | `networkCostProvider` | `ChannelNetworkCost` (`hilody/network_cost`) | `ChannelNetworkCost` (`hilody/network_cost`) | `LinuxNetworkCost` (D-Bus NetworkManager) |
 | `DocumentPicker` | `documentPickerProvider` (`documentPickerSupported`) | `AndroidDocumentPicker` (`hilody/documents` SAF) | `IosDocumentPicker` (`hilody/documents` UIDocumentPicker) | `LinuxDocumentPicker` (`file_selector` + `dart:io`) |
 | `ImageFilePicker` | `imageFilePickerProvider` | `GalleryImageFilePicker` (`image_picker`) | `GalleryImageFilePicker` (`image_picker`) | `LinuxImageFilePicker` (`file_selector`) |
-| `FileManager` | `fileManagerProvider` | `UnsupportedFileManager` (`canReveal: false`) | `UnsupportedFileManager` (`canReveal: false`) | `LinuxFileManager` (`org.freedesktop.FileManager1` + `xdg-open` fallback) |
+| `FileManager` | `fileManagerProvider` | `UnsupportedFileManager` (`canReveal: false`, `canTrash: false`) | `UnsupportedFileManager` (`canReveal: false`, `canTrash: false`) | `LinuxFileManager` (`org.freedesktop.FileManager1` + `xdg-open` fallback; `canTrash: true`) |
 | `LinkOpener` | `linkOpenerProvider` | `ChannelLinkOpener` (`hilody/links`) | `ChannelLinkOpener` (`hilody/links`) | `LinuxLinkOpener` (`gio open` then `xdg-open`) |
 | `WindowCloseGuard` | `windowCloseGuardProvider` | `NoopWindowCloseGuard` | `NoopWindowCloseGuard` | `LinuxWindowCloseGuard` (`window_manager`) |
 
