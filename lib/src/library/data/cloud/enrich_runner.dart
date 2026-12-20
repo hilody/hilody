@@ -400,6 +400,7 @@ class EnrichRunner {
     read: tags,
     now: DateTime.now().millisecondsSinceEpoch,
     readRules: rules,
+    tagsVersion: cloudTagsVersion,
     stored: StoredTrackRow(
       id: track.id,
       locator: track.locator,

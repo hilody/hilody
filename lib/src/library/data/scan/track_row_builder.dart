@@ -79,6 +79,7 @@ BuiltTrack buildTrackRow({
   LrcMatch? lrc,
   StoredTrackRow? stored,
   LibraryReadRules? readRules,
+  int tagsVersion = tagsPassVersion,
 }) {
   return buildSnapshotRow(
     sourceId: folder.sourceId,
@@ -109,6 +110,7 @@ BuiltTrack buildSnapshotRow({
   LrcMatch? lrc,
   StoredTrackRow? stored,
   LibraryReadRules? readRules,
+  int tagsVersion = tagsPassVersion,
 }) {
   final rules = readRules ?? LibraryReadRules.defaults;
   final splitRules = rules.artistSplit;
@@ -226,7 +228,7 @@ BuiltTrack buildSnapshotRow({
     compilation: Value(f?.compilation),
     releaseType: Value(f == null ? null : normalizeReleaseType(f.releaseTypes)),
     mbAlbumId: Value(_blank(f?.mbAlbumId)),
-    tagsVersion: Value(transientNew ? 0 : tagsPassVersion),
+    tagsVersion: Value(transientNew ? 0 : tagsVersion),
     keysVersion: const Value(libraryKeysVersion),
     scanError: Value(error?.kind),
     coverScanVersion: resetCovers ? const Value(0) : const Value.absent(),
@@ -239,6 +241,12 @@ BuiltTrack buildSnapshotRow({
   final extraTags = encodeExtraTags(
     releaseDate: f?.releaseDate,
     description: f?.description,
+    rgTrackGain: f?.rgTrackGain,
+    rgTrackKind: f?.rgTrackKind,
+    rgTrackPeak: f?.rgTrackPeak,
+    rgAlbumGain: f?.rgAlbumGain,
+    rgAlbumKind: f?.rgAlbumKind,
+    rgAlbumPeak: f?.rgAlbumPeak,
   );
   final writeDetails =
       comment != null ||

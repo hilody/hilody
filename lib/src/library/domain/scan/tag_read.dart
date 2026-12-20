@@ -1,3 +1,4 @@
+import '../tags/extra_tags.dart' show ReplayGainKind;
 import 'native_failure.dart';
 
 /// The tags of one file (pure mirror of the Rust DTO). Text is already capped
@@ -32,6 +33,12 @@ class TagFields {
     this.compilation,
     this.releaseTypes = const [],
     this.mbAlbumId,
+    this.rgTrackGain,
+    this.rgTrackKind,
+    this.rgTrackPeak,
+    this.rgAlbumGain,
+    this.rgAlbumKind,
+    this.rgAlbumPeak,
   });
 
   final String? title;
@@ -70,6 +77,12 @@ class TagFields {
   final bool? compilation;
   final List<String> releaseTypes;
   final String? mbAlbumId;
+  final double? rgTrackGain;
+  final ReplayGainKind? rgTrackKind;
+  final double? rgTrackPeak;
+  final double? rgAlbumGain;
+  final ReplayGainKind? rgAlbumKind;
+  final double? rgAlbumPeak;
 }
 
 /// The result of reading one file: [fields] or [error].

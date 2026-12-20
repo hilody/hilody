@@ -1,3 +1,4 @@
+import '../../../domain/cloud/cloud_versions.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/tag_read.dart';
 import '../../scan/track_row_builder.dart';
@@ -37,6 +38,7 @@ BuiltTrack buildSubsonicTrackRow({
   revision: revision,
   now: now,
   readRules: readRules,
+  tagsVersion: cloudTagsVersion,
   read: TagRead(
     path: '',
     fields: TagFields(
