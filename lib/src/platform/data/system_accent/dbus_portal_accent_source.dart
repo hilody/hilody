@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:dbus/dbus.dart';
 import 'package:logging/logging.dart';
@@ -165,11 +166,61 @@ abstract interface class PortalAccentSource {
   Future<void> close();
 }
 
+/// Wraps [DBusAuthClient] so closing or resetting a [DBusPortalAccentSource]
+/// before `RawSocket.connect` completes aborts the handshake and closes the
+/// newly opened socket immediately, without waiting for any method reply.
+class _CancelableDBusAuthClient extends DBusAuthClient {
+  _CancelableDBusAuthClient({required this.onSocketOpened});
+
+  final void Function() onSocketOpened;
+  final _abortCompleter = Completer<void>();
+  bool _aborted = false;
+
+  void abort() {
+    if (_aborted) return;
+    _aborted = true;
+    if (!_abortCompleter.isCompleted) {
+      _abortCompleter.complete();
+    }
+  }
+
+  @override
+  bool get isAuthenticated => !_aborted && super.isAuthenticated;
+
+  @override
+  Future<void> get done =>
+      Future.any<void>([super.done, _abortCompleter.future]);
+
+  @override
+  Stream<String> get requests {
+    onSocketOpened();
+    if (_aborted) return const Stream<String>.empty();
+    return super.requests;
+  }
+}
+
+DBusAddress? _resolveSessionBusAddress() {
+  final explicit = Platform.environment['DBUS_SESSION_BUS_ADDRESS'];
+  if (explicit != null && explicit.isNotEmpty) {
+    return DBusAddress(explicit);
+  }
+  final runtimeDir = Platform.environment['XDG_RUNTIME_DIR'];
+  if (runtimeDir != null && runtimeDir.isNotEmpty) {
+    return DBusAddress.unix(path: '$runtimeDir/bus');
+  }
+  return null;
+}
+
 class _PortalClientSession {
-  _PortalClientSession({required this.client, required this.busZone});
+  _PortalClientSession({
+    required this.client,
+    required this.busZone,
+    this.authClient,
+  });
 
   final DBusClient client;
   final Zone busZone;
+  final _CancelableDBusAuthClient? authClient;
   StreamSubscription<DBusSignal>? signalSub;
   bool invalidated = false;
 }
@@ -183,10 +234,12 @@ class _PortalClientSession {
 class DBusPortalAccentSource implements PortalAccentSource {
   DBusPortalAccentSource({
     DBusClient Function()? createClient,
+    DBusAddress? address,
     Stream<DBusSignal> Function(DBusClient client)? createSignalStream,
     this.readTimeout = defaultReadTimeout,
     this.closeTimeout = defaultCloseTimeout,
-  }) : _createClient = createClient ?? DBusClient.session,
+  }) : _createClient = createClient,
+       _address = address,
        _createSignalStream = createSignalStream ?? _defaultCreateSignalStream;
 
   static const Duration defaultReadTimeout = Duration(seconds: 3);
@@ -201,7 +254,8 @@ class DBusPortalAccentSource implements PortalAccentSource {
         name: 'SettingChanged',
       );
 
-  final DBusClient Function() _createClient;
+  final DBusClient Function()? _createClient;
+  final DBusAddress? _address;
   final Stream<DBusSignal> Function(DBusClient client) _createSignalStream;
   final Duration readTimeout;
   final Duration closeTimeout;
@@ -231,8 +285,34 @@ class DBusPortalAccentSource implements PortalAccentSource {
         },
       ),
     );
-    final client = busZone.run(_createClient);
-    session = _PortalClientSession(client: client, busZone: busZone);
+    _CancelableDBusAuthClient? authClient;
+    final DBusClient client;
+    if (_createClient != null) {
+      client = busZone.run(_createClient);
+    } else {
+      final resolvedAddress = _address ?? _resolveSessionBusAddress();
+      if (resolvedAddress != null) {
+        authClient = _CancelableDBusAuthClient(
+          onSocketOpened: () {
+            ownerZone.run(() {
+              if (_closed || session.invalidated) {
+                unawaited(_closeClientSafely(session));
+              }
+            });
+          },
+        );
+        client = busZone.run(
+          () => DBusClient(resolvedAddress, authClient: authClient),
+        );
+      } else {
+        client = busZone.run(DBusClient.session);
+      }
+    }
+    session = _PortalClientSession(
+      client: client,
+      busZone: busZone,
+      authClient: authClient,
+    );
     _session = session;
     return session;
   }
@@ -466,6 +546,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
     if (wasCurrent) {
       _session = null;
     }
+    session.authClient?.abort();
     final sub = session.signalSub;
     session.signalSub = null;
     if (sub != null) {

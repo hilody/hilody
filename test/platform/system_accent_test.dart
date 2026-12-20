@@ -1070,6 +1070,69 @@ void main() {
 
       expect(uncaughtErrors, isEmpty);
     });
+
+    test('closes socket immediately when connect finishes after close on a silent handshake server', () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+
+      var openConnections = 0;
+      var totalAccepted = 0;
+      final eofs = <Completer<void>>[];
+      server.listen((socket) {
+        totalAccepted++;
+        openConnections++;
+        final done = Completer<void>();
+        eofs.add(done);
+        // Intentionally never answer D-Bus auth or Hello.
+        socket.listen(
+          (_) {},
+          onDone: () {
+            openConnections--;
+            unawaited(socket.close());
+            if (!done.isCompleted) done.complete();
+          },
+          onError: (_) {
+            openConnections--;
+            unawaited(socket.close());
+            if (!done.isCompleted) done.complete();
+          },
+        );
+      });
+
+      final address = DBusAddress.tcp(
+        InternetAddress.loopbackIPv4.address,
+        port: server.port,
+      );
+
+      // Case 1: close() called synchronously before RawSocket.connect completes.
+      final earlyClosed = DBusPortalAccentSource(address: address);
+      final readFuture = earlyClosed.read();
+      await earlyClosed.close();
+      expect(await readFuture, isA<PortalAccentTransientError>());
+
+      // Wait for the late-opening socket to be accepted and receive EOF.
+      final waitUntil = DateTime.now().add(const Duration(seconds: 2));
+      while (eofs.isEmpty && DateTime.now().isBefore(waitUntil)) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      expect(eofs.length, 1);
+      await eofs.first.future.timeout(const Duration(seconds: 2));
+      expect(openConnections, 0);
+
+      // Case 2: retries against a hanging handshake close every socket on timeout.
+      final retrying = DBusPortalAccentSource(
+        address: address,
+        readTimeout: const Duration(milliseconds: 40),
+      );
+      addTearDown(retrying.close);
+      expect(await retrying.read(), isA<PortalAccentTransientError>());
+      expect(await retrying.read(), isA<PortalAccentTransientError>());
+      expect(totalAccepted, greaterThanOrEqualTo(2));
+      await Future.wait(
+        eofs.map((c) => c.future.timeout(const Duration(seconds: 2))),
+      );
+      expect(openConnections, 0);
+    });
   });
 
   group('LinuxSystemAccent', () {
