@@ -25,6 +25,10 @@ publish = false
 
 # Every third-party version lives here, pinned exactly with the reason.
 [workspace.dependencies]
+# Japanese segmentation. Pin the on-disk format, mmap unpacked IPADIC,
+# omit embedded data and the analysis filter stack (including bitflags 1).
+lindera = { version = "=7.4.2", default-features = false, features = ["mmap"] }
+
 # The generated Dart code must come from the same codegen version, so the
 # crate pins the exact version (see flutter_rust_bridge.yaml and pubspec.yaml).
 flutter_rust_bridge = "=2.13.0"
