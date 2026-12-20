@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
 import 'package:hilody/src/library/ui/playlists/menu/playlist_menu.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -119,6 +120,28 @@ void main() {
         (p) => p.name == 'Road Trip',
       );
       expect(roadTrip.trackCount, 1);
+      await unmountApp(tester);
+    },
+  );
+
+  testWidgets(
+    'P1: pressing Back while Add to playlist is loading cancels pushing an orphan picker',
+    (tester) async {
+      addTearDown(resetAddToPlaylistGuard);
+      final h = await _pump(tester);
+      await tester.tap(_firstMore());
+      await pumpMenu(tester);
+
+      // Tap "Playlist" on the sticky action bar, then immediately press Back
+      // before the database reads finish.
+      await tester.tap(find.text('Playlist'));
+      await tester.binding.handlePopRoute();
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add to playlist'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(_dimBarriers(tester), isEmpty);
       await unmountApp(tester);
     },
   );

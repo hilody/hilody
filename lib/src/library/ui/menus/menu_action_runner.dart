@@ -184,8 +184,18 @@ class MenuActionRunner {
   /// the user added to playlists (so the menu closes too); false on cancel or
   /// failure (returning to the menu).
   Future<bool> runAddToPlaylistOver(AddToPlaylistRequest request) async {
+    Route<dynamic>? invokingRoute;
+    Navigator.of(_context, rootNavigator: true).popUntil((route) {
+      invokingRoute = route;
+      return true;
+    });
     try {
-      return await showAddToPlaylist(_context, request, stacked: true);
+      return await showAddToPlaylist(
+        _context,
+        request,
+        stacked: true,
+        parentRoute: invokingRoute,
+      );
     } on Object catch (e, s) {
       _fail('adding to a playlist', _l10n.playlistAddFailed, e, s);
       return false;

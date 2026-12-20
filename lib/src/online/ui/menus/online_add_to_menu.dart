@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter/widgets.dart' show BuildContext, Navigator, Route;
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
@@ -225,6 +225,11 @@ Future<void> openOnlineCardAddToMenu(
     Future<bool> withCardsBool(
       Future<bool> Function(List<OnlineCard> cards) use,
     ) async {
+      Route<dynamic>? menuRoute;
+      Navigator.of(root, rootNavigator: true).popUntil((r) {
+        menuRoute = r;
+        return true;
+      });
       final cards = await loadDetailCardTracks(
         container,
         root,
@@ -232,7 +237,12 @@ Future<void> openOnlineCardAddToMenu(
         card: card,
         cancel: cancelOnRoutePop(route),
       );
-      if (cards == null || !root.mounted) return false;
+      if (cards == null ||
+          !root.mounted ||
+          (menuRoute != null &&
+              (!menuRoute!.isActive || !menuRoute!.isCurrent))) {
+        return false;
+      }
       return use(cards);
     }
 

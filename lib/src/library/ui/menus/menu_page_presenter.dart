@@ -78,8 +78,10 @@ Future<void> presentMenuPage(
   final ProviderContainer container;
   final AppLocalizations l10n;
   final bool overSheet;
+  final ModalRoute<dynamic>? invokingRoute;
   try {
     overSheet = kRouteIsSheet(context);
+    invokingRoute = ModalRoute.of(context);
     root = Navigator.of(context, rootNavigator: true).context;
     container = ProviderScope.containerOf(context, listen: false);
     l10n = AppLocalizations.of(context);
@@ -94,7 +96,9 @@ Future<void> presentMenuPage(
     final built = await build(container, root);
     page = built.$1;
     runner = built.$2;
-    if (!root.mounted) {
+    if (!root.mounted ||
+        (invokingRoute != null &&
+            (!invokingRoute.isActive || !invokingRoute.isCurrent))) {
       abortBeforePush();
       return;
     }

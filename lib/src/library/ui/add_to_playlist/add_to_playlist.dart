@@ -42,7 +42,13 @@ Future<bool> showAddToPlaylist(
   BuildContext context,
   AddToPlaylistRequest request, {
   bool stacked = false,
-}) => runAddToPlaylist(context, request, stacked: stacked);
+  Route<dynamic>? parentRoute,
+}) => runAddToPlaylist(
+  context,
+  request,
+  stacked: stacked,
+  parentRoute: parentRoute,
+);
 
 /// [showAddToPlaylist] with a shorter [limit] for tests.
 @visibleForTesting
@@ -51,6 +57,7 @@ Future<bool> runAddToPlaylist(
   AddToPlaylistRequest request, {
   Duration? limit,
   bool stacked = false,
+  Route<dynamic>? parentRoute,
 }) async {
   if (request.tracks.isEmpty || _running) return false;
   _running = true;
@@ -60,6 +67,7 @@ Future<bool> runAddToPlaylist(
       request,
       limit ?? addToPlaylistLimit,
       stacked: stacked || kRouteIsSheet(context),
+      parentRoute: parentRoute,
     );
   } on Object catch (e, s) {
     // The lookups before the first await or the summary after the picker
@@ -87,17 +95,31 @@ void _notifyFailure(BuildContext context) {
   }
 }
 
+Route<dynamic>? _topRouteOf(NavigatorState navigator) {
+  Route<dynamic>? top;
+  navigator.popUntil((route) {
+    top = route;
+    return true;
+  });
+  return top;
+}
+
 Future<bool> _flow(
   BuildContext context,
   AddToPlaylistRequest request,
   Duration limit, {
   required bool stacked,
+  Route<dynamic>? parentRoute,
 }) async {
   // Everything the flow needs after an await is taken now: the page that
   // asked (a menu, the queue sheet) may be gone by then. The messenger and
   // the dialog context belong to the root navigator, so the toast is not
   // trapped in a panel's own Scaffold.
   final navigator = Navigator.of(context, rootNavigator: true);
+  final invokingRoute =
+      parentRoute ??
+      ModalRoute.of(context) ??
+      (stacked ? _topRouteOf(navigator) : null);
   final root = navigator.overlay?.context ?? navigator.context;
   final messenger = ScaffoldMessenger.of(navigator.context);
   final container = ProviderScope.containerOf(context, listen: false);
@@ -131,8 +153,13 @@ Future<bool> _flow(
     limit,
   );
 
-  // The root navigator's context outlives the page that asked.
+  // Cancel the push if the invoking route left or is no longer on top while
+  // playlists were loading (so Back never leaves an orphan stacked picker).
   if (!root.mounted) return false;
+  if (invokingRoute != null &&
+      (!invokingRoute.isActive || !invokingRoute.isCurrent)) {
+    return false;
+  }
   final step = AddConfirmStep(
     store: store,
     loadRows: loadRows,
