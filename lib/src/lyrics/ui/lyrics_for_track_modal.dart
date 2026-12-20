@@ -51,6 +51,64 @@ Future<bool> showLyricsForTrack(
 
 enum _StackedModalExit { navigate }
 
+/// Shared track-change signal for a stacked lyrics session.
+///
+/// Stops receiving provider updates at logical completion ([markDone]), while
+/// deferring disposal of its underlying [ValueNotifier] until after the frame
+/// when the last route widget has removed its listener — so a route popped
+/// before its first frame or still playing its reverse transition never hits a
+/// disposed notifier.
+class _TrackChangedSignal implements ValueListenable<bool> {
+  final ValueNotifier<bool> _notifier = ValueNotifier<bool>(false);
+  bool _value = false;
+  bool _done = false;
+  bool _disposed = false;
+  bool _disposeScheduled = false;
+  int _listeners = 0;
+
+  @override
+  bool get value => _value;
+
+  void trigger() {
+    if (_done || _disposed || _value) return;
+    _value = true;
+    _notifier.value = true;
+  }
+
+  void markDone() {
+    if (_done) return;
+    _done = true;
+    _scheduleDisposeIfUnused();
+  }
+
+  @override
+  void addListener(VoidCallback listener) {
+    if (_disposed) return;
+    _listeners++;
+    _notifier.addListener(listener);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    if (_disposed) return;
+    _notifier.removeListener(listener);
+    if (_listeners > 0) _listeners--;
+    if (_done && _listeners == 0) _scheduleDisposeIfUnused();
+  }
+
+  void _scheduleDisposeIfUnused() {
+    if (_disposed || !_done || _listeners > 0 || _disposeScheduled) return;
+    _disposeScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _disposeScheduled = false;
+      if (!_disposed && _done && _listeners == 0) {
+        _disposed = true;
+        _notifier.dispose();
+      }
+    });
+  }
+}
+
 Future<bool> _showStackedLyricsForTrack(
   BuildContext context,
   TrackId id, {
@@ -58,16 +116,16 @@ Future<bool> _showStackedLyricsForTrack(
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final done = Completer<bool>();
-  ValueNotifier<bool>? trackChanged;
+  _TrackChangedSignal? trackChanged;
   ProviderSubscription<TrackId?>? playingSub;
   if (followsPlaying) {
-    final notifier = ValueNotifier<bool>(false);
-    trackChanged = notifier;
+    final signal = _TrackChangedSignal();
+    trackChanged = signal;
     final container = ProviderScope.containerOf(context, listen: false);
     playingSub = container.listen<TrackId?>(
       playingLyricsProvider.select((p) => p.trackId),
       (_, playing) {
-        if (playing != id) notifier.value = true;
+        if (playing != id) signal.trigger();
       },
     );
   }
@@ -75,7 +133,7 @@ Future<bool> _showStackedLyricsForTrack(
   void finish(bool closeMenu) {
     if (done.isCompleted) return;
     playingSub?.close();
-    trackChanged?.dispose();
+    trackChanged?.markDone();
     done.complete(closeMenu);
   }
 

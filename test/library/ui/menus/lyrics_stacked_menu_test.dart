@@ -691,6 +691,129 @@ void main() {
     );
 
     testWidgets(
+      'no-pump Find online replacement followed by immediate pop throws no disposed-notifier error and completes once',
+      (tester) async {
+        final host = await _pumpHost(tester);
+        var completions = 0;
+        final done = showLyricsForTrack(
+          host.context,
+          const TrackId(1),
+          followsPlaying: true,
+          stacked: true,
+        ).then((_) => completions++);
+        await tester.pumpAndSettle();
+        expect(find.byType(LyricsForTrackBody), findsOneWidget);
+
+        final findOnlineRow = tester.widget<KListRow>(
+          find.ancestor(
+            of: find.text('Find lyrics online…'),
+            matching: find.byType(KListRow),
+          ),
+        );
+        final nav = Navigator.of(host.context, rootNavigator: true);
+        findOnlineRow.onTap!();
+        nav.pop();
+        await tester.idle();
+
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 30));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        await done;
+        expect(completions, 1);
+        expect(find.byType(LyricsPickerHost), findsNothing);
+        expect(find.byType(LyricsForTrackBody), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'no-pump picker <- replacement followed by immediate pop throws no disposed-notifier error and completes once',
+      (tester) async {
+        final host = await _pumpHost(tester);
+        var completions = 0;
+        final done = showLyricsForTrack(
+          host.context,
+          const TrackId(1),
+          followsPlaying: true,
+          stacked: true,
+        ).then((_) => completions++);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+        expect(find.byType(LyricsPickerHost), findsOneWidget);
+
+        final backBtn = tester.widget<KIconButton>(
+          find.ancestor(
+            of: find.byIcon(KIcons.back),
+            matching: find.byType(KIconButton),
+          ),
+        );
+        final nav = Navigator.of(host.context, rootNavigator: true);
+        backBtn.onPressed!();
+        nav.pop();
+        await tester.idle();
+
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 30));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        await done;
+        expect(completions, 1);
+        expect(find.byType(LyricsForTrackBody), findsNothing);
+        expect(find.byType(LyricsPickerHost), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'C8: finish closes provider subscription at pop while keeping shared listenable valid through route reversal',
+      (tester) async {
+        final host = await _pumpHost(tester);
+        var completions = 0;
+        final done = showLyricsForTrack(
+          host.context,
+          const TrackId(1),
+          followsPlaying: true,
+          stacked: true,
+        ).then((_) => completions++);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+
+        final signal = tester
+            .widget<LyricsPickerHost>(find.byType(LyricsPickerHost))
+            .trackChanged!;
+        final nav = Navigator.of(host.context, rootNavigator: true);
+        nav.pop();
+        await tester.idle();
+        await done;
+        expect(completions, 1);
+
+        // Provider subscription stopped at logical completion: switching track
+        // now must not flip the signal.
+        host.play(2);
+        expect(signal.value, isFalse);
+
+        // Route is still reversing in the overlay: listenable must remain valid
+        // (no disposed-ChangeNotifier error if a widget attaches/detaches).
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(find.byType(LyricsPickerHost), findsOneWidget);
+        void probe() {}
+        expect(() {
+          signal.addListener(probe);
+          signal.removeListener(probe);
+        }, returnsNormally);
+
+        await tester.pumpAndSettle();
+        expect(find.byType(LyricsPickerHost), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'explicit preview choice still saves for original track after track switch',
       (tester) async {
         final host = await _pumpHost(tester);
