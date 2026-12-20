@@ -558,9 +558,8 @@ void main() {
     expect(_headerOpacity(tester), 0);
   });
 
-  testWidgets('the More menu sleep item pins the header and returns to ⋮', (
-    tester,
-  ) async {
+  testWidgets('the More menu sleep item pins the header, retreats to the menu '
+      'on Esc, and returns to ⋮ on the second Esc', (tester) async {
     await _open(tester);
     final more = find.ancestor(
       of: _in(header, find.byIcon(KIcons.moreVert)),
@@ -572,39 +571,32 @@ void main() {
     expect(find.text('Tap an item to start right away.'), findsOneWidget);
     // Header fully shown long after the usual stillness: the modal pins it.
     await tester.pump(const Duration(seconds: 6));
-    expect(
-      tester
-          .widget<AnimatedOpacity>(
-            find
-                .ancestor(
-                  of: byIconButton('Minimise'),
-                  matching: find.byType(AnimatedOpacity),
-                )
-                .first,
-          )
-          .opacity,
-      1,
-    );
+    expect(_headerOpacity(tester), 1);
+    // First Esc closes Sleep timer only: the menu stays open and keeps the
+    // header pinned.
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('Tap an item to start right away.'), findsNothing);
+    expect(find.text('Sleep timer'), findsOneWidget);
+    expect(
+      FocusScope.of(tester.element(find.text('Sleep timer'))).hasFocus,
+      isTrue,
+    );
+    expect(
+      tester.widget<KIconButton>(more).focusNode!.hasPrimaryFocus,
+      isFalse,
+    );
+    await tester.pump(const Duration(seconds: 6));
+    expect(_headerOpacity(tester), 1);
+    // Second Esc closes the menu: focus returns to ⋮ and the header unpins.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Sleep timer'), findsNothing);
     expect(tester.widget<KIconButton>(more).focusNode!.hasPrimaryFocus, isTrue);
     // Pin given back: the header hides after the usual stillness.
     await tester.pump(const Duration(seconds: 4));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(
-      tester
-          .widget<AnimatedOpacity>(
-            find
-                .ancestor(
-                  of: byIconButton('Minimise'),
-                  matching: find.byType(AnimatedOpacity),
-                )
-                .first,
-          )
-          .opacity,
-      0,
-    );
+    expect(_headerOpacity(tester), 0);
   });
 
   testWidgets('the view button shows the view on screen and names the next', (
