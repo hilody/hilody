@@ -131,6 +131,10 @@ class _FakeSignalStream extends Stream<DBusSignal> {
     if (!_controller.isClosed) _controller.add(signal);
   }
 
+  void emitError(Object error, [StackTrace? stackTrace]) {
+    if (!_controller.isClosed) _controller.addError(error, stackTrace);
+  }
+
   void emitLateAfterCancel(DBusSignal signal) {
     _lastOnData?.call(signal);
   }
@@ -1165,6 +1169,67 @@ void main() {
         expect(disposed, isTrue);
       },
     );
+
+    test('CR3: signal stream SocketException resets session and next refresh opens a new client and re-subscribes', () async {
+      final clients = <_FakeDBusClient>[];
+      final streamsByClient = <DBusClient, _FakeSignalStream>{};
+
+      final source = DBusPortalAccentSource(
+        createClient: () {
+          final index = clients.length;
+          final client = _FakeDBusClient(
+            onCallMethod: (_, _, _, name, _, _) {
+              if (name != 'ReadOne') {
+                return Future.value(DBusMethodSuccessResponse());
+              }
+              return Future.value(
+                index == 0
+                    ? _rgbReply(0.2, 0.4, 0.6)
+                    : _rgbReply(0.0, 1.0, 0.0),
+              );
+            },
+          );
+          clients.add(client);
+          streamsByClient[client] = _FakeSignalStream();
+          return client;
+        },
+        createSignalStream: (client) => streamsByClient[client]!,
+      );
+
+      final accent = LinuxSystemAccent(source: source);
+      addTearDown(accent.dispose);
+      await pumpEventQueue();
+
+      expect(clients, hasLength(1));
+      final clientA = clients[0];
+      final streamA = streamsByClient[clientA]!;
+      expect(accent.current, SystemAccentAvailable(0xFF336699));
+      expect(streamA.listenCount, 1);
+      expect(streamA.cancelCount, 0);
+      expect(clientA.closed, isFalse);
+
+      // Known bus error on signal stream must reset session A (cancel + close).
+      streamA.emitError(const SocketException('signal bus disconnected'));
+      await pumpEventQueue();
+      expect(clientA.closed, isTrue);
+      expect(streamA.cancelCount, 1);
+      expect(accent.current, SystemAccentAvailable(0xFF336699));
+
+      // Next refresh creates client B, reads new color, and re-subscribes on stream B.
+      await accent.refresh();
+      await pumpEventQueue();
+      expect(clients, hasLength(2));
+      final clientB = clients[1];
+      final streamB = streamsByClient[clientB]!;
+      expect(clientB.closed, isFalse);
+      expect(accent.current, SystemAccentAvailable(0xFF00FF00));
+      expect(streamB.listenCount, 1);
+
+      // Live signals on client B flow through normally.
+      streamB.emit(_rgbSignal(0.0, 0.0, 1.0));
+      await pumpEventQueue();
+      expect(accent.current, SystemAccentAvailable(0xFF0000FF));
+    });
 
     test('isolates unawaited AddMatch and RemoveMatch rejections without escaping zone and recovers on refresh', () async {
       final uncaughtErrors = <Object>[];

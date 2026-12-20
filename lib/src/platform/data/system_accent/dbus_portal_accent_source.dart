@@ -667,11 +667,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
         onError: (Object error, StackTrace stackTrace) {
           ownerZone.run(() {
             if (_isKnownBusError(error, stackTrace)) {
-              _log.fine(
-                'portal accent signal error: ${error.runtimeType}',
-                error,
-                stackTrace,
-              );
+              _handleAsyncBusError(session, error, stackTrace);
               return;
             }
             _log.severe(
