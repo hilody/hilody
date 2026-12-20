@@ -261,6 +261,85 @@ class _FakeNetworkCost implements NetworkCost {
   Future<void> dispose() async {}
 }
 
+class _SilentSocketServer {
+  _SilentSocketServer._(this._server) {
+    _server.listen((socket) {
+      openConnections++;
+      final eof = Completer<void>();
+      eofs.add(eof);
+      acceptedCount++;
+      _notifyAcceptWaiters();
+      // Intentionally never answer D-Bus auth or Hello.
+      socket.listen(
+        (_) {},
+        onDone: () {
+          openConnections--;
+          unawaited(socket.close());
+          if (!eof.isCompleted) eof.complete();
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          openConnections--;
+          unawaited(socket.close());
+          if (!eof.isCompleted) eof.completeError(error, stackTrace);
+        },
+      );
+    });
+  }
+
+  static Future<_SilentSocketServer> bindLoopback() async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    return _SilentSocketServer._(server);
+  }
+
+  static Future<_SilentSocketServer> bindUnix(String socketPath) async {
+    final server = await ServerSocket.bind(
+      InternetAddress(socketPath, type: InternetAddressType.unix),
+      0,
+    );
+    return _SilentSocketServer._(server);
+  }
+
+  final ServerSocket _server;
+  final List<Completer<void>> eofs = [];
+  final List<(int target, Completer<void> completer)> _acceptWaiters = [];
+  int acceptedCount = 0;
+  int openConnections = 0;
+
+  int get port => _server.port;
+
+  Future<void> waitForAccepts(
+    int count, {
+    Duration timeout = const Duration(seconds: 10),
+  }) {
+    if (acceptedCount >= count) return Future.value();
+    final completer = Completer<void>();
+    _acceptWaiters.add((count, completer));
+    return completer.future.timeout(timeout);
+  }
+
+  Future<void> waitForAllEofs({
+    required int expectedCount,
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    await waitForAccepts(expectedCount, timeout: timeout);
+    expect(eofs.length, expectedCount);
+    await Future.wait(eofs.map((c) => c.future.timeout(timeout)));
+  }
+
+  void _notifyAcceptWaiters() {
+    _acceptWaiters.removeWhere((entry) {
+      final (target, completer) = entry;
+      if (acceptedCount >= target) {
+        if (!completer.isCompleted) completer.complete();
+        return true;
+      }
+      return false;
+    });
+  }
+
+  Future<void> close() => _server.close();
+}
+
 DBusSignal _settingChanged(List<DBusValue> values) => DBusSignal(
   sender: portalBusName,
   path: DBusObjectPath(portalObjectPath),
@@ -1204,6 +1283,80 @@ void main() {
         eofs.map((c) => c.future.timeout(const Duration(seconds: 2))),
       );
       expect(openConnections, 0);
+    });
+
+    test('resolveSessionBusAddress covers explicit, XDG_RUNTIME_DIR, XDG_USER_DIR, and /run/user/<uid>/bus', () {
+      expect(
+        resolveSessionBusAddress(
+          environment: const {
+            'DBUS_SESSION_BUS_ADDRESS': 'unix:path=/tmp/explicit-bus',
+            'XDG_RUNTIME_DIR': '/tmp/runtime',
+            'XDG_USER_DIR': '/tmp/user',
+          },
+          readUid: () => 1000,
+        )?.value,
+        'unix:path=/tmp/explicit-bus',
+      );
+      expect(
+        resolveSessionBusAddress(
+          environment: const {
+            'XDG_RUNTIME_DIR': '/tmp/runtime',
+            'XDG_USER_DIR': '/tmp/user',
+          },
+          readUid: () => 1000,
+        )?.value,
+        'unix:path=/tmp/runtime/bus',
+      );
+      expect(
+        resolveSessionBusAddress(
+          environment: const {'XDG_USER_DIR': '/tmp/user'},
+          readUid: () => 1000,
+        )?.value,
+        'unix:path=/tmp/user/bus',
+      );
+      expect(
+        resolveSessionBusAddress(
+          environment: const {},
+          readUid: () => 4242,
+        )?.value,
+        'unix:path=/run/user/4242/bus',
+      );
+      expect(
+        resolveSessionBusAddress(environment: const {}, readUid: () => null),
+        isNull,
+      );
+      if (Platform.isLinux) {
+        expect(
+          resolveSessionBusAddress(environment: const {})?.value,
+          matches(RegExp(r'^unix:path=/run/user/\d+/bus$')),
+        );
+      }
+    });
+
+    test('closes fallback Unix socket immediately when DBUS_SESSION_BUS_ADDRESS and XDG_RUNTIME_DIR are absent', () async {
+      final tempDir = await Directory.systemTemp.createTemp('dbus-fb-');
+      addTearDown(() => tempDir.delete(recursive: true));
+      final server = await _SilentSocketServer.bindUnix('${tempDir.path}/bus');
+      addTearDown(server.close);
+
+      // Neither DBUS_SESSION_BUS_ADDRESS nor XDG_RUNTIME_DIR is set; uses XDG_USER_DIR/bus.
+      final source = DBusPortalAccentSource(
+        environment: {'XDG_USER_DIR': tempDir.path},
+      );
+      final readFuture = source.read();
+      await source.close();
+      expect(await readFuture, isA<PortalAccentTransientError>());
+
+      await server.waitForAllEofs(expectedCount: 1);
+      expect(server.openConnections, 0);
+
+      // Unresolvable session bus address fails transiently without opening any bus.
+      final unresolvable = DBusPortalAccentSource(
+        environment: const {},
+        readUid: () => null,
+      );
+      addTearDown(unresolvable.close);
+      expect(await unresolvable.read(), isA<PortalAccentTransientError>());
     });
   });
 

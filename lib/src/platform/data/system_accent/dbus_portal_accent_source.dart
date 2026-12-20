@@ -198,14 +198,50 @@ class _CancelableDBusAuthClient extends DBusAuthClient {
   }
 }
 
-DBusAddress? _resolveSessionBusAddress() {
-  final explicit = Platform.environment['DBUS_SESSION_BUS_ADDRESS'];
+int? _readLinuxUid() {
+  if (!Platform.isLinux) return null;
+  try {
+    final status = File('/proc/self/status').readAsStringSync();
+    for (final line in status.split('\n')) {
+      if (line.startsWith('Uid:')) {
+        final parts = line.substring(4).trim().split(RegExp(r'\s+'));
+        if (parts.isNotEmpty) {
+          return int.tryParse(parts.first);
+        }
+      }
+    }
+  } on FileSystemException {
+    return null;
+  }
+  return null;
+}
+
+/// Resolves the D-Bus session bus address so every socket-opening path goes
+/// through [DBusClient] with `_CancelableDBusAuthClient` rather than
+/// `DBusClient.session()`.
+///
+/// Lookup order: `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR/bus`,
+/// `XDG_USER_DIR/bus`, then `/run/user/<uid>/bus` on Linux.
+DBusAddress? resolveSessionBusAddress({
+  Map<String, String>? environment,
+  int? Function()? readUid,
+}) {
+  final env = environment ?? Platform.environment;
+  final explicit = env['DBUS_SESSION_BUS_ADDRESS'];
   if (explicit != null && explicit.isNotEmpty) {
     return DBusAddress(explicit);
   }
-  final runtimeDir = Platform.environment['XDG_RUNTIME_DIR'];
+  final runtimeDir = env['XDG_RUNTIME_DIR'];
   if (runtimeDir != null && runtimeDir.isNotEmpty) {
     return DBusAddress.unix(path: '$runtimeDir/bus');
+  }
+  final userDir = env['XDG_USER_DIR'];
+  if (userDir != null && userDir.isNotEmpty) {
+    return DBusAddress.unix(path: '$userDir/bus');
+  }
+  final uid = (readUid ?? _readLinuxUid)();
+  if (uid != null) {
+    return DBusAddress.unix(path: '/run/user/$uid/bus');
   }
   return null;
 }
@@ -234,6 +270,8 @@ class DBusPortalAccentSource implements PortalAccentSource {
   DBusPortalAccentSource({
     this._createClient,
     this._address,
+    this._environment,
+    this._readUid,
     Stream<DBusSignal> Function(DBusClient client)? createSignalStream,
     this.readTimeout = defaultReadTimeout,
     this.closeTimeout = defaultCloseTimeout,
@@ -253,6 +291,8 @@ class DBusPortalAccentSource implements PortalAccentSource {
 
   final DBusClient Function()? _createClient;
   final DBusAddress? _address;
+  final Map<String, String>? _environment;
+  final int? Function()? _readUid;
   final Stream<DBusSignal> Function(DBusClient client) _createSignalStream;
   final Duration readTimeout;
   final Duration closeTimeout;
@@ -287,15 +327,21 @@ class DBusPortalAccentSource implements PortalAccentSource {
     if (_createClient != null) {
       client = busZone.run(_createClient);
     } else {
-      final resolvedAddress = _address ?? _resolveSessionBusAddress();
-      if (resolvedAddress != null) {
-        authClient = _CancelableDBusAuthClient();
-        client = busZone.run(
-          () => DBusClient(resolvedAddress, authClient: authClient),
+      final resolvedAddress =
+          _address ??
+          resolveSessionBusAddress(
+            environment: _environment,
+            readUid: _readUid,
+          );
+      if (resolvedAddress == null) {
+        throw const SocketException(
+          'Unable to resolve D-Bus session bus address',
         );
-      } else {
-        client = busZone.run(DBusClient.session);
       }
+      authClient = _CancelableDBusAuthClient();
+      client = busZone.run(
+        () => DBusClient(resolvedAddress, authClient: authClient),
+      );
     }
     session = _PortalClientSession(
       client: client,
