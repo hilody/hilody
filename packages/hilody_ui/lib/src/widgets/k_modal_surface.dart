@@ -24,11 +24,17 @@ Future<T?> kShowDialogRoute<T>(
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
-  bool replace = false,
+  Route<dynamic>? replace,
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  if (replace != null &&
+      (!replace.isActive ||
+          !replace.isCurrent ||
+          !identical(replace.navigator, navigator))) {
+    return Future<T?>.value(null);
+  }
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   final route = RawDialogRoute<T>(
     barrierDismissible: true,
@@ -46,9 +52,13 @@ Future<T?> kShowDialogRoute<T>(
       return SafeArea(child: themes.wrap(body));
     },
   );
-  final result = replace
-      ? navigator.pushReplacement<T, Object?>(route)
-      : navigator.push<T>(route);
+  final Future<T?> result;
+  if (replace != null) {
+    navigator.replace<T>(oldRoute: replace, newRoute: route);
+    result = route.popped;
+  } else {
+    result = navigator.push<T>(route);
+  }
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 
@@ -85,7 +95,7 @@ Future<T?> kShowDialogCard<T>(
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
-  bool replace = false,
+  Route<dynamic>? replace,
 }) {
   assert(
     maxHeight == null || maxHeightFraction == null,
@@ -155,15 +165,20 @@ Future<T?> kShowBottomSheet<T>(
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
   bool stacked = false,
-  bool replace = false,
+  Route<dynamic>? replace,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final localizations = MaterialLocalizations.of(context);
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  if (replace != null &&
+      (!replace.isActive ||
+          !replace.isCurrent ||
+          !identical(replace.navigator, navigator))) {
+    return Future<T?>.value(null);
+  }
   final route = KStackedSheetRoute<T>(
     scheme: scheme,
     stacked: stacked,
-    isReplacement: replace,
     capturedThemes: InheritedTheme.capture(
       from: context,
       to: navigator.context,
@@ -195,9 +210,13 @@ Future<T?> kShowBottomSheet<T>(
       return KBusyModalScope(busy: busy, blockDrag: true, child: scoped);
     },
   );
-  final result = replace
-      ? navigator.pushReplacement<T, Object?>(route)
-      : navigator.push<T>(route);
+  final Future<T?> result;
+  if (replace != null) {
+    navigator.replace<T>(oldRoute: replace, newRoute: route);
+    result = route.popped;
+  } else {
+    result = navigator.push<T>(route);
+  }
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 

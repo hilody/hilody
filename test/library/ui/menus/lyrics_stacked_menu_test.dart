@@ -263,4 +263,162 @@ void main() {
       expect(find.byType(MenuHeaderView), findsNothing);
     },
   );
+
+  group('C1/m4: late lyrics replacement callbacks never replace menu or cover', () {
+    testWidgets('picker <- callback after Back does not replace menu', (
+      tester,
+    ) async {
+      final host = await _pumpHost(tester);
+      unawaited(_openSongMenu(host.context));
+      await pumpMenu(tester);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find lyrics online…'));
+      await settle(tester);
+      expect(find.byType(LyricsPickerHost), findsOneWidget);
+
+      // Capture picker's <- callback.
+      final backBtn = tester.widget<KIconButton>(
+        find.ancestor(
+          of: find.byIcon(KIcons.back),
+          matching: find.byType(KIconButton),
+        ),
+      );
+      final staleBack = backBtn.onPressed!;
+
+      // System Back pops the picker; invoke captured <- before next frame.
+      await tester.binding.handlePopRoute();
+      staleBack();
+      await tester.pumpAndSettle();
+
+      // Menu must remain intact; replacement modal must not have replaced it.
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(BottomSheet), findsOneWidget);
+    });
+
+    testWidgets(
+      'picker <- callback while covered does not replace cover and remains usable after',
+      (tester) async {
+        final host = await _pumpHost(tester);
+        unawaited(_openSongMenu(host.context));
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+
+        final backBtn = tester.widget<KIconButton>(
+          find.ancestor(
+            of: find.byIcon(KIcons.back),
+            matching: find.byType(KIconButton),
+          ),
+        );
+        final capturedBack = backBtn.onPressed!;
+
+        // Push a cover route above picker, then invoke captured <- before pump.
+        final nav = Navigator.of(host.context, rootNavigator: true);
+        unawaited(
+          nav.push(
+            RawDialogRoute<void>(
+              pageBuilder: (_, _, _) => const Dialog(child: Text('Cover')),
+            ),
+          ),
+        );
+        capturedBack();
+        await tester.pumpAndSettle();
+
+        // Cover must stay on top; picker must still be below it.
+        expect(find.text('Cover'), findsOneWidget);
+        expect(find.byType(LyricsForTrackBody), findsNothing);
+
+        // Pop cover: picker is revealed and <- still works cleanly.
+        nav.pop();
+        await tester.pumpAndSettle();
+        expect(find.text('Cover'), findsNothing);
+        expect(find.byType(LyricsPickerHost), findsOneWidget);
+
+        await tester.tap(find.byIcon(KIcons.back));
+        await tester.pumpAndSettle();
+        expect(find.byType(LyricsForTrackBody), findsOneWidget);
+        expect(find.byType(MenuHeaderView), findsOneWidget);
+      },
+    );
+
+    testWidgets('modal Find online callback after Back does not replace menu', (
+      tester,
+    ) async {
+      final host = await _pumpHost(tester);
+      unawaited(_openSongMenu(host.context));
+      await pumpMenu(tester);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+
+      final findOnlineRow = tester.widget<KListRow>(
+        find.ancestor(
+          of: find.text('Find lyrics online…'),
+          matching: find.byType(KListRow),
+        ),
+      );
+      final staleFindOnline = findOnlineRow.onTap!;
+
+      await tester.binding.handlePopRoute();
+      staleFindOnline();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(BottomSheet), findsOneWidget);
+    });
+
+    testWidgets(
+      'modal Find online callback while covered does not replace cover and remains usable after',
+      (tester) async {
+        final host = await _pumpHost(tester);
+        unawaited(_openSongMenu(host.context));
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+
+        final findOnlineRow = tester.widget<KListRow>(
+          find.ancestor(
+            of: find.text('Find lyrics online…'),
+            matching: find.byType(KListRow),
+          ),
+        );
+        final capturedFindOnline = findOnlineRow.onTap!;
+
+        final nav = Navigator.of(host.context, rootNavigator: true);
+        unawaited(
+          nav.push(
+            RawDialogRoute<void>(
+              pageBuilder: (_, _, _) => const Dialog(child: Text('Cover')),
+            ),
+          ),
+        );
+        capturedFindOnline();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cover'), findsOneWidget);
+        expect(find.byType(LyricsPickerHost), findsNothing);
+
+        nav.pop();
+        await tester.pumpAndSettle();
+        expect(find.text('Cover'), findsNothing);
+        expect(find.byType(LyricsForTrackBody), findsOneWidget);
+
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+        expect(find.byType(LyricsPickerHost), findsOneWidget);
+        expect(find.byType(MenuHeaderView), findsOneWidget);
+      },
+    );
+  });
 }

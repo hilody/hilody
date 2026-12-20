@@ -326,7 +326,7 @@ void main() {
                   onPressed: () => showKSheet<void>(
                     c1,
                     stacked: true,
-                    replace: true,
+                    replace: ModalRoute.of(c1),
                     builder: (_) =>
                         const SizedBox(height: 400, child: Text('replaced')),
                   ),
@@ -365,6 +365,68 @@ void main() {
         parentRect.top,
         closeTo(childRect.top - KModal.sheetPeekHeight, 1.0),
       );
+    },
+  );
+
+  testWidgets(
+    'C1/m4: showKSheet(replace:) refuses to replace a popped or covered route',
+    (t) async {
+      final ctx = await _pumpHost(t);
+      Route<dynamic>? childRoute;
+      showKSheet<void>(
+        ctx,
+        builder: (c) => SizedBox(
+          height: 300,
+          child: TextButton(
+            onPressed: () => showKSheet<void>(
+              c,
+              stacked: true,
+              builder: (c1) {
+                childRoute = ModalRoute.of(c1);
+                return const SizedBox(height: 180, child: Text('child'));
+              },
+            ),
+            child: const Text('parent'),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.text('parent'));
+      await t.pumpAndSettle();
+      expect(childRoute, isNotNull);
+
+      // Push cover over child, then attempt to replace childRoute: must be ignored.
+      final nav = Navigator.of(ctx, rootNavigator: true);
+      nav.push(
+        RawDialogRoute<void>(
+          pageBuilder: (_, _, _) => const Dialog(child: Text('cover')),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      await showKSheet<void>(
+        ctx,
+        stacked: true,
+        replace: childRoute,
+        builder: (_) => const SizedBox(height: 180, child: Text('wrong')),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('cover'), findsOneWidget);
+      expect(find.text('wrong'), findsNothing);
+
+      // Pop cover, then pop childRoute and attempt to replace childRoute: parent stays.
+      nav.pop();
+      await t.pumpAndSettle();
+      nav.pop();
+      await showKSheet<void>(
+        ctx,
+        stacked: true,
+        replace: childRoute,
+        builder: (_) => const SizedBox(height: 180, child: Text('wrong')),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('parent'), findsOneWidget);
+      expect(find.text('wrong'), findsNothing);
     },
   );
 

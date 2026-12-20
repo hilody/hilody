@@ -35,14 +35,16 @@ Future<PickedLyrics?> showLyricsPicker(
   BuildContext context,
   TrackId trackId, {
   VoidCallback? onBack,
+  void Function(Route<dynamic> route)? onBackReplace,
   PickerUse? use,
   bool followsPlaying = false,
   bool stacked = false,
-  bool replace = false,
+  Route<dynamic>? replace,
 }) {
   Widget content(BuildContext _) => LyricsPickerHost(
     trackId: trackId,
     onBack: onBack,
+    onBackReplace: onBackReplace,
     use: use,
     followsPlaying: followsPlaying,
     stacked: stacked,
@@ -66,6 +68,7 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
     super.key,
     required this.trackId,
     this.onBack,
+    this.onBackReplace,
     this.use,
     this.followsPlaying = false,
     this.stacked = false,
@@ -73,6 +76,7 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
 
   final TrackId trackId;
   final VoidCallback? onBack;
+  final void Function(Route<dynamic> route)? onBackReplace;
   final PickerUse? use;
   final bool followsPlaying;
   final bool stacked;
@@ -103,9 +107,18 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
   void _back() {
     final onBack = widget.onBack;
     if (widget.stacked) {
-      if (closing || _replacing || onBack == null) return;
+      final onBackReplace = widget.onBackReplace;
+      if (closing || _replacing || (onBackReplace == null && onBack == null)) {
+        return;
+      }
+      final route = ModalRoute.of(context);
+      if (route == null || !route.isActive || !route.isCurrent) return;
       _replacing = true;
-      onBack();
+      if (onBackReplace != null) {
+        onBackReplace(route);
+      } else {
+        onBack!();
+      }
       return;
     }
     if (!requestModalClose()) return;

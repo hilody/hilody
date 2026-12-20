@@ -26,7 +26,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
     required WidgetBuilder builder,
     required ColorScheme scheme,
     this.stacked = false,
-    this.isReplacement = false,
     super.capturedThemes,
     super.barrierLabel,
     super.barrierOnTapHint,
@@ -63,20 +62,13 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
   /// Whether this sheet is a stacked child over a parent sheet.
   final bool stacked;
 
-  /// Whether this sheet was pushed via `Navigator.pushReplacement` to replace
-  /// an existing stacked child without un-receding the parent underneath.
-  final bool isReplacement;
-
   KStackedSheetRoute<dynamic>? _nextStacked;
   KStackedSheetRoute<dynamic>? _previousStacked;
-  KStackedSheetRoute<dynamic>? _replacingNext;
-  KStackedSheetRoute<dynamic>? _replacingOwner;
   double? _measuredHeight;
   bool _disposed = false;
 
   Animation<double>? _listenedSecondary;
   Animation<double>? _listenedGrandchild;
-  Animation<double>? _listenedReplacement;
 
   final _Signal _visualChange = _Signal();
   final Set<VoidCallback> _paintListeners = {};
@@ -87,21 +79,19 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
 
   /// True while a stacked child sheet sits on top of this sheet and this sheet
   /// is not the current route.
-  bool get isCoveredByStackedChild =>
-      (_nextStacked != null || _replacingNext != null) && !isCurrent;
+  bool get isCoveredByStackedChild => _nextStacked != null && !isCurrent;
 
   /// Progress `t` in `[0, 1]` of the stacked child directly above this sheet.
   double get recedeProgress {
-    if (_nextStacked == null && _replacingNext == null) return 0;
-    if (_replacingNext != null) return 1;
+    if (_nextStacked == null) return 0;
     return (secondaryAnimation?.value ?? 0).clamp(0.0, 1.0);
   }
 
   /// Progress `u` in `[0, 1]` of a second stacked level above this sheet's
-  /// child (0 when only 1 child is open or during a child replacement).
+  /// child (0 when only 1 child is open).
   double get grandchildProgress {
     final next = _nextStacked;
-    if (next == null || _replacingNext != null) return 0;
+    if (next == null) return 0;
     return next.recedeProgress;
   }
 
@@ -128,22 +118,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
   }
 
   double? _targetTopWithChild(double screenHeight) {
-    final rep = _replacingNext;
     final next = _nextStacked;
-    if (rep != null) {
-      final oldH = next?._measuredHeight;
-      final newH = rep._measuredHeight;
-      final oldTop = oldH == null ? null : screenHeight - oldH;
-      final newTop = newH == null ? null : screenHeight - newH;
-      final p = (rep.animation?.value ?? 1.0).clamp(0.0, 1.0);
-      final double? childTop;
-      if (oldTop != null && newTop != null) {
-        childTop = oldTop + (newTop - oldTop) * p;
-      } else {
-        childTop = newTop ?? oldTop;
-      }
-      return childTop == null ? null : childTop - KModal.sheetPeekHeight;
-    }
     if (next == null) return null;
     final nextRest = next.restingTop(screenHeight);
     if (nextRest == null) return null;
@@ -171,7 +146,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
       listener();
     }
     _previousStacked?._notifyPaintChain();
-    _replacingOwner?._notifyPaintChain();
   }
 
   void _onAnimationTick() {
@@ -189,31 +163,12 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
       _listenedSecondary?.addListener(_onAnimationTick);
     }
 
-    final wantedGrandchild = (_nextStacked != null && _replacingNext == null)
-        ? _nextStacked!.secondaryAnimation
-        : null;
+    final wantedGrandchild = _nextStacked?.secondaryAnimation;
     if (!identical(_listenedGrandchild, wantedGrandchild)) {
       _listenedGrandchild?.removeListener(_onAnimationTick);
       _listenedGrandchild = wantedGrandchild;
       _listenedGrandchild?.addListener(_onAnimationTick);
     }
-
-    final wantedReplacement = _replacingNext?.animation;
-    if (!identical(_listenedReplacement, wantedReplacement)) {
-      _listenedReplacement?.removeListener(_onAnimationTick);
-      _listenedReplacement = wantedReplacement;
-      _listenedReplacement?.addListener(_onAnimationTick);
-    }
-  }
-
-  void _attachReplacement(KStackedSheetRoute<dynamic> replacement) {
-    if (_disposed) return;
-    _replacingNext?._replacingOwner = null;
-    _replacingNext = replacement;
-    replacement._replacingOwner = this;
-    _syncListeners();
-    _visualChange.ping();
-    _notifyPaintChain();
   }
 
   void _notifyStructureAndAncestors() {
@@ -232,41 +187,19 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
     _nextStacked = null;
   }
 
-  void _detachReplacement() {
-    final rep = _replacingNext;
-    if (rep != null && identical(rep._replacingOwner, this)) {
-      rep._replacingOwner = null;
-    }
-    _replacingNext = null;
-  }
-
   @override
   void didChangeNext(Route<dynamic>? nextRoute) {
     super.didChangeNext(nextRoute);
     if (_disposed) return;
 
     if (nextRoute is KStackedSheetRoute<dynamic> && nextRoute.stacked) {
-      if (nextRoute.isReplacement &&
-          stacked &&
-          !identical(_replacingNext, nextRoute)) {
-        // This child route is being replaced by `nextRoute`: keep the parent
-        // receded without treating `nextRoute` as a level-2 grandchild.
-        _detachNext();
-        _previousStacked?._attachReplacement(nextRoute);
-        _notifyStructureAndAncestors();
-        return;
-      }
       if (!identical(_nextStacked, nextRoute)) {
         _detachNext();
-        _detachReplacement();
         _nextStacked = nextRoute;
         nextRoute._previousStacked = this;
-      } else {
-        _detachReplacement();
       }
     } else {
       _detachNext();
-      _detachReplacement();
     }
     _notifyStructureAndAncestors();
   }
@@ -275,14 +208,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
   void didPopNext(Route<dynamic> nextRoute) {
     super.didPopNext(nextRoute);
     if (_disposed) return;
-    if (identical(_replacingNext, nextRoute)) {
-      _detachReplacement();
-      if (nextRoute is KStackedSheetRoute<dynamic> && nextRoute.stacked) {
-        _detachNext();
-        _nextStacked = nextRoute;
-        nextRoute._previousStacked = this;
-      }
-    }
     _notifyStructureAndAncestors();
   }
 
@@ -291,20 +216,13 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
     _disposed = true;
     _listenedSecondary?.removeListener(_onAnimationTick);
     _listenedGrandchild?.removeListener(_onAnimationTick);
-    _listenedReplacement?.removeListener(_onAnimationTick);
     _listenedSecondary = null;
     _listenedGrandchild = null;
-    _listenedReplacement = null;
     _detachNext();
-    _detachReplacement();
     if (identical(_previousStacked?._nextStacked, this)) {
       _previousStacked!._nextStacked = null;
     }
     _previousStacked = null;
-    if (identical(_replacingOwner?._replacingNext, this)) {
-      _replacingOwner!._replacingNext = null;
-    }
-    _replacingOwner = null;
     _paintListeners.clear();
     _visualChange.dispose();
     super.dispose();

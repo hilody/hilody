@@ -61,12 +61,18 @@ Future<bool> _showStackedLyricsForTrack(
     if (!done.isCompleted) done.complete(closeMenu);
   }
 
-  late void Function({required bool replace}) openModal;
-  late void Function({required bool replace}) openPicker;
+  late void Function({Route<dynamic>? replace}) openModal;
+  late void Function({Route<dynamic>? replace}) openPicker;
 
-  openModal = ({required bool replace}) {
+  openModal = ({Route<dynamic>? replace}) {
     if (!navigator.mounted) {
       finish(false);
+      return;
+    }
+    if (replace != null &&
+        (!replace.isActive ||
+            !replace.isCurrent ||
+            !identical(replace.navigator, navigator))) {
       return;
     }
     var replaced = false;
@@ -81,9 +87,9 @@ Future<bool> _showStackedLyricsForTrack(
         builder: (_) => _LyricsForTrackModal(
           trackId: id,
           followsPlaying: followsPlaying,
-          onFindOnlineStacked: () {
+          onFindOnlineStacked: (route) {
             replaced = true;
-            openPicker(replace: true);
+            openPicker(replace: route);
           },
         ),
       ).then((exit) {
@@ -93,9 +99,15 @@ Future<bool> _showStackedLyricsForTrack(
     );
   };
 
-  openPicker = ({required bool replace}) {
+  openPicker = ({Route<dynamic>? replace}) {
     if (!navigator.mounted) {
       finish(false);
+      return;
+    }
+    if (replace != null &&
+        (!replace.isActive ||
+            !replace.isCurrent ||
+            !identical(replace.navigator, navigator))) {
       return;
     }
     var replaced = false;
@@ -106,9 +118,9 @@ Future<bool> _showStackedLyricsForTrack(
         followsPlaying: followsPlaying,
         stacked: true,
         replace: replace,
-        onBack: () {
+        onBackReplace: (route) {
           replaced = true;
-          openModal(replace: true);
+          openModal(replace: route);
         },
       ).then((picked) {
         if (replaced) return;
@@ -117,7 +129,7 @@ Future<bool> _showStackedLyricsForTrack(
     );
   };
 
-  openModal(replace: false);
+  openModal();
   return done.future;
 }
 
@@ -130,7 +142,7 @@ class _LyricsForTrackModal extends ConsumerStatefulWidget {
 
   final TrackId trackId;
   final bool followsPlaying;
-  final VoidCallback? onFindOnlineStacked;
+  final void Function(Route<dynamic> route)? onFindOnlineStacked;
 
   @override
   ConsumerState<_LyricsForTrackModal> createState() =>
@@ -161,9 +173,15 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
     if (closing) return;
     final stackedOpen = widget.onFindOnlineStacked;
     if (stackedOpen != null) {
-      if (_openingPicker) return;
+      final route = ModalRoute.of(context);
+      if (_openingPicker ||
+          route == null ||
+          !route.isActive ||
+          !route.isCurrent) {
+        return;
+      }
       _openingPicker = true;
-      stackedOpen();
+      stackedOpen(route);
       return;
     }
     final navigator = Navigator.of(context);
