@@ -1898,6 +1898,8 @@ void main() {
       // Neither DBUS_SESSION_BUS_ADDRESS nor XDG_RUNTIME_DIR is set; uses XDG_USER_DIR/bus.
       final source = DBusPortalAccentSource(
         environment: {'XDG_USER_DIR': tempDir.path},
+        readUid: () =>
+            throw StateError('must not fall back to real /run/user/<uid>/bus'),
       );
       final readFuture = source.read();
       await source.close();
