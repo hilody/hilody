@@ -21,6 +21,7 @@ class MainActivity : AudioServiceActivity() {
         super.onResume()
         // The system broadcasts for volume changes are not public API: read again.
         SystemAudioChannel.refresh()
+        SystemAccentChannel.refresh()
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -29,6 +30,7 @@ class MainActivity : AudioServiceActivity() {
         LinkChannel.register(flutterEngine, applicationContext)
         NetworkCostChannel.register(flutterEngine, applicationContext)
         SystemAudioChannel.register(flutterEngine, applicationContext)
+        SystemAccentChannel.register(flutterEngine, applicationContext)
         DocumentChannel.attach(flutterEngine, this, restored)
     }
 

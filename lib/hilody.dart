@@ -62,10 +62,12 @@ import 'src/platform/data/native_library.dart';
 import 'src/platform/domain/app_paths.dart';
 import 'src/platform/domain/setting.dart';
 import 'src/platform/domain/settings_store.dart';
+import 'src/platform/domain/system_accent.dart';
 import 'src/platform/state/device_id_provider.dart';
 import 'src/platform/state/edge_to_edge_provider.dart';
 import 'src/platform/state/platform_providers.dart';
 import 'src/platform/state/settings_providers.dart';
+import 'src/platform/state/system_accent_provider.dart';
 import 'src/playback/data/routed_remote_playback.dart';
 import 'src/playback/domain/skin_seek_style.dart';
 import 'src/playback/state/cloud_account_resolver.dart';
@@ -291,6 +293,7 @@ Widget buildHilodyRoot({
   required FontRegistrar fontRegistrar,
   required Future<bool> Function() resolveWindowMode,
   required bool edgeToEdge,
+  SystemAccentSource Function()? createSystemAccent,
   String? documents,
   List<Override> overrides = const [],
   Widget child = const HilodyApp(),
@@ -312,6 +315,18 @@ Widget buildHilodyRoot({
       edgeToEdgeProvider.overrideWith(
         () => EdgeToEdgeNotifier(initial: edgeToEdge),
       ),
+      if (createSystemAccent != null)
+        systemAccentSourceProvider.overrideWith((ref) {
+          final source = createSystemAccent();
+          ref.onDispose(
+            () => unawaited(
+              source.dispose().catchError((Object e, StackTrace st) {
+                Logger('startup').fine('System accent dispose failed', e, st);
+              }),
+            ),
+          );
+          return source;
+        }),
       appDatabaseProvider.overrideWithValue(started.database),
       extensionRegistryProvider.overrideWithValue(started.registry),
       localLyricsReaderProvider.overrideWithValue(NativeLocalLyricsReader()),
@@ -505,6 +520,7 @@ Future<void> _launchHilody({
       fontRegistrar: fontRegistrar,
       resolveWindowMode: resolveWindowMode,
       edgeToEdge: edgeToEdge,
+      createSystemAccent: () => systemAccentSourceFor(Platform.operatingSystem),
       documents: documents,
       overrides: overrides,
     ),
