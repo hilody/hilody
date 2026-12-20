@@ -134,8 +134,18 @@ class LyricsSongEntry implements SongLyricsEntry {
       );
     }
 
-    final factsSub = watchLyricsFacts(db, id).skip(1).listen((_) => refresh());
-    final pinSub = PinStore(db).watch(id).skip(1).listen((_) => refresh());
+    void onStreamError(Object e, StackTrace s) {
+      _log.warning('watching lyrics label of track ${id.value} failed', e, s);
+    }
+
+    final factsSub = watchLyricsFacts(
+      db,
+      id,
+    ).skip(1).listen((_) => refresh(), onError: onStreamError);
+    final pinSub = PinStore(db)
+        .watch(id)
+        .skip(1)
+        .listen((_) => refresh(), onError: onStreamError);
     return () {
       disposed = true;
       unawaited(factsSub.cancel());
