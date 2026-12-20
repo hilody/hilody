@@ -41,7 +41,7 @@ void main() {
   test('add to playlist takes the same ids as Play and the folder name', () {
     final spec = _menu();
     expect(
-      rowOf(spec, MenuItemId.playlist).action,
+      spec.actionBar!.playlistAction,
       MenuAction.addToPlaylist(
         AddToPlaylistRequest(tracks: trackIds(8), sourceLabel: 'from Jazz'),
       ),
@@ -50,17 +50,17 @@ void main() {
       (rowOf(spec, MenuItemId.play).action as PlayAction).ids,
       trackIds(8),
     );
-    expect(rowOf(spec, MenuItemId.playlist).active, isTrue);
+    expect(spec.actionBar!.favoriteDisabledReason, isNotNull);
   });
 
   test('tree view with songs and subfolders', () {
     final spec = _menu();
     expect(rowIds(spec.groups), [
-      MenuItemId.goFolder,
       MenuItemId.play,
       MenuItemId.shuffle,
       MenuItemId.playDirect,
-      MenuItemId.playlist,
+      MenuItemId.goTo,
+      MenuItemId.copy,
       MenuItemId.advanced,
     ]);
     expect(rowOf(spec, MenuItemId.play).subtitle, 'Includes subfolders');
@@ -74,13 +74,13 @@ void main() {
       trackIds(3),
     );
     expect(spec.header.subtitle, '2 folders');
-    expect(spec.header.note, '8 songs · 1 h 30 min');
+    expect(spec.header.note, '8 songs • 1 h 30 min');
     expect(spec.queueIds, trackIds(8));
-    expect(rowIds(spec.advanced), [MenuItemId.copyPath, MenuItemId.exclude]);
+    expect(rowIds(spec.advanced), [MenuItemId.exclude]);
   });
 
   test('go row opens the level and has the reveal button', () {
-    final row = rowOf(_menu(), MenuItemId.goFolder);
+    final row = rowOf(_menu(), MenuItemId.goTo);
     expect(
       row.action,
       MenuAction.go(
@@ -102,10 +102,10 @@ void main() {
     expect(hasRow(spec, MenuItemId.playDirect), isFalse);
     expect(rowOf(spec, MenuItemId.play).subtitle, isNull);
     expect(spec.queueIds, trackIds(4));
-    expect(spec.header.subtitle, '4 songs · 1 h 30 min');
+    expect(spec.header.subtitle, '4 songs • 1 h 30 min');
     expect(spec.header.note, isNull);
     expect(
-      (rowOf(spec, MenuItemId.goFolder).action as GoAction).location,
+      (rowOf(spec, MenuItemId.goTo).action as GoAction).location,
       contains('view=flat'),
     );
   });
@@ -123,9 +123,11 @@ void main() {
     );
     final root = _menu(key: '');
     expect(hasRow(root, MenuItemId.exclude), isFalse);
+    expect(hasRow(root, MenuItemId.advanced), isFalse);
+    final copyRows = root.pages[copyPageKey]!.groups.single;
     expect(
-      rowOf(root, MenuItemId.copyPath).action,
-      const MenuAction.copy('/home/u/Music'),
+      copyRows.map((r) => r.action),
+      contains(const MenuAction.copy('/home/u/Music')),
     );
   });
 
@@ -143,19 +145,21 @@ void main() {
     );
     // The rest of the menu stays on the last folder.
     expect(spec.header.title, 'Blue');
+    final copyRows = spec.pages[copyPageKey]!.groups.single;
     expect(
-      rowOf(spec, MenuItemId.copyPath).action,
-      const MenuAction.copy('/home/u/Music/Jazz/Blue'),
+      copyRows.map((r) => r.action),
+      contains(const MenuAction.copy('/home/u/Music/Jazz/Blue')),
     );
   });
 
-  test('own page: reveal replaces "Go to folder"; no play, shuffle', () {
+  test('own page: reveal moves to Advanced A1; no Go to, play, shuffle', () {
     final spec = _menu(origin: const MenuOrigin.own());
-    expect(hasRow(spec, MenuItemId.goFolder), isFalse);
+    expect(hasRow(spec, MenuItemId.goTo), isFalse);
     expect(
       rowOf(spec, MenuItemId.reveal).action,
       const MenuAction.reveal('/home/u/Music/Jazz'),
     );
+    expect(rowIds(spec.advanced), [MenuItemId.reveal, MenuItemId.exclude]);
     expect(hasRow(spec, MenuItemId.play), isFalse);
     expect(hasRow(spec, MenuItemId.shuffle), isFalse);
     expect(hasRow(spec, MenuItemId.playDirect), isTrue);
@@ -164,10 +168,7 @@ void main() {
   test('without a file manager the reveal row is dimmed', () {
     final spec = _menu(origin: const MenuOrigin.own(), canReveal: false);
     expect(rowOf(spec, MenuItemId.reveal).soon, isTrue);
-    expect(
-      rowOf(_menu(canReveal: false), MenuItemId.goFolder).trailing,
-      isNull,
-    );
+    expect(rowOf(_menu(canReveal: false), MenuItemId.goTo).trailing, isNull);
   });
 
   test('cloud folders never offer Exclude or Reveal', () {
@@ -199,7 +200,7 @@ void main() {
 
     final listSpec = cloudMenu();
     expect(hasRow(listSpec, MenuItemId.exclude), isFalse);
-    expect(rowOf(listSpec, MenuItemId.goFolder).trailing, isNull);
+    expect(rowOf(listSpec, MenuItemId.goTo).trailing, isNull);
     expect(
       hasRow(cloudMenu(excludeKey: 'Music/Albums/Adele'), MenuItemId.exclude),
       isFalse,
@@ -208,6 +209,6 @@ void main() {
     final ownSpec = cloudMenu(origin: const MenuOrigin.own());
     expect(hasRow(ownSpec, MenuItemId.exclude), isFalse);
     expect(hasRow(ownSpec, MenuItemId.reveal), isFalse);
-    expect(hasRow(ownSpec, MenuItemId.goFolder), isFalse);
+    expect(hasRow(ownSpec, MenuItemId.goTo), isFalse);
   });
 }

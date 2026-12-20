@@ -42,6 +42,7 @@ KMenuPage renderMenu(
 
   final header = spec.header;
   var overRunning = false;
+  final bar = spec.actionBar;
   return KMenuPage(
     header: MenuHeaderView(
       header: header,
@@ -64,8 +65,26 @@ KMenuPage renderMenu(
     ),
     onHeaderTap: onHeaderTap,
     headerHint: onHeaderTap == null ? null : l10n.libraryMenuSongInfo,
-    groups: _groups(spec.groups, pageOf, l10n, runner, favorite: favorite),
-    footer: spec.queueIds.isEmpty
+    groups: _groups(
+      spec.groups,
+      pageOf,
+      l10n,
+      runner,
+      favorite: favorite,
+      favoriteClosesWhenOn: spec.favoriteClosesWhenOn,
+      favoriteClosesWhenOff: spec.favoriteClosesWhenOff,
+    ),
+    actions: bar == null
+        ? const []
+        : _actionBar(
+            bar,
+            l10n,
+            runner,
+            favorite: favorite,
+            favoriteClosesWhenOn: spec.favoriteClosesWhenOn,
+            favoriteClosesWhenOff: spec.favoriteClosesWhenOff,
+          ),
+    footer: bar != null || spec.queueIds.isEmpty
         ? const []
         : [
             KMenuButton(
@@ -80,6 +99,120 @@ KMenuPage renderMenu(
             ),
           ],
   );
+}
+
+List<KMenuAction> _actionBar(
+  MenuActionBarSpec bar,
+  AppLocalizations l10n,
+  MenuActionRunner runner, {
+  ValueListenable<bool>? favorite,
+  bool favoriteClosesWhenOn = false,
+  bool favoriteClosesWhenOff = false,
+}) {
+  final isSong = bar.kind == MenuBarKind.song;
+  final liveFav = bar.favoriteDisabledReason != null
+      ? null
+      : (bar.favoriteLive ?? favorite);
+
+  KMenuAction favoriteSlot() {
+    final baseLabel = isSong
+        ? l10n.libraryMenuBarFavorite
+        : l10n.libraryMenuBarFavoriteAll;
+    final onLabel = l10n.libraryMenuBarFavorited;
+    final baseTooltip = isSong
+        ? l10n.libraryFavoriteAdd
+        : l10n.libraryMenuFavoriteAll;
+    final onTooltip = isSong
+        ? l10n.libraryFavoriteRemove
+        : l10n.libraryMenuBarUnfavoriteAll;
+    if (bar.favoriteDisabledReason != null) {
+      return KMenuAction(
+        icon: KIcons.heart,
+        label: baseLabel,
+        tooltip: baseTooltip,
+        disabledReason: bar.favoriteDisabledReason,
+        onPressed: () {},
+      );
+    }
+    if (liveFav != null) {
+      final closesOnTap = (favoriteClosesWhenOn || favoriteClosesWhenOff)
+          ? () => liveFav.value ? favoriteClosesWhenOn : favoriteClosesWhenOff
+          : null;
+      return KMenuAction(
+        icon: KIcons.heart,
+        onIcon: KIcons.heartFilled,
+        label: baseLabel,
+        onLabel: onLabel,
+        tooltip: baseTooltip,
+        onTooltip: onTooltip,
+        on: liveFav,
+        closesOnTap: closesOnTap,
+        onPressed: () {
+          final current = liveFav.value;
+          final action =
+              bar.favoriteToggle?.call(current) ??
+              (bar.favoriteIds.isNotEmpty
+                  ? MenuAction.favorite(bar.favoriteIds, on: !current)
+                  : bar.favoriteAction);
+          if (action != null) runner.run(action);
+        },
+      );
+    }
+    final on = bar.favoriteOn;
+    return KMenuAction(
+      icon: on ? KIcons.heartFilled : KIcons.heart,
+      label: on ? onLabel : baseLabel,
+      tooltip: on ? onTooltip : baseTooltip,
+      onPressed: () {
+        final action =
+            bar.favoriteToggle?.call(on) ??
+            bar.favoriteAction ??
+            (bar.favoriteIds.isNotEmpty
+                ? MenuAction.favorite(bar.favoriteIds, on: !on)
+                : null);
+        if (action != null) runner.run(action);
+      },
+    );
+  }
+
+  return [
+    KMenuAction(
+      icon: KIcons.playlistPlay,
+      label: l10n.libraryMenuBarNext,
+      tooltip: l10n.libraryMenuPlayNext,
+      onPressed: bar.playNext ?? () => runner.playNext(bar.queueIds),
+    ),
+    KMenuAction(
+      icon: KIcons.queueMusic,
+      label: l10n.libraryMenuBarQueueEnd,
+      tooltip: l10n.libraryMenuAddToQueueEnd,
+      onPressed: bar.enqueue ?? () => runner.enqueue(bar.queueIds),
+    ),
+    favoriteSlot(),
+    KMenuAction(
+      icon: KIcons.playlistAdd,
+      label: l10n.libraryMenuBarPlaylist,
+      tooltip: l10n.libraryMenuAddToPlaylist,
+      disabledReason: bar.playlistDisabledReason,
+      onPressed: bar.playlistAction == null
+          ? () {}
+          : () => runner.run(bar.playlistAction!),
+    ),
+    if (isSong)
+      KMenuAction(
+        icon: bar.selected ? KIcons.deselect : KIcons.select,
+        label: bar.selected
+            ? l10n.libraryMenuBarDeselect
+            : l10n.libraryMenuBarSelect,
+        tooltip: bar.selected
+            ? l10n.libraryMenuDeselect
+            : l10n.libraryMenuSelect,
+        disabledReason: bar.selectDisabledReason,
+        onPressed: bar.selectAction == null
+            ? () {}
+            : () => runner.run(bar.selectAction!),
+      ),
+  ];
 }
 
 KMenuPage _page(
@@ -100,11 +233,21 @@ List<List<KMenuRow>> _groups(
   AppLocalizations l10n,
   MenuActionRunner runner, {
   ValueListenable<bool>? favorite,
+  bool favoriteClosesWhenOn = false,
+  bool favoriteClosesWhenOff = false,
 }) => [
   for (final group in groups)
     [
       for (final item in group)
-        _row(item, pageOf, l10n, runner, favorite: favorite),
+        _row(
+          item,
+          pageOf,
+          l10n,
+          runner,
+          favorite: favorite,
+          favoriteClosesWhenOn: favoriteClosesWhenOn,
+          favoriteClosesWhenOff: favoriteClosesWhenOff,
+        ),
     ],
 ];
 
@@ -114,17 +257,24 @@ KMenuRow _row(
   AppLocalizations l10n,
   MenuActionRunner runner, {
   ValueListenable<bool>? favorite,
+  bool favoriteClosesWhenOn = false,
+  bool favoriteClosesWhenOff = false,
 }) {
   final action = item.action;
   if (favorite != null &&
       item.id == MenuItemId.favorite &&
       action is FavoriteAction) {
+    final closesOnTap = (favoriteClosesWhenOn || favoriteClosesWhenOff)
+        ? () => favorite.value ? favoriteClosesWhenOn : favoriteClosesWhenOff
+        : null;
     return KMenuRow(
+      key: item.key,
       title: l10n.libraryFavoriteAdd,
       onTitle: l10n.libraryFavoriteRemove,
       icon: KIcons.heart,
       onIcon: KIcons.heartFilled,
       on: favorite,
+      closesOnTap: closesOnTap,
       onTap: () =>
           runner.run(MenuAction.favorite(action.ids, on: !favorite.value)),
     );
@@ -138,6 +288,7 @@ KMenuRow _row(
   final trailing = item.trailing;
   final cover = item.cover;
   return KMenuRow(
+    key: item.key,
     title: item.title,
     subtitle: item.subtitle,
     icon: item.icon,
@@ -161,8 +312,18 @@ KMenuRow _row(
         : KMenuTrailing(
             icon: trailing.icon,
             tooltip: trailing.tooltip,
+            enabled: trailing.enabled,
             onPressed: () => runner.run(trailing.action),
           ),
+    trailingActions: [
+      for (final t in item.trailingActions)
+        KMenuTrailing(
+          icon: t.icon,
+          tooltip: t.tooltip,
+          enabled: t.enabled,
+          onPressed: () => runner.run(t.action),
+        ),
+    ],
     enabled: item.enabled,
     soonLabel: item.soon ? l10n.appComingSoon : null,
     danger: item.danger,

@@ -903,20 +903,40 @@ void main() {
         browse: browse,
       );
 
-      // Song without albumId/artistId hides both Go to rows.
+      // Song without albumId/artistId hides the Go to row.
       await tester.tap(byIconButton('Tùy chọn khác').last);
       await tester.pumpAndSettle();
+      expect(find.text('Đi tới'), findsNothing);
       expect(find.textContaining('Đi tới album'), findsNothing);
       expect(find.textContaining('Đi tới nghệ sĩ'), findsNothing);
-      Navigator.of(tester.element(find.text('Thêm vào playlist…'))).pop();
+      Navigator.of(tester.element(byMenuAction('Thêm vào playlist…'))).pop();
       await tester.pumpAndSettle();
 
-      // Song with albumId/artistId shows both Go to rows; Go to album opens album page.
+      // Song with albumId/artistId consolidates both into "Đi tới"; Album opens album page.
       await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
-      expect(find.text('Đi tới album: Divide'), findsOneWidget);
-      expect(find.text('Đi tới nghệ sĩ: Ed Sheeran'), findsOneWidget);
-      await tester.tap(find.text('Đi tới album: Divide'));
+      expect(find.text('Đi tới'), findsOneWidget);
+      expect(find.text('Album · Nghệ sĩ'), findsOneWidget);
+      await tester.tap(find.text('Đi tới'));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      final albumRow = find.ancestor(
+        of: find.descendant(of: sheet, matching: find.text('Album')),
+        matching: find.byType(InkWell),
+      );
+      final artistRow = find.ancestor(
+        of: find.descendant(of: sheet, matching: find.text('Nghệ sĩ')),
+        matching: find.byType(InkWell),
+      );
+      expect(
+        find.descendant(of: albumRow, matching: find.text('Divide')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: artistRow, matching: find.text('Ed Sheeran')),
+        findsOneWidget,
+      );
+      await tester.tap(albumRow);
       await tester.pumpAndSettle();
 
       // Album hero artist name is a link to the artist page.
@@ -1343,7 +1363,7 @@ void main() {
       await tester.tap(byIconButton('Tùy chọn khác').first);
       await tester.pumpAndSettle();
 
-      expect(find.text('Navidrome Home · 3:53'), findsOneWidget);
+      expect(find.text('3:53 · Navidrome Home'), findsOneWidget);
       expect(find.textContaining('192.168.1.10'), findsNothing);
     },
   );

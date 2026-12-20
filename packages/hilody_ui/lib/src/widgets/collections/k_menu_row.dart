@@ -139,17 +139,22 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final color = row.danger ? scheme.error : scheme.onSurface;
     final soft = row.danger ? scheme.error : scheme.onSurfaceVariant;
+    final titleStyle = (mobile ? textTheme.bodyLarge : textTheme.bodyMedium)
+        ?.copyWith(color: color);
     final foldable = row.chips.isNotEmpty;
+    final hasTrailingActions = row.trailingActions.isNotEmpty;
     final VoidCallback? tap = !row.active
         ? null
         : row.opens != null
         ? () => widget.onOpen?.call()
         : foldable
         ? () => _stay(() => setState(() => _expanded = !_expanded))
-        : on != null
+        : on != null && !(row.closesOnTap?.call() ?? false)
         ? () => _stay(row.onTap ?? () {})
+        : row.onTap == null && hasTrailingActions
+        ? null
         : () => widget.onActivate(row.onTap ?? () {});
-    final trailing = row.trailing;
+    final trailings = <KMenuTrailing>[?row.trailing, ...row.trailingActions];
     final edges = KRowEdgesScope.maybeOf(context);
     return Opacity(
       opacity: row.active ? 1 : 0.5,
@@ -157,7 +162,7 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
-            button: true,
+            button: tap != null || !hasTrailingActions,
             enabled: row.active,
             selected: on,
             hint: row.hint,
@@ -207,14 +212,7 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                                 mainAxisSize: MainAxisSize.min,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _text(
-                                    row.liveTitle,
-                                    title,
-                                    (mobile
-                                            ? textTheme.bodyLarge
-                                            : textTheme.bodyMedium)
-                                        ?.copyWith(color: color),
-                                  ),
+                                  _text(row.liveTitle, title, titleStyle),
                                   if (row.liveSubtitle != null ||
                                       row.subtitle != null)
                                     _line(
@@ -250,16 +248,15 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                                 ),
                               ),
                             ],
-                            if (trailing != null) ...[
+                            for (final t in trailings) ...[
                               const KGap(KSpace.x1),
-                              // The button is its own semantics node, not merged into
-                              // the row's.
+                              // Each trailing button is its own semantics node,
+                              // not merged into the row's.
                               KIconButton(
-                                tooltip: trailing.tooltip,
-                                icon: trailing.icon,
-                                onPressed: row.active
-                                    ? () =>
-                                          widget.onActivate(trailing.onPressed)
+                                tooltip: t.tooltip,
+                                icon: t.icon,
+                                onPressed: row.active && t.enabled
+                                    ? () => widget.onActivate(t.onPressed)
                                     : null,
                               ),
                             ],

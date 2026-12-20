@@ -99,7 +99,8 @@ void main() {
     );
     await pumpMenu(tester);
     expect(_info, findsNothing);
-    expect(find.text('Go to artist'), findsOneWidget);
+    expect(find.text('Go to'), findsOneWidget);
+    expect(find.text('Album · Artist · Folder'), findsOneWidget);
     await tester.tapAt(const Offset(195, 20));
     await pumpMenu(tester);
     await unmountApp(tester);
@@ -210,7 +211,11 @@ void main() {
       await pumpMenu(tester);
       await tester.tap(_infoMore());
       await pumpMenu(tester);
-      await tester.tap(find.text('Go to album'));
+      await tester.tap(find.text('Go to'));
+      await pumpMenu(tester);
+      await tester.tap(
+        find.descendant(of: _sheet, matching: find.text('Album')),
+      );
       await pumpMenu(tester);
       expect(calls, 1);
       expect(_info, findsNothing);
@@ -257,8 +262,12 @@ void main() {
       await pumpMenu(tester);
       expect(_sheet, findsOneWidget);
       expect(find.text('Remove from this playlist'), findsOneWidget);
-      expect(find.text('Add to favorites'), findsNothing);
-      expect(find.text('Remove from favorites'), findsNothing);
+      expect(
+        byMenuAction('Add to favorites, Already in Favorites'),
+        findsOneWidget,
+      );
+      expect(byMenuAction('Add to favorites'), findsNothing);
+      expect(byMenuAction('Remove from favorites'), findsNothing);
       // › of that menu closes it; the info stays.
       await tester.tap(
         find.descendant(of: _sheet, matching: find.text(info.title)),
@@ -280,7 +289,11 @@ void main() {
       await pumpMenu(tester);
       await tester.tap(_infoMore());
       await pumpMenu(tester);
-      await tester.tap(find.text('Go to album'));
+      await tester.tap(find.text('Go to'));
+      await pumpMenu(tester);
+      await tester.tap(
+        find.descendant(of: _sheet, matching: find.text('Album')),
+      );
       await pumpMenu(tester);
       expect(_info, findsNothing);
       expect(_sheet, findsNothing);
@@ -312,34 +325,38 @@ void main() {
     await unmountApp(tester);
   });
 
-  testWidgets('the heart of the info flips the heart row of the menu below', (
-    tester,
-  ) async {
-    await _pump(tester);
-    await _menuThenInfo(tester);
-    expect(find.text('Add to favorites', skipOffstage: false), findsOneWidget);
-    await tester.tap(find.widgetWithText(KChip, 'Not a favorite'));
-    await pumpMenu(tester);
-    expect(find.widgetWithText(KChip, 'Favorite'), findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-    await pumpMenu(tester);
-    expect(find.text('Remove from favorites'), findsOneWidget);
-    expect(find.text('Add to favorites'), findsNothing);
-    await tester.tapAt(const Offset(195, 20));
-    await pumpMenu(tester);
-    await unmountApp(tester);
-  });
+  testWidgets(
+    'the heart of the info flips the heart action of the menu below',
+    (tester) async {
+      await _pump(tester);
+      await _menuThenInfo(tester);
+      expect(
+        byMenuAction('Add to favorites', skipOffstage: false),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(KChip, 'Not a favorite'));
+      await pumpMenu(tester);
+      expect(find.widgetWithText(KChip, 'Favorite'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await pumpMenu(tester);
+      expect(byMenuAction('Remove from favorites'), findsOneWidget);
+      expect(byMenuAction('Add to favorites'), findsNothing);
+      await tester.tapAt(const Offset(195, 20));
+      await pumpMenu(tester);
+      await unmountApp(tester);
+    },
+  );
 
   testWidgets(
-    'the heart row of the menu toggles in place and keeps the menu open',
+    'the heart action of the menu toggles in place and keeps the menu open',
     (tester) async {
       final h = await _pump(tester);
       await tester.tap(_moreOfTile());
       await pumpMenu(tester);
-      await tester.tap(find.text('Add to favorites'));
+      await tester.tap(byMenuAction('Add to favorites'));
       await pumpMenu(tester);
       expect(_sheet, findsOneWidget);
-      expect(find.text('Remove from favorites'), findsOneWidget);
+      expect(byMenuAction('Remove from favorites'), findsOneWidget);
       expect(
         h.container.read(isFavoriteProvider(_firstTile(tester).info.id)),
         isTrue,

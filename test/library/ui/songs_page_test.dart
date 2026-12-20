@@ -338,7 +338,8 @@ void main() {
     await h.settle(tester, rounds: 1);
     expect(playback.calls, isEmpty);
     // The menu of the row is open: the tap reached the ⋮, not an absorber.
-    expect(find.text('Go to album'), findsOneWidget);
+    expect(find.text('Go to'), findsOneWidget);
+    expect(find.text('Album · Artist · Folder'), findsOneWidget);
     await unmountApp(tester);
   });
 
@@ -356,7 +357,8 @@ void main() {
     await tester.tapAt(Offset(more.right + 6, more.center.dy));
     await h.settle(tester, rounds: 1);
     expect(playback.calls, isEmpty);
-    expect(find.text('Go to album'), findsOneWidget);
+    expect(find.text('Go to'), findsOneWidget);
+    expect(find.text('Album · Artist · Folder'), findsOneWidget);
     await unmountApp(tester);
   });
 

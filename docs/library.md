@@ -388,16 +388,29 @@ trio). Readers always use stored columns and never recompute keys. Changing
   snapshot once on open (`menu_queries.dart`, `menu_loaders.dart`).
   `openSongMenu` (`open_menu.dart`) is shared by library lists, Now Playing
   (`openNowPlayingSongMenu`), and queue rows (`queue_row_menu.dart`).
+  - Canonical overflow menu structure (`go_to_menu.dart`, `copy_menu.dart`,
+    `menu_model.dart`, `menu_renderer.dart`, `menu_presenter.dart`): every menu
+    follows the fixed group order — Context, Save, This item, Go to + Copy,
+    Advanced › (Source / Pro / Edit / Remove), and Remove from here — with a
+    sticky 5-slot (song) or 4-slot (collection) `KMenuActionBar`
+    (`MenuActionBarSpec`, omitted on Queue and Now Playing). `buildGoToRow`
+    consolidates destinations into one direct row (1 target) or a "Go to"
+    sub-page (≥ 2 targets), showing a missing-data row only when sole;
+    `buildCopyRow` consolidates copyable fields (1 field direct, ≥ 2 opens
+    "Copy" sub-page; cloud songs copy only title / artist / album; plugin songs
+    use the live `webLink` when online facts load before opening (≤ 3 s), fall
+    back to stored `TrackInfo.remote.webUrl` when removed or links are
+    unavailable, and omit Link when neither exists).
   - Online song menu (`buildOnlineSongMenuSpec`, `online_song_menu_spec.dart`):
-    four groups — go-to (`songAlbumRow` / `songArtistRow` from `link_rows.dart`
-    when `inLibrary`, omitting missing album; plugin pages when not in Library;
-    none for non-plugin cloud rows outside the Library), lyrics source, actions
-    (`playlist`, `favorite`, `MenuItemId.library` Add/Remove, `select`), and
-    plugin web links (shown disabled when the plugin is removed and a link is
-    known; never shown for non-plugin cloud rows). `songMenuSpec` queries
-    `inLibraryOf` only for `TrackAvailability.remote` rows; `_first` bounds
-    stream subscriptions inside `try`/`finally` (`_foldersWait`,
-    `menuLoadLimit`) and `loadMenuEnv` logs folder load errors by type only.
+    library Go-to destinations when `inLibrary` (omitting missing album;
+    unnamed albums fall back to `libraryMenuUntitledAlbum`) or plugin pages
+    outside the Library; lyrics source; `openOnSourceRow` in Advanced › Source
+    (dimmed with `libraryMenuPluginGone` when removed and a link is known;
+    omitted for cloud-only); and `Remove from library` in Advanced › Remove
+    when `inLibrary`. `songMenuSpec` queries `inLibraryOf` only for
+    `TrackAvailability.remote` rows; `_first` bounds stream subscriptions
+    inside `try`/`finally` (`_foldersWait`, `menuLoadLimit`) and `loadMenuEnv`
+    logs folder load errors by type only.
   - `AskAiEntry` (`askAiEntryProvider`): wired in `lib/hilody.dart`; `askAiRow`
     is live without a Pro badge.
   - `SongLyricsEntry` (`songLyricsEntryProvider`): "Lyrics source" subtitle (no

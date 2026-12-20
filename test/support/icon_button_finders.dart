@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart' show Icon, IconButton, IconTheme;
+import 'package:material_ui/material_ui.dart'
+    show Icon, IconButton, IconTheme, Tooltip;
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -10,6 +11,20 @@ Finder byIconButton(String tooltip) => find.byWidgetPredicate(
   (widget) => widget is KIconButton && widget.tooltip == tooltip,
   description: 'KIconButton "$tooltip"',
 );
+
+/// Finds a slot of [KMenuActionBar] by its full tooltip text. `find.byTooltip`
+/// cannot match it because [KMenuActionBar] keeps its [Tooltip] out of
+/// semantics.
+Finder byMenuAction(String tooltip, {bool skipOffstage = true}) =>
+    find.descendant(
+      of: find.byType(KMenuActionBar, skipOffstage: skipOffstage),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Tooltip && widget.message == tooltip,
+        description: 'KMenuActionBar "$tooltip"',
+        skipOffstage: skipOffstage,
+      ),
+      skipOffstage: skipOffstage,
+    );
 
 /// Finds the action tile that exposes [label] to screen readers.
 Finder byActionTile(Pattern label) => find.ancestor(

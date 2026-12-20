@@ -820,7 +820,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackRowPlay => 'Phát bài này';
 
   @override
-  String get playbackRowPlayNext => 'Phát tiếp theo';
+  String get playbackRowMoveUpNext => 'Đưa lên tiếp theo';
+
+  @override
+  String get playbackRowAlreadyNext => 'Đã ở ngay tiếp theo';
 
   @override
   String get playbackAskAi => 'Hỏi AI';
@@ -1665,7 +1668,7 @@ class AppLocalizationsVi extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String songsString = songsNumberFormat.format(songs);
 
-    return '$songsString bài · $duration';
+    return '$songsString bài • $duration';
   }
 
   @override
@@ -1759,6 +1762,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Các bài này không có tag ngôn ngữ và Hilody không nhận diện được (thường là nhạc không lời). Thêm tag ngôn ngữ trong Sửa thông tin bài, hoặc đổi cách nhận diện trong Cài đặt › Thư viện.';
 
   @override
+  String get libraryMenuGoTo => 'Đi tới';
+
+  @override
   String get libraryMenuGoAlbum => 'Đi tới album';
 
   @override
@@ -1777,10 +1783,54 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuGoFolder => 'Đi tới thư mục';
 
   @override
+  String get libraryMenuKindAlbum => 'Album';
+
+  @override
+  String get libraryMenuKindArtist => 'Nghệ sĩ';
+
+  @override
+  String get libraryMenuKindAlbumArtist => 'Nghệ sĩ album';
+
+  @override
+  String get libraryMenuKindFolder => 'Thư mục';
+
+  @override
+  String get libraryMenuKindGenre => 'Thể loại';
+
+  @override
+  String get libraryMenuKindLanguage => 'Ngôn ngữ';
+
+  @override
+  String get libraryMenuKindComposer => 'Nhạc sĩ';
+
+  @override
+  String get libraryMenuKindPlaylist => 'Playlist';
+
+  @override
+  String libraryMenuAlbumArtistCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString nghệ sĩ album',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryMenuArtistAlbums => 'Album của nghệ sĩ';
+
+  @override
   String get libraryMenuReveal => 'Mở trong trình quản lý tệp';
 
   @override
   String get libraryMenuNoAlbum => 'Không có album';
+
+  @override
+  String get libraryMenuUntitledAlbum => 'Album không tên';
 
   @override
   String get libraryMenuNoArtist => 'Không có nghệ sĩ';
@@ -1791,41 +1841,113 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String libraryMenuSongsInFolders(int songs, int folders) {
-    final intl.NumberFormat songsNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String songsString = songsNumberFormat.format(songs);
-    final intl.NumberFormat foldersNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String foldersString = foldersNumberFormat.format(folders);
+  String get libraryMenuCopy => 'Sao chép';
 
-    return '$songsString bài trong $foldersString thư mục';
+  @override
+  String libraryMenuCopyItem(String what) {
+    return 'Sao chép $what';
   }
 
   @override
-  String libraryMenuFoldersOf(String name) {
-    return 'Thư mục · $name';
+  String get libraryMenuCopyFieldArtistTitle => 'Nghệ sĩ – Tên bài';
+
+  @override
+  String get libraryMenuCopyFieldTitle => 'Tên bài';
+
+  @override
+  String get libraryMenuCopyFieldArtist => 'Nghệ sĩ';
+
+  @override
+  String get libraryMenuCopyFieldAlbum => 'Album';
+
+  @override
+  String get libraryMenuCopyFieldFilePath => 'Đường dẫn tệp';
+
+  @override
+  String get libraryMenuCopyFieldFolderPath => 'Đường dẫn thư mục';
+
+  @override
+  String get libraryMenuCopyFieldPath => 'Đường dẫn';
+
+  @override
+  String get libraryMenuCopyFieldLink => 'Link';
+
+  @override
+  String libraryMenuCopyFieldLinkSource(String source) {
+    return 'Link $source';
   }
 
   @override
-  String libraryMenuFoldersIntroAlbum(int count) {
-    return 'Các bài của album này được lưu trong $count thư mục. Chọn một thư mục để mở trong mục Thư mục.';
-  }
+  String get libraryMenuCopyFieldAlbumName => 'Tên album';
 
   @override
-  String libraryMenuFoldersIntroArtist(int count) {
-    return 'Các bài của nghệ sĩ này được lưu trong $count thư mục. Chọn một thư mục để mở trong mục Thư mục.';
-  }
+  String get libraryMenuCopyFieldArtistAlbum => 'Nghệ sĩ – Album';
 
   @override
-  String libraryMenuFoldersIntroGenre(int count) {
-    return 'Các bài hát thuộc thể loại này được lưu trong $count thư mục. Chọn một thư mục để mở trong mục Thư mục.';
-  }
+  String get libraryMenuCopyFieldArtistName => 'Tên nghệ sĩ';
 
   @override
-  String libraryMenuFoldersIntroLanguage(int count) {
-    return 'Các bài của ngôn ngữ này được lưu trong $count thư mục. Chọn một thư mục để mở trong mục Thư mục.';
-  }
+  String get libraryMenuCopyFieldPlaylistName => 'Tên playlist';
+
+  @override
+  String get libraryMenuCopyFieldFolderName => 'Tên thư mục';
+
+  @override
+  String get libraryMenuCopyFieldGenreName => 'Tên thể loại';
+
+  @override
+  String get libraryMenuCopyFieldLanguageName => 'Tên ngôn ngữ';
+
+  @override
+  String get libraryMenuCopyFieldComposerName => 'Tên nhạc sĩ';
+
+  @override
+  String get libraryMenuCopied => 'Đã chép';
+
+  @override
+  String get libraryMenuBarNext => 'Tiếp theo';
+
+  @override
+  String get libraryMenuBarQueueEnd => 'Cuối hàng';
+
+  @override
+  String get libraryMenuAddToQueueEnd => 'Thêm vào cuối hàng đợi';
+
+  @override
+  String get libraryMenuBarFavorite => 'Yêu thích';
+
+  @override
+  String get libraryMenuBarFavorited => 'Đã thích';
+
+  @override
+  String get libraryMenuBarFavoriteAll => 'Thích hết';
+
+  @override
+  String get libraryMenuBarUnfavoriteAll => 'Bỏ thích tất cả';
+
+  @override
+  String get libraryMenuBarPlaylist => 'Playlist';
+
+  @override
+  String get libraryMenuBarSelect => 'Chọn';
+
+  @override
+  String get libraryMenuBarDeselect => 'Bỏ chọn';
+
+  @override
+  String get libraryMenuBarNoSelect => 'Không chọn được ở đây';
+
+  @override
+  String get libraryMenuBarNoFavoriteFolder => 'Chưa có cho thư mục';
+
+  @override
+  String get libraryMenuBarInSelectionBar => 'Có ở thanh chọn';
+
+  @override
+  String get libraryMenuBarAlreadyFavorites => 'Đã ở Yêu thích';
+
+  @override
+  String get libraryMenuBarStatusUnknown => 'Chưa đọc được trạng thái';
 
   @override
   String get libraryMenuAddToPlaylist => 'Thêm vào playlist…';
@@ -1985,9 +2107,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get libraryMenuUndoFailed => 'Không hoàn tác được';
-
-  @override
-  String get libraryMenuPathCopied => 'Đã chép đường dẫn';
 
   @override
   String get libraryMenuRevealFailed => 'Không mở được trình quản lý tệp';
@@ -3327,6 +3446,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get playlistMenuMove => 'Dời chỗ';
+
+  @override
   String get playlistMenuMoveUp => 'Lên một bậc';
 
   @override
@@ -4000,10 +4122,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get coverPickMobile => 'Chọn ảnh…';
-
-  @override
-  String get coverPickDesktop => 'Chọn ảnh từ máy…';
+  String get coverPick => 'Chọn ảnh từ máy…';
 
   @override
   String get coverPickedReading => 'Đang đọc ảnh…';
@@ -12431,16 +12550,6 @@ class AppLocalizationsVi extends AppLocalizations {
     final String countString = countNumberFormat.format(count);
 
     return '$countString lượt nghe';
-  }
-
-  @override
-  String onlineGoToArtist(String name) {
-    return 'Đi tới nghệ sĩ: $name';
-  }
-
-  @override
-  String onlineGoToAlbum(String name) {
-    return 'Đi tới album: $name';
   }
 
   @override

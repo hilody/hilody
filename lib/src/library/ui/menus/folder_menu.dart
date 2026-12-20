@@ -2,9 +2,12 @@ import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../media/domain/track_id.dart';
 import '../../domain/browse/folder_tree.dart';
+import '../../domain/playlists/playlist_models.dart';
+import '../browse/library_labels.dart';
 import '../folders/folder_locations.dart';
 import '../folders/folder_play.dart';
-import '../browse/library_labels.dart';
+import 'copy_menu.dart';
+import 'go_to_menu.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
@@ -65,8 +68,16 @@ class FolderMenuData {
   String get _excluded => excludeKey ?? key;
 }
 
-/// Menu of a folder. On the folder's own page ([OwnOrigin]) "Show in file
-/// manager" replaces "Go to folder" and Play / Shuffle are left out.
+/// Menu of a folder in the fixed group order.
+///
+/// - Group 1 (Context): Play, Shuffle, Play direct only (tree with subfolders
+///   + direct songs) outside own page.
+/// - Group 3b (Go to + Copy): Go to folder (outside own page, keeping trailing
+///   file-manager button on local folders) + Copy › (Folder name, Path).
+/// - Group 4 (Advanced ›): A1 Source ("Show in file manager" on own local page),
+///   A4 Remove ("Exclude from library" on non-root local folder). Omitted when
+///   empty (e.g. root folder outside its own page, or cloud folder).
+/// - Action bar (4 slots): Like all is kept in place, dimmed with reason.
 MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
   final l10n = env.l10n;
   final own = origin is OwnOrigin;
@@ -76,18 +87,42 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
     data.ids.length,
     formatTotalDuration(l10n, data.durationMs),
   );
-  final advanced = [
-    [
-      MenuItemSpec(
-        MenuItemId.copyPath,
-        icon: KIcons.copy,
-        title: l10n.libraryMenuCopyPath,
-        subtitle: data.path,
-        action: MenuAction.copy(data.path),
+
+  final goResult = buildGoToRow(l10n, [
+    if (!own)
+      GoDestination(
+        kind: GoDestKind.folder,
+        name: data.path,
+        action: MenuAction.go(
+          FolderLocation(
+            sourceUid: data.folder.sourceUid,
+            key: data.key,
+            flat: data.flat,
+          ).path,
+        ),
+        trailing: data.folder.local != null && env.canReveal
+            ? MenuTrailingSpec(
+                icon: KIcons.openInNew,
+                tooltip: l10n.libraryMenuReveal,
+                action: MenuAction.reveal(data.path),
+              )
+            : null,
       ),
-    ],
-    [
-      if (!data.isRoot && data.folder.local != null)
+  ]);
+  final copyResult = buildCopyRow(
+    l10n,
+    folderCopyFields(name: data.name, path: data.path),
+  );
+  final pages = <String, MenuPageSpec>{
+    if (goResult.page != null) goToPageKey: goResult.page!,
+    if (copyResult.page != null) copyPageKey: copyResult.page!,
+  };
+
+  // Advanced: A1 Source (reveal on own local page) · A4 Remove (exclude non-root local).
+  final advanced = <List<MenuItemSpec>>[
+    if (own && data.folder.local != null) [revealRow(env, data.path)],
+    if (!data.isRoot && data.folder.local != null)
+      [
         MenuItemSpec(
           MenuItemId.exclude,
           icon: KIcons.folderOff,
@@ -101,8 +136,49 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
             displayPath: '${data.folder.name}/${data._excluded}',
           ),
         ),
-    ],
+      ],
   ];
+
+  final playlistAction = MenuAction.addToPlaylist(
+    AddToPlaylistRequest(
+      tracks: data.ids,
+      sourceLabel: l10n.playlistPickerFrom(data.name),
+    ),
+  );
+  final bar = collectionActionBar(
+    ids: data.ids,
+    favoriteDisabledReason: l10n.libraryMenuBarNoFavoriteFolder,
+    playlistAction: playlistAction,
+  );
+
+  // Group 1 (Context): Play · Shuffle · Play direct only.
+  final play = playRows(
+    l10n,
+    data.ids,
+    context,
+    own: own,
+    playSubtitle: withSub ? l10n.libraryMenuIncludesSubfolders : null,
+  );
+  final contextGroup = <MenuItemSpec>[
+    ...play,
+    if (withSub && data.directIds.isNotEmpty)
+      MenuItemSpec(
+        MenuItemId.playDirect,
+        icon: KIcons.playlistPlay,
+        title: l10n.libraryMenuPlayDirect,
+        subtitle: l10n.libraryMenuPlayDirectNote(data.directIds.length),
+        action: MenuAction.play(
+          data.directIds,
+          shuffle: false,
+          context: context,
+        ),
+      ),
+  ];
+  final saveGroup = bar != null
+      ? const <MenuItemSpec>[]
+      : [addToPlaylistRow(l10n, data.ids, l10n.playlistPickerFrom(data.name))];
+  final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
+
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.folder,
@@ -115,59 +191,13 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
       note: data.flat ? null : songsAndLength,
     ),
     groups: withAdvanced(
-      [
-        [
-          if (own && data.folder.local != null)
-            revealRow(env, data.path)
-          else if (!own)
-            MenuItemSpec(
-              MenuItemId.goFolder,
-              icon: KIcons.folders,
-              title: l10n.libraryMenuGoFolder,
-              subtitle: data.path,
-              action: MenuAction.go(
-                FolderLocation(
-                  sourceUid: data.folder.sourceUid,
-                  key: data.key,
-                  flat: data.flat,
-                ).path,
-              ),
-              trailing: data.folder.local != null && env.canReveal
-                  ? MenuTrailingSpec(
-                      icon: KIcons.openInNew,
-                      tooltip: l10n.libraryMenuReveal,
-                      action: MenuAction.reveal(data.path),
-                    )
-                  : null,
-            ),
-        ],
-        [
-          ...playRows(
-            l10n,
-            data.ids,
-            context,
-            own: own,
-            playSubtitle: withSub ? l10n.libraryMenuIncludesSubfolders : null,
-          ),
-          if (withSub && data.directIds.isNotEmpty)
-            MenuItemSpec(
-              MenuItemId.playDirect,
-              icon: KIcons.playlistPlay,
-              title: l10n.libraryMenuPlayDirect,
-              subtitle: l10n.libraryMenuPlayDirectNote(data.directIds.length),
-              action: MenuAction.play(
-                data.directIds,
-                shuffle: false,
-                context: context,
-              ),
-            ),
-          addToPlaylistRow(l10n, data.ids, l10n.playlistPickerFrom(data.name)),
-        ],
-      ],
+      [contextGroup, saveGroup, goCopyGroup],
       advanced,
       l10n.libraryMenuAdvanced,
     ),
     advanced: advanced,
+    pages: pages,
     queueIds: data.ids,
+    actionBar: bar,
   );
 }

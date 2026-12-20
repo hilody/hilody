@@ -67,8 +67,16 @@ void main() {
               )
               .first,
         );
-        await menuLoads(tester, until: find.text('Go to album'));
-        await tester.tap(find.text('Go to album'));
+        await menuLoads(tester, until: find.text('Go to'));
+        await tester.tap(find.text('Go to'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BottomSheet).last,
+            matching: find.text('Alb'),
+          ),
+        );
       } else {
         await tester.binding.handlePopRoute();
       }

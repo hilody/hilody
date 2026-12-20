@@ -224,7 +224,8 @@ void main() {
     // A song that is not selected keeps its own menu, the selection stays.
     await rightClick(_tile(5));
     expect(find.text('3 songs selected'), findsNothing);
-    expect(find.text('Go to artist'), findsOneWidget);
+    expect(find.text('Go to'), findsOneWidget);
+    expect(find.text('Copy'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await pumpMenu(tester);
 

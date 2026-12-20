@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -109,13 +110,82 @@ void main() {
           ),
         ),
       );
-      await menuLoads(tester, until: find.text('Go to artist: The Weeknd'));
-      await tester.tap(find.text('Go to artist: The Weeknd'));
+      await menuLoads(tester, until: find.text('Go to artist'));
+      await tester.tap(find.text('Go to artist'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       // Now Playing was closed while the old page was still the top one.
       expect(order, ['/']);
       expect(find.text('online artist The Weeknd'), findsOneWidget);
+      await settleIo(tester);
+    },
+  );
+
+  testWidgets(
+    'un-favoriting an online song from the Now Playing body heart row closes the menu and opens confirmation',
+    (tester) async {
+      final host = await pumpWithPlayer(
+        tester,
+        const Text('home'),
+        play: false,
+        remoteTracks: 1,
+        remote: FakeRemotePlayback(),
+        overrides: [
+          extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+          sleepTimerProvider.overrideWith(FakeSleepTimer.new),
+          ...sleepEstimates(),
+          songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+          trackLyricsProvider.overrideWith(
+            (ref, id) => LyricsShown(syncedLyrics(2)),
+          ),
+          onlineSongEntryProvider.overrideWithValue(_Entry()),
+          remoteSourcesProvider.overrideWithValue(
+            RemoteSources({
+              'inst-1': const RemoteSourceEntry(
+                name: 'Audius',
+                live: true,
+                account: null,
+                locked: false,
+              ),
+            }),
+          ),
+        ],
+      );
+      await host.run(tester, host.h.play);
+      final watch = host.container.listen(nowPlayingProvider, (_, _) {});
+      addTearDown(watch.close);
+      await tester.pump();
+      await settleIo(tester);
+      final id = host.container.read(nowPlayingProvider).value!.trackId!;
+      await host.run(
+        tester,
+        () => FavoritesRepository(host.h.db).setFavorite([id], true),
+      );
+      final info = host.container.listen(trackInfoProvider(id), (_, _) {});
+      addTearDown(info.close);
+      await tester.pump();
+      await settleIo(tester);
+
+      final menu = openNowPlayingSongMenu(
+        tester.element(find.text('home', skipOffstage: false)),
+        closeNowPlaying: () {},
+      );
+      await menuLoads(tester, until: find.text('Remove from favorites'));
+      expect(find.text('Sleep timer'), findsOneWidget);
+
+      // Tapping the body ♥ row on an online song closes the menu once before
+      // opening the confirmation dialog.
+      await tester.tap(find.text('Remove from favorites'));
+      await tester.pump();
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Sleep timer'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Remove from Favorites?'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await menu;
       await settleIo(tester);
     },
   );

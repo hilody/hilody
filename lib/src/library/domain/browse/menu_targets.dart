@@ -62,6 +62,7 @@ class TrackLinks {
     required this.folder,
     this.filePath,
     this.sourceName,
+    this.sourceRemoved = false,
   });
 
   /// Null when the track has no album.
@@ -82,6 +83,9 @@ class TrackLinks {
   /// `sources.name` of the track: the plugin's name for a remote row (kept
   /// when the plugin is removed), shown in the song menu head.
   final String? sourceName;
+
+  /// Whether the track's `sources` row is soft-deleted (`deleted_at IS NOT NULL`).
+  final bool sourceRemoved;
 }
 
 /// A genre named on a track.

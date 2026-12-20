@@ -22,7 +22,7 @@ final _log = Logger('QueueRowMenu');
 
 /// Opens the menu of one queue row: the song menu of that entry (the library's
 /// renderer and way of opening) with the queue's own rows around it:
-/// [Play this, Play next] first, "Select" acting on the queue selection,
+/// [Play this, Move up next] first, "Select" acting on the queue selection,
 /// [Remove from queue] before "Advanced", no "Play next / Add to queue" footer
 /// and none of the Now Playing rows.
 ///
@@ -67,6 +67,21 @@ void openQueueRowMenu(
       container.read(remoteSourcesProvider).stateOf(remote) ==
           TrackSourceState.available;
   final selected = container.read(isSelectedProvider(item.trackId));
+  final initialQueue = controller.queueState;
+  final initialIndex = initialQueue.indexOfEntry(item.entryId);
+  final initialCurrent = initialQueue.current;
+  final alreadyPlaying =
+      initialCurrent != null && initialIndex == initialCurrent;
+  final alreadyNext =
+      initialCurrent != null && initialIndex == initialCurrent + 1;
+  final canMoveUpNext = playable && !alreadyPlaying && !alreadyNext;
+  final moveUpNextReason = !playable
+      ? null
+      : alreadyPlaying
+      ? l10n.playbackNowPlaying
+      : alreadyNext
+      ? l10n.playbackRowAlreadyNext
+      : null;
   unawaited(
     openSongMenu(
       context,
@@ -87,14 +102,27 @@ void openQueueRowMenu(
         MenuItemSpec(
           MenuItemId.playNext,
           icon: KIcons.playlistPlay,
-          title: l10n.playbackRowPlayNext,
-          enabled: playable,
+          title: l10n.playbackRowMoveUpNext,
+          subtitle: moveUpNextReason,
+          enabled: canMoveUpNext,
           action: MenuAction.run(
             guarded(() async {
+              final q = controller.queueState;
+              final from = q.indexOfEntry(item.entryId);
+              final current = q.current;
+              if (current != null && (from == current || from == current + 1)) {
+                return;
+              }
+              final toIndex = current == null
+                  ? 0
+                  : from < current
+                  ? current
+                  : current + 1;
+              if (toIndex == from) return;
               try {
-                await controller.playNext([item.trackId]);
+                await controller.move(item.entryId, toIndex);
               } on Object catch (e, st) {
-                _log.warning('could not queue next: $e', e, st);
+                _log.warning('could not move up next: $e', e, st);
                 if (root.mounted) {
                   showAppSnackBar(root, l10n.libraryMenuQueueFailed);
                 }
@@ -111,6 +139,7 @@ void openQueueRowMenu(
         MenuItemId.select,
         icon: selected ? KIcons.deselect : KIcons.select,
         title: selected ? l10n.libraryMenuDeselect : l10n.libraryMenuSelect,
+        selected: selected,
         action: MenuAction.run(
           guarded(
             () async =>
@@ -118,12 +147,11 @@ void openQueueRowMenu(
           ),
         ),
       ),
-      beforeAdvanced: [
+      tailGroup: [
         MenuItemSpec(
           MenuItemId.removeFromQueue,
-          icon: KIcons.delete,
+          icon: KIcons.remove,
           title: l10n.playbackRemoveFromQueue,
-          danger: true,
           shortcut: host == QueueHost.panel ? 'Delete' : null,
           action: MenuAction.run(
             guarded(

@@ -341,7 +341,7 @@
     }
   },
   "libraryFolderHeaderUpHint": "Go up to the parent folder",
-  "libraryFolderMenuNote": "{songs, plural, =1{1 song} other{{songs} songs}} · {duration}",
+  "libraryFolderMenuNote": "{songs, plural, =1{1 song} other{{songs} songs}} • {duration}",
   "@libraryFolderMenuNote": {
     "placeholders": {
       "songs": {
@@ -426,14 +426,34 @@
   "libraryShowMore": "Show more",
   "libraryShowLess": "Show less",
   "libraryLanguageUnknownNote": "These songs have no language tag and Hilody could not detect one (often instrumentals). Add a language tag in Edit info, or change how languages are detected in Settings › Library.",
+  "libraryMenuGoTo": "Go to",
   "libraryMenuGoAlbum": "Go to album",
   "libraryMenuGoArtist": "Go to artist",
   "libraryMenuGoAlbumArtist": "Go to album artist",
   "libraryMenuGoGenre": "Go to genre",
   "libraryMenuGoLanguage": "Go to language",
   "libraryMenuGoFolder": "Go to folder",
+  "libraryMenuKindAlbum": "Album",
+  "libraryMenuKindArtist": "Artist",
+  "libraryMenuKindAlbumArtist": "Album artist",
+  "libraryMenuKindFolder": "Folder",
+  "libraryMenuKindGenre": "Genre",
+  "libraryMenuKindLanguage": "Language",
+  "libraryMenuKindComposer": "Composer",
+  "libraryMenuKindPlaylist": "Playlist",
+  "libraryMenuAlbumArtistCount": "{count, plural, =1{1 album artist} other{{count} album artists}}",
+  "@libraryMenuAlbumArtistCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMenuArtistAlbums": "Albums by artist",
   "libraryMenuReveal": "Show in file manager",
   "libraryMenuNoAlbum": "No album",
+  "libraryMenuUntitledAlbum": "Untitled album",
   "libraryMenuNoArtist": "No artist",
   "libraryMenuAppearsCount": "appears on {count}",
   "@libraryMenuAppearsCount": {
@@ -443,59 +463,55 @@
       }
     }
   },
-  "libraryMenuSongsInFolders": "{songs, plural, =1{1 song} other{{songs} songs}} in {folders, plural, =1{1 folder} other{{folders} folders}}",
-  "@libraryMenuSongsInFolders": {
+  "libraryMenuCopy": "Copy",
+  "libraryMenuCopyItem": "Copy {what}",
+  "@libraryMenuCopyItem": {
     "placeholders": {
-      "songs": {
-        "type": "int",
-        "format": "decimalPattern"
-      },
-      "folders": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
-  "libraryMenuFoldersOf": "Folders · {name}",
-  "@libraryMenuFoldersOf": {
-    "placeholders": {
-      "name": {
+      "what": {
         "type": "String"
       }
     }
   },
-  "libraryMenuFoldersIntroAlbum": "This album's songs are stored in {count} folders. Pick one to open it in Folders.",
-  "@libraryMenuFoldersIntroAlbum": {
+  "libraryMenuCopyFieldArtistTitle": "Artist – Title",
+  "libraryMenuCopyFieldTitle": "Title",
+  "libraryMenuCopyFieldArtist": "Artist",
+  "libraryMenuCopyFieldAlbum": "Album",
+  "libraryMenuCopyFieldFilePath": "File path",
+  "libraryMenuCopyFieldFolderPath": "Folder path",
+  "libraryMenuCopyFieldPath": "Path",
+  "libraryMenuCopyFieldLink": "Link",
+  "libraryMenuCopyFieldLinkSource": "{source} link",
+  "@libraryMenuCopyFieldLinkSource": {
     "placeholders": {
-      "count": {
-        "type": "int"
+      "source": {
+        "type": "String"
       }
     }
   },
-  "libraryMenuFoldersIntroArtist": "This artist's songs are stored in {count} folders. Pick one to open it in Folders.",
-  "@libraryMenuFoldersIntroArtist": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "libraryMenuFoldersIntroGenre": "The songs of this genre are stored in {count} folders. Pick one to open it in Folders.",
-  "@libraryMenuFoldersIntroGenre": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "libraryMenuFoldersIntroLanguage": "The songs of this language are stored in {count} folders. Pick one to open it in Folders.",
-  "@libraryMenuFoldersIntroLanguage": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "libraryMenuCopyFieldAlbumName": "Album name",
+  "libraryMenuCopyFieldArtistAlbum": "Artist – Album",
+  "libraryMenuCopyFieldArtistName": "Artist name",
+  "libraryMenuCopyFieldPlaylistName": "Playlist name",
+  "libraryMenuCopyFieldFolderName": "Folder name",
+  "libraryMenuCopyFieldGenreName": "Genre name",
+  "libraryMenuCopyFieldLanguageName": "Language name",
+  "libraryMenuCopyFieldComposerName": "Composer name",
+  "libraryMenuCopied": "Copied",
+  "libraryMenuBarNext": "Next",
+  "libraryMenuBarQueueEnd": "Queue",
+  "libraryMenuAddToQueueEnd": "Add to end of queue",
+  "libraryMenuBarFavorite": "Favorite",
+  "libraryMenuBarFavorited": "Favorited",
+  "libraryMenuBarFavoriteAll": "Favorite all",
+  "libraryMenuBarUnfavoriteAll": "Remove all from favorites",
+  "libraryMenuBarPlaylist": "Playlist",
+  "libraryMenuBarSelect": "Select",
+  "libraryMenuBarDeselect": "Deselect",
+  "libraryMenuBarNoSelect": "Selection unavailable here",
+  "libraryMenuBarNoFavoriteFolder": "Not available for folders",
+  "libraryMenuBarInSelectionBar": "In the selection bar",
+  "libraryMenuBarAlreadyFavorites": "Already in Favorites",
+  "libraryMenuBarStatusUnknown": "Status unavailable",
   "libraryMenuAddToPlaylist": "Add to playlist…",
   "libraryMenuFavoriteAll": "Add all to favorites",
   "libraryMenuEditSong": "Edit song info",
@@ -567,7 +583,6 @@
   "libraryMenuUndo": "Undo",
   "libraryMenuExcludeFailed": "Could not exclude the folder",
   "libraryMenuUndoFailed": "Could not undo",
-  "libraryMenuPathCopied": "Path copied",
   "libraryMenuRevealFailed": "Could not open the file manager",
   "libraryMenuLoadFailed": "Could not open the menu",
   "libraryMenuSongInfo": "Song info",

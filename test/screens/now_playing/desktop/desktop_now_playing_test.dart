@@ -247,10 +247,10 @@ void main() {
     final host = await _open(tester);
     await tester.tap(find.byIcon(KIcons.moreVert));
     await menuLoads(tester);
-    expect(find.text('Go to album'), findsOneWidget);
+    expect(find.text('Go to folder'), findsOneWidget);
     await _key(tester, LogicalKeyboardKey.escape);
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Go to album'), findsNothing);
+    expect(find.text('Go to folder'), findsNothing);
     expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
     await _key(tester, LogicalKeyboardKey.escape);
     expect(host.container.read(nowPlayingPanelProvider).open, isFalse);

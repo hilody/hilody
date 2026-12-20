@@ -74,7 +74,7 @@ Future<void> _toast(WidgetTester t, String text) => pumpLiveUntil(
 );
 
 Future<void> _run(PlaylistUiHarness h, WidgetTester t, MenuSpec spec) {
-  final action = rowOf(spec, MenuItemId.favorite).action;
+  final action = spec.actionBar!.favoriteToggle!(false);
   return h.launch(t, (c) => (action as RunAction).run(c));
 }
 

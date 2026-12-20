@@ -11,7 +11,7 @@ import 'menu_loaders.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
 import 'menu_presenter.dart';
-import 'song_menu.dart' show SongMenuAroundLyrics, withSongPageRows;
+import 'song_menu.dart' show withSongPageRows;
 
 /// Opens a menu built by [build] (data loading and spec building, off the
 /// widget tree). Throwing `ItemGoneException` shows the "not found" toast and
@@ -22,23 +22,19 @@ Future<void> openMenu(
   bool viaKeyboard = false,
 }) => presentMenu(context, build, viaKeyboard: viaKeyboard);
 
-/// Opens the menu of a song. [origin] is the page the song is listed on.
-/// [playlistGroup] is a group of rows of the page's own (in a playlist: move,
-/// remove) placed after the "Go to" group; [favoriteRow] false leaves out the
-/// heart row. The header's `›` (and Alt+Enter) opens the song info over the
-/// menu; the heart row follows the favorite mark while the menu is open.
+/// Opens the menu of a song in the fixed group order. [origin] is the page
+/// the song is listed on. [playlistGroup] is split into Group 1 (context) and
+/// Group 5 (removal); [favoriteRow] false leaves out the body heart row when
+/// [queueButtons] is false. The header's `›` (and Alt+Enter) opens the song
+/// info over the menu; the heart control follows the favorite mark while the
+/// menu is open.
 ///
-/// For a caller that knows more than the library (the Now Playing screen):
-/// [aroundLyrics] puts its rows before / after the lyrics row, [selectRow] and
-/// [queueButtons] false leave out "Select" and the "Play next" / "Add to queue"
-/// footer, [openLyrics] replaces what the lyrics row opens (for example "Lyrics
-/// for this song" that follows the playing track). The returned future also
-/// waits for a `MenuAction.run` chosen in the menu to finish, so a caller can
-/// keep something pinned while its dialog is open.
-///
-/// [leadingGroup] goes before the "Go to" group, [selectReplacement] replaces
-/// the "Select" row, [beforeAdvanced] is a group before "Advanced" (the queue
-/// row menu of Now Playing uses all three).
+/// For contextual callers (Now Playing, Queue): [leadingGroup] is Group 1
+/// (Context), [selectRow] and [queueButtons] false leave out "Select" and the
+/// sticky action bar, [selectReplacement] replaces the "Select" row,
+/// [tailGroup] is Group 5 ("Remove from here", always last on root), and
+/// [openLyrics] replaces what the lyrics row opens. The returned future waits
+/// for any `MenuAction.run` chosen in the menu to finish.
 ///
 /// A menu opened over the song info ([headerCloses]) has a `›` that only
 /// closes the menu (the info is right under it), and [beforeNavigate] runs
@@ -52,25 +48,31 @@ Future<void> openSongMenu(
   bool favoriteRow = true,
   bool headerCloses = false,
   VoidCallback? beforeNavigate,
-  SongMenuAroundLyrics? aroundLyrics,
   bool selectRow = true,
   bool queueButtons = true,
   List<MenuItemSpec> leadingGroup = const [],
   MenuItemSpec? selectReplacement,
-  List<MenuItemSpec> beforeAdvanced = const [],
+  List<MenuItemSpec> tailGroup = const [],
   Future<void> Function(BuildContext context)? openLyrics,
 }) => presentMenu(
   context,
   (container, env) async => withSongPageRows(
-    await songMenuSpec(container, env, info, origin, openLyrics: openLyrics),
+    await songMenuSpec(
+      container,
+      env,
+      info,
+      origin,
+      openLyrics: openLyrics,
+      useActionBar: queueButtons,
+    ),
+    l10n: env.l10n,
     playlistGroup: playlistGroup,
     favoriteRow: favoriteRow,
-    aroundLyrics: aroundLyrics,
     selectRow: selectRow,
     queueButtons: queueButtons,
     leadingGroup: leadingGroup,
     selectReplacement: selectReplacement,
-    beforeAdvanced: beforeAdvanced,
+    tailGroup: tailGroup,
   ),
   viaKeyboard: viaKeyboard,
   beforeNavigate: beforeNavigate,

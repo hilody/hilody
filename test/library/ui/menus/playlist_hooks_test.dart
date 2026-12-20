@@ -72,28 +72,34 @@ void main() {
   group('song menu page rows', () {
     test('defaults return the menu unchanged', () {
       final spec = _song();
-      expect(identical(withSongPageRows(spec), spec), isTrue);
+      expect(identical(withSongPageRows(spec, l10n: l10n), spec), isTrue);
     });
 
-    test('the page group sits right after the "Go to" group', () {
+    test('playlist removal sits last (Group 5) after Advanced; move row sits first', () {
       final spec = _song();
-      final extra = [_row(MenuItemId.playlistRemove)];
-      final out = withSongPageRows(spec, playlistGroup: extra);
-      expect(out.groups.length, spec.groups.length + 1);
-      expect(out.groups[0], spec.groups[0]);
-      expect(out.groups[1], extra);
-      expect(out.groups.sublist(2), spec.groups.sublist(1));
+      final extra = [
+        _row(MenuItemId.playlistMove),
+        _row(MenuItemId.playlistRemove),
+      ];
+      final out = withSongPageRows(spec, l10n: l10n, playlistGroup: extra);
+      expect(out.groups.first, [extra.first]);
+      expect(out.groups.last, [extra.last]);
       expect(out.queueIds, spec.queueIds);
     });
 
-    test('favoriteRow false drops the heart row only', () {
-      final spec = _song();
+    test('favoriteRow false drops the body heart row when no action bar', () {
+      final spec = withSongPageRows(_song(), queueButtons: false, l10n: l10n);
       final ids = [
         for (final g in spec.groups)
           for (final i in g) i.id,
       ];
       expect(ids, contains(MenuItemId.favorite));
-      final out = withSongPageRows(spec, favoriteRow: false);
+      final out = withSongPageRows(
+        _song(),
+        queueButtons: false,
+        favoriteRow: false,
+        l10n: l10n,
+      );
       final left = [
         for (final g in out.groups)
           for (final i in g) i.id,
@@ -105,6 +111,7 @@ void main() {
     test('the origin travels in the spec', () {
       final spec = withSongPageRows(
         _song(origin: const MenuOrigin.playlist('p1')),
+        l10n: l10n,
         favoriteRow: false,
       );
       expect(spec.origin, const MenuOrigin.playlist('p1'));

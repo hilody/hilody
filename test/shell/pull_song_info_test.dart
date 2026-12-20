@@ -54,7 +54,8 @@ void main() {
           expect(listOffset(t, app.rig), at);
           await t.tap(more);
           await t.pumpAndSettle();
-          expect(find.text('Play next'), findsOneWidget);
+          expect(byMenuAction('Play next'), findsOneWidget);
+          expect(find.text('Next'), findsOneWidget);
         } else {
           await openInfoFromMenu(t, app.rig, songTitle);
           final page = t.element(_page);

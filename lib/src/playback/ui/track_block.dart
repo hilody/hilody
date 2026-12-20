@@ -6,6 +6,7 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../database/tables.dart' show SourceKind;
 import '../../media/domain/cloud_account_states.dart';
 import '../../media/domain/remote_sources.dart';
+import '../../media/domain/track_id.dart';
 import '../../media/domain/track_info.dart';
 import '../../plugins/domain/install/free_rule.dart';
 import '../../plugins/state/remote_sources_provider.dart';
@@ -82,7 +83,14 @@ TrackBlock? trackBlockOf(
   CloudGoneRetry? retryGone,
 }) {
   if (cloud != null) {
-    return _cloudBlock(l10n, info, cloud, open, reAdd, retryGone);
+    return cloudTrackBlock(
+      l10n,
+      cloud,
+      trackId: info.id,
+      open: open,
+      reAdd: reAdd,
+      retryGone: retryGone,
+    );
   }
   if (info.remote == null || source == null) return null;
   final name = _nameOf(source);
@@ -155,14 +163,16 @@ TrackBlock? watchTrackBlock(
   );
 }
 
-TrackBlock? _cloudBlock(
+/// Status line and error flag for a cloud [account]; null when playable.
+/// Shared by list rows, grid cards, and song menu headers.
+TrackBlock? cloudTrackBlock(
   AppLocalizations l,
-  TrackInfo info,
-  CloudAccountState account,
+  CloudAccountState account, {
+  TrackId? trackId,
   CloudAccountOpener? open,
   CloudReAdd? reAdd,
   CloudGoneRetry? retryGone,
-) {
+}) {
   final (:uid, :kind, :name, :availability) = account;
   if (availability == CloudAvailability.available) return null;
   final line = switch (availability) {
@@ -191,8 +201,8 @@ TrackBlock? _cloudBlock(
         : login && open != null
         ? (context) => open(context, kind, uid)
         : null,
-    onBlockedTap: goneSubsonic && retryGone != null
-        ? () => retryGone(info.id, uid)
+    onBlockedTap: goneSubsonic && retryGone != null && trackId != null
+        ? () => retryGone(trackId, uid)
         : null,
   );
 }

@@ -31,10 +31,14 @@ class FakeFolderExclusions implements FolderExclusions {
 
 /// A file manager that records what it was asked to show.
 class FakeFileManager implements FileManager {
-  FakeFileManager({this.canReveal = true, this.result});
+  FakeFileManager({this.canReveal = true, bool? canTrash, this.result})
+    : canTrash = canTrash ?? canReveal;
 
   @override
   final bool canReveal;
+
+  @override
+  final bool canTrash;
 
   /// Answer to [reveal]; null = success.
   final FileManagerError? result;

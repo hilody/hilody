@@ -78,77 +78,93 @@ Future<void> openOnlineSongMenu(
 }) {
   // A radio started here ends with the page the menu was opened on.
   final page = pageRouteOf(context);
-  return presentMenuPage(context, (container, root) async {
-    final runner = MenuActionRunner(container, root);
-    final l10n = AppLocalizations.of(root);
-    final capabilities =
-        container.read(onlineCapabilitiesProvider(installId)) ??
-        const OnlineCapabilities();
-    final (favorite, inLibrary) = await (
-      _readFavorite(container, installId, card.id),
-      _readInLibrary(container, installId, card),
-    ).wait;
-    final source = onlineSourceName(container, installId);
-    final canCopy = await readLinkCopyable(
-      container,
-      installId,
-      card.webUrl,
-    ).timeout(menuLoadLimit);
-    final artist = menuArtistOf(card, capabilities, ownArtistId: ownArtistId);
-    final acts = OnlineMenuActions(container, installId);
-    final spec = buildOnlineSongMenu(
-      l10n: l10n,
-      installId: installId,
-      card: card,
-      sourceName: source,
-      favorite: favorite,
-      inLibrary: inLibrary,
-      artist: artist,
-      canCopyLink: canCopy,
-      actions: OnlineSongMenuActions(
-        setFavorite: (ctx, {required on}) =>
-            acts.setFavorite(ctx, card, on: on),
-        addToPlaylist: (ctx) => acts.addToPlaylist(ctx, card),
-        addToLibrary: (ctx) => acts.addToLibrary(ctx, card),
-        removeFromLibrary: (ctx) => acts.removeFromLibrary(ctx, card),
-        goArtist: (ctx) => acts.goArtist(ctx, artist!),
-        copyLink: (ctx) => acts.copyLink(ctx, card.webUrl!),
-        openLink: (ctx) => acts.openLink(ctx, card.webUrl!),
-        // A live station (no duration) has no songs like it.
-        radio: capabilities.related && card.duration != null
-            ? (ctx) =>
-                  acts.radio(ctx, card, source, cancel: cancelOnRoutePop(page))
-            : null,
-      ),
-    );
-    // One per menu, so its guard covers every tap on this menu's header.
-    final infoTap = OnlineSongInfoTap(container, installId, card);
-    return (
-      menuPageWithFooter(
+  ValueNotifier<bool>? liveFav;
+  ProviderSubscription<AsyncValue<Set<String>>>? watchingFav;
+  return presentMenuPage(
+    context,
+    (container, root) async {
+      final runner = MenuActionRunner(container, root);
+      final l10n = AppLocalizations.of(root);
+      final capabilities =
+          container.read(onlineCapabilitiesProvider(installId)) ??
+          const OnlineCapabilities();
+      final (favorite, inLibrary) = await (
+        _readFavorite(container, installId, card.id),
+        _readInLibrary(container, installId, card),
+      ).wait;
+      final source = onlineSourceName(container, installId);
+      final canCopy = await readLinkCopyable(
+        container,
+        installId,
+        card.webUrl,
+      ).timeout(menuLoadLimit);
+      final artists = menuArtistsOf(
+        card,
+        capabilities,
+        ownArtistId: ownArtistId,
+      );
+      if (favorite != null) {
+        liveFav = ValueNotifier(favorite);
+        watchingFav = container.listen<AsyncValue<Set<String>>>(
+          onlineFavoriteLocatorsProvider(installId),
+          (_, next) {
+            final ids = next.value;
+            if (ids != null) liveFav!.value = ids.contains(card.id);
+          },
+        );
+      }
+      final acts = OnlineMenuActions(container, installId);
+      final spec = buildOnlineSongMenu(
+        l10n: l10n,
+        installId: installId,
+        card: card,
+        sourceName: source,
+        favorite: favorite,
+        favoriteLive: liveFav,
+        inLibrary: inLibrary,
+        artists: artists,
+        canCopyLink: canCopy,
+        actions: OnlineSongMenuActions(
+          setFavorite: (ctx, {required on}) =>
+              acts.setFavorite(ctx, card, on: on),
+          addToPlaylist: (ctx) => acts.addToPlaylist(ctx, card),
+          addToLibrary: (ctx) => acts.addToLibrary(ctx, card),
+          removeFromLibrary: (ctx) => acts.removeFromLibrary(ctx, card),
+          goArtist: (ctx, artist) => acts.goArtist(ctx, artist),
+          openLink: (ctx) => acts.openLink(ctx, card.webUrl!),
+          playNext: () {
+            unawaited(acts.queue(root, runner, [card], next: true));
+          },
+          enqueue: () {
+            unawaited(acts.queue(root, runner, [card], next: false));
+          },
+          // A live station (no duration) has no songs like it.
+          radio: capabilities.related && card.duration != null
+              ? (ctx) => acts.radio(
+                  ctx,
+                  card,
+                  source,
+                  cancel: cancelOnRoutePop(page),
+                )
+              : null,
+        ),
+      );
+      // One per menu, so its guard covers every tap on this menu's header.
+      final infoTap = OnlineSongInfoTap(container, installId, card);
+      return (
         renderMenu(
           spec,
           l10n,
           runner,
           onHeaderTap: (viaKeyboard) => unawaited(infoTap(root, viaKeyboard)),
         ),
-        [
-          onlineQueueButton(
-            l10n,
-            next: true,
-            press: () {
-              unawaited(acts.queue(root, runner, [card], next: true));
-            },
-          ),
-          onlineQueueButton(
-            l10n,
-            next: false,
-            press: () {
-              unawaited(acts.queue(root, runner, [card], next: false));
-            },
-          ),
-        ],
-      ),
-      runner,
-    );
-  }, viaKeyboard: viaKeyboard);
+        runner,
+      );
+    },
+    viaKeyboard: viaKeyboard,
+    cleanup: () {
+      watchingFav?.close();
+      liveFav?.dispose();
+    },
+  );
 }

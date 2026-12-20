@@ -770,14 +770,17 @@ void main() {
       // Open song menu via ⋮ button.
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
-      expect(find.text('Navidrome Home · 3:53'), findsOneWidget);
-      expect(find.text('Thêm vào playlist…'), findsOneWidget);
-      expect(find.text('Phát tiếp theo'), findsOneWidget);
-      expect(find.text('Thêm vào hàng đợi'), findsOneWidget);
+      expect(find.text('3:53 · Navidrome Home'), findsOneWidget);
+      expect(byMenuAction('Thêm vào playlist…'), findsOneWidget);
+      expect(byMenuAction('Phát tiếp theo'), findsOneWidget);
+      expect(byMenuAction('Thêm vào cuối hàng đợi'), findsOneWidget);
       expect(find.text('Sao chép liên kết'), findsNothing);
       expect(find.text('Phát radio từ bài này'), findsNothing);
       expect(find.text('Thêm vào thư viện'), findsNothing);
+      await tester.tap(find.text('Nâng cao'));
+      await tester.pumpAndSettle();
       expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
+      expect(find.text('Phát radio từ bài này'), findsNothing);
     },
   );
 
@@ -821,11 +824,14 @@ void main() {
       expect(rows.single.inLibrary, 1);
       expect(find.text('Đã thêm vào thư viện'), findsOneWidget);
 
-      // Reopen menu -> shows "Bỏ khỏi thư viện".
+      // Reopen menu -> "Bỏ khỏi thư viện" lives in "Nâng cao".
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
-      expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
       expect(find.text('Thêm vào thư viện'), findsNothing);
+      expect(find.text('Nâng cao'), findsOneWidget);
+      await tester.tap(find.text('Nâng cao'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bỏ khỏi thư viện'), findsOneWidget);
 
       // Tap Remove -> opens confirmation dialog, confirm removes, Undo restores.
       await tester.tap(find.text('Bỏ khỏi thư viện'));
@@ -915,7 +921,7 @@ void main() {
       // 4) Song menu OFF with check OFF -> unfavorites only, keeps in Library.
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Bỏ khỏi Yêu thích'));
+      await tester.tap(byMenuAction('Bỏ khỏi Yêu thích'));
       await tester.pumpAndSettle();
       expect(find.text('Bỏ khỏi Yêu thích?'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Bỏ khỏi Yêu thích'));
@@ -924,11 +930,13 @@ void main() {
       rows = await env.db.select(env.db.tracks).get();
       expect(rows.single.inLibrary, 1);
 
-      // 5) Song menu ON when already in Library -> plain "Đã thêm vào Yêu thích" toast.
+      // 5) Song menu ON when already in Library -> toggles in place and shows
+      // plain "Đã thêm vào Yêu thích" toast.
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Thêm vào Yêu thích'));
+      await tester.tap(byMenuAction('Thêm vào Yêu thích'));
       await tester.pumpAndSettle();
+      expect(byMenuAction('Bỏ khỏi Yêu thích'), findsOneWidget);
       expect(find.text('Đã thêm vào Yêu thích'), findsOneWidget);
     },
   );
@@ -975,9 +983,10 @@ void main() {
       await tester.tap(byIconButton('Tùy chọn khác'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(byMenuAction('Thêm vào playlist…'), findsOneWidget);
       expect(find.text('Thêm vào thư viện'), findsNothing);
       expect(find.text('Bỏ khỏi thư viện'), findsNothing);
+      expect(find.text('Nâng cao'), findsNothing);
       expect(
         records.any(
           (r) =>
@@ -1034,9 +1043,10 @@ void main() {
       await tester.pump(menuLoadLimit + const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
-      expect(find.text('Thêm vào playlist…'), findsOneWidget);
+      expect(byMenuAction('Thêm vào playlist…'), findsOneWidget);
       expect(find.text('Thêm vào thư viện'), findsNothing);
       expect(find.text('Bỏ khỏi thư viện'), findsNothing);
+      expect(find.text('Nâng cao'), findsNothing);
       expect(
         records.any(
           (r) => r.message.contains('TimeoutException') && r.error == null,

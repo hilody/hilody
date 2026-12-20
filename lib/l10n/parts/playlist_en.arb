@@ -139,6 +139,7 @@
       }
     }
   },
+  "playlistMenuMove": "Move",
   "playlistMenuMoveUp": "Move up",
   "playlistMenuMoveDown": "Move down",
   "playlistMenuRemoveEntry": "Remove from playlist",

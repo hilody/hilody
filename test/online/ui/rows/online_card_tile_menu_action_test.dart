@@ -8,6 +8,7 @@ import 'package:hilody/src/online/state/search/online_play.dart';
 import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../support/icon_button_finders.dart';
 import '../menus/menu_support.dart';
 import '../online_ui_support.dart' show sourceId;
 
@@ -59,17 +60,18 @@ void main() {
       final perform = _action(tester);
       expect(perform, isNotNull);
       expect(find.text(_en.libraryShuffle), findsNothing);
-      expect(find.text(_en.libraryFavoriteAdd), findsNothing);
+      expect(byMenuAction(_en.libraryFavoriteAdd), findsNothing);
       perform!();
       await settleMenu(tester);
-      // Only the card menu has Shuffle; only the song menu has the favourite
-      // entry. Neither is on screen before the action is performed.
+      // Only the card menu has Shuffle; only the song menu has the sticky
+      // action bar with the favourite slot. Neither is on screen before the
+      // action is performed.
       if (kind == OnlineCardKind.track) {
-        expect(find.text(_en.libraryFavoriteAdd), findsOneWidget);
+        expect(byMenuAction(_en.libraryFavoriteAdd), findsOneWidget);
         expect(find.text(_en.libraryShuffle), findsNothing);
       } else {
         expect(find.text(_en.libraryShuffle), findsOneWidget);
-        expect(find.text(_en.libraryFavoriteAdd), findsNothing);
+        expect(byMenuAction(_en.libraryFavoriteAdd), findsNothing);
       }
       handle.dispose();
     });

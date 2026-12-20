@@ -1,13 +1,18 @@
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:hilody_ui/hilody_ui.dart';
 
-import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../playback/ui/track_block.dart';
 import '../../domain/browse/menu_targets.dart';
+import '../../domain/playlists/playlist_models.dart';
+import '../library_locations.dart';
 import '../membership/remove_from_library_flow.dart';
-import 'link_rows.dart' show linkPageFrom, songAlbumRow, songArtistRow;
+import 'copy_menu.dart';
+import 'go_to_menu.dart';
+import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
@@ -21,7 +26,6 @@ class OnlineMenuFacts {
   const OnlineMenuFacts({
     required this.state,
     required this.sourceName,
-    required this.copyLink,
     required this.openLink,
     this.links,
   });
@@ -36,54 +40,180 @@ class OnlineMenuFacts {
   /// or took too long (the linked rows are then left out).
   final OnlineSongLinks? links;
 
-  /// Copy / open the web link; the link is the argument.
-  final Future<void> Function(BuildContext context, String url) copyLink;
+  /// Open the web link; the link is the argument.
   final Future<void> Function(BuildContext context, String url) openLink;
 
   /// Play next / Add to queue only for a song that can play.
   bool get queueable => state == TrackSourceState.available;
 }
 
-/// The menu of an online song outside the Online tab: the library's song menu
-/// without file rows, in four groups:
+/// The menu of an online or cloud song accessed through [TrackInfo] (R), in
+/// the fixed group order:
 ///
-/// 1. Go to album · Go to artist (Library pages when [inLibrary]; plugin pages
-///    when not in Library for a plugin row; omitted for a non-plugin cloud row
-///    outside the Library)
-/// 2. Lyrics source
-/// 3. Add to playlist… · Favourite · Add / Remove from library · Select
-/// 4. Copy link · Open on the source (plugin rows only; disabled when the
-///    plugin was removed and a link is still known)
+/// - Group 2 (Save): ♥ · Add to playlist (when no bar), Add to library (when
+///   not yet in library)
+/// - Group 3 (This item): Lyrics source, Select (when no bar)
+/// - Group 3b (Go to + Copy): consolidated Go to (library destinations when
+///   [inLibrary], plugin pages when outside library) + Copy (cloud copies only
+///   title / artist / album; plugin uses `links.webLink` when fetched before
+///   opening, falls back to stored `remote.webUrl`, and omits Link when neither
+///   exists).
+/// - Group 4 (Advanced ›): A1 Source ("Open on <source>" for plugins),
+///   A4 Remove ("Remove from library" when [inLibrary])
+/// - Action bar (5 slots) when [useActionBar] and playable.
 MenuSpec buildOnlineSongMenuSpec({
   required TrackInfo info,
   required TrackLinks trackLinks,
   required bool favorite,
   required bool selected,
   required OnlineMenuFacts? facts,
+  CloudAccountState? cloud,
   required MenuOrigin origin,
   required MenuEnv env,
   bool inLibrary = false,
   String? lyricsLabel,
   Future<void> Function(BuildContext context)? openLyrics,
+  bool useActionBar = true,
 }) {
   final l10n = env.l10n;
   final id = info.id;
   final isCloudOnly = info.remote == null && info.cloudSourceUid != null;
   final pluginFacts = isCloudOnly ? null : facts;
   final links = pluginFacts?.links;
-  final sourceName = pluginFacts?.sourceName ?? trackLinks.sourceName;
+  final cloudState = isCloudOnly
+      ? effectiveCloudState(info, trackLinks, cloud)
+      : null;
+  final sourceName = isCloudOnly
+      ? (cloudState?.name ?? trackLinks.sourceName)
+      : (pluginFacts?.sourceName ?? trackLinks.sourceName);
+  final removed = pluginFacts?.state == TrackSourceState.removed;
+  final playable = pluginFacts == null || pluginFacts.queueable;
+  final hasBar = useActionBar && playable;
+  final trimmedSource = sourceName?.trim();
+  final nonEmptySource = trimmedSource == null || trimmedSource.isEmpty
+      ? null
+      : trimmedSource;
+  final headerBlock = isCloudOnly
+      ? (cloudState == null ? null : cloudTrackBlock(l10n, cloudState))
+      : (pluginFacts == null
+            ? null
+            : trackBlockOf(l10n, info, (
+                state: pluginFacts.state,
+                name: nonEmptySource,
+              )));
 
-  final goToGroups = <List<MenuItemSpec>>[
-    if (inLibrary)
-      [
-        ?songAlbumRow(trackLinks, origin, env, showWhenMissing: false),
-        songArtistRow(trackLinks.artists, l10n),
-      ]
-    else if (links != null)
-      ..._pageGroups(env, links),
-  ];
+  // Destinations for "Đi tới".
+  final goDestinations = <GoDestination>[];
+  if (inLibrary) {
+    final albumDest = albumGoDestination(
+      l10n,
+      links: trackLinks,
+      info: info,
+      origin: origin,
+    );
+    if (albumDest != null) goDestinations.add(albumDest);
+    if (trackLinks.artists.isEmpty) {
+      goDestinations.add(
+        GoDestination.missing(
+          kind: GoDestKind.artist,
+          reason: l10n.libraryMenuNoArtist,
+        ),
+      );
+    } else {
+      for (final a in trackLinks.artists) {
+        if (origin is ArtistOrigin && origin.key == a.key) continue;
+        goDestinations.add(
+          GoDestination(
+            kind: GoDestKind.artist,
+            name: a.name,
+            action: MenuAction.go(LibraryLocations.artist(a.key)),
+          ),
+        );
+      }
+    }
+    for (final a in trackLinks.albumArtists) {
+      if (origin is ArtistOrigin && origin.key == a.key) continue;
+      goDestinations.add(
+        GoDestination(
+          kind: GoDestKind.albumArtist,
+          name: a.name,
+          action: MenuAction.go(LibraryLocations.artist(a.key)),
+        ),
+      );
+    }
+  } else if (links != null) {
+    final album = links.album?.place;
+    if (album != null) {
+      goDestinations.add(
+        GoDestination(
+          kind: GoDestKind.album,
+          name: album.name,
+          action: MenuAction.go(album.location, extra: album.name),
+        ),
+      );
+    }
+    final seen = <String>{};
+    for (final piece in links.artists) {
+      final place = piece.place;
+      if (place != null && seen.add(place.location)) {
+        goDestinations.add(
+          GoDestination(
+            kind: GoDestKind.artist,
+            name: place.name,
+            action: MenuAction.go(place.location, extra: place.name),
+          ),
+        );
+      }
+    }
+  }
 
-  final libraryRow = inLibrary
+  final goResult = buildGoToRow(l10n, goDestinations);
+
+  final artistText = trackLinks.artists.isEmpty
+      ? info.artist
+      : trackLinks.artists.map((a) => a.name).join(', ');
+  // Copy fields: cloud songs have only title / artist / album (no "Artist –
+  // Title", path, or link). Plugin songs use links?.webLink if online facts
+  // loaded before opening, fall back to stored info.remote?.webUrl, and omit
+  // Link when neither exists.
+  final liveUrl = links?.webLink?.trim();
+  final storedUrl = info.remote?.webUrl?.trim();
+  final copyLinkUrl = isCloudOnly
+      ? null
+      : (liveUrl != null && liveUrl.isNotEmpty)
+      ? liveUrl
+      : (storedUrl != null && storedUrl.isNotEmpty)
+      ? storedUrl
+      : null;
+  final copyResult = buildCopyRow(
+    l10n,
+    songCopyFields(
+      title: info.title,
+      artist: artistText,
+      album: info.album,
+      webLink: copyLinkUrl,
+      sourceName: sourceName,
+      includeArtistTitle: !isCloudOnly,
+    ),
+  );
+
+  final pages = <String, MenuPageSpec>{
+    if (goResult.page != null) goToPageKey: goResult.page!,
+    if (copyResult.page != null) copyPageKey: copyResult.page!,
+  };
+
+  final lyricsRow = lyricsSourceRow(l10n, lyricsLabel, openLyrics);
+
+  // Advanced › A1 Source (Open on <source> for plugin songs).
+  final openOnRow = _openOnRow(
+    env,
+    info: info,
+    facts: pluginFacts,
+    links: links,
+    sourceName: sourceName,
+  );
+  // Advanced › A4 Remove ("Remove from library" when already in library).
+  final removeFromLibraryRow = inLibrary
       ? MenuItemSpec(
           MenuItemId.library,
           icon: KIcons.removeFromLibrary,
@@ -93,157 +223,132 @@ MenuSpec buildOnlineSongMenuSpec({
                 removeFromLibraryAndSay(ctx, [id], singleTitle: info.title),
           ),
         )
-      : MenuItemSpec(
-          MenuItemId.library,
-          icon: KIcons.addToLibrary,
-          title: l10n.libraryMenuAddToLibrary,
-          action: MenuAction.run((ctx) => addToLibraryAndSay(ctx, [id])),
-        );
+      : null;
 
-  final linkRows = _webLinkGroup(
-    l10n,
-    info: info,
-    facts: pluginFacts,
-    links: links,
-    sourceName: sourceName,
+  final advanced = <List<MenuItemSpec>>[
+    if (openOnRow != null) [openOnRow],
+    if (lyricsRow.soon) [lyricsRow],
+    if (removeFromLibraryRow != null) [removeFromLibraryRow],
+  ];
+
+  final playlistAction = MenuAction.addToPlaylist(
+    AddToPlaylistRequest(
+      tracks: [id],
+      sourceLabel: info.title,
+      excludePlaylistUid: origin is PlaylistOrigin ? origin.uid : null,
+    ),
   );
+  final selectAction = MenuAction.select(id, on: !selected);
 
-  final groups = <List<MenuItemSpec>>[
-    ...goToGroups,
-    [lyricsSourceRow(l10n, lyricsLabel, openLyrics)],
-    [
-      addToPlaylistRow(
-        l10n,
-        [id],
-        info.title,
-        excludePlaylistUid: origin is PlaylistOrigin ? origin.uid : null,
-      ),
+  // Root groups: 2 Save · 3 This item · 3b Go to + Copy · 4 Advanced.
+  final saveGroup = <MenuItemSpec>[
+    if (!hasBar) ...[
       MenuItemSpec(
         MenuItemId.favorite,
         icon: favorite ? KIcons.heartFilled : KIcons.heart,
         title: favorite ? l10n.libraryFavoriteRemove : l10n.libraryFavoriteAdd,
         action: MenuAction.favorite([id], on: !favorite),
       ),
-      libraryRow,
+      addToPlaylistRow(
+        l10n,
+        [id],
+        info.title,
+        excludePlaylistUid: origin is PlaylistOrigin ? origin.uid : null,
+      ),
+    ],
+    if (!inLibrary)
+      MenuItemSpec(
+        MenuItemId.library,
+        icon: KIcons.addToLibrary,
+        title: l10n.libraryMenuAddToLibrary,
+        action: MenuAction.run((ctx) => addToLibraryAndSay(ctx, [id])),
+      ),
+  ];
+  final itemGroup = <MenuItemSpec>[
+    if (!lyricsRow.soon) lyricsRow,
+    if (!hasBar)
       MenuItemSpec(
         MenuItemId.select,
         icon: selected ? KIcons.deselect : KIcons.select,
         title: selected ? l10n.libraryMenuDeselect : l10n.libraryMenuSelect,
-        action: MenuAction.select(id, on: !selected),
+        action: selectAction,
       ),
-    ],
-    if (linkRows.isNotEmpty) linkRows,
   ];
+  final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
+
   return MenuSpec(
     header: songMenuHeader(
       l10n,
       title: info.title,
       art: TrackArt.of(info),
-      artist: trackLinks.artists.isEmpty
-          ? info.artist
-          : trackLinks.artists.map((a) => a.name).join(', '),
-      album: info.album,
+      artist: artistText,
       remote: true,
       sourceName: sourceName,
       duration: info.durationMs == null
           ? null
           : Duration(milliseconds: info.durationMs!),
-      pluginGone: pluginFacts?.state == TrackSourceState.removed,
+      pluginGone: headerBlock == null && removed,
+      block: headerBlock,
     ),
-    groups: [
-      for (final g in groups)
-        if (g.isNotEmpty) g,
-    ],
-    // A song that cannot play has no footer: the queue would skip it.
-    queueIds: pluginFacts == null || pluginFacts.queueable ? [id] : const [],
+    groups: withAdvanced(
+      [saveGroup, itemGroup, goCopyGroup],
+      advanced,
+      l10n.libraryMenuAdvanced,
+    ),
+    advanced: advanced,
+    pages: pages,
+    // A song that cannot play has no queue footer: the queue would skip it.
+    queueIds: playable ? [id] : const [],
+    actionBar: hasBar
+        ? MenuActionBarSpec(
+            kind: MenuBarKind.song,
+            queueIds: [id],
+            favoriteIds: [id],
+            favoriteOn: favorite,
+            playlistAction: playlistAction,
+            selectAction: selectAction,
+            selected: selected,
+          )
+        : null,
     origin: origin,
-    // Close the menu when tapping ♥ can change Library membership: adding ♥
-    // to a song outside the Library (trigger adds it) or un-favoriting an
-    // online song (confirmation may remove it). Adding ♥ to a song already in
-    // the Library keeps the menu open with its live ♥ row.
-    favoriteClosesMenu: !inLibrary || favorite,
+    // Un-favoriting an online song closes the menu to show the confirmation
+    // dialog; adding ♥ on a song outside the library also closes because the
+    // DB trigger adds it to the library. Adding ♥ on an in-library song updates
+    // in place without closing.
+    favoriteClosesWhenOn: true,
+    favoriteClosesWhenOff: !inLibrary,
   );
 }
 
-List<MenuItemSpec> _webLinkGroup(
-  AppLocalizations l10n, {
+MenuItemSpec? _openOnRow(
+  MenuEnv env, {
   required TrackInfo info,
   required OnlineMenuFacts? facts,
   required OnlineSongLinks? links,
   required String? sourceName,
 }) {
-  if (facts == null || sourceName == null) return const [];
+  if (facts == null || sourceName == null) return null;
+  final l10n = env.l10n;
   final removed = facts.state == TrackSourceState.removed;
   if (removed) {
     final storedUrl = info.remote?.webUrl;
     final knownLink =
         links?.webLink ??
         (storedUrl != null && storedUrl.isNotEmpty ? storedUrl : null);
-    if (knownLink == null) return const [];
-    return [
-      for (final row in webLinkRows(
-        l10n,
-        sourceName: sourceName,
-        copy: (_) async {},
-        open: (_) async {},
-      ))
-        MenuItemSpec(row.id, icon: row.icon, title: row.title, enabled: false),
-    ];
+    if (knownLink == null) return null;
+    return openOnSourceRow(
+      l10n,
+      sourceName: sourceName,
+      open: null,
+      enabled: false,
+      subtitle: l10n.libraryMenuPluginGone(sourceName),
+    );
   }
   final url = links?.webLink;
-  if (url == null) return const [];
-  return webLinkRows(
+  if (url == null) return null;
+  return openOnSourceRow(
     l10n,
     sourceName: sourceName,
-    copy: (ctx) => facts.copyLink(ctx, url),
     open: (ctx) => facts.openLink(ctx, url),
   );
-}
-
-/// "Go to album" and "Go to artist" of the pages the plugin can open: one row
-/// per kind, the group is empty when there is none.
-List<List<MenuItemSpec>> _pageGroups(MenuEnv env, OnlineSongLinks links) {
-  final l10n = env.l10n;
-  // One place per artist page, the first name that links to it.
-  final artists = <OnlinePlace>[];
-  for (final piece in links.artists) {
-    final place = piece.place;
-    if (place != null && !artists.any((p) => p.location == place.location)) {
-      artists.add(place);
-    }
-  }
-  final album = links.album?.place;
-  return [
-    [
-      if (album != null)
-        MenuItemSpec(
-          MenuItemId.goAlbum,
-          icon: KIcons.album,
-          title: l10n.onlineGoToAlbum(album.name),
-          action: MenuAction.go(album.location, extra: album.name),
-        ),
-      if (artists.length == 1)
-        MenuItemSpec(
-          MenuItemId.goArtist,
-          icon: KIcons.artists,
-          title: l10n.onlineGoToArtist(artists.single.name),
-          action: MenuAction.go(
-            artists.single.location,
-            extra: artists.single.name,
-          ),
-        )
-      else if (artists.length > 1)
-        MenuItemSpec(
-          MenuItemId.goArtist,
-          icon: KIcons.artistsMany,
-          title: l10n.libraryMenuGoArtist,
-          subtitle: l10n.libraryArtistCount(artists.length),
-          chips: [
-            for (final p in artists)
-              MenuChipSpec(p.name, MenuAction.go(p.location, extra: p.name)),
-          ],
-          chipsOpen: artists.length < linkPageFrom,
-        ),
-    ],
-  ];
 }

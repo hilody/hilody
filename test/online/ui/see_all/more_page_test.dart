@@ -8,6 +8,7 @@ import 'package:hilody/src/online/ui/rows/online_card_tile.dart';
 import 'package:hilody/src/online/ui/rows/online_card_row.dart';
 import 'package:hilody/src/online/ui/states/paged_list_skeleton.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart' show InkWell;
 
 import '../../../../packages/hilody_ui/test/support/finders.dart'
     show byIconButton;
@@ -361,12 +362,21 @@ void main() {
       );
       await tester.tap(find.byType(KMoreButton).first);
       await settleMenu(tester);
-      expect(find.text('Đi tới nghệ sĩ: The Weeknd'), findsNothing);
+      expect(find.text('Đi tới nghệ sĩ'), findsNothing);
+      expect(find.text('Đi tới'), findsNothing);
       await tester.tapAt(const Offset(2, 2));
       await settleMenu(tester);
       await tester.tap(find.byType(KMoreButton).last);
       await settleMenu(tester);
-      expect(find.text('Đi tới nghệ sĩ: Daft Punk'), findsOneWidget);
+      final row = find.ancestor(
+        of: find.text('Đi tới nghệ sĩ'),
+        matching: find.byType(InkWell),
+      );
+      expect(row, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.text('Daft Punk')),
+        findsOneWidget,
+      );
     });
   });
 }

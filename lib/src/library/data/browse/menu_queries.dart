@@ -19,6 +19,7 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
   final row = await db
       .customSelect(
         'SELECT t.source_id, s.uid AS source_uid, s.name AS source_name, '
+        's.deleted_at IS NOT NULL AS source_removed, '
         't.album, t.album_artist, t.album_display_artist, t.album_artist_key, t.album_title_key, '
         '(SELECT aa.artist_key FROM track_album_artists aa '
         'WHERE aa.track_id = t.id ORDER BY aa.position LIMIT 1) AS owner_key, '
@@ -95,6 +96,7 @@ Future<TrackLinks?> trackLinks(AppDatabase db, TrackId id) async {
         ? null
         : trackFilePath(row.readNullable<String>('mount_root'), path),
     sourceName: row.read<String>('source_name'),
+    sourceRemoved: row.read<bool>('source_removed'),
   );
 }
 

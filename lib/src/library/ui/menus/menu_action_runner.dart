@@ -109,14 +109,7 @@ class MenuActionRunner {
           ),
         );
       case CopyAction(:final text):
-        final done = await _guard(
-          'copying a path',
-          _l10n.libraryMenuCopyFailed,
-          () => Clipboard.setData(ClipboardData(text: text)),
-        );
-        if (done && _context.mounted) {
-          showAppSnackBar(_context, _l10n.libraryMenuPathCopied);
-        }
+        await _copyText(text);
       case RevealAction(:final path):
         final message = _l10n.libraryMenuRevealFailed;
         await _guard('revealing $path', message, () async {
@@ -208,6 +201,18 @@ class MenuActionRunner {
     });
     if (done && _context.mounted) {
       showAppSnackBar(_context, _l10n.libraryMenuQueued);
+    }
+  }
+
+  /// Copies [text] to the clipboard and shows the "Copied" snackbar.
+  Future<void> _copyText(String text) async {
+    final done = await _guard(
+      'copying text',
+      _l10n.libraryMenuCopyFailed,
+      () => Clipboard.setData(ClipboardData(text: text)),
+    );
+    if (done && _context.mounted) {
+      showAppSnackBar(_context, _l10n.libraryMenuCopied);
     }
   }
 

@@ -226,7 +226,7 @@ void main() {
     picker
       ..next = image
       ..gate = Completer<void>();
-    await tester.tap(find.text('Choose image…'));
+    await tester.tap(find.text('Choose image from device…'));
     await tester.pump();
     for (final s in [
       AppLifecycleState.inactive,

@@ -37,17 +37,18 @@ MenuSpec _menu({bool allFavorite = false, int count = 4, SongKinds? kinds}) =>
     );
 
 void main() {
-  test('header, rows and queue ids', () {
+  test('header, rows and action bar', () {
     final spec = _menu();
     expect(spec.header.title, '4 songs selected');
     expect(spec.header.subtitle, '12 min');
-    expect(rowIds(spec.groups), [
-      MenuItemId.shuffle,
-      MenuItemId.favorite,
+    expect(rowIds(spec.groups), [MenuItemId.shuffle, MenuItemId.advanced]);
+    expect(rowIds(spec.advanced), [
       MenuItemId.ai,
-      MenuItemId.advanced,
+      MenuItemId.hide,
+      MenuItemId.delete,
     ]);
-    expect(rowIds(spec.advanced), [MenuItemId.hide, MenuItemId.delete]);
+    expect(spec.actionBar?.kind, MenuBarKind.collection);
+    expect(spec.actionBar?.playlistDisabledReason, 'In the selection bar');
     expect(spec.queueIds, trackIds(4));
     expect(rowOf(spec, MenuItemId.delete).subtitle, '4 files');
     expect(rowOf(spec, MenuItemId.ai).pro, isFalse);
@@ -60,14 +61,11 @@ void main() {
     expect(action.context.kind, PlayContextKind.selection);
   });
 
-  test('favorite adds, or removes when all are favorites', () {
-    expect(
-      rowOf(_menu(), MenuItemId.favorite).action,
-      MenuAction.favorite(trackIds(4), on: true),
-    );
-    final all = rowOf(_menu(allFavorite: true), MenuItemId.favorite);
-    expect(all.action, MenuAction.favorite(trackIds(4), on: false));
-    expect(all.title, 'Remove from favorites');
+  test('favorite bar reflects allFavorite state', () {
+    expect(_menu().actionBar!.favoriteOn, isFalse);
+    expect(_menu().actionBar!.favoriteIds, trackIds(4));
+    final all = _menu(allFavorite: true);
+    expect(all.actionBar!.favoriteOn, isTrue);
   });
 
   test('track actions compare their id lists by element', () {
@@ -96,7 +94,11 @@ void main() {
       expect(rowOf(local, MenuItemId.hide).action, isA<RunAction>());
 
       final mixed = _menu(kinds: (local: 3, remote: 1));
-      expect(rowIds(mixed.advanced), [MenuItemId.hide, MenuItemId.delete]);
+      expect(rowIds(mixed.advanced), [
+        MenuItemId.ai,
+        MenuItemId.hide,
+        MenuItemId.delete,
+      ]);
       expect(rowOf(mixed, MenuItemId.hide).active, isTrue);
       expect(
         rowOf(mixed, MenuItemId.hide).subtitle,
@@ -105,7 +107,7 @@ void main() {
       expect(rowOf(mixed, MenuItemId.delete).subtitle, '3 files');
 
       final onlineOnly = _menu(count: 3, kinds: (local: 0, remote: 3));
-      expect(rowIds(onlineOnly.advanced), [MenuItemId.library]);
+      expect(rowIds(onlineOnly.advanced), [MenuItemId.ai, MenuItemId.library]);
       final remove = rowOf(onlineOnly, MenuItemId.library);
       expect(remove.title, 'Remove from library');
       expect(remove.subtitle, '3 online songs');
@@ -114,8 +116,7 @@ void main() {
       expect(hasRow(onlineOnly, MenuItemId.delete), isFalse);
 
       final noneInLibrary = _menu(count: 1, kinds: (local: 0, remote: 0));
-      expect(noneInLibrary.advanced, isEmpty);
-      expect(hasRow(noneInLibrary, MenuItemId.advanced), isFalse);
+      expect(rowIds(noneInLibrary.advanced), [MenuItemId.ai]);
       expect(hasRow(noneInLibrary, MenuItemId.hide), isFalse);
       expect(hasRow(noneInLibrary, MenuItemId.delete), isFalse);
       expect(hasRow(noneInLibrary, MenuItemId.library), isFalse);

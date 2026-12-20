@@ -62,8 +62,8 @@ void main() {
         await tester.tap(byIconButton('Copy path'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('Path copied'), findsOneWidget);
-        _expectOnTop(tester, find.text('Path copied'));
+        expect(find.text('Copied'), findsOneWidget);
+        _expectOnTop(tester, find.text('Copied'));
         await tester.pump(const Duration(seconds: 5));
       });
     }
@@ -174,7 +174,7 @@ void main() {
       await tester.tap(byIconButton('Copy path'));
       await tester.pump();
       expect(_copied(tester), ['/home/u/Music/Blue/01 - Song.flac']);
-      expect(find.text('Path copied'), findsOneWidget);
+      expect(find.text('Copied'), findsOneWidget);
       // The phone has no "open in file manager".
       expect(find.byIcon(KIcons.folderOpen), findsNothing);
       await tester.pump(const Duration(seconds: 5));

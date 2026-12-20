@@ -116,10 +116,11 @@ void main() {
       find.descendant(of: _sheet(), matching: find.text('Amber 1')),
       findsOneWidget,
     );
-    expect(find.text('Go to album'), findsOneWidget);
-    expect(find.text('Add to favorites'), findsWidgets);
-    expect(find.text('Play next'), findsOneWidget);
-    expect(find.text('Add to queue'), findsOneWidget);
+    expect(find.text('Go to'), findsOneWidget);
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Favorite'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+    expect(find.text('Queue'), findsOneWidget);
     await unmountApp(tester);
   });
 
@@ -204,7 +205,7 @@ void main() {
     await pumpMenu(tester);
     await _tapAdvanced(tester);
     expect(find.text('Remove from library'), findsOneWidget);
-    expect(find.text('Go to album'), findsOneWidget);
+    expect(find.text('Go to'), findsOneWidget);
     await tester.tap(find.byType(KSheetBackHeader));
     await pumpMenu(tester);
     // Back lands where the page was left: Advanced is still in view.
@@ -237,7 +238,7 @@ void main() {
         .customSelect("SELECT COUNT(*) AS n FROM tracks WHERE album = 'Amber'")
         .getSingle();
     expect(count.read<int>('n'), 5);
-    await tester.tap(find.text('Play next'));
+    await tester.tap(find.text('Next'));
     await pumpMenu(tester);
     final call = playback.calls.single as PlayNextCall;
     expect(call.tracks.length, 3);
@@ -251,17 +252,23 @@ void main() {
     // Grid cards have no ⋮: long press opens the card's menu.
     await tester.longPress(find.byType(AlbumCard).first);
     await pumpMenu(tester);
-    await tester.tap(find.text('Add to queue'));
+    await tester.tap(find.text('Queue'));
     await pumpMenu(tester);
     expect(playback.calls.last, isA<EnqueueCall>());
     expect(find.text('Added to queue'), findsOneWidget);
     await unmountApp(tester);
   });
 
-  testWidgets('dimmed rows are inert and say "coming soon"', (tester) async {
+  testWidgets('dimmed rows live inside Advanced and say "coming soon"', (
+    tester,
+  ) async {
     final playback = FakePlaybackCommands();
     await _pump(tester, playback: playback);
     await tester.tap(_firstMore());
+    await pumpMenu(tester);
+    // Root menu has no "Coming soon" rows.
+    expect(find.text('Coming soon'), findsNothing);
+    await tester.tap(find.text('Advanced'));
     await pumpMenu(tester);
     expect(find.text('Coming soon'), findsWidgets);
     await tester.tap(find.text('Edit song info'));
@@ -277,7 +284,9 @@ void main() {
     final h = await _pump(tester);
     await tester.tap(_firstMore());
     await pumpMenu(tester);
-    await tester.tap(find.text('Go to artist'));
+    await tester.tap(find.text('Go to'));
+    await pumpMenu(tester);
+    await tester.tap(find.text('Yan').last);
     await pumpMenu(tester);
     await h.settle(tester);
     final artist = ArtistKey(groupKey('Yan'));
@@ -298,33 +307,36 @@ void main() {
     await h.settle(tester);
     await tester.tap(_firstMore());
     await pumpMenu(tester);
-    expect(find.text('Go to album'), findsNothing);
-    expect(find.text('Go to artist'), findsOneWidget);
+    await tester.tap(find.text('Go to'));
+    await pumpMenu(tester);
+    expect(find.text('Album'), findsNothing);
+    expect(find.text('Artist'), findsOneWidget);
     await unmountApp(tester);
   });
 
-  testWidgets('the ♥ row sets the favorite of the captured track', (
+  testWidgets('the ♥ bar action sets the favorite of the captured track', (
     tester,
   ) async {
     await _pump(tester);
     await tester.tap(_firstMore());
     await pumpMenu(tester);
     await tester.tap(
-      find.descendant(of: _sheet(), matching: find.text('Add to favorites')),
+      find.descendant(of: _sheet(), matching: find.text('Favorite')),
     );
     await pumpMenu(tester);
     // The heart toggles in place. Close the sheet before reopening it.
     expect(_sheet(), findsOneWidget);
+    expect(
+      find.descendant(of: _sheet(), matching: find.text('Favorited')),
+      findsOneWidget,
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await pumpMenu(tester);
     expect(_sheet(), findsNothing);
     await tester.tap(_firstMore());
     await pumpMenu(tester);
     expect(
-      find.descendant(
-        of: _sheet(),
-        matching: find.text('Remove from favorites'),
-      ),
+      find.descendant(of: _sheet(), matching: find.text('Favorited')),
       findsOneWidget,
     );
     await unmountApp(tester);

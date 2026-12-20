@@ -7,6 +7,7 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/menu_targets.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
@@ -65,7 +66,6 @@ const _noLink = OnlineSongLinks(
   album: OnlineAlbum('After Hours', place: _albumPlace),
 );
 
-final _copied = <String>[];
 final _opened = <String>[];
 
 OnlineMenuFacts _facts(
@@ -76,7 +76,6 @@ OnlineMenuFacts _facts(
   state: state,
   sourceName: name,
   links: links,
-  copyLink: (BuildContext _, String url) async => _copied.add(url),
   openLink: (BuildContext _, String url) async => _opened.add(url),
 );
 
@@ -129,130 +128,199 @@ List<List<MenuItemId>> _ids(MenuSpec s) => [
   for (final g in s.groups) [for (final i in g) i.id],
 ];
 
-const _actions = [
-  MenuItemId.playlist,
-  MenuItemId.favorite,
-  MenuItemId.library,
-  MenuItemId.select,
-];
-
 void main() {
   setUp(() {
-    _copied.clear();
     _opened.clear();
   });
 
-  test('a playable song not in library has the four groups in spec order', () {
-    final spec = _menu(_facts(TrackSourceState.available, _full));
-    expect(_ids(spec), [
-      [MenuItemId.goAlbum, MenuItemId.goArtist],
-      [MenuItemId.lyrics],
-      _actions,
-      [MenuItemId.copyLink, MenuItemId.openOnSource],
-    ]);
-    expect(spec.queueIds, [TrackId(1)]);
-    expect(spec.advanced, isEmpty);
-    expect(spec.header.note, 'Audius · 3:20');
-    final lib = rowOf(spec, MenuItemId.library);
-    expect(lib.title, 'Add to library');
-    expect(lib.icon, KIcons.addToLibrary);
-    expect(lib.active, isTrue);
-  });
+  test(
+    'a playable song not in library uses canonical group order with action bar',
+    () {
+      final spec = _menu(_facts(TrackSourceState.available, _full));
+      expect(_ids(spec), [
+        [MenuItemId.library],
+        [MenuItemId.goTo, MenuItemId.copy],
+        [MenuItemId.advanced],
+      ]);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.openOnSource,
+        MenuItemId.lyrics,
+      ]);
+      expect(spec.actionBar?.kind, MenuBarKind.song);
+      expect(spec.queueIds, [TrackId(1)]);
+      expect(spec.header.note, '3:20 · Audius');
+      final lib = rowOf(spec, MenuItemId.library);
+      expect(lib.title, 'Add to library');
+      expect(lib.icon, KIcons.addToLibrary);
+      expect(lib.active, isTrue);
+    },
+  );
 
-  test('plugin song in library uses Library go-to links and Remove row', () {
-    final spec = _menu(
-      _facts(TrackSourceState.available, _full),
-      inLibrary: true,
-    );
-    expect(_ids(spec), [
-      [MenuItemId.goAlbum, MenuItemId.goArtist],
-      [MenuItemId.lyrics],
-      _actions,
-      [MenuItemId.copyLink, MenuItemId.openOnSource],
-    ]);
-    expect(
-      rowOf(spec, MenuItemId.goAlbum).action,
-      MenuAction.go(LibraryLocations.album(albumKeyOf('After Hours', 'Miles'))),
-    );
-    expect(
-      rowOf(spec, MenuItemId.goArtist).action,
-      MenuAction.go(LibraryLocations.artist(ArtistKey(groupKey('The Weeknd')))),
-    );
-    final lib = rowOf(spec, MenuItemId.library);
-    expect(lib.title, 'Remove from library');
-    expect(lib.icon, KIcons.removeFromLibrary);
-    expect(lib.active, isTrue);
-  });
+  test(
+    'plugin song in library uses Library go-to links and Remove in Advanced A4',
+    () {
+      final spec = _menu(
+        _facts(TrackSourceState.available, _full),
+        inLibrary: true,
+      );
+      expect(_ids(spec), [
+        [MenuItemId.goTo, MenuItemId.copy],
+        [MenuItemId.advanced],
+      ]);
+      expect(rowIds(spec.advanced), [
+        MenuItemId.openOnSource,
+        MenuItemId.lyrics,
+        MenuItemId.library,
+      ]);
+      expect(
+        goLocations(spec),
+        containsAll([
+          LibraryLocations.album(albumKeyOf('After Hours', 'Miles')),
+          LibraryLocations.artist(ArtistKey(groupKey('The Weeknd'))),
+        ]),
+      );
+      final lib = rowOf(spec, MenuItemId.library);
+      expect(lib.title, 'Remove from library');
+      expect(lib.icon, KIcons.removeFromLibrary);
+      expect(lib.active, isTrue);
+    },
+  );
 
-  test('in-library online song omits album row when missing or on its own album page', () {
+  test('in-library online song omits album from Go to when missing or on its own album page', () {
     final noAlbum = _menu(
       _facts(TrackSourceState.available, _full),
       inLibrary: true,
       album: null,
     );
-    expect(hasRow(noAlbum, MenuItemId.goAlbum), isFalse);
-    expect(hasRow(noAlbum, MenuItemId.goArtist), isTrue);
+    expect(rowOf(noAlbum, MenuItemId.goTo).page, isNull);
+    expect(
+      rowOf(noAlbum, MenuItemId.goTo).action,
+      MenuAction.go(LibraryLocations.artist(ArtistKey(groupKey('The Weeknd')))),
+    );
 
     final ownAlbum = _menu(
       _facts(TrackSourceState.available, _full),
       inLibrary: true,
       origin: MenuOrigin.album(albumKeyOf('After Hours', 'Miles')),
     );
-    expect(hasRow(ownAlbum, MenuItemId.goAlbum), isFalse);
-    expect(hasRow(ownAlbum, MenuItemId.goArtist), isTrue);
+    expect(rowOf(ownAlbum, MenuItemId.goTo).page, isNull);
+    expect(
+      rowOf(ownAlbum, MenuItemId.goTo).action,
+      MenuAction.go(LibraryLocations.artist(ArtistKey(groupKey('The Weeknd')))),
+    );
   });
 
-  test(
-    'not-in-library go-to rows open the plugin pages with the name as extra',
-    () {
-      final spec = _menu(_facts(TrackSourceState.available, _full));
-      final artist = rowOf(spec, MenuItemId.goArtist);
-      expect(artist.title, 'Go to artist: The Weeknd');
-      expect(
-        artist.action,
-        const MenuAction.go('/online/a/1', extra: 'The Weeknd'),
-      );
-      final album = rowOf(spec, MenuItemId.goAlbum);
-      expect(album.title, 'Go to album: After Hours');
-      expect(
-        album.action,
-        const MenuAction.go('/online/al/9', extra: 'After Hours'),
-      );
-    },
-  );
+  test('in-library online song with albumKey and empty title keeps Album destination with untitled fallback', () {
+    final key = albumKeyOf('After Hours', 'The Weeknd');
+    final info = TrackInfo(
+      id: TrackId(1),
+      title: 'Blinding Lights',
+      status: TrackAvailability.remote,
+      relPath: 'x',
+      artist: 'The Weeknd',
+      album: '',
+      durationMs: 200000,
+      remote: const RemoteTrackInfo(
+        sourceId: 2,
+        installId: 'audius',
+        locator: 'x',
+      ),
+    );
+    final withArtist = buildSongMenu(
+      SongMenuData(
+        info: info,
+        links: TrackLinks(
+          albumKey: key,
+          albumTitle: '',
+          artists: [ArtistRef(ArtistKey(groupKey('The Weeknd')), 'The Weeknd')],
+          albumArtists: const [],
+          folder: null,
+          sourceName: 'Audius',
+        ),
+        favorite: false,
+        selected: false,
+        inLibrary: true,
+        online: _facts(TrackSourceState.available, _full),
+      ),
+      const MenuOrigin.list(),
+      env(),
+    );
+    final goRows = withArtist.pages[goToPageKey]!.groups.single;
+    expect(goRows.first.title, l10n.libraryMenuUntitledAlbum);
+    expect(goRows.first.action, MenuAction.go(LibraryLocations.album(key)));
 
-  test(
-    'several artists with pages are chips; one that has none is left out',
-    () {
-      const links = OnlineSongLinks(
-        artists: [
-          OnlineTextPiece(
-            'A',
-            place: OnlinePlace(location: '/a', name: 'A'),
-          ),
-          OnlineTextPiece(' & B', place: null),
-          OnlineTextPiece(
-            'C',
-            place: OnlinePlace(location: '/c', name: 'C'),
-          ),
-        ],
-      );
-      final row = rowOf(
-        _menu(_facts(TrackSourceState.available, links)),
-        MenuItemId.goArtist,
-      );
-      expect(row.chips.map((c) => c.label), ['A', 'C']);
-      expect(row.chips.first.action, const MenuAction.go('/a', extra: 'A'));
-    },
-  );
+    // Sole destination when artist is also missing -> direct Go to album row.
+    final soleAlbum = buildSongMenu(
+      SongMenuData(
+        info: info,
+        links: TrackLinks(
+          albumKey: key,
+          albumTitle: '',
+          artists: const [],
+          albumArtists: const [],
+          folder: null,
+          sourceName: 'Audius',
+        ),
+        favorite: false,
+        selected: false,
+        inLibrary: true,
+        online: _facts(TrackSourceState.available, _full),
+      ),
+      const MenuOrigin.list(),
+      env(),
+    );
+    final goRow = rowOf(soleAlbum, MenuItemId.goTo);
+    expect(goRow.page, isNull);
+    expect(goRow.title, l10n.libraryMenuGoAlbum);
+    expect(goRow.subtitle, l10n.libraryMenuUntitledAlbum);
+    expect(goRow.action, MenuAction.go(LibraryLocations.album(key)));
+  });
+
+  test('not-in-library Go to sub-page opens the plugin pages with the name as extra', () {
+    final spec = _menu(_facts(TrackSourceState.available, _full));
+    final rows = spec.pages[goToPageKey]!.groups.single;
+    expect(rows.map((r) => r.title), ['After Hours', 'The Weeknd']);
+    expect(
+      rows[0].action,
+      const MenuAction.go('/online/al/9', extra: 'After Hours'),
+    );
+    expect(
+      rows[1].action,
+      const MenuAction.go('/online/a/1', extra: 'The Weeknd'),
+    );
+  });
+
+  test('several artists with pages are rows in Go to sub-page; one with none is left out', () {
+    const links = OnlineSongLinks(
+      artists: [
+        OnlineTextPiece(
+          'A',
+          place: OnlinePlace(location: '/a', name: 'A'),
+        ),
+        OnlineTextPiece(' & B', place: null),
+        OnlineTextPiece(
+          'C',
+          place: OnlinePlace(location: '/c', name: 'C'),
+        ),
+      ],
+    );
+    final spec = _menu(_facts(TrackSourceState.available, links));
+    final rows = spec.pages[goToPageKey]!.groups.single;
+    expect(rows.map((r) => r.title), ['A', 'C']);
+    expect(rows.first.action, const MenuAction.go('/a', extra: 'A'));
+  });
 
   testWidgets(
-    'copy and open hand the link to the app, the row says the source',
+    'copy sub-page has the link and open hands the link to the app with source name',
     (tester) async {
       final spec = _menu(
         _facts(TrackSourceState.available, _full, name: 'Audius'),
       );
-      final copy = rowOf(spec, MenuItemId.copyLink);
+      final copyRows = spec.pages[copyPageKey]!.groups.single;
+      expect(
+        copyRows.map((r) => r.action),
+        contains(const MenuAction.copy(_web)),
+      );
       final open = rowOf(spec, MenuItemId.openOnSource);
       expect(open.title, 'Open on Audius');
       late BuildContext context;
@@ -264,72 +332,81 @@ void main() {
           },
         ),
       );
-      await (copy.action! as RunAction).run(context);
       await (open.action! as RunAction).run(context);
-      expect(_copied, [_web]);
       expect(_opened, [_web]);
     },
   );
 
-  test('a removed plugin shows copy/open disabled when a link is known and keeps library enabled', () {
+  test('a removed plugin keeps stored link in Copy, dims Open on source, and keeps Remove in Advanced', () {
     final spec = _menu(
       _facts(TrackSourceState.removed, _plainLink),
       inLibrary: true,
     );
     expect(_ids(spec), [
-      [MenuItemId.goAlbum, MenuItemId.goArtist],
-      [MenuItemId.lyrics],
-      _actions,
-      [MenuItemId.copyLink, MenuItemId.openOnSource],
+      [MenuItemId.favorite, MenuItemId.playlist],
+      [MenuItemId.select],
+      [MenuItemId.goTo, MenuItemId.copy],
+      [MenuItemId.advanced],
     ]);
-    expect(rowOf(spec, MenuItemId.copyLink).enabled, isFalse);
-    expect(rowOf(spec, MenuItemId.copyLink).action, isNull);
+    expect(spec.actionBar, isNull);
+    expect(
+      spec.pages[copyPageKey]!.groups.single.map((r) => r.action),
+      contains(const MenuAction.copy(_web)),
+    );
     expect(rowOf(spec, MenuItemId.openOnSource).enabled, isFalse);
     expect(rowOf(spec, MenuItemId.openOnSource).action, isNull);
     expect(rowOf(spec, MenuItemId.library).enabled, isTrue);
     expect(rowOf(spec, MenuItemId.library).title, 'Remove from library');
     expect(spec.queueIds, isEmpty);
-    expect(spec.header.note, 'Plugin removed · Audius');
+    expect(spec.header.note, '3:20 · Plugin removed · Audius');
+    expect(spec.header.noteDanger, isTrue);
 
-    // Fallback to remote.webUrl when port links are null.
+    // Fallback to remote.webUrl when port links are null (removed or not yet loaded).
     final fallback = _menu(
       _facts(TrackSourceState.removed, null),
       webUrl: _web,
     );
-    expect(rowOf(fallback, MenuItemId.copyLink).enabled, isFalse);
     expect(rowOf(fallback, MenuItemId.openOnSource).enabled, isFalse);
+    expect(
+      fallback.pages[copyPageKey]!.groups.single.map((r) => r.action),
+      contains(const MenuAction.copy(_web)),
+    );
 
-    // No link known at all -> link rows stay out.
+    final pendingWithStored = _menu(null, webUrl: _web);
+    expect(
+      pendingWithStored.pages[copyPageKey]!.groups.single.map((r) => r.action),
+      contains(const MenuAction.copy(_web)),
+    );
+
+    // No link known at all -> openOnSource and Copy link stay out.
     final none = _menu(_facts(TrackSourceState.removed, _noLink));
-    expect(hasRow(none, MenuItemId.copyLink), isFalse);
     expect(hasRow(none, MenuItemId.openOnSource), isFalse);
+    expect(
+      none.pages[copyPageKey]!.groups.single.map((r) => r.title),
+      isNot(contains(_web)),
+    );
   });
 
-  test(
-    'cloud row in library gets Library go-to and Remove, never web links',
-    () {
-      final spec = _menu(null, isCloud: true, inLibrary: true);
-      expect(_ids(spec), [
-        [MenuItemId.goAlbum, MenuItemId.goArtist],
-        [MenuItemId.lyrics],
-        _actions,
-      ]);
-      expect(hasRow(spec, MenuItemId.copyLink), isFalse);
-      expect(hasRow(spec, MenuItemId.openOnSource), isFalse);
-      expect(hasRow(spec, MenuItemId.radio), isFalse);
-      expect(rowOf(spec, MenuItemId.library).title, 'Remove from library');
-    },
-  );
+  test('cloud row in library gets Library go-to and Remove in Advanced, never web links', () {
+    final spec = _menu(null, isCloud: true, inLibrary: true);
+    expect(_ids(spec), [
+      [MenuItemId.goTo, MenuItemId.copy],
+      [MenuItemId.advanced],
+    ]);
+    expect(rowIds(spec.advanced), [MenuItemId.lyrics, MenuItemId.library]);
+    expect(hasRow(spec, MenuItemId.openOnSource), isFalse);
+    expect(hasRow(spec, MenuItemId.radio), isFalse);
+    expect(rowOf(spec, MenuItemId.library).title, 'Remove from library');
+  });
 
   test('cloud row not in library gets no go-to, no web links, and Add row', () {
     final spec = _menu(null, isCloud: true, inLibrary: false);
     expect(_ids(spec), [
-      [MenuItemId.lyrics],
-      _actions,
+      [MenuItemId.library],
+      [MenuItemId.copy],
+      [MenuItemId.advanced],
     ]);
-    expect(hasRow(spec, MenuItemId.goAlbum), isFalse);
-    expect(hasRow(spec, MenuItemId.goArtist), isFalse);
-    expect(hasRow(spec, MenuItemId.copyLink), isFalse);
+    expect(hasRow(spec, MenuItemId.goTo), isFalse);
     expect(hasRow(spec, MenuItemId.openOnSource), isFalse);
     expect(hasRow(spec, MenuItemId.radio), isFalse);
     expect(rowOf(spec, MenuItemId.library).title, 'Add to library');
@@ -341,60 +418,72 @@ void main() {
       isCloud: true,
       inLibrary: false,
     );
-    expect(hasRow(outSpec, MenuItemId.goAlbum), isFalse);
-    expect(hasRow(outSpec, MenuItemId.goArtist), isFalse);
-    expect(hasRow(outSpec, MenuItemId.copyLink), isFalse);
+    expect(hasRow(outSpec, MenuItemId.goTo), isFalse);
     expect(hasRow(outSpec, MenuItemId.openOnSource), isFalse);
-    expect(outSpec.header.note, 'Navidrome · 3:20');
+    expect(outSpec.header.note, '3:20 · Navidrome');
 
     final inSpec = _menu(
       _facts(TrackSourceState.removed, _plainLink, name: 'Audius'),
       isCloud: true,
       inLibrary: true,
     );
-    expect(hasRow(inSpec, MenuItemId.copyLink), isFalse);
     expect(hasRow(inSpec, MenuItemId.openOnSource), isFalse);
     expect(inSpec.queueIds, [TrackId(1)]);
-    expect(inSpec.header.note, 'Navidrome · 3:20');
+    expect(inSpec.header.note, '3:20 · Navidrome');
   });
 
-  test('a locked source: no footer, shows only the source name', () {
-    final spec = _menu(_facts(TrackSourceState.locked, _full));
-    expect(spec.queueIds, isEmpty);
-    expect(spec.header.note, 'Audius · 3:20');
-    expect(hasRow(spec, MenuItemId.select), isTrue);
-  });
+  test(
+    'a locked source: no footer/bar, shows Select in body and source name',
+    () {
+      final spec = _menu(_facts(TrackSourceState.locked, _full));
+      expect(spec.queueIds, isEmpty);
+      expect(spec.actionBar, isNull);
+      expect(spec.header.note, '3:20 · Audius');
+      expect(hasRow(spec, MenuItemId.select), isTrue);
+    },
+  );
 
-  test('an old row without ids has no go-to rows when not in library', () {
-    final spec = _menu(_facts(TrackSourceState.available, _oldRow));
-    expect(hasRow(spec, MenuItemId.goArtist), isFalse);
-    expect(hasRow(spec, MenuItemId.goAlbum), isFalse);
-    expect(hasRow(spec, MenuItemId.copyLink), isTrue);
-  });
+  test(
+    'an old row without ids has no Go to when not in library, keeps Copy link',
+    () {
+      final spec = _menu(_facts(TrackSourceState.available, _oldRow));
+      expect(hasRow(spec, MenuItemId.goTo), isFalse);
+      expect(
+        spec.pages[copyPageKey]!.groups.single.map((r) => r.action),
+        contains(const MenuAction.copy(_web)),
+      );
+    },
+  );
 
-  test('a song without a usable link has no link rows', () {
-    final spec = _menu(_facts(TrackSourceState.available, _noLink));
-    expect(hasRow(spec, MenuItemId.copyLink), isFalse);
-    expect(hasRow(spec, MenuItemId.openOnSource), isFalse);
-    expect(hasRow(spec, MenuItemId.goArtist), isTrue);
-  });
+  test(
+    'a song without a usable link has no Open on source and no link in Copy',
+    () {
+      final spec = _menu(_facts(TrackSourceState.available, _noLink));
+      expect(hasRow(spec, MenuItemId.openOnSource), isFalse);
+      expect(
+        spec.pages[copyPageKey]!.groups.single.map((r) => r.title),
+        isNot(contains(_web)),
+      );
+      expect(hasRow(spec, MenuItemId.goTo), isTrue);
+    },
+  );
 
-  test('a port that failed drops both linked groups and still opens', () {
+  test('a port that failed drops Go to and Open on source and still opens', () {
     final spec = _menu(_facts(TrackSourceState.available, null));
     expect(_ids(spec), [
-      [MenuItemId.lyrics],
-      _actions,
+      [MenuItemId.library],
+      [MenuItemId.copy],
+      [MenuItemId.advanced],
     ]);
     expect(spec.queueIds, [TrackId(1)]);
   });
 
-  test('the favourite row follows the state', () {
-    final on = rowOf(
-      _menu(_facts(TrackSourceState.available, _full), favorite: true),
-      MenuItemId.favorite,
+  test('the favourite bar slot follows the state', () {
+    final spec = _menu(
+      _facts(TrackSourceState.available, _full),
+      favorite: true,
     );
-    expect(on.icon, KIcons.heartFilled);
-    expect(on.title, 'Remove from favorites');
+    expect(spec.actionBar!.favoriteOn, isTrue);
   });
 
   testWidgets('tapping Add to library sets in_library = 1 and shows toast', (
@@ -566,20 +655,20 @@ void main() {
         );
         final ctx = await pumpHost(tester, container);
 
-        // Open menu while outside library: shows Add to favorites + Add to library.
+        // Open menu while outside library: shows Favorite in action bar + Add to library.
         final firstMenu = openSongMenu(ctx, info);
         await tester.pumpAndSettle();
-        expect(find.text('Add to favorites'), findsOneWidget);
+        expect(find.text('Favorite'), findsOneWidget);
         expect(find.text('Add to library'), findsOneWidget);
         expect(find.text('Remove from library'), findsNothing);
 
-        // Tap heart: closes menu (no stale Add to library alongside Remove from favorites),
+        // Tap heart: closes menu (no stale Add to library alongside Liked),
         // and DB trigger adds the song to the Library.
-        await tester.tap(find.text('Add to favorites'));
+        await tester.tap(find.text('Favorite'));
         await tester.pumpAndSettle();
 
         expect(find.text('Add to library'), findsNothing);
-        expect(find.text('Remove from favorites'), findsNothing);
+        expect(find.text('Favorited'), findsNothing);
         await firstMenu;
         expect(
           await container.read(libraryMembershipProvider).inLibraryOf([id]),
@@ -587,19 +676,18 @@ void main() {
         );
         expect(await FavoritesRepository(db).watchIds().first, contains(id));
 
-        // Re-opening reflects Library membership; tapping Remove from favorites
+        // Re-opening reflects Library membership; tapping Liked
         // closes the menu and opens the un-heart confirmation dialog.
         final secondMenu = openSongMenu(ctx, info);
         await tester.pumpAndSettle();
-        expect(find.text('Remove from favorites'), findsOneWidget);
-        expect(find.text('Remove from library'), findsOneWidget);
+        expect(find.text('Favorited'), findsOneWidget);
         expect(find.text('Add to library'), findsNothing);
-        expect(find.text('Go to album'), findsOneWidget);
+        expect(find.text('Go to'), findsOneWidget);
 
-        await tester.tap(find.text('Remove from favorites'));
+        await tester.tap(find.text('Favorited'));
         await tester.pumpAndSettle();
         expect(find.text('Remove from Favorites?'), findsOneWidget);
-        expect(find.text('Go to album'), findsNothing);
+        expect(find.text('Go to'), findsNothing);
 
         // Cancel writes nothing.
         await tester.tap(find.text('Cancel'));
@@ -710,7 +798,7 @@ void main() {
         // Confirm with box ON: Undo SnackBar is immediately hit-testable with no manual dismiss.
         final menu = openSongMenu(ctx, r1Info);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Remove from favorites'));
+        await tester.tap(find.text('Favorited'));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SelectionRow));
         await tester.pumpAndSettle();
@@ -761,7 +849,7 @@ void main() {
         // Cancel writes nothing.
         final cancelMenu = openSongMenu(ctx, r1Info);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Remove from favorites'));
+        await tester.tap(find.text('Favorited'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
@@ -866,25 +954,25 @@ void main() {
           ),
         );
 
-        // Song is already in Library and not yet favorited: tapping Add to
-        // favorites keeps the menu open with its live heart row.
+        // Song is already in Library and not yet favorited: tapping Favorite
+        // keeps the menu open with its live heart action tile.
         final menu = openSongMenu(ctx, r1Info);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Add to favorites'));
+        await tester.tap(find.text('Favorite'));
         await tester.pumpAndSettle();
-        expect(find.text('Remove from favorites'), findsOneWidget);
-        expect(find.text('Remove from library'), findsOneWidget);
+        expect(find.text('Favorited'), findsOneWidget);
+        expect(find.text('Advanced'), findsOneWidget);
 
         // Un-favoriting with box ON from that still-open menu pops the menu and
         // leaves Undo hit-testable with nothing closed by hand.
-        await tester.tap(find.text('Remove from favorites'));
+        await tester.tap(find.text('Favorited'));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SelectionRow));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(KDestructiveButton));
         await tester.pumpAndSettle();
 
-        expect(find.text('Remove from library'), findsNothing);
+        expect(find.text('Advanced'), findsNothing);
         await menu;
         expect(await FavoritesRepository(db).watchIds().first, isEmpty);
         expect(
@@ -1013,8 +1101,10 @@ void main() {
           ),
         );
 
-        // Tap Remove from library through the real menu.
+        // Tap Remove from library through Advanced in the real menu.
         final removeMenu = openSongMenu(ctx, r1Info);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Advanced'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Remove from library'));
         await tester.pumpAndSettle();
@@ -1075,7 +1165,7 @@ void main() {
       title: 'Remove',
     );
 
-    test('a page row has one slot, right after the first group, always', () {
+    test('tailGroup always lands last (Group 5) after Advanced', () {
       for (final facts in [
         _facts(TrackSourceState.available, _full),
         _facts(TrackSourceState.removed, _plainLink),
@@ -1085,20 +1175,22 @@ void main() {
       ]) {
         final spec = withSongPageRows(
           _menu(facts, inLibrary: true),
-          playlistGroup: [remove],
+          l10n: l10n,
+          tailGroup: [remove],
         );
-        expect(_ids(spec)[0], [MenuItemId.goAlbum, MenuItemId.goArtist]);
-        expect(_ids(spec)[1], [MenuItemId.playlistRemove]);
+        expect(_ids(spec).last, [MenuItemId.playlistRemove]);
       }
     });
 
-    test('the Now Playing choices leave Select and the footer out', () {
+    test('the Now Playing choices leave Select and the footer/bar out', () {
       final spec = withSongPageRows(
         _menu(_facts(TrackSourceState.available, _full)),
+        l10n: l10n,
         selectRow: false,
         queueButtons: false,
       );
       expect(hasRow(spec, MenuItemId.select), isFalse);
+      expect(spec.actionBar, isNull);
       expect(spec.queueIds, isEmpty);
     });
   });

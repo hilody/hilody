@@ -74,7 +74,7 @@ Future<void> _favoriteAllRow(
     onOwnPage: true,
     desktop: false,
   );
-  final action = rowOf(spec, MenuItemId.playlistFavoriteAll).action;
+  final action = spec.actionBar!.favoriteToggle!(false);
   return h.launch(t, (c) => (action as RunAction).run(c));
 }
 
@@ -547,7 +547,8 @@ void main() {
       }
       expect(find.byType(CoverDialog), findsNothing);
 
-      unawaited(runRow(t, h, spec, MenuItemId.playlist));
+      final playlistAct = spec.actionBar!.playlistAction! as RunAction;
+      unawaited(h.launch(t, playlistAct.run));
       expect(find.text(l10n.playlistPickerTitle), findsNothing);
       await pumpLiveUntil(
         t,

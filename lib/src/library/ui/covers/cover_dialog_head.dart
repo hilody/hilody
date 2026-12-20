@@ -21,9 +21,6 @@ class CoverDialogHead extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
-    final mobile = FormFactor.of(context) == FormFactor.mobile;
-    // Sheet or dialog form is the host's (a sheet turns into a dialog from
-    // 600 dp), the button label follows the shell.
     final sheet = kHostIsSheet(context);
     return Padding(
       // Desktop: 24 above the title. Mobile: the sheet's grip already sits
@@ -52,7 +49,7 @@ class CoverDialogHead extends StatelessWidget {
               onPressed: onPick,
               icon: const Icon(KIcons.imageAdd, size: KIconSize.sm),
               label: Text(
-                mobile ? l10n.coverPickMobile : l10n.coverPickDesktop,
+                l10n.coverPick,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),

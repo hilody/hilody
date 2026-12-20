@@ -154,8 +154,9 @@ void main() {
     await tester.tap(find.byType(LibraryMoreButton).first);
     await tester.pumpAndSettle();
     expect(find.text('Play'), findsWidgets);
-    expect(find.text('Go to language'), findsOneWidget);
-    expect(find.text('Go to genre'), findsNothing);
+    expect(find.text('Go to'), findsOneWidget);
+    expect(find.text('Copy language name'), findsOneWidget);
+    expect(find.text('Copy genre name'), findsNothing);
     expect(tester.takeException(), isNull);
     await unmountApp(tester);
   });
@@ -285,7 +286,7 @@ void main() {
     final node = tester.getSemantics(tile);
     final id = node.getSemanticsData().customSemanticsActionIds!.single;
     expect(CustomSemanticsAction.getAction(id)!.label, 'More options');
-    expect(find.text('Go to language'), findsNothing);
+    expect(find.text('Copy language name'), findsNothing);
     tester.semantics.performAction(
       find.semantics.byLabel(RegExp('^Tiếng Việt')),
       SemanticsAction.customAction,
@@ -293,11 +294,12 @@ void main() {
     );
     await pumpUntil(
       tester,
-      () => find.text('Go to language').evaluate().isNotEmpty,
+      () => find.text('Copy language name').evaluate().isNotEmpty,
       what: 'the language menu',
     );
     await tester.pumpAndSettle();
-    expect(find.text('Go to language'), findsOneWidget);
+    expect(find.text('Copy language name'), findsOneWidget);
+    expect(find.text('Go to'), findsOneWidget);
     handle.dispose();
     await unmountApp(tester);
   });
@@ -339,15 +341,16 @@ void main() {
         ),
       ).requestFocus();
       await tester.pump();
-      expect(find.text('Go to language'), findsNothing);
+      expect(find.text('Copy language name'), findsNothing);
       await press(tester);
       await pumpUntil(
         tester,
-        () => find.text('Go to language').evaluate().isNotEmpty,
+        () => find.text('Copy language name').evaluate().isNotEmpty,
         what: 'the language menu',
       );
       await tester.pumpAndSettle();
-      expect(find.text('Go to language'), findsOneWidget);
+      expect(find.text('Copy language name'), findsOneWidget);
+      expect(find.text('Go to'), findsOneWidget);
       await unmountApp(tester);
     });
   }

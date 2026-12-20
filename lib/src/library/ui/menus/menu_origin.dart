@@ -37,7 +37,7 @@ sealed class MenuOrigin {
     AlbumSongs(:final key) => AlbumOrigin(key),
     ArtistSongs(:final key) => ArtistOrigin(key),
     AlbumArtistSongs(:final key) => ArtistOrigin(key),
-    // No composer page exists: a composer's songs only show in a list.
+    // Composer pages list songs without a composer-specific origin variant.
     ComposerSongs() => const ListOrigin(),
     GenreSongs(:final genreKey) => GenreOrigin(genreKey),
     LanguageSongs(:final code) => LanguageOrigin(code),

@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'k_menu_action_bar.dart';
 
-/// Icon button at the end of a [KMenuRow] (for example "open in file manager").
+/// Icon button at the end of a [KMenuRow] (for example "open in file manager"
+/// or one of the ↑ / ↓ buttons of a playlist move row).
 class KMenuTrailing {
   const KMenuTrailing({
     required this.icon,
     required this.tooltip,
     required this.onPressed,
+    this.enabled = true,
   });
 
   final IconData icon;
@@ -16,6 +18,10 @@ class KMenuTrailing {
 
   /// Runs after the menu closed.
   final VoidCallback onPressed;
+
+  /// False keeps the button in place, dimmed and inert (e.g. ↑ on the first
+  /// row of a playlist).
+  final bool enabled;
 }
 
 /// Chip under a [KMenuRow] (one of several targets).
@@ -47,6 +53,7 @@ class KMenuRow {
     this.chips = const [],
     this.chipsExpanded = false,
     this.trailing,
+    this.trailingActions = const [],
     this.enabled = true,
     this.soonLabel,
     this.danger = false,
@@ -56,6 +63,7 @@ class KMenuRow {
     this.on,
     this.onTitle,
     this.onIcon,
+    this.closesOnTap,
     this.liveTitle,
     this.liveSubtitle,
   });
@@ -74,6 +82,12 @@ class KMenuRow {
   final List<KMenuChip> chips;
   final bool chipsExpanded;
   final KMenuTrailing? trailing;
+
+  /// Multiple icon buttons at the end of the row (e.g. ↑ and ↓ on a single
+  /// "Move" row). Rendered after [trailing]; each button honours its own
+  /// [KMenuTrailing.enabled]. When [onTap] is null and [trailingActions] is
+  /// non-empty, only the trailing buttons are interactive.
+  final List<KMenuTrailing> trailingActions;
   final bool enabled;
 
   /// "Coming soon" text: dims the row, which stays inert.
@@ -96,6 +110,11 @@ class KMenuRow {
   final ValueListenable<bool>? on;
   final String? onTitle;
   final IconData? onIcon;
+
+  /// When set on a live toggle row ([on] != null) and returning true when the
+  /// tile builds (re-evaluated whenever [on] changes), the menu closes once
+  /// before running [onTap].
+  final bool Function()? closesOnTap;
 
   /// Title that changes while the menu is open (a ticking timer): when set it
   /// is shown instead of [title] and follows the notifier. It is plain text

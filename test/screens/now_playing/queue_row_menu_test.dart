@@ -1,3 +1,5 @@
+import 'dart:ui' show Tristate;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/playback/state/queue_row_infos.dart';
 import 'package:hilody/src/playback/ui/queue/queue_row.dart';
@@ -31,6 +34,7 @@ final _routes = <RouteBase>[
 ];
 
 const _playThis = 'Play this track';
+const _moveUpNext = 'Move up next';
 
 /// A panel on [host] with track T1 tagged (album, one artist).
 Future<UiHost> _pump(
@@ -95,40 +99,51 @@ String _location(UiHost host) =>
     host.router!.routerDelegate.currentConfiguration.last.matchedLocation;
 
 void main() {
-  testWidgets('right click opens the song menu: groups in order, no footer, '
+  testWidgets('right click opens the song menu: canonical order, no footer, '
       'no Now Playing rows', (tester) async {
     await _pump(tester);
     await _openMenu(tester, 'T1');
     final ys = [
       for (final l in [
         _playThis,
-        'Play next',
-        'Go to album',
-        'Go to artist',
-        'Lyrics source',
-        'Add to playlist…',
+        _moveUpNext,
         'Add to favorites',
+        'Add to playlist…',
         'Select',
-        'Remove from queue',
+        'Go to',
+        'Copy',
         'Advanced',
+        'Remove from queue',
       ])
         _y(tester, l),
     ];
     expect(ys, [...ys]..sort());
-    // First group = [Play this, Play next] alone, above Go to.
-    expect(_y(tester, 'Play next'), lessThan(_y(tester, 'Go to album')));
+    expect(_y(tester, _moveUpNext), lessThan(_y(tester, 'Add to favorites')));
+    expect(_y(tester, 'Advanced'), lessThan(_y(tester, 'Remove from queue')));
     expect(find.text('Sleep timer'), findsNothing);
     expect(find.text('Translate lyrics…'), findsNothing);
     expect(find.text('Visual effects'), findsNothing);
-    // The queue already holds the song: no footer.
+    // The queue already holds the song: no footer / action bar, and "Play next"
+    // is reserved for inserting a copy elsewhere.
     expect(find.text('Add to queue'), findsNothing);
-    expect(find.text('Play next'), findsOneWidget);
-    // The header is the song's; Remove is the danger row with its key hint.
-    expect(find.text('Art One · Alb'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+    expect(find.text('Play next'), findsNothing);
+    expect(find.text(_moveUpNext), findsOneWidget);
+    // The header is the song's (artist on line 2, no album); Remove has its key hint on desktop panel.
+    expect(
+      find.descendant(
+        of: find.byType(MenuHeaderView),
+        matching: find.text('Art One'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Art One · Alb'), findsNothing);
     expect(find.text('Delete'), findsOneWidget);
   });
 
-  testWidgets('Remove from queue is the error-coloured row', (tester) async {
+  testWidgets('Remove from queue uses normal icon colour (not error)', (
+    tester,
+  ) async {
     await _pump(tester);
     await _openMenu(tester, 'T1');
     final scheme = Theme.of(tester.element(find.text(_playThis))).colorScheme;
@@ -143,7 +158,7 @@ void main() {
           )
           .first,
     );
-    expect(icon.color, scheme.error);
+    expect(icon.color, scheme.onSurfaceVariant);
   });
 
   testWidgets('no key hint on the mobile sheet', (tester) async {
@@ -162,20 +177,67 @@ void main() {
     expect(host.h.c.queueState.currentItem!.entryId, target);
   });
 
-  testWidgets('Play next queues a copy right after the current entry', (
-    tester,
-  ) async {
-    final host = await _pump(tester);
-    final ids = [for (final i in host.h.c.queueState.items) i.entryId];
-    await _openMenu(tester, 'T4');
-    await host.tap(tester, find.text('Play next'));
-    final q = host.h.c.queueState;
-    expect(q.length, 7);
-    expect(q.items[q.current! + 1].trackId, host.h.tracks[4]);
-    expect(q.items[q.current! + 1].entryId, isNot(ids[4]));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(find.text('Playing next'), findsOneWidget);
-  });
+  testWidgets(
+    'Move up next moves the existing entry right after the current entry',
+    (tester) async {
+      final host = await _pump(tester);
+      final ids = [for (final i in host.h.c.queueState.items) i.entryId];
+      await _openMenu(tester, 'T4');
+      await host.tap(tester, find.text(_moveUpNext));
+      final q = host.h.c.queueState;
+      expect(q.length, 6);
+      expect(q.items[q.current! + 1].trackId, host.h.tracks[4]);
+      expect(q.items[q.current! + 1].entryId, ids[4]);
+      expect(q.items.where((i) => i.entryId == ids[4]), hasLength(1));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Playing next'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Move up next moves an entry before current right after current',
+    (tester) async {
+      final host = await _pump(tester);
+      final t3 = host.h.c.queueState.items[3].entryId;
+      final t0 = host.h.c.queueState.items[0].entryId;
+      await host.run(tester, () async => host.h.c.playEntry(t3));
+      await _openMenu(tester, 'T0');
+      await host.tap(tester, find.text(_moveUpNext));
+      final q = host.h.c.queueState;
+      expect(q.length, 6);
+      expect(q.currentItem!.entryId, t3);
+      expect(q.items[q.current! + 1].entryId, t0);
+      expect(q.items.where((i) => i.entryId == t0), hasLength(1));
+    },
+  );
+
+  testWidgets(
+    'Move up next is disabled with a reason for the current and already-next rows',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester);
+
+      // T0 is currently playing.
+      await _openMenu(tester, 'T0');
+      expect(
+        tester.getSemantics(find.text(_moveUpNext)).flagsCollection.isEnabled,
+        Tristate.isFalse,
+      );
+      expect(find.text('Now playing'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      // T1 is already immediately after current.
+      await _openMenu(tester, 'T1');
+      expect(
+        tester.getSemantics(find.text(_moveUpNext)).flagsCollection.isEnabled,
+        Tristate.isFalse,
+      );
+      expect(find.text('Already up next'), findsOneWidget);
+      semantics.dispose();
+    },
+  );
 
   testWidgets('Select toggles the queue selection and flips its label', (
     tester,
@@ -201,7 +263,7 @@ void main() {
     expect(find.text('Removed “T3”'), findsOneWidget);
   });
 
-  for (final label in [_playThis, 'Play next', 'Select', 'Remove from queue']) {
+  for (final label in [_playThis, _moveUpNext, 'Select', 'Remove from queue']) {
     testWidgets(
       'an entry that left the queue raises the stale notice ($label)',
       (tester) async {
@@ -245,7 +307,10 @@ void main() {
   testWidgets('Go to album opens the album location', (tester) async {
     final host = await _pump(tester);
     await _openMenu(tester, 'T1');
-    await host.tap(tester, find.text('Go to album'));
+    await tester.tap(find.text('Go to'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await host.tap(tester, find.text('Alb').last);
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -285,10 +350,10 @@ void main() {
   );
 
   for (final (name, host, size) in [
-    ('mobile', QueueHost.sheet, const Size(400, 800)),
-    ('desktop', QueueHost.panel, const Size(1280, 800)),
+    ('mobile', QueueHost.sheet, const Size(400, 500)),
+    ('desktop', QueueHost.panel, const Size(1280, 500)),
   ]) {
-    testWidgets('$name 800 high: scrolls to Remove from queue and taps it', (
+    testWidgets('$name 500 high: scrolls to Remove from queue and taps it', (
       tester,
     ) async {
       final h = await _pump(tester, host: host, size: size);
@@ -316,7 +381,7 @@ void main() {
     await tester.tap(_more(1));
     await menuLoads(tester, until: find.text(_playThis));
     expect(find.text(_playThis), findsOneWidget);
-    expect(find.text('Go to artist'), findsOneWidget);
+    expect(find.text('Go to'), findsOneWidget);
     expect(find.text('Add to queue'), findsNothing);
     expect(find.byType(PopupMenuItem<void>), findsNothing);
   });

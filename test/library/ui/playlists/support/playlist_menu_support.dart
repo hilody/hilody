@@ -30,6 +30,9 @@ class NoFileManager implements FileManager {
   bool get canReveal => false;
 
   @override
+  bool get canTrash => false;
+
+  @override
   Future<Result<void, FileManagerError>> reveal(String absolutePath) async =>
       const Ok(null);
 }

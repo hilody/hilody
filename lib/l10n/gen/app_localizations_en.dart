@@ -894,7 +894,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackRowPlay => 'Play this track';
 
   @override
-  String get playbackRowPlayNext => 'Play next';
+  String get playbackRowMoveUpNext => 'Move up next';
+
+  @override
+  String get playbackRowAlreadyNext => 'Already up next';
 
   @override
   String get playbackAskAi => 'Ask AI';
@@ -1832,7 +1835,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$songsString songs',
       one: '1 song',
     );
-    return '$_temp0 · $duration';
+    return '$_temp0 • $duration';
   }
 
   @override
@@ -1932,6 +1935,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'These songs have no language tag and Hilody could not detect one (often instrumentals). Add a language tag in Edit info, or change how languages are detected in Settings › Library.';
 
   @override
+  String get libraryMenuGoTo => 'Go to';
+
+  @override
   String get libraryMenuGoAlbum => 'Go to album';
 
   @override
@@ -1950,10 +1956,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuGoFolder => 'Go to folder';
 
   @override
+  String get libraryMenuKindAlbum => 'Album';
+
+  @override
+  String get libraryMenuKindArtist => 'Artist';
+
+  @override
+  String get libraryMenuKindAlbumArtist => 'Album artist';
+
+  @override
+  String get libraryMenuKindFolder => 'Folder';
+
+  @override
+  String get libraryMenuKindGenre => 'Genre';
+
+  @override
+  String get libraryMenuKindLanguage => 'Language';
+
+  @override
+  String get libraryMenuKindComposer => 'Composer';
+
+  @override
+  String get libraryMenuKindPlaylist => 'Playlist';
+
+  @override
+  String libraryMenuAlbumArtistCount(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString album artists',
+      one: '1 album artist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get libraryMenuArtistAlbums => 'Albums by artist';
+
+  @override
   String get libraryMenuReveal => 'Show in file manager';
 
   @override
   String get libraryMenuNoAlbum => 'No album';
+
+  @override
+  String get libraryMenuUntitledAlbum => 'Untitled album';
 
   @override
   String get libraryMenuNoArtist => 'No artist';
@@ -1964,53 +2015,113 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String libraryMenuSongsInFolders(int songs, int folders) {
-    final intl.NumberFormat songsNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String songsString = songsNumberFormat.format(songs);
-    final intl.NumberFormat foldersNumberFormat =
-        intl.NumberFormat.decimalPattern(localeName);
-    final String foldersString = foldersNumberFormat.format(folders);
+  String get libraryMenuCopy => 'Copy';
 
-    String _temp0 = intl.Intl.pluralLogic(
-      songs,
-      locale: localeName,
-      other: '$songsString songs',
-      one: '1 song',
-    );
-    String _temp1 = intl.Intl.pluralLogic(
-      folders,
-      locale: localeName,
-      other: '$foldersString folders',
-      one: '1 folder',
-    );
-    return '$_temp0 in $_temp1';
+  @override
+  String libraryMenuCopyItem(String what) {
+    return 'Copy $what';
   }
 
   @override
-  String libraryMenuFoldersOf(String name) {
-    return 'Folders · $name';
+  String get libraryMenuCopyFieldArtistTitle => 'Artist – Title';
+
+  @override
+  String get libraryMenuCopyFieldTitle => 'Title';
+
+  @override
+  String get libraryMenuCopyFieldArtist => 'Artist';
+
+  @override
+  String get libraryMenuCopyFieldAlbum => 'Album';
+
+  @override
+  String get libraryMenuCopyFieldFilePath => 'File path';
+
+  @override
+  String get libraryMenuCopyFieldFolderPath => 'Folder path';
+
+  @override
+  String get libraryMenuCopyFieldPath => 'Path';
+
+  @override
+  String get libraryMenuCopyFieldLink => 'Link';
+
+  @override
+  String libraryMenuCopyFieldLinkSource(String source) {
+    return '$source link';
   }
 
   @override
-  String libraryMenuFoldersIntroAlbum(int count) {
-    return 'This album\'s songs are stored in $count folders. Pick one to open it in Folders.';
-  }
+  String get libraryMenuCopyFieldAlbumName => 'Album name';
 
   @override
-  String libraryMenuFoldersIntroArtist(int count) {
-    return 'This artist\'s songs are stored in $count folders. Pick one to open it in Folders.';
-  }
+  String get libraryMenuCopyFieldArtistAlbum => 'Artist – Album';
 
   @override
-  String libraryMenuFoldersIntroGenre(int count) {
-    return 'The songs of this genre are stored in $count folders. Pick one to open it in Folders.';
-  }
+  String get libraryMenuCopyFieldArtistName => 'Artist name';
 
   @override
-  String libraryMenuFoldersIntroLanguage(int count) {
-    return 'The songs of this language are stored in $count folders. Pick one to open it in Folders.';
-  }
+  String get libraryMenuCopyFieldPlaylistName => 'Playlist name';
+
+  @override
+  String get libraryMenuCopyFieldFolderName => 'Folder name';
+
+  @override
+  String get libraryMenuCopyFieldGenreName => 'Genre name';
+
+  @override
+  String get libraryMenuCopyFieldLanguageName => 'Language name';
+
+  @override
+  String get libraryMenuCopyFieldComposerName => 'Composer name';
+
+  @override
+  String get libraryMenuCopied => 'Copied';
+
+  @override
+  String get libraryMenuBarNext => 'Next';
+
+  @override
+  String get libraryMenuBarQueueEnd => 'Queue';
+
+  @override
+  String get libraryMenuAddToQueueEnd => 'Add to end of queue';
+
+  @override
+  String get libraryMenuBarFavorite => 'Favorite';
+
+  @override
+  String get libraryMenuBarFavorited => 'Favorited';
+
+  @override
+  String get libraryMenuBarFavoriteAll => 'Favorite all';
+
+  @override
+  String get libraryMenuBarUnfavoriteAll => 'Remove all from favorites';
+
+  @override
+  String get libraryMenuBarPlaylist => 'Playlist';
+
+  @override
+  String get libraryMenuBarSelect => 'Select';
+
+  @override
+  String get libraryMenuBarDeselect => 'Deselect';
+
+  @override
+  String get libraryMenuBarNoSelect => 'Selection unavailable here';
+
+  @override
+  String get libraryMenuBarNoFavoriteFolder => 'Not available for folders';
+
+  @override
+  String get libraryMenuBarInSelectionBar => 'In the selection bar';
+
+  @override
+  String get libraryMenuBarAlreadyFavorites => 'Already in Favorites';
+
+  @override
+  String get libraryMenuBarStatusUnknown => 'Status unavailable';
 
   @override
   String get libraryMenuAddToPlaylist => 'Add to playlist…';
@@ -2173,9 +2284,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get libraryMenuUndoFailed => 'Could not undo';
-
-  @override
-  String get libraryMenuPathCopied => 'Path copied';
 
   @override
   String get libraryMenuRevealFailed => 'Could not open the file manager';
@@ -3687,6 +3795,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get playlistMenuMove => 'Move';
+
+  @override
   String get playlistMenuMoveUp => 'Move up';
 
   @override
@@ -4483,10 +4594,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get coverPickMobile => 'Choose image…';
-
-  @override
-  String get coverPickDesktop => 'Choose image from device…';
+  String get coverPick => 'Choose image from device…';
 
   @override
   String get coverPickedReading => 'Reading image…';
@@ -13480,16 +13588,6 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 play',
     );
     return '$_temp0';
-  }
-
-  @override
-  String onlineGoToArtist(String name) {
-    return 'Go to artist: $name';
-  }
-
-  @override
-  String onlineGoToAlbum(String name) {
-    return 'Go to album: $name';
   }
 
   @override

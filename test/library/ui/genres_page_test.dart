@@ -241,8 +241,9 @@ void main() {
     expect(pad.padding, EdgeInsets.zero);
     await tester.tap(find.byType(LibraryMoreButton).first);
     await tester.pumpAndSettle();
-    expect(find.text('Go to genre'), findsOneWidget);
-    expect(find.text('Go to language'), findsNothing);
+    expect(find.text('Go to'), findsOneWidget);
+    expect(find.text('Copy genre name'), findsOneWidget);
+    expect(find.text('Copy language name'), findsNothing);
     expect(tester.takeException(), isNull);
     await unmountApp(tester);
   });

@@ -115,7 +115,14 @@ Future<String?> goToArtistFromRowMenu(
   await tester.pump();
   await tester.tap(more);
   await pumpFor(tester, 600);
-  await tester.tap(find.text(l10n.onlineGoToArtist(artist)));
+  final direct = find.text(l10n.libraryMenuGoArtist);
+  if (direct.evaluate().isNotEmpty) {
+    await tester.tap(direct);
+  } else {
+    await tester.tap(find.text(l10n.libraryMenuGoTo));
+    await pumpFor(tester, 400);
+    await tester.tap(find.text(artist).last);
+  }
   final page = find.byType(OnlineArtistPage);
   final hero = find.descendant(of: page, matching: find.byType(KDetailHero));
   final artistRows = find.descendant(of: page, matching: songRows);

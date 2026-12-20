@@ -17,6 +17,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../support/blocked_source_support.dart';
 import '../../../support/fake_playback_commands.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../browse/support/library_fixture.dart';
 import '../menus/menu_pump.dart';
 import '../support/library_harness.dart';
@@ -145,7 +146,8 @@ void main() {
       final (h, _) = await _pump(tester, _local, selectable: false);
       await tester.longPress(find.text('So What'));
       await pumpMenu(tester);
-      expect(find.text('Play next'), findsOneWidget);
+      expect(byMenuAction('Play next'), findsOneWidget);
+      expect(find.text('Next'), findsOneWidget);
       expect(h.container.read(librarySelectionProvider).isEmpty, isTrue);
     });
 
@@ -252,8 +254,7 @@ void main() {
       await pumpMenu(tester);
       expect(find.text('Add to playlist…'), findsOneWidget);
       // A song that cannot play has no queue footer.
-      expect(find.text('Play next'), findsNothing);
-      expect(find.text('Add to queue'), findsNothing);
+      expect(find.byType(KMenuActionBar), findsNothing);
     });
 
     testWidgets('the card recovers when the plugin comes back', (tester) async {

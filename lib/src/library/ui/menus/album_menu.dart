@@ -4,15 +4,18 @@ import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/play_context.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
-import '../../domain/browse/browse_items.dart';
 import '../../domain/ask_ai_target.dart';
+import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../../domain/membership/library_membership.dart';
-import '../browse/library_labels.dart';
+import '../../domain/playlists/playlist_models.dart';
 import '../../state/custom_cover_providers.dart' show CustomCoverKind;
+import '../browse/library_labels.dart';
 import '../covers/pick_custom_cover.dart';
 import '../library_locations.dart';
+import 'copy_menu.dart';
 import 'favorite_all.dart';
+import 'go_to_menu.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
@@ -44,52 +47,65 @@ class AlbumMenuData {
   final SongKinds? kinds;
 }
 
-/// Menu of an album. On the album's own page ([OwnOrigin]) there is no
-/// "Go to album" and no Play / Shuffle (the page has the buttons).
+/// Menu of an album in the fixed group order.
+///
+/// On the album's own page ([OwnOrigin]) there is no "Go to album" destination
+/// and no Play / Shuffle (the page has those buttons).
 MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
   final l10n = env.l10n;
   final album = data.album;
   final own = origin is OwnOrigin;
-  final pages = <String, MenuPageSpec>{};
 
-  final MenuItemSpec artistRow;
-  if (album.isVa) {
-    artistRow = MenuItemSpec(
-      MenuItemId.goArtist,
-      icon: KIcons.artists,
-      title: l10n.libraryMenuGoArtist,
-      subtitle: l10n.libraryVariousArtists,
-      enabled: false,
-    );
-  } else {
-    final artistLink = linkRow(
-      id: MenuItemId.goArtist,
-      icon: KIcons.artists,
-      manyIcon: KIcons.artistsMany,
-      title: l10n.libraryMenuGoArtist,
-      targets: [
-        for (final o in data.owners)
-          LinkTarget(o.name, LibraryLocations.artist(o.key)),
-      ],
-      manyText: l10n.libraryArtistCount(data.owners.length),
-      noneText: l10n.libraryMenuNoArtist,
-      pageKey: 'artists',
-      pageTitle: l10n.libraryArtistsOf(album.title),
-      targetIcon: KIcons.artists,
-    );
-    if (artistLink.page != null) pages['artists'] = artistLink.page!;
-    artistRow = artistLink.item;
-  }
+  final goDestinations = <GoDestination>[
+    if (!own)
+      GoDestination(
+        kind: GoDestKind.album,
+        name: album.title,
+        action: MenuAction.go(LibraryLocations.album(data.key)),
+      ),
+    if (album.isVa)
+      GoDestination.missing(
+        kind: GoDestKind.artist,
+        reason: l10n.libraryVariousArtists,
+      )
+    else if (data.owners.isEmpty)
+      GoDestination.missing(
+        kind: GoDestKind.artist,
+        reason: l10n.libraryMenuNoArtist,
+      )
+    else
+      for (final o in data.owners)
+        GoDestination(
+          kind: GoDestKind.artist,
+          name: o.name,
+          action: MenuAction.go(LibraryLocations.artist(o.key)),
+        ),
+    for (final f in data.folders) folderDestination(env, f),
+  ];
+  final goResult = buildGoToRow(l10n, goDestinations);
 
   final artistName = album.isVa ? l10n.libraryVariousArtists : album.artist;
-
-  final folderLink = folderLinks(
-    env,
-    data.folders,
-    intro: l10n.libraryMenuFoldersIntroAlbum(data.folders.length),
-    pageTitle: l10n.libraryMenuFoldersOf(album.title),
+  final copyArtist = album.isVa
+      ? null
+      : (data.owners.isNotEmpty
+            ? data.owners.map((o) => o.name).join(', ')
+            : album.artist);
+  final singleFolderPath = data.folders.length == 1
+      ? env.pathOf(data.folders.single)
+      : null;
+  final copyResult = buildCopyRow(
+    l10n,
+    albumCopyFields(
+      title: album.title,
+      artist: copyArtist,
+      singleFolderPath: singleFolderPath,
+    ),
   );
-  if (folderLink?.page != null) pages['folders'] = folderLink!.page!;
+
+  final pages = <String, MenuPageSpec>{
+    if (goResult.page != null) goToPageKey: goResult.page!,
+    if (copyResult.page != null) copyPageKey: copyResult.page!,
+  };
 
   final context = PlayContext(
     PlayContextKind.album,
@@ -98,6 +114,20 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
   );
   final onlineOnly =
       data.kinds != null && data.kinds!.local == 0 && data.kinds!.remote > 0;
+  final hasRemote = (data.kinds?.remote ?? 0) > 0;
+  final aiRow = askAiRow(
+    env,
+    l10n.libraryMenuAskAiAlbum,
+    AskAiTarget.album(data.key.encode(), album.title),
+  );
+  final editRow = onlineOnly
+      ? null
+      : soonRow(
+          MenuItemId.edit,
+          KIcons.edit,
+          l10n.libraryMenuEditAlbum,
+          subtitle: l10n.librarySongCount(album.trackCount),
+        );
   final remove = removeRows(
     env,
     data.ids.length,
@@ -105,7 +135,48 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
     ids: data.ids,
     groupName: album.title,
   );
-  final advanced = [if (remove.isNotEmpty) remove];
+  // Advanced: A3 Edit · A4 Remove / Delete (always last).
+  final advanced = <List<MenuItemSpec>>[
+    if (editRow != null || aiRow.soon) [?editRow, if (aiRow.soon) aiRow],
+    if (remove.isNotEmpty) remove,
+  ];
+
+  final playlistAction = MenuAction.addToPlaylist(
+    AddToPlaylistRequest(
+      tracks: data.ids,
+      sourceLabel: l10n.playlistPickerFrom(album.title),
+    ),
+  );
+  final bar = collectionActionBar(
+    ids: data.ids,
+    favoriteAddAction: MenuAction.run(
+      (ctx) => addAllToFavoritesAndSay(
+        ctx,
+        (c, _) => addTracksToFavorites(c, data.ids),
+      ),
+    ),
+    playlistAction: playlistAction,
+  );
+
+  // Root groups: 1 Context · 2 Save (only without bar) · 3 This item · 3b Go to + Copy · 4 Advanced.
+  final contextGroup = playRows(l10n, data.ids, context, own: own);
+  final saveGroup = bar != null
+      ? const <MenuItemSpec>[]
+      : [
+          favoriteAllRow(
+            l10n,
+            enabled: data.ids.isNotEmpty,
+            add: (c, _) => addTracksToFavorites(c, data.ids),
+          ),
+          addToPlaylistRow(
+            l10n,
+            data.ids,
+            l10n.playlistPickerFrom(album.title),
+          ),
+        ];
+  final itemGroup = <MenuItemSpec>[if (!aiRow.soon) aiRow];
+  final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
+
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.album,
@@ -115,7 +186,7 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
         if (album.year != null) '${album.year}',
         l10n.librarySongCount(album.trackCount),
         formatTotalDuration(l10n, album.durationMs),
-      ].join(' · '),
+      ].join(' • '),
       itemKey: album.key,
       art: TrackArt.local(coverKey: album.coverKey, seed: album.key),
       action: MenuTrailingSpec(
@@ -128,50 +199,14 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
       ),
     ),
     groups: withAdvanced(
-      [
-        [
-          if (!own)
-            MenuItemSpec(
-              MenuItemId.goAlbum,
-              icon: KIcons.album,
-              title: l10n.libraryMenuGoAlbum,
-              subtitle: album.title,
-              action: MenuAction.go(LibraryLocations.album(data.key)),
-            ),
-          artistRow,
-          ?folderLink?.item,
-        ],
-        [
-          ...playRows(l10n, data.ids, context, own: own),
-          addToPlaylistRow(
-            l10n,
-            data.ids,
-            l10n.playlistPickerFrom(album.title),
-          ),
-          favoriteAllRow(
-            l10n,
-            enabled: data.ids.isNotEmpty,
-            add: (c, _) => addTracksToFavorites(c, data.ids),
-          ),
-          if (!onlineOnly)
-            soonRow(
-              MenuItemId.edit,
-              KIcons.edit,
-              l10n.libraryMenuEditAlbum,
-              subtitle: l10n.librarySongCount(album.trackCount),
-            ),
-          askAiRow(
-            env,
-            l10n.libraryMenuAskAiAlbum,
-            AskAiTarget.album(data.key.encode(), album.title),
-          ),
-        ],
-      ],
+      [contextGroup, saveGroup, itemGroup, goCopyGroup],
       advanced,
       l10n.libraryMenuAdvanced,
     ),
     advanced: advanced,
     pages: pages,
     queueIds: data.ids,
+    actionBar: bar,
+    favoriteClosesWhenOn: hasRemote,
   );
 }

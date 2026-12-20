@@ -48,30 +48,49 @@ class MenuHeaderView extends StatelessWidget {
               children: [
                 Text(
                   header.title,
-                  maxLines: 2,
+                  maxLines: header.fixedThreeLines ? 1 : 3,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (header.subtitle != null && header.subtitle!.isNotEmpty)
-                  Text(
-                    header.subtitle!,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
+                if (header.fixedThreeLines) ...[
+                  _fixedLine(
+                    header.subtitle ?? '',
+                    textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-                if (header.note != null && header.note!.isNotEmpty)
-                  Text(
-                    header.note!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
+                  _fixedLine(
+                    header.note ?? '',
+                    textTheme.bodySmall?.copyWith(
+                      color: header.noteDanger
+                          ? scheme.error
+                          : scheme.onSurfaceVariant,
                     ),
                   ),
+                ] else ...[
+                  if (header.subtitle != null && header.subtitle!.isNotEmpty)
+                    Text(
+                      header.subtitle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  if (header.note != null && header.note!.isNotEmpty)
+                    Text(
+                      header.note!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodySmall?.copyWith(
+                        color: header.noteDanger
+                            ? scheme.error
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                ],
               ],
             ),
           ),
@@ -84,6 +103,19 @@ class MenuHeaderView extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  /// One reserved single-line slot for 3-line song headers; empty text still
+  /// occupies one line height and is excluded from semantics.
+  Widget _fixedLine(String text, TextStyle? style) {
+    final widget = Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      softWrap: false,
+      style: style,
+    );
+    return text.isEmpty ? ExcludeSemantics(child: widget) : widget;
   }
 
   /// A [RunOverAction] runs over the open menu (the menu closes only when it
@@ -156,8 +188,17 @@ class MenuHeaderView extends StatelessWidget {
           dimension: side,
         );
       case MenuImage.tile:
+        if (art == null) {
+          final scheme = Theme.of(context).colorScheme;
+          return _IconTile(
+            side: side,
+            fill: scheme.secondaryContainer,
+            ink: scheme.onSecondaryContainer,
+            icon: header.tileIcon ?? KIcons.songs,
+          );
+        }
         final colors = KCoverPlaceholderColors.of(
-          art?.seed ?? '',
+          art.seed,
           Theme.of(context).brightness,
         );
         return _IconTile(

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/ui/browse/group_play.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
@@ -36,17 +37,14 @@ void main() {
 
   test('add to playlist takes the genre and language ids and names', () {
     expect(
-      rowOf(_menu(GroupMenuKind.genre), MenuItemId.playlist).action,
+      _menu(GroupMenuKind.genre).actionBar!.playlistAction,
       MenuAction.addToPlaylist(
         AddToPlaylistRequest(tracks: trackIds(5), sourceLabel: 'from Indie'),
       ),
     );
-    final language = rowOf(
-      _menu(GroupMenuKind.language, key: 'vie'),
-      MenuItemId.playlist,
-    );
+    final language = _menu(GroupMenuKind.language, key: 'vie').actionBar!;
     expect(
-      language.action,
+      language.playlistAction,
       MenuAction.addToPlaylist(
         AddToPlaylistRequest(
           tracks: trackIds(5),
@@ -54,55 +52,52 @@ void main() {
         ),
       ),
     );
-    expect(language.active, isTrue);
+    expect(language.playlistDisabledReason, isNull);
   });
 
-  test('genre rows: links, play block with split or merge, no advanced', () {
+  test('genre rows: canonical order with split in Advanced and action bar', () {
     final spec = _menu(GroupMenuKind.genre);
     expect(rowIds(spec.groups), [
-      MenuItemId.goGenre,
-      MenuItemId.goAlbum,
-      MenuItemId.goFolder,
       MenuItemId.play,
       MenuItemId.shuffle,
-      MenuItemId.playlist,
-      MenuItemId.favorite,
-      MenuItemId.split,
+      MenuItemId.goTo,
+      MenuItemId.copy,
+      MenuItemId.advanced,
     ]);
+    expect(rowIds(spec.advanced), [MenuItemId.split]);
     expect(rowOf(spec, MenuItemId.split).soon, isTrue);
-    expect(spec.advanced, isEmpty);
-    expect(spec.header.subtitle, '7 albums · 5 songs · 10 min');
+    expect(spec.actionBar?.kind, MenuBarKind.collection);
+    expect(spec.header.subtitle, '7 albums • 5 songs • 10 min');
+    expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
     expect(spec.queueIds, trackIds(5));
   });
 
-  test('7 albums: a page; 2 albums: chips', () {
+  test('albums and folders appear inside the Go to sub-page', () {
     final spec = _menu(GroupMenuKind.genre);
-    expect(rowOf(spec, MenuItemId.goAlbum).page, 'albums');
-    expect(spec.pages['albums']!.title, 'Albums · Indie');
-    expect(spec.pages['albums']!.groups.single, hasLength(7));
-    final few = _menu(GroupMenuKind.genre, albums: 2);
-    expect(rowOf(few, MenuItemId.goAlbum).chips, hasLength(2));
+    expect(rowOf(spec, MenuItemId.goTo).page, goToPageKey);
+    final rows = spec.pages[goToPageKey]!.groups.single;
+    // 1 self (genre) + 7 albums + 1 folder = 9 destinations.
+    expect(rows, hasLength(9));
   });
 
-  test('language rows end with the dimmed detection settings row', () {
+  test('language rows put dimmed detection settings in Advanced', () {
     final spec = _menu(GroupMenuKind.language, key: 'vie');
     expect(rowIds(spec.groups), [
-      MenuItemId.goLanguage,
-      MenuItemId.goAlbum,
-      MenuItemId.goFolder,
       MenuItemId.play,
       MenuItemId.shuffle,
-      MenuItemId.playlist,
-      MenuItemId.favorite,
-      MenuItemId.languageSettings,
+      MenuItemId.goTo,
+      MenuItemId.copy,
+      MenuItemId.advanced,
     ]);
+    expect(rowIds(spec.advanced), [MenuItemId.languageSettings]);
     expect(rowOf(spec, MenuItemId.languageSettings).soon, isTrue);
-    expect(spec.header.subtitle, '5 songs · 10 min');
+    expect(spec.header.subtitle, '5 songs • 10 min');
+    expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
   });
 
   test('the unknown language header says it has no language tag', () {
     final spec = _menu(GroupMenuKind.language, key: null);
-    expect(spec.header.subtitle, 'No language tag · 5 songs · 10 min');
+    expect(spec.header.subtitle, 'No language tag • 5 songs • 10 min');
   });
 
   test('own page hides the kind link, play and shuffle', () {
@@ -127,10 +122,7 @@ void main() {
 
   test('the language without a code still links to its page', () {
     final spec = _menu(GroupMenuKind.language, key: null);
-    expect(
-      rowOf(spec, MenuItemId.goLanguage).action,
-      MenuAction.go(LibraryLocations.language(null)),
-    );
+    expect(goLocations(spec), contains(LibraryLocations.language(null)));
   });
 
   test('Play carries the play context of the page, `_unknown` for no code', () {

@@ -316,6 +316,77 @@ final _names = StreamProvider.autoDispose((ref) {
   );
 });
 
+/// Maps a cloud track's DB state ([removed], [gone]) and live sync [status] to
+/// [CloudAvailability], shared by list rows and song menu headers.
+CloudAvailability cloudAvailabilityOf({
+  required bool removed,
+  required bool gone,
+  required CloudSyncStatus? status,
+}) => removed
+    ? CloudAvailability.removed
+    : gone
+    ? CloudAvailability.gone
+    : switch (status?.phase) {
+        SyncPhase.needsLogin => CloudAvailability.needsLogin,
+        SyncPhase.failed =>
+          status?.error?.kind == SourceErrorKind.offline
+              ? CloudAvailability.offline
+              : CloudAvailability.unreachable,
+        _ => CloudAvailability.available,
+      };
+
+/// Reads the live [CloudSyncStatus] of [uid] from [container] when cloud state
+/// is wired into [container]; returns null when cloud is not bootstrapped or
+/// status is unavailable.
+Future<CloudSyncStatus?> readCloudSyncStatus(
+  ProviderContainer container,
+  String uid, {
+  Duration limit = const Duration(milliseconds: 500),
+}) async {
+  if (container.read(cloudAccountResolverProvider) == null) {
+    return null;
+  }
+  final hold = container.listen(cloudStatusProvider(uid), (_, _) {});
+  try {
+    final current = hold.read();
+    if (current.hasValue) return current.requireValue;
+    if (current.hasError) return null;
+    return await container.read(cloudStatusProvider(uid).future).timeout(limit);
+  } on Object {
+    return null;
+  } finally {
+    hold.close();
+  }
+}
+
+/// Reads the current [CloudAccountState] of [info] for one-shot loaders (song
+/// menus), reusing [cloudAvailabilityOf] so menu headers match list rows.
+Future<CloudAccountState?> readCloudAccountState(
+  ProviderContainer container,
+  TrackInfo info, {
+  required String? sourceName,
+  required bool sourceRemoved,
+  Duration limit = const Duration(milliseconds: 500),
+}) async {
+  final uid = info.cloudSourceUid;
+  if (uid == null) return null;
+  final name = sourceName?.trim() ?? '';
+  final kind = info.cloudSourceKind ?? '';
+  final status = sourceRemoved || info.cloudGone
+      ? null
+      : await readCloudSyncStatus(container, uid, limit: limit);
+  return (
+    uid: uid,
+    kind: kind,
+    name: name,
+    availability: cloudAvailabilityOf(
+      removed: sourceRemoved,
+      gone: info.cloudGone,
+      status: status,
+    ),
+  );
+}
+
 /// The composition root supplies the track mapping once cloud identity is
 /// available on TrackInfo. No per-song database query is needed when scrolling.
 Override cloudAccountStatesOverride(
@@ -327,17 +398,10 @@ Override cloudAccountStatesOverride(
   final row = ref.watch(_names.select((async) => async.value?[uid]));
   if (row == null) return null;
   final status = row.removed ? null : ref.watch(cloudStatusProvider(uid)).value;
-  final availability = row.removed
-      ? CloudAvailability.removed
-      : identity.gone
-      ? CloudAvailability.gone
-      : switch (status?.phase) {
-          SyncPhase.needsLogin => CloudAvailability.needsLogin,
-          SyncPhase.failed =>
-            status?.error?.kind == SourceErrorKind.offline
-                ? CloudAvailability.offline
-                : CloudAvailability.unreachable,
-          _ => CloudAvailability.available,
-        };
+  final availability = cloudAvailabilityOf(
+    removed: row.removed,
+    gone: identity.gone,
+    status: status,
+  );
   return (uid: uid, kind: row.kind, name: row.name, availability: availability);
 });

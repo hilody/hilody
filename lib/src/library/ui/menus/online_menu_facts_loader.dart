@@ -62,7 +62,6 @@ Future<OnlineMenuFacts?> loadOnlineMenuFacts(
     state: sources.stateOf(remote),
     sourceName: sources.nameOf(remote.installId) ?? trackLinks.sourceName,
     links: links,
-    copyLink: copySongInfoLink,
     openLink: (context, url) =>
         openSongInfoLink(context, container.read(linkOpenerProvider), url),
   );

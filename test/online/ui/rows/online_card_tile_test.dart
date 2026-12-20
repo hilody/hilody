@@ -18,6 +18,7 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/icon_button_finders.dart';
 import '../menus/menu_support.dart';
 import '../online_ui_support.dart' show sourceId;
 
@@ -195,7 +196,8 @@ void main() {
     await MenuRig().pump(tester, _cell(_track, [_track]));
     await tester.longPress(find.text('Blinding Lights'));
     await settleMenu(tester);
-    expect(find.text(_en.libraryMenuPlayNext), findsOneWidget);
+    expect(byMenuAction(_en.libraryMenuPlayNext), findsOneWidget);
+    expect(find.text(_en.libraryMenuBarNext), findsOneWidget);
   });
 
   testWidgets('the empty strip under a shorter card does nothing', (

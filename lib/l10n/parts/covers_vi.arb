@@ -65,13 +65,9 @@
       }
     }
   },
-  "coverPickMobile": "Chọn ảnh…",
-  "@coverPickMobile": {
-    "description": "Action row that opens the photo picker (mobile)."
-  },
-  "coverPickDesktop": "Chọn ảnh từ máy…",
-  "@coverPickDesktop": {
-    "description": "Action row that opens the file dialog (desktop)."
+  "coverPick": "Chọn ảnh từ máy…",
+  "@coverPick": {
+    "description": "Action button that opens the image chooser."
   },
   "coverPickedReading": "Đang đọc ảnh…",
   "@coverPickedReading": {
