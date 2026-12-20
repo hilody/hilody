@@ -156,6 +156,9 @@ PortalAccentValue? parsePortalSettingChangedSignal(DBusSignal signal) {
 /// Injectable seam for the XDG Desktop Portal Settings accent source.
 abstract interface class PortalAccentSource {
   /// Probes `ReadOne('org.freedesktop.appearance', 'accent-color')`.
+  ///
+  /// Known D-Bus, socket, address, and timeout failures return
+  /// [PortalAccentTransientError]; unexpected programming errors are rethrown.
   Future<PortalAccentReadResult> read();
 
   /// Live `SettingChanged` values for `accent-color`. Callers must only
