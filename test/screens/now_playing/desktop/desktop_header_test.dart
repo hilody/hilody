@@ -508,12 +508,13 @@ void main() {
     await _openMore(tester);
     final ys = [
       for (final l in [
-        'Go to album',
         'Sleep timer',
-        'Lyrics source',
         'Translate lyrics…',
         'Visual effects',
+        'Add to favorites',
         'Add to playlist…',
+        'Lyrics source',
+        'Go to folder',
       ])
         tester.getTopLeft(find.text(l)).dy,
     ];

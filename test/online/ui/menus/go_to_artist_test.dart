@@ -61,10 +61,26 @@ Future<_Opened> _pump(
   return opened;
 }
 
-Future<void> _goToArtist(WidgetTester tester, String name) async {
+Future<void> _goToArtist(
+  WidgetTester tester,
+  String name, {
+  bool multi = false,
+}) async {
   await tester.tap(find.byType(KMoreButton));
   await settleMenu(tester);
-  await tester.tap(find.text('Go to artist: $name'));
+  if (multi) {
+    await tester.tap(find.text('Go to'));
+    await settleMenu(tester);
+    final sheet = find.byType(BottomSheet).last;
+    await tester.tap(find.descendant(of: sheet, matching: find.text(name)));
+  } else {
+    final row = find.ancestor(
+      of: find.text('Go to artist'),
+      matching: find.byType(InkWell),
+    );
+    expect(find.descendant(of: row, matching: find.text(name)), findsOneWidget);
+    await tester.tap(row);
+  }
   await tester.pumpAndSettle();
 }
 
@@ -79,7 +95,7 @@ void main() {
         CardRef(id: 'other-id', name: 'Someone Else'),
       ]),
     );
-    await _goToArtist(tester, 'Coldplay');
+    await _goToArtist(tester, 'Coldplay', multi: true);
 
     expect(opened.location, OnlineLocations.artist(sourceId, _coldplayId));
     expect(opened.routeId, _coldplayId);
@@ -111,6 +127,7 @@ void main() {
     await tester.tap(find.byType(KMoreButton));
     await settleMenu(tester);
     expect(find.textContaining('Go to artist'), findsNothing);
+    expect(find.text('Go to'), findsNothing);
   });
 
   testWidgets(
@@ -135,5 +152,6 @@ void main() {
     await tester.tap(find.byType(KMoreButton));
     await settleMenu(tester);
     expect(find.textContaining('Go to artist'), findsNothing);
+    expect(find.text('Go to'), findsNothing);
   });
 }

@@ -55,20 +55,30 @@ void main() {
     },
   );
 
-  test('the album menu "Go to artist" shows chips for every owner', () async {
-    final spec = await albumMenuSpec(
-      container,
-      env(),
-      album,
-      const MenuOrigin.list(),
-    );
-    final row = rowOf(spec, MenuItemId.goArtist);
-    expect(row.chips.map((c) => c.label), ['Ann', 'Bob']);
-    expect(row.chips.map((c) => (c.action as GoAction).location), [
-      LibraryLocations.artist(ArtistKey('ann')),
-      LibraryLocations.artist(ArtistKey('bob')),
-    ]);
-  });
+  test(
+    'the album menu "Go to" sub-page lists every owner as its own row',
+    () async {
+      final spec = await albumMenuSpec(
+        container,
+        env(),
+        album,
+        const MenuOrigin.list(),
+      );
+      final goRow = rowOf(spec, MenuItemId.goTo);
+      expect(goRow.page, goToPageKey);
+      final page = spec.pages[goToPageKey]!;
+      final artists = [
+        for (final g in page.groups)
+          for (final r in g)
+            if (r.id == MenuItemId.goArtist) r,
+      ];
+      expect(artists.map((r) => r.title), ['Ann', 'Bob']);
+      expect(artists.map((r) => (r.action as GoAction).location), [
+        LibraryLocations.artist(ArtistKey('ann')),
+        LibraryLocations.artist(ArtistKey('bob')),
+      ]);
+    },
+  );
 
   test(
     'an owner with no track of its own is named by its tag spelling',
