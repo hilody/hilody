@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/collections/k_menu_route.dart';
+import 'package:hilody_ui/src/widgets/k_sheet_grip.dart';
 import 'package:hilody_ui/src/widgets/k_sheet_stack.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -362,6 +364,60 @@ void main() {
         parentRect.top,
         closeTo(childRect.top - KModal.sheetPeekHeight, 1.0),
       );
+    },
+  );
+
+  testWidgets(
+    'KMenuSubSheetRoute pushes own grip, recedes KMenuRoute, and fires onPopped',
+    (t) async {
+      final ctx = await _pumpHost(t);
+      var popped = 0;
+      Navigator.of(ctx, rootNavigator: true).push(
+        KMenuRoute(
+          ctx,
+          SizedBox(
+            height: 360,
+            child: Builder(
+              builder: (c) => TextButton(
+                onPressed: () => Navigator.of(c, rootNavigator: true).push(
+                  KMenuSubSheetRoute(
+                    c,
+                    onPopped: () => popped++,
+                    builder: (_) => const SizedBox(
+                      height: 160,
+                      child: Center(child: Text('sub')),
+                    ),
+                  ),
+                ),
+                child: const Text('open sub'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('open sub'));
+      await t.pumpAndSettle();
+
+      final sheets = find.byType(BottomSheet);
+      expect(sheets, findsNWidgets(2));
+      expect(
+        find.descendant(of: sheets.last, matching: find.byType(KSheetGrip)),
+        findsOneWidget,
+      );
+      final parentRect = t.getRect(sheets.first);
+      final childRect = t.getRect(sheets.last);
+      expect(parentRect.width, closeTo(400 * KModal.sheetRecedeScale, 0.5));
+      expect(
+        parentRect.top,
+        closeTo(childRect.top - KModal.sheetPeekHeight, 1.0),
+      );
+
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(popped, 1);
+      expect(sheets, findsOneWidget);
     },
   );
 }

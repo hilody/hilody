@@ -125,6 +125,26 @@ void main() {
       );
       final button = find.widgetWithText(InkWell, 'Child');
       expect(t.getSize(button).height, 48);
+      final headerRect = t.getRect(find.byType(KSheetBackHeader));
+      final buttonRect = t.getRect(button);
+      expect(buttonRect.left - headerRect.left, KSpace.x3);
+      final outerPadding = t.widget<Padding>(
+        find
+            .descendant(
+              of: find.byType(KSheetBackHeader),
+              matching: find.byType(Padding),
+            )
+            .first,
+      );
+      expect(
+        outerPadding.padding,
+        const EdgeInsetsDirectional.fromSTEB(
+          KSpace.x3,
+          0,
+          KSpace.x4,
+          KSpace.x2,
+        ),
+      );
       expect(
         find.descendant(of: button, matching: find.byIcon(KIcons.back)),
         findsOneWidget,
