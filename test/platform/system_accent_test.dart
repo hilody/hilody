@@ -1224,34 +1224,8 @@ void main() {
     });
 
     test('closes socket immediately when connect finishes after close on a silent handshake server', () async {
-      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final server = await _SilentSocketServer.bindLoopback();
       addTearDown(server.close);
-
-      var openConnections = 0;
-      var totalAccepted = 0;
-      final firstAccepted = Completer<void>();
-      final eofs = <Completer<void>>[];
-      server.listen((socket) {
-        totalAccepted++;
-        openConnections++;
-        final done = Completer<void>();
-        eofs.add(done);
-        if (!firstAccepted.isCompleted) firstAccepted.complete();
-        // Intentionally never answer D-Bus auth or Hello.
-        socket.listen(
-          (_) {},
-          onDone: () {
-            openConnections--;
-            unawaited(socket.close());
-            if (!done.isCompleted) done.complete();
-          },
-          onError: (_) {
-            openConnections--;
-            unawaited(socket.close());
-            if (!done.isCompleted) done.complete();
-          },
-        );
-      });
 
       final address = DBusAddress.tcp(
         InternetAddress.loopbackIPv4.address,
@@ -1260,29 +1234,33 @@ void main() {
 
       // Case 1: close() called synchronously before RawSocket.connect completes.
       final earlyClosed = DBusPortalAccentSource(address: address);
-      final readFuture = earlyClosed.read();
+      final earlyRead = earlyClosed.read();
       await earlyClosed.close();
-      expect(await readFuture, isA<PortalAccentTransientError>());
+      expect(await earlyRead, isA<PortalAccentTransientError>());
 
-      // Wait for the late-opening socket to be accepted and receive EOF.
-      await firstAccepted.future.timeout(const Duration(seconds: 2));
-      expect(eofs.length, 1);
-      await eofs.first.future.timeout(const Duration(seconds: 2));
-      expect(openConnections, 0);
+      await server.waitForAllEofs(expectedCount: 1);
+      expect(server.openConnections, 0);
 
-      // Case 2: retries against a hanging handshake close every socket on timeout.
+      // Case 2: close() called after the server has accepted a silent handshake.
+      final connected = DBusPortalAccentSource(address: address);
+      final connectedRead = connected.read();
+      await server.waitForAccepts(2);
+      await connected.close();
+      expect(await connectedRead, isA<PortalAccentTransientError>());
+
+      await server.waitForAllEofs(expectedCount: 2);
+      expect(server.openConnections, 0);
+
+      // Case 3: retries that time out against a silent handshake close every socket.
       final retrying = DBusPortalAccentSource(
         address: address,
-        readTimeout: const Duration(milliseconds: 40),
+        readTimeout: Duration.zero,
       );
       addTearDown(retrying.close);
       expect(await retrying.read(), isA<PortalAccentTransientError>());
       expect(await retrying.read(), isA<PortalAccentTransientError>());
-      expect(totalAccepted, greaterThanOrEqualTo(2));
-      await Future.wait(
-        eofs.map((c) => c.future.timeout(const Duration(seconds: 2))),
-      );
-      expect(openConnections, 0);
+      await server.waitForAllEofs(expectedCount: 4);
+      expect(server.openConnections, 0);
     });
 
     test('resolveSessionBusAddress covers explicit, XDG_RUNTIME_DIR, XDG_USER_DIR, and /run/user/<uid>/bus', () {
