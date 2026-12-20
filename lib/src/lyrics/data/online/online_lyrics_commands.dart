@@ -166,6 +166,9 @@ class OnlineLyricsCommands {
       final row = await _cacheRow(item.cacheKey, item.installId);
       final found = row != null && row.status == OnlineLyricsStatus.found;
       if (!found) {
+        if (initial?.status == OnlineLyricsStatus.found) {
+          return StoreResult.notStored;
+        }
         final pin = await pins.read(track);
         if (pin?.providerId == item.installId && pin?.remoteId == item.itemId) {
           await clearLyricsChoice(db, track);
