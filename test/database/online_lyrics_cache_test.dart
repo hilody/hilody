@@ -153,6 +153,18 @@ void main() {
       throwsConstraint('CHECK'),
     );
     await expectLater(
+      insert('status, romanized_text', "'not_found', 'yozora'"),
+      throwsConstraint('CHECK'),
+    );
+    await expectLater(
+      insert('status, romanized_language', "'not_found', 'ja'"),
+      throwsConstraint('CHECK'),
+    );
+    await expectLater(
+      insert('status, ruby_json', "'not_found', '[]'"),
+      throwsConstraint('CHECK'),
+    );
+    await expectLater(
       insert('status, plain_text', "'found', 'words'"),
       throwsConstraint('CHECK'),
     );
@@ -160,7 +172,10 @@ void main() {
       insert('status, remote_id', "'found', 'r'"),
       throwsConstraint('CHECK'),
     );
-    await insert('status, remote_id, plain_text', "'found', 'r', 'w'");
+    await insert(
+      'status, remote_id, plain_text, romanized_text, romanized_language, ruby_json',
+      "'found', 'r', 'w', 'yozora', 'ja', '[]'",
+    );
     await insert(
       'status, remote_id, instrumental',
       "'found', 'r2', 1",

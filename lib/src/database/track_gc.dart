@@ -20,6 +20,7 @@ const trackOwnedChildTables = {
   'lyrics_pins',
   'lyrics_rejects',
   'track_translation_prefs',
+  'track_reading_prefs',
 };
 
 /// A `missing` track is kept this long (ms) after `missing_since`.

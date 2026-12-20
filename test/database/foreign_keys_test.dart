@@ -79,6 +79,11 @@ void main() {
           "INSERT INTO track_translation_prefs (track_id, target_lang, updated_at) VALUES (?, 'vi', 1)",
           [id],
         ),
+        'track_reading_prefs': (id) => db.customStatement(
+          "INSERT INTO track_reading_prefs (track_id, enabled, style, source, updated_at) "
+          "VALUES (?, 1, 'romajiOnly', 'auto', 1)",
+          [id],
+        ),
         'song_speeds': (id) => db.customStatement(
           'INSERT INTO song_speeds (track_id, speed_pct, updated_at) VALUES (?, 125, 1)',
           [id],
