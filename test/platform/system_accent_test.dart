@@ -1557,6 +1557,103 @@ void main() {
           matches(RegExp(r'^unix:path=/run/user/\d+/bus$')),
         );
       }
+      // Malformed or out-of-range TCP addresses return null without falling back.
+      for (final badAddress in [
+        'not-a-valid-bus-address',
+        'tcp:host=127.0.0.1,port=99999',
+        'tcp:host=127.0.0.1,port=-1',
+        'tcp:host=127.0.0.1,port=abc',
+      ]) {
+        expect(
+          resolveSessionBusAddress(
+            environment: {
+              'DBUS_SESSION_BUS_ADDRESS': badAddress,
+              'XDG_RUNTIME_DIR': '/tmp/must-not-fallback',
+            },
+            readUid: () => throw StateError('must not call readUid'),
+          ),
+          isNull,
+          reason: badAddress,
+        );
+      }
+      expect(
+        resolveSessionBusAddress(
+          environment: const {
+            'DBUS_SESSION_BUS_ADDRESS': 'tcp:host=127.0.0.1,port=0',
+          },
+        )?.value,
+        'tcp:host=127.0.0.1,port=0',
+      );
+      expect(
+        resolveSessionBusAddress(
+          environment: const {
+            'DBUS_SESSION_BUS_ADDRESS': 'tcp:host=127.0.0.1,port=65535',
+          },
+        )?.value,
+        'tcp:host=127.0.0.1,port=65535',
+      );
+    });
+
+    test('CR1: invalid TCP port or unparseable DBUS_SESSION_BUS_ADDRESS returns transient and keeps LinuxSystemAccent Pending without parent zone errors', () async {
+      final uncaughtErrors = <Object>[];
+      final bodyDone = Completer<void>();
+
+      runZonedGuarded(
+        () async {
+          try {
+            for (final address in [
+              'tcp:host=127.0.0.1,port=99999',
+              'tcp:host=127.0.0.1,port=-1',
+              'not-a-valid-bus-address',
+            ]) {
+              final env = {'DBUS_SESSION_BUS_ADDRESS': address};
+              final source = DBusPortalAccentSource(
+                environment: env,
+                readUid: () => throw StateError('must not read uid'),
+              );
+              addTearDown(source.close);
+              expect(
+                await source.read(),
+                isA<PortalAccentTransientError>(),
+                reason: address,
+              );
+
+              final accent = LinuxSystemAccent(
+                source: DBusPortalAccentSource(
+                  environment: env,
+                  readUid: () => throw StateError('must not read uid'),
+                ),
+              );
+              addTearDown(accent.dispose);
+              await pumpEventQueue();
+              expect(
+                accent.current,
+                const SystemAccentPending(),
+                reason: address,
+              );
+            }
+            // Direct DBusAddress with invalid port is also rejected as transient.
+            final directSource = DBusPortalAccentSource(
+              address: DBusAddress.tcp('127.0.0.1', port: 99999),
+            );
+            addTearDown(directSource.close);
+            expect(
+              await directSource.read(),
+              isA<PortalAccentTransientError>(),
+            );
+
+            bodyDone.complete();
+          } on Object catch (e, st) {
+            bodyDone.completeError(e, st);
+          }
+        },
+        (error, _) {
+          uncaughtErrors.add(error);
+        },
+      );
+
+      await bodyDone.future;
+      expect(uncaughtErrors, isEmpty);
     });
 
     test('closes fallback Unix socket immediately when DBUS_SESSION_BUS_ADDRESS and XDG_RUNTIME_DIR are absent', () async {

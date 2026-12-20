@@ -216,12 +216,32 @@ int? _readLinuxUid() {
   return null;
 }
 
+/// Returns `false` for malformed transport parameters that would cause
+/// `RawSocket.connect` to throw [ArgumentError] instead of a socket error
+/// (such as a TCP port outside `0..65535`).
+bool isValidSessionBusAddress(DBusAddress address) {
+  if (address.transport == 'tcp') {
+    final rawPort = address.properties['port'];
+    if (rawPort != null) {
+      final port = int.tryParse(rawPort);
+      if (port == null || port < 0 || port > 65535) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 /// Resolves the D-Bus session bus address so every socket-opening path goes
 /// through [DBusClient] with `_CancelableDBusAuthClient` rather than
 /// `DBusClient.session()`.
 ///
 /// Lookup order: `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR/bus`,
 /// `XDG_USER_DIR/bus`, then `/run/user/<uid>/bus` on Linux.
+///
+/// Returns `null` when an explicit `DBUS_SESSION_BUS_ADDRESS` cannot be parsed
+/// or fails [isValidSessionBusAddress] (without falling back to another bus),
+/// or when no session bus location can be determined.
 DBusAddress? resolveSessionBusAddress({
   Map<String, String>? environment,
   int? Function()? readUid,
@@ -229,7 +249,12 @@ DBusAddress? resolveSessionBusAddress({
   final env = environment ?? Platform.environment;
   final explicit = env['DBUS_SESSION_BUS_ADDRESS'];
   if (explicit != null && explicit.isNotEmpty) {
-    return DBusAddress(explicit);
+    try {
+      final address = DBusAddress(explicit);
+      return isValidSessionBusAddress(address) ? address : null;
+    } on FormatException {
+      return null;
+    }
   }
   final runtimeDir = env['XDG_RUNTIME_DIR'];
   if (runtimeDir != null && runtimeDir.isNotEmpty) {
@@ -396,9 +421,10 @@ class DBusPortalAccentSource implements PortalAccentSource {
             environment: _environment,
             readUid: _readUid,
           );
-      if (resolvedAddress == null) {
+      if (resolvedAddress == null ||
+          !isValidSessionBusAddress(resolvedAddress)) {
         throw const SocketException(
-          'Unable to resolve D-Bus session bus address',
+          'Unable to resolve valid D-Bus session bus address',
         );
       }
       authClient = _CancelableDBusAuthClient();
