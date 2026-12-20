@@ -9,6 +9,7 @@
 /// - [unsafeFormatChars] / [unsafeFormatCharsKeepNewline] additionally strip
 ///   all Unicode format characters (`\p{Cf}`), including zero-width spaces and
 ///   BOMs, for strict metadata labels such as plugin manifests.
+library;
 
 /// C0/C1 control characters, bidi direction marks/overrides/isolates, and
 /// Unicode line/paragraph separators.
