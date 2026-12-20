@@ -262,8 +262,12 @@ void main() {
       await pumpMenu(tester);
       expect(_sheet, findsOneWidget);
       expect(find.text('Remove from this playlist'), findsOneWidget);
-      expect(find.text('Add to favorites'), findsNothing);
-      expect(find.text('Remove from favorites'), findsNothing);
+      expect(
+        byMenuAction('Add to favorites, Already in Favorites'),
+        findsOneWidget,
+      );
+      expect(byMenuAction('Add to favorites'), findsNothing);
+      expect(byMenuAction('Remove from favorites'), findsNothing);
       // › of that menu closes it; the info stays.
       await tester.tap(
         find.descendant(of: _sheet, matching: find.text(info.title)),

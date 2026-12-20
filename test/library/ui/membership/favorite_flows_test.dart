@@ -1135,7 +1135,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(KOverlayPageScope), findsNothing);
-        expect(find.text('Remove from favorites'), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(byMenuAction('Remove from favorites'), findsNothing);
         expect(find.text('Remove from library'), findsNothing);
         expect(find.text('Library Detail Page'), findsOneWidget);
         await menu;
