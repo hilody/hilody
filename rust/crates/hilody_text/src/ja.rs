@@ -5,7 +5,7 @@ use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::RwLock;
 
-use lindera::dictionary::Dictionary;
+use lindera::dictionary::{Dictionary, DictionaryBuilder};
 use lindera::mode::Mode;
 use lindera::segmenter::Segmenter;
 
@@ -52,7 +52,13 @@ fn open(path: &Path) -> Result<Segmenter, LoadError> {
     if dict.metadata.name != "ipadic" || !valid_tables(&dict, path) {
         return Err(LoadError::Corrupt("invalid IPADIC tables".into()));
     }
-    Ok(Segmenter::new(Mode::Normal, dict, None))
+    // Compile the small, bundled CSV once per load. This keeps corrections
+    // independent of downloaded packs and uses the same schema as the mmap.
+    // Single kanji have higher costs so they don't split common compounds.
+    let user = DictionaryBuilder::new((*dict.metadata).clone())
+        .build_user_dict_from_reader(&include_bytes!("../data/ja_user_dict.csv")[..])
+        .map_err(|e| LoadError::Corrupt(e.to_string()))?;
+    Ok(Segmenter::new(Mode::Normal, dict, Some(user)))
 }
 
 // Lindera validates trie and matrix headers but reads the headerless tables
