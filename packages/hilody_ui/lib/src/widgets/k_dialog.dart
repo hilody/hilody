@@ -43,29 +43,27 @@ Future<T?> showKDialog<T>(
               KModal.dialogRecedeSurface(Theme.of(context).colorScheme),
               recedeT,
             );
+      final dimColor = (bg ?? baseBg).withValues(
+        alpha: recedeT <= 0 ? 0.0 : (1.0 - contentOpacity),
+      );
       // Tight width inside Dialog's inset padding keeps AlertDialog from
       // shrinking to its IntrinsicWidth; Dialog clamps it on narrow screens.
-      Widget content = DialogTheme(
-        data: dialogTheme.copyWith(
-          backgroundColor: bg,
-          constraints: BoxConstraints.tightFor(width: maxWidth),
-        ),
-        child: Builder(builder: builder),
-      );
-      if (recedeT > 0 && bg != null) {
-        // Blend interior pixels toward the opaque receded surface with alpha
-        // `1 - contentOpacity` via srcATop: transparent pixels outside the card
-        // stay untouched, card surface pixels stay exact opaque `bg`, and
-        // interior text/controls/images fade to `contentOpacity` (55% at rest).
-        content = ColorFiltered(
-          colorFilter: ColorFilter.mode(
-            bg.withValues(alpha: 1.0 - contentOpacity),
-            BlendMode.srcATop,
+      // Keep ColorFiltered in the tree unconditionally (alpha 0 at rest) so
+      // opening/closing a stacked child dialog never remounts the parent's
+      // stateful subtree.
+      return KRowEdgesScope(
+        edges: KRowEdges.inset,
+        child: ColorFiltered(
+          colorFilter: ColorFilter.mode(dimColor, BlendMode.srcATop),
+          child: DialogTheme(
+            data: dialogTheme.copyWith(
+              backgroundColor: bg,
+              constraints: BoxConstraints.tightFor(width: maxWidth),
+            ),
+            child: Builder(builder: builder),
           ),
-          child: content,
-        );
-      }
-      return KRowEdgesScope(edges: KRowEdges.inset, child: content);
+        ),
+      );
     },
   );
 }
