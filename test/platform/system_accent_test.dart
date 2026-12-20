@@ -18,6 +18,7 @@ import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/domain/system_accent.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/platform/state/system_accent_provider.dart';
+import 'package:logging/logging.dart';
 
 import '../database/support/test_db.dart';
 import '../support/fake_system_accent.dart';
@@ -356,7 +357,7 @@ class _ThrowingValuesSignal extends DBusSignal {
         values: const [],
       );
 
-  final Error _error;
+  final Object _error;
 
   @override
   List<DBusValue> get values => throw _error;
@@ -1403,6 +1404,134 @@ void main() {
       await bodyDone.future;
       expect(uncaughtErrors, hasLength(1));
       expect(uncaughtErrors.single, isA<StateError>());
+    });
+
+    test('OR1/OR2/CR4: String bus errors stay transient, non-dbus FormatException propagates, and unexpected async error logs severe once', () async {
+      final uncaughtErrors = <Object>[];
+      final severeRecords = <LogRecord>[];
+      final logSub = Logger('platform.system_accent').onRecord.listen((record) {
+        if (record.level >= Level.SEVERE) {
+          severeRecords.add(record);
+        }
+      });
+      addTearDown(logSub.cancel);
+
+      final clients = <_FakeDBusClient>[];
+      final streams = <DBusClient, _FakeSignalStream>{};
+      final bodyDone = Completer<void>();
+
+      runZonedGuarded(
+        () async {
+          try {
+            var step = 0;
+            final source = DBusPortalAccentSource(
+              createClient: () {
+                final client = _FakeDBusClient(
+                  onCallMethod: (_, _, _, name, _, _) {
+                    if (name != 'ReadOne') {
+                      return Future.value(DBusMethodSuccessResponse());
+                    }
+                    switch (step++) {
+                      case 0:
+                        // Plain String wire-parse error from dbus 0.8.0.
+                        return Future.error('Invalid endian value received');
+                      case 1:
+                        // Async String error thrown inside busZone.
+                        scheduleMicrotask(() {
+                          throw 'String missing trailing nul';
+                        });
+                        return Future.value(_rgbReply(0.2, 0.4, 0.6));
+                      case 2:
+                        // FormatException originating from package:dbus parse.
+                        return Future<DBusMethodSuccessResponse>.sync(() {
+                          DBusAddress('invalid');
+                          return _rgbReply(0.0, 0.0, 0.0);
+                        });
+                      case 3:
+                        // Non-dbus FormatException from caller/app code.
+                        return Future.error(
+                          const FormatException('app parse bug'),
+                        );
+                      case 4:
+                        // Unexpected async StateError to verify single severe log.
+                        return Future.error(StateError('single log bug'));
+                      default:
+                        return Future.value(_rgbReply(0.0, 1.0, 0.0));
+                    }
+                  },
+                );
+                clients.add(client);
+                streams[client] = _FakeSignalStream();
+                return client;
+              },
+              createSignalStream: (client) => streams[client]!,
+            );
+            final sub = source.changes.listen((_) {});
+            addTearDown(sub.cancel);
+            addTearDown(source.close);
+
+            // Step 0: plain String error from fake bus -> transient, no parent error, no severe log.
+            expect(
+              await source.read(),
+              const PortalAccentTransientError('String'),
+            );
+            expect(clients[0].closed, isTrue);
+            expect(uncaughtErrors, isEmpty);
+            expect(severeRecords, isEmpty);
+
+            // Step 1: async String thrown in busZone -> isolates as known bus error and resets client 1.
+            expect(await source.read(), isA<PortalAccentTransientError>());
+            await pumpEventQueue();
+            expect(clients[1].closed, isTrue);
+            expect(uncaughtErrors, isEmpty);
+            expect(severeRecords, isEmpty);
+
+            // Step 2: FormatException from package:dbus parsing -> transient, no severe log.
+            expect(
+              await source.read(),
+              const PortalAccentTransientError('FormatException'),
+            );
+            expect(clients[2].closed, isTrue);
+            expect(uncaughtErrors, isEmpty);
+            expect(severeRecords, isEmpty);
+
+            // Step 3: FormatException from non-dbus code -> NOT swallowed; rethrown and logged once.
+            await expectLater(source.read(), throwsA(isA<FormatException>()));
+            expect(clients[3].closed, isTrue);
+            expect(severeRecords, hasLength(1));
+
+            // Step 4: unexpected async StateError -> rethrown and logged severe once (not twice).
+            severeRecords.clear();
+            await expectLater(source.read(), throwsA(isA<StateError>()));
+            expect(clients[4].closed, isTrue);
+            expect(severeRecords, hasLength(1));
+
+            // Step 5: non-dbus FormatException thrown inside signal callback reaches parent zone.
+            severeRecords.clear();
+            expect(await source.read(), PortalAccentColor(0xFF00FF00));
+            streams[clients[5]]!.emit(
+              _ThrowingValuesSignal(
+                const FormatException('signal callback parse bug'),
+              ),
+            );
+            await pumpEventQueue();
+            expect(clients[5].closed, isTrue);
+            expect(severeRecords, hasLength(1));
+            expect(uncaughtErrors, hasLength(1));
+            expect(uncaughtErrors.single, isA<FormatException>());
+
+            bodyDone.complete();
+          } on Object catch (e, st) {
+            bodyDone.completeError(e, st);
+          }
+        },
+        (error, _) {
+          uncaughtErrors.add(error);
+        },
+      );
+
+      await bodyDone.future;
+      expect(uncaughtErrors, hasLength(1));
     });
 
     testWidgets(
