@@ -13,6 +13,7 @@ import '../../domain/online/online_rows.dart';
 import '../../domain/online/open_sources.dart';
 import '../../domain/online/playing_run.dart';
 import '../lyrics_parse_jobs.dart';
+import '../reading/ruby_json_codec.dart';
 import 'lookup_job.dart';
 import 'online_backoff.dart';
 import 'online_cache_store.dart';
@@ -217,6 +218,7 @@ class LookupWalk {
               item!,
               body,
               now: clock().millisecondsSinceEpoch,
+              run: parse,
             );
             if (!stored) {
               if (_stale(job, epoch)) return const WalkLeft();
@@ -432,7 +434,11 @@ class LookupWalk {
       plainText: body.plain,
       instrumental: body.instrumental,
       remoteDurationMs: chosen.duration?.inMilliseconds,
+      romanizedText: body.romanizedText,
+      romanizedLanguage: body.romanizedLanguage,
+      rubyJson: encodeReadingRubyJson(body.reading),
       now: clock().millisecondsSinceEpoch,
+      run: parse,
     );
     return stored == StoreResult.stored;
   }

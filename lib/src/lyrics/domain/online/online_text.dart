@@ -1,14 +1,19 @@
 import '../lrc_parser.dart';
 import '../lyrics.dart';
 import '../lyrics_content_hash.dart';
+import '../reading/lyrics_reading.dart';
 import 'lyrics_candidate.dart';
 
-/// The lines of one stored or fetched online lyrics text.
+/// The lines of one stored or fetched online lyrics text, plus any optional
+/// transliteration bundled by its plugin.
 class OnlineText {
-  const OnlineText(this.lines, {required this.synced});
+  const OnlineText(this.lines, {required this.synced, this.reading});
 
   final List<LyricLine> lines;
   final bool synced;
+
+  /// Optional plugin-provided reading aligned to [lines]. Null when none.
+  final LyricsReading? reading;
 }
 
 /// The first of [synced] and [plain] that parses (through the one LRC

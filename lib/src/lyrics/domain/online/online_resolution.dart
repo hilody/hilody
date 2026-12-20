@@ -1,5 +1,6 @@
 import '../lyrics.dart';
 import '../lyrics_status.dart';
+import '../reading/lyrics_reading.dart';
 import 'lookup_outcome.dart';
 import 'lyrics_match.dart';
 import 'lyrics_source.dart';
@@ -54,6 +55,12 @@ class LyricsResolution {
   /// `ownAskedBefore` the next time, so the screen does not go back to
   /// "searching" when the source is asked.
   final bool ownPassedOver;
+
+  /// Plugin-provided reading attached to the resolved online lyrics, if any.
+  LyricsReading? get pluginReading => switch (state) {
+    LyricsShown(:final lyrics) => lyrics.online?.reading,
+    _ => null,
+  };
 }
 
 /// [state] of an end or an ask without a spinner, with [ownPassedOver] set
@@ -70,23 +77,30 @@ LyricsResolution _notFoundAware(
   ownPassedOver: state is LyricsNotFound && open.any((s) => s.item != null),
 );
 
-OnlineLyricsRef _pickRef(OnlinePick pick, {bool fromPlaying = false}) =>
-    OnlineLyricsRef(
-      providerId: pick.providerId,
-      providerName: pick.providerName,
-      remoteId: pick.remoteId,
-      remoteDurationMs: pick.remoteDurationMs,
-      how: OnlineHow.kept,
-      fromPlaying: fromPlaying,
-    );
+OnlineLyricsRef _pickRef(
+  OnlinePick pick, {
+  bool fromPlaying = false,
+  bool withReading = false,
+}) => OnlineLyricsRef(
+  providerId: pick.providerId,
+  providerName: pick.providerName,
+  remoteId: pick.remoteId,
+  remoteDurationMs: pick.remoteDurationMs,
+  how: OnlineHow.kept,
+  fromPlaying: fromPlaying,
+  reading: withReading
+      ? withPluginReadingName(pick.reading, pick.providerName)
+      : null,
+);
 
 TrackLyrics? _fromPick(OnlinePick? pick, List<LyricsSource> sources) {
   if (pick == null || !pick.usable) return null;
+  final text = pick.text;
   final ref = _pickRef(
     pick,
     fromPlaying: sources.any((s) => s.item != null && s.id == pick.providerId),
+    withReading: text != null,
   );
-  final text = pick.text;
   return text != null
       ? LyricsShown(onlineLyricsOf(text, ref))
       : LyricsInstrumental(ref);

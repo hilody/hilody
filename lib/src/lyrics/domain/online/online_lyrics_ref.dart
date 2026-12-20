@@ -1,3 +1,5 @@
+import '../reading/lyrics_reading.dart';
+
 /// How an online copy came to be shown.
 enum OnlineHow {
   /// The user kept it ("Bản đã giữ"): it survives the cache.
@@ -16,6 +18,7 @@ class OnlineLyricsRef {
     required this.how,
     this.remoteDurationMs,
     this.fromPlaying = false,
+    this.reading,
   });
 
   /// Install id of the plugin.
@@ -33,6 +36,9 @@ class OnlineLyricsRef {
   /// from a lyrics plugin.
   final bool fromPlaying;
 
+  /// Optional plugin-supplied transliteration bundled with these online lyrics.
+  final LyricsReading? reading;
+
   @override
   bool operator ==(Object other) =>
       other is OnlineLyricsRef &&
@@ -41,7 +47,8 @@ class OnlineLyricsRef {
       other.remoteId == remoteId &&
       other.remoteDurationMs == remoteDurationMs &&
       other.how == how &&
-      other.fromPlaying == fromPlaying;
+      other.fromPlaying == fromPlaying &&
+      other.reading == reading;
 
   @override
   int get hashCode => Object.hash(
@@ -51,6 +58,7 @@ class OnlineLyricsRef {
     remoteDurationMs,
     how,
     fromPlaying,
+    reading,
   );
 
   @override
