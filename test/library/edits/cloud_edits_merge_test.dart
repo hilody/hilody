@@ -1,0 +1,775 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/database/remote_library_folders.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
+import 'package:hilody/src/library/data/cloud/enrich_runner.dart';
+import 'package:hilody/src/library/data/cloud/listing_runner.dart';
+import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
+import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
+import 'package:hilody/src/library/data/scan/native_cover_import.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
+import 'package:hilody/src/storage/domain/cloud/remote_entry.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_batch.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_cursor.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_probe.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_scope.dart';
+import 'package:hilody/src/storage/domain/cloud/scan_state_reader.dart';
+
+import '../../database/support/test_db.dart';
+import '../../storage/subsonic/server.dart';
+import '../../support/fake_scan_provider.dart';
+import '../cloud/fixture.dart';
+
+// reuse-ok: test-fake: extends FakeScanProvider with a Completer gate for listing concurrency tests.
+class _GatedScanProvider extends FakeScanProvider {
+  _GatedScanProvider({
+    required super.files,
+    required super.probes,
+    required this.onListStart,
+    required this.releaseList,
+  });
+
+  final void Function() onListStart;
+  final Completer<void> releaseList;
+
+  @override
+  Stream<ScanBatch> listAll(
+    LibraryFolders scope, {
+    ScanCursor? resume,
+    required ScanStateReader state,
+    required CancelToken cancel,
+  }) async* {
+    onListStart();
+    await releaseList.future;
+    yield* super.listAll(scope, resume: resume, state: state, cancel: cancel);
+  }
+}
+
+class _NoopCoverImporter implements CoverImporter {
+  @override
+  Future<CoverImportResult> import({
+    required String path,
+    required String outDir,
+    Object? crop,
+  }) async => const CoverImportResult.done(key: 'cover-k');
+}
+
+Future<({int sourceId, String sourceUid})> _seedWebDavSource(
+  AppDatabase db, {
+  required String uid,
+  String folderKey = 'music',
+}) async {
+  final sourceId = await addSource(
+    db,
+    kind: SourceKind.webdav,
+    uid: uid,
+    root: 'https://dav.example/root',
+  );
+  await addMount(db, sourceId, root: 'https://dav.example/root');
+  await addRemoteLibraryFolder(db, sourceId, folderKey, folderKey, 1000);
+  return (sourceId: sourceId, sourceUid: uid);
+}
+
+void main() {
+  group('WebDAV listing & enrich concurrency and relocate (file DB)', () {
+    late Directory dir;
+    late File dbFile;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('hilody_cloud_edits_');
+      dbFile = File('${dir.path}/hilody.db');
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('save and revert raced with WebDAV listing preserve state across reopen without touching source', () async {
+      final db = AppDatabase.file(dbFile);
+      final src = await _seedWebDavSource(db, uid: 'src:dav-race-list');
+
+      // Initial listing.
+      final initialProvider = FakeScanProvider(
+        files: {
+          'music': const [
+            RemoteEntry(
+              locator: 'music/song.flac',
+              name: 'song.flac',
+              etag: 'e1',
+              fileId: 'f1',
+              size: 100,
+            ),
+            RemoteEntry(
+              locator: 'music/revert.flac',
+              name: 'revert.flac',
+              etag: 'e1',
+              fileId: 'f2',
+              size: 100,
+            ),
+          ],
+        },
+        probes: {'music': const ScanProbe(caps: caps)},
+      );
+      await ListingRunner(
+        db,
+        initialProvider,
+      ).run(src.sourceUid, CancelToken(), full: true);
+
+      final song = await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals('music/song.flac'))).getSingle();
+      final revertTrack = await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals('music/revert.flac'))).getSingle();
+
+      // Seed an edit on `revert.flac` that will be deleted before flush.
+      await upsertTrackEdit(
+        db,
+        trackUid: revertTrack.uid,
+        edits: TrackEdits({TrackEditField.title: 'Will Be Reverted'}),
+        source: TrackSource.fromTagFields(
+          const TagFields(title: 'Orig Revert'),
+        ),
+        sourceKind: TrackEditSourceKind.file,
+        now: 1200,
+      );
+
+      // Start a second full listing with changed revisions, paused before yield.
+      final listStarted = Completer<void>();
+      final releaseList = Completer<void>();
+      final gated = _GatedScanProvider(
+        files: {
+          'music': const [
+            RemoteEntry(
+              locator: 'music/song.flac',
+              name: 'song.flac',
+              etag: 'e2',
+              fileId: 'f1',
+              size: 200,
+            ),
+            RemoteEntry(
+              locator: 'music/revert.flac',
+              name: 'revert.flac',
+              etag: 'e2',
+              fileId: 'f2',
+              size: 200,
+            ),
+          ],
+        },
+        probes: {'music': const ScanProbe(caps: caps)},
+        onListStart: () {
+          if (!listStarted.isCompleted) listStarted.complete();
+        },
+        releaseList: releaseList,
+      );
+      final listFuture = ListingRunner(
+        db,
+        gated,
+      ).run(src.sourceUid, CancelToken(), full: true);
+      await listStarted.future;
+
+      // Interleave Save on `song.flac` and Revert on `revert.flac`.
+      final savedSource = TrackSource.fromTagFields(
+        const TagFields(title: 'Enriched Orig', artists: ['Orig Artist']),
+      );
+      await upsertTrackEdit(
+        db,
+        trackUid: song.uid,
+        edits: TrackEdits({
+          TrackEditField.title: 'User Cloud Title',
+          TrackEditField.comment: 'Cloud Note',
+        }),
+        source: savedSource,
+        sourceKind: TrackEditSourceKind.file,
+        now: 2000,
+      );
+      expect(await deleteTrackEdit(db, revertTrack.uid), isTrue);
+
+      releaseList.complete();
+      await listFuture;
+
+      Future<void> verify(AppDatabase checkDb) async {
+        final songAfter = await (checkDb.select(
+          checkDb.tracks,
+        )..where((t) => t.id.equals(song.id))).getSingle();
+        expect(songAfter.title, 'User Cloud Title');
+        expect(songAfter.artist, 'Orig Artist');
+
+        final details = await (checkDb.select(
+          checkDb.trackDetails,
+        )..where((d) => d.trackId.equals(song.id))).getSingle();
+        expect(details.comment, 'Cloud Note');
+
+        // Listing placeholder read must NOT touch track_edits.source.
+        final editRow = await (checkDb.select(
+          checkDb.trackEdits,
+        )..where((e) => e.trackUid.equals(song.uid))).getSingle();
+        expect(editRow.updatedAt, 2000);
+        expect(
+          (decodeTrackSource(editRow.source!) as TrackSourceDecoded).source,
+          savedSource,
+        );
+
+        // Reverted track must NOT resurrect its deleted edit.
+        final revertAfter = await (checkDb.select(
+          checkDb.tracks,
+        )..where((t) => t.id.equals(revertTrack.id))).getSingle();
+        expect(revertAfter.title, 'revert');
+        final revertEdit = await (checkDb.select(
+          checkDb.trackEdits,
+        )..where((e) => e.trackUid.equals(revertTrack.uid))).getSingleOrNull();
+        expect(revertEdit, isNull);
+      }
+
+      await verify(db);
+      await db.close();
+
+      final reopened = AppDatabase.file(dbFile);
+      addTearDown(reopened.close);
+      await verify(reopened);
+    });
+
+    test('WebDAV enrich merges concurrent save inside commit transaction and survives reopen', () async {
+      final db = AppDatabase.file(dbFile);
+      final src = await _seedWebDavSource(db, uid: 'src:dav-race-enrich');
+      await ListingRunner(
+        db,
+        FakeScanProvider(
+          files: {
+            'music': const [
+              RemoteEntry(
+                locator: 'music/track.flac',
+                name: 'track.flac',
+                etag: 'e1',
+                fileId: 'f1',
+                size: 100,
+              ),
+            ],
+          },
+          probes: {'music': const ScanProbe(caps: caps)},
+        ),
+      ).run(src.sourceUid, CancelToken(), full: true);
+
+      final track = await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals('music/track.flac'))).getSingle();
+
+      final readStarted = Completer<void>();
+      final releaseRead = Completer<TagRead>();
+      final enrichFuture = EnrichRunner(db, (t, cancel) {
+        if (!readStarted.isCompleted) readStarted.complete();
+        return releaseRead.future;
+      }).run(src.sourceUid, CancelToken(), workers: 1);
+      await readStarted.future;
+
+      // Interleave Save while enrich tag read is in flight.
+      await upsertTrackEdit(
+        db,
+        trackUid: track.uid,
+        edits: TrackEdits({
+          TrackEditField.title: 'Edited Before Enrich Commit',
+        }),
+        source: null,
+        sourceKind: TrackEditSourceKind.file,
+        now: 3000,
+      );
+
+      releaseRead.complete(
+        const TagRead(
+          path: 'music/track.flac',
+          fields: TagFields(
+            title: 'Server Tag Title',
+            artists: ['Server Artist'],
+            album: 'Server Album',
+          ),
+        ),
+      );
+      expect(await enrichFuture, 1);
+
+      Future<void> verify(AppDatabase checkDb) async {
+        final row = await (checkDb.select(
+          checkDb.tracks,
+        )..where((t) => t.id.equals(track.id))).getSingle();
+        expect(row.tagsVersion, cloudTagsVersion);
+        expect(row.title, 'Edited Before Enrich Commit');
+        expect(row.artist, 'Server Artist');
+        expect(row.album, 'Server Album');
+
+        final edit = await (checkDb.select(
+          checkDb.trackEdits,
+        )..where((e) => e.trackUid.equals(track.uid))).getSingle();
+        final source =
+            (decodeTrackSource(edit.source!) as TrackSourceDecoded).source;
+        expect(source.title, 'Server Tag Title');
+        expect(source.artists, ['Server Artist']);
+      }
+
+      await verify(db);
+      await db.close();
+
+      final reopened = AppDatabase.file(dbFile);
+      addTearDown(reopened.close);
+      await verify(reopened);
+    });
+
+    test('WebDAV relocate A -> B preserves edits on B while new file at A gets salted UID and no edits', () async {
+      final db = AppDatabase.file(dbFile);
+      addTearDown(db.close);
+      final src = await _seedWebDavSource(db, uid: 'src:dav-relocate');
+
+      // 1) List and enrich music/a.flac.
+      await ListingRunner(
+        db,
+        FakeScanProvider(
+          files: {
+            'music': const [
+              RemoteEntry(
+                locator: 'music/a.flac',
+                name: 'a.flac',
+                etag: 'e1',
+                fileId: 'fid-1',
+                size: 100,
+              ),
+            ],
+          },
+          probes: {'music': const ScanProbe(caps: caps)},
+        ),
+      ).run(src.sourceUid, CancelToken(), full: true);
+
+      await EnrichRunner(
+        db,
+        (t, cancel) async => const TagRead(
+          path: 'music/a.flac',
+          fields: TagFields(
+            title: 'Original A',
+            artists: ['Orig Artist'],
+            durationMs: 180000,
+          ),
+        ),
+      ).run(src.sourceUid, CancelToken(), workers: 1);
+
+      final origRow = await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals('music/a.flac'))).getSingle();
+      final originalUid = origRow.uid;
+
+      await upsertTrackEdit(
+        db,
+        trackUid: originalUid,
+        edits: TrackEdits({
+          TrackEditField.title: 'Custom Edited A',
+          TrackEditField.artist: 'Custom Artist',
+        }),
+        source: TrackSource.fromTagFields(
+          const TagFields(title: 'Original A', artists: ['Orig Artist']),
+        ),
+        sourceKind: TrackEditSourceKind.file,
+        now: 2000,
+      );
+      // Apply edit once via enrich-like rebuild or update row so initial state has edit.
+      await (db.update(db.tracks)..where((t) => t.id.equals(origRow.id))).write(
+        TracksCompanion(
+          title: const Value('Custom Edited A'),
+          titleSearch: Value(searchForm('Custom Edited A')),
+          titleSort: Value(sortForm('Custom Edited A')),
+          artist: const Value('Custom Artist'),
+        ),
+      );
+
+      // 2) Move fid-1 from music/a.flac -> music/b.flac (same revision:
+      //    exercises _rebuildMovedNameFields via builder).
+      await ListingRunner(
+        db,
+        FakeScanProvider(
+          files: {
+            'music': const [
+              RemoteEntry(
+                locator: 'music/b.flac',
+                name: 'b.flac',
+                etag: 'e1',
+                fileId: 'fid-1',
+                size: 100,
+              ),
+            ],
+          },
+          probes: {'music': const ScanProbe(caps: caps)},
+        ),
+      ).run(src.sourceUid, CancelToken(), full: true);
+
+      final moved = await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals('music/b.flac'))).getSingle();
+      expect(moved.id, origRow.id);
+      expect(moved.uid, originalUid);
+      expect(moved.title, 'Custom Edited A');
+      expect(moved.titleSort, sortForm('Custom Edited A'));
+      expect(moved.artist, 'Custom Artist');
+      expect(moved.nameKey, groupKey('b'));
+      expect(moved.durationMs, 180000);
+      expect(moved.tagsVersion, cloudTagsVersion);
+
+      // 3) Place brand-new fid-2 at the old path music/a.flac:
+      //    must get a salted UID on the file DB and must NOT inherit edits.
+      await ListingRunner(
+        db,
+        FakeScanProvider(
+          files: {
+            'music': const [
+              RemoteEntry(
+                locator: 'music/b.flac',
+                name: 'b.flac',
+                etag: 'e1',
+                fileId: 'fid-1',
+                size: 100,
+              ),
+              RemoteEntry(
+                locator: 'music/a.flac',
+                name: 'a.flac',
+                etag: 'e-new',
+                fileId: 'fid-2',
+                size: 250,
+              ),
+            ],
+          },
+          probes: {'music': const ScanProbe(caps: caps)},
+        ),
+      ).run(src.sourceUid, CancelToken(), full: true);
+
+      final newcomer = await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals('music/a.flac'))).getSingle();
+      expect(newcomer.id, isNot(origRow.id));
+      expect(newcomer.uid, isNot(originalUid));
+      expect(newcomer.uid, startsWith('trk:'));
+      expect(newcomer.title, 'a');
+      expect(newcomer.artist, isNull);
+
+      // 4) Move fid-1 again with CHANGED revision (music/b.flac -> music/c.flac):
+      //    writeBatch reads live uid from tracks after relocateTrack and keeps edits.
+      await ListingRunner(
+        db,
+        FakeScanProvider(
+          files: {
+            'music': const [
+              RemoteEntry(
+                locator: 'music/c.flac',
+                name: 'c.flac',
+                etag: 'e-changed',
+                fileId: 'fid-1',
+                size: 105,
+              ),
+              RemoteEntry(
+                locator: 'music/a.flac',
+                name: 'a.flac',
+                etag: 'e-new',
+                fileId: 'fid-2',
+                size: 250,
+              ),
+            ],
+          },
+          probes: {'music': const ScanProbe(caps: caps)},
+        ),
+      ).run(src.sourceUid, CancelToken(), full: true);
+
+      final movedAgain = await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals('music/c.flac'))).getSingle();
+      expect(movedAgain.id, origRow.id);
+      expect(movedAgain.uid, originalUid);
+      expect(movedAgain.title, 'Custom Edited A');
+      expect(movedAgain.artist, 'Custom Artist');
+    });
+  });
+
+  group('Subsonic relink (source matching) and song refresh', () {
+    late AppDatabase db;
+    late int sourceId;
+    const accountUid = 'src:subsonic-edits';
+
+    setUp(() async {
+      db = openTestDb();
+      sourceId = await addSource(
+        db,
+        kind: SourceKind.subsonic,
+        uid: accountUid,
+        root: 'https://sub.example',
+      );
+      await addMount(db, sourceId, root: 'https://sub.example');
+    });
+    tearDown(() => db.close());
+
+    CloudSongItem subsonicItem({
+      required String id,
+      required String title,
+      required String artist,
+      required String album,
+      int durationMs = 180000,
+      String? revision = 'rev-1',
+    }) => CloudSongItem(
+      accountUid: accountUid,
+      locator: id,
+      relPath: '',
+      revision: revision,
+      serverTags: CloudSongTags(
+        title: title,
+        artists: [artist],
+        album: album,
+        durationMs: durationMs,
+      ),
+    );
+
+    test('Subsonic relink matches raw source values (not edited columns), skips weak signal, and preserves edits', () async {
+      final writer = BrowseTrackWriter(db, now: () => 5000);
+
+      Future<Track> byLocator(String locator) => (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals(locator))).getSingle();
+
+      // 1) Track A: edited title/artist/comment with authoritative source stored.
+      await writer.addToLibrary(accountUid, [
+        subsonicItem(
+          id: 'old-a',
+          title: 'Server Song A',
+          artist: 'Server Artist A',
+          album: 'Server Album A',
+        ),
+      ]);
+      final trackA = await byLocator('old-a');
+      await upsertTrackEdit(
+        db,
+        trackUid: trackA.uid,
+        edits: TrackEdits({
+          TrackEditField.title: 'User Renamed A',
+          TrackEditField.artist: 'User Artist A',
+          TrackEditField.comment: 'My Subsonic Comment',
+        }),
+        source: TrackSource.fromTagFields(
+          const TagFields(
+            title: 'Server Song A',
+            artists: ['Server Artist A'],
+            album: 'Server Album A',
+          ),
+        ),
+        sourceKind: TrackEditSourceKind.subsonic,
+        now: 5100,
+      );
+      await (db.update(db.tracks)..where((t) => t.id.equals(trackA.id))).write(
+        TracksCompanion(
+          title: const Value('User Renamed A'),
+          titleSearch: Value(searchForm('User Renamed A')),
+          artist: const Value('User Artist A'),
+          scanError: const Value('cloud_gone'),
+        ),
+      );
+
+      // 2) Track B: edited so its displayed columns accidentally match
+      //    an incoming song 'Server Song B', while its source is 'Different Song'.
+      await writer.addToLibrary(accountUid, [
+        subsonicItem(
+          id: 'old-b',
+          title: 'Different Song',
+          artist: 'Different Artist',
+          album: 'Different Album',
+        ),
+      ]);
+      final trackB = await byLocator('old-b');
+      await upsertTrackEdit(
+        db,
+        trackUid: trackB.uid,
+        edits: TrackEdits({
+          TrackEditField.title: 'Server Song B',
+          TrackEditField.artist: 'Server Artist B',
+          TrackEditField.album: 'Server Album B',
+        }),
+        source: TrackSource.fromTagFields(
+          const TagFields(
+            title: 'Different Song',
+            artists: ['Different Artist'],
+            album: 'Different Album',
+          ),
+        ),
+        sourceKind: TrackEditSourceKind.subsonic,
+        now: 5100,
+      );
+      await (db.update(db.tracks)..where((t) => t.id.equals(trackB.id))).write(
+        TracksCompanion(
+          title: const Value('Server Song B'),
+          titleSearch: Value(searchForm('Server Song B')),
+          artist: const Value('Server Artist B'),
+          album: const Value('Server Album B'),
+          scanError: const Value('cloud_gone'),
+        ),
+      );
+
+      // 3) Track C: has track_edits with source == null (weak signal -> never relink).
+      await writer.addToLibrary(accountUid, [
+        subsonicItem(
+          id: 'old-c',
+          title: 'Weak Song C',
+          artist: 'Weak Artist C',
+          album: 'Weak Album C',
+        ),
+      ]);
+      final trackC = await byLocator('old-c');
+      await upsertTrackEdit(
+        db,
+        trackUid: trackC.uid,
+        edits: TrackEdits({TrackEditField.comment: 'No source yet'}),
+        source: null,
+        sourceKind: TrackEditSourceKind.subsonic,
+        now: 5100,
+      );
+      await (db.update(db.tracks)..where((t) => t.id.equals(trackC.id))).write(
+        const TracksCompanion(scanError: Value('cloud_gone')),
+      );
+
+      // Now add new server IDs for A, B, and C.
+      await writer.addToLibrary(accountUid, [
+        subsonicItem(
+          id: 'new-a',
+          title: 'Server Song A',
+          artist: 'Server Artist A',
+          album: 'Server Album A',
+        ),
+        subsonicItem(
+          id: 'new-b',
+          title: 'Server Song B',
+          artist: 'Server Artist B',
+          album: 'Server Album B',
+        ),
+        subsonicItem(
+          id: 'new-c',
+          title: 'Weak Song C',
+          artist: 'Weak Artist C',
+          album: 'Weak Album C',
+        ),
+      ]);
+
+      // A relinked to its original row id & uid and kept all edits (incl. comment).
+      final afterA = await byLocator('new-a');
+      expect(afterA.id, trackA.id);
+      expect(afterA.uid, trackA.uid);
+      expect(afterA.locator, 'new-a');
+      expect(afterA.title, 'User Renamed A');
+      expect(afterA.artist, 'User Artist A');
+      expect(afterA.album, 'Server Album A');
+      final detailsA = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(trackA.id))).getSingle();
+      expect(detailsA.comment, 'My Subsonic Comment');
+
+      // B did NOT falsely relink on edited columns -> inserted a new row.
+      final newB = await byLocator('new-b');
+      expect(newB.id, isNot(trackB.id));
+      final stillGoneB = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(trackB.id))).getSingle();
+      expect(stillGoneB.locator, 'old-b');
+
+      // C had weak signal (null source) -> did NOT relink, inserted a new row.
+      final newC = await byLocator('new-c');
+      expect(newC.id, isNot(trackC.id));
+      final stillGoneC = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(trackC.id))).getSingle();
+      expect(stillGoneC.locator, 'old-c');
+    });
+
+    test('SubsonicSongRefresh merges edits inside transaction and updates source on server change', () async {
+      final server = Server();
+      await server.start(
+        (r) => respond(
+          r,
+          data: {
+            'song': {
+              'id': 's1',
+              'title': 'Server V2 Title',
+              'artist': 'Server V2 Artist',
+              'album': 'Server V2 Album',
+              'year': 2024,
+              'duration': 200,
+              'replayGain': {'trackGain': -5.5, 'trackPeak': 0.95},
+            },
+          },
+        ),
+      );
+
+      final trackId = await addTrack(
+        db,
+        sourceId,
+        locator: 's1',
+        title: 'User Title',
+        status: TrackStatus.remote,
+      );
+      final track = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(trackId))).getSingle();
+      await upsertTrackEdit(
+        db,
+        trackUid: track.uid,
+        edits: TrackEdits({
+          TrackEditField.title: 'User Title',
+          TrackEditField.comment: 'Edited Note',
+          TrackEditField.description: 'Edited Description',
+        }),
+        source: TrackSource.fromTagFields(
+          const TagFields(
+            title: 'Server V1 Title',
+            artists: ['Server V1 Artist'],
+          ),
+        ),
+        sourceKind: TrackEditSourceKind.subsonic,
+        now: 1000,
+      );
+
+      final client = server.client;
+      final cacheDir = Directory.systemTemp.createTempSync('hilody_sub_cov_');
+      addTearDown(() => cacheDir.deleteSync(recursive: true));
+
+      final refresher = SubsonicSongRefresh(
+        db,
+        clientFor: (uid) => uid == accountUid ? client : null,
+        reportAuthFailed: (_) async {},
+        covers: SubsonicCoverImport(
+          db,
+          cacheDir.path,
+          importer: _NoopCoverImporter(),
+        ),
+      );
+      await refresher.refresh(trackId);
+
+      final updated = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(trackId))).getSingle();
+      expect(updated.title, 'User Title');
+      expect(updated.artist, 'Server V2 Artist');
+      expect(updated.album, 'Server V2 Album');
+      expect(updated.year, 2024);
+
+      final details = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(trackId))).getSingle();
+      expect(details.comment, 'Edited Note');
+      final extra = decodeExtraTags(details.extraTags);
+      expect(extra.description, 'Edited Description');
+      expect(extra.rgTrackGain, -5.5);
+
+      final editRow = await (db.select(
+        db.trackEdits,
+      )..where((e) => e.trackUid.equals(track.uid))).getSingle();
+      final source =
+          (decodeTrackSource(editRow.source!) as TrackSourceDecoded).source;
+      expect(source.title, 'Server V2 Title');
+      expect(source.artists, ['Server V2 Artist']);
+      expect(source.album, 'Server V2 Album');
+    });
+  });
+}

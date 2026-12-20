@@ -1,17 +1,39 @@
 import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
 import 'package:logging/logging.dart';
 
-import '../../../../database/database.dart';
+import '../../../../database/database.dart' hide TrackEdits;
 import '../../../../foundation/async/cancel_token.dart';
 import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/data/subsonic/subsonic_mapping.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/scan/read_rules.dart';
+import '../../../domain/scan/tag_read.dart';
 import '../../../domain/tags/extra_tags.dart'
-    show replayGainEquals, updateExtraTagsReplayGain;
+    show mergeExtraTags, replayGainEquals, updateExtraTagsReplayGain;
+import '../../../domain/tags/track_edits.dart' show TrackSource;
+import '../../edits/track_edits_store.dart';
 import '../../scan/track_row_builder.dart';
 import 'subsonic_cover_import.dart';
 import 'subsonic_row_builder.dart';
+
+TagFields _songTagFields(SubsonicSong song) => subsonicTagFields(
+  title: song.title,
+  artists: song.artists,
+  album: song.album,
+  albumArtists: song.albumArtists,
+  genres: song.genres,
+  composers: song.composers,
+  year: song.year,
+  trackNo: song.trackNo,
+  discNo: song.discNo,
+  durationMs: song.durationMs,
+  bitrate: song.bitrate,
+  codec: song.codec,
+  rgTrackGain: song.rgTrackGain,
+  rgTrackPeak: song.rgTrackPeak,
+  rgAlbumGain: song.rgAlbumGain,
+  rgAlbumPeak: song.rgAlbumPeak,
+);
 
 /// Builds a `tracks` snapshot row from a [SubsonicSong] via
 /// [buildSubsonicTrackRow], keeping server paths out of `rel_path`.
@@ -21,6 +43,7 @@ BuiltTrack buildSubsonicRow(
   required String sourceUid,
   required int now,
   LibraryReadRules? readRules,
+  TagFields? overrideFields,
 }) => buildSubsonicTrackRow(
   sourceId: sourceId,
   sourceUid: sourceUid,
@@ -29,6 +52,7 @@ BuiltTrack buildSubsonicRow(
   revision: song.revision,
   now: now,
   readRules: readRules,
+  overrideFields: overrideFields,
   title: song.title,
   artists: song.artists,
   album: song.album,
@@ -49,7 +73,8 @@ BuiltTrack buildSubsonicRow(
 
 typedef _Target = ({
   int sourceId,
-  String uid,
+  String sourceUid,
+  String trackUid,
   String locator,
   String? revision,
   String? error,
@@ -91,7 +116,7 @@ final class SubsonicSongRefresh {
     final row = await db
         .customSelect(
           '''
- SELECT t.source_id,s.uid,t.locator,t.revision,t.scan_error,t.cover_key,t.album_base_title_key,d.cover_src,d.extra_tags
+ SELECT t.source_id,s.uid AS source_uid,t.uid AS track_uid,t.locator,t.revision,t.scan_error,t.cover_key,t.album_base_title_key,d.cover_src,d.extra_tags
  FROM tracks t JOIN sources s ON s.id=t.source_id
  LEFT JOIN track_details d ON d.track_id=t.id
  WHERE t.id=? AND s.kind='subsonic' AND s.deleted_at IS NULL
@@ -102,7 +127,8 @@ final class SubsonicSongRefresh {
     if (row == null) return null;
     return (
       sourceId: row.read<int>('source_id'),
-      uid: row.read<String>('uid'),
+      sourceUid: row.read<String>('source_uid'),
+      trackUid: row.read<String>('track_uid'),
       locator: row.read<String>('locator'),
       revision: row.readNullable<String>('revision'),
       error: row.readNullable<String>('scan_error'),
@@ -115,7 +141,8 @@ final class SubsonicSongRefresh {
 
   bool _sameTrackVersion(_Target a, _Target b) =>
       a.sourceId == b.sourceId &&
-      a.uid == b.uid &&
+      a.sourceUid == b.sourceUid &&
+      a.trackUid == b.trackUid &&
       a.locator == b.locator &&
       a.revision == b.revision &&
       a.error == b.error &&
@@ -124,10 +151,10 @@ final class SubsonicSongRefresh {
   Future<void> _refresh(int id, CancelToken cancel) async {
     final old = await _target(id);
     if (old == null || cancel.isCancelled) return;
-    final client = clientFor(old.uid);
+    final client = clientFor(old.sourceUid);
     if (client == null) return;
     bool current() =>
-        !cancel.isCancelled && identical(clientFor(old.uid), client);
+        !cancel.isCancelled && identical(clientFor(old.sourceUid), client);
     late SubsonicSong song;
     try {
       song = SubsonicSong.fromJson(
@@ -137,7 +164,7 @@ final class SubsonicSongRefresh {
     } on SourceError catch (e) {
       if (!current()) return;
       if (e.kind == SourceErrorKind.authFailed) {
-        await reportAuthFailed(old.uid);
+        await reportAuthFailed(old.sourceUid);
       } else if (e.kind == SourceErrorKind.notFound &&
           e.statusCode == 70 &&
           old.error != 'cloud_gone') {
@@ -164,6 +191,22 @@ final class SubsonicSongRefresh {
         final latest = await _target(id);
         if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
           return false;
+        }
+        final storedEdit = (await readTrackEditsByUids(db, [
+          latest.trackUid,
+        ]))[latest.trackUid];
+        if (storedEdit is UsableTrackEdit) {
+          final incomingSource = TrackSource.fromTagFields(
+            _songTagFields(song),
+          );
+          if (storedEdit.source != incomingSource) {
+            await updateTrackEditSource(
+              db,
+              trackUid: latest.trackUid,
+              source: incomingSource,
+              now: DateTime.now().millisecondsSinceEpoch,
+            );
+          }
         }
         final coverChanged = hasCoverRef && latest.coverRef != nextCoverRef;
         final rgChanged = !replayGainEquals(
@@ -220,13 +263,24 @@ final class SubsonicSongRefresh {
       if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
         return false;
       }
+      final now = DateTime.now().millisecondsSinceEpoch;
       final coverChanged = latest.coverRef != nextCoverRef;
+      final storedEdit = (await readTrackEditsByUids(db, [
+        latest.trackUid,
+      ]))[latest.trackUid];
+      final merged = await mergeTrackEditInTx(
+        db,
+        storedEdit: storedEdit,
+        read: TagRead(path: '', fields: _songTagFields(song)),
+        now: now,
+      );
       final built = buildSubsonicRow(
         song,
         sourceId: latest.sourceId,
-        sourceUid: latest.uid,
-        now: DateTime.now().millisecondsSinceEpoch,
+        sourceUid: latest.sourceUid,
+        now: now,
         readRules: readRules?.call(),
+        overrideFields: merged.overrideFields,
       );
       if (built.row.albumBaseTitleKey.value case final nextKey?) {
         affectedAlbums.add(nextKey);
@@ -243,34 +297,60 @@ final class SubsonicSongRefresh {
         statusPolicy: SnapshotStatusPolicy.remoteRef,
       );
       await writeTrackNames(db, id, built.names, fresh: false);
-      final rgChanged = !replayGainEquals(
-        latest.extraTags,
-        rgTrackGain: song.rgTrackGain,
-        rgTrackPeak: song.rgTrackPeak,
-        rgAlbumGain: song.rgAlbumGain,
-        rgAlbumPeak: song.rgAlbumPeak,
-      );
-      final nextExtraTags = rgChanged
-          ? updateExtraTagsReplayGain(
-              latest.extraTags,
-              rgTrackGain: song.rgTrackGain,
-              rgTrackPeak: song.rgTrackPeak,
-              rgAlbumGain: song.rgAlbumGain,
-              rgAlbumPeak: song.rgAlbumPeak,
-            )
-          : latest.extraTags;
-      final extraTagsChanged = rgChanged && latest.extraTags != nextExtraTags;
-      if (coverChanged || extraTagsChanged) {
+      if (merged.applied) {
+        final effective = merged.overrideFields!;
+        final nextExtraTags = mergeExtraTags(
+          latest.extraTags,
+          releaseDate: effective.releaseDate,
+          description: effective.description,
+          rgTrackGain: effective.rgTrackGain,
+          rgTrackKind: effective.rgTrackKind,
+          rgTrackPeak: effective.rgTrackPeak,
+          rgAlbumGain: effective.rgAlbumGain,
+          rgAlbumKind: effective.rgAlbumKind,
+          rgAlbumPeak: effective.rgAlbumPeak,
+        );
         await upsertTrackDetails(
           db,
           TrackDetailsCompanion(
             trackId: Value(id),
+            comment: Value(effective.comment),
             coverSrc: coverChanged ? Value(nextCoverRef) : const Value.absent(),
-            extraTags: extraTagsChanged
-                ? Value(nextExtraTags)
-                : const Value.absent(),
+            extraTags: Value(nextExtraTags),
           ),
         );
+      } else {
+        final rgChanged = !replayGainEquals(
+          latest.extraTags,
+          rgTrackGain: song.rgTrackGain,
+          rgTrackPeak: song.rgTrackPeak,
+          rgAlbumGain: song.rgAlbumGain,
+          rgAlbumPeak: song.rgAlbumPeak,
+        );
+        final nextExtraTags = rgChanged
+            ? updateExtraTagsReplayGain(
+                latest.extraTags,
+                rgTrackGain: song.rgTrackGain,
+                rgTrackPeak: song.rgTrackPeak,
+                rgAlbumGain: song.rgAlbumGain,
+                rgAlbumPeak: song.rgAlbumPeak,
+              )
+            : latest.extraTags;
+        final extraTagsChanged = rgChanged && latest.extraTags != nextExtraTags;
+        if (coverChanged || extraTagsChanged) {
+          await upsertTrackDetails(
+            db,
+            TrackDetailsCompanion(
+              trackId: Value(id),
+              coverSrc: coverChanged
+                  ? Value(nextCoverRef)
+                  : const Value.absent(),
+              extraTags: extraTagsChanged
+                  ? Value(nextExtraTags)
+                  : const Value.absent(),
+            ),
+          );
+        }
       }
       needsCoverLoad = hasCoverRef && (coverChanged || latest.coverKey == null);
       return true;
