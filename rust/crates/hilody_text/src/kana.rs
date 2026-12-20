@@ -56,6 +56,8 @@ pub fn kana_token_to_romaji(input: &str, is_particle: bool) -> String {
 ///   following token (e.g. `ちかっ` + `た` → `chikatta`),
 /// - a trailing `ん`/`ン` before a vowel or `y` in the next token to insert `'`,
 /// - a leading `ー` on a token to lengthen the preceding token's final vowel,
+/// - a leading kana iteration mark (`ゝ`/`ゞ`/`ヽ`/`ヾ`) on a token to repeat
+///   the preceding token's final kana,
 /// - particle tokens `は`/`へ` to render as `wa`/`e` without affecting non-
 ///   particle occurrences.
 pub fn kana_phrase_to_romaji(tokens: &[KanaToken<'_>]) -> String {
@@ -64,7 +66,8 @@ pub fn kana_phrase_to_romaji(tokens: &[KanaToken<'_>]) -> String {
     // particle overrides per token before joining into one stream.
     let mut stream: Vec<char> = Vec::new();
     for token in tokens {
-        let mut norm = normalize_kana(token.text);
+        let prev_kana = stream.last().copied();
+        let mut norm = normalize_kana(token.text, prev_kana);
         if token.is_particle && norm.len() == 1 {
             match norm[0] {
                 'ハ' => norm[0] = 'ワ',
@@ -80,8 +83,10 @@ pub fn kana_phrase_to_romaji(tokens: &[KanaToken<'_>]) -> String {
 
 /// Normalizes halfwidth katakana (with `ﾞ`/`ﾟ`), combining dakuten/handakuten,
 /// hiragana → katakana, and kana iteration marks (`ゝ`/`ゞ`/`ヽ`/`ヾ`).
+/// `prev_kana` supplies the previous token's trailing normalized character so
+/// iteration marks at the start of a token still expand across token splits.
 /// Non-kana characters (including `々`) are preserved untouched.
-fn normalize_kana(input: &str) -> Vec<char> {
+fn normalize_kana(input: &str, prev_kana: Option<char>) -> Vec<char> {
     // Pass 1: halfwidth katakana + combining dakuten/handakuten -> fullwidth.
     let raw: Vec<char> = input.chars().collect();
     let mut full: Vec<char> = Vec::with_capacity(raw.len());
@@ -136,14 +141,24 @@ fn normalize_kana(input: &str) -> Vec<char> {
     for ch in full {
         match ch {
             'ゝ' | 'ヽ' => {
-                if let Some(prev) = out.last().copied().filter(|&c| is_repeatable_kana(c)) {
+                if let Some(prev) = out
+                    .last()
+                    .copied()
+                    .or(prev_kana)
+                    .filter(|&c| is_repeatable_kana(c))
+                {
                     out.push(remove_dakuten(prev));
                 } else {
                     out.push(ch);
                 }
             }
             'ゞ' | 'ヾ' => {
-                if let Some(prev) = out.last().copied().filter(|&c| is_repeatable_kana(c)) {
+                if let Some(prev) = out
+                    .last()
+                    .copied()
+                    .or(prev_kana)
+                    .filter(|&c| is_repeatable_kana(c))
+                {
                     let base = remove_dakuten(prev);
                     out.push(add_dakuten(base).unwrap_or(prev));
                 } else {
@@ -791,6 +806,27 @@ mod tests {
         ];
         for (src, want) in cases {
             assert_eq!(kana_to_romaji(src), want, "input: {src}");
+        }
+
+        // Cross-token kana iteration marks inherit the preceding token's last kana.
+        let cross_token_cases: &[(&[KanaToken<'_>], &str)] = &[
+            (&[KanaToken::word("こ"), KanaToken::word("ゝろ")], "kokoro"),
+            (&[KanaToken::word("いす"), KanaToken::word("ゞ")], "isuzu"),
+            (&[KanaToken::word("ば"), KanaToken::word("ゝ")], "baha"),
+            (&[KanaToken::word("ハ"), KanaToken::word("ヾ")], "haba"),
+            (&[KanaToken::word("チ"), KanaToken::word("ヽ")], "chichi"),
+            (
+                &[
+                    KanaToken::word("いす"),
+                    KanaToken::word(" "),
+                    KanaToken::word("ゞ"),
+                ],
+                "isu ゞ",
+            ),
+            (&[KanaToken::word("ゝ"), KanaToken::word("あ")], "ゝa"),
+        ];
+        for (tokens, want) in cross_token_cases {
+            assert_eq!(kana_phrase_to_romaji(tokens), *want);
         }
     }
 
