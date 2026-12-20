@@ -72,21 +72,25 @@ class LyricsDictPrompt extends ConsumerWidget {
 
     final dismiss = TextButton(
       onPressed: () => _dismiss(ref, lang),
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, KLayout.compactButton),
+        padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
+      ),
       child: Text(l10n.lyricsReadingDictDismiss),
     );
     final download = FilledButton.tonal(
       onPressed: () => _download(ref, lang),
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, KLayout.compactButton),
+        padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
       ),
       child: Text(l10n.lyricsReadingDictDownload),
     );
 
     final baseSize = Theme.of(context).textTheme.bodyMedium!.fontSize!;
-    final largeText =
+    final stacked =
         MediaQuery.textScalerOf(context).scale(baseSize) / baseSize >=
         _stackScale;
-    final stacked = largeText || FormFactor.of(context) != FormFactor.desktop;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(

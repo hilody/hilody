@@ -380,6 +380,66 @@ void main() {
     );
 
     testWidgets(
+      'LyricsDictPrompt stays on one row on mobile at 1.0x and stacks buttons at 2.0x',
+      (tester) async {
+        const noticeText =
+            'Kanji has no reading yet: Japanese dictionary not downloaded';
+        final catalog = _RecordingDictCatalog();
+        final host = LyricsUiHost(
+          lyrics: LyricsShown(_jaSynced()),
+          line: 0,
+          extra: [dictCatalogProvider.overrideWithValue(catalog)],
+        );
+
+        Widget buildView() => SyncedLyricsView(
+          lyrics: _jaSynced(),
+          lineSize: 25,
+          sidePadding: 24,
+          viewportHeight: 600,
+          dim: LyricsDim.light,
+          align: LyricsAlign.start,
+          autoReturn: LyricsAutoReturn.off,
+          trackId: const TrackId(1),
+        );
+
+        // Mobile at 1.0x: message and buttons share a single row.
+        await host.pump(
+          tester,
+          buildView(),
+          size: const Size(390, 844),
+          textScale: 1.0,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final msg1 = tester.getRect(find.text(noticeText));
+        final dismiss1 = tester.getRect(find.text('Dismiss'));
+        final download1 = tester.getRect(find.text('Download'));
+        expect(dismiss1.left, greaterThanOrEqualTo(msg1.right - 0.5));
+        expect(download1.left, greaterThanOrEqualTo(dismiss1.right - 0.5));
+        expect(dismiss1.top, lessThan(msg1.bottom));
+        expect(dismiss1.bottom, greaterThan(msg1.top));
+
+        // Mobile at 2.0x: large text stacks buttons under the message without
+        // overflow.
+        await host.pump(
+          tester,
+          buildView(),
+          size: const Size(390, 844),
+          textScale: 2.0,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final msg2 = tester.getRect(find.text(noticeText));
+        final dismiss2 = tester.getRect(find.text('Dismiss'));
+        final download2 = tester.getRect(find.text('Download'));
+        expect(dismiss2.top, greaterThanOrEqualTo(msg2.bottom - 1.0));
+        expect(download2.top, greaterThanOrEqualTo(msg2.bottom - 1.0));
+      },
+    );
+
+    testWidgets(
       'renders reading credit line for engine, plugin, and combined',
       (tester) async {
         Future<void> pumpCredit(ReadingSource source, Locale locale) async {
