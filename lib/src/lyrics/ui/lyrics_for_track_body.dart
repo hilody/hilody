@@ -65,7 +65,11 @@ class LyricsForTrackBody extends ConsumerWidget {
                   padding: EdgeInsets.symmetric(vertical: KSpace.x2),
                   child: Divider(height: 1),
                 ),
-                LyricsFindRows(close: close, onFindOnline: onFindOnline),
+                LyricsFindRows(
+                  close: close,
+                  closeForNavigation: onOpenSettings ?? close,
+                  onFindOnline: onFindOnline,
+                ),
                 const KGap(KSpace.x2),
               ],
             ),

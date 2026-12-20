@@ -14,9 +14,18 @@ import 'online/open_lyrics_plugin_store.dart';
 /// [close] is the modal's guarded close. [onFindOnline] is what the search
 /// row does; null leaves the row dimmed with "Sắp có" (nothing to open yet).
 class LyricsFindRows extends StatelessWidget {
-  const LyricsFindRows({super.key, required this.close, this.onFindOnline});
+  const LyricsFindRows({
+    super.key,
+    required this.close,
+    this.closeForNavigation,
+    this.onFindOnline,
+  });
 
   final bool Function() close;
+
+  /// Closes the modal (and any stacked parent menu) before navigating out to
+  /// the plugin store. Falls back to [close] when null.
+  final bool Function()? closeForNavigation;
   final VoidCallback? onFindOnline;
 
   @override
@@ -27,7 +36,10 @@ class LyricsFindRows extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _FindOnlineRow(close: close, onFindOnline: onFindOnline),
+          _FindOnlineRow(
+            closeForNavigation: closeForNavigation ?? close,
+            onFindOnline: onFindOnline,
+          ),
           _SoonRow(
             icon: KIcons.ai,
             title: l10n.lyricsFromAudio,
@@ -41,9 +53,12 @@ class LyricsFindRows extends StatelessWidget {
 }
 
 class _FindOnlineRow extends ConsumerWidget {
-  const _FindOnlineRow({required this.close, required this.onFindOnline});
+  const _FindOnlineRow({
+    required this.closeForNavigation,
+    required this.onFindOnline,
+  });
 
-  final bool Function() close;
+  final bool Function() closeForNavigation;
   final VoidCallback? onFindOnline;
 
   @override
@@ -61,7 +76,7 @@ class _FindOnlineRow extends ConsumerWidget {
         subtitle: Text(l10n.lyricsAddSourceSub),
         trailing: chevron,
         onTap: () {
-          if (!close()) return;
+          if (!closeForNavigation()) return;
           openLyricsPluginStore(context, ref);
         },
       );

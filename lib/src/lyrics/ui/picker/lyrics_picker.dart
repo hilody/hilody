@@ -36,6 +36,7 @@ Future<PickedLyrics?> showLyricsPicker(
   TrackId trackId, {
   VoidCallback? onBack,
   void Function(Route<dynamic> route)? onBackReplace,
+  VoidCallback? onNavigate,
   PickerUse? use,
   bool followsPlaying = false,
   bool stacked = false,
@@ -45,6 +46,7 @@ Future<PickedLyrics?> showLyricsPicker(
     trackId: trackId,
     onBack: onBack,
     onBackReplace: onBackReplace,
+    onNavigate: onNavigate,
     use: use,
     followsPlaying: followsPlaying,
     stacked: stacked,
@@ -69,6 +71,7 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
     required this.trackId,
     this.onBack,
     this.onBackReplace,
+    this.onNavigate,
     this.use,
     this.followsPlaying = false,
     this.stacked = false,
@@ -77,6 +80,7 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
   final TrackId trackId;
   final VoidCallback? onBack;
   final void Function(Route<dynamic> route)? onBackReplace;
+  final VoidCallback? onNavigate;
   final PickerUse? use;
   final bool followsPlaying;
   final bool stacked;
@@ -137,6 +141,12 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
     if (requestModalClose(picked)) runPickerUse(use, picked);
   }
 
+  bool _closeForNavigation() {
+    if (!requestModalClose()) return false;
+    widget.onNavigate?.call();
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
     // A covered picker must give the preview a chance to return its choice
@@ -150,6 +160,7 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
     }
     final actions = PickerActions(
       close: requestModalClose,
+      closeForNavigation: _closeForNavigation,
       back: _back,
       pick: _pick,
     );

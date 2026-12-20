@@ -47,7 +47,7 @@ Future<bool> showLyricsForTrack(
   );
 }
 
-enum _StackedModalExit { openSettings }
+enum _StackedModalExit { navigate }
 
 Future<bool> _showStackedLyricsForTrack(
   BuildContext context,
@@ -94,7 +94,7 @@ Future<bool> _showStackedLyricsForTrack(
         ),
       ).then((exit) {
         if (replaced) return;
-        finish(exit == _StackedModalExit.openSettings);
+        finish(exit == _StackedModalExit.navigate);
       }),
     );
   };
@@ -111,6 +111,7 @@ Future<bool> _showStackedLyricsForTrack(
       return;
     }
     var replaced = false;
+    var navigated = false;
     unawaited(
       showLyricsPicker(
         navigator.context,
@@ -122,9 +123,10 @@ Future<bool> _showStackedLyricsForTrack(
           replaced = true;
           openModal(replace: route);
         },
+        onNavigate: () => navigated = true,
       ).then((picked) {
         if (replaced) return;
-        finish(picked != null);
+        finish(picked != null || navigated);
       }),
     );
   };
@@ -220,7 +222,7 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
       onFindOnline: _openPicker,
       onOpenSettings: widget.onFindOnlineStacked == null
           ? null
-          : () => requestModalClose(_StackedModalExit.openSettings),
+          : () => requestModalClose(_StackedModalExit.navigate),
     ),
   );
 }

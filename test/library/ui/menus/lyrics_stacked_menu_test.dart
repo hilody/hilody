@@ -9,12 +9,16 @@ import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
+import 'package:hilody/src/lyrics/domain/online/online_search_state.dart';
 import 'package:hilody/src/lyrics/state/lyrics_choice_commands.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_modal.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/picker/lyrics_picker.dart';
+import 'package:hilody/src/plugins/domain/plugin_page_location.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
@@ -34,9 +38,14 @@ import 'menu_fakes.dart';
 import 'menu_fixtures.dart';
 import 'menu_pump.dart';
 
-Future<({BuildContext context, RecordingOnlineCommands online})> _pumpHost(
+Future<
+  ({BuildContext context, RecordingOnlineCommands online, GoRouter router})
+>
+_pumpHost(
   WidgetTester tester, {
   Size size = const Size(400, 800),
+  List<LyricsSource>? sources,
+  SearchScript? script,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -44,21 +53,71 @@ Future<({BuildContext context, RecordingOnlineCommands online})> _pumpHost(
 
   final online = RecordingOnlineCommands();
   final choices = RecordingChoiceCommands();
-  final script = SearchScript()
-    ..enabled = ['lrclib']
-    ..answers['*'] = {
-      'lrclib': results([candidate('lrclib', 'r1', title: 'Found Song')]),
-    };
+  final activeSources = sources ?? [lyricsSource('lrclib', name: 'LRCLIB')];
+  final activeScript =
+      script ??
+      (SearchScript()
+        ..enabled = ['lrclib']
+        ..answers['*'] = {
+          'lrclib': results([candidate('lrclib', 'r1', title: 'Found Song')]),
+        });
 
   late BuildContext hostContext;
   final router = GoRouter(
+    initialLocation: '/',
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, _) {
-          hostContext = context;
-          return const Scaffold(body: Center(child: Text('library screen')));
-        },
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => shell,
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (context, _) {
+                  hostContext = context;
+                  return const Scaffold(
+                    body: Center(child: Text('library screen')),
+                  );
+                },
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/settings',
+                builder: (_, _) =>
+                    const Scaffold(body: Center(child: Text('settings root'))),
+                routes: [
+                  GoRoute(
+                    path: 'lyrics',
+                    builder: (_, _) => const Scaffold(
+                      body: Center(child: Text('lyrics settings page')),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'plugins',
+                    builder: (_, _) => const Scaffold(
+                      body: Center(child: Text('plugin store page')),
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'p/:id',
+                        builder: (_, state) => Scaffold(
+                          body: Center(
+                            child: Text(
+                              'plugin page ${state.pathParameters['id']}',
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
       ),
     ],
   );
@@ -73,8 +132,8 @@ Future<({BuildContext context, RecordingOnlineCommands online})> _pumpHost(
         trackLyricsProvider.overrideWith((ref, id) => const LyricsNone()),
         playingLyricsProvider.overrideWith((ref) => PlayingLyrics.none),
         lyricsChoiceCommandsProvider.overrideWithValue(choices),
-        ...onlineUiOverrides(sources: [lyricsSource('lrclib', name: 'LRCLIB')]),
-        ...pickerOverrides(script: script, online: online),
+        ...onlineUiOverrides(sources: activeSources),
+        ...pickerOverrides(script: activeScript, online: online),
       ],
       child: MaterialApp.router(
         theme: buildHilodyTheme(brightness: Brightness.light),
@@ -85,7 +144,7 @@ Future<({BuildContext context, RecordingOnlineCommands online})> _pumpHost(
     ),
   );
   await tester.pumpAndSettle();
-  return (context: hostContext, online: online);
+  return (context: hostContext, online: online, router: router);
 }
 
 Future<void> _openSongMenu(BuildContext context) => openMenu(
@@ -418,6 +477,63 @@ void main() {
         await settle(tester);
         expect(find.byType(LyricsPickerHost), findsOneWidget);
         expect(find.byType(MenuHeaderView), findsOneWidget);
+      },
+    );
+  });
+
+  group('C7: plugin navigation from stacked lyrics sheets dismisses the menu', () {
+    testWidgets(
+      'Add online source closes the menu when switching to the settings branch',
+      (tester) async {
+        final host = await _pumpHost(tester, sources: const []);
+        unawaited(_openSongMenu(host.context));
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add an online lyrics source'), findsOneWidget);
+
+        await tester.tap(find.text('Add an online lyrics source'));
+        await tester.pumpAndSettle();
+
+        expect(
+          host.router.routerDelegate.currentConfiguration.uri.toString(),
+          lyricsPluginStoreLocation,
+        );
+        expect(find.text('plugin store page'), findsOneWidget);
+        expect(find.byType(MenuHeaderView), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Open plugin from stacked picker closes the menu when switching branches',
+      (tester) async {
+        final script = SearchScript()
+          ..enabled = ['lrclib']
+          ..answers['*'] = {
+            'lrclib': const SourceSearch(SourceSearchPhase.needsConfig),
+          };
+        final host = await _pumpHost(tester, script: script);
+        unawaited(_openSongMenu(host.context));
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+
+        expect(find.text('Open plugin page'), findsOneWidget);
+        await tester.tap(find.text('Open plugin page'));
+        await tester.pumpAndSettle();
+
+        expect(
+          host.router.routerDelegate.currentConfiguration.uri.toString(),
+          pluginPageLocation('lrclib', section: pluginPageConfigSection),
+        );
+        expect(find.text('plugin page lrclib'), findsOneWidget);
+        expect(find.byType(MenuHeaderView), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
       },
     );
   });

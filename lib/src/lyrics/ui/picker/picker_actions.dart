@@ -60,12 +60,17 @@ typedef PickedLyrics = ({LyricsCandidate candidate, String providerName});
 class PickerActions {
   const PickerActions({
     required this.close,
+    this.closeForNavigation,
     required this.back,
     required this.pick,
   });
 
   /// Closes the picker; false when it is already closing.
   final bool Function() close;
+
+  /// Closes the picker (and signals any stacked parent menu to dismiss too)
+  /// before navigating out to a plugin page. Falls back to [close].
+  final bool Function()? closeForNavigation;
 
   /// ← , Back, Esc and Huỷ: back to "Lời cho bài này" (or just closes
   /// without a way back).

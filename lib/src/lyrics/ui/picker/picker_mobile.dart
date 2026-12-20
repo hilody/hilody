@@ -52,7 +52,7 @@ class PickerMobile extends ConsumerWidget {
               if (picked != null) actions.pick(picked);
             },
             onSearchOff: () => controller.searchDisabled(),
-            closePicker: actions.close,
+            closePicker: actions.closeForNavigation ?? actions.close,
           ),
         ),
       ],
