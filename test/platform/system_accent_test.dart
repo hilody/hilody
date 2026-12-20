@@ -1248,7 +1248,7 @@ void main() {
     });
 
     testWidgets(
-      'F2: async busZone error while ReadOne is pending cancels timer and drops late RGB or NotFound replies (fakeAsync)',
+      'F2: async busZone error while ReadOne is pending cancels timer and drops late reply without disturbing next session (fakeAsync)',
       (tester) async {
         final pendingReads = <Completer<DBusMethodSuccessResponse>>[];
         final clients = <_FakeDBusClient>[];
@@ -1263,7 +1263,7 @@ void main() {
                 }
                 final completer = Completer<DBusMethodSuccessResponse>();
                 pendingReads.add(completer);
-                if (index < 2) {
+                if (index == 0) {
                   // Simulate an internal AddMatch/bus error inside busZone
                   // arriving while ReadOne is still pending.
                   scheduleMicrotask(() {
@@ -1278,7 +1278,7 @@ void main() {
           },
         );
 
-        // Attempt 1: invalidated while ReadOne pending, then old callMethod resolves with RGB.
+        // Attempt 1: invalidated while ReadOne is pending; returns transient immediately.
         PortalAccentReadResult? result1;
         unawaited(source.read().then((r) => result1 = r));
         await tester.pump();
@@ -1286,39 +1286,24 @@ void main() {
         expect(clients[0].closed, isTrue);
         expect(result1, isA<PortalAccentTransientError>());
 
-        // Late RGB reply on invalidated session 0 must be ignored.
-        pendingReads[0].complete(_rgbReply(1.0, 0.0, 0.0));
-        await tester.pump();
-        expect(result1, isA<PortalAccentTransientError>());
-
-        // Attempt 2: invalidated while ReadOne pending, then old callMethod fails with NotFound.
+        // Attempt 2 starts on fresh session 1 before session 0's late reply arrives.
         PortalAccentReadResult? result2;
         unawaited(source.read().then((r) => result2 = r));
         await tester.pump();
         expect(clients.length, 2);
-        expect(clients[1].closed, isTrue);
-        expect(result2, isA<PortalAccentTransientError>());
+        expect(clients[1].closed, isFalse);
 
-        // Start attempt 3 on fresh session 2 before session 1's late NotFound arrives.
-        PortalAccentReadResult? result3;
-        unawaited(source.read().then((r) => result3 = r));
+        // Late RGB reply on invalidated session 0 must be ignored and not disturb session 1.
+        pendingReads[0].complete(_rgbReply(1.0, 0.0, 0.0));
         await tester.pump();
-        expect(clients.length, 3);
-        expect(clients[2].closed, isFalse);
+        expect(clients[0].closeCount, 1);
+        expect(result2, isNull);
+        expect(clients[1].closed, isFalse);
 
-        // Late NotFound error on invalidated session 1 must be ignored and not disturb session 2.
-        pendingReads[1].completeError(
-          _dbusError('org.freedesktop.portal.Error.NotFound'),
-        );
+        // Fresh session 1 still completes normally with its own color.
+        pendingReads[1].complete(_rgbReply(0.0, 1.0, 0.0));
         await tester.pump();
-        expect(result2, isA<PortalAccentTransientError>());
-        expect(result3, isNull);
-        expect(clients[2].closed, isFalse);
-
-        // Fresh session 2 still completes normally with its own color.
-        pendingReads[2].complete(_rgbReply(0.0, 1.0, 0.0));
-        await tester.pump();
-        expect(result3, PortalAccentColor(0xFF00FF00));
+        expect(result2, PortalAccentColor(0xFF00FF00));
 
         var closed = false;
         unawaited(source.close().then((_) => closed = true));

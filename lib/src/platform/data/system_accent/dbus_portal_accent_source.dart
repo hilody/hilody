@@ -547,6 +547,15 @@ class DBusPortalAccentSource implements PortalAccentSource {
     pending = _PendingRead(completer: completer, timer: timer);
     session.activeRead = pending;
 
+    bool settle() {
+      timer.cancel();
+      final isCurrent = identical(session.activeRead, pending);
+      if (isCurrent) {
+        session.activeRead = null;
+      }
+      return isCurrent;
+    }
+
     final ownerZone = Zone.current;
     final Future<DBusMethodSuccessResponse> callFuture;
     try {
@@ -564,10 +573,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
         ),
       );
     } catch (_) {
-      timer.cancel();
-      if (identical(session.activeRead, pending)) {
-        session.activeRead = null;
-      }
+      settle();
       rethrow;
     }
 
@@ -575,30 +581,13 @@ class DBusPortalAccentSource implements PortalAccentSource {
       callFuture.then(
         (value) {
           ownerZone.run(() {
-            timer.cancel();
-            final isCurrent = identical(session.activeRead, pending);
-            if (isCurrent) {
-              session.activeRead = null;
-            }
-            if (!isCurrent) return;
-            if (_closed ||
-                session.invalidated ||
-                !identical(_session, session)) {
-              unawaited(_closeClientSafely(session));
-              if (!completer.isCompleted) completer.complete(null);
-              return;
-            }
+            if (!settle()) return;
             if (!completer.isCompleted) completer.complete(value);
           });
         },
         onError: (Object error, StackTrace stackTrace) {
           ownerZone.run(() {
-            timer.cancel();
-            final isCurrent = identical(session.activeRead, pending);
-            if (isCurrent) {
-              session.activeRead = null;
-            }
-            if (!isCurrent) {
+            if (!settle()) {
               if (!_isKnownBusError(error, stackTrace)) {
                 _log.severe(
                   'late unexpected portal ReadOne error: ${error.runtimeType}',
@@ -612,13 +601,6 @@ class DBusPortalAccentSource implements PortalAccentSource {
                   stackTrace,
                 );
               }
-              return;
-            }
-            if (_closed ||
-                session.invalidated ||
-                !identical(_session, session)) {
-              unawaited(_closeClientSafely(session));
-              if (!completer.isCompleted) completer.complete(null);
               return;
             }
             if (!completer.isCompleted) {
