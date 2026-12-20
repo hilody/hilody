@@ -127,31 +127,35 @@ void main() {
       expect(normalizeOpaqueArgb(signedNative), 0xFF112233);
     });
 
-    test('SystemAccentState normalizes alpha and compares by value', () {
-      const a = SystemAccentAvailable(0x00445566);
-      const b = SystemAccentAvailable(0xFF445566);
+    test('SystemAccentState and PortalAccentColor normalize alpha (including signed ints) and compare by value', () {
+      final a = SystemAccentAvailable(0x00445566);
+      final b = SystemAccentAvailable(0xFF445566);
+      final signedAvailable = SystemAccentAvailable(0xFF445566.toSigned(32));
       expect(a.argb, 0xFF445566);
+      expect(signedAvailable.argb, 0xFF445566);
       expect(a, b);
+      expect(a, signedAvailable);
       expect(a.hashCode, b.hashCode);
-      expect(a, isNot(const SystemAccentAvailable(0xFF445567)));
+      expect(a, isNot(SystemAccentAvailable(0xFF445567)));
 
-      expect(const SystemAccentPending(), const SystemAccentPending());
+      final portalA = PortalAccentColor(0x00445566);
+      final portalB = PortalAccentColor(0xFF445566.toSigned(32));
+      expect(portalA.argb, 0xFF445566);
+      expect(portalB.argb, 0xFF445566);
+      expect(portalA, portalB);
+      expect(portalA.hashCode, portalB.hashCode);
+
+      // Non-const instances verify == and hashCode beyond const canonicalization.
+      expect(SystemAccentPending(), SystemAccentPending());
+      expect(SystemAccentPending().hashCode, SystemAccentPending().hashCode);
       expect(
-        const SystemAccentUnavailable(
-          SystemAccentUnavailableReason.unsupported,
-        ),
-        const SystemAccentUnavailable(
-          SystemAccentUnavailableReason.unsupported,
-        ),
+        SystemAccentUnavailable(SystemAccentUnavailableReason.unsupported),
+        SystemAccentUnavailable(SystemAccentUnavailableReason.unsupported),
       );
       expect(
-        const SystemAccentUnavailable(
-          SystemAccentUnavailableReason.unsupported,
-        ),
+        SystemAccentUnavailable(SystemAccentUnavailableReason.unsupported),
         isNot(
-          const SystemAccentUnavailable(
-            SystemAccentUnavailableReason.needsAndroid12,
-          ),
+          SystemAccentUnavailable(SystemAccentUnavailableReason.needsAndroid12),
         ),
       );
     });
@@ -165,8 +169,8 @@ void main() {
         expect(holder.current, const SystemAccentPending());
 
         holder.update(const SystemAccentPending());
-        holder.update(const SystemAccentAvailable(0xFF112233));
-        holder.update(const SystemAccentAvailable(0x00112233));
+        holder.update(SystemAccentAvailable(0xFF112233));
+        holder.update(SystemAccentAvailable(0x00112233));
         holder.update(
           const SystemAccentUnavailable(
             SystemAccentUnavailableReason.unsupported,
@@ -174,14 +178,16 @@ void main() {
         );
         await pumpEventQueue();
 
-        expect(seen, const [
+        expect(seen, [
           SystemAccentAvailable(0xFF112233),
-          SystemAccentUnavailable(SystemAccentUnavailableReason.unsupported),
+          const SystemAccentUnavailable(
+            SystemAccentUnavailableReason.unsupported,
+          ),
         ]);
 
         await holder.dispose();
         await holder.dispose();
-        holder.update(const SystemAccentAvailable(0xFF998877));
+        holder.update(SystemAccentAvailable(0xFF998877));
         await done;
 
         expect(holder.stopped, 1);
@@ -241,18 +247,18 @@ void main() {
     test('parseAndroidSystemAccent handles valid payloads, signed ints, alpha and malformed input', () {
       expect(
         parseAndroidSystemAccent({'argb': 0xFF123456, 'reason': null}),
-        const SystemAccentAvailable(0xFF123456),
+        SystemAccentAvailable(0xFF123456),
       );
       expect(
         parseAndroidSystemAccent({'argb': 0x00123456}),
-        const SystemAccentAvailable(0xFF123456),
+        SystemAccentAvailable(0xFF123456),
       );
       expect(
         parseAndroidSystemAccent({
           'argb': 0xFFABCDEF.toSigned(32),
           'reason': null,
         }),
-        const SystemAccentAvailable(0xFFABCDEF),
+        SystemAccentAvailable(0xFFABCDEF),
       );
       expect(
         parseAndroidSystemAccent({'argb': null, 'reason': 'needsAndroid12'}),
@@ -299,7 +305,7 @@ void main() {
       await pumpEventQueue();
       expect(methodCalls, 1);
       expect(eventListens, 1);
-      expect(accent.current, const SystemAccentAvailable(0xFF224466));
+      expect(accent.current, SystemAccentAvailable(0xFF224466));
 
       // Duplicate and malformed events are ignored; real changes propagate.
       sink!.success({'argb': 0x00224466, 'reason': null});
@@ -308,11 +314,11 @@ void main() {
       sink!.error(code: 'transient', message: 'ignore');
       await pumpEventQueue();
 
-      expect(seen, const [
+      expect(seen, [
         SystemAccentAvailable(0xFF224466),
         SystemAccentAvailable(0xFF88AA22),
       ]);
-      expect(accent.current, const SystemAccentAvailable(0xFF88AA22));
+      expect(accent.current, SystemAccentAvailable(0xFF88AA22));
     });
 
     test('maps needsAndroid12 and unsupported from MethodChannel', () async {
@@ -373,13 +379,13 @@ void main() {
       await accent.refresh();
       await pumpEventQueue();
 
-      expect(accent.current, const SystemAccentAvailable(0xFF336699));
+      expect(accent.current, SystemAccentAvailable(0xFF336699));
       expect(eventListens, 1);
       expect(reportedErrors, isEmpty);
 
       sink!.success({'argb': 0xFF4477AA, 'reason': null});
       await pumpEventQueue();
-      expect(accent.current, const SystemAccentAvailable(0xFF4477AA));
+      expect(accent.current, SystemAccentAvailable(0xFF4477AA));
     });
 
     test('PlatformException keeps Pending or existing Available and recovers on refresh', () async {
@@ -399,13 +405,13 @@ void main() {
       shouldFail = false;
       await accent.refresh();
       await pumpEventQueue();
-      expect(accent.current, const SystemAccentAvailable(0xFF556677));
+      expect(accent.current, SystemAccentAvailable(0xFF556677));
 
       // A later transient failure does not erase the known Available state.
       shouldFail = true;
       await accent.refresh();
       await pumpEventQueue();
-      expect(accent.current, const SystemAccentAvailable(0xFF556677));
+      expect(accent.current, SystemAccentAvailable(0xFF556677));
     });
 
     test(
@@ -439,19 +445,19 @@ void main() {
     test('parsePortalAccentRgb handles valid, boundary, out-of-range, non-finite and wrong length', () {
       expect(
         parsePortalAccentRgb([0.2, 0.4, 0.6]),
-        const PortalAccentColor(0xFF336699),
+        PortalAccentColor(0xFF336699),
       );
       expect(
         parsePortalAccentRgb([0.0, 0.0, 0.0]),
-        const PortalAccentColor(0xFF000000),
+        PortalAccentColor(0xFF000000),
       );
       expect(
         parsePortalAccentRgb([1.0, 1.0, 1.0]),
-        const PortalAccentColor(0xFFFFFFFF),
+        PortalAccentColor(0xFFFFFFFF),
       );
       expect(
         parsePortalAccentRgb([1.0, 0.0, 0.5]),
-        const PortalAccentColor(0xFFFF0080),
+        PortalAccentColor(0xFFFF0080),
       );
 
       for (final unset in [
@@ -478,10 +484,7 @@ void main() {
       final valid = DBusVariant(
         DBusStruct(const [DBusDouble(0.0), DBusDouble(0.5), DBusDouble(1.0)]),
       );
-      expect(
-        parsePortalAccentValue(valid),
-        const PortalAccentColor(0xFF0080FF),
-      );
+      expect(parsePortalAccentValue(valid), PortalAccentColor(0xFF0080FF));
 
       final unset = DBusVariant(
         DBusStruct(const [
@@ -514,7 +517,7 @@ void main() {
       ]);
       expect(
         parsePortalSettingChangedSignal(validSignal),
-        const PortalAccentColor(0xFFFF0000),
+        PortalAccentColor(0xFFFF0000),
       );
 
       final unsetSignal = _settingChanged([
@@ -622,24 +625,26 @@ void main() {
       expect(source.listenCount, 0);
       expect(accent.current, const SystemAccentPending());
 
-      readGate.complete(const PortalAccentColor(0xFF336699));
+      readGate.complete(PortalAccentColor(0xFF336699));
       await pumpEventQueue();
       expect(source.listenCount, 1);
-      expect(accent.current, const SystemAccentAvailable(0xFF336699));
+      expect(accent.current, SystemAccentAvailable(0xFF336699));
 
       // Live SettingChanged updates state directly without another read().
-      source.emitSignal(const PortalAccentColor(0xFFAA4422));
-      source.emitSignal(const PortalAccentColor(0xFFAA4422));
+      source.emitSignal(PortalAccentColor(0xFFAA4422));
+      source.emitSignal(PortalAccentColor(0xFFAA4422));
       source.emitSignal(const PortalAccentUnset());
       source.emitSignalError(StateError('transient signal error'));
-      source.emitSignal(const PortalAccentColor(0xFF11AA55));
+      source.emitSignal(PortalAccentColor(0xFF11AA55));
       await pumpEventQueue();
 
       expect(source.readCount, 1);
-      expect(seen, const [
+      expect(seen, [
         SystemAccentAvailable(0xFF336699),
         SystemAccentAvailable(0xFFAA4422),
-        SystemAccentUnavailable(SystemAccentUnavailableReason.unsupported),
+        const SystemAccentUnavailable(
+          SystemAccentUnavailableReason.unsupported,
+        ),
         SystemAccentAvailable(0xFF11AA55),
       ]);
     });
@@ -673,9 +678,9 @@ void main() {
       );
       // Unset still listens so a user setting an accent later updates live.
       expect(unsetSource.listenCount, 1);
-      unsetSource.emitSignal(const PortalAccentColor(0xFF123456));
+      unsetSource.emitSignal(PortalAccentColor(0xFF123456));
       await pumpEventQueue();
-      expect(unset.current, const SystemAccentAvailable(0xFF123456));
+      expect(unset.current, SystemAccentAvailable(0xFF123456));
     });
 
     testWidgets(
@@ -701,10 +706,10 @@ void main() {
         expect(source.listenCount, 0);
 
         // A later refresh succeeds and subscribes.
-        source.setOnRead(() async => const PortalAccentColor(0xFF4488CC));
+        source.setOnRead(() async => PortalAccentColor(0xFF4488CC));
         unawaited(accent.refresh());
         await tester.pump();
-        expect(accent.current, const SystemAccentAvailable(0xFF4488CC));
+        expect(accent.current, SystemAccentAvailable(0xFF4488CC));
         expect(source.listenCount, 1);
 
         await accent.dispose();
@@ -731,7 +736,7 @@ void main() {
       final source = _FakePortalSource(
         onRead: () async {
           if (fail) return const PortalAccentTransientError('SocketException');
-          return const PortalAccentColor(0xFF778899);
+          return PortalAccentColor(0xFF778899);
         },
       );
       final accent = LinuxSystemAccent(source: source);
@@ -743,7 +748,7 @@ void main() {
       fail = false;
       await accent.refresh();
       await pumpEventQueue();
-      expect(accent.current, const SystemAccentAvailable(0xFF778899));
+      expect(accent.current, SystemAccentAvailable(0xFF778899));
       expect(source.listenCount, 1);
     });
 
@@ -754,7 +759,7 @@ void main() {
         onRead: () {
           call++;
           if (call == 1) {
-            return Future.value(const PortalAccentColor(0xFF111111));
+            return Future.value(PortalAccentColor(0xFF111111));
           }
           return secondRead.future;
         },
@@ -762,19 +767,19 @@ void main() {
       final accent = LinuxSystemAccent(source: source);
       addTearDown(accent.dispose);
       await pumpEventQueue();
-      expect(accent.current, const SystemAccentAvailable(0xFF111111));
+      expect(accent.current, SystemAccentAvailable(0xFF111111));
 
       final refreshFuture = accent.refresh();
       await pumpEventQueue();
       // Newer signal arrives while refresh() is awaiting read().
-      source.emitSignal(const PortalAccentColor(0xFF222222));
+      source.emitSignal(PortalAccentColor(0xFF222222));
       await pumpEventQueue();
-      expect(accent.current, const SystemAccentAvailable(0xFF222222));
+      expect(accent.current, SystemAccentAvailable(0xFF222222));
 
       // Stale read completes with old color; must not overwrite live signal.
-      secondRead.complete(const PortalAccentColor(0xFF111111));
+      secondRead.complete(PortalAccentColor(0xFF111111));
       await refreshFuture;
-      expect(accent.current, const SystemAccentAvailable(0xFF222222));
+      expect(accent.current, SystemAccentAvailable(0xFF222222));
     });
 
     testWidgets(
@@ -783,13 +788,13 @@ void main() {
         final hangCancel = Completer<void>();
         final hangClose = Completer<void>();
         final source = _FakePortalSource(
-          onRead: () async => const PortalAccentColor(0xFF223344),
+          onRead: () async => PortalAccentColor(0xFF223344),
           onCancelChanges: () => hangCancel.future,
           onClose: () => hangClose.future,
         );
         final accent = LinuxSystemAccent(source: source);
         await tester.pump();
-        expect(accent.current, const SystemAccentAvailable(0xFF223344));
+        expect(accent.current, SystemAccentAvailable(0xFF223344));
 
         var disposed = false;
         unawaited(accent.dispose().then((_) => disposed = true));
@@ -803,9 +808,9 @@ void main() {
         expect(disposed, isTrue);
 
         // Late signals after dispose are ignored.
-        source.emitSignal(const PortalAccentColor(0xFF999999));
+        source.emitSignal(PortalAccentColor(0xFF999999));
         await tester.pump();
-        expect(accent.current, const SystemAccentAvailable(0xFF223344));
+        expect(accent.current, SystemAccentAvailable(0xFF223344));
       },
     );
   });
@@ -878,9 +883,11 @@ void main() {
       fake.setUnavailable(SystemAccentUnavailableReason.needsAndroid12);
       await pumpEventQueue();
 
-      expect(seen, const [
+      expect(seen, [
         SystemAccentAvailable(0xFF335577),
-        SystemAccentUnavailable(SystemAccentUnavailableReason.needsAndroid12),
+        const SystemAccentUnavailable(
+          SystemAccentUnavailableReason.needsAndroid12,
+        ),
       ]);
       expect(
         container.read(systemAccentProvider),
@@ -940,7 +947,7 @@ void main() {
 
         // Explicit test override works with no duplicate override error.
         final testOverride = FakeSystemAccent(
-          const SystemAccentAvailable(0xFF667788),
+          SystemAccentAvailable(0xFF667788),
         );
         addTearDown(testOverride.dispose);
         await tester.pumpWidget(
@@ -964,7 +971,7 @@ void main() {
         try {
           expect(
             capturedRef.read(systemAccentProvider),
-            const SystemAccentAvailable(0xFF667788),
+            SystemAccentAvailable(0xFF667788),
           );
         } finally {
           await tester.pumpWidget(const SizedBox.shrink());
@@ -984,9 +991,7 @@ void main() {
         );
         addTearDown(() => tester.runAsync(() => dir!.delete(recursive: true)));
 
-        final created = FakeSystemAccent(
-          const SystemAccentAvailable(0xFF114477),
-        );
+        final created = FakeSystemAccent(SystemAccentAvailable(0xFF114477));
         var factoryCalls = 0;
         late WidgetRef capturedRef;
         await tester.pumpWidget(
@@ -1020,7 +1025,7 @@ void main() {
         expect(factoryCalls, 0);
         expect(
           capturedRef.read(systemAccentProvider),
-          const SystemAccentAvailable(0xFF114477),
+          SystemAccentAvailable(0xFF114477),
         );
         expect(factoryCalls, 1);
 

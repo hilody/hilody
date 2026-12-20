@@ -34,8 +34,7 @@ final class SystemAccentPending extends SystemAccentState {
 
 /// The platform reported an accent color, always stored as opaque `0xFFRRGGBB`.
 final class SystemAccentAvailable extends SystemAccentState {
-  const SystemAccentAvailable(int argb)
-    : argb = 0xFF000000 | (argb & 0x00FFFFFF);
+  SystemAccentAvailable(int argb) : argb = normalizeOpaqueArgb(argb);
 
   final int argb;
 

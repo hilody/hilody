@@ -16,7 +16,7 @@ SystemAccentState? parseAndroidSystemAccent(Object? message) {
   final reason = message['reason'];
   if (argb != null) {
     if (argb is! int || reason != null) return null;
-    return SystemAccentAvailable(normalizeOpaqueArgb(argb));
+    return SystemAccentAvailable(argb);
   }
   return switch (reason) {
     'needsAndroid12' => const SystemAccentUnavailable(

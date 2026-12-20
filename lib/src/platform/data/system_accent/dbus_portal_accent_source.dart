@@ -38,7 +38,7 @@ sealed class PortalAccentValue extends PortalAccentReadResult {
 
 /// Valid RGB tuple in `[0.0, 1.0]`, normalized to opaque `0xFFRRGGBB`.
 final class PortalAccentColor extends PortalAccentValue {
-  const PortalAccentColor(int argb) : argb = 0xFF000000 | (argb & 0x00FFFFFF);
+  PortalAccentColor(int argb) : argb = normalizeOpaqueArgb(argb);
 
   final int argb;
 
@@ -115,7 +115,7 @@ PortalAccentValue? parsePortalAccentRgb(List<double> rgb) {
   final r = (rgb[0] * 255).round().clamp(0, 255);
   final g = (rgb[1] * 255).round().clamp(0, 255);
   final b = (rgb[2] * 255).round().clamp(0, 255);
-  return PortalAccentColor(normalizeOpaqueArgb((r << 16) | (g << 8) | b));
+  return PortalAccentColor((r << 16) | (g << 8) | b);
 }
 
 /// Validates and parses a Portal `DBusValue` (`DBusVariant(DBusStruct(ddd))`
