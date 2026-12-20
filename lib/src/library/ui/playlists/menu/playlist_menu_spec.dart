@@ -69,15 +69,18 @@ MenuSpec buildPlaylistMenu(
         icon: KIcons.edit,
         title: l10n.playlistMenuEdit,
         hint: l10n.playlistMenuEditHint,
-        action: MenuAction.run((ctx) => showEditPlaylistDialog(ctx, summary)),
+        action: MenuAction.runOver(
+          (ctx) => showEditPlaylistDialog(ctx, summary),
+        ),
       ),
       MenuItemSpec(
         MenuItemId.playlistDuplicate,
         icon: KIcons.duplicate,
         title: l10n.playlistMenuDuplicate,
         subtitle: capPlaylistName(l10n.playlistCopyName(name)),
-        action: MenuAction.run(
-          (ctx) => showDuplicatePlaylistDialog(ctx, summary),
+        action: MenuAction.runOver(
+          (ctx) async =>
+              (await showDuplicatePlaylistDialog(ctx, summary)) != null,
         ),
       ),
       ...playlistExportRows(detail, l10n, withRelative: true),

@@ -19,7 +19,9 @@ const _desktopCardWidth = 540.0;
 /// "Sửa playlist": name, description and cover of [summary]. A full-screen
 /// dialog on the mobile shell, a 540 dp dialog (cover left, fields right) on
 /// the desktop shell. Back, close, Esc and the scrim drop unsaved edits.
-Future<void> showEditPlaylistDialog(
+///
+/// Resolves to `true` when edits were saved, `false` when cancelled.
+Future<bool> showEditPlaylistDialog(
   BuildContext context,
   PlaylistSummary summary,
 ) {
@@ -30,15 +32,21 @@ Future<void> showEditPlaylistDialog(
   final l10n = AppLocalizations.of(context);
   final save = PlaylistEditSave(container, messenger, l10n, summary);
   if (FormFactor.of(context) == FormFactor.desktop) {
+    var saved = false;
     return showKDialog<void>(
       context,
       maxWidth: _desktopCardWidth,
-      builder: (_) => _DesktopEditDialog(summary: summary, save: save),
-    );
+      builder: (_) => _DesktopEditDialog(
+        summary: summary,
+        save: save,
+        onSaved: () => saved = true,
+      ),
+    ).then((_) => saved);
   }
   // Captured now: the caller's element may be gone when Save finishes.
   final navigator = Navigator.of(context, rootNavigator: true);
   ModalRoute<void>? dialogRoute;
+  var saved = false;
   final form = PlaylistFormModel(
     name: summary.name,
     description: summary.description,
@@ -53,7 +61,9 @@ Future<void> showEditPlaylistDialog(
       // The dialog does not pop itself: close this dialog's own route (not
       // whatever is on top, e.g. a picker opened meanwhile) when the save says so.
       final route = dialogRoute;
-      if (!await save.run(form) || route == null || !route.isActive) return;
+      if (!await save.run(form)) return;
+      saved = true;
+      if (route == null || !route.isActive) return;
       if (route.isCurrent) {
         navigator.pop();
       } else {
@@ -67,7 +77,7 @@ Future<void> showEditPlaylistDialog(
         child: _EditBody(summary: summary, form: form, coverSize: 120),
       );
     },
-  );
+  ).then((_) => saved);
 }
 
 /// Cover, name and description. The cover sits on top on mobile and on the
@@ -137,10 +147,15 @@ class _EditBody extends StatelessWidget {
 }
 
 class _DesktopEditDialog extends StatefulWidget {
-  const _DesktopEditDialog({required this.summary, required this.save});
+  const _DesktopEditDialog({
+    required this.summary,
+    required this.save,
+    required this.onSaved,
+  });
 
   final PlaylistSummary summary;
   final PlaylistEditSave save;
+  final VoidCallback onSaved;
 
   @override
   State<_DesktopEditDialog> createState() => _DesktopEditDialogState();
@@ -166,7 +181,10 @@ class _DesktopEditDialogState extends State<_DesktopEditDialog> {
     final close = await widget.save.run(_form);
     if (!mounted) return;
     setState(() => _busy = false);
-    if (close) navigator.pop();
+    if (close) {
+      widget.onSaved();
+      navigator.pop();
+    }
   }
 
   @override

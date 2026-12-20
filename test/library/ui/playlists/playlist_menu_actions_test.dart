@@ -459,7 +459,14 @@ void main() {
       PlaylistUiHarness h,
       MenuSpec spec,
       MenuItemId id,
-    ) => h.launch(t, (c) => (rowOf(spec, id).action! as RunAction).run(c));
+    ) => h.launch(t, (c) {
+      final action = rowOf(spec, id).action!;
+      return switch (action) {
+        RunAction(:final run) => run(c),
+        RunOverAction(:final run) => run(c),
+        _ => throw StateError('Unexpected action $action for $id'),
+      };
+    });
 
     uiTest('Duplicate opens the dialog with the name of the copy', (t) async {
       final h = await PlaylistUiHarness.pump(t);
