@@ -272,5 +272,129 @@ void main() {
       expect(merged!.text, 'plugin text');
       expect(merged.ruby, const [RubySpan(start: 0, end: 2, text: 'よぞら')]);
     });
+
+    test(
+      'empty ja plugin + valid zh engine returns engine with zh language',
+      () {
+        const pluginReading = LyricsReading(
+          source: pluginSrc,
+          language: 'ja',
+          byText: {},
+        );
+        const engineReading = LyricsReading(
+          source: engineSrc,
+          language: 'zh',
+          byText: {'月光': LineReading(text: 'yuè guāng')},
+        );
+
+        final merged = mergeLyricsReadings(
+          plugin: pluginReading,
+          engine: engineReading,
+        );
+
+        expect(merged, isNotNull);
+        expect(merged!.source, engineSrc);
+        expect(merged.language, 'zh');
+        expect(merged.byText['月光']?.text, 'yuè guāng');
+      },
+    );
+
+    test('different languages do not mix parts and plugin wins completely', () {
+      const pluginReading = LyricsReading(
+        source: pluginSrc,
+        language: 'ja',
+        byText: {
+          '星': LineReading(ruby: [RubySpan(start: 0, end: 1, text: 'ほし')]),
+        },
+      );
+      const engineReading = LyricsReading(
+        source: engineSrc,
+        language: 'zh',
+        byText: {
+          '星': LineReading(text: 'xīng'),
+          '月': LineReading(text: 'yuè'),
+        },
+      );
+
+      final merged = mergeLyricsReadings(
+        plugin: pluginReading,
+        engine: engineReading,
+      );
+
+      expect(merged, isNotNull);
+      expect(merged!.source, pluginSrc);
+      expect(merged.language, 'ja');
+      expect(merged.byText.keys, ['星']);
+      expect(merged.byText['星']!.ruby, const [
+        RubySpan(start: 0, end: 1, text: 'ほし'),
+      ]);
+      expect(merged.byText['星']!.text, isNull);
+    });
+
+    test('whitespace-only plugin parts are ignored and do not beat engine', () {
+      const pluginWhitespace = LyricsReading(
+        source: pluginSrc,
+        language: 'ja',
+        byText: {
+          '星': LineReading(
+            ruby: [RubySpan(start: 0, end: 1, text: '   ')],
+            text: ' \t\n ',
+          ),
+        },
+      );
+      const engineReading = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: {
+          '星': LineReading(
+            ruby: [RubySpan(start: 0, end: 1, text: 'ほし')],
+            text: 'hoshi',
+          ),
+        },
+      );
+
+      expect(mergeLyricsReadings(plugin: pluginWhitespace), isNull);
+
+      final merged = mergeLyricsReadings(
+        plugin: pluginWhitespace,
+        engine: engineReading,
+      );
+      expect(merged, isNotNull);
+      expect(merged!.source, engineSrc);
+      expect(merged.language, 'ja');
+      expect(merged.byText['星']!.ruby, const [
+        RubySpan(start: 0, end: 1, text: 'ほし'),
+      ]);
+      expect(merged.byText['星']!.text, 'hoshi');
+    });
+
+    test('single source with out-of-bounds ruby is sanitized and returns null when empty', () {
+      const onlyBad = LyricsReading(
+        source: pluginSrc,
+        language: 'ja',
+        byText: {
+          '星': LineReading(ruby: [RubySpan(start: 0, end: 9, text: 'ほし')]),
+        },
+      );
+      expect(mergeLyricsReadings(plugin: onlyBad), isNull);
+      expect(mergeLyricsReadings(engine: onlyBad), isNull);
+
+      const mixed = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: {
+          '星': LineReading(ruby: [RubySpan(start: 0, end: 9, text: 'bad')]),
+          '月': LineReading(
+            ruby: [RubySpan(start: 0, end: 9, text: 'bad')],
+            text: 'tsuki',
+          ),
+        },
+      );
+      final filtered = mergeLyricsReadings(engine: mixed);
+      expect(filtered, isNotNull);
+      expect(filtered!.byText.keys, ['月']);
+      expect(filtered.byText['月']!.ruby, isEmpty);
+      expect(filtered.byText['月']!.text, 'tsuki');
+    });
   });
 }

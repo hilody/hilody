@@ -27,11 +27,12 @@ class LineReading {
     List<ReadingSegment> segments = const [],
   }) {
     final target = displayText ?? sourceText;
+    final cleanText = (text != null && text.trim().isNotEmpty) ? text : null;
     return LineReading(
       displayText: displayText,
       ruby: sanitizeRubySpans(ruby, target),
-      text: text,
-      segments: sanitizeReadingSegments(segments, target, text),
+      text: cleanText,
+      segments: sanitizeReadingSegments(segments, target, cleanText),
     );
   }
 
@@ -53,7 +54,7 @@ class LineReading {
 
   bool get hasRuby => ruby.isNotEmpty;
 
-  bool get hasText => text != null && text!.isNotEmpty;
+  bool get hasText => text != null && text!.trim().isNotEmpty;
 
   bool get isEmpty => !hasRuby && !hasText;
 

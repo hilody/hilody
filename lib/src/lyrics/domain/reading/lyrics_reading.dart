@@ -239,25 +239,36 @@ LineReading? mergeLineReading({
 
 /// Merges [plugin] and [engine] song readings part by part (T6).
 ///
-/// For each line, plugin ruby beats engine ruby and plugin text beats engine
-/// text independently. The resulting [LyricsReading.source] becomes
-/// [CombinedReadingSource] only when both sources actually contributed at least
-/// one part.
+/// Every line in each source is validated via [LineReading.validatedFor] (even
+/// when only one source is provided), and whitespace-only parts are treated as
+/// absent. Returns `null` when no valid line remains.
+///
+/// Part-by-part merging happens only when both sources share the same
+/// [LyricsReading.language]. When languages differ, the higher-priority source
+/// ([plugin]) is returned as-is without mixing parts from [engine]. The
+/// resulting [LyricsReading.language] always comes from the source actually
+/// used.
 LyricsReading? mergeLyricsReadings({
   LyricsReading? plugin,
   LyricsReading? engine,
 }) {
-  if (plugin == null) return engine;
-  if (engine == null) return plugin;
+  final validPlugin = _sanitizeReading(plugin);
+  final validEngine = _sanitizeReading(engine);
+  if (validPlugin == null) return validEngine;
+  if (validEngine == null) return validPlugin;
 
-  final keys = <String>{...plugin.byText.keys, ...engine.byText.keys};
+  if (!_sameLanguage(validPlugin.language, validEngine.language)) {
+    return validPlugin;
+  }
+
+  final keys = <String>{...validPlugin.byText.keys, ...validEngine.byText.keys};
   final merged = <String, LineReading>{};
   var usedPlugin = false;
   var usedEngine = false;
 
   for (final key in keys) {
-    final p = plugin.byText[key]?.validatedFor(key);
-    final e = engine.byText[key]?.validatedFor(key);
+    final p = validPlugin.byText[key];
+    final e = validEngine.byText[key];
 
     final pRuby = p != null && p.hasRuby;
     final eRuby = e != null && e.hasRuby;
@@ -281,29 +292,56 @@ LyricsReading? mergeLyricsReadings({
     }
   }
 
-  final pluginSrc = _pluginSourceOf(plugin.source);
-  final engineSrc = _engineSourceOf(engine.source);
+  if (merged.isEmpty) return null;
+
+  final pluginSrc = _pluginSourceOf(validPlugin.source);
+  final engineSrc = _engineSourceOf(validEngine.source);
 
   final ReadingSource source;
+  final String language;
   if (usedPlugin && usedEngine && pluginSrc != null && engineSrc != null) {
     source = CombinedReadingSource(plugin: pluginSrc, engine: engineSrc);
+    language = validPlugin.language;
   } else if (usedPlugin && !usedEngine) {
-    source = plugin.source;
+    source = validPlugin.source;
+    language = validPlugin.language;
   } else if (usedEngine && !usedPlugin) {
-    source = engine.source;
+    source = validEngine.source;
+    language = validEngine.language;
   } else {
-    source = plugin.source;
+    source = validPlugin.source;
+    language = validPlugin.language;
   }
-
-  final language = plugin.language.isNotEmpty
-      ? plugin.language
-      : engine.language;
 
   return LyricsReading(
     source: source,
     language: language,
     byText: Map<String, LineReading>.unmodifiable(merged),
   );
+}
+
+LyricsReading? _sanitizeReading(LyricsReading? reading) {
+  if (reading == null) return null;
+  final cleaned = <String, LineReading>{};
+  for (final entry in reading.byText.entries) {
+    if (entry.key.trim().isEmpty) continue;
+    final valid = entry.value.validatedFor(entry.key);
+    if (!valid.isEmpty) {
+      cleaned[entry.key] = valid;
+    }
+  }
+  if (cleaned.isEmpty) return null;
+  return LyricsReading(
+    source: reading.source,
+    language: reading.language,
+    byText: Map<String, LineReading>.unmodifiable(cleaned),
+  );
+}
+
+bool _sameLanguage(String a, String b) {
+  final normA = a.trim().toLowerCase();
+  final normB = b.trim().toLowerCase();
+  return normA.isNotEmpty && normA == normB;
 }
 
 PluginReadingSource? _pluginSourceOf(ReadingSource source) => switch (source) {

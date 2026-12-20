@@ -49,7 +49,7 @@ List<RubySpan> sanitizeRubySpans(List<RubySpan> spans, String text) {
     if (span.start < prevEnd ||
         span.end <= span.start ||
         span.end > text.length ||
-        span.text.isEmpty ||
+        span.text.trim().isEmpty ||
         !isUtf16Boundary(text, span.start) ||
         !isUtf16Boundary(text, span.end)) {
       return const [];
