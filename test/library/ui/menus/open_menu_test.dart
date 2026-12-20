@@ -107,7 +107,11 @@ class _Entry implements SongLyricsEntry {
   VoidCallback watchLabel(db, container, id, l10n, onChanged) => () {};
 
   @override
-  Future<bool> open(BuildContext context, id) async {
+  Future<bool> open(
+    BuildContext context,
+    id, {
+    VoidCallback? beforeNavigate,
+  }) async {
     opened.add(id.value);
     return false;
   }

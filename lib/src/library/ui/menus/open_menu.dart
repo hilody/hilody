@@ -68,6 +68,7 @@ Future<void> openSongMenu(
           info,
           origin,
           openLyrics: openLyrics,
+          beforeNavigate: beforeNavigate,
           useActionBar: queueButtons,
           liveLyricsLabel: liveLyrics,
           onLyricsWatch: (stop) {

@@ -1,12 +1,18 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/extension/state/extension_providers.dart';
+import 'package:hilody/src/extension/state/extension_registry.dart';
+import 'package:hilody/src/library/ui/info/open_song_info.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
+import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_source.dart';
@@ -19,6 +25,7 @@ import 'package:hilody/src/lyrics/ui/lyrics_for_track_modal.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_source_button.dart';
 import 'package:hilody/src/lyrics/ui/picker/lyrics_picker.dart';
+import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:hilody/src/plugins/domain/plugin_page_location.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -29,6 +36,7 @@ import 'package:hilody/src/library/state/music_folders_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../database/support/test_db.dart';
 import '../../../lyrics/ui/online/modal_harness.dart'
     show RecordingChoiceCommands, RecordingOnlineCommands;
 import '../../../lyrics/ui/online/online_ui_overrides.dart'
@@ -78,6 +86,7 @@ _pumpHost(
   List<LyricsSource>? sources,
   SearchScript? script,
   Widget? homeBody,
+  List<Override> extraOverrides = const [],
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -176,6 +185,7 @@ _pumpHost(
       lyricsChoiceCommandsProvider.overrideWithValue(choices),
       ...onlineUiOverrides(sources: activeSources),
       ...pickerOverrides(script: activeScript, online: online),
+      ...extraOverrides,
     ],
   );
   addTearDown(container.dispose);
@@ -630,6 +640,160 @@ void main() {
         expect(find.text('plugin page lrclib'), findsOneWidget);
         expect(find.byType(MenuHeaderView), findsNothing);
         expect(find.byType(BottomSheet), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Song Info -> More -> Lyrics source -> Add online source removes Song Info and reveals plugin store',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final trackId = await tester.runAsync(() async {
+          final src = await addSource(db);
+          return addTrack(db, src, locator: 'song.mp3', title: 'Song');
+        });
+        final info = trackInfo(id: trackId!, title: 'Song');
+        final host = await _pumpHost(
+          tester,
+          sources: const [],
+          extraOverrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+            songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+          ],
+        );
+
+        unawaited(openSongInfo(host.context, info));
+        await tester.pumpAndSettle();
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(KOverlayPageScope),
+            matching: find.byIcon(KIcons.moreVert),
+          ),
+        );
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        expect(find.text('Add an online lyrics source'), findsOneWidget);
+
+        await tester.tap(find.text('Add an online lyrics source'));
+        await tester.pumpAndSettle();
+
+        expect(
+          host.router.routerDelegate.currentConfiguration.uri.toString(),
+          lyricsPluginStoreLocation,
+        );
+        expect(find.byType(KOverlayPageScope), findsNothing);
+        expect(find.byType(MenuHeaderView), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('plugin store page').hitTestable(), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Song Info -> More -> Lyrics source -> Open plugin page removes Song Info and reveals plugin page',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final trackId = await tester.runAsync(() async {
+          final src = await addSource(db);
+          return addTrack(db, src, locator: 'song.mp3', title: 'Song');
+        });
+        final info = trackInfo(id: trackId!, title: 'Song');
+        final script = SearchScript()
+          ..enabled = ['lrclib']
+          ..answers['*'] = {
+            'lrclib': const SourceSearch(SourceSearchPhase.needsConfig),
+          };
+        final host = await _pumpHost(
+          tester,
+          script: script,
+          extraOverrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+            songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+          ],
+        );
+
+        unawaited(openSongInfo(host.context, info));
+        await tester.pumpAndSettle();
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(KOverlayPageScope),
+            matching: find.byIcon(KIcons.moreVert),
+          ),
+        );
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+
+        expect(find.text('Open plugin page'), findsOneWidget);
+        await tester.tap(find.text('Open plugin page'));
+        await tester.pumpAndSettle();
+
+        expect(
+          host.router.routerDelegate.currentConfiguration.uri.toString(),
+          pluginPageLocation('lrclib', section: pluginPageConfigSection),
+        );
+        expect(find.byType(KOverlayPageScope), findsNothing);
+        expect(find.byType(MenuHeaderView), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(find.text('plugin page lrclib').hitTestable(), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Song Info -> More -> Lyrics source -> Use these lyrics keeps Song Info open (beforeNavigate not called)',
+      (tester) async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final trackId = await tester.runAsync(() async {
+          final src = await addSource(db);
+          return addTrack(db, src, locator: 'song.mp3', title: 'Song');
+        });
+        final info = trackInfo(id: trackId!, title: 'Song');
+        final host = await _pumpHost(
+          tester,
+          extraOverrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            extensionRegistryProvider.overrideWithValue(ExtensionRegistry()),
+            songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+          ],
+        );
+
+        unawaited(openSongInfo(host.context, info));
+        await tester.pumpAndSettle();
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(KOverlayPageScope),
+            matching: find.byIcon(KIcons.moreVert),
+          ),
+        );
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+        await tester.tap(find.text('Found Song'));
+        await settle(tester);
+        await tester.tap(find.text('Use these lyrics'));
+        await settle(tester);
+
+        // Picker and menu closed, but Song Info stays visible underneath.
+        expect(find.byType(LyricsPickerHost), findsNothing);
+        expect(find.byType(MenuHeaderView), findsNothing);
+        expect(find.byType(KOverlayPageScope), findsOneWidget);
       },
     );
   });

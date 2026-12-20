@@ -129,6 +129,7 @@ Future<MenuSpec> songMenuSpec(
   TrackInfo info,
   MenuOrigin origin, {
   Future<bool> Function(BuildContext context)? openLyrics,
+  VoidCallback? beforeNavigate,
   bool useActionBar = true,
   ValueNotifier<String>? liveLyricsLabel,
   void Function(VoidCallback stop)? onLyricsWatch,
@@ -181,7 +182,10 @@ Future<MenuSpec> songMenuSpec(
       ),
       openLyrics:
           openLyrics ??
-          (entry == null ? null : (ctx) => entry.open(ctx, info.id)),
+          (entry == null
+              ? null
+              : (ctx) =>
+                    entry.open(ctx, info.id, beforeNavigate: beforeNavigate)),
     ),
     origin,
     env,

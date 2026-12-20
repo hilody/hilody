@@ -144,6 +144,15 @@ class LyricsSongEntry implements SongLyricsEntry {
   }
 
   @override
-  Future<bool> open(BuildContext context, TrackId id) =>
-      showLyricsForTrack(context, id, followsPlaying: false, stacked: true);
+  Future<bool> open(
+    BuildContext context,
+    TrackId id, {
+    VoidCallback? beforeNavigate,
+  }) => showLyricsForTrack(
+    context,
+    id,
+    followsPlaying: false,
+    stacked: true,
+    beforeNavigate: beforeNavigate,
+  );
 }

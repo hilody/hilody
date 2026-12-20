@@ -30,6 +30,7 @@ Future<bool> showLyricsForTrack(
   TrackId id, {
   bool followsPlaying = false,
   bool stacked = false,
+  VoidCallback? beforeNavigate,
 }) {
   if (!stacked) {
     return showKSheet<void>(
@@ -38,14 +39,18 @@ Future<bool> showLyricsForTrack(
       // Only the sheet has an 85% cap. The desktop card fits its content.
       desktopMaxHeight: double.infinity,
       useRootNavigator: true,
-      builder: (_) =>
-          _LyricsForTrackModal(trackId: id, followsPlaying: followsPlaying),
+      builder: (_) => _LyricsForTrackModal(
+        trackId: id,
+        followsPlaying: followsPlaying,
+        beforeNavigate: beforeNavigate,
+      ),
     ).then((_) => false);
   }
   return _showStackedLyricsForTrack(
     context,
     id,
     followsPlaying: followsPlaying,
+    beforeNavigate: beforeNavigate,
   );
 }
 
@@ -113,6 +118,7 @@ Future<bool> _showStackedLyricsForTrack(
   BuildContext context,
   TrackId id, {
   required bool followsPlaying,
+  VoidCallback? beforeNavigate,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final done = Completer<bool>();
@@ -164,6 +170,7 @@ Future<bool> _showStackedLyricsForTrack(
           trackId: id,
           followsPlaying: followsPlaying,
           trackChanged: trackChanged,
+          beforeNavigate: beforeNavigate,
           onFindOnlineStacked: (route) {
             replaced = true;
             openPicker(replace: route);
@@ -203,7 +210,10 @@ Future<bool> _showStackedLyricsForTrack(
           replaced = true;
           openModal(replace: route);
         },
-        onNavigate: () => navigated = true,
+        onNavigate: () {
+          navigated = true;
+          beforeNavigate?.call();
+        },
       ).then((picked) {
         if (replaced) return;
         finish(picked != null || navigated || (trackChanged?.value ?? false));
@@ -220,12 +230,14 @@ class _LyricsForTrackModal extends ConsumerStatefulWidget {
     required this.trackId,
     required this.followsPlaying,
     this.trackChanged,
+    this.beforeNavigate,
     this.onFindOnlineStacked,
   });
 
   final TrackId trackId;
   final bool followsPlaying;
   final ValueListenable<bool>? trackChanged;
+  final VoidCallback? beforeNavigate;
   final void Function(Route<dynamic> route)? onFindOnlineStacked;
 
   @override
@@ -289,6 +301,7 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
     final navigator = Navigator.of(context);
     final id = widget.trackId;
     final follows = widget.followsPlaying;
+    final beforeNavigate = widget.beforeNavigate;
     if (!requestModalClose()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!navigator.mounted) return;
@@ -297,6 +310,7 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
           navigator.context,
           id,
           followsPlaying: follows,
+          onNavigate: beforeNavigate,
           onBack: () {
             if (!navigator.mounted) return;
             unawaited(
@@ -304,12 +318,22 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
                 navigator.context,
                 id,
                 followsPlaying: follows,
+                beforeNavigate: beforeNavigate,
               ),
             );
           },
         ),
       );
     });
+  }
+
+  bool _closeForNavigation() {
+    final closed = widget.onFindOnlineStacked == null
+        ? requestModalClose()
+        : requestModalClose(_StackedModalExit.navigate);
+    if (!closed) return false;
+    widget.beforeNavigate?.call();
+    return true;
   }
 
   @override
@@ -320,9 +344,10 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
       trackId: widget.trackId,
       close: requestModalClose,
       onFindOnline: _openPicker,
-      onOpenSettings: widget.onFindOnlineStacked == null
+      onOpenSettings:
+          widget.onFindOnlineStacked == null && widget.beforeNavigate == null
           ? null
-          : () => requestModalClose(_StackedModalExit.navigate),
+          : _closeForNavigation,
     ),
   );
 }

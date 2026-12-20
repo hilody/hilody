@@ -34,8 +34,14 @@ abstract interface class SongLyricsEntry {
   /// Opens "Lyrics for this song" for [id] over the open menu; it stays on
   /// that song whatever plays. Returns true when the menu underneath should
   /// also close (e.g. the user picked online lyrics or opened lyrics settings),
-  /// false to return to the menu.
-  Future<bool> open(BuildContext context, TrackId id);
+  /// false to return to the menu. [beforeNavigate] runs before navigating out
+  /// to settings or plugins so any host overlay (such as Song Info) closes
+  /// first, matching `GoAction`.
+  Future<bool> open(
+    BuildContext context,
+    TrackId id, {
+    VoidCallback? beforeNavigate,
+  });
 }
 
 /// The lyrics entry of song menus; null (no row action) until the app
