@@ -20,10 +20,7 @@ Future<void> showChatQueueSheet(BuildContext context) => showKSheet<void>(
       listen: false,
     ).read(nowPlayingPanelProvider.notifier);
     void close() {
-      if (!route.isActive) return;
-      route.isCurrent
-          ? route.navigator?.pop()
-          : route.navigator?.removeRoute(route);
+      if (route.isCurrent) route.navigator?.pop();
     }
 
     return QueuePanel(
