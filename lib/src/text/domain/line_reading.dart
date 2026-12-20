@@ -18,7 +18,10 @@ class LineReading {
 
   /// Builds a [LineReading] whose [ruby] and [segments] have been validated
   /// against `displayText ?? sourceText`. Any invariant violation drops only
-  /// the offending collection without throwing.
+  /// the offending collection without throwing. If [ruby] is empty after
+  /// sanitization and [displayText] was set, [displayText] is cleared so the
+  /// original [sourceText] (including inline brackets) is shown and [segments]
+  /// are validated against [sourceText].
   factory LineReading.sanitized({
     required String sourceText,
     String? displayText,
@@ -28,11 +31,14 @@ class LineReading {
   }) {
     final target = displayText ?? sourceText;
     final cleanText = (text != null && text.trim().isNotEmpty) ? text : null;
+    final cleanRuby = sanitizeRubySpans(ruby, target);
+    final effectiveDisplay = cleanRuby.isEmpty ? null : displayText;
+    final effectiveTarget = effectiveDisplay ?? sourceText;
     return LineReading(
-      displayText: displayText,
-      ruby: sanitizeRubySpans(ruby, target),
+      displayText: effectiveDisplay,
+      ruby: cleanRuby,
       text: cleanText,
-      segments: sanitizeReadingSegments(segments, target, cleanText),
+      segments: sanitizeReadingSegments(segments, effectiveTarget, cleanText),
     );
   }
 

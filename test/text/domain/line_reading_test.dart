@@ -123,6 +123,7 @@ void main() {
         expect(reading.segments.length, 1);
 
         // Span valid for source.length (9) but out of bounds for display.length (4).
+        // Dropping ruby also clears displayText so original brackets remain shown.
         final outOfBoundsForDisplay = const LineReading(
           displayText: display,
           ruby: [RubySpan(start: 0, end: 6, text: 'bad')],
@@ -131,9 +132,44 @@ void main() {
 
         expect(outOfBoundsForDisplay.ruby, isEmpty);
         expect(outOfBoundsForDisplay.text, 'yozora no hoshi');
-        expect(outOfBoundsForDisplay.displayText, display);
+        expect(outOfBoundsForDisplay.displayText, isNull);
+        expect(outOfBoundsForDisplay.shownText(source), source);
       },
     );
+
+    test('drops displayText when ruby is empty and sanitizes segments against sourceText', () {
+      const source = '夜空（よぞら）の星';
+      const display = '夜空の星';
+
+      // Segment covering source range [0, 9) would be out-of-bounds for
+      // display (length 4) but is valid against sourceText once displayText
+      // is dropped.
+      final reading = LineReading.sanitized(
+        sourceText: source,
+        displayText: display,
+        ruby: const [RubySpan(start: 0, end: 99, text: 'invalid')],
+        text: 'yozora no hoshi',
+        segments: const [
+          ReadingSegment(srcStart: 0, srcEnd: 9, readStart: 0, readEnd: 15),
+        ],
+      );
+
+      expect(reading.ruby, isEmpty);
+      expect(reading.displayText, isNull);
+      expect(reading.shownText(source), source);
+      expect(reading.segments, const [
+        ReadingSegment(srcStart: 0, srcEnd: 9, readStart: 0, readEnd: 15),
+      ]);
+
+      // Also drops displayText when no ruby was provided at all.
+      final noRuby = LineReading.sanitized(
+        sourceText: source,
+        displayText: display,
+        text: 'yozora no hoshi',
+      );
+      expect(noRuby.displayText, isNull);
+      expect(noRuby.shownText(source), source);
+    });
 
     test('drops invalid segments independently of ruby', () {
       final reading = LineReading.sanitized(
