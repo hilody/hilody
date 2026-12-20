@@ -143,6 +143,14 @@ const KNOWN_PARTICLES: &[&str] = &[
     "하고",
 ];
 
+/// Sino-Korean bound suffixes starting with `ㄹ` that nasalize `ㄴ+ㄹ` to `[ㄴㄴ]`
+/// instead of lateralizing to `[ㄹㄹ]` after a 2+ syllable stem ending in `ㄴ`
+/// (표준 발음법 제20항 다만: 생산량 [생산냥], 의견란 [의견난], 결단력 [결단녁]…).
+///
+/// `령` is omitted because lexical place names like `대관령` lateralize
+/// (`daegwallyeong`).
+const NIEUN_RIEUL_NN_SUFFIXES: &[char] = &['량', '란', '력', '론', '료', '류', '례'];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Syllable {
     lead: u8,
@@ -459,7 +467,10 @@ fn romanize_hangul_word(word: &str) -> String {
         }
     }
 
-    // Stage 8: Lateralization (유음화) — ㄴ+ㄹ and ㄹ+ㄴ become ㄹ+ㄹ.
+    // Stage 8a: ㄴ+ㄹ -> [ㄴㄴ] exceptions (표준 발음법 제20항 다만) before lateralization.
+    apply_nieun_rieul_nn_exceptions(word, &mut syls);
+
+    // Stage 8b: Lateralization (유음화) — ㄴ+ㄹ and ㄹ+ㄴ become ㄹ+ㄹ.
     for i in 0..len.saturating_sub(1) {
         match (syls[i].tail, syls[i + 1].lead) {
             (T_N, L_R) => {
@@ -531,6 +542,32 @@ fn apply_nieun_insertion(word: &str, syls: &mut [Syllable]) {
             {
                 syls[split_idx].lead = L_N;
             }
+        }
+    }
+}
+
+fn apply_nieun_rieul_nn_exceptions(word: &str, syls: &mut [Syllable]) {
+    let char_bytes: Vec<usize> = word.char_indices().map(|(idx, _)| idx).collect();
+    if char_bytes.len() != syls.len() {
+        return;
+    }
+
+    // Only apply after a 2+ syllable stem (i >= 2) so 2-syllable words like
+    // 신라, 분량, 혼란, 언론 keep regular lateralization.
+    for i in 2..syls.len() {
+        if syls[i - 1].tail != T_N || syls[i].lead != L_R {
+            continue;
+        }
+        if !NIEUN_RIEUL_NN_SUFFIXES.contains(&syls[i].original) {
+            continue;
+        }
+        let after = if i + 1 < char_bytes.len() {
+            &word[char_bytes[i + 1]..]
+        } else {
+            ""
+        };
+        if is_word_or_particle_boundary(after) {
+            syls[i].lead = L_N;
         }
     }
 }
@@ -652,6 +689,27 @@ mod tests {
             // (liaison under 표준 발음법 제13/15항 & RR -> [마기러나] magireona).
             ("막일", "mangnil"),
             ("막일어나", "magireona"),
+        ];
+        for (src, want) in cases {
+            assert_eq!(romanize(src), want, "input: {src}");
+        }
+    }
+
+    #[test]
+    fn nieun_rieul_nn_exceptions_preserve_regular_lateralization() {
+        let cases = [
+            // 표준 발음법 제20항 다만: 2+ syllable stem ending in ㄴ + Sino-Korean ㄹ suffix -> nn.
+            ("생산량", "saengsannyang"),
+            ("의견란", "uigyeonnan"),
+            ("의견란에", "uigyeonnane"),
+            ("결단력", "gyeoldannyeok"),
+            ("이원론", "iwonnon"),
+            // Regular lateralization stays ll.
+            ("신라", "silla"),
+            ("별내", "byeollae"),
+            ("분량", "bullyang"),
+            ("혼란", "hollan"),
+            ("대관령", "daegwallyeong"),
         ];
         for (src, want) in cases {
             assert_eq!(romanize(src), want, "input: {src}");
