@@ -137,13 +137,10 @@ void main() {
       },
     );
 
-    test('drops displayText when ruby is empty and sanitizes segments against sourceText', () {
+    test('drops displayText and its segments when ruby is empty', () {
       const source = '夜空（よぞら）の星';
       const display = '夜空の星';
 
-      // Segment covering source range [0, 9) would be out-of-bounds for
-      // display (length 4) but is valid against sourceText once displayText
-      // is dropped.
       final reading = LineReading.sanitized(
         sourceText: source,
         displayText: display,
@@ -157,9 +154,8 @@ void main() {
       expect(reading.ruby, isEmpty);
       expect(reading.displayText, isNull);
       expect(reading.shownText(source), source);
-      expect(reading.segments, const [
-        ReadingSegment(srcStart: 0, srcEnd: 9, readStart: 0, readEnd: 15),
-      ]);
+      // Segments were positioned on displayText, so they go with it.
+      expect(reading.segments, isEmpty);
 
       // Also drops displayText when no ruby was provided at all.
       final noRuby = LineReading.sanitized(

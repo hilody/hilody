@@ -21,7 +21,7 @@ class LineReading {
   /// the offending collection without throwing. If [ruby] is empty after
   /// sanitization and [displayText] was set, [displayText] is cleared so the
   /// original [sourceText] (including inline brackets) is shown and [segments]
-  /// are validated against [sourceText].
+  /// are dropped, since they were positioned on [displayText].
   factory LineReading.sanitized({
     required String sourceText,
     String? displayText,
@@ -32,13 +32,14 @@ class LineReading {
     final target = displayText ?? sourceText;
     final cleanText = (text != null && text.trim().isNotEmpty) ? text : null;
     final cleanRuby = sanitizeRubySpans(ruby, target);
-    final effectiveDisplay = cleanRuby.isEmpty ? null : displayText;
-    final effectiveTarget = effectiveDisplay ?? sourceText;
+    final droppedDisplay = displayText != null && cleanRuby.isEmpty;
     return LineReading(
-      displayText: effectiveDisplay,
+      displayText: droppedDisplay ? null : displayText,
       ruby: cleanRuby,
       text: cleanText,
-      segments: sanitizeReadingSegments(segments, effectiveTarget, cleanText),
+      segments: droppedDisplay
+          ? const []
+          : sanitizeReadingSegments(segments, target, cleanText),
     );
   }
 
