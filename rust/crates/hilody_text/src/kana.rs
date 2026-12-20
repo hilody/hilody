@@ -1,0 +1,843 @@
+//! Modified Hepburn kana-to-romaji converter.
+//!
+//! Covers hiragana, katakana, extended katakana loanword digraphs (フェ, ティー,
+//! ヴァ, ディ, ドゥ, フォ…), halfwidth katakana (including `ﾞ`/`ﾟ`), sokuon
+//! (`っ`/`ッ`, including across token boundaries via [`kana_phrase_to_romaji`]),
+//! chōonpu (`ー`/`ｰ`), kana iteration marks (`ゝ`/`ゞ`/`ヽ`/`ヾ`), and particle
+//! overrides (`は` → `wa`, `へ` → `e`) when marked by the caller. Kanji and the
+//! kanji iteration mark `々` are preserved verbatim without reading them.
+
+/// A piece of kana text passed to [`kana_phrase_to_romaji`], with an optional
+/// particle marker from a morphological analyzer (e.g. `助詞` in lindera).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KanaToken<'a> {
+    pub text: &'a str,
+    pub is_particle: bool,
+}
+
+impl<'a> KanaToken<'a> {
+    pub const fn word(text: &'a str) -> Self {
+        Self {
+            text,
+            is_particle: false,
+        }
+    }
+
+    pub const fn particle(text: &'a str) -> Self {
+        Self {
+            text,
+            is_particle: true,
+        }
+    }
+}
+
+/// Converts a single kana string to Modified Hepburn romaji.
+///
+/// Non-kana characters (ASCII, kanji, `々`, punctuation, whitespace) pass
+/// through unchanged.
+pub fn kana_to_romaji(input: &str) -> String {
+    kana_phrase_to_romaji(&[KanaToken::word(input)])
+}
+
+/// Converts a single token to Modified Hepburn romaji, applying the particle
+/// readings (`は` → `wa`, `へ` → `e`) when `is_particle` is true.
+pub fn kana_token_to_romaji(input: &str, is_particle: bool) -> String {
+    kana_phrase_to_romaji(&[KanaToken {
+        text: input,
+        is_particle,
+    }])
+}
+
+/// Converts a contiguous sequence of tokens to Modified Hepburn romaji as one
+/// phrase.
+///
+/// Keeping phrase context across tokens allows:
+/// - a trailing `っ`/`ッ` on one token to geminate the initial consonant of the
+///   following token (e.g. `ちかっ` + `た` → `chikatta`),
+/// - a trailing `ん`/`ン` before a vowel or `y` in the next token to insert `'`,
+/// - a leading `ー` on a token to lengthen the preceding token's final vowel,
+/// - particle tokens `は`/`へ` to render as `wa`/`e` without affecting non-
+///   particle occurrences.
+pub fn kana_phrase_to_romaji(tokens: &[KanaToken<'_>]) -> String {
+    // Normalize every token into canonical katakana (expanding halfwidth kana,
+    // combining dakuten/handakuten, and kana iteration marks) while applying
+    // particle overrides per token before joining into one stream.
+    let mut stream: Vec<char> = Vec::new();
+    for token in tokens {
+        let mut norm = normalize_kana(token.text);
+        if token.is_particle && norm.len() == 1 {
+            match norm[0] {
+                'ハ' => norm[0] = 'ワ',
+                'ヘ' => norm[0] = 'エ',
+                _ => {}
+            }
+        }
+        stream.extend(norm);
+    }
+
+    convert_normalized_stream(&stream)
+}
+
+/// Normalizes halfwidth katakana (with `ﾞ`/`ﾟ`), combining dakuten/handakuten,
+/// hiragana → katakana, and kana iteration marks (`ゝ`/`ゞ`/`ヽ`/`ヾ`).
+/// Non-kana characters (including `々`) are preserved untouched.
+fn normalize_kana(input: &str) -> Vec<char> {
+    // Pass 1: halfwidth katakana + combining dakuten/handakuten -> fullwidth.
+    let raw: Vec<char> = input.chars().collect();
+    let mut full: Vec<char> = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        let ch = raw[i];
+        let next = raw.get(i + 1).copied();
+
+        if let Some(base) = halfwidth_to_katakana(ch) {
+            if matches!(next, Some('ﾞ' | '\u{3099}')) {
+                if let Some(voiced) = add_dakuten(base) {
+                    full.push(voiced);
+                    i += 2;
+                    continue;
+                }
+            } else if matches!(next, Some('ﾟ' | '\u{309A}')) {
+                if let Some(semi) = add_handakuten(base) {
+                    full.push(semi);
+                    i += 2;
+                    continue;
+                }
+            }
+            full.push(base);
+            i += 1;
+            continue;
+        }
+
+        // Convert fullwidth hiragana (U+3041..=U+3096) to katakana so the
+        // downstream digraph table handles both scripts uniformly.
+        let canonical = hiragana_to_katakana(ch);
+        if matches!(next, Some('\u{3099}')) {
+            if let Some(voiced) = add_dakuten(canonical) {
+                full.push(voiced);
+                i += 2;
+                continue;
+            }
+        } else if matches!(next, Some('\u{309A}')) {
+            if let Some(semi) = add_handakuten(canonical) {
+                full.push(semi);
+                i += 2;
+                continue;
+            }
+        }
+
+        full.push(canonical);
+        i += 1;
+    }
+
+    // Pass 2: expand kana iteration marks `ゝ`/`ゞ`/`ヽ`/`ヾ`.
+    // Kanji iteration mark `々` is intentionally NOT touched.
+    let mut out: Vec<char> = Vec::with_capacity(full.len());
+    for ch in full {
+        match ch {
+            'ゝ' | 'ヽ' => {
+                if let Some(prev) = out.last().copied().filter(|&c| is_repeatable_kana(c)) {
+                    out.push(remove_dakuten(prev));
+                } else {
+                    out.push(ch);
+                }
+            }
+            'ゞ' | 'ヾ' => {
+                if let Some(prev) = out.last().copied().filter(|&c| is_repeatable_kana(c)) {
+                    let base = remove_dakuten(prev);
+                    out.push(add_dakuten(base).unwrap_or(prev));
+                } else {
+                    out.push(ch);
+                }
+            }
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn convert_normalized_stream(chars: &[char]) -> String {
+    let mut out = String::new();
+    let mut pending_sokuon = false;
+    let mut pending_n = false;
+    let mut i = 0;
+
+    while i < chars.len() {
+        let ch = chars[i];
+
+        // Sokuon: defer consonant doubling until we read the next mora.
+        if ch == 'ッ' {
+            if pending_n {
+                out.push('n');
+                pending_n = false;
+            }
+            pending_sokuon = true;
+            i += 1;
+            continue;
+        }
+
+        // Syllabic N: defer emitting `n` vs `n'` until we see what follows.
+        if ch == 'ン' {
+            if pending_n {
+                out.push('n');
+            }
+            // A sokuon immediately before `ん` is non-standard; drop pending_sokuon.
+            pending_sokuon = false;
+            pending_n = true;
+            i += 1;
+            continue;
+        }
+
+        // Long vowel mark: repeat the immediately preceding ASCII vowel.
+        if ch == 'ー' {
+            if pending_n {
+                out.push('n');
+                pending_n = false;
+            }
+            pending_sokuon = false;
+            if let Some(v) = last_ascii_vowel(&out) {
+                out.push(v);
+            } else {
+                out.push('-');
+            }
+            i += 1;
+            continue;
+        }
+
+        // Try 2-character kana digraph first, then single katakana.
+        let matched = if i + 1 < chars.len() {
+            lookup_digraph(ch, chars[i + 1]).map(|rom| (rom, 2usize))
+        } else {
+            None
+        }
+        .or_else(|| lookup_single(ch).map(|rom| (rom, 1usize)));
+
+        if let Some((rom, step)) = matched {
+            if pending_n {
+                out.push('n');
+                if starts_with_vowel_or_y(rom) {
+                    out.push('\'');
+                }
+                pending_n = false;
+            }
+            if pending_sokuon {
+                emit_sokuon_prefix(&mut out, rom);
+                pending_sokuon = false;
+            }
+            out.push_str(rom);
+            i += step;
+        } else {
+            // Non-kana character (ASCII, kanji, `々`, space, punctuation).
+            if pending_n {
+                out.push('n');
+                pending_n = false;
+            }
+            pending_sokuon = false;
+            out.push(ch);
+            i += 1;
+        }
+    }
+
+    if pending_n {
+        out.push('n');
+    }
+    // Trailing `っ`/`ッ` with no following consonant is dropped (glottal stop).
+    let _ = pending_sokuon;
+
+    out
+}
+
+fn emit_sokuon_prefix(out: &mut String, next_romaji: &str) {
+    if next_romaji.starts_with("ch") {
+        // Modified Hepburn: `っ` before `ch` writes `t` (e.g. まっちゃ -> matcha).
+        out.push('t');
+    } else if let Some(first) = next_romaji.chars().next() {
+        if first.is_ascii_alphabetic() && !is_ascii_vowel(first) {
+            out.push(first);
+        }
+    }
+}
+
+fn is_ascii_vowel(c: char) -> bool {
+    matches!(c, 'a' | 'e' | 'i' | 'o' | 'u')
+}
+
+fn starts_with_vowel_or_y(rom: &str) -> bool {
+    rom.chars()
+        .next()
+        .is_some_and(|c| is_ascii_vowel(c) || c == 'y')
+}
+
+fn last_ascii_vowel(s: &str) -> Option<char> {
+    let last = s.chars().last()?;
+    is_ascii_vowel(last).then_some(last)
+}
+
+fn hiragana_to_katakana(c: char) -> char {
+    let code = c as u32;
+    if (0x3041..=0x3096).contains(&code) {
+        char::from_u32(code + 0x60).unwrap_or(c)
+    } else {
+        c
+    }
+}
+
+fn is_repeatable_kana(c: char) -> bool {
+    let code = c as u32;
+    (0x30A1..=0x30FA).contains(&code) && !matches!(c, 'ッ' | 'ン' | 'ー')
+}
+
+fn halfwidth_to_katakana(c: char) -> Option<char> {
+    let out = match c {
+        'ｦ' => 'ヲ',
+        'ｧ' => 'ァ',
+        'ｨ' => 'ィ',
+        'ｩ' => 'ゥ',
+        'ｪ' => 'ェ',
+        'ｫ' => 'ォ',
+        'ｬ' => 'ャ',
+        'ｭ' => 'ュ',
+        'ｮ' => 'ョ',
+        'ｯ' => 'ッ',
+        'ｰ' => 'ー',
+        'ｱ' => 'ア',
+        'ｲ' => 'イ',
+        'ｳ' => 'ウ',
+        'ｴ' => 'エ',
+        'ｵ' => 'オ',
+        'ｶ' => 'カ',
+        'ｷ' => 'キ',
+        'ｸ' => 'ク',
+        'ｹ' => 'ケ',
+        'ｺ' => 'コ',
+        'ｻ' => 'サ',
+        'ｼ' => 'シ',
+        'ｽ' => 'ス',
+        'ｾ' => 'セ',
+        'ｿ' => 'ソ',
+        'ﾀ' => 'タ',
+        'ﾁ' => 'チ',
+        'ﾂ' => 'ツ',
+        'ﾃ' => 'テ',
+        'ﾄ' => 'ト',
+        'ﾅ' => 'ナ',
+        'ﾆ' => 'ニ',
+        'ﾇ' => 'ヌ',
+        'ﾈ' => 'ネ',
+        'ﾉ' => 'ノ',
+        'ﾊ' => 'ハ',
+        'ﾋ' => 'ヒ',
+        'ﾌ' => 'フ',
+        'ﾍ' => 'ヘ',
+        'ﾎ' => 'ホ',
+        'ﾏ' => 'マ',
+        'ﾐ' => 'ミ',
+        'ﾑ' => 'ム',
+        'ﾒ' => 'メ',
+        'ﾓ' => 'モ',
+        'ﾔ' => 'ヤ',
+        'ﾕ' => 'ユ',
+        'ﾖ' => 'ヨ',
+        'ﾗ' => 'ラ',
+        'ﾘ' => 'リ',
+        'ﾙ' => 'ル',
+        'ﾚ' => 'レ',
+        'ﾛ' => 'ロ',
+        'ﾜ' => 'ワ',
+        'ﾝ' => 'ン',
+        _ => return None,
+    };
+    Some(out)
+}
+
+fn add_dakuten(c: char) -> Option<char> {
+    let out = match c {
+        'ウ' => 'ヴ',
+        'カ' => 'ガ',
+        'キ' => 'ギ',
+        'ク' => 'グ',
+        'ケ' => 'ゲ',
+        'コ' => 'ゴ',
+        'サ' => 'ザ',
+        'シ' => 'ジ',
+        'ス' => 'ズ',
+        'セ' => 'ゼ',
+        'ソ' => 'ゾ',
+        'タ' => 'ダ',
+        'チ' => 'ヂ',
+        'ツ' => 'ヅ',
+        'テ' => 'デ',
+        'ト' => 'ド',
+        'ハ' => 'バ',
+        'ヒ' => 'ビ',
+        'フ' => 'ブ',
+        'ヘ' => 'ベ',
+        'ホ' => 'ボ',
+        'ワ' => 'ヷ',
+        'ヰ' => 'ヸ',
+        'ヱ' => 'ヹ',
+        'ヲ' => 'ヺ',
+        _ => return None,
+    };
+    Some(out)
+}
+
+fn add_handakuten(c: char) -> Option<char> {
+    let out = match c {
+        'ハ' => 'パ',
+        'ヒ' => 'ピ',
+        'フ' => 'プ',
+        'ヘ' => 'ペ',
+        'ホ' => 'ポ',
+        _ => return None,
+    };
+    Some(out)
+}
+
+fn remove_dakuten(c: char) -> char {
+    match c {
+        'ヴ' => 'ウ',
+        'ガ' => 'カ',
+        'ギ' => 'キ',
+        'グ' => 'ク',
+        'ゲ' => 'ケ',
+        'ゴ' => 'コ',
+        'ザ' => 'サ',
+        'ジ' => 'シ',
+        'ズ' => 'ス',
+        'ゼ' => 'セ',
+        'ゾ' => 'ソ',
+        'ダ' => 'タ',
+        'ヂ' => 'チ',
+        'ヅ' => 'ツ',
+        'デ' => 'テ',
+        'ド' => 'ト',
+        'バ' | 'パ' => 'ハ',
+        'ビ' | 'ピ' => 'ヒ',
+        'ブ' | 'プ' => 'フ',
+        'ベ' | 'ペ' => 'ヘ',
+        'ボ' | 'ポ' => 'ホ',
+        'ヷ' => 'ワ',
+        'ヸ' => 'ヰ',
+        'ヹ' => 'ヱ',
+        'ヺ' => 'ヲ',
+        _ => c,
+    }
+}
+
+fn lookup_digraph(a: char, b: char) -> Option<&'static str> {
+    let out = match (a, b) {
+        // Standard yōon
+        ('キ', 'ャ') => "kya",
+        ('キ', 'ュ') => "kyu",
+        ('キ', 'ョ') => "kyo",
+        ('キ', 'ェ') => "kye",
+        ('ギ', 'ャ') => "gya",
+        ('ギ', 'ュ') => "gyu",
+        ('ギ', 'ョ') => "gyo",
+        ('ギ', 'ェ') => "gye",
+        ('シ', 'ャ') => "sha",
+        ('シ', 'ュ') => "shu",
+        ('シ', 'ョ') => "sho",
+        ('シ', 'ェ') => "she",
+        ('ジ', 'ャ') | ('ヂ', 'ャ') => "ja",
+        ('ジ', 'ュ') | ('ヂ', 'ュ') => "ju",
+        ('ジ', 'ョ') | ('ヂ', 'ョ') => "jo",
+        ('ジ', 'ェ') | ('ヂ', 'ェ') => "je",
+        ('チ', 'ャ') => "cha",
+        ('チ', 'ュ') => "chu",
+        ('チ', 'ョ') => "cho",
+        ('チ', 'ェ') => "che",
+        ('ニ', 'ャ') => "nya",
+        ('ニ', 'ュ') => "nyu",
+        ('ニ', 'ョ') => "nyo",
+        ('ニ', 'ェ') => "nye",
+        ('ヒ', 'ャ') => "hya",
+        ('ヒ', 'ュ') => "hyu",
+        ('ヒ', 'ョ') => "hyo",
+        ('ヒ', 'ェ') => "hye",
+        ('ビ', 'ャ') => "bya",
+        ('ビ', 'ュ') => "byu",
+        ('ビ', 'ョ') => "byo",
+        ('ビ', 'ェ') => "bye",
+        ('ピ', 'ャ') => "pya",
+        ('ピ', 'ュ') => "pyu",
+        ('ピ', 'ョ') => "pyo",
+        ('ピ', 'ェ') => "pye",
+        ('ミ', 'ャ') => "mya",
+        ('ミ', 'ュ') => "myu",
+        ('ミ', 'ョ') => "myo",
+        ('ミ', 'ェ') => "mye",
+        ('リ', 'ャ') => "rya",
+        ('リ', 'ュ') => "ryu",
+        ('リ', 'ョ') => "ryo",
+        ('リ', 'ェ') => "rye",
+
+        // Extended katakana: F-row
+        ('フ', 'ァ') => "fa",
+        ('フ', 'ィ') => "fi",
+        ('フ', 'ェ') => "fe",
+        ('フ', 'ォ') => "fo",
+        ('フ', 'ャ') => "fya",
+        ('フ', 'ュ') => "fyu",
+        ('フ', 'ョ') => "fyo",
+
+        // Extended katakana: V-row
+        ('ヴ', 'ァ') => "va",
+        ('ヴ', 'ィ') => "vi",
+        ('ヴ', 'ェ') => "ve",
+        ('ヴ', 'ォ') => "vo",
+        ('ヴ', 'ャ') => "vya",
+        ('ヴ', 'ュ') => "vyu",
+        ('ヴ', 'ョ') => "vyo",
+
+        // Extended katakana: T-row & D-row
+        ('テ', 'ィ') => "ti",
+        ('テ', 'ャ') => "tya",
+        ('テ', 'ュ') => "tyu",
+        ('テ', 'ョ') => "tyo",
+        ('ト', 'ゥ') => "tu",
+        ('デ', 'ィ') => "di",
+        ('デ', 'ャ') => "dya",
+        ('デ', 'ュ') => "dyu",
+        ('デ', 'ョ') => "dyo",
+        ('ド', 'ゥ') => "du",
+
+        // Extended katakana: W-row & Y-row
+        ('ウ', 'ァ') => "wa",
+        ('ウ', 'ィ') => "wi",
+        ('ウ', 'ェ') => "we",
+        ('ウ', 'ォ') => "wo",
+        ('イ', 'ェ') => "ye",
+
+        // Extended katakana: TS-row
+        ('ツ', 'ァ') => "tsa",
+        ('ツ', 'ィ') => "tsi",
+        ('ツ', 'ェ') => "tse",
+        ('ツ', 'ォ') => "tso",
+        ('ツ', 'ュ') => "tsyu",
+
+        // Extended katakana: S/Z + small i
+        ('ス', 'ィ') => "si",
+        ('ズ', 'ィ') => "zi",
+
+        // Extended katakana: KW/GW-row
+        ('ク', 'ァ') => "kwa",
+        ('ク', 'ィ') => "kwi",
+        ('ク', 'ェ') => "kwe",
+        ('ク', 'ォ') => "kwo",
+        ('グ', 'ァ') => "gwa",
+        ('グ', 'ィ') => "gwi",
+        ('グ', 'ェ') => "gwe",
+        ('グ', 'ォ') => "gwo",
+
+        // Rare foreign H-row
+        ('ホ', 'ゥ') => "hu",
+
+        _ => return None,
+    };
+    Some(out)
+}
+
+fn lookup_single(c: char) -> Option<&'static str> {
+    let out = match c {
+        'ア' | 'ァ' => "a",
+        'イ' | 'ィ' => "i",
+        'ウ' | 'ゥ' => "u",
+        'エ' | 'ェ' => "e",
+        'オ' | 'ォ' => "o",
+
+        'カ' | 'ヵ' => "ka",
+        'キ' => "ki",
+        'ク' => "ku",
+        'ケ' | 'ヶ' => "ke",
+        'コ' => "ko",
+
+        'ガ' => "ga",
+        'ギ' => "gi",
+        'グ' => "gu",
+        'ゲ' => "ge",
+        'ゴ' => "go",
+
+        'サ' => "sa",
+        'シ' => "shi",
+        'ス' => "su",
+        'セ' => "se",
+        'ソ' => "so",
+
+        'ザ' => "za",
+        'ジ' => "ji",
+        'ズ' => "zu",
+        'ゼ' => "ze",
+        'ゾ' => "zo",
+
+        'タ' => "ta",
+        'チ' => "chi",
+        'ツ' => "tsu",
+        'テ' => "te",
+        'ト' => "to",
+
+        'ダ' => "da",
+        'ヂ' => "ji",
+        'ヅ' => "zu",
+        'デ' => "de",
+        'ド' => "do",
+
+        'ナ' => "na",
+        'ニ' => "ni",
+        'ヌ' => "nu",
+        'ネ' => "ne",
+        'ノ' => "no",
+
+        'ハ' => "ha",
+        'ヒ' => "hi",
+        'フ' => "fu",
+        'ヘ' => "he",
+        'ホ' => "ho",
+
+        'バ' => "ba",
+        'ビ' => "bi",
+        'ブ' => "bu",
+        'ベ' => "be",
+        'ボ' => "bo",
+
+        'パ' => "pa",
+        'ピ' => "pi",
+        'プ' => "pu",
+        'ペ' => "pe",
+        'ポ' => "po",
+
+        'マ' => "ma",
+        'ミ' => "mi",
+        'ム' => "mu",
+        'メ' => "me",
+        'モ' => "mo",
+
+        'ヤ' | 'ャ' => "ya",
+        'ユ' | 'ュ' => "yu",
+        'ヨ' | 'ョ' => "yo",
+
+        'ラ' => "ra",
+        'リ' => "ri",
+        'ル' => "ru",
+        'レ' => "re",
+        'ロ' => "ro",
+
+        'ワ' | 'ヮ' => "wa",
+        'ヰ' => "i",
+        'ヱ' => "e",
+        'ヲ' => "o",
+
+        'ヴ' => "vu",
+        'ヷ' => "va",
+        'ヸ' => "vi",
+        'ヹ' => "ve",
+        'ヺ' => "vo",
+
+        _ => return None,
+    };
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn basic_hepburn_hiragana_and_katakana() {
+        let cases = [
+            ("あいうえお", "aiueo"),
+            ("さしすせそ", "sashisuseso"),
+            ("たちつてと", "tachitsuteto"),
+            ("はひふへほ", "hahifuheho"),
+            ("ざじずぜぞ", "zajizuzezo"),
+            ("だぢづでど", "dajizudedo"),
+            ("しゃしゅしょ", "shashusho"),
+            ("ちゃちゅちょ", "chachucho"),
+            ("じゃじゅじょ", "jajujo"),
+            ("しんあい", "shin'ai"),
+            ("こんや", "kon'ya"),
+            ("しんぶん", "shinbun"),
+            ("あいを", "aio"),
+            ("カタカナ", "katakana"),
+        ];
+        for (src, want) in cases {
+            assert_eq!(kana_to_romaji(src), want, "input: {src}");
+        }
+    }
+
+    #[test]
+    fn extended_katakana_loanwords() {
+        let cases = [
+            ("カフェ", "kafe"),
+            ("パーティー", "paatii"),
+            ("ヴァイオリン", "vaiorin"),
+            ("ディズニー", "dizunii"),
+            ("ドゥー", "duu"),
+            ("フォーク", "fooku"),
+            ("ウィンドウ", "windou"),
+            ("ウェディング", "wedingu"),
+            ("ウォーター", "wootaa"),
+            ("シェイク", "sheiku"),
+            ("ジェット", "jetto"),
+            ("チェリー", "cherii"),
+            ("ツァー", "tsaa"),
+            ("デュエット", "dyuetto"),
+            ("クォーツ", "kwootsu"),
+            ("ヴィーナス", "viinasu"),
+            ("ヴェール", "veeru"),
+            ("ヴォーカル", "vookaru"),
+            ("ふぇ", "fe"),
+            ("ゔぁ", "va"),
+        ];
+        for (src, want) in cases {
+            assert_eq!(kana_to_romaji(src), want, "input: {src}");
+        }
+    }
+
+    #[test]
+    fn sokuon_within_words_and_across_token_boundaries() {
+        let single_cases = [
+            ("きって", "kitte"),
+            ("がっこう", "gakkou"),
+            ("ざっし", "zasshi"),
+            ("まっちゃ", "matcha"),
+            ("こっち", "kotchi"),
+            ("ベッド", "beddo"),
+            ("バッグ", "baggu"),
+            ("スタッフ", "sutaffu"),
+            ("キャッチ", "kyatchi"),
+            ("あっ！", "a！"),
+        ];
+        for (src, want) in single_cases {
+            assert_eq!(kana_to_romaji(src), want, "input: {src}");
+        }
+
+        // Cross-token sokuon (as produced when a morphological analyzer splits
+        // stem + auxiliary, e.g. 誓っ + た).
+        let phrase_cases: &[(&[KanaToken<'_>], &str)] = &[
+            (
+                &[KanaToken::word("ちかっ"), KanaToken::word("た")],
+                "chikatta",
+            ),
+            (&[KanaToken::word("まっ"), KanaToken::word("て")], "matte"),
+            (
+                &[KanaToken::word("いっ"), KanaToken::word("ちゃった")],
+                "itchatta",
+            ),
+            (&[KanaToken::word("きっ"), KanaToken::word("ぷ")], "kippu"),
+            (
+                &[KanaToken::word("かッ"), KanaToken::word("こいい")],
+                "kakkoii",
+            ),
+        ];
+        for (tokens, want) in phrase_cases {
+            assert_eq!(kana_phrase_to_romaji(tokens), *want);
+        }
+    }
+
+    #[test]
+    fn long_vowel_mark_choonpu() {
+        let cases = [
+            ("ラーメン", "raamen"),
+            ("ティー", "tii"),
+            ("スーパー", "suupaa"),
+            ("ケーキ", "keeki"),
+            ("コーヒー", "koohii"),
+            ("さよーならー", "sayoonaraa"),
+            ("あーー", "aaa"),
+            ("ユーザー", "yuuzaa"),
+        ];
+        for (src, want) in cases {
+            assert_eq!(kana_to_romaji(src), want, "input: {src}");
+        }
+
+        // Leading chōonpu across token boundary lengthens previous token's vowel.
+        let across = kana_phrase_to_romaji(&[KanaToken::word("ティ"), KanaToken::word("ー")]);
+        assert_eq!(across, "tii");
+    }
+
+    #[test]
+    fn halfwidth_katakana_with_voicing_and_digraphs() {
+        let cases = [
+            ("ｶﾀｶﾅ", "katakana"),
+            ("ｶﾞｷﾞｸﾞｹﾞｺﾞ", "gagigugego"),
+            ("ﾊﾟﾋﾟﾌﾟﾍﾟﾎﾟ", "papipupepo"),
+            ("ｶﾌｪ", "kafe"),
+            ("ﾃｨｰ", "tii"),
+            ("ｳﾞｧｲｵﾘﾝ", "vaiorin"),
+            ("ﾊﾞｯｸﾞ", "baggu"),
+            ("ｽｰﾊﾟｰ", "suupaa"),
+        ];
+        for (src, want) in cases {
+            assert_eq!(kana_to_romaji(src), want, "input: {src}");
+        }
+    }
+
+    #[test]
+    fn kana_iteration_marks() {
+        let cases = [
+            ("こゝろ", "kokoro"),
+            ("あゝ", "aa"),
+            ("いすゞ", "isuzu"),
+            ("つゞく", "tsuzuku"),
+            ("たゞ", "tada"),
+            ("ばゞ", "baba"),
+            ("ばゝ", "baha"),
+            ("チヽ", "chichi"),
+            ("ハヾ", "haba"),
+            ("バヾ", "baba"),
+            ("ゝあ", "ゝa"),
+        ];
+        for (src, want) in cases {
+            assert_eq!(kana_to_romaji(src), want, "input: {src}");
+        }
+    }
+
+    #[test]
+    fn kanji_iteration_mark_is_preserved_not_read() {
+        let cases = [
+            ("人々", "人々"),
+            ("時々", "時々"),
+            ("日々", "日々"),
+            ("きみと日々", "kimito日々"),
+            ("様々なおもい", "様々naomoi"),
+            ("々", "々"),
+        ];
+        for (src, want) in cases {
+            assert_eq!(kana_to_romaji(src), want, "input: {src}");
+        }
+    }
+
+    #[test]
+    fn particle_ha_and_he_override_only_when_marked() {
+        // Marked as particles: は -> wa, へ -> e
+        assert_eq!(kana_token_to_romaji("は", true), "wa");
+        assert_eq!(kana_token_to_romaji("へ", true), "e");
+        assert_eq!(kana_token_to_romaji("ハ", true), "wa");
+        assert_eq!(kana_token_to_romaji("ヘ", true), "e");
+        assert_eq!(kana_token_to_romaji("ﾊ", true), "wa");
+        assert_eq!(kana_token_to_romaji("ﾍ", true), "e");
+
+        // Not marked as particles: keep ha / he
+        assert_eq!(kana_token_to_romaji("は", false), "ha");
+        assert_eq!(kana_token_to_romaji("へ", false), "he");
+        assert_eq!(kana_token_to_romaji("はな", true), "hana");
+        assert_eq!(kana_token_to_romaji("へや", true), "heya");
+
+        // Mixed phrase with particles and non-particles
+        let phrase = kana_phrase_to_romaji(&[
+            KanaToken::word("わたし"),
+            KanaToken::word(" "),
+            KanaToken::particle("は"),
+            KanaToken::word(" "),
+            KanaToken::word("うみ"),
+            KanaToken::word(" "),
+            KanaToken::particle("へ"),
+            KanaToken::word(" "),
+            KanaToken::word("はしっ"),
+            KanaToken::word("た"),
+        ]);
+        assert_eq!(phrase, "watashi wa umi e hashitta");
+    }
+}

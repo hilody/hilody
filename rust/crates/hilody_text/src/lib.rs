@@ -5,6 +5,7 @@
 //! `RubySpan` and `ReadingSegment` models.
 
 pub mod cancel;
+pub mod kana;
 pub mod utf16;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
