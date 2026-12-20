@@ -396,13 +396,17 @@ class _StackedSheetSurface extends StatelessWidget {
         listenable: route._visualChange,
         builder: (context, child) {
           final t = route.recedeProgress;
-          if (t <= 0) return child!;
-          final scheme = Theme.of(context).colorScheme;
-          final color = Color.lerp(
-            KModal.sheetSurface(scheme),
-            KModal.sheetRecedeSurface(scheme),
-            t,
-          )!;
+          final Color color;
+          if (t <= 0) {
+            color = Colors.transparent;
+          } else {
+            final scheme = Theme.of(context).colorScheme;
+            color = Color.lerp(
+              KModal.sheetSurface(scheme),
+              KModal.sheetRecedeSurface(scheme),
+              t,
+            )!;
+          }
           return ColoredBox(color: color, child: child);
         },
         child: content,

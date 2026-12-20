@@ -420,4 +420,74 @@ void main() {
       expect(sheets, findsOneWidget);
     },
   );
+
+  testWidgets(
+    'I1: receding and restoring a sheet preserves unkeyed content State',
+    (t) async {
+      final ctx = await _pumpHost(t);
+      final states = <State>[];
+      showKSheet<void>(
+        ctx,
+        builder: (c) => _StateProbe(
+          onInit: states.add,
+          child: SizedBox(
+            height: 360,
+            child: Center(
+              child: TextButton(
+                onPressed: () => showKSheet<void>(
+                  c,
+                  stacked: true,
+                  builder: (_) => const SizedBox(
+                    height: 180,
+                    child: Center(child: Text('child')),
+                  ),
+                ),
+                child: const Text('open child'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(states, hasLength(1));
+      final initialState = states.single;
+
+      await t.tap(find.text('open child'));
+      await t.pumpAndSettle();
+      expect(states, hasLength(1));
+      expect(
+        identical(t.state(find.byType(_StateProbe)), initialState),
+        isTrue,
+      );
+
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(states, hasLength(1));
+      expect(
+        identical(t.state(find.byType(_StateProbe)), initialState),
+        isTrue,
+      );
+    },
+  );
+}
+
+class _StateProbe extends StatefulWidget {
+  const _StateProbe({required this.onInit, required this.child});
+
+  final ValueChanged<State> onInit;
+  final Widget child;
+
+  @override
+  State<_StateProbe> createState() => _StateProbeState();
+}
+
+class _StateProbeState extends State<_StateProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit(this);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
