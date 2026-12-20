@@ -19,6 +19,28 @@ double? _rgPeak(Object? value) =>
 Map<Object?, Object?>? _rgMap(Object? value) =>
     value is Map<Object?, Object?> ? value : null;
 
+bool _hasNonFinite(Object? value) => switch (value) {
+  num n => !n.isFinite,
+  Map m => m.values.any(_hasNonFinite),
+  List l => l.any(_hasNonFinite),
+  _ => false,
+};
+
+Object? _sanitizeNonFinite(Object? value) => switch (value) {
+  num n when !n.isFinite => null,
+  Map m => <String, dynamic>{
+    for (final e in m.entries) '${e.key}': _sanitizeNonFinite(e.value),
+  },
+  List l => [for (final v in l) _sanitizeNonFinite(v)],
+  _ => value,
+};
+
+Map<String, dynamic> _forFingerprint(Map<String, dynamic> song) {
+  final rg = song['replayGain'];
+  if (!_hasNonFinite(rg)) return song;
+  return {...song, 'replayGain': _sanitizeNonFinite(rg)};
+}
+
 List<String> _names(Object? objects, Object? fallback) {
   final names = <String>[];
   if (objects is List) {
@@ -47,7 +69,7 @@ final class SubsonicSong {
     this.locator,
     this.title,
     bool detail,
-  ) : revision = subsonicFingerprint(song, detail: detail),
+  ) : revision = subsonicFingerprint(_forFingerprint(song), detail: detail),
       coverRef = _text(song['coverArt']),
       album = _text(song['album']),
       artists = _names(song['artists'], song['artist']),
