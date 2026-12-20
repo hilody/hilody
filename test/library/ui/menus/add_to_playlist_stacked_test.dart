@@ -98,6 +98,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(KInputDialog), findsOneWidget);
       expect(find.byType(AlertDialog), findsOneWidget);
+      final card = find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(Material),
+          )
+          .first;
+      final viewport = tester.view.physicalSize / tester.view.devicePixelRatio;
+      expect(
+        tester.getCenter(card),
+        offsetMoreOrLessEquals(viewport.center(Offset.zero), epsilon: 1),
+      );
+      final menuOpacity = tester.widget<Opacity>(
+        find.ancestor(of: sheets.first, matching: find.byType(Opacity)).first,
+      );
+      expect(menuOpacity.opacity, 0);
       expect(find.text('Add to playlist'), findsOneWidget);
       expect(sheets, findsNWidgets(2));
       expect(_dimBarriers(tester), hasLength(1));
