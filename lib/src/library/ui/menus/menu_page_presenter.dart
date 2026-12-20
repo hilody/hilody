@@ -77,7 +77,9 @@ Future<void> presentMenuPage(
   final BuildContext root;
   final ProviderContainer container;
   final AppLocalizations l10n;
+  final bool overSheet;
   try {
+    overSheet = kRouteIsSheet(context);
     root = Navigator.of(context, rootNavigator: true).context;
     container = ProviderScope.containerOf(context, listen: false);
     l10n = AppLocalizations.of(context);
@@ -115,6 +117,7 @@ Future<void> presentMenuPage(
       root: page,
       backTooltip: l10n.libraryMenuBack,
       viaKeyboard: viaKeyboard,
+      stacked: overSheet,
       onDisposed: markRouteDisposed,
     );
     // A row's action starts as the menu closes; wait for a caller's own
