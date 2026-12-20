@@ -1610,6 +1610,46 @@ void main() {
   );
 
   testWidgets(
+    'C10: pointer-opened mobile sub-sheet handles first ArrowDown and ArrowLeft immediately',
+    (t) async {
+      await _open(t);
+      // Open level 1 and level 2 via pointer.
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      expect(find.text('Child'), findsOneWidget);
+
+      // First ArrowDown enters keyboard mode and focuses level 1's first row.
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await t.pump();
+      expect(FocusManager.instance.primaryFocus, isA<MenuRowFocusNode>());
+
+      // Retreat via ArrowLeft back to root, then reopen by pointer to depth 2.
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await t.pumpAndSettle();
+      expect(find.text('Child'), findsNothing);
+
+      // Reopen via mouse pointer so keyboard mode resets to false.
+      await t.tap(find.text('More'), kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Next'), kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+      expect(find.text('Last'), findsOneWidget);
+
+      // First ArrowLeft at depth 2 must retreat directly to level 1.
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await t.pumpAndSettle();
+      expect(find.text('Last'), findsNothing);
+      expect(find.text('Child'), findsOneWidget);
+
+      // Second ArrowLeft retreats to root.
+      await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await t.pumpAndSettle();
+      expect(find.text('Child'), findsNothing);
+      expect(find.text('More').hitTestable(), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'desktop shows a visible scrollbar when parent or submenu body scrolls',
     (t) async {
       final longSub = KMenuPage(

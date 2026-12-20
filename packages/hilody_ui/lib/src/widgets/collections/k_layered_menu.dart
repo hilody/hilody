@@ -78,6 +78,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   final _stackVersion = ValueNotifier<int>(0);
   late bool _keyboard = widget.viaKeyboard;
   final _wrapper = FocusNode(debugLabel: 'KLayeredMenu', skipTraversal: true);
+  final Map<MenuLevel, FocusNode> _subWrappers = {};
   NavigatorState? _navigator;
   bool? _lastDesktop;
   bool _formFactorSyncScheduled = false;
@@ -124,6 +125,10 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     _pushSubRoute(level);
   }
 
+  FocusNode get _activeWrapper => (_isDesktop || _subRoutes.isEmpty)
+      ? _wrapper
+      : (_subWrappers[_stack.last] ?? _wrapper);
+
   void _pushSubRoute(MenuLevel level, {bool instantEntry = false}) {
     final nav = _navigator ?? Navigator.of(context, rootNavigator: true);
     late final KMenuSubSheetRoute route;
@@ -132,9 +137,14 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       instantEntry: instantEntry,
       onPopped: () => _onSubRoutePopped(route, level),
       builder: (_) => _SubSheetHost(
+        autofocus: !_keyboard,
         bindings: kMenuHeaderBindings(page: level.page, sub: true),
         onKey: _onKey,
         onMouseDown: () => _keyboard = false,
+        onAttachNode: (node) => _subWrappers[level] = node,
+        onDetachNode: (node) {
+          if (identical(_subWrappers[level], node)) _subWrappers.remove(level);
+        },
         child: ValueListenableBuilder<int>(
           valueListenable: _stackVersion,
           builder: (_, _, _) {
@@ -317,11 +327,11 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     final gen = ++_navGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || closing || gen != _navGeneration) return;
-      _wrapper.requestFocus();
+      _activeWrapper.requestFocus();
     });
   }
 
-  Iterable<MenuRowFocusNode> get _rows => _wrapper.descendants
+  Iterable<MenuRowFocusNode> get _rows => _activeWrapper.descendants
       .whereType<MenuRowFocusNode>()
       .where((node) => node.canRequestFocus);
 
@@ -342,7 +352,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
         return;
       }
       if (!_keyboard) {
-        _wrapper.requestFocus();
+        _activeWrapper.requestFocus();
         return;
       }
       if (level == null) {
@@ -353,11 +363,11 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
           row.requestFocus();
           return;
         }
-        _wrapper.requestFocus();
+        _activeWrapper.requestFocus();
         return;
       }
       if (!identical(level, _stack.last) || level.rowById(openerId) == null) {
-        _wrapper.requestFocus();
+        _activeWrapper.requestFocus();
         return;
       }
       _revealAndFocus(level, openerId!, gen);
@@ -375,7 +385,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       node.requestFocus();
       return;
     }
-    _wrapper.requestFocus();
+    _activeWrapper.requestFocus();
     unawaited(_scrollAndFocusRow(level, openerId, gen));
   }
 
@@ -413,7 +423,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     final node = level.rowNode(openerId);
     final rowContext = node?.context;
     if (node == null || rowContext == null || !rowContext.mounted) {
-      _wrapper.requestFocus();
+      _activeWrapper.requestFocus();
       return;
     }
     await Scrollable.ensureVisible(
@@ -429,7 +439,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
         target.canRequestFocus) {
       target.requestFocus();
     } else {
-      _wrapper.requestFocus();
+      _activeWrapper.requestFocus();
     }
   }
 
@@ -649,15 +659,21 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
 /// [KMenuSubSheetRoute].
 class _SubSheetHost extends StatefulWidget {
   const _SubSheetHost({
+    required this.autofocus,
     required this.bindings,
     required this.onKey,
     required this.onMouseDown,
+    required this.onAttachNode,
+    required this.onDetachNode,
     required this.child,
   });
 
+  final bool autofocus;
   final Map<ShortcutActivator, VoidCallback> bindings;
   final FocusOnKeyEventCallback onKey;
   final VoidCallback onMouseDown;
+  final ValueChanged<FocusNode> onAttachNode;
+  final ValueChanged<FocusNode> onDetachNode;
   final Widget child;
 
   @override
@@ -668,7 +684,14 @@ class _SubSheetHostState extends State<_SubSheetHost> {
   final _node = FocusNode(debugLabel: 'KLayeredMenuSub', skipTraversal: true);
 
   @override
+  void initState() {
+    super.initState();
+    widget.onAttachNode(_node);
+  }
+
+  @override
   void dispose() {
+    widget.onDetachNode(_node);
     _node.dispose();
     super.dispose();
   }
@@ -678,6 +701,7 @@ class _SubSheetHostState extends State<_SubSheetHost> {
     bindings: widget.bindings,
     child: Focus(
       focusNode: _node,
+      autofocus: widget.autofocus,
       onKeyEvent: widget.onKey,
       child: Listener(
         onPointerDown: (event) {
