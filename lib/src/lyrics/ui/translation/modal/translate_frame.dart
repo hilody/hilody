@@ -73,18 +73,24 @@ Future<void> showTranslateFrame(
   );
 }
 
-/// Names the page for screen readers and tells the control about its route.
-class _FrameScope extends StatefulWidget {
-  const _FrameScope({required this.control, required this.child});
+/// Registers the enclosing [ModalRoute] with [control] while mounted so
+/// [TranslateModalControl.closeAll] closes auxiliary routes (such as the
+/// Model / Style picker) together with the modal pages.
+class TranslateRouteTracker extends StatefulWidget {
+  const TranslateRouteTracker({
+    super.key,
+    required this.control,
+    required this.child,
+  });
 
   final TranslateModalControl control;
   final Widget child;
 
   @override
-  State<_FrameScope> createState() => _FrameScopeState();
+  State<TranslateRouteTracker> createState() => _TranslateRouteTrackerState();
 }
 
-class _FrameScopeState extends State<_FrameScope> {
+class _TranslateRouteTrackerState extends State<TranslateRouteTracker> {
   ModalRoute<Object?>? _route;
 
   @override
@@ -92,6 +98,8 @@ class _FrameScopeState extends State<_FrameScope> {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
     if (route != null && route != _route) {
+      final prev = _route;
+      if (prev != null) widget.control._unregister(prev);
       _route = route;
       widget.control._register(route);
     }
@@ -105,9 +113,19 @@ class _FrameScopeState extends State<_FrameScope> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    scopesRoute: true,
-    explicitChildNodes: true,
-    child: widget.child,
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Names the page for screen readers and tells the control about its route.
+class _FrameScope extends StatelessWidget {
+  const _FrameScope({required this.control, required this.child});
+
+  final TranslateModalControl control;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TranslateRouteTracker(
+    control: control,
+    child: Semantics(scopesRoute: true, explicitChildNodes: true, child: child),
   );
 }

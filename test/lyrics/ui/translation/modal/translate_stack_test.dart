@@ -7,6 +7,7 @@ import 'package:hilody/src/lyrics/state/translation/translation_commands.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_services_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_tune_provider.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/plugins/data/store/plugin_config_store.dart'
     show ConfigWrite;
 import 'package:hilody/src/plugins/state/store_ops.dart'
@@ -315,6 +316,35 @@ void main() {
         tester.getRect(sheets.at(1)).top - tester.getRect(sheets.at(0)).top,
         closeTo(KModal.sheetPeekHeight, 1.0),
       );
+    },
+  );
+
+  testWidgets(
+    'audit 08-13: playing track change closes the Model picker route together with Dịch lời',
+    (tester) async {
+      final host = TranslateHost(tune: tuneOf());
+      host.setServices(
+        const TranslateServices(all: [google, gemini], current: gemini),
+      );
+      await host.turnOn();
+      await host.open(tester, followsPlaying: true);
+
+      await tester.ensureVisible(find.text('AI tuning'));
+      await tester.pump();
+      await tester.tap(find.text('AI tuning'));
+      await host.settle(tester);
+
+      await tester.tap(find.text('Model 0'));
+      await host.settle(tester);
+      expect(find.byType(BottomSheet), findsNWidgets(3));
+      expect(find.text('Model 1'), findsOneWidget);
+
+      host.play(const TrackId(2));
+      await host.settle(tester);
+
+      expect(find.text('Model 1'), findsNothing);
+      expect(find.text('Translate lyrics'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
     },
   );
 }
