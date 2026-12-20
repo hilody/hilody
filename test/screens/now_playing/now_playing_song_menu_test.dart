@@ -273,7 +273,7 @@ void main() {
   });
 
   testWidgets('the lyrics row opens "Lyrics for this song" stacked over the '
-      'menu (which recedes) and closes back to menu when the song changes', (
+      'menu (which recedes) and closes both when the song changes', (
     tester,
   ) async {
     final host = await _pump(tester);
@@ -288,15 +288,13 @@ void main() {
       closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
     );
     expect(tester.takeException(), isNull);
-    // It follows the playing song: the next one closes the lyrics sheet,
-    // leaving the menu open and restored to scale 1.
+    // It follows the playing song: the next one closes the lyrics sheet AND
+    // the menu for the previous song so the user returns to Now Playing.
     await host.run(tester, host.h.c.next);
     await tester.pumpAndSettle();
     expect(find.byType(LyricsForTrackBody), findsNothing);
-    expect(sheets, findsOneWidget);
-    expect(tester.getRect(sheets.first).width, closeTo(menuBefore.width, 0.5));
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
+    expect(sheets, findsNothing);
+    expect(find.byType(MenuHeaderView), findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
   });

@@ -22,8 +22,9 @@ import 'picker/lyrics_picker.dart';
 /// replaces the modal in place with the lyrics picker so the menu stays receded
 /// without flickering, `←` replaces back to this modal, and Back/Close returns
 /// to the menu. Resolves to `true` when the caller should also close the menu
-/// underneath (the user picked online lyrics with "Dùng" or opened Lyrics
-/// settings), and `false` otherwise.
+/// underneath (the user picked online lyrics with "Dùng", navigated out to
+/// settings/plugins, or the playing track changed under [followsPlaying]), and
+/// `false` otherwise.
 Future<bool> showLyricsForTrack(
   BuildContext context,
   TrackId id, {
@@ -112,7 +113,9 @@ Future<bool> _showStackedLyricsForTrack(
         ),
       ).then((exit) {
         if (replaced) return;
-        finish(exit == _StackedModalExit.navigate);
+        finish(
+          exit == _StackedModalExit.navigate || (trackChanged?.value ?? false),
+        );
       }),
     );
   };
@@ -145,7 +148,7 @@ Future<bool> _showStackedLyricsForTrack(
         onNavigate: () => navigated = true,
       ).then((picked) {
         if (replaced) return;
-        finish(picked != null || navigated);
+        finish(picked != null || navigated || (trackChanged?.value ?? false));
       }),
     );
   };
