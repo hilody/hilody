@@ -79,7 +79,6 @@ BuiltTrack buildTrackRow({
   LrcMatch? lrc,
   StoredTrackRow? stored,
   LibraryReadRules? readRules,
-  int tagsVersion = tagsPassVersion,
 }) {
   return buildSnapshotRow(
     sourceId: folder.sourceId,
@@ -94,6 +93,7 @@ BuiltTrack buildTrackRow({
     lrc: lrc,
     stored: stored,
     readRules: readRules,
+    tagsVersion: tagsPassVersion,
   );
 }
 
@@ -107,10 +107,10 @@ BuiltTrack buildSnapshotRow({
   required String? revision,
   required TagRead read,
   required int now,
+  required int tagsVersion,
   LrcMatch? lrc,
   StoredTrackRow? stored,
   LibraryReadRules? readRules,
-  int tagsVersion = tagsPassVersion,
 }) {
   final rules = readRules ?? LibraryReadRules.defaults;
   final splitRules = rules.artistSplit;

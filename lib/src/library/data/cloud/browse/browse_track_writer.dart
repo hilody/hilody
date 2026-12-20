@@ -1154,11 +1154,9 @@ class BrowseTrackWriter {
       read: TagRead(path: item.locator),
       now: now,
       readRules: rules,
+      tagsVersion: 0,
     );
-    return BuiltTrack(
-      row: built.row.copyWith(tagsVersion: const Value(0)),
-      names: built.names,
-    );
+    return BuiltTrack(row: built.row, names: built.names);
   }
 
   BuiltTrack _buildSubsonicBrowseRow(
