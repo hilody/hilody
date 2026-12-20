@@ -85,11 +85,21 @@ final class CombinedReadingSource extends ReadingSource {
   String toString() => 'CombinedReadingSource($plugin + $engine)';
 }
 
-/// Transliteration for a song's lyrics, aligned by exact line text (`line.text`)
-/// rather than line index so intro gaps and repeated choruses resolve safely
-/// (T8).
+/// Transliteration for a song's lyrics, aligned by trimmed line text
+/// (`line.text.trim()`) rather than line index so intro gaps, outer
+/// whitespace, and repeated choruses resolve consistently (T8).
 class LyricsReading {
-  const LyricsReading({
+  factory LyricsReading({
+    required ReadingSource source,
+    required String language,
+    required Map<String, LineReading> byText,
+  }) => LyricsReading._(
+    source: source,
+    language: language,
+    byText: _normalizeByText(byText),
+  );
+
+  const LyricsReading._({
     required this.source,
     required this.language,
     required this.byText,
@@ -100,35 +110,29 @@ class LyricsReading {
   /// BCP 47 language tag (e.g. `ja`, `zh`, `ko`).
   final String language;
 
-  /// Map from verbatim `line.text` to its [LineReading].
+  /// Unmodifiable map from trimmed `line.text` to its sanitized [LineReading].
   final Map<String, LineReading> byText;
 
-  /// Looks up the reading for [line] by text.
+  /// Looks up the reading for [line] by trimmed text.
   ///
-  /// Returns `null` for gap / blank lines. Checks exact `line.text` first; if
-  /// absent and [line] has leading or trailing whitespace, falls back to the
-  /// trimmed text and shifts ruby/segment offsets so indices stay aligned with
-  /// [line.text].
+  /// Returns `null` for gap / blank lines. When [line] has leading or trailing
+  /// whitespace, shifts ruby, segment, and display offsets by the number of
+  /// leading UTF-16 code units removed by `trim()`.
   LineReading? readingFor(LyricLine line) => readingForText(line.text);
 
-  /// Looks up the reading for [lineText] by exact key, falling back to trimmed
-  /// text with shifted UTF-16 offsets when [lineText] has outer whitespace.
+  /// Looks up the reading for [lineText] by trimmed key and shifts UTF-16
+  /// offsets when [lineText] has outer whitespace.
   LineReading? readingForText(String lineText) {
     final trimmed = lineText.trim();
     if (trimmed.isEmpty) return null;
 
-    final exact = byText[lineText];
-    if (exact != null) {
-      final valid = exact.validatedFor(lineText);
-      return valid.isEmpty ? null : valid;
-    }
+    final entry = byText[trimmed];
+    if (entry == null) return null;
 
-    if (trimmed == lineText) return null;
-    final fromTrimmed = byText[trimmed];
-    if (fromTrimmed == null) return null;
-
-    final validTrimmed = fromTrimmed.validatedFor(trimmed);
+    final validTrimmed = entry.validatedFor(trimmed);
     if (validTrimmed.isEmpty) return null;
+
+    if (trimmed == lineText) return validTrimmed;
 
     final lead = lineText.indexOf(trimmed);
     final shiftedDisplay = validTrimmed.displayText == null
@@ -313,7 +317,7 @@ LyricsReading? mergeLyricsReadings({
     language = validPlugin.language;
   }
 
-  return LyricsReading(
+  return LyricsReading._(
     source: source,
     language: language,
     byText: Map<String, LineReading>.unmodifiable(merged),
@@ -322,20 +326,93 @@ LyricsReading? mergeLyricsReadings({
 
 LyricsReading? _sanitizeReading(LyricsReading? reading) {
   if (reading == null) return null;
-  final cleaned = <String, LineReading>{};
-  for (final entry in reading.byText.entries) {
-    if (entry.key.trim().isEmpty) continue;
-    final valid = entry.value.validatedFor(entry.key);
-    if (!valid.isEmpty) {
-      cleaned[entry.key] = valid;
-    }
-  }
+  final cleaned = _normalizeByText(reading.byText);
   if (cleaned.isEmpty) return null;
-  return LyricsReading(
+  return LyricsReading._(
     source: reading.source,
     language: reading.language,
-    byText: Map<String, LineReading>.unmodifiable(cleaned),
+    byText: cleaned,
   );
+}
+
+Map<String, LineReading> _normalizeByText(Map<String, LineReading> raw) {
+  final normalized = <String, LineReading>{};
+  // Pass 1: exact trimmed keys take precedence over padded duplicates.
+  for (final entry in raw.entries) {
+    final trimmed = entry.key.trim();
+    if (trimmed.isEmpty || entry.key != trimmed) continue;
+    final valid = entry.value.validatedFor(trimmed);
+    if (!valid.isEmpty) {
+      normalized[trimmed] = valid;
+    }
+  }
+  // Pass 2: padded keys are trimmed and rebased onto the trimmed text.
+  for (final entry in raw.entries) {
+    final trimmed = entry.key.trim();
+    if (trimmed.isEmpty || entry.key == trimmed) continue;
+    if (normalized.containsKey(trimmed)) continue;
+    final rebased = _rebaseToTrimmed(entry.key, trimmed, entry.value);
+    if (rebased != null) {
+      normalized[trimmed] = rebased;
+    }
+  }
+  return Map<String, LineReading>.unmodifiable(normalized);
+}
+
+LineReading? _rebaseToTrimmed(
+  String rawKey,
+  String trimmed,
+  LineReading reading,
+) {
+  final validRaw = reading.validatedFor(rawKey);
+  if (validRaw.isEmpty) return null;
+
+  final lead = rawKey.indexOf(trimmed);
+  final leadStr = rawKey.substring(0, lead);
+  final trailStr = rawKey.substring(lead + trimmed.length);
+
+  String? rebasedDisplay;
+  var shift = lead;
+  final rawDisplay = validRaw.displayText;
+  if (rawDisplay != null) {
+    if (rawDisplay.startsWith(leadStr) &&
+        rawDisplay.endsWith(trailStr) &&
+        rawDisplay.length >= leadStr.length + trailStr.length) {
+      rebasedDisplay = rawDisplay.substring(
+        leadStr.length,
+        rawDisplay.length - trailStr.length,
+      );
+    } else {
+      rebasedDisplay = rawDisplay;
+      shift = 0;
+    }
+  }
+
+  final rebasedRuby = [
+    for (final span in validRaw.ruby)
+      RubySpan(
+        start: span.start - shift,
+        end: span.end - shift,
+        text: span.text,
+      ),
+  ];
+  final rebasedSegments = [
+    for (final seg in validRaw.segments)
+      ReadingSegment(
+        srcStart: seg.srcStart - shift,
+        srcEnd: seg.srcEnd - shift,
+        readStart: seg.readStart,
+        readEnd: seg.readEnd,
+      ),
+  ];
+  final rebased = LineReading.sanitized(
+    sourceText: trimmed,
+    displayText: rebasedDisplay,
+    ruby: rebasedRuby,
+    text: validRaw.text,
+    segments: rebasedSegments,
+  );
+  return rebased.isEmpty ? null : rebased;
 }
 
 bool _sameLanguage(String a, String b) {

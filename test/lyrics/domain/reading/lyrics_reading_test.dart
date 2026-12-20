@@ -30,7 +30,7 @@ void main() {
       final gapped = withIntroGap(original);
       expect(gapped.lines.length, 3);
 
-      const reading = LyricsReading(
+      final reading = LyricsReading(
         source: engineSrc,
         language: 'ja',
         byText: {
@@ -63,7 +63,7 @@ void main() {
         LyricLine(Duration(seconds: 12), '静かな夜'),
         LyricLine(Duration(seconds: 30), chorus),
       ];
-      const reading = LyricsReading(
+      final reading = LyricsReading(
         source: engineSrc,
         language: 'ja',
         byText: {
@@ -81,30 +81,34 @@ void main() {
       expect(reading.readingFor(lines[1]), isNull);
     });
 
-    test('leading and trailing whitespace matches verbatim first, else shifts trimmed ruby', () {
+    test('normalizes outer whitespace keys on construction and shifts lookup offsets', () {
       const paddedLine = LyricLine(Duration(seconds: 5), '  夜空の星  ');
 
-      // 1. Verbatim key present in byText.
-      const verbatim = LyricsReading(
+      // 1. Padded key passed to constructor is stored trimmed with rebased ruby.
+      final fromPadded = LyricsReading(
         source: engineSrc,
         language: 'ja',
-        byText: {
+        byText: const {
           '  夜空の星  ': LineReading(
             ruby: [RubySpan(start: 2, end: 4, text: 'よぞら')],
             text: 'yozora no hoshi',
           ),
         },
       );
-      final exactHit = verbatim.readingFor(paddedLine);
+      expect(fromPadded.byText.keys, ['夜空の星']);
+      expect(fromPadded.byText['夜空の星']!.ruby, const [
+        RubySpan(start: 0, end: 2, text: 'よぞら'),
+      ]);
+      final exactHit = fromPadded.readingFor(paddedLine);
       expect(exactHit, isNotNull);
       expect(exactHit!.ruby, const [RubySpan(start: 2, end: 4, text: 'よぞら')]);
       expect(paddedLine.text.substring(2, 4), '夜空');
 
-      // 2. Only trimmed key present in byText -> offsets shifted by leading spaces.
-      const trimmedOnly = LyricsReading(
+      // 2. Trimmed key in byText -> offsets shifted by leading spaces on lookup.
+      final trimmedOnly = LyricsReading(
         source: engineSrc,
         language: 'ja',
-        byText: {
+        byText: const {
           '夜空の星': LineReading(
             ruby: [
               RubySpan(start: 0, end: 2, text: 'よぞら'),
@@ -141,17 +145,32 @@ void main() {
         isNull,
       );
     });
+
+    test('lines differing by internal whitespace do not borrow each others readings', () {
+      final reading = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: const {
+          '夜空の星': LineReading(text: 'yozora no hoshi'),
+          '夜空 の 星': LineReading(text: 'yozora / no / hoshi'),
+        },
+      );
+
+      expect(reading.readingForText('夜空の星')?.text, 'yozora no hoshi');
+      expect(reading.readingForText('夜空 の 星')?.text, 'yozora / no / hoshi');
+      expect(reading.readingForText('夜空  の 星'), isNull);
+    });
   });
 
   group('Part-by-part merge (T6)', () {
     test('plugin with text only + engine with ruby produces both and CombinedReadingSource', () {
       const line = '夜空の星';
-      const pluginReading = LyricsReading(
+      final pluginReading = LyricsReading(
         source: pluginSrc,
         language: 'ja',
         byText: {line: LineReading(text: 'yozora no hoshi (plugin)')},
       );
-      const engineReading = LyricsReading(
+      final engineReading = LyricsReading(
         source: engineSrc,
         language: 'ja',
         byText: {
@@ -185,7 +204,7 @@ void main() {
 
     test('plugin wins both parts when it provides both ruby and text', () {
       const line = '夜空の星';
-      const pluginReading = LyricsReading(
+      final pluginReading = LyricsReading(
         source: pluginSrc,
         language: 'ja',
         byText: {
@@ -195,7 +214,7 @@ void main() {
           ),
         },
       );
-      const engineReading = LyricsReading(
+      final engineReading = LyricsReading(
         source: engineSrc,
         language: 'ja',
         byText: {
@@ -218,14 +237,14 @@ void main() {
 
     test('plugin ruby only + engine text only combines both parts', () {
       const line = '夜空の星';
-      const pluginReading = LyricsReading(
+      final pluginReading = LyricsReading(
         source: pluginSrc,
         language: 'ja',
         byText: {
           line: LineReading(ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')]),
         },
       );
-      const engineReading = LyricsReading(
+      final engineReading = LyricsReading(
         source: engineSrc,
         language: 'ja',
         byText: {
@@ -276,12 +295,12 @@ void main() {
     test(
       'empty ja plugin + valid zh engine returns engine with zh language',
       () {
-        const pluginReading = LyricsReading(
+        final pluginReading = LyricsReading(
           source: pluginSrc,
           language: 'ja',
           byText: {},
         );
-        const engineReading = LyricsReading(
+        final engineReading = LyricsReading(
           source: engineSrc,
           language: 'zh',
           byText: {'月光': LineReading(text: 'yuè guāng')},
@@ -300,14 +319,14 @@ void main() {
     );
 
     test('different languages do not mix parts and plugin wins completely', () {
-      const pluginReading = LyricsReading(
+      final pluginReading = LyricsReading(
         source: pluginSrc,
         language: 'ja',
         byText: {
           '星': LineReading(ruby: [RubySpan(start: 0, end: 1, text: 'ほし')]),
         },
       );
-      const engineReading = LyricsReading(
+      final engineReading = LyricsReading(
         source: engineSrc,
         language: 'zh',
         byText: {
@@ -332,7 +351,7 @@ void main() {
     });
 
     test('whitespace-only plugin parts are ignored and do not beat engine', () {
-      const pluginWhitespace = LyricsReading(
+      final pluginWhitespace = LyricsReading(
         source: pluginSrc,
         language: 'ja',
         byText: {
@@ -342,7 +361,7 @@ void main() {
           ),
         },
       );
-      const engineReading = LyricsReading(
+      final engineReading = LyricsReading(
         source: engineSrc,
         language: 'ja',
         byText: {
@@ -369,7 +388,7 @@ void main() {
     });
 
     test('single source with out-of-bounds ruby is sanitized and returns null when empty', () {
-      const onlyBad = LyricsReading(
+      final onlyBad = LyricsReading(
         source: pluginSrc,
         language: 'ja',
         byText: {
@@ -379,7 +398,7 @@ void main() {
       expect(mergeLyricsReadings(plugin: onlyBad), isNull);
       expect(mergeLyricsReadings(engine: onlyBad), isNull);
 
-      const mixed = LyricsReading(
+      final mixed = LyricsReading(
         source: engineSrc,
         language: 'ja',
         byText: {
@@ -395,6 +414,49 @@ void main() {
       expect(filtered!.byText.keys, ['月']);
       expect(filtered.byText['月']!.ruby, isEmpty);
       expect(filtered.byText['月']!.text, 'tsuki');
+    });
+
+    test('plugin text at trimmed key merges with engine ruby at padded key and shifts on lookup', () {
+      final pluginReading = LyricsReading(
+        source: pluginSrc,
+        language: 'ja',
+        byText: const {'星': LineReading(text: 'hoshi')},
+      );
+      final engineReading = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: const {
+          ' 星 ': LineReading(ruby: [RubySpan(start: 1, end: 2, text: 'ほし')]),
+        },
+      );
+
+      final merged = mergeLyricsReadings(
+        plugin: pluginReading,
+        engine: engineReading,
+      );
+
+      expect(merged, isNotNull);
+      expect(
+        merged!.source,
+        const CombinedReadingSource(plugin: pluginSrc, engine: engineSrc),
+      );
+      expect(merged.byText.keys, ['星']);
+
+      final lookedUp = merged.readingForText(' 星 ');
+      expect(lookedUp, isNotNull);
+      expect(lookedUp!.text, 'hoshi');
+      expect(lookedUp.ruby, const [RubySpan(start: 1, end: 2, text: 'ほし')]);
+      expect(
+        ' 星 '.substring(lookedUp.ruby.single.start, lookedUp.ruby.single.end),
+        '星',
+      );
+
+      // Different leading padding also gets its own exact shifted offset.
+      final twoSpaces = merged.readingForText('  星');
+      expect(twoSpaces, isNotNull);
+      expect(twoSpaces!.text, 'hoshi');
+      expect(twoSpaces.ruby, const [RubySpan(start: 2, end: 3, text: 'ほし')]);
+      expect('  星'.substring(2, 3), '星');
     });
   });
 }
