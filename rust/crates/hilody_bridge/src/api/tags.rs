@@ -189,7 +189,9 @@ fn media_error_of(e: &NativeError) -> MediaError {
         NativeErrorKind::NotFound => MediaError::Io(std::io::ErrorKind::NotFound),
         NativeErrorKind::PermissionDenied => MediaError::Io(std::io::ErrorKind::PermissionDenied),
         NativeErrorKind::Unsupported => MediaError::Unsupported,
-        NativeErrorKind::Corrupt => MediaError::Corrupt(e.detail.clone()),
+        NativeErrorKind::Corrupt | NativeErrorKind::DictCrashed => {
+            MediaError::Corrupt(e.detail.clone())
+        }
         NativeErrorKind::TooLarge => MediaError::TooLarge,
         NativeErrorKind::Cancelled => MediaError::Cancelled,
         NativeErrorKind::Timeout => MediaError::Timeout,

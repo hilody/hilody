@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2022477789;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1764831985;
 
 // Section: executor
 
@@ -371,6 +371,35 @@ fn wire__crate__api__tags__detect_title_languages_impl(
         },
     )
 }
+fn wire__crate__api__text__dictionary_format_version_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "dictionary_format_version",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::text::dictionary_format_version())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__covers__extract_covers_batch_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -479,6 +508,39 @@ fn wire__crate__api__native_info__init_app_impl(
                     let output_ok = Ok::<_, ()>({
                         crate::api::native_info::init_app();
                     })?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__text__load_ja_dictionary_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "load_ja_dictionary",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::error::NativeError>((move || {
+                    let output_ok = crate::api::text::load_ja_dictionary(api_path)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -769,6 +831,39 @@ let api_stream = decode_DartFn_Inputs_plugin_stream_call_Output_plugin_stream_re
                          let output_ok = Ok::<_, ()>(crate::api::plugin_stream::run_plugin_stream_script(api_request, api_options, api_fetch, api_stream).await)?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
+}
+fn wire__crate__api__text__unload_text_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "unload_text",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_lang = <crate::api::text::TextLangDto>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::error::NativeError>((move || {
+                    let output_ok = crate::api::text::unload_text(api_lang)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
 }
 fn wire__crate__api__text__verify_catalog_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
@@ -1402,6 +1497,7 @@ impl SseDecode for crate::api::error::NativeErrorKind {
             6 => crate::api::error::NativeErrorKind::Cancelled,
             7 => crate::api::error::NativeErrorKind::Timeout,
             8 => crate::api::error::NativeErrorKind::Panic,
+            9 => crate::api::error::NativeErrorKind::DictCrashed,
             _ => unreachable!("Invalid variant for NativeErrorKind: {}", inner),
         };
     }
@@ -2085,33 +2181,35 @@ fn pde_ffi_dispatcher_primary_impl(
         ),
         8 => wire__crate__api__covers__cover_colors_for_impl(port, ptr, rust_vec_len, data_len),
         9 => wire__crate__api__tags__detect_title_languages_impl(port, ptr, rust_vec_len, data_len),
-        10 => {
+        11 => {
             wire__crate__api__covers__extract_covers_batch_impl(port, ptr, rust_vec_len, data_len)
         }
-        11 => wire__crate__api__covers__import_cover_file_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__native_info__init_app_impl(port, ptr, rust_vec_len, data_len),
-        15 => {
+        12 => wire__crate__api__covers__import_cover_file_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__native_info__init_app_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__text__load_ja_dictionary_impl(port, ptr, rust_vec_len, data_len),
+        17 => {
             wire__crate__api__covers__prepare_cover_preview_impl(port, ptr, rust_vec_len, data_len)
         }
-        16 => {
+        18 => {
             wire__crate__api__lyrics__read_embedded_lyrics_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__tags__read_tags_batch_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__text__romanize_lines_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__plugin_runtime__run_plugin_script_impl(
+        19 => wire__crate__api__tags__read_tags_batch_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__text__romanize_lines_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__plugin_runtime__run_plugin_script_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        21 => wire__crate__api__plugin_stream__run_plugin_stream_script_impl(
+        23 => wire__crate__api__plugin_stream__run_plugin_stream_script_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        22 => wire__crate__api__text__verify_catalog_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__waveform__waveform_levels_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__text__unload_text_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__text__verify_catalog_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__waveform__waveform_levels_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2130,9 +2228,10 @@ fn pde_ffi_dispatcher_sync_impl(
         4 => wire__crate__api__waveform__WaveformJob_new_impl(ptr, rust_vec_len, data_len),
         5 => wire__crate__api__plugin_runtime__begin_plugin_job_impl(ptr, rust_vec_len, data_len),
         6 => wire__crate__api__plugin_runtime__cancel_plugin_job_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__native_info__native_versions_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__plugin_stream__plugin_job_events_impl(ptr, rust_vec_len, data_len),
-        18 => {
+        10 => wire__crate__api__text__dictionary_format_version_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__native_info__native_versions_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__plugin_stream__plugin_job_events_impl(ptr, rust_vec_len, data_len),
+        20 => {
             wire__crate__api__plugin_runtime__reset_plugin_runtime_impl(ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -2429,6 +2528,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::error::NativeErrorKind {
             Self::Cancelled => 6.into_dart(),
             Self::Timeout => 7.into_dart(),
             Self::Panic => 8.into_dart(),
+            Self::DictCrashed => 9.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -3370,6 +3470,7 @@ impl SseEncode for crate::api::error::NativeErrorKind {
                 crate::api::error::NativeErrorKind::Cancelled => 6,
                 crate::api::error::NativeErrorKind::Timeout => 7,
                 crate::api::error::NativeErrorKind::Panic => 8,
+                crate::api::error::NativeErrorKind::DictCrashed => 9,
                 _ => {
                     unimplemented!("");
                 }

@@ -7,6 +7,7 @@
 
 use ed25519_dalek::{Signature, VerifyingKey};
 use flutter_rust_bridge::frb;
+use hilody_text::ja::{self, LoadError};
 use hilody_text::{Cancel, Lang, LineReadingOut, RubyOut, SegmentOut};
 
 use crate::error::{NativeError, NativeErrorKind};
@@ -129,6 +130,37 @@ impl From<LineReadingOut> for LineReadingDto {
     }
 }
 
+/// Load an immutable, unpacked IPADIC directory on the interactive pool.
+pub fn load_ja_dictionary(path: String) -> Result<(), NativeError> {
+    run_on_interactive(move || {
+        ja::load_dictionary(std::path::Path::new(&path)).map_err(|err| match err {
+            LoadError::DictCrashed => NativeError::new(
+                NativeErrorKind::DictCrashed,
+                "previous IPADIC load did not finish",
+                false,
+            ),
+            LoadError::Io(err) => err.into(),
+            LoadError::Corrupt(detail) => NativeError::new(NativeErrorKind::Corrupt, detail, false),
+        })
+    })
+}
+
+/// Wait for active batches before releasing the dictionary mapping.
+pub fn unload_text(lang: TextLangDto) -> Result<(), NativeError> {
+    run_on_interactive(move || {
+        if lang == TextLangDto::Ja {
+            ja::unload();
+        }
+        Ok(())
+    })
+}
+
+/// On-disk format accepted by this version of lindera.
+#[frb(sync)]
+pub fn dictionary_format_version() -> u32 {
+    ja::DICTIONARY_FORMAT_VERSION
+}
+
 /// Transliterates `texts` in `lang` on the `interactive` worker pool.
 ///
 /// Returns one entry per input line in the same order (`None` when a line has
@@ -245,14 +277,17 @@ mod tests {
     }
 
     #[test]
-    fn romanize_lines_ja_and_zh_return_none_in_phase_2a() {
+    fn japanese_without_dictionary_keeps_kanji_and_reads_kana() {
         let ja = romanize_lines(
             vec!["夜空の星".into()],
             TextLangDto::Ja,
             &RomanizeJob::new(),
         )
-        .expect("ja stub");
-        assert_eq!(ja, vec![None]);
+        .expect("kana fallback");
+        assert_eq!(
+            ja[0].as_ref().and_then(|r| r.text.as_deref()),
+            Some("夜空no星")
+        );
 
         let zh = romanize_lines(
             vec!["你好世界".into()],

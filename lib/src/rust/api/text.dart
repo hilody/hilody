@@ -12,6 +12,18 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `default`, `from`, `from`, `from`, `from`
 
+/// Load an immutable, unpacked IPADIC directory on the interactive pool.
+Future<void> loadJaDictionary({required String path}) =>
+    RustLib.instance.api.crateApiTextLoadJaDictionary(path: path);
+
+/// Wait for active batches before releasing the dictionary mapping.
+Future<void> unloadText({required TextLangDto lang}) =>
+    RustLib.instance.api.crateApiTextUnloadText(lang: lang);
+
+/// On-disk format accepted by this version of lindera.
+int dictionaryFormatVersion() =>
+    RustLib.instance.api.crateApiTextDictionaryFormatVersion();
+
 /// Transliterates `texts` in `lang` on the `interactive` worker pool.
 ///
 /// Returns one entry per input line in the same order (`None` when a line has

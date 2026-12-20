@@ -11,18 +11,20 @@ import 'package:hilody/src/text/domain/romanizer.dart';
 
 void main() {
   group('RomanizerNative', () {
-    test('returns empty map for ja and zh without calling bridge', () async {
+    test('forwards Japanese to the bridge and skips Chinese', () async {
       var calls = 0;
       final romanizer = RomanizerNative(
         romanizeLinesFn: (texts, lang, {cancel}) async {
           calls++;
-          return const [];
+          expect(lang, TextLangDto.ja);
+          return const [LineReadingDto(ruby: [], text: '夜空no星', segments: [])];
         },
       );
 
-      expect(await romanizer.read(const ['夜空の星'], ReadingLang.ja), isEmpty);
+      final ja = await romanizer.read(const ['夜空の星'], ReadingLang.ja);
+      expect(ja['夜空の星']?.text, '夜空no星');
       expect(await romanizer.read(const ['你好世界'], ReadingLang.zh), isEmpty);
-      expect(calls, 0);
+      expect(calls, 1);
     });
 
     test(

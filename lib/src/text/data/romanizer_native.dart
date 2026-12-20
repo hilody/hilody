@@ -16,9 +16,6 @@ typedef RomanizeLinesFn = Future<List<LineReadingDto?>> Function(
 });
 
 /// [Romanizer] backed by the Rust `hilody_text` engine via `hilody_bridge`.
-///
-/// Phase 2a implements [ReadingLang.ko]; [ReadingLang.ja] and [ReadingLang.zh]
-/// return empty readings until Phases 2b and 2c wire dictionary-backed engines.
 class RomanizerNative implements Romanizer {
   RomanizerNative({RomanizeLinesFn? romanizeLinesFn})
     : _romanize = romanizeLinesFn ?? _callBridge;
@@ -35,10 +32,10 @@ class RomanizerNative implements Romanizer {
       return const {};
     }
 
-    // shortcut: Japanese (lindera) and Chinese engines land in Phases 2b/2c.
-    if (lang != ReadingLang.ko) {
+    if (lang == ReadingLang.zh) {
       return const {};
     }
+    final nativeLang = lang == ReadingLang.ja ? TextLangDto.ja : TextLangDto.ko;
 
     // Deduplicate lines while preserving order so repeated chorus lines are
     // romanized once.
@@ -46,7 +43,7 @@ class RomanizerNative implements Romanizer {
 
     final List<LineReadingDto?> dtos;
     try {
-      dtos = await _romanize(unique, TextLangDto.ko, cancel: cancel);
+      dtos = await _romanize(unique, nativeLang, cancel: cancel);
     } on NativeError catch (e) {
       if (e.kind == NativeErrorKind.cancelled) {
         return const {};

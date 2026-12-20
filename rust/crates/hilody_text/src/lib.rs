@@ -58,17 +58,10 @@ pub struct LineReadingOut {
 /// `None` without processing them. A failure or unexpected panic while reading
 /// a single line yields `None` for that line rather than aborting the batch.
 pub fn read_lines(texts: &[String], lang: Lang, cancel: &Cancel) -> Vec<Option<LineReadingOut>> {
-    read_lines_with(texts, cancel, |line| read_line(line, lang))
-}
-
-fn read_line(line: &str, lang: Lang) -> Option<LineReadingOut> {
-    if line.trim().is_empty() {
-        return None;
-    }
     match lang {
-        Lang::Ko => ko::romanize_line(line),
-        // Japanese (lindera) lands in Phase 2b; Chinese in Phase 2c.
-        Lang::Ja | Lang::Zh => None,
+        Lang::Ja => ja::read_lines(texts, cancel),
+        Lang::Ko => read_lines_with(texts, cancel, ko::romanize_line),
+        Lang::Zh => read_lines_with(texts, cancel, |_| None),
     }
 }
 
