@@ -37,6 +37,83 @@ class _TestHolder extends SystemAccentHolder {
   }
 }
 
+class _FakeDBusClient extends DBusClient {
+  _FakeDBusClient({this.onCallMethod, this.onClose})
+    : super(DBusAddress.unix(dir: Directory.systemTemp));
+
+  Future<DBusMethodSuccessResponse> Function(
+    String? destination,
+    DBusObjectPath path,
+    String? interface,
+    String name,
+    Iterable<DBusValue> values,
+    DBusSignature? replySignature,
+  )?
+  onCallMethod;
+
+  final Future<void> Function()? onClose;
+
+  int callCount = 0;
+  int readOneCount = 0;
+  int addMatchCount = 0;
+  int removeMatchCount = 0;
+  int closeCount = 0;
+  bool closed = false;
+
+  @override
+  Future<DBusMethodSuccessResponse> callMethod({
+    String? destination,
+    required DBusObjectPath path,
+    String? interface,
+    required String name,
+    Iterable<DBusValue> values = const [],
+    DBusSignature? replySignature,
+    bool noReplyExpected = false,
+    bool noAutoStart = false,
+    bool allowInteractiveAuthorization = false,
+  }) {
+    callCount++;
+    if (name == 'ReadOne') readOneCount++;
+    if (name == 'AddMatch') addMatchCount++;
+    if (name == 'RemoveMatch') removeMatchCount++;
+    final handler = onCallMethod;
+    if (handler != null) {
+      return handler(
+        destination,
+        path,
+        interface,
+        name,
+        values,
+        replySignature,
+      );
+    }
+    if (name == 'GetNameOwner') {
+      return Future.value(
+        DBusMethodSuccessResponse(const [DBusString(':1.42')]),
+      );
+    }
+    if (name == 'AddMatch' || name == 'RemoveMatch') {
+      return Future.value(DBusMethodSuccessResponse());
+    }
+    return Future.value(DBusMethodSuccessResponse());
+  }
+
+  @override
+  Future<void> close() async {
+    closeCount++;
+    closed = true;
+    await onClose?.call();
+  }
+}
+
+DBusMethodSuccessResponse _rgbReply(double r, double g, double b) =>
+    DBusMethodSuccessResponse([
+      DBusVariant(DBusStruct([DBusDouble(r), DBusDouble(g), DBusDouble(b)])),
+    ]);
+
+DBusMethodResponseException _dbusError(String errorName) =>
+    DBusMethodResponseException(DBusMethodErrorResponse(errorName));
+
 class _FakePortalSource implements PortalAccentSource {
   _FakePortalSource({this.onRead, this.onClose, this.onCancelChanges});
 
@@ -595,17 +672,107 @@ void main() {
         'org.freedesktop.DBus.Error.UnknownMethod',
         'org.freedesktop.DBus.Error.UnknownInterface',
         'org.freedesktop.DBus.Error.UnknownObject',
+        'org.freedesktop.DBus.Error.ServiceUnknown',
       ]) {
         expect(isDefinitivePortalAccentError(name), isTrue, reason: name);
       }
       for (final name in [
-        'org.freedesktop.DBus.Error.ServiceUnknown',
         'org.freedesktop.DBus.Error.Timeout',
         'org.freedesktop.DBus.Error.NoReply',
         'org.freedesktop.DBus.Error.Failed',
       ]) {
         expect(isDefinitivePortalAccentError(name), isFalse, reason: name);
       }
+    });
+
+    test('DBusPortalAccentSource treats malformed or empty ReadOne payloads as transient and ServiceUnknown as NotFound', () async {
+      final replies = <Future<DBusMethodSuccessResponse> Function()>[
+        () async =>
+            DBusMethodSuccessResponse(const [DBusVariant(DBusString('bad'))]),
+        () async => DBusMethodSuccessResponse([
+          DBusVariant(DBusStruct(const [DBusDouble(0.2), DBusDouble(0.4)])),
+        ]),
+        () async => DBusMethodSuccessResponse(const []),
+        () async => _rgbReply(0.2, 0.4, 0.6),
+        () async =>
+            DBusMethodSuccessResponse(const [DBusVariant(DBusString('bad'))]),
+        () async =>
+            throw _dbusError('org.freedesktop.DBus.Error.ServiceUnknown'),
+      ];
+      var replyIndex = 0;
+      final client = _FakeDBusClient(
+        onCallMethod: (_, _, _, name, _, _) {
+          if (name == 'ReadOne') {
+            return replies[replyIndex++]();
+          }
+          if (name == 'GetNameOwner') {
+            return Future.value(
+              DBusMethodSuccessResponse(const [DBusString(':1.1')]),
+            );
+          }
+          return Future.value(DBusMethodSuccessResponse());
+        },
+      );
+      final source = DBusPortalAccentSource(createClient: () => client);
+      addTearDown(source.close);
+
+      // Direct read(): malformed variant, truncated struct, and empty reply are transient.
+      expect(await source.read(), isA<PortalAccentTransientError>());
+      expect(await source.read(), isA<PortalAccentTransientError>());
+      expect(await source.read(), isA<PortalAccentTransientError>());
+
+      // Next valid reply succeeds on the same client.
+      expect(await source.read(), PortalAccentColor(0xFF336699));
+
+      // Malformed payload after a valid value is still transient, never NotFound.
+      expect(await source.read(), isA<PortalAccentTransientError>());
+
+      // ServiceUnknown maps definitively to PortalAccentNotFound.
+      expect(await source.read(), const PortalAccentNotFound());
+    });
+
+    test('LinuxSystemAccent keeps Pending at startup and keeps Available on refresh when ReadOne payload is malformed', () async {
+      final replies = <DBusMethodSuccessResponse>[
+        DBusMethodSuccessResponse(const [DBusVariant(DBusString('bad'))]),
+        _rgbReply(0.2, 0.4, 0.6),
+        DBusMethodSuccessResponse(const [DBusVariant(DBusString('bad'))]),
+      ];
+      var idx = 0;
+      final client = _FakeDBusClient(
+        onCallMethod: (_, _, _, name, _, _) {
+          if (name == 'ReadOne') return Future.value(replies[idx++]);
+          if (name == 'GetNameOwner') {
+            return Future.value(
+              DBusMethodSuccessResponse(const [DBusString(':1.1')]),
+            );
+          }
+          return Future.value(DBusMethodSuccessResponse());
+        },
+      );
+      final accent = LinuxSystemAccent(
+        source: DBusPortalAccentSource(createClient: () => client),
+      );
+      addTearDown(accent.dispose);
+      final seen = <SystemAccentState>[];
+      accent.changes.listen(seen.add);
+
+      await pumpEventQueue();
+      // Startup malformed payload stays Pending (never Unavailable) and does not subscribe.
+      expect(accent.current, const SystemAccentPending());
+      expect(client.addMatchCount, 0);
+      expect(seen, isEmpty);
+
+      // Refresh recovers with valid tuple.
+      await accent.refresh();
+      await pumpEventQueue();
+      expect(accent.current, SystemAccentAvailable(0xFF336699));
+      expect(seen, [SystemAccentAvailable(0xFF336699)]);
+
+      // Refresh with malformed payload keeps previous Available (never Unavailable).
+      await accent.refresh();
+      await pumpEventQueue();
+      expect(accent.current, SystemAccentAvailable(0xFF336699));
+      expect(seen, [SystemAccentAvailable(0xFF336699)]);
     });
   });
 

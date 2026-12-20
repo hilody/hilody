@@ -18,6 +18,7 @@ const _definitivePortalErrors = {
   'org.freedesktop.DBus.Error.UnknownMethod',
   'org.freedesktop.DBus.Error.UnknownInterface',
   'org.freedesktop.DBus.Error.UnknownObject',
+  'org.freedesktop.DBus.Error.ServiceUnknown',
 };
 
 /// Whether a D-Bus error name from `org.freedesktop.portal.Settings.ReadOne`
@@ -68,8 +69,9 @@ final class PortalAccentUnset extends PortalAccentValue {
   String toString() => 'PortalAccentUnset()';
 }
 
-/// The portal definitively reported that the setting or interface does not
-/// exist (`NotFound`, `UnknownMethod`, `UnknownInterface`, `UnknownObject`).
+/// The portal definitively reported that the setting, service, or interface
+/// does not exist (`NotFound`, `UnknownMethod`, `UnknownInterface`,
+/// `UnknownObject`, `ServiceUnknown`).
 final class PortalAccentNotFound extends PortalAccentReadResult {
   const PortalAccentNotFound();
 
@@ -196,12 +198,13 @@ class DBusPortalAccentSource implements PortalAccentSource {
         return const PortalAccentTransientError('closed');
       }
       if (response.returnValues.isEmpty) {
-        return const PortalAccentNotFound();
+        _log.warning('portal ReadOne returned empty accent-color reply');
+        return const PortalAccentTransientError('malformed:empty');
       }
       final parsed = parsePortalAccentValue(response.returnValues.first);
       if (parsed == null) {
         _log.warning('portal ReadOne returned malformed accent-color value');
-        return const PortalAccentNotFound();
+        return const PortalAccentTransientError('malformed');
       }
       return parsed;
     } on DBusMethodResponseException catch (e) {
