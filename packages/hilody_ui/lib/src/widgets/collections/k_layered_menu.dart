@@ -112,7 +112,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       onPopped: () => _onSubRoutePopped(route, level),
       builder: (_) => _SubSheetHost(
         bindings: kMenuHeaderBindings(page: level.page, sub: true),
-        onKey: _onSubKey,
+        onKey: _onKey,
         onMouseDown: () => _keyboard = false,
         child: _panelForLevel(level, isSub: true, autofocus: _keyboard),
       ),
@@ -426,9 +426,6 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     (down ? rows.first : rows.last).requestFocus();
     return KeyEventResult.handled;
   }
-
-  KeyEventResult _onSubKey(FocusNode node, KeyEvent event) =>
-      _onKey(node, event);
 
   Widget _panelForLevel(
     MenuLevel level, {
