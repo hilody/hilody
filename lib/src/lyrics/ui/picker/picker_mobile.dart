@@ -67,7 +67,7 @@ class PickerMobile extends ConsumerWidget {
         closePicker: closePicker,
         controller: scrollController,
       ),
-      unpinnedSlivers: PickerResults.slivers(
+      unpinnedSliversBuilder: (context) => PickerResults.slivers(
         context,
         view: view,
         selected: null,

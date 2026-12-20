@@ -31,7 +31,7 @@ void main() {
                 itemBuilder: (_, i) =>
                     SizedBox(height: 48, child: Text('Row $i')),
               ),
-              unpinnedSlivers: [
+              unpinnedSliversBuilder: (_) => [
                 SliverList.builder(
                   itemCount: 30,
                   itemBuilder: (_, i) =>
@@ -93,7 +93,7 @@ void main() {
                 itemBuilder: (_, i) =>
                     SizedBox(height: 48, child: Text('Row $i')),
               ),
-              unpinnedSlivers: [
+              unpinnedSliversBuilder: (_) => [
                 SliverList.builder(
                   itemCount: 30,
                   itemBuilder: (_, i) =>

@@ -4,9 +4,10 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Lays out a sheet body with a pinned [header] above [pinnedBuilder], and
-/// folds [header] into a single [CustomScrollView] with [unpinnedSlivers] when
-/// the available height is too short (such as landscape phones with the
-/// keyboard open) so nothing overflows and every control stays reachable.
+/// folds [header] into a single [CustomScrollView] with
+/// [unpinnedSliversBuilder] when the available height is too short (such as
+/// landscape phones with the keyboard open) so nothing overflows and every
+/// control stays reachable.
 ///
 /// [header] is kept under a stable [GlobalKey] so crossing the height threshold
 /// (e.g. when the software keyboard opens) preserves stateful controls such as
@@ -19,7 +20,7 @@ class KSheetPinnedLayout extends StatefulWidget {
     super.key,
     required this.header,
     required this.pinnedBuilder,
-    required this.unpinnedSlivers,
+    required this.unpinnedSliversBuilder,
     this.minPinnedHeight = 300,
   });
 
@@ -29,7 +30,10 @@ class KSheetPinnedLayout extends StatefulWidget {
   /// [ScrollController] to the list so scroll position survives layout flips.
   final Widget Function(BuildContext context, ScrollController controller)
   pinnedBuilder;
-  final List<Widget> unpinnedSlivers;
+
+  /// Builds the slivers below [header] only when the layout switches to its
+  /// unpinned [CustomScrollView] form.
+  final List<Widget> Function(BuildContext context) unpinnedSliversBuilder;
 
   /// Minimum height (at 100 % text scale) needed to keep [header] pinned above
   /// [pinnedBuilder]. Scaled with the current text scale so enlarged headers
@@ -144,7 +148,7 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
           controller: _unpinnedController,
           slivers: [
             SliverToBoxAdapter(child: keyedHeader),
-            ...widget.unpinnedSlivers,
+            ...widget.unpinnedSliversBuilder(context),
           ],
         );
       },

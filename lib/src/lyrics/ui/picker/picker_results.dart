@@ -37,11 +37,40 @@ class PickerResults extends StatelessWidget {
   /// preserve scroll position across layout changes.
   final ScrollController? controller;
 
+  static const _listPadding = EdgeInsets.symmetric(vertical: KSpace.x2);
+
   static bool _hasContent(PickerGroup g) => switch (g.part.phase) {
     SourceSearchPhase.empty => false,
     SourceSearchPhase.results => g.part.matches.isNotEmpty,
     _ => true,
   };
+
+  static _PickerBody _resolveBody(
+    BuildContext context, {
+    required PickerView view,
+    required VoidCallback onSearchOff,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    if (view.waiting) {
+      return _StaticBody(
+        Align(
+          alignment: Alignment.topCenter,
+          child: PickerLoadingNote(label: l10n.lyricsSearchingTitle),
+        ),
+      );
+    }
+    final visible = view.visible;
+    if (!visible.any(_hasContent)) {
+      return _StaticBody(
+        PickerEmpty(
+          enabledCount: view.enabledCount,
+          pending: view.filter == null ? view.pending : const [],
+          onSearchOff: view.filter == null ? onSearchOff : null,
+        ),
+      );
+    }
+    return _EntriesBody(_entriesOf(view, visible));
+  }
 
   /// Sliver equivalent of [PickerResults] for enclosing scroll views (such as
   /// [PickerMobile] when the viewport is too short to pin its header). Result
@@ -55,35 +84,42 @@ class PickerResults extends StatelessWidget {
     required VoidCallback onSearchOff,
     required bool Function() closePicker,
   }) {
-    final l10n = AppLocalizations.of(context);
-    if (view.waiting) {
-      return [
-        SliverToBoxAdapter(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: PickerLoadingNote(label: l10n.lyricsSearchingTitle),
+    switch (_resolveBody(context, view: view, onSearchOff: onSearchOff)) {
+      case _StaticBody(:final child):
+        return [SliverToBoxAdapter(child: child)];
+      case _EntriesBody(:final entries):
+        final selectable = FormFactor.of(context) == FormFactor.desktop;
+        return [
+          SliverPadding(
+            padding: _listPadding,
+            sliver: SliverList.builder(
+              itemCount: entries.length,
+              itemBuilder: (context, index) => _buildEntry(
+                context,
+                entries[index],
+                view: view,
+                selected: selected,
+                selectable: selectable,
+                onResult: onResult,
+                onSearchOff: onSearchOff,
+                closePicker: closePicker,
+              ),
+            ),
           ),
-        ),
-      ];
+        ];
     }
-    final visible = view.visible;
-    if (!visible.any(_hasContent)) {
-      return [
-        SliverToBoxAdapter(
-          child: PickerEmpty(
-            enabledCount: view.enabledCount,
-            pending: view.filter == null ? view.pending : const [],
-            onSearchOff: view.filter == null ? onSearchOff : null,
-          ),
-        ),
-      ];
-    }
-    final selectable = FormFactor.of(context) == FormFactor.desktop;
-    final entries = _entriesOf(view, visible);
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
-        sliver: SliverList.builder(
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    switch (_resolveBody(context, view: view, onSearchOff: onSearchOff)) {
+      case _StaticBody(:final child):
+        return child;
+      case _EntriesBody(:final entries):
+        final selectable = FormFactor.of(context) == FormFactor.desktop;
+        return ListView.builder(
+          controller: controller,
+          padding: _listPadding,
           itemCount: entries.length,
           itemBuilder: (context, index) => _buildEntry(
             context,
@@ -95,45 +131,8 @@ class PickerResults extends StatelessWidget {
             onSearchOff: onSearchOff,
             closePicker: closePicker,
           ),
-        ),
-      ),
-    ];
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    if (view.waiting) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: PickerLoadingNote(label: l10n.lyricsSearchingTitle),
-      );
+        );
     }
-    final visible = view.visible;
-    if (!visible.any(_hasContent)) {
-      return PickerEmpty(
-        enabledCount: view.enabledCount,
-        pending: view.filter == null ? view.pending : const [],
-        onSearchOff: view.filter == null ? onSearchOff : null,
-      );
-    }
-    final selectable = FormFactor.of(context) == FormFactor.desktop;
-    final entries = _entriesOf(view, visible);
-    return ListView.builder(
-      controller: controller,
-      padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
-      itemCount: entries.length,
-      itemBuilder: (context, index) => _buildEntry(
-        context,
-        entries[index],
-        view: view,
-        selected: selected,
-        selectable: selectable,
-        onResult: onResult,
-        onSearchOff: onSearchOff,
-        closePicker: closePicker,
-      ),
-    );
   }
 
   static List<_PickerEntry> _entriesOf(
@@ -244,6 +243,20 @@ class PickerResults extends StatelessWidget {
       ),
     };
   }
+}
+
+sealed class _PickerBody {
+  const _PickerBody();
+}
+
+final class _StaticBody extends _PickerBody {
+  const _StaticBody(this.child);
+  final Widget child;
+}
+
+final class _EntriesBody extends _PickerBody {
+  const _EntriesBody(this.entries);
+  final List<_PickerEntry> entries;
 }
 
 sealed class _PickerEntry {
