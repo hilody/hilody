@@ -717,6 +717,183 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'm4: KStackedSheetRoute pushReplacement glides parent top smoothly and keeps recedeProgress >= base',
+    (t) async {
+      final ctx = await _pumpHost(t);
+      final scheme = Theme.of(ctx).colorScheme;
+      final nav = Navigator.of(ctx, rootNavigator: true);
+
+      final parentRoute = KStackedSheetRoute<void>(
+        scheme: scheme,
+        stacked: false,
+        builder: (_) => const SizedBox(height: 300, child: Text('parent')),
+      );
+      nav.push(parentRoute);
+      await t.pumpAndSettle();
+
+      // Push a short child and interrupt mid-entry with a taller replacement.
+      nav.push(
+        KStackedSheetRoute<void>(
+          scheme: scheme,
+          stacked: true,
+          builder: (_) => const SizedBox(height: 180, child: Text('child A')),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+
+      final baseRecede = parentRoute.recedeProgress;
+      expect(baseRecede, greaterThan(0.1));
+      expect(baseRecede, lessThan(0.95));
+      final topAtStart = t.getRect(find.byType(BottomSheet).first).top;
+
+      nav.pushReplacement(
+        KStackedSheetRoute<void>(
+          scheme: scheme,
+          stacked: true,
+          isReplacement: true,
+          builder: (_) => const SizedBox(height: 420, child: Text('child B')),
+        ),
+      );
+      await t.pump(Duration.zero);
+      expect(
+        parentRoute.recedeProgress,
+        greaterThanOrEqualTo(baseRecede - 1e-6),
+      );
+      expect(parentRoute.recedeOpacity, 1.0);
+
+      await t.pump(const Duration(milliseconds: 100));
+      final midRecede = parentRoute.recedeProgress;
+      final midTop = t.getRect(find.byType(BottomSheet).first).top;
+      expect(midRecede, greaterThan(baseRecede));
+      expect(midRecede, lessThan(1.0));
+      expect(parentRoute.recedeOpacity, 1.0);
+
+      await t.pumpAndSettle();
+      final settledTop = t.getRect(find.byType(BottomSheet).first).top;
+      final childBTop = t.getRect(find.byType(BottomSheet).last).top;
+      expect(parentRoute.recedeProgress, 1.0);
+      expect(settledTop, closeTo(childBTop - KModal.sheetPeekHeight, 1.0));
+      expect(midTop, lessThan(topAtStart - 10));
+      expect(midTop, greaterThan(settledTop + 10));
+    },
+  );
+
+  testWidgets(
+    'm4: KStackedSheetRoute interrupted pushReplacement via second replacement and pop preserves parent geometry',
+    (t) async {
+      final ctx = await _pumpHost(t);
+      final scheme = Theme.of(ctx).colorScheme;
+      final nav = Navigator.of(ctx, rootNavigator: true);
+
+      final parentRoute = KStackedSheetRoute<void>(
+        scheme: scheme,
+        stacked: false,
+        builder: (_) => const SizedBox(height: 300, child: Text('parent')),
+      );
+      nav.push(parentRoute);
+      await t.pumpAndSettle();
+      final restingRect = t.getRect(find.byType(BottomSheet).first);
+
+      nav.push(
+        KStackedSheetRoute<void>(
+          scheme: scheme,
+          stacked: true,
+          builder: (_) => const SizedBox(height: 180, child: Text('short A')),
+        ),
+      );
+      await t.pumpAndSettle();
+      final shortParentTop = t.getRect(find.byType(BottomSheet).first).top;
+
+      // Replace short A with tall B, interrupt at 120 ms with short C.
+      nav.pushReplacement(
+        KStackedSheetRoute<void>(
+          scheme: scheme,
+          stacked: true,
+          isReplacement: true,
+          builder: (_) => const SizedBox(height: 480, child: Text('tall B')),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 120));
+      final beforeSecond = t.getRect(find.byType(BottomSheet).first);
+      expect(beforeSecond.top, lessThan(shortParentTop - 20));
+
+      nav.pushReplacement(
+        KStackedSheetRoute<void>(
+          scheme: scheme,
+          stacked: true,
+          isReplacement: true,
+          builder: (_) => const SizedBox(height: 180, child: Text('short C')),
+        ),
+      );
+      await t.pump(Duration.zero);
+      final handoffSecond = t.getRect(find.byType(BottomSheet).first);
+      expect(handoffSecond.top, closeTo(beforeSecond.top, 1.0));
+      expect(handoffSecond.width, closeTo(beforeSecond.width, 0.5));
+
+      var prevTop = handoffSecond.top;
+      for (var i = 0; i < 15; i++) {
+        await t.pump(const Duration(milliseconds: 20));
+        final rect = t.getRect(find.byType(BottomSheet).first);
+        expect(rect.top, greaterThanOrEqualTo(prevTop - 1.0));
+        expect(rect.width, closeTo(beforeSecond.width, 0.5));
+        prevTop = rect.top;
+      }
+      await t.pumpAndSettle();
+      expect(
+        t.getRect(find.byType(BottomSheet).first).top,
+        closeTo(shortParentTop, 1.0),
+      );
+
+      // Replace short C with tall D, interrupt at 120 ms with pop.
+      nav.pushReplacement(
+        KStackedSheetRoute<void>(
+          scheme: scheme,
+          stacked: true,
+          isReplacement: true,
+          builder: (_) => const SizedBox(height: 480, child: Text('tall D')),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 120));
+      final beforePop = t.getRect(find.byType(BottomSheet).first);
+
+      nav.pop();
+      await t.pump(Duration.zero);
+      final handoffPop = t.getRect(find.byType(BottomSheet).first);
+      expect(handoffPop.top, closeTo(beforePop.top, 1.0));
+      expect(handoffPop.width, closeTo(beforePop.width, 0.5));
+
+      var prevPopTop = handoffPop.top;
+      var prevPopWidth = handoffPop.width;
+      var sawMidWidth = false;
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 15));
+        final rect = t.getRect(find.byType(BottomSheet).first);
+        expect(rect.top, greaterThanOrEqualTo(prevPopTop - 1.0));
+        expect(rect.width, greaterThanOrEqualTo(prevPopWidth - 0.5));
+        if (rect.width > beforePop.width + 2 &&
+            rect.width < restingRect.width - 2) {
+          sawMidWidth = true;
+        }
+        prevPopTop = rect.top;
+        prevPopWidth = rect.width;
+      }
+      await t.pumpAndSettle();
+      expect(sawMidWidth, isTrue);
+      expect(
+        t.getRect(find.byType(BottomSheet).first).top,
+        closeTo(restingRect.top, 1.0),
+      );
+      expect(
+        t.getRect(find.byType(BottomSheet).first).width,
+        closeTo(restingRect.width, 0.5),
+      );
+    },
+  );
 }
 
 class _NonBlockingStackedRoute extends KStackedSheetRoute<void> {
