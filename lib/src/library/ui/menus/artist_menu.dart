@@ -209,8 +209,12 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
         icon: KIcons.imageEdit,
         tooltip: l10n.coverEditArtistTooltip,
         action: MenuAction.runOver(
-          (ctx) =>
-              pickCustomCover(ctx, CustomCoverKind.artist, data.key.encode()),
+          (ctx) => pickCustomCover(
+            ctx,
+            CustomCoverKind.artist,
+            data.key.encode(),
+            stacked: true,
+          ),
         ),
       ),
     ),

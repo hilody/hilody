@@ -61,8 +61,12 @@ MenuHeader playlistMenuHeader(
             icon: KIcons.imageEdit,
             tooltip: l10n.playlistMenuChangeCover,
             action: MenuAction.runOver(
-              (ctx) =>
-                  pickCustomCover(ctx, CustomCoverKind.playlist, summary.uid),
+              (ctx) => pickCustomCover(
+                ctx,
+                CustomCoverKind.playlist,
+                summary.uid,
+                stacked: true,
+              ),
             ),
           ),
   );
