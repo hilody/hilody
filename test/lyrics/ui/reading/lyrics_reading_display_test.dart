@@ -11,6 +11,7 @@ import 'package:hilody/src/lyrics/state/reading/reading_prefs_provider.dart';
 import 'package:hilody/src/lyrics/state/reading/reading_settings.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_card_lines.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_credit_line.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
@@ -316,13 +317,17 @@ void main() {
         expect(find.text('よぞら'), findsNothing);
         expect(find.text(_jaLine1), findsOneWidget);
         expect(find.text('yozora ni hikaru hoshi'), findsOneWidget);
-        final heightOnRubyLine = tester.getSize(find.byType(LyricsCard)).height;
+        final heightOnRubyLine = tester
+            .getSize(find.byType(CardSyncedLines))
+            .height;
 
         // Moving to a kana-only line without ruby keeps the exact card height.
         host.setLine(1);
         await tester.pumpAndSettle();
         expect(find.text('sayonara mata ashita'), findsOneWidget);
-        final heightOnKanaLine = tester.getSize(find.byType(LyricsCard)).height;
+        final heightOnKanaLine = tester
+            .getSize(find.byType(CardSyncedLines))
+            .height;
         expect(heightOnKanaLine, heightOnRubyLine);
       },
     );
