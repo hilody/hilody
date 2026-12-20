@@ -87,16 +87,40 @@ void main() {
       },
     );
 
-    test('fewer than 10% non-Latin letters returns null', () {
-      // 91 Latin letters + 10? Wait: check exact boundary 9% vs 10%.
-      // 91 Latin + 9 kana = 9% -> null.
-      final under = ['a' * 91, 'あ' * 9];
-      expect(detectSongReadingLang(under), isNull);
-      expect(detectReadingScript(under).lineLanguages, isEmpty);
+    test(
+      'fewer than 10% Han/kana/Hangul among Unicode letters returns null',
+      () {
+        // 91 Latin + 9 kana = 9% -> null.
+        final under = ['a' * 91, 'あ' * 9];
+        expect(detectSongReadingLang(under), isNull);
+        expect(detectReadingScript(under).lineLanguages, isEmpty);
 
-      // 90 Latin + 10 kana = 10% -> ja.
-      final exact = ['a' * 90, 'あ' * 10];
-      expect(detectSongReadingLang(exact), ReadingLang.ja);
+        // 90 Latin + 10 kana = 10% -> ja.
+        final exact = ['a' * 90, 'あ' * 10];
+        expect(detectSongReadingLang(exact), ReadingLang.ja);
+
+        // 1 Han + 10 Cyrillic letters = 1/11 (< 10%) -> null.
+        expect(detectSongReadingLang(const ['星абвгдежзий']), isNull);
+
+        // 1 Han + 9 Cyrillic letters = 1/10 (exact 10% boundary) -> zh.
+        expect(detectSongReadingLang(const ['星абвгдежзи']), ReadingLang.zh);
+      },
+    );
+
+    test('digits, punctuation, and whitespace are excluded from the letter denominator', () {
+      // 1 Han + 10 Thai digits (U+0E50..U+0E59) = 1/1 letter -> zh.
+      expect(detectSongReadingLang(const ['星๐๑๒๓๔๕๖๗๘๙']), ReadingLang.zh);
+
+      // 1 Han + 10 ASCII digits + punctuation/whitespace = 1/1 letter -> zh.
+      expect(
+        detectSongReadingLang(const ['星 0123456789 !?.,;:()—♪']),
+        ReadingLang.zh,
+      );
+
+      // Thai digits + Thai currency/punctuation do not dilute, while Thai
+      // letters do count in the denominator.
+      expect(detectSongReadingLang(const ['星กขคฆงจฉชซฌ']), isNull);
+      expect(detectSongReadingLang(const ['星กขคฆงจฉชซ']), ReadingLang.zh);
     });
 
     test('empty, punctuation-only, or Latin-only lyrics return null', () {

@@ -25,7 +25,8 @@ class DetectedReadingScript {
 /// ISO 639-3 [trackLanguage] tag. Never uses track titles.
 ///
 /// Rules (T7):
-/// - Fewer than 10% non-Latin CJK/kana/hangul letters across the song ⇒ none.
+/// - Fewer than 10% Han/kana/Hangul letters among all Unicode letters (digits,
+///   punctuation, and whitespace excluded) across the song ⇒ none.
 /// - Line with kana ⇒ [ReadingLang.ja]; line with Hangul ⇒ [ReadingLang.ko].
 /// - Han-only line ⇒ [ReadingLang.ja] if the song contains any kana; else
 ///   [trackLanguage] when [languageDetected] is `false` (`jpn` ⇒ ja, `zho` ⇒
@@ -39,20 +40,18 @@ DetectedReadingScript detectReadingScript(
   var totalKana = 0;
   var totalHangul = 0;
   var totalHan = 0;
-  var totalLatin = 0;
-  var totalOther = 0;
+  var totalOtherLetters = 0;
 
   for (final line in lineList) {
     final c = _countScripts(line);
     totalKana += c.kana;
     totalHangul += c.hangul;
     totalHan += c.han;
-    totalLatin += c.latin;
-    totalOther += c.otherNonLatin;
+    totalOtherLetters += c.otherLetters;
   }
 
   final cjk = totalKana + totalHangul + totalHan;
-  final totalLetters = cjk + totalLatin + totalOther;
+  final totalLetters = cjk + totalOtherLetters;
   if (cjk == 0 || totalLetters == 0 || cjk * 10 < totalLetters) {
     return const DetectedReadingScript(songLanguage: null, lineLanguages: {});
   }
@@ -148,20 +147,13 @@ ReadingLang? _hanFallback({
   return ReadingLang.zh;
 }
 
-typedef _ScriptCounts = ({
-  int kana,
-  int hangul,
-  int han,
-  int latin,
-  int otherNonLatin,
-});
+typedef _ScriptCounts = ({int kana, int hangul, int han, int otherLetters});
 
 _ScriptCounts _countScripts(String text) {
   var kana = 0;
   var hangul = 0;
   var han = 0;
-  var latin = 0;
-  var other = 0;
+  var otherLetters = 0;
   for (final rune in text.runes) {
     if (isKanaCodePoint(rune)) {
       kana++;
@@ -169,19 +161,11 @@ _ScriptCounts _countScripts(String text) {
       hangul++;
     } else if (isHanCodePoint(rune)) {
       han++;
-    } else if (_isLatinLetter(rune)) {
-      latin++;
-    } else if (_isOtherNonLatinLetter(rune)) {
-      other++;
+    } else if (_isUnicodeLetter(rune)) {
+      otherLetters++;
     }
   }
-  return (
-    kana: kana,
-    hangul: hangul,
-    han: han,
-    latin: latin,
-    otherNonLatin: other,
-  );
+  return (kana: kana, hangul: hangul, han: han, otherLetters: otherLetters);
 }
 
 /// Whether [codePoint] is a Japanese Hiragana or Katakana character (including
@@ -213,21 +197,11 @@ bool isHanCodePoint(int codePoint) =>
     (codePoint >= 0x20000 && codePoint <= 0x323AF) ||
     (codePoint >= 0x2F800 && codePoint <= 0x2FA1F);
 
-bool _isLatinLetter(int rune) =>
-    (rune >= 0x0041 && rune <= 0x005A) ||
-    (rune >= 0x0061 && rune <= 0x007A) ||
-    (rune >= 0x00C0 && rune <= 0x00D6) ||
-    (rune >= 0x00D8 && rune <= 0x00F6) ||
-    (rune >= 0x00F8 && rune <= 0x00FF) ||
-    (rune >= 0x0100 && rune <= 0x024F) ||
-    (rune >= 0x1E00 && rune <= 0x1EFF) ||
-    (rune >= 0xFF21 && rune <= 0xFF3A) ||
-    (rune >= 0xFF41 && rune <= 0xFF5A);
+final RegExp _unicodeLetterRegExp = RegExp(r'\p{L}', unicode: true);
 
-bool _isOtherNonLatinLetter(int rune) =>
-    (rune >= 0x0370 && rune <= 0x03FF) || // Greek
-    (rune >= 0x0400 && rune <= 0x052F) || // Cyrillic
-    (rune >= 0x0590 && rune <= 0x05FF) || // Hebrew
-    (rune >= 0x0600 && rune <= 0x06FF) || // Arabic
-    (rune >= 0x0900 && rune <= 0x097F) || // Devanagari
-    (rune >= 0x0E00 && rune <= 0x0E7F); // Thai
+bool _isUnicodeLetter(int rune) {
+  if (rune < 0x80) {
+    return (rune >= 0x41 && rune <= 0x5A) || (rune >= 0x61 && rune <= 0x7A);
+  }
+  return _unicodeLetterRegExp.hasMatch(String.fromCharCode(rune));
+}
