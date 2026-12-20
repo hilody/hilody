@@ -703,7 +703,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       },
       child: CallbackShortcuts(
         bindings: kMenuHeaderBindings(
-          page: topAtBuild.page,
+          page: rootLevel.page,
           sub: desktopSub,
           onTrigger: () => _triggerHeader(
             rootLevel,
