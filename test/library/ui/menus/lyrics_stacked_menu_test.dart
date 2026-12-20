@@ -1284,6 +1284,60 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'I1: landscape keyboard flip preserves search field text and focus in both directions',
+      (tester) async {
+        final host = await _pumpHost(
+          tester,
+          size: const Size(800, 400),
+          topInset: 24,
+        );
+        unawaited(_openSongMenu(host.context));
+        await pumpMenu(tester);
+
+        await tester.ensureVisible(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Find lyrics online…'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+
+        final scrollForm = find.descendant(
+          of: find.byType(KSheetPinnedLayout),
+          matching: find.byType(CustomScrollView),
+        );
+        expect(scrollForm, findsNothing);
+
+        // Focus search field and type text before raising the keyboard.
+        final field = find.byType(TextField);
+        await tester.tap(field);
+        await tester.enterText(field, 'abc');
+        await tester.pump();
+
+        EditableText editable() =>
+            tester.widget<EditableText>(find.byType(EditableText));
+        expect(editable().focusNode.hasFocus, isTrue);
+        expect(editable().controller.text, 'abc');
+
+        // Raising the 160 dp keyboard crosses the threshold into scroll form.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+        await tester.pumpAndSettle();
+        expect(scrollForm, findsOneWidget);
+        expect(editable().focusNode.hasFocus, isTrue);
+        expect(editable().controller.text, 'abc');
+
+        // Hiding the keyboard crosses back into pinned form.
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpAndSettle();
+        expect(scrollForm, findsNothing);
+        expect(editable().focusNode.hasFocus, isTrue);
+        expect(editable().controller.text, 'abc');
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   testWidgets(
