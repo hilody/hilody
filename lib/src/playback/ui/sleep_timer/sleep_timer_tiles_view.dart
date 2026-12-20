@@ -21,6 +21,7 @@ class SleepTimerTilesView extends ConsumerWidget {
     required this.onStart,
     required this.onCustom,
     required this.onRunning,
+    this.onBack,
     this.closing = false,
   });
 
@@ -28,6 +29,10 @@ class SleepTimerTilesView extends ConsumerWidget {
   final void Function(void Function(SleepTimer timer) start) onStart;
   final ValueChanged<SleepTimerKind> onCustom;
   final VoidCallback onRunning;
+
+  /// When non-null, this screen is a stacked child over the running screen and
+  /// shows [KSheetBackHeader] to pop back to it.
+  final VoidCallback? onBack;
 
   /// The modal is animating out: the running card stays hidden, so a start
   /// from a tile does not flash it in.
@@ -38,17 +43,28 @@ class SleepTimerTilesView extends ConsumerWidget {
     final texts = SleepTimerTexts.of(context);
     final l10n = texts.l10n;
     final running = ref.watch(sleepTimerProvider.select((s) => s.active));
+    final desktop = FormFactor.of(context) == FormFactor.desktop;
     // Action rows span the whole sheet (they keep their own gutter), so only
     // the other content is padded. Bottom padding keeps the last row clear of
     // the card edge in the dialog form and adds breathing room in the sheet.
     return Padding(
-      padding: const EdgeInsets.only(top: KSpace.x2, bottom: KSpace.x2),
+      padding: EdgeInsets.only(
+        top: onBack != null && !desktop ? 0 : KSpace.x2,
+        bottom: KSpace.x2,
+      ),
       child: KStartArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Gutter(SleepTimerHeader(title: l10n.playbackSleepTimer)),
+            if (onBack != null)
+              KSheetBackHeader(
+                title: l10n.playbackSleepTimer,
+                backTooltip: l10n.tooltipBack,
+                onBack: onBack!,
+              )
+            else
+              _Gutter(SleepTimerHeader(title: l10n.playbackSleepTimer)),
             _Gutter(SleepTimerCaption(l10n.sleepTimerHint)),
             if (running && !closing) ...[
               const SizedBox(height: KSpace.x3),
@@ -79,6 +95,7 @@ class SleepTimerTilesView extends ConsumerWidget {
                         sleepMinutesRange.max,
                       ),
                       semanticLabel: l10n.sleepTimerCustom,
+                      focusNode: focus.customTile,
                       opensMore: true,
                       onPressed: () => onCustom(SleepTimerKind.minutes),
                     ),
@@ -90,16 +107,19 @@ class SleepTimerTilesView extends ConsumerWidget {
             _EndOfTrackRow(onStart: onStart),
             _EndOfAlbumRow(onStart: onStart),
             _EndOfQueueRow(onStart: onStart),
-            SelectionRow.action(
-              title: Text(l10n.sleepTimerAfterTracks),
-              subtitle: Text(
-                l10n.sleepTimerAfterTracksRange(
-                  sleepTracksRange.min,
-                  sleepTracksRange.max,
+            Focus(
+              focusNode: focus.afterTracks,
+              child: SelectionRow.action(
+                title: Text(l10n.sleepTimerAfterTracks),
+                subtitle: Text(
+                  l10n.sleepTimerAfterTracksRange(
+                    sleepTracksRange.min,
+                    sleepTracksRange.max,
+                  ),
                 ),
+                opensMore: true,
+                onTap: () => onCustom(SleepTimerKind.tracks),
               ),
-              opensMore: true,
-              onTap: () => onCustom(SleepTimerKind.tracks),
             ),
           ],
         ),

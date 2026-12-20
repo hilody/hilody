@@ -45,7 +45,7 @@ void main() {
     expect(find.text('phút'), findsOneWidget);
     expect(find.textContaining('Dừng lúc'), findsOneWidget);
     for (final c in ['15 ph', '30 ph', '45 ph', '1 giờ', '1 giờ 30']) {
-      expect(find.text(c), findsOneWidget);
+      expect(find.widgetWithText(KChip, c), findsOneWidget);
     }
     expect(
       tester.getSemantics(holding(KChip, '45 ph')),
@@ -99,7 +99,7 @@ void main() {
       startsWith('Đã hẹn giờ ngủ 45 phút, dừng lúc'),
     );
     expect(modalOpen, findsNothing);
-    expect(host.pops.pops, 1);
+    expect(host.pops.pops, 2);
   });
 
   testWidgets('Số bài: 3 tracks, its unit and stop text, starts the tracks', (
@@ -233,7 +233,7 @@ void main() {
     expect(host.timer.calls, ['startMinutes:720']);
   });
 
-  testWidgets('← goes back to the tiles; Huỷ closes without starting', (
+  testWidgets('‹ and Huỷ close only the custom sheet back to the tiles', (
     tester,
   ) async {
     final host = await pumpSleepModal(tester);
@@ -242,7 +242,8 @@ void main() {
     expect(find.text('Chạm một mục là bắt đầu ngay.'), findsOneWidget);
     await tapVisible(tester, find.text('Tuỳ chỉnh…'));
     await tapVisible(tester, find.text('Huỷ'));
-    expect(modalOpen, findsNothing);
+    expect(find.text('Tuỳ chỉnh'), findsNothing);
+    expect(find.text('Chạm một mục là bắt đầu ngay.'), findsOneWidget);
     expect(host.timer.calls, isEmpty);
   });
 
@@ -254,8 +255,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '90');
     await tester.pump();
     await tapVisible(tester, find.text('Huỷ'));
-    expect(modalOpen, findsNothing);
-    await openSleepModal(tester);
+    expect(find.text('Tuỳ chỉnh'), findsNothing);
     await tapVisible(tester, find.text('Tuỳ chỉnh…'));
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -308,10 +308,19 @@ void main() {
     });
 
     testWidgets(
-      'Esc closes from the custom screen; the shell handler is not run',
+      'Esc closes custom back to tiles, then second Esc closes tiles; shell handler is not run',
       (tester) async {
         final host = await pumpSleepModal(tester, size: _desktop);
         await _openCustom(tester);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Tuỳ chỉnh'), findsNothing);
+        expect(modalOpen, findsOneWidget);
+        expect(host.shellEscapes, 0);
+        expect(
+          focusedWithin(tester, holding(KStartTile, 'Tuỳ chỉnh…')),
+          isTrue,
+        );
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(modalOpen, findsNothing);

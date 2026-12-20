@@ -9,25 +9,16 @@ const sleepTimerPadding = EdgeInsets.fromLTRB(
   KSpace.x2,
 );
 
-/// Title row of a screen: the timer icon or a back button, the title and an
-/// optional widget at the end (the "Đang chạy" chip).
+/// Title row of a root screen: the timer icon and the title.
 class SleepTimerHeader extends StatelessWidget {
   const SleepTimerHeader({
     super.key,
     required this.title,
     this.icon = KIcons.sleepTimer,
-    this.onBack,
-    this.backTooltip,
-    this.trailing,
   });
 
   final String title;
   final IconData icon;
-
-  /// Shows a back button instead of the icon.
-  final VoidCallback? onBack;
-  final String? backTooltip;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -38,21 +29,14 @@ class SleepTimerHeader extends StatelessWidget {
             ?.copyWith(fontWeight: FontWeight.w700);
     return Row(
       children: [
-        if (onBack != null)
-          KIconButton(
-            icon: KIcons.back,
-            tooltip: backTooltip ?? '',
-            onPressed: onBack,
-          )
-        else
-          Padding(
-            padding: const EdgeInsets.all(KSpace.x2),
-            child: Icon(
-              icon,
-              size: KIconSize.md,
-              color: theme.colorScheme.primary,
-            ),
+        Padding(
+          padding: const EdgeInsets.all(KSpace.x2),
+          child: Icon(
+            icon,
+            size: KIconSize.md,
+            color: theme.colorScheme.primary,
           ),
+        ),
         const SizedBox(width: KSpace.x2),
         Expanded(
           child: Semantics(
@@ -60,10 +44,6 @@ class SleepTimerHeader extends StatelessWidget {
             child: Text(title, style: style, maxLines: 2),
           ),
         ),
-        if (trailing != null) ...[
-          const SizedBox(width: KSpace.x2),
-          Flexible(child: trailing!),
-        ],
       ],
     );
   }
