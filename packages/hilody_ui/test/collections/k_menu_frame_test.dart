@@ -567,4 +567,46 @@ void main() {
       expect(find.text('open'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'M5: standalone KMenuActionBar catches and reports errors from action.onRunOver',
+    (t) async {
+      final reported = <FlutterErrorDetails>[];
+      final previous = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      try {
+        await t.pumpWidget(
+          MaterialApp(
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            home: Scaffold(
+              body: KMenuActionBar(
+                actions: [
+                  KMenuAction(
+                    icon: KIcons.playlistAdd,
+                    label: 'Playlist',
+                    tooltip: 'Add to playlist',
+                    onRunOver: () async => throw StateError('boom'),
+                  ),
+                ],
+                onActivate: (_) {},
+              ),
+            ),
+          ),
+        );
+
+        await t.tap(find.text('Playlist'));
+        await t.pump();
+      } finally {
+        FlutterError.onError = previous;
+      }
+
+      expect(reported, hasLength(1));
+      expect(reported.single.exception, isA<StateError>());
+      expect(
+        reported.single.context.toString(),
+        contains('KMenuAction.onRunOver'),
+      );
+      expect(t.takeException(), isNull);
+    },
+  );
 }

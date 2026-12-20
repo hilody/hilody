@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart'
+    show ErrorDescription, FlutterError, FlutterErrorDetails, ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_icon_size.dart';
@@ -93,7 +94,7 @@ class KMenuActionBar extends StatelessWidget {
           ? null
           : action.onRunOver != null
           ? (onRunOver == null
-                ? () => unawaited(action.onRunOver!())
+                ? () => unawaited(_runOverFallback(action.onRunOver!))
                 : () => onRunOver!(action.onRunOver!))
           : action.onPressed == null
           ? null
@@ -185,6 +186,23 @@ class KMenuActionBar extends StatelessWidget {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> _runOverFallback(Future<bool> Function() run) async {
+  try {
+    await run();
+  } on Object catch (error, stack) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'hilody_ui',
+        context: ErrorDescription(
+          'while running a KMenuAction.onRunOver callback',
         ),
       ),
     );
