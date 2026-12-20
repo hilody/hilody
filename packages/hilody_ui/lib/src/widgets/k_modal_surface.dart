@@ -197,27 +197,6 @@ Future<T?> kShowBottomSheet<T>(
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 
-/// Bottom padding (system navigation/gesture inset plus bottom gap) handed to
-/// an edge-to-edge bottom sheet whose layers paint the grip and bottom surface
-/// themselves. Internal to hilody_ui (not exported).
-class KSheetBottomInset extends InheritedWidget {
-  const KSheetBottomInset({
-    super.key,
-    required this.bottom,
-    required super.child,
-  });
-
-  final double bottom;
-
-  static double of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<KSheetBottomInset>()?.bottom ??
-      0;
-
-  @override
-  bool updateShouldNotify(KSheetBottomInset oldWidget) =>
-      bottom != oldWidget.bottom;
-}
-
 Widget kBuildBottomSheetContent(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -226,7 +205,6 @@ Widget kBuildBottomSheetContent(
   required bool draggable,
   required double bottomGap,
   required bool keyboardAware,
-  bool edgeToEdge = false,
 }) {
   final windowHeight = MediaQuery.sizeOf(context).height;
   final fractionCap = math.max(0.0, windowHeight * maxHeightFraction);
@@ -247,21 +225,6 @@ Widget kBuildBottomSheetContent(
       math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
     );
     final bottom = system + bottomGap;
-    if (edgeToEdge) {
-      return KRowEdgesScope(
-        edges: KRowEdges.fullBleed,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: SizedBox(
-            width: double.infinity,
-            child: KSheetBottomInset(
-              bottom: bottom,
-              child: _withoutBottomInset(context, builder),
-            ),
-          ),
-        ),
-      );
-    }
     return KRowEdgesScope(
       edges: KRowEdges.fullBleed,
       child: ConstrainedBox(

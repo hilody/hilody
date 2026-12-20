@@ -4,10 +4,7 @@ import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_modal.dart';
-import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
-import '../k_modal_surface.dart';
-import '../k_sheet_grip.dart';
 import 'k_menu_panel.dart';
 import 'k_menu_row.dart';
 
@@ -45,7 +42,6 @@ class KMenuLayers extends StatelessWidget {
     required this.desktop,
     required this.levels,
     required this.panel,
-    required this.back,
     required this.width,
     required this.maxHeight,
   });
@@ -55,133 +51,58 @@ class KMenuLayers extends StatelessWidget {
   final bool desktop;
   final List<MenuLevel> levels;
   final IndexedWidgetBuilder panel;
-  final VoidCallback back;
   final double width;
   final double maxHeight;
 
   @override
   Widget build(BuildContext context) {
+    if (!desktop) return panel(context, 0);
+
     final scheme = Theme.of(context).colorScheme;
-    final bottomInset = desktop ? 0.0 : KSheetBottomInset.of(context);
-    final reduce = MediaQuery.disableAnimationsOf(context);
     Widget layer(int i) {
       final covered = i < levels.length - 1;
       final page = ExcludeSemantics(
         excluding: covered,
-        child: ExcludeFocus(
-          excluding: covered,
-          child: IgnorePointer(
-            ignoring: !desktop && covered,
-            child: panel(context, i),
-          ),
-        ),
+        child: ExcludeFocus(excluding: covered, child: panel(context, i)),
       );
-      if (desktop) {
-        if (i == 0) {
-          return Dialog(
-            backgroundColor: scheme.surfaceContainerHigh,
-            shape: KModal.dialogShape,
-            insetPadding: const EdgeInsets.all(KSpace.x8),
-            clipBehavior: Clip.antiAlias,
-            child: Container(
-              width: width,
-              constraints: BoxConstraints(maxHeight: maxHeight),
-              child: page,
-            ),
-          );
-        }
-        return Material(
-          shape: KModal.panelShape,
-          clipBehavior: Clip.antiAlias,
-          elevation: 4,
-          color: scheme.surfaceContainerHigh,
-          child: page,
-        );
-      }
       if (i == 0) {
-        return Padding(
-          padding: EdgeInsets.only(top: KSheetGrip.height, bottom: bottomInset),
-          child: page,
+        return Dialog(
+          backgroundColor: scheme.surfaceContainerHigh,
+          shape: KModal.dialogShape,
+          insetPadding: const EdgeInsets.all(KSpace.x8),
+          clipBehavior: Clip.antiAlias,
+          child: Container(
+            width: width,
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: page,
+          ),
         );
       }
-      return Padding(
-        padding: const EdgeInsets.only(top: KSheetGrip.height),
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(begin: 1, end: 0),
-          duration: reduce ? Duration.zero : KMotion.normal,
-          curve: KMotion.dialogCurve,
-          builder: (_, y, child) =>
-              FractionalTranslation(translation: Offset(0, y), child: child),
-          child: Material(
-            shape: KModal.sheetShape,
-            clipBehavior: Clip.antiAlias,
-            elevation: 2,
-            color: KModal.sheetSurface(scheme),
-            child: Padding(
-              padding: EdgeInsets.only(bottom: bottomInset),
-              child: page,
-            ),
-          ),
-        ),
+      return Material(
+        shape: KModal.panelShape,
+        clipBehavior: Clip.antiAlias,
+        elevation: 4,
+        color: scheme.surfaceContainerHigh,
+        child: page,
       );
     }
 
-    if (desktop) {
-      // A list can scroll inside its own repaint boundary without otherwise
-      // invalidating the placement of the submenus.
-      return NotificationListener<LayoutChangedNotification>(
-        onNotification: (_) {
-          if (levels.length > 1) context.findRenderObject()?.markNeedsPaint();
-          return false;
-        },
-        child: Flow.unwrapped(
-          delegate: _BesideRow(
-            context,
-            List.of(levels),
-            maxHeight,
-            Directionality.of(context),
-          ),
-          children: [for (var i = 0; i < levels.length; i++) layer(i)],
+    // A list can scroll inside its own repaint boundary without otherwise
+    // invalidating the placement of the submenus.
+    return NotificationListener<LayoutChangedNotification>(
+      onNotification: (_) {
+        if (levels.length > 1) context.findRenderObject()?.markNeedsPaint();
+        return false;
+      },
+      child: Flow.unwrapped(
+        delegate: _BesideRow(
+          context,
+          List.of(levels),
+          maxHeight,
+          Directionality.of(context),
         ),
-      );
-    }
-    // All mobile panels participate in sizing. The tallest determines the
-    // sheet height and smaller panels sit flush against its lower edge.
-    // The grip sits under the scrim so the 32 % dim covers the whole sheet,
-    // while the tap-to-retreat zone starts below the grip so dragging the
-    // grip still dismisses the whole menu.
-    return Stack(
-      alignment: Alignment.bottomCenter,
-      children: [
-        layer(0),
-        const Positioned(top: 0, left: 0, right: 0, child: KSheetGrip()),
-        for (var i = 1; i < levels.length; i++) ...[
-          Positioned.fill(
-            child: IgnorePointer(
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: reduce ? Duration.zero : KMotion.normal,
-                curve: KMotion.dialogCurve,
-                builder: (_, t, _) => ColoredBox(
-                  color: scheme.scrim.withValues(alpha: KModalScrim.light * t),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: KSheetGrip.height,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: GestureDetector(
-              excludeFromSemantics: true,
-              behavior: HitTestBehavior.opaque,
-              onTap: back,
-            ),
-          ),
-          layer(i),
-        ],
-      ],
+        children: [for (var i = 0; i < levels.length; i++) layer(i)],
+      ),
     );
   }
 }

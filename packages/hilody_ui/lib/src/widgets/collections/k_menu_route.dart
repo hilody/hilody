@@ -29,7 +29,6 @@ class KMenuRoute extends KStackedSheetRoute<void> {
             // Keep the last row above the gesture area even on phones reporting no inset.
             bottomGap: KSpace.x6,
             keyboardAware: false,
-            edgeToEdge: true,
           ),
         ),
         capturedThemes: InheritedTheme.capture(

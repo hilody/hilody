@@ -21,9 +21,9 @@ export 'k_menu_action_bar.dart';
 export 'k_menu_row.dart'
     show KMenuButton, KMenuChip, KMenuPage, KMenuRow, KMenuTrailing;
 
-/// Mobile pages slide over their parents in the same bottom sheet.
-/// Desktop pages sit beside a centred dialog. Back and Esc retreat one
-/// level. A chosen action closes the menu before running.
+/// Mobile sub-pages open as separate stacked bottom sheets while their parent
+/// sheet recedes behind them. Desktop pages sit beside a centred dialog. Back
+/// and Esc retreat one level. A chosen action closes the menu before running.
 /// [viaKeyboard] (opened with Menu, Shift+F10) focuses the first row at once.
 /// Otherwise no row shows a focus ring until an arrow key is pressed: Linux
 /// always reports the traditional highlight mode, so autofocus would draw a
@@ -533,7 +533,6 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
                 desktop: desktop,
                 levels: visibleLevels,
                 panel: _panel,
-                back: _back,
                 width: KLayeredMenu.desktopWidth,
                 maxHeight: KLayeredMenu.desktopMaxHeight,
               ),
