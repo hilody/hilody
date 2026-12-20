@@ -37,6 +37,8 @@ class KMenuRoute extends KStackedSheetRoute<void> {
         ),
         barrierLabel: MaterialLocalizations.of(context)
             .modalBarrierDismissLabel,
+        barrierOnTapHint: MaterialLocalizations.of(context)
+            .scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
         backgroundColor: KModal.sheetSurface(Theme.of(context).colorScheme),
         shape: KModal.sheetShape,
         clipBehavior: Clip.antiAlias,
@@ -170,6 +172,9 @@ class KMenuSubSheetRoute extends KStackedSheetRoute<void> {
          ),
          barrierLabel: MaterialLocalizations.of(context)
              .modalBarrierDismissLabel,
+         barrierOnTapHint: MaterialLocalizations.of(
+           context,
+         ).scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
          backgroundColor: KModal.sheetSurface(Theme.of(context).colorScheme),
          shape: KModal.sheetShape,
          clipBehavior: Clip.antiAlias,

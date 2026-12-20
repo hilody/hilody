@@ -469,6 +469,77 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'I2: showKSheet, KMenuRoute, and KMenuSubSheetRoute expose bottom-sheet barrierOnTapHint',
+    (t) async {
+      final handle = t.ensureSemantics();
+      try {
+        final ctx = await _pumpHost(t);
+        final localizations = MaterialLocalizations.of(ctx);
+        final expectedHint = localizations.scrimOnTapHint(
+          localizations.bottomSheetLabel,
+        );
+
+        Finder lastBarrierSemantics() => find
+            .descendant(
+              of: find.byType(ModalBarrier).last,
+              matching: find.byType(Semantics),
+            )
+            .first;
+
+        // 1. showKSheet (kShowBottomSheet)
+        showKSheet<void>(
+          ctx,
+          builder: (_) => const SizedBox(height: 160, child: Text('sheet')),
+        );
+        await t.pumpAndSettle();
+        expect(
+          t.getSemantics(lastBarrierSemantics()),
+          isSemantics(onTapHint: expectedHint),
+        );
+
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+
+        // 2. KMenuRoute + KMenuSubSheetRoute
+        Navigator.of(ctx, rootNavigator: true).push(
+          KMenuRoute(
+            ctx,
+            SizedBox(
+              height: 240,
+              child: Builder(
+                builder: (c) => TextButton(
+                  onPressed: () => Navigator.of(c, rootNavigator: true).push(
+                    KMenuSubSheetRoute(
+                      c,
+                      builder: (_) =>
+                          const SizedBox(height: 140, child: Text('sub')),
+                    ),
+                  ),
+                  child: const Text('open sub'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        expect(
+          t.getSemantics(lastBarrierSemantics()),
+          isSemantics(onTapHint: expectedHint),
+        );
+
+        await t.tap(find.text('open sub'));
+        await t.pumpAndSettle();
+        expect(
+          t.getSemantics(lastBarrierSemantics()),
+          isSemantics(onTapHint: expectedHint),
+        );
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
 }
 
 class _StateProbe extends StatefulWidget {

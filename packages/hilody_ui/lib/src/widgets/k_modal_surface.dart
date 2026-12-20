@@ -158,6 +158,7 @@ Future<T?> kShowBottomSheet<T>(
   bool replace = false,
 }) {
   final scheme = Theme.of(context).colorScheme;
+  final localizations = MaterialLocalizations.of(context);
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final route = KStackedSheetRoute<T>(
     scheme: scheme,
@@ -167,7 +168,10 @@ Future<T?> kShowBottomSheet<T>(
       from: context,
       to: navigator.context,
     ),
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierLabel: localizations.modalBarrierDismissLabel,
+    barrierOnTapHint: localizations.scrimOnTapHint(
+      localizations.bottomSheetLabel,
+    ),
     sheetAnimationStyle: KMotion.routeAnimationStyle(context),
     isScrollControlled: true,
     useSafeArea: true,
