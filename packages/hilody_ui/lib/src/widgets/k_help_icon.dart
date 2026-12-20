@@ -11,6 +11,7 @@ import 'anchored_panel_layout.dart';
 import 'k_esc_claim.dart';
 import 'k_help_panel.dart';
 import 'k_icon_button.dart';
+import 'k_modal_esc_scope.dart';
 import 'k_sheet.dart';
 
 /// The ⓘ after a section title in Settings. Short [message]: a popover
@@ -61,7 +62,8 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
   ScrollPosition? _scroll;
   Timer? _timer;
   final _panelFocus = FocusNode(debugLabel: 'KHelpIcon panel');
-  FocusNode? _previousFocus;
+  final _trigger = FocusNode(debugLabel: 'KHelpIcon trigger');
+  bool _closing = false;
   bool _hadPanelFocus = false;
   bool _pinned = false;
 
@@ -90,7 +92,6 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
   /// the page's own Esc shortcut; focus goes back on close.
   void _takeFocus() {
     _hadPanelFocus = false;
-    _previousFocus = FocusManager.instance.primaryFocus;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _portal.isShowing) _panelFocus.requestFocus();
     });
@@ -102,8 +103,7 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
       _hadPanelFocus = true;
     } else if (_hadPanelFocus) {
       _hadPanelFocus = false;
-      _previousFocus = null;
-      _close();
+      _close(restoreFocus: false);
     }
   }
 
@@ -130,23 +130,24 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
     _timer?.cancel();
     _pinned = false;
     if (!_portal.isShowing) return;
+    // Removing the pinned barrier re-enters the trigger under a stationary
+    // mouse. Ignore that synthetic enter until hit testing has finished.
+    _closing = true;
+    WidgetsBinding.instance.endOfFrame.then((_) => _closing = false);
     _portal.hide();
     _scroll?.removeListener(_close);
     _scroll = null;
     HardwareKeyboard.instance.removeHandler(_onKey);
     WidgetsBinding.instance.removeObserver(this);
-    final previous = _previousFocus;
-    _previousFocus = null;
-    if (restoreFocus &&
-        _panelFocus.hasFocus &&
-        previous?.context?.mounted == true) {
-      previous!.requestFocus();
+    if (restoreFocus && _panelFocus.hasFocus && _trigger.canRequestFocus) {
+      _trigger.requestFocus();
     }
     setState(() {});
   }
 
   bool _onKey(KeyEvent event) {
-    if (event is KeyDownEvent &&
+    if (!_panelFocus.hasFocus &&
+        event is KeyDownEvent &&
         event.logicalKey == LogicalKeyboardKey.escape) {
       // The pinned panel holds focus and consumes Esc itself; a hover popover
       // only closes. The popover is the topmost thing: it closes whoever got
@@ -163,7 +164,7 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
   void didChangeMetrics() => _close();
 
   void _hover(bool inside) {
-    if (_mobile || _pinned) return;
+    if (_mobile || _pinned || _closing) return;
     _timer?.cancel();
     _timer = Timer(inside ? _hoverDelay : _leaveDelay, () {
       if (!mounted) return;
@@ -193,6 +194,7 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
     _timer?.cancel();
     _panelFocus.removeListener(_panelFocusChanged);
     _panelFocus.dispose();
+    _trigger.dispose();
     _scroll?.removeListener(_close);
     HardwareKeyboard.instance.removeHandler(_onKey);
     WidgetsBinding.instance.removeObserver(this);
@@ -225,6 +227,11 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
             raw.bottom - _buttonPad,
           )
         : raw;
+    final card = KHelpPopoverCard(
+      message: widget.message,
+      title: _long ? widget.title : null,
+      maxWidth: _long ? KHelpIcon.panelWidth : KHelpIcon.popoverWidth,
+    );
     return Stack(
       children: [
         if (_pinned)
@@ -243,24 +250,13 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
             MouseRegion(
               onEnter: (_) => _timer?.cancel(),
               onExit: (_) => _hover(false),
-              child: Focus(
-                focusNode: _panelFocus,
-                onKeyEvent: (_, event) {
-                  if (event is KeyDownEvent &&
-                      event.logicalKey == LogicalKeyboardKey.escape) {
-                    _close();
-                    return KeyEventResult.handled;
-                  }
-                  return KeyEventResult.ignored;
-                },
-                child: KHelpPopoverCard(
-                  message: widget.message,
-                  title: _long ? widget.title : null,
-                  maxWidth: _long
-                      ? KHelpIcon.panelWidth
-                      : KHelpIcon.popoverWidth,
-                ),
-              ),
+              // Hover and mobile leave focus with the underlying control.
+              child: _pinned && !_mobile
+                  ? KModalEscScope(
+                      onDismiss: _close,
+                      child: Focus(focusNode: _panelFocus, child: card),
+                    )
+                  : card,
             ),
           ),
         ),
@@ -277,6 +273,7 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
         onEnter: (_) => _hover(true),
         onExit: (_) => _hover(false),
         child: KIconButton(
+          focusNode: _trigger,
           icon: KIcons.help,
           size: KIconSize.xs,
           tooltip: widget.tooltip,

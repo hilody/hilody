@@ -59,6 +59,10 @@ from `package:hilody/`. General Dart rules live in
   exactly `maxWidth` whatever its content (no shrinking to an empty field, no
   growing with a pasted link), narrower only when the window minus the
   dialog's side insets (40 each by default) is. Default `KLayout.dialog` (440).
+- **Input dialogs** use `KInputDialog` inside `showKDialog`. On mobile with
+  the keyboard open, the card fills the safe area above the keyboard when the
+  title, one field and the actions would no longer fit. The title and actions
+  share the top row while the fields scroll. Desktop keeps the card.
 - **Modal scrims (`KModalScrim`) and surfaces (`KModal`):** every modal host
   draws its barrier from three alpha levels over `ColorScheme.scrim` (never
   hardcoded black or the Material 0.54 default):

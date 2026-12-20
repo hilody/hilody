@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_space.dart';
 import '../anchored_panel_layout.dart';
-import '../k_esc_claim.dart';
 import '../k_gap.dart';
 import '../k_slider.dart';
 import '../picker_frame.dart';
@@ -75,21 +74,7 @@ Future<void> showSliderSheet(
   );
 }
 
-/// The sliders of one sheet, so Esc can put every one back to the value it
-/// had when the sheet opened.
-class _SliderReverts extends InheritedWidget {
-  const _SliderReverts({required this.reverts, required super.child});
-
-  final List<VoidCallback> reverts;
-
-  static List<VoidCallback>? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_SliderReverts>()?.reverts;
-
-  @override
-  bool updateShouldNotify(_SliderReverts oldWidget) => false;
-}
-
-class _SliderSheetBody extends StatefulWidget {
+class _SliderSheetBody extends StatelessWidget {
   const _SliderSheetBody({
     required this.title,
     required this.caption,
@@ -100,28 +85,10 @@ class _SliderSheetBody extends StatefulWidget {
   final Widget? caption;
   final List<KSliderSpec> sliders;
 
-  @override
-  State<_SliderSheetBody> createState() => _SliderSheetBodyState();
-}
-
-class _SliderSheetBodyState extends State<_SliderSheetBody> {
-  final List<VoidCallback> _reverts = [];
-
-  /// Enter keeps what the sliders show and closes; Esc puts every slider back
-  /// to its value from the opening and closes. A slider saves as it moves, so
-  /// "back" is one more save.
-  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+  // The modal host handles Esc. Both keys keep the last saved stop.
+  KeyEventResult _onKey(BuildContext context, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.escape) {
-      if (KEscClaim.take(event)) {
-        for (final revert in _reverts) {
-          revert();
-        }
-        Navigator.of(context).maybePop();
-      }
-      return KeyEventResult.handled;
-    }
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
       Navigator.of(context).maybePop();
@@ -134,14 +101,12 @@ class _SliderSheetBodyState extends State<_SliderSheetBody> {
   Widget build(BuildContext context) => Focus(
     canRequestFocus: false,
     skipTraversal: true,
-    onKeyEvent: _onKey,
-    child: _SliderReverts(reverts: _reverts, child: _content(context)),
+    onKeyEvent: (_, event) => _onKey(context, event),
+    child: _content(context),
   );
 
   Widget _content(BuildContext context) {
-    final title = widget.title;
-    final caption = widget.caption;
-    final sliders = widget.sliders;
+    final caption = this.caption;
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return SingleChildScrollView(
@@ -191,38 +156,6 @@ class _StopSlider<T> extends StatefulWidget {
 class _StopSliderState<T> extends State<_StopSlider<T>> {
   late int _index = widget.spec.stops.indexOf(widget.spec.value);
 
-  /// Where the slider stood when the sheet opened; Esc goes back to it.
-  late final int _initial;
-  List<VoidCallback>? _registry;
-  bool _reverted = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _initial = _index;
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _registry?.remove(_revert);
-    _registry = _SliderReverts.maybeOf(context)?..add(_revert);
-  }
-
-  @override
-  void dispose() {
-    _registry?.remove(_revert);
-    super.dispose();
-  }
-
-  /// Puts the slider back to its opening value, saving it if it moved.
-  void _revert() {
-    _reverted = true;
-    if (_index == _initial) return;
-    if (mounted) setState(() => _index = _initial);
-    widget.spec.onCommitted(widget.spec.stops[_initial]);
-  }
-
   int get _last => widget.spec.stops.length - 1;
 
   @override
@@ -251,11 +184,7 @@ class _StopSliderState<T> extends State<_StopSlider<T>> {
           drag: KSliderDrag.exclusive,
           valueToText: label,
           onChanged: (v) => setState(() => _index = v.round()),
-          // Esc went back to the opening value while the pointer was still
-          // down: the end of that drag saves nothing.
-          onCommitted: (v) {
-            if (!_reverted) spec.onCommitted(spec.stops[v.round()]);
-          },
+          onCommitted: (v) => spec.onCommitted(spec.stops[v.round()]),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,

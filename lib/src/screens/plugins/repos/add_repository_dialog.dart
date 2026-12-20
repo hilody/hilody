@@ -84,7 +84,7 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
     final l10n = AppLocalizations.of(context);
     return PopScope(
       canPop: !_loading,
-      child: AlertDialog(
+      child: KInputDialog(
         title: Text(l10n.pluginsAddRepository),
         content: KTextFieldRow(
           label: l10n.pluginsAddDialogUrlLabel,

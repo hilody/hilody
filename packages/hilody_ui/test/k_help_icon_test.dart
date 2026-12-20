@@ -21,6 +21,58 @@ Widget _nestedOverlay(Widget child) => Navigator(
 );
 
 void main() {
+  testWidgets(
+    'desktop Esc closes only long help under mouse and focuses trigger',
+    (tester) async {
+      useWindow(tester, const Size(1400, 800));
+      await tester.pumpWidget(
+        host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showKDialog<void>(
+                context,
+                builder: (_) =>
+                    AlertDialog(content: _icon(_long, title: 'Details')),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      final trigger = byIconButton('Giải thích');
+      await mouse.addPointer(location: tester.getCenter(trigger));
+      await tester.pumpAndSettle();
+      await mouse.down(tester.getCenter(trigger));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Details'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Details'), findsNothing);
+      expect(trigger, findsOneWidget);
+      expect(
+        tester.widget<KIconButton>(trigger).focusNode?.hasPrimaryFocus,
+        isTrue,
+      );
+      // A real exit and re-entry still opens it.
+      await mouse.moveTo(Offset.zero);
+      await mouse.moveTo(tester.getCenter(trigger));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pumpAndSettle();
+      expect(find.text('Details'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Details'), findsNothing);
+      expect(trigger, findsOneWidget);
+    },
+  );
+
   testWidgets('a short message opens a popover on tap and closes on Esc', (
     tester,
   ) async {

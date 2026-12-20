@@ -133,7 +133,8 @@ class KSharedFlight extends StatelessWidget {
       ];
     }
 
-    // Fade mode: reduced motion, or either end missing / wholly clipped out.
+    // Opacity zero still hit-tests. Keep the layers mounted, but never
+    // let a faded-out source or destination intercept the surface below.
     if (reduced || from == null || to == null) {
       return [
         if (from != null)
@@ -141,9 +142,12 @@ class KSharedFlight extends StatelessWidget {
             rect: from,
             visible: fromVis ?? from,
             child: RepaintBoundary(
-              child: Opacity(
-                opacity: 1 - t,
-                child: layer.builder(context, from, 0),
+              child: IgnorePointer(
+                ignoring: t == 1,
+                child: Opacity(
+                  opacity: 1 - t,
+                  child: layer.builder(context, from, 0),
+                ),
               ),
             ),
           ),
@@ -152,7 +156,13 @@ class KSharedFlight extends StatelessWidget {
             rect: to,
             visible: toVis ?? to,
             child: RepaintBoundary(
-              child: Opacity(opacity: t, child: layer.builder(context, to, 1)),
+              child: IgnorePointer(
+                ignoring: t == 0,
+                child: Opacity(
+                  opacity: t,
+                  child: layer.builder(context, to, 1),
+                ),
+              ),
             ),
           ),
       ];

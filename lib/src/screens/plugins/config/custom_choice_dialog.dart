@@ -59,7 +59,7 @@ class _AddChoiceDialogState extends State<_AddChoiceDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
+    return KInputDialog(
       title: Text(l10n.pluginsCfgAddModelTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
