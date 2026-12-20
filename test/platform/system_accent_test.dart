@@ -1874,6 +1874,53 @@ void main() {
       expect(accent.current, SystemAccentAvailable(0xFF222222));
     });
 
+    test('F5: overlapping reads on injected PortalAccentSource returning B then A do not let A overwrite B', () async {
+      final readA = Completer<PortalAccentReadResult>();
+      final readB = Completer<PortalAccentReadResult>();
+      final readC = Completer<PortalAccentReadResult>();
+      final readD = Completer<PortalAccentReadResult>();
+      final queue = [readA, readB, readC, readD];
+      var index = 0;
+      final source = _FakePortalSource(onRead: () => queue[index++].future);
+
+      // Constructor starts read A; explicit refresh starts read B while A is pending.
+      final accent = LinuxSystemAccent(source: source);
+      addTearDown(accent.dispose);
+      final refreshB = accent.refresh();
+      await pumpEventQueue();
+      expect(source.readCount, 2);
+
+      // B completes first with newer color, then older A completes with stale color.
+      readB.complete(PortalAccentColor(0xFF222222));
+      await refreshB;
+      expect(accent.current, SystemAccentAvailable(0xFF222222));
+
+      readA.complete(PortalAccentColor(0xFF111111));
+      await pumpEventQueue();
+      expect(accent.current, SystemAccentAvailable(0xFF222222));
+
+      // Also verify newer NotFound (D) is not overwritten by older color (C).
+      final refreshC = accent.refresh();
+      final refreshD = accent.refresh();
+      await pumpEventQueue();
+      readD.complete(const PortalAccentNotFound());
+      await refreshD;
+      expect(
+        accent.current,
+        const SystemAccentUnavailable(
+          SystemAccentUnavailableReason.unsupported,
+        ),
+      );
+      readC.complete(PortalAccentColor(0xFF333333));
+      await refreshC;
+      expect(
+        accent.current,
+        const SystemAccentUnavailable(
+          SystemAccentUnavailableReason.unsupported,
+        ),
+      );
+    });
+
     testWidgets(
       'dispose completes within disposeTimeout even when cancel/close hang and ignores late signals (fakeAsync)',
       (tester) async {

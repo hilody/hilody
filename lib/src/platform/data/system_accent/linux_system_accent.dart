@@ -40,32 +40,41 @@ class LinuxSystemAccent extends SystemAccentHolder {
   final Duration disposeTimeout;
 
   StreamSubscription<PortalAccentValue>? _sub;
+  int _readGeneration = 0;
+  int _appliedReadGeneration = 0;
   int _signalVersion = 0;
 
   @override
   Future<void> refresh() async {
     if (isDisposed) return;
+    final generation = ++_readGeneration;
     final startSignalVersion = _signalVersion;
     try {
       final result = await _source.read();
       if (isDisposed) return;
+      final isFresh =
+          generation >= _appliedReadGeneration &&
+          _signalVersion == startSignalVersion;
       switch (result) {
         case PortalAccentColor(:final argb):
-          if (_signalVersion == startSignalVersion) {
+          if (isFresh) {
+            _appliedReadGeneration = generation;
             update(SystemAccentAvailable(argb));
+            _ensureListening();
           }
-          _ensureListening();
         case PortalAccentUnset():
-          if (_signalVersion == startSignalVersion) {
+          if (isFresh) {
+            _appliedReadGeneration = generation;
             update(
               const SystemAccentUnavailable(
                 SystemAccentUnavailableReason.unsupported,
               ),
             );
+            _ensureListening();
           }
-          _ensureListening();
         case PortalAccentNotFound():
-          if (_signalVersion == startSignalVersion) {
+          if (isFresh) {
+            _appliedReadGeneration = generation;
             update(
               const SystemAccentUnavailable(
                 SystemAccentUnavailableReason.unsupported,
