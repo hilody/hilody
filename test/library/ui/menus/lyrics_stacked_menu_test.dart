@@ -399,6 +399,144 @@ void main() {
   );
 
   testWidgets(
+    '15b: K2 interrupting picker entry at 120 ms with <- glides parent menu without jumping',
+    (tester) async {
+      final host = await _pumpHost(tester);
+      unawaited(_openSongMenu(host.context));
+      await pumpMenu(tester);
+
+      final sheets = find.byType(BottomSheet);
+      final menuBefore = tester.getRect(sheets.first);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      expect(sheets, findsNWidgets(2));
+      final menuTopAtModal = tester.getRect(sheets.first).top;
+
+      // Start Find online, then interrupt at 120 ms into picker entry.
+      await tester.tap(find.text('Find lyrics online…'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.byType(LyricsPickerHost), findsOneWidget);
+
+      final menuRectBefore = tester.getRect(sheets.first);
+      expect(menuRectBefore.top, lessThan(menuTopAtModal - 10));
+      expect(
+        menuRectBefore.width,
+        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+      );
+
+      // Tap <- on the entering picker; handoff must preserve parent geometry.
+      await tester.tap(find.byIcon(KIcons.back));
+      await tester.pump(Duration.zero);
+
+      final menuRectHandoff = tester.getRect(sheets.first);
+      expect(menuRectHandoff.top, closeTo(menuRectBefore.top, 1.0));
+      expect(menuRectHandoff.width, closeTo(menuRectBefore.width, 0.5));
+
+      var prevTop = menuRectHandoff.top;
+      var maxStep = 0.0;
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        final rect = tester.getRect(sheets.first);
+        expect(
+          rect.width,
+          closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+        );
+        // Glides smoothly back down toward the modal peek top, never jumps up.
+        expect(rect.top, greaterThanOrEqualTo(prevTop - 1.0));
+        final step = (rect.top - prevTop).abs();
+        if (step > maxStep) maxStep = step;
+        prevTop = rect.top;
+      }
+      await tester.pumpAndSettle();
+
+      expect(maxStep, lessThan(40));
+      expect(sheets, findsNWidgets(2));
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(tester.getRect(sheets.first).top, closeTo(menuTopAtModal, 1.0));
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+      );
+    },
+  );
+
+  testWidgets(
+    '15c: K2 interrupting picker entry at 120 ms with system Back glides parent menu back to rest without jumping',
+    (tester) async {
+      final host = await _pumpHost(tester);
+      unawaited(_openSongMenu(host.context));
+      await pumpMenu(tester);
+
+      final sheets = find.byType(BottomSheet);
+      final menuBefore = tester.getRect(sheets.first);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      expect(sheets, findsNWidgets(2));
+      final menuTopAtModal = tester.getRect(sheets.first).top;
+
+      // Start Find online, then press system Back at 120 ms into picker entry.
+      await tester.tap(find.text('Find lyrics online…'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.byType(LyricsPickerHost), findsOneWidget);
+
+      final menuRectBefore = tester.getRect(sheets.first);
+      expect(menuRectBefore.top, lessThan(menuTopAtModal - 10));
+      expect(
+        menuRectBefore.width,
+        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(Duration.zero);
+
+      final menuRectHandoff = tester.getRect(sheets.first);
+      expect(menuRectHandoff.top, closeTo(menuRectBefore.top, 1.0));
+      expect(menuRectHandoff.width, closeTo(menuRectBefore.width, 0.5));
+
+      var prevTop = menuRectHandoff.top;
+      var prevWidth = menuRectHandoff.width;
+      var maxTopStep = 0.0;
+      var maxWidthStep = 0.0;
+      var sawIntermediateWidth = false;
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 15));
+        final rect = tester.getRect(sheets.first);
+        // Never jumps upward or shrinks back down while dismissing.
+        expect(rect.top, greaterThanOrEqualTo(prevTop - 1.0));
+        expect(rect.width, greaterThanOrEqualTo(prevWidth - 0.5));
+        final topStep = (rect.top - prevTop).abs();
+        final widthStep = (rect.width - prevWidth).abs();
+        if (topStep > maxTopStep) maxTopStep = topStep;
+        if (widthStep > maxWidthStep) maxWidthStep = widthStep;
+        if (rect.width > menuRectBefore.width + 2 &&
+            rect.width < menuBefore.width - 2) {
+          sawIntermediateWidth = true;
+        }
+        prevTop = rect.top;
+        prevWidth = rect.width;
+      }
+      await tester.pumpAndSettle();
+
+      expect(sawIntermediateWidth, isTrue);
+      expect(maxTopStep, lessThan(50));
+      expect(maxWidthStep, lessThan(10));
+      expect(sheets, findsOneWidget);
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(tester.getRect(sheets.first).top, closeTo(menuBefore.top, 1.0));
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuBefore.width, 0.5),
+      );
+    },
+  );
+
+  testWidgets(
     '16: tapping LyricsSourceButton in lyrics screen header opens standalone modal with light scrim and no menu route',
     (tester) async {
       await _pumpHost(
