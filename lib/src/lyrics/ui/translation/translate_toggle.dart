@@ -25,8 +25,18 @@ typedef TranslateOpener = Future<void> Function(
 );
 
 /// The default [TranslateOpener]: the modal follows the playing song.
-Future<void> openTranslateModalForPlaying(BuildContext context, TrackId id) =>
-    showTranslateModal(context, id, followsPlaying: true);
+Future<bool> openTranslateModalForPlaying(
+  BuildContext context,
+  TrackId id, {
+  bool stacked = false,
+  VoidCallback? beforeNavigate,
+}) => showTranslateModal(
+  context,
+  id,
+  followsPlaying: true,
+  stacked: stacked,
+  beforeNavigate: beforeNavigate,
+);
 
 /// Turns translation on or off for every song (right-click on the desktop
 /// pill, the `T` key) and says so in a snack bar: "Bản dịch: {ngôn ngữ}" or

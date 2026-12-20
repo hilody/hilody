@@ -11,14 +11,24 @@ class TranslateModalControl {
     required this.trackId,
     required this.followsPlaying,
     required this.navigator,
+    this.beforeNavigate,
   });
 
   final TrackId trackId;
   final bool followsPlaying;
   final NavigatorState navigator;
 
+  /// Runs before navigating out to settings / plugins so any enclosing overlay
+  /// (such as Now Playing) closes first.
+  final VoidCallback? beforeNavigate;
+
   final List<ModalRoute<Object?>> _routes = [];
   bool _closing = false;
+  bool _closeParent = false;
+
+  /// True when the modal ended due to navigation or a playing-track change and
+  /// an enclosing menu underneath should also close.
+  bool get closeParent => _closeParent;
 
   void _register(ModalRoute<Object?> route) {
     if (!_routes.contains(route)) _routes.add(route);
@@ -28,9 +38,10 @@ class TranslateModalControl {
 
   /// Closes the sub-pages and the modal, the topmost first. False when it is
   /// already closing, so a caller never acts twice.
-  bool closeAll() {
+  bool closeAll({bool closeParent = false}) {
     if (_closing || !navigator.mounted) return false;
     _closing = true;
+    if (closeParent) _closeParent = true;
     for (final route in _routes.reversed.toList()) {
       if (!route.isActive) continue;
       route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
@@ -42,12 +53,13 @@ class TranslateModalControl {
 /// Shows [content] as one page of the modal: a bottom sheet on the mobile
 /// shell, a dialog of [KLayout.dialog] on the desktop shell, over every
 /// navigator. The first page is the modal, later ones stack over it (the
-/// parent stays dimmed below); Esc and Back close the topmost.
+/// parent recedes behind it); Esc and Back close the topmost.
 Future<void> showTranslateFrame(
   BuildContext context,
   TranslateModalControl control,
-  WidgetBuilder content,
-) {
+  WidgetBuilder content, {
+  bool stacked = false,
+}) {
   Widget framed(BuildContext context) =>
       _FrameScope(control: control, child: content(context));
   return showKSheet<void>(
@@ -56,6 +68,7 @@ Future<void> showTranslateFrame(
     // Only the sheet has an 85% cap. The desktop card fits its content.
     desktopMaxHeight: double.infinity,
     useRootNavigator: true,
+    stacked: stacked,
     builder: framed,
   );
 }

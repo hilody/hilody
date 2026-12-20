@@ -15,14 +15,23 @@ import 'sleep_timer_tiles_view.dart';
 /// Opens the sleep timer in a modal sheet on mobile or a dialog on desktop,
 /// on the root navigator. It opens on the running screen while a timer runs,
 /// else on the tiles. [returnFocus], when given, gets focus back when it closes.
-Future<void> showSleepTimer(BuildContext context, {FocusNode? returnFocus}) =>
-    showKSheet<void>(
+///
+/// Resolves to `true` when the user started or turned off a timer (or playback
+/// ended), and `false` when dismissed via Back, Cancel, Esc or scrim tap.
+Future<bool> showSleepTimer(
+  BuildContext context, {
+  FocusNode? returnFocus,
+  bool stacked = false,
+}) async =>
+    await showKSheet<bool>(
       context,
       maxWidth: KLayout.dialog,
       useRootNavigator: true,
       returnFocus: returnFocus,
+      stacked: stacked,
       builder: (_) => const _SleepTimerModal(),
-    );
+    ) ==
+    true;
 
 enum _Screen { tiles, custom, running }
 
@@ -73,7 +82,7 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal>
     // No track, no timer entry: the modal has nothing to set.
     ref.listenManual(hasCurrentTrackProvider, (_, has) {
       if (!has) {
-        requestModalClose();
+        requestModalClose(true);
       } else if (!closing) {
         setState(() => _hasTrack = true);
       }
@@ -153,13 +162,13 @@ class _SleepTimerModalState extends ConsumerState<_SleepTimerModal>
         SleepTimerTexts.of(context).announceStart(started, DateTime.now()),
       );
     }
-    requestModalClose();
+    requestModalClose(true);
   }
 
   void _turnOff() {
     // Closed first: the timer turning off must not read as it ending by
     // itself (no second close, no "ended" announcement).
-    requestModalClose();
+    requestModalClose(true);
     ref.read(sleepTimerProvider.notifier).cancel();
     _announcer.say(SleepTimerTexts.of(context).announceCancelled);
   }
