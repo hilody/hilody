@@ -128,6 +128,7 @@ Future<LibraryHarness> pumpLibrary(
   Locale locale = const Locale('en'),
   Widget? selectionBar,
   MemorySettingsStore? settings,
+  List<RouteBase> extraRoutes = const [],
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(width, height);
@@ -148,6 +149,7 @@ Future<LibraryHarness> pumpLibrary(
         ],
       ),
     ),
+    ...extraRoutes,
   ];
   final router = GoRouter(
     initialLocation: initial,

@@ -8,14 +8,17 @@ import '../../tokens/k_space.dart';
 import '../k_modal_esc_scope.dart';
 import '../k_modal_surface.dart';
 import '../k_row_edges.dart';
+import '../k_sheet_stack.dart';
 
 /// Keep a single route (including the sheet's drag controller) while moving
 /// the keyed menu between sheet and dialog at the desktop breakpoint.
 // Fourth modal route next to kShowBottomSheet; merging them is a follow-up (5c-1 F6 / M3).
-class KMenuRoute extends ModalBottomSheetRoute<void> {
-  KMenuRoute(BuildContext context, this.menu)
+class KMenuRoute extends KStackedSheetRoute<void> {
+  KMenuRoute(BuildContext context, this.menu, {this.onRouteDisposed})
     : _scheme = Theme.of(context).colorScheme,
       super(
+        scheme: Theme.of(context).colorScheme,
+        stacked: false,
         builder: (context) => KModalEscScope(
           child: kBuildBottomSheetContent(
             context,
@@ -26,7 +29,6 @@ class KMenuRoute extends ModalBottomSheetRoute<void> {
             // Keep the last row above the gesture area even on phones reporting no inset.
             bottomGap: KSpace.x6,
             keyboardAware: false,
-            edgeToEdge: true,
           ),
         ),
         capturedThemes: InheritedTheme.capture(
@@ -35,6 +37,8 @@ class KMenuRoute extends ModalBottomSheetRoute<void> {
         ),
         barrierLabel: MaterialLocalizations.of(context)
             .modalBarrierDismissLabel,
+        barrierOnTapHint: MaterialLocalizations.of(context)
+            .scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
         backgroundColor: KModal.sheetSurface(Theme.of(context).colorScheme),
         shape: KModal.sheetShape,
         clipBehavior: Clip.antiAlias,
@@ -56,9 +60,19 @@ class KMenuRoute extends ModalBottomSheetRoute<void> {
       );
 
   final Widget menu;
+
+  /// Called when the route itself is disposed (for cleanup if [menu] never
+  /// mounted before the route was removed).
+  final VoidCallback? onRouteDisposed;
   final ColorScheme _scheme;
   FormFactor? _formFactor;
   bool _restoreScheduled = false;
+
+  @override
+  void dispose() {
+    super.dispose();
+    onRouteDisposed?.call();
+  }
 
   void _restoreInterruptedDrag() {
     if (_restoreScheduled) return;
@@ -135,4 +149,84 @@ class KMenuRoute extends ModalBottomSheetRoute<void> {
       );
     },
   );
+}
+
+/// Mobile sub-page of a layered ⋮ menu: its own stacked bottom sheet over
+/// [KMenuRoute] (or an earlier [KMenuSubSheetRoute]) with its own grip, scroll,
+/// drag dismissal, transparent dismissible barrier, and Mochy-style parent
+/// receding via [KStackedSheetRoute].
+class KMenuSubSheetRoute extends KStackedSheetRoute<void> {
+  KMenuSubSheetRoute(
+    BuildContext context, {
+    required WidgetBuilder builder,
+    this.onPopped,
+    bool instantEntry = false,
+  }) : super(
+         scheme: Theme.of(context).colorScheme,
+         stacked: true,
+         builder: (context) => KModalEscScope(
+           child: kBuildBottomSheetContent(
+             context,
+             builder: builder,
+             // Stacked cap (window - topInset - 6 - 24) governs sub-sheets.
+             maxHeightFraction: 1,
+             fixedHeight: false,
+             draggable: true,
+             bottomGap: KSpace.x6,
+             keyboardAware: false,
+           ),
+         ),
+         capturedThemes: InheritedTheme.capture(
+           from: context,
+           to: Navigator.of(context, rootNavigator: true).context,
+         ),
+         barrierLabel: MaterialLocalizations.of(context)
+             .modalBarrierDismissLabel,
+         barrierOnTapHint: MaterialLocalizations.of(
+           context,
+         ).scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
+         backgroundColor: KModal.sheetSurface(Theme.of(context).colorScheme),
+         shape: KModal.sheetShape,
+         clipBehavior: Clip.antiAlias,
+         constraints: const BoxConstraints(maxWidth: KLayout.sheet),
+         useSafeArea: true,
+         isScrollControlled: true,
+         sheetAnimationStyle: instantEntry
+             ? AnimationStyle(
+                 duration: Duration.zero,
+                 reverseDuration: MediaQuery.disableAnimationsOf(context)
+                     ? Duration.zero
+                     : null,
+               )
+             : KMotion.routeAnimationStyle(context),
+       );
+
+  /// Called once when this route leaves the navigator (pop, external removal,
+  /// or replacement), unless [suppressed] was set by the menu coordinator for
+  /// a programmatic close, prune or form-factor switch.
+  final VoidCallback? onPopped;
+
+  /// Suppresses [onPopped] during coordinator-driven pops/removals.
+  bool suppressed = false;
+
+  bool _notified = false;
+
+  void _notifyRemoved() {
+    if (_notified || suppressed) return;
+    _notified = true;
+    onPopped?.call();
+  }
+
+  @override
+  bool didPop(void result) {
+    final popped = super.didPop(result);
+    if (popped) _notifyRemoved();
+    return popped;
+  }
+
+  @override
+  void didComplete(void result) {
+    super.didComplete(result);
+    _notifyRemoved();
+  }
 }

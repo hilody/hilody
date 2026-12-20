@@ -27,11 +27,16 @@ class LyricsForTrackBody extends ConsumerWidget {
     required this.trackId,
     required this.close,
     this.onFindOnline,
+    this.onOpenSettings,
   });
 
   final TrackId trackId;
   final bool Function() close;
   final VoidCallback? onFindOnline;
+
+  /// Called when the user taps ⚙ Settings to close the modal (and any parent
+  /// menu underneath). Falls back to [close] when null.
+  final bool Function()? onOpenSettings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,7 +48,7 @@ class LyricsForTrackBody extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Header(onClose: close),
+        _Header(onClose: close, onCloseForSettings: onOpenSettings ?? close),
         Flexible(
           child: SingleChildScrollView(
             child: Column(
@@ -60,7 +65,11 @@ class LyricsForTrackBody extends ConsumerWidget {
                   padding: EdgeInsets.symmetric(vertical: KSpace.x2),
                   child: Divider(height: 1),
                 ),
-                LyricsFindRows(close: close, onFindOnline: onFindOnline),
+                LyricsFindRows(
+                  close: close,
+                  closeForNavigation: onOpenSettings ?? close,
+                  onFindOnline: onFindOnline,
+                ),
                 const KGap(KSpace.x2),
               ],
             ),
@@ -73,9 +82,10 @@ class LyricsForTrackBody extends ConsumerWidget {
 }
 
 class _Header extends ConsumerWidget {
-  const _Header({required this.onClose});
+  const _Header({required this.onClose, required this.onCloseForSettings});
 
   final bool Function() onClose;
+  final bool Function() onCloseForSettings;
 
   /// Closes the modal and the desktop Now Playing panel, then opens Settings ›
   /// Lyrics. Everything is taken before closing: the modal's context is gone
@@ -83,7 +93,7 @@ class _Header extends ConsumerWidget {
   void _openSettings(BuildContext context, WidgetRef ref) {
     final router = GoRouter.of(context);
     final panel = ref.read(nowPlayingPanelProvider.notifier);
-    if (!onClose()) return;
+    if (!onCloseForSettings()) return;
     panel.close();
     router.go(lyricsSettingsLocation);
   }

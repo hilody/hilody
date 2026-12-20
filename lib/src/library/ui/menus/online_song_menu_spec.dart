@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -72,7 +73,8 @@ MenuSpec buildOnlineSongMenuSpec({
   required MenuEnv env,
   bool inLibrary = false,
   String? lyricsLabel,
-  Future<void> Function(BuildContext context)? openLyrics,
+  ValueListenable<String>? liveLyricsLabel,
+  Future<bool> Function(BuildContext context)? openLyrics,
   bool useActionBar = true,
 }) {
   final l10n = env.l10n;
@@ -202,7 +204,12 @@ MenuSpec buildOnlineSongMenuSpec({
     if (copyResult.page != null) copyPageKey: copyResult.page!,
   };
 
-  final lyricsRow = lyricsSourceRow(l10n, lyricsLabel, openLyrics);
+  final lyricsRow = lyricsSourceRow(
+    l10n,
+    lyricsLabel,
+    openLyrics,
+    liveLabel: liveLyricsLabel,
+  );
 
   // Advanced › A1 Source (Open on <source> for plugin songs).
   final openOnRow = _openOnRow(

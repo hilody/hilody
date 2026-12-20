@@ -122,7 +122,11 @@ Future<void> _open(
       // The lyrics row follows the playing song, as the source button does.
       openLyrics: container.read(songLyricsEntryProvider) == null
           ? null
-          : (ctx) => _openLyricsOfPlaying(ctx, container),
+          : (ctx) => _openLyricsOfPlaying(
+              ctx,
+              container,
+              beforeNavigate: beforeNavigate,
+            ),
       // Context group: Sleep timer · [Show lyrics] · Translate · Visual effects.
       leadingGroup: [
         MenuItemSpec(
@@ -177,19 +181,26 @@ Future<void> _open(
   }
 }
 
-Future<void> _openLyricsOfPlaying(
+Future<bool> _openLyricsOfPlaying(
   BuildContext context,
-  ProviderContainer container,
-) async {
+  ProviderContainer container, {
+  VoidCallback? beforeNavigate,
+}) async {
   final id = container.read(playingLyricsProvider).trackId;
   if (id == null) {
     showAppSnackBar(
       context,
       AppLocalizations.of(context).libraryNotFoundMessage,
     );
-    return;
+    return false;
   }
-  await showLyricsForTrack(context, id, followsPlaying: true);
+  return showLyricsForTrack(
+    context,
+    id,
+    followsPlaying: true,
+    stacked: true,
+    beforeNavigate: beforeNavigate,
+  );
 }
 
 Future<void> _openTranslateOfPlaying(

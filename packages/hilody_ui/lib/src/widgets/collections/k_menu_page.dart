@@ -49,6 +49,7 @@ class KMenuRow {
     this.icon,
     this.leading,
     this.onTap,
+    this.onRunOver,
     this.opens,
     this.chips = const [],
     this.chipsExpanded = false,
@@ -78,6 +79,10 @@ class KMenuRow {
   /// A picture (a cover) in place of [icon]; it should be square, about 40.
   final Widget? leading;
   final VoidCallback? onTap;
+
+  /// Runs over the open menu (keeping the menu open underneath). When the
+  /// returned future resolves to true, the menu closes once.
+  final Future<bool> Function()? onRunOver;
   final KMenuPage? opens;
   final List<KMenuChip> chips;
   final bool chipsExpanded;

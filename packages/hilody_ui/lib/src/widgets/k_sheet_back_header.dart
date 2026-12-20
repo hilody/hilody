@@ -33,7 +33,14 @@ class KSheetBackHeader extends StatelessWidget {
     final back =
         backTooltip ?? MaterialLocalizations.of(context).backButtonTooltip;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+      padding: desktop
+          ? const EdgeInsets.symmetric(horizontal: KSpace.x2)
+          : const EdgeInsetsDirectional.fromSTEB(
+              KSpace.x3,
+              0,
+              KSpace.x4,
+              KSpace.x2,
+            ),
       child: Row(
         children: [
           Expanded(

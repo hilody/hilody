@@ -24,6 +24,15 @@ import 'k_modal_surface.dart';
 /// Esc closes the modal and is consumed by it. [returnFocus] gets focus after
 /// the route closes, only while it is still attached to the tree. While [busy]
 /// is true, Back, scrim taps, Esc and bottom-sheet drag are blocked.
+///
+/// When [stacked] is true on [FormFactor.mobile], this sheet opens as a stacked
+/// child over an open parent sheet: its barrier is transparent (still
+/// dismissible), its height leaves room for the parent's peek strip, and the
+/// parent recedes behind it. When [replace] is given, this modal animates in
+/// via `Navigator.pushReplacement` (instant under reduced motion) to replace
+/// that exact route without un-receding the parent; if [replace] is no longer
+/// active and current on the target navigator, this is a no-op returning
+/// `Future.value(null)` (indistinguishable from a user dismissal).
 Future<T?> showKSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -35,6 +44,8 @@ Future<T?> showKSheet<T>(
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
+  bool stacked = false,
+  Route<dynamic>? replace,
 }) {
   if (FormFactor.of(context) == FormFactor.desktop) {
     return kShowDialogCard<T>(
@@ -46,6 +57,7 @@ Future<T?> showKSheet<T>(
       maxHeightFraction: desktopMaxHeight == null ? maxHeightFraction : null,
       returnFocus: returnFocus,
       busy: busy,
+      replace: replace,
     );
   }
   return kShowBottomSheet<T>(
@@ -57,5 +69,7 @@ Future<T?> showKSheet<T>(
     draggable: draggable,
     returnFocus: returnFocus,
     busy: busy,
+    stacked: stacked,
+    replace: replace,
   );
 }

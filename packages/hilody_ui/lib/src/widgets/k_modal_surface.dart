@@ -11,6 +11,7 @@ import 'k_busy_modal_scope.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_row_edges.dart';
 import 'k_sheet_grip.dart';
+import 'k_sheet_stack.dart';
 
 /// Shared centred-dialog route of hilody_ui: dim scrim ([KModalScrim.dim]),
 /// captured inherited themes, safe area, [KModalEscScope], and fade + scale
@@ -23,15 +24,19 @@ Future<T?> kShowDialogRoute<T>(
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
+  Route<dynamic>? replace,
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  if (replace != null &&
+      (!replace.isActive ||
+          !replace.isCurrent ||
+          !identical(replace.navigator, navigator))) {
+    return Future<T?>.value(null);
+  }
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
-  // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
-  final result = showGeneralDialog<T>(
-    context: context,
-    useRootNavigator: useRootNavigator,
+  final route = RawDialogRoute<T>(
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: KModalScrim.of(scheme, KModalScrim.dim),
@@ -47,6 +52,9 @@ Future<T?> kShowDialogRoute<T>(
       return SafeArea(child: themes.wrap(body));
     },
   );
+  final Future<T?> result = replace != null
+      ? navigator.pushReplacement<T, Object?>(route)
+      : navigator.push<T>(route);
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 
@@ -83,6 +91,7 @@ Future<T?> kShowDialogCard<T>(
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
+  Route<dynamic>? replace,
 }) {
   assert(
     maxHeight == null || maxHeightFraction == null,
@@ -93,6 +102,7 @@ Future<T?> kShowDialogCard<T>(
     useRootNavigator: useRootNavigator,
     returnFocus: returnFocus,
     busy: busy,
+    replace: replace,
     builder: (context) {
       final height = maxHeightFraction == null
           ? maxHeight
@@ -150,18 +160,35 @@ Future<T?> kShowBottomSheet<T>(
   bool keyboardAware = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
+  bool stacked = false,
+  Route<dynamic>? replace,
 }) {
   final scheme = Theme.of(context).colorScheme;
-  // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
-  final result = showModalBottomSheet<T>(
-    context: context,
+  final localizations = MaterialLocalizations.of(context);
+  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  if (replace != null &&
+      (!replace.isActive ||
+          !replace.isCurrent ||
+          !identical(replace.navigator, navigator))) {
+    return Future<T?>.value(null);
+  }
+  final route = KStackedSheetRoute<T>(
+    scheme: scheme,
+    stacked: stacked,
+    isReplacement: replace != null,
+    capturedThemes: InheritedTheme.capture(
+      from: context,
+      to: navigator.context,
+    ),
+    barrierLabel: localizations.modalBarrierDismissLabel,
+    barrierOnTapHint: localizations.scrimOnTapHint(
+      localizations.bottomSheetLabel,
+    ),
     sheetAnimationStyle: KMotion.routeAnimationStyle(context),
-    useRootNavigator: useRootNavigator,
     isScrollControlled: true,
     useSafeArea: true,
     enableDrag: draggable,
     backgroundColor: KModal.sheetSurface(scheme),
-    barrierColor: KModalScrim.of(scheme, KModalScrim.light),
     shape: KModal.sheetShape,
     constraints: const BoxConstraints(maxWidth: KLayout.sheet),
     builder: (context) {
@@ -180,28 +207,10 @@ Future<T?> kShowBottomSheet<T>(
       return KBusyModalScope(busy: busy, blockDrag: true, child: scoped);
     },
   );
+  final Future<T?> result = replace != null
+      ? navigator.pushReplacement<T, Object?>(route)
+      : navigator.push<T>(route);
   return kReturnFocusAfter<T>(result, returnFocus);
-}
-
-/// Bottom padding (system navigation/gesture inset plus bottom gap) handed to
-/// an edge-to-edge bottom sheet whose layers paint the grip and bottom surface
-/// themselves. Internal to hilody_ui (not exported).
-class KSheetBottomInset extends InheritedWidget {
-  const KSheetBottomInset({
-    super.key,
-    required this.bottom,
-    required super.child,
-  });
-
-  final double bottom;
-
-  static double of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<KSheetBottomInset>()?.bottom ??
-      0;
-
-  @override
-  bool updateShouldNotify(KSheetBottomInset oldWidget) =>
-      bottom != oldWidget.bottom;
 }
 
 Widget kBuildBottomSheetContent(
@@ -212,10 +221,13 @@ Widget kBuildBottomSheetContent(
   required bool draggable,
   required double bottomGap,
   required bool keyboardAware,
-  bool edgeToEdge = false,
 }) {
   final windowHeight = MediaQuery.sizeOf(context).height;
-  final maxHeight = math.max(0.0, windowHeight * maxHeightFraction);
+  final fractionCap = math.max(0.0, windowHeight * maxHeightFraction);
+  final stackedCap = KStackedSheetScope.maxStackedHeightOf(context);
+  final maxHeight = stackedCap == null
+      ? fractionCap
+      : math.min(fractionCap, stackedCap);
   // The keyboard shrinks the room the content may use.
   if (!keyboardAware) {
     // The route's safe area leaves the bottom alone: the last row must
@@ -229,21 +241,6 @@ Widget kBuildBottomSheetContent(
       math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
     );
     final bottom = system + bottomGap;
-    if (edgeToEdge) {
-      return KRowEdgesScope(
-        edges: KRowEdges.fullBleed,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxHeight),
-          child: SizedBox(
-            width: double.infinity,
-            child: KSheetBottomInset(
-              bottom: bottom,
-              child: _withoutBottomInset(context, builder),
-            ),
-          ),
-        ),
-      );
-    }
     return KRowEdgesScope(
       edges: KRowEdges.fullBleed,
       child: ConstrainedBox(

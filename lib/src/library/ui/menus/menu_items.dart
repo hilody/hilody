@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show BuildContext, IconData;
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -37,21 +38,23 @@ MenuItemSpec showLyricsRow(AppLocalizations l10n, void Function() show) =>
       action: MenuAction.run((_) async => show()),
     );
 
-/// "Lyrics source": opens the lyrics modal of the song through [open] with
-/// [label] as subtitle. Without [open] (no lyrics module) it is a soon row at
-/// the same place.
+/// "Lyrics source": opens the lyrics modal of the song over the open menu
+/// through [open] with [label] as subtitle. Without [open] (no lyrics module)
+/// it is a soon row at the same place.
 MenuItemSpec lyricsSourceRow(
   AppLocalizations l10n,
   String? label,
-  Future<void> Function(BuildContext context)? open,
-) => open == null
+  Future<bool> Function(BuildContext context)? open, {
+  ValueListenable<String>? liveLabel,
+}) => open == null
     ? soonRow(MenuItemId.lyrics, KIcons.lyrics, l10n.playbackLyricsSource)
     : MenuItemSpec(
         MenuItemId.lyrics,
         icon: KIcons.lyrics,
         title: l10n.playbackLyricsSource,
         subtitle: label,
-        action: MenuAction.run(open),
+        liveSubtitle: liveLabel,
+        action: MenuAction.runOver(open),
       );
 
 /// "Add to playlist...": opens the picker for [ids], listed as coming from

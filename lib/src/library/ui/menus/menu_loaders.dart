@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter/widgets.dart'
+    show BuildContext, ValueNotifier, VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -127,8 +128,11 @@ Future<MenuSpec> songMenuSpec(
   MenuEnv env,
   TrackInfo info,
   MenuOrigin origin, {
-  Future<void> Function(BuildContext context)? openLyrics,
+  Future<bool> Function(BuildContext context)? openLyrics,
+  VoidCallback? beforeNavigate,
   bool useActionBar = true,
+  ValueNotifier<String>? liveLyricsLabel,
+  void Function(VoidCallback stop)? onLyricsWatch,
 }) async {
   final db = container.read(appDatabaseProvider);
   final links = await trackLinks(db, info.id);
@@ -151,6 +155,14 @@ Future<MenuSpec> songMenuSpec(
       // The row stays, without a subtitle; the menu still opens.
       _log.warning('lyrics label of track ${info.id.value} failed', e, s);
     }
+    if (liveLyricsLabel != null) {
+      liveLyricsLabel.value = lyricsLabel ?? '';
+      onLyricsWatch?.call(
+        entry.watchLabel(db, container, info.id, env.l10n, (next) {
+          liveLyricsLabel.value = next ?? '';
+        }),
+      );
+    }
   }
   return buildSongMenu(
     SongMenuData(
@@ -160,6 +172,7 @@ Future<MenuSpec> songMenuSpec(
       selected: container.read(librarySelectionProvider).set.contains(info.id),
       inLibrary: inLibrary,
       lyricsLabel: lyricsLabel,
+      liveLyricsLabel: entry == null ? null : liveLyricsLabel,
       online: await loadOnlineMenuFacts(container, info, links),
       cloud: await readCloudAccountState(
         container,
@@ -169,7 +182,10 @@ Future<MenuSpec> songMenuSpec(
       ),
       openLyrics:
           openLyrics ??
-          (entry == null ? null : (ctx) => entry.open(ctx, info.id)),
+          (entry == null
+              ? null
+              : (ctx) =>
+                    entry.open(ctx, info.id, beforeNavigate: beforeNavigate)),
     ),
     origin,
     env,

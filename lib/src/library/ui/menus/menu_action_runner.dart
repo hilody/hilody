@@ -139,8 +139,9 @@ class MenuActionRunner {
           ),
         );
       case RunOverAction():
-        // Reached only when a row (not a header) carries it: the menu has
-        // closed, so there is nothing left to keep open.
+        // Rows route through KMenuRow.onRunOver and headers through
+        // onActionOver; only trailing actions still reach run() after the menu
+        // has closed.
         await runOver(action);
       case AddToPlaylistAction(:final request):
         await _guard('adding to a playlist', _l10n.playlistAddFailed, () {

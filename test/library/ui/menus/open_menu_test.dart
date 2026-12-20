@@ -5,13 +5,17 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
+import 'package:hilody/src/lyrics/data/online/pin_store.dart';
+import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:hilody/src/database/database.dart' show TrackStatus;
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/folder_exclusion_providers.dart';
 import 'package:hilody/src/library/ui/collections/album_tile.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +35,7 @@ Future<LibraryHarness> _pump(
   bool canReveal = true,
   FakeFolderExclusions? exclusions,
   List<Override> extraOverrides = const [],
+  List<RouteBase> extraRoutes = const [],
 }) async {
   final h = await pumpLibrary(
     tester,
@@ -38,6 +43,7 @@ Future<LibraryHarness> _pump(
     width: width,
     height: width > 1000 ? 800 : 844,
     playback: playback,
+    extraRoutes: extraRoutes,
     overrides: [
       fileManagerProvider.overrideWithValue(
         FakeFileManager(canReveal: canReveal),
@@ -101,7 +107,45 @@ class _Entry implements SongLyricsEntry {
   }
 
   @override
-  Future<void> open(BuildContext context, id) async => opened.add(id.value);
+  VoidCallback watchLabel(db, container, id, l10n, onChanged) => () {};
+
+  @override
+  Future<bool> open(
+    BuildContext context,
+    id, {
+    VoidCallback? beforeNavigate,
+  }) async {
+    opened.add(id.value);
+    return false;
+  }
+}
+
+class _SpyLyricsSongEntry implements SongLyricsEntry {
+  _SpyLyricsSongEntry();
+  static const SongLyricsEntry _inner = LyricsSongEntry();
+  int watchCalls = 0;
+  int cancelCalls = 0;
+
+  @override
+  Future<String?> label(db, container, id, l10n) =>
+      _inner.label(db, container, id, l10n);
+
+  @override
+  VoidCallback watchLabel(db, container, id, l10n, onChanged) {
+    watchCalls++;
+    final cancel = _inner.watchLabel(db, container, id, l10n, onChanged);
+    var cancelled = false;
+    return () {
+      if (cancelled) return;
+      cancelled = true;
+      cancelCalls++;
+      cancel();
+    };
+  }
+
+  @override
+  Future<bool> open(BuildContext context, id, {VoidCallback? beforeNavigate}) =>
+      _inner.open(context, id, beforeNavigate: beforeNavigate);
 }
 
 void main() {
@@ -273,7 +317,8 @@ void main() {
     expect(find.text('Coming soon'), findsWidgets);
     await tester.tap(find.text('Edit song info'));
     await pumpMenu(tester);
-    expect(_sheet(), findsOneWidget);
+    // Root sheet + stacked Advanced sub-sheet stay open when tapping a soon row.
+    expect(_sheet(), findsNWidgets(2));
     expect(playback.calls, isEmpty);
     await unmountApp(tester);
   });
@@ -404,7 +449,8 @@ void main() {
     await tester.tap(find.text('Lyrics source'));
     await pumpMenu(tester);
     expect(entry.opened, hasLength(1));
-    expect(_sheet(), findsNothing);
+    // Lyrics source runs over the menu: returning false leaves the menu open.
+    expect(_sheet(), findsOneWidget);
     await unmountApp(tester);
   });
 
@@ -424,4 +470,154 @@ void main() {
     expect(find.text('Lyrics in tag · Synced'), findsNothing);
     await unmountApp(tester);
   });
+
+  testWidgets(
+    'C11: choosing No lyrics in stacked modal refreshes open menu subtitle',
+    (tester) async {
+      final h = await _pump(
+        tester,
+        extraOverrides: [
+          songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+        ],
+      );
+      final firstId = await tester.runAsync(() async {
+        final rows = await h.db.select(h.db.tracks).get();
+        final amber = rows.firstWhere((r) => r.title == 'Amber 1');
+        final id = TrackId(amber.id);
+        await PinStore(h.db).put(
+          id,
+          providerId: 'lrclib',
+          providerName: 'LRCLIB',
+          remoteId: 'r1',
+          syncedText: '[00:01.00]Hello',
+          now: 1,
+        );
+        return id;
+      });
+      expect(firstId!.value, greaterThan(0));
+
+      await tester.tap(_firstMore());
+      await pumpMenu(tester);
+      expect(find.text('Lyrics source'), findsOneWidget);
+      expect(find.text('LRCLIB · Synced'), findsOneWidget);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      expect(find.text('Don’t show lyrics'), findsOneWidget);
+
+      await tester.tap(find.text('Don’t show lyrics'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+
+      // The revealed menu stays open and updates its subtitle to "Lyrics off".
+      expect(_sheet(), findsOneWidget);
+      expect(find.text('LRCLIB · Synced'), findsNothing);
+      expect(find.text('Lyrics off'), findsOneWidget);
+      await unmountApp(tester);
+    },
+  );
+
+  testWidgets(
+    'C11: widening past 1200 dp during Back reverse animation keeps live lyrics label valid',
+    (tester) async {
+      final spy = _SpyLyricsSongEntry();
+      final h = await _pump(
+        tester,
+        extraOverrides: [songLyricsEntryProvider.overrideWithValue(spy)],
+      );
+      await tester.runAsync(() async {
+        final rows = await h.db.select(h.db.tracks).get();
+        final amber = rows.firstWhere((r) => r.title == 'Amber 1');
+        await PinStore(h.db).put(
+          TrackId(amber.id),
+          providerId: 'lrclib',
+          providerName: 'LRCLIB',
+          remoteId: 'r1',
+          syncedText: '[00:01.00]Hello',
+          now: 1,
+        );
+      });
+
+      await tester.tap(_firstMore());
+      await pumpMenu(tester);
+      expect(find.text('Lyrics source'), findsOneWidget);
+      expect(find.text('LRCLIB · Synced'), findsOneWidget);
+      expect(spy.watchCalls, 1);
+      expect(spy.cancelCalls, 0);
+
+      // Dismiss the menu with Back and flush microtasks so openSongMenu's
+      // logical completion runs while the reverse animation is still active.
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+      expect(spy.cancelCalls, 1);
+      expect(_sheet(), findsOneWidget);
+
+      // Widen past 1200 dp mid-reverse: KMenuPanel adds a Scrollbar and
+      // rebuilds its list subtree, re-subscribing to the live lyrics label.
+      tester.view.physicalSize = const Size(1280, 800);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 25));
+        expect(tester.takeException(), isNull);
+      }
+
+      expect(_sheet(), findsNothing);
+      expect(_dialog(), findsNothing);
+      await unmountApp(tester);
+    },
+  );
+
+  testWidgets(
+    'C11: widening past 1200 dp during coordinated exit after plugin action keeps live lyrics label valid',
+    (tester) async {
+      final spy = _SpyLyricsSongEntry();
+      final h = await _pump(
+        tester,
+        extraOverrides: [songLyricsEntryProvider.overrideWithValue(spy)],
+        extraRoutes: [
+          GoRoute(
+            path: '/settings/plugins',
+            builder: (_, _) => const Text('plugin store page'),
+          ),
+        ],
+      );
+      await tester.runAsync(() async {
+        final rows = await h.db.select(h.db.tracks).get();
+        final amber = rows.firstWhere((r) => r.title == 'Amber 1');
+        await PinStore(h.db).put(
+          TrackId(amber.id),
+          providerId: 'lrclib',
+          providerName: 'LRCLIB',
+          remoteId: 'r1',
+          syncedText: '[00:01.00]Hello',
+          now: 1,
+        );
+      });
+
+      await tester.tap(_firstMore());
+      await pumpMenu(tester);
+      expect(find.text('LRCLIB · Synced'), findsOneWidget);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add an online lyrics source'), findsOneWidget);
+
+      // Trigger the plugin action so both sheets exit together; flush
+      // microtasks, then widen past 1200 dp during the reverse animation.
+      await tester.tap(find.text('Add an online lyrics source'));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+      expect(spy.cancelCalls, 1);
+
+      tester.view.physicalSize = const Size(1280, 800);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 25));
+        expect(tester.takeException(), isNull);
+      }
+
+      expect(_sheet(), findsNothing);
+      expect(_dialog(), findsNothing);
+      await unmountApp(tester);
+    },
+  );
 }

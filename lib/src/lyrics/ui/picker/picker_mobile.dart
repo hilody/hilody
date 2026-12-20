@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
+import '../../domain/online/lyrics_match.dart';
 import 'picker_actions.dart';
 import 'picker_controller.dart';
 import 'picker_view.dart';
@@ -25,37 +27,54 @@ class PickerMobile extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final view = ref.watch(pickerViewProvider(trackId));
     final controller = ref.read(pickerControllerProvider(trackId).notifier);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PickerHeader(
-          title: l10n.lyricsPickerTitle,
-          backTooltip: l10n.lyricsPickerBack,
-          onBack: actions.back,
-          onClose: () => actions.close(),
-        ),
-        PickerSearchBar(trackId: trackId),
-        Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant),
-        Expanded(
-          child: PickerResults(
-            view: view,
-            selected: null,
-            onResult: (g, m) async {
-              final picked = await showPickerPreviewPage(
-                context,
-                trackId: trackId,
-                ref: m.candidate.ref,
-                fallback: m.candidate,
-                sourceName: g.source.name,
-                songDuration: view.songDuration,
-              );
-              if (picked != null) actions.pick(picked);
-            },
-            onSearchOff: () => controller.searchDisabled(),
-            closePicker: actions.close,
+    final closePicker = actions.closeForNavigation ?? actions.close;
+
+    Future<void> onResult(PickerGroup g, LyricsMatch m) async {
+      final picked = await showPickerPreviewPage(
+        context,
+        trackId: trackId,
+        ref: m.candidate.ref,
+        fallback: m.candidate,
+        sourceName: g.source.name,
+        songDuration: view.songDuration,
+      );
+      if (picked != null) actions.pick(picked);
+    }
+
+    return KSheetPinnedLayout(
+      header: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PickerHeader(
+            title: l10n.lyricsPickerTitle,
+            backTooltip: l10n.lyricsPickerBack,
+            onBack: actions.back,
+            onClose: () => actions.close(),
           ),
-        ),
-      ],
+          PickerSearchBar(trackId: trackId),
+          Divider(
+            height: 1,
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ],
+      ),
+      pinnedBuilder: (_, scrollController) => PickerResults(
+        view: view,
+        selected: null,
+        onResult: onResult,
+        onSearchOff: () => controller.searchDisabled(),
+        closePicker: closePicker,
+        controller: scrollController,
+      ),
+      unpinnedSliversBuilder: (context) => PickerResults.slivers(
+        context,
+        view: view,
+        selected: null,
+        onResult: onResult,
+        onSearchOff: () => controller.searchDisabled(),
+        closePicker: closePicker,
+      ),
     );
   }
 }

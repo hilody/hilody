@@ -125,6 +125,26 @@ void main() {
       );
       final button = find.widgetWithText(InkWell, 'Child');
       expect(t.getSize(button).height, 48);
+      final headerRect = t.getRect(find.byType(KSheetBackHeader));
+      final buttonRect = t.getRect(button);
+      expect(buttonRect.left - headerRect.left, KSpace.x3);
+      final outerPadding = t.widget<Padding>(
+        find
+            .descendant(
+              of: find.byType(KSheetBackHeader),
+              matching: find.byType(Padding),
+            )
+            .first,
+      );
+      expect(
+        outerPadding.padding,
+        const EdgeInsetsDirectional.fromSTEB(
+          KSpace.x3,
+          0,
+          KSpace.x4,
+          KSpace.x2,
+        ),
+      );
       expect(
         find.descendant(of: button, matching: find.byIcon(KIcons.back)),
         findsOneWidget,
@@ -466,6 +486,85 @@ void main() {
       await t.pumpAndSettle();
       expect(moved, 1);
       expect(find.text('Move'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'KMenuRow.onRunOver keeps menu receded underneath and closes only when it returns true',
+    (t) async {
+      useWindow(t, const Size(400, 800));
+      late BuildContext rootContext;
+      var returnDone = false;
+      await t.pumpWidget(
+        scaledHost(
+          Builder(
+            builder: (context) {
+              rootContext = context;
+              return TextButton(
+                onPressed: () => showKLayeredMenu(
+                  context,
+                  root: KMenuPage(
+                    groups: [
+                      [
+                        KMenuRow(
+                          title: 'Lyrics source',
+                          onRunOver: () async {
+                            await showKSheet<void>(
+                              rootContext,
+                              stacked: true,
+                              builder: (_) => const SizedBox(
+                                height: 180,
+                                child: Center(child: Text('Lyrics sheet')),
+                              ),
+                            );
+                            return returnDone;
+                          },
+                        ),
+                        const KMenuRow(title: 'Other'),
+                      ],
+                    ],
+                  ),
+                ),
+                child: const Text('open'),
+              );
+            },
+          ),
+        ),
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+
+      final sheets = find.byType(BottomSheet);
+      final menuBefore = t.getRect(sheets.first);
+
+      // Returns false -> menu recedes while sheet is open, then restores.
+      await t.tap(find.text('Lyrics source'));
+      await t.pumpAndSettle();
+      expect(sheets, findsNWidgets(2));
+      expect(find.text('Lyrics sheet'), findsOneWidget);
+      final receded = t.getRect(sheets.first);
+      final childRect = t.getRect(sheets.last);
+      expect(
+        receded.width,
+        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+      );
+      expect(receded.top, closeTo(childRect.top - KModal.sheetPeekHeight, 1.0));
+
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(sheets, findsOneWidget);
+      expect(find.text('Lyrics sheet'), findsNothing);
+      expect(t.getRect(sheets.first).width, closeTo(menuBefore.width, 0.5));
+
+      // Returns true -> menu closes too after sheet closes.
+      returnDone = true;
+      await t.tap(find.text('Lyrics source'));
+      await t.pumpAndSettle();
+      expect(sheets, findsNWidgets(2));
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(sheets, findsNothing);
+      expect(find.text('open'), findsOneWidget);
     },
   );
 }

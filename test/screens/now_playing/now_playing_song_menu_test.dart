@@ -272,30 +272,54 @@ void main() {
     expect(find.byType(MobileNowPlaying), findsOneWidget);
   });
 
-  testWidgets('the lyrics row opens "Lyrics for this song" of the playing '
-      'song and closes when the song changes', (tester) async {
+  testWidgets('the lyrics row opens "Lyrics for this song" stacked over the '
+      'menu (which recedes) and closes both when the song changes', (
+    tester,
+  ) async {
     final host = await _pump(tester);
+    final sheets = find.byType(BottomSheet);
+    final menuBefore = tester.getRect(sheets.first);
     await tester.tap(find.text('Lyrics source'));
     await tester.pumpAndSettle();
     expect(find.byType(LyricsForTrackBody), findsOneWidget);
+    expect(sheets, findsNWidgets(2));
+    expect(
+      tester.getRect(sheets.first).width,
+      closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+    );
     expect(tester.takeException(), isNull);
-    // It follows the playing song: the next one closes it.
+    // It follows the playing song: the next one closes the lyrics sheet AND
+    // the menu for the previous song so the user returns to Now Playing.
     await host.run(tester, host.h.c.next);
     await tester.pumpAndSettle();
     expect(find.byType(LyricsForTrackBody), findsNothing);
+    expect(sheets, findsNothing);
+    expect(find.byType(MenuHeaderView), findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('the lyrics modal stays open until Back when the song does '
-      'not change', (tester) async {
+  testWidgets('the lyrics modal stays open until Back returns to the menu '
+      'when the song does not change', (tester) async {
     await _pump(tester);
+    final sheets = find.byType(BottomSheet);
+    final menuBefore = tester.getRect(sheets.first);
     await tester.tap(find.text('Lyrics source'));
     await tester.pumpAndSettle();
     expect(find.byType(LyricsForTrackBody), findsOneWidget);
+    expect(sheets, findsNWidgets(2));
+    expect(
+      tester.getRect(sheets.first).width,
+      closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+    );
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(LyricsForTrackBody), findsNothing);
+    expect(sheets, findsOneWidget);
+    expect(tester.getRect(sheets.first).width, closeTo(menuBefore.width, 0.5));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(sheets, findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
   });

@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter/widgets.dart' show BuildContext, VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -20,9 +20,28 @@ abstract interface class SongLyricsEntry {
     AppLocalizations l10n,
   );
 
-  /// Opens "Lyrics for this song" for [id]; it stays on that song whatever
-  /// plays.
-  Future<void> open(BuildContext context, TrackId id);
+  /// Watches the "Lyrics source" subtitle for [id] while a song menu stays
+  /// open, calling [onChanged] with the latest label after stored lyrics facts
+  /// or kept online copies change. Returns a cancel callback run on menu close.
+  VoidCallback watchLabel(
+    AppDatabase db,
+    ProviderContainer container,
+    TrackId id,
+    AppLocalizations l10n,
+    void Function(String? label) onChanged,
+  );
+
+  /// Opens "Lyrics for this song" for [id] over the open menu; it stays on
+  /// that song whatever plays. Returns true when the menu underneath should
+  /// also close (e.g. the user picked online lyrics or opened lyrics settings),
+  /// false to return to the menu. [beforeNavigate] runs before navigating out
+  /// to settings or plugins so any host overlay (such as Song Info) closes
+  /// first, matching `GoAction`.
+  Future<bool> open(
+    BuildContext context,
+    TrackId id, {
+    VoidCallback? beforeNavigate,
+  });
 }
 
 /// The lyrics entry of song menus; null (no row action) until the app

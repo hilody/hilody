@@ -129,15 +129,47 @@ void main() {
         );
         await settle(tester);
         expect(find.text('LRCLIB · 20'), findsOneWidget);
+        if (name == 'mobile') {
+          // Results build lazily and the layout stays pinned (no CustomScrollView).
+          expect(find.byType(PickerResultRow).evaluate().length, lessThan(21));
+          expect(find.byType(CustomScrollView), findsNothing);
+        }
+        final headerTopBefore = tester
+            .getTopLeft(find.text('Choose lyrics'))
+            .dy;
+        final fieldTopBefore = tester.getTopLeft(find.byType(TextField)).dy;
         await tester.scrollUntilVisible(
           find.text('Song n'),
           200,
-          scrollable: find.descendant(
-            of: find.byType(PickerResults),
-            matching: find.byType(Scrollable),
-          ),
+          scrollable: name == 'mobile'
+              ? find
+                    .descendant(
+                      of: find.byType(KSheetPinnedLayout),
+                      matching: find.byType(Scrollable),
+                    )
+                    .last
+              : find.descendant(
+                  of: find.byType(PickerResults),
+                  matching: find.byType(Scrollable),
+                ),
         );
         expect(find.text('NetEase · 1'), findsOneWidget);
+        // Header and search field stay pinned while scrolling results.
+        expect(
+          tester.getTopLeft(find.text('Choose lyrics')).dy,
+          equals(headerTopBefore),
+        );
+        expect(
+          tester.getTopLeft(find.byType(TextField)).dy,
+          equals(fieldTopBefore),
+        );
+        // The 21st row is hit-testable and responds to taps.
+        expect(find.text('Song n').hitTestable(), findsOneWidget);
+        await tester.tap(find.text('Song n'));
+        await settle(tester);
+        if (name == 'mobile') {
+          expect(find.text('Use these lyrics'), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       });
 

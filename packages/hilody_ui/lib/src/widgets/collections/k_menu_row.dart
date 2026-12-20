@@ -46,6 +46,7 @@ class KMenuRowTile extends StatefulWidget {
     this.autofocus = false,
     this.onOpen,
     this.onStay,
+    this.onRunOver,
     this.onAttachNode,
     this.onDetachNode,
     this.open = false,
@@ -59,6 +60,7 @@ class KMenuRowTile extends StatefulWidget {
   final bool open;
   final VoidCallback? onOpen;
   final ValueChanged<VoidCallback>? onStay;
+  final ValueChanged<Future<bool> Function()>? onRunOver;
   final ValueChanged<MenuRowFocusNode>? onAttachNode;
   final ValueChanged<MenuRowFocusNode>? onDetachNode;
 
@@ -147,6 +149,8 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
         ? null
         : row.opens != null
         ? () => widget.onOpen?.call()
+        : row.onRunOver != null
+        ? () => widget.onRunOver?.call(row.onRunOver!)
         : foldable
         ? () => _stay(() => setState(() => _expanded = !_expanded))
         : on != null && !(row.closesOnTap?.call() ?? false)

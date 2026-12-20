@@ -13,7 +13,7 @@ MenuSpec _base({bool useActionBar = true}) => buildSongMenu(
     links: trackLinks(),
     favorite: false,
     selected: false,
-    openLyrics: (_) async {},
+    openLyrics: (_) async => false,
   ),
   const MenuOrigin.list(),
   env(),

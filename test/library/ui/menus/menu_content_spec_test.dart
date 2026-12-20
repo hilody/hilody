@@ -118,6 +118,7 @@ void _expectGroupInvariants(
 }
 
 Future<void> _noop(BuildContext _) async {}
+Future<bool> _noopOver(BuildContext _) async => false;
 
 MenuSpec _localSong({
   MenuOrigin origin = const MenuOrigin.list(),
@@ -139,7 +140,7 @@ MenuSpec _localSong({
     ),
     favorite: false,
     selected: false,
-    openLyrics: _noop,
+    openLyrics: _noopOver,
   ),
   origin,
   env(trash: trash, canReveal: canReveal),
@@ -254,7 +255,7 @@ MenuSpec _remoteTrackMenu({
   favorite: false,
   selected: false,
   inLibrary: inLibrary,
-  openLyrics: _noop,
+  openLyrics: _noopOver,
   facts: isCloud
       ? null
       : OnlineMenuFacts(

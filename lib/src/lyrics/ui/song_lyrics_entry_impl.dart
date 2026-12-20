@@ -1,5 +1,8 @@
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show BuildContext, VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../database/app_database.dart';
@@ -19,6 +22,8 @@ import 'lyrics_for_track_modal.dart';
 import 'lyrics_labels.dart';
 import 'online/online_labels.dart';
 import 'online/online_source_of.dart';
+
+final _log = Logger('lyrics.song_menu_entry');
 
 /// The song menu's "Lyrics source" row: one database read of the song's
 /// choice and kept online copy, then the loader's memory cache. A song not
@@ -100,6 +105,64 @@ class LyricsSongEntry implements SongLyricsEntry {
   );
 
   @override
-  Future<void> open(BuildContext context, TrackId id) =>
-      showLyricsForTrack(context, id, followsPlaying: false);
+  VoidCallback watchLabel(
+    AppDatabase db,
+    ProviderContainer container,
+    TrackId id,
+    AppLocalizations l10n,
+    void Function(String? label) onChanged,
+  ) {
+    var disposed = false;
+    var generation = 0;
+
+    void refresh() {
+      if (disposed) return;
+      final gen = ++generation;
+      unawaited(
+        label(db, container, id, l10n).then(
+          (next) {
+            if (!disposed && gen == generation) onChanged(next);
+          },
+          onError: (Object e, StackTrace s) {
+            _log.warning(
+              'refreshing lyrics label of track ${id.value} failed',
+              e,
+              s,
+            );
+          },
+        ),
+      );
+    }
+
+    void onStreamError(Object e, StackTrace s) {
+      _log.warning('watching lyrics label of track ${id.value} failed', e, s);
+    }
+
+    final factsSub = watchLyricsFacts(
+      db,
+      id,
+    ).skip(1).listen((_) => refresh(), onError: onStreamError);
+    final pinSub = PinStore(db)
+        .watch(id)
+        .skip(1)
+        .listen((_) => refresh(), onError: onStreamError);
+    return () {
+      disposed = true;
+      unawaited(factsSub.cancel());
+      unawaited(pinSub.cancel());
+    };
+  }
+
+  @override
+  Future<bool> open(
+    BuildContext context,
+    TrackId id, {
+    VoidCallback? beforeNavigate,
+  }) => showLyricsForTrack(
+    context,
+    id,
+    followsPlaying: false,
+    stacked: true,
+    beforeNavigate: beforeNavigate,
+  );
 }

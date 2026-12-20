@@ -65,7 +65,7 @@ class PickerDesktop extends ConsumerWidget {
                     selected: candidate?.ref,
                     onResult: (g, m) => controller.select(m.candidate.ref),
                     onSearchOff: () => controller.searchDisabled(),
-                    closePicker: actions.close,
+                    closePicker: actions.closeForNavigation ?? actions.close,
                   ),
                 ),
                 VerticalDivider(width: 1, color: scheme.outlineVariant),

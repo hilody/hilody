@@ -489,7 +489,23 @@ void main() {
         await menuLoads(tester);
         await tester.tap(find.text('Lyrics source'));
         await tester.pumpAndSettle();
-        await expectPinnedThenReleased(tester);
+        // Lyrics source opens stacked over the song menu: header stays pinned
+        // across the lyrics modal, stays pinned after the first Esc returns to
+        // the song menu, and releases once the second Esc closes the menu.
+        expect(find.byType(LyricsForTrackBody), findsOneWidget);
+        await tester.pump(const Duration(seconds: 6));
+        expect(fade(tester).opacity, 1);
+        await _key(tester, LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(LyricsForTrackBody), findsNothing);
+        expect(find.text('Lyrics source'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 6));
+        expect(fade(tester).opacity, 1);
+        await _key(tester, LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text('Lyrics source'), findsNothing);
+        await hideAfter(tester);
+        expect(fade(tester).opacity, 0);
       });
 
       testWidgets('Now Playing closing under the open modal ends cleanly', (
