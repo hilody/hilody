@@ -20,6 +20,7 @@ class PickerResults extends StatelessWidget {
     required this.onResult,
     required this.onSearchOff,
     required this.closePicker,
+    this.controller,
   });
 
   final PickerView view;
@@ -31,6 +32,10 @@ class PickerResults extends StatelessWidget {
   /// Asks the sources that are off, now.
   final VoidCallback onSearchOff;
   final bool Function() closePicker;
+
+  /// Optional controller so enclosing layouts (like [KSheetPinnedLayout]) can
+  /// preserve scroll position across layout changes.
+  final ScrollController? controller;
 
   static bool _hasContent(PickerGroup g) => switch (g.part.phase) {
     SourceSearchPhase.empty => false,
@@ -115,6 +120,7 @@ class PickerResults extends StatelessWidget {
     final selectable = FormFactor.of(context) == FormFactor.desktop;
     final entries = _entriesOf(view, visible);
     return ListView.builder(
+      controller: controller,
       padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
       itemCount: entries.length,
       itemBuilder: (context, index) => _buildEntry(

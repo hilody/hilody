@@ -59,12 +59,13 @@ class PickerMobile extends ConsumerWidget {
           ),
         ],
       ),
-      pinnedBody: PickerResults(
+      pinnedBuilder: (_, scrollController) => PickerResults(
         view: view,
         selected: null,
         onResult: onResult,
         onSearchOff: () => controller.searchDisabled(),
         closePicker: closePicker,
+        controller: scrollController,
       ),
       unpinnedSlivers: PickerResults.slivers(
         context,

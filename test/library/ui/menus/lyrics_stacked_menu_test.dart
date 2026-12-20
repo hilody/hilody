@@ -1338,6 +1338,76 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'K3: crossing pin threshold by hiding or showing keyboard preserves last match visibility',
+      (tester) async {
+        final script = SearchScript()
+          ..enabled = ['lrclib']
+          ..answers['*'] = {
+            'lrclib': results([
+              for (var i = 0; i < 20; i++)
+                candidate('lrclib', 'r$i', title: 'Match $i'),
+            ]),
+          };
+        final host = await _pumpHost(
+          tester,
+          size: const Size(800, 400),
+          topInset: 24,
+          script: script,
+        );
+        unawaited(_openSongMenu(host.context));
+        await pumpMenu(tester);
+
+        await tester.ensureVisible(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Find lyrics online…'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+
+        final scrollForm = find.descendant(
+          of: find.byType(KSheetPinnedLayout),
+          matching: find.byType(CustomScrollView),
+        );
+
+        // Open keyboard -> unpinned scroll form, scroll to the last match.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+        await tester.pumpAndSettle();
+        expect(scrollForm, findsOneWidget);
+
+        final lastMatch = find.text('Match 19');
+        await tester.scrollUntilVisible(
+          lastMatch,
+          120,
+          scrollable: find
+              .descendant(
+                of: find.byType(LyricsPickerHost),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        expect(lastMatch.hitTestable(), findsOneWidget);
+
+        // Hide keyboard -> crosses to pinned form; last match stays visible
+        // without scrolling a second time.
+        tester.view.viewInsets = FakeViewPadding.zero;
+        await tester.pumpAndSettle();
+        expect(scrollForm, findsNothing);
+        expect(lastMatch.hitTestable(), findsOneWidget);
+
+        // Re-open keyboard -> crosses back to unpinned form; last match stays
+        // visible without scrolling a second time.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+        await tester.pumpAndSettle();
+        expect(scrollForm, findsOneWidget);
+        expect(lastMatch.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   testWidgets(

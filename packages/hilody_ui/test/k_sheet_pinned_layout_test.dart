@@ -25,7 +25,8 @@ void main() {
                   TextField(controller: controller, focusNode: focusNode),
                 ],
               ),
-              pinnedBody: ListView.builder(
+              pinnedBuilder: (_, scrollController) => ListView.builder(
+                controller: scrollController,
                 itemCount: 30,
                 itemBuilder: (_, i) =>
                     SizedBox(height: 48, child: Text('Row $i')),
@@ -53,25 +54,79 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).last,
       );
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Row 25')),
+        alignment: 0.5,
+      );
+      await tester.pump();
       expect(
         tester.getTopLeft(find.text('Pinned Header')).dy,
         equals(headerTopBefore),
       );
 
       // Shrink below threshold: header folds into the single CustomScrollView
-      // while preserving TextField state and focus via the stable GlobalKey.
+      // while preserving TextField state, focus, and scroll position.
       await tester.pumpWidget(build(150));
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(controller.text, 'initial');
       expect(focusNode.hasFocus, isTrue);
+      expect(find.text('Row 25').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
+  testWidgets(
+    'K3: crossing pin threshold preserves scroll position in both directions without re-scrolling',
+    (tester) async {
+      Widget build(double height) => MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            height: height,
+            child: KSheetPinnedLayout(
+              minPinnedHeight: 300,
+              header: const SizedBox(height: 100, child: Text('Pinned Header')),
+              pinnedBuilder: (_, scrollController) => ListView.builder(
+                controller: scrollController,
+                itemCount: 30,
+                itemBuilder: (_, i) =>
+                    SizedBox(height: 48, child: Text('Row $i')),
+              ),
+              unpinnedSlivers: [
+                SliverList.builder(
+                  itemCount: 30,
+                  itemBuilder: (_, i) =>
+                      SizedBox(height: 48, child: Text('Row $i')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      // Start unpinned (short), scroll all the way to the last row.
+      await tester.pumpWidget(build(180));
       await tester.scrollUntilVisible(
-        find.text('Row 25'),
-        100,
+        find.text('Row 29'),
+        120,
         scrollable: find.byType(Scrollable).first,
       );
-      expect(find.text('Row 25').hitTestable(), findsOneWidget);
+      await tester.ensureVisible(find.text('Row 29'));
+      await tester.pump();
+      expect(find.text('Row 29').hitTestable(), findsOneWidget);
+
+      // Expand above threshold -> pinned; Row 29 remains visible with no extra scroll.
+      await tester.pumpWidget(build(500));
+      await tester.pump();
+      expect(find.byType(CustomScrollView), findsNothing);
+      expect(find.text('Row 29').hitTestable(), findsOneWidget);
+
+      // Shrink back below threshold -> unpinned; Row 29 remains visible with no extra scroll.
+      await tester.pumpWidget(build(180));
+      await tester.pump();
+      expect(find.byType(CustomScrollView), findsOneWidget);
+      expect(find.text('Row 29').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
