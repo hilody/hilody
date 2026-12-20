@@ -28,13 +28,13 @@ import '../menus/menu_fixtures.dart';
 /// The info route over a plain app: details, favorites and the settings are
 /// fed by the test.
 class InfoHarness {
-  InfoHarness._();
+  InfoHarness._(this.fileManager);
 
   final details = StreamController<SongDetails?>();
   final favoriteIds = StreamController<Set<TrackId>>();
   final favorites = FakeFavorites(set: true);
   final settings = MemorySettingsStore();
-  final fileManager = FakeFileManager();
+  final FakeFileManager fileManager;
   final registry = ExtensionRegistry();
   Future<void>? opened;
 
@@ -62,8 +62,9 @@ Future<InfoHarness> pumpInfo(
   TrackInfo? info,
   String? group,
   void Function()? beforeNavigate,
+  Locale? locale,
 }) async {
-  final h = InfoHarness._();
+  final h = InfoHarness._(FakeFileManager(canReveal: canReveal));
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -130,21 +131,27 @@ Future<InfoHarness> pumpInfo(
         libraryMembershipProvider.overrideWithValue(_LocalMembership()),
         settingsStoreProvider.overrideWithValue(h.settings),
         extensionRegistryProvider.overrideWithValue(h.registry),
-        fileManagerProvider.overrideWithValue(
-          FakeFileManager(canReveal: canReveal),
-        ),
+        fileManagerProvider.overrideWithValue(h.fileManager),
         ...overrides,
       ],
       child: routed
           ? MaterialApp.router(
+              locale: locale,
               theme: theme,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
               supportedLocales: AppLocalizations.supportedLocales,
               routerConfig: h.router,
             )
           : MaterialApp(
+              locale: locale,
               theme: theme,
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
               supportedLocales: AppLocalizations.supportedLocales,
               home: home,
             ),

@@ -4,6 +4,7 @@ import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
 import '../browse/menu_targets.dart';
+import '../tags/extra_tags.dart' show ReplayGainKind;
 import 'release_date.dart';
 
 /// Whether the file was seen in the last complete scan; `remote` for a song of
@@ -53,6 +54,12 @@ class SongDetails {
     this.sampleRate,
     this.bitDepth,
     this.channels,
+    this.rgTrackGain,
+    this.rgTrackKind,
+    this.rgTrackPeak,
+    this.rgAlbumGain,
+    this.rgAlbumKind,
+    this.rgAlbumPeak,
     this.path,
     this.remote,
     this.sourceName,
@@ -131,6 +138,12 @@ class SongDetails {
   final int? sampleRate;
   final int? bitDepth;
   final int? channels;
+  final double? rgTrackGain;
+  final ReplayGainKind? rgTrackKind;
+  final double? rgTrackPeak;
+  final double? rgAlbumGain;
+  final ReplayGainKind? rgAlbumKind;
+  final double? rgAlbumPeak;
 
   /// Absolute path without a CUE `#n` suffix; null when the source has no
   /// mounted local root.
@@ -197,6 +210,12 @@ class SongDetails {
     sampleRate,
     bitDepth,
     channels,
+    rgTrackGain,
+    rgTrackKind,
+    rgTrackPeak,
+    rgAlbumGain,
+    rgAlbumKind,
+    rgAlbumPeak,
     path,
     remote,
     folder,

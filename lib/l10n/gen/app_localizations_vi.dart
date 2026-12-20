@@ -2217,6 +2217,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryInfoReplayGain => 'ReplayGain';
 
   @override
+  String libraryInfoReplayGainTrack(String gain) {
+    return 'Bài $gain dB';
+  }
+
+  @override
+  String libraryInfoReplayGainAlbum(String gain) {
+    return 'Album $gain dB';
+  }
+
+  @override
+  String libraryInfoReplayGainR128(String value) {
+    return '$value (R128)';
+  }
+
+  @override
   String get libraryInfoMusicFolder => 'Thư mục nhạc';
 
   @override

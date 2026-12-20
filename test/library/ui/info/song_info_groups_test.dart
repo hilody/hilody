@@ -4,7 +4,11 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/domain/info/release_date.dart';
 import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart'
+    show ReplayGainKind;
 import 'package:hilody/src/library/ui/info/song_info_formats.dart';
+import 'package:hilody/src/library/ui/info/song_info_other_rows.dart'
+    show formatReplayGainDb;
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/info/song_info_groups.dart';
 import 'package:hilody/src/library/ui/info/song_info_notice.dart';
@@ -132,7 +136,15 @@ void main() {
       expect(rows[InfoRowId.sampleRate]!.value, '96 kHz');
       expect(rows[InfoRowId.bitDepth]!.value, '24-bit');
       expect(rows[InfoRowId.channels]!.value, 'Stereo');
-      expect(rows[InfoRowId.replayGain]!.soon, isTrue);
+      expect(rows[InfoRowId.replayGain]!.soon, isFalse);
+      expect(
+        rows[InfoRowId.replayGain]!.copyText,
+        'Track \u22127.2 dB · Album \u22126.8 dB',
+      );
+      expect(
+        rows[InfoRowId.replayGain]!.value,
+        'Track\u00A0\u22127.2\u00A0dB\u00A0· Album\u00A0\u22126.8\u00A0dB',
+      );
     });
 
     test('file rows', () {
@@ -178,12 +190,12 @@ void main() {
           .where((r) => r.empty)
           .map((r) => r.id)
           .toSet();
-      expect(empties, isNot(contains(InfoRowId.replayGain)));
+      expect(empties, contains(InfoRowId.replayGain));
       expect(empties, isNot(contains(InfoRowId.rating)));
       expect(songInfoEmptyCount(_en, d, _now, desktop: true), empties.length);
       // artists, album, album artist, genre, composer, released, track, disc,
-      // language, comment, duration, bitrate, rate, depth, channels, size,
-      // modified, last played, music folder
+      // language, comment, duration, bitrate, rate, depth, channels,
+      // replayGain, size, modified, last played, music folder
       expect(empties, containsAll([InfoRowId.artists, InfoRowId.lastPlayed]));
     });
 
@@ -407,5 +419,107 @@ void main() {
     expect(rows[InfoRowId.artists]!.label, 'Nghệ sĩ');
     expect(rows[InfoRowId.plays]!.value, '19 lần');
     expect(rows[InfoRowId.bitrate]!.value, '2304 kbps (trung bình)');
+    expect(
+      rows[InfoRowId.replayGain]!.copyText,
+      'Bài \u22127,2 dB · Album \u22126,8 dB',
+    );
+  });
+
+  group('ReplayGain row', () {
+    test('formats dB with U+2212 minus, plus for positive, and 0 for -0', () {
+      expect(formatReplayGainDb(-7.21, 'vi'), '\u22127,2');
+      expect(formatReplayGainDb(-7.21, 'en'), '\u22127.2');
+      expect(formatReplayGainDb(1.52, 'vi'), '+1,5');
+      expect(formatReplayGainDb(1.52, 'en'), '+1.5');
+      expect(formatReplayGainDb(0.0, 'vi'), '0,0');
+      expect(formatReplayGainDb(-0.04, 'vi'), '0,0');
+      expect(formatReplayGainDb(-0.004, 'en'), '0.0');
+    });
+
+    test('renders track only, album only, R128, mixed, and zero/positive', () {
+      final trackOnly = fullDetails(
+        rgTrackGain: -7.21,
+        rgTrackKind: ReplayGainKind.rg,
+        rgTrackPeak: null,
+        rgAlbumGain: null,
+        rgAlbumKind: null,
+        rgAlbumPeak: null,
+      );
+      expect(
+        _rows(_groups(trackOnly, l10n: _vi))[InfoRowId.replayGain]!.copyText,
+        'Bài \u22127,2 dB',
+      );
+      expect(
+        _rows(_groups(trackOnly, l10n: _en))[InfoRowId.replayGain]!.copyText,
+        'Track \u22127.2 dB',
+      );
+
+      final r128Both = fullDetails(
+        rgTrackGain: -10.0,
+        rgTrackKind: ReplayGainKind.r128,
+        rgTrackPeak: null,
+        rgAlbumGain: -9.38,
+        rgAlbumKind: ReplayGainKind.r128,
+        rgAlbumPeak: null,
+      );
+      expect(
+        _rows(_groups(r128Both, l10n: _vi))[InfoRowId.replayGain]!.copyText,
+        'Bài \u221210,0 dB (R128) · Album \u22129,4 dB (R128)',
+      );
+      expect(
+        _rows(_groups(r128Both, l10n: _en))[InfoRowId.replayGain]!.copyText,
+        'Track \u221210.0 dB (R128) · Album \u22129.4 dB (R128)',
+      );
+
+      final mixed = fullDetails(
+        rgTrackGain: -7.21,
+        rgTrackKind: ReplayGainKind.rg,
+        rgAlbumGain: -9.38,
+        rgAlbumKind: ReplayGainKind.r128,
+      );
+      expect(
+        _rows(_groups(mixed, l10n: _vi))[InfoRowId.replayGain]!.copyText,
+        'Bài \u22127,2 dB · Album \u22129,4 dB (R128)',
+      );
+
+      final zeroAndPos = fullDetails(
+        rgTrackGain: -0.04,
+        rgTrackKind: ReplayGainKind.rg,
+        rgAlbumGain: 1.52,
+        rgAlbumKind: ReplayGainKind.rg,
+      );
+      expect(
+        _rows(_groups(zeroAndPos, l10n: _vi))[InfoRowId.replayGain]!.copyText,
+        'Bài 0,0 dB · Album +1,5 dB',
+      );
+    });
+
+    test('peak-only counts as empty and online songs never have the row', () {
+      final peakOnly = fullDetails(
+        rgTrackGain: null,
+        rgTrackKind: null,
+        rgTrackPeak: 0.98,
+        rgAlbumGain: null,
+        rgAlbumKind: null,
+        rgAlbumPeak: 0.99,
+      );
+      expect(
+        _rows(_groups(peakOnly)).containsKey(InfoRowId.replayGain),
+        isFalse,
+      );
+      final shown = _rows(_groups(peakOnly, showEmpty: true));
+      expect(shown[InfoRowId.replayGain]!.empty, isTrue);
+      expect(shown[InfoRowId.replayGain]!.value, isNull);
+
+      final online = onlineDetails(
+        rgTrackGain: -7.21,
+        rgTrackKind: ReplayGainKind.rg,
+      );
+      expect(
+        _rows(_groups(online, showEmpty: true))
+            .containsKey(InfoRowId.replayGain),
+        isFalse,
+      );
+    });
   });
 }

@@ -1,6 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart'
+    show ReplayGainKind;
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +49,11 @@ void _expectOnTop(WidgetTester tester, Finder finder) {
 }
 
 void main() {
+  setUpAll(() async {
+    await initializeDateFormatting('en');
+    await initializeDateFormatting('vi');
+  });
+
   group('toast', () {
     for (final (name, size) in [
       ('page', const Size(390, 2600)),
@@ -183,9 +191,49 @@ void main() {
     testWidgets('a soon row is never copied', (tester) async {
       _watchClipboard(tester);
       await pumpInfo(tester, initial: fullDetails(id: 7));
-      await tester.longPress(find.text('ReplayGain'));
+      await tester.longPress(find.text('Rating'));
       await tester.pump();
       expect(_copied(tester), isEmpty);
+    });
+
+    testWidgets('ReplayGain copies plain spaces', (tester) async {
+      _watchClipboard(tester);
+      await pumpInfo(tester, initial: fullDetails(id: 7));
+      await tester.longPress(find.text('ReplayGain'));
+      await tester.pump();
+      expect(_copied(tester), ['Track \u22127.2 dB · Album \u22126.8 dB']);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('ReplayGain renders vi R128 labels', (tester) async {
+      await pumpInfo(
+        tester,
+        locale: const Locale('vi'),
+        initial: fullDetails(
+          id: 7,
+          rgTrackGain: -7.21,
+          rgTrackKind: ReplayGainKind.rg,
+          rgAlbumGain: -9.38,
+          rgAlbumKind: ReplayGainKind.r128,
+        ),
+      );
+      expect(
+        find.text(
+          'Bài\u00A0\u22127,2\u00A0dB\u00A0· Album\u00A0\u22129,4\u00A0dB\u00A0(R128)',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('absent ReplayGain is hidden until the eye turns on', (
+      tester,
+    ) async {
+      final h = await pumpInfo(tester, initial: bareDetails());
+      expect(find.text('ReplayGain'), findsNothing);
+      h.settings.write('library.song_info_show_empty', true);
+      await tester.pump();
+      expect(find.text('ReplayGain'), findsOneWidget);
+      expect(find.text('Unknown'), findsWidgets);
     });
   });
 
@@ -221,7 +269,7 @@ void main() {
       );
       await tester.tap(byIconButton('Show in file manager'));
       await tester.pump();
-      expect(h.fileManager.revealed, isEmpty); // the harness fake is unused
+      expect(h.fileManager.revealed, ['/home/u/Music/Blue/01 - Song.flac']);
       expect(byIconButton('Go to folder'), findsOneWidget);
     });
 
@@ -260,11 +308,9 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('ratings and ReplayGain read "Coming soon" and are dimmed', (
-      tester,
-    ) async {
+    testWidgets('rating reads "Coming soon" and is dimmed', (tester) async {
       await pumpInfo(tester, initial: fullDetails(id: 7));
-      expect(find.text('Coming soon'), findsNWidgets(2));
+      expect(find.text('Coming soon'), findsOneWidget);
     });
 
     testWidgets('a song never played reads "Never played"; counts are 0', (
