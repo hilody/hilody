@@ -158,6 +158,12 @@ const KNOWN_PARTICLES: &[&str] = &[
 /// (`daegwallyeong`).
 const NIEUN_RIEUL_NN_SUFFIXES: &[char] = &['량', '란', '력', '론', '료', '류', '례'];
 
+/// Two-syllable words that keep `[ㄹㄹ]` even after a prefix (대혼란 [대홀란], 신한류 [신할류]).
+const NIEUN_RIEUL_LATERAL_WORDS: &[&str] = &[
+    "혼란", "한류", "반란", "논란", "분란", "곤란", "문란", "산란", "근력", "전력", "권력", "진료",
+    "원료", "분량", "인류", "난류", "온류",
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Syllable {
     lead: u8,
@@ -652,6 +658,10 @@ fn apply_nieun_rieul_nn_exceptions(word: &str, syls: &mut [Syllable]) {
         if !NIEUN_RIEUL_NN_SUFFIXES.contains(&syls[i].original) {
             continue;
         }
+        let pair: String = [syls[i - 1].original, syls[i].original].iter().collect();
+        if NIEUN_RIEUL_LATERAL_WORDS.contains(&pair.as_str()) {
+            continue;
+        }
         let after = if i + 1 < char_bytes.len() {
             &word[char_bytes[i + 1]..]
         } else {
@@ -801,6 +811,9 @@ mod tests {
             ("분량", "bullyang"),
             ("혼란", "hollan"),
             ("대관령", "daegwallyeong"),
+            // A prefix before a lexical ㄴ+ㄹ word keeps it lateral.
+            ("대혼란", "daehollan"),
+            ("신한류", "sinhallyu"),
         ];
         for (src, want) in cases {
             assert_eq!(romanize(src), want, "input: {src}");
