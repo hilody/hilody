@@ -855,6 +855,30 @@ void main() {
     );
 
     testWidgets(
+      'm1: track change while stacked picker is open closes both picker and menu',
+      (tester) async {
+        final host = await _pumpHost(tester);
+        unawaited(_openSongMenu(host.context, followsPlaying: true));
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+        expect(find.byType(LyricsPickerHost), findsOneWidget);
+        expect(find.byType(MenuHeaderView), findsOneWidget);
+
+        host.play(2);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LyricsPickerHost), findsNothing);
+        expect(find.byType(LyricsForTrackBody), findsNothing);
+        expect(find.byType(MenuHeaderView), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+      },
+    );
+
+    testWidgets(
       'no-pump Find online replacement followed by immediate pop throws no disposed-notifier error and completes once',
       (tester) async {
         final host = await _pumpHost(tester);
