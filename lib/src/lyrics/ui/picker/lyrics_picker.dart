@@ -19,11 +19,7 @@ const double _dialogWidth = 780;
 /// the sources that are on at once; the ones that are off are asked only when
 /// the user taps Tìm.
 ///
-/// [onBack] runs when the user taps ← (and on Back / Esc / Cancel) after
-/// closing this picker: callers that opened the picker directly without
-/// "Lời cho bài này" underneath pass it to open "Lời cho bài này". When opened
-/// as a [stacked] child over "Lời cho bài này", omit [onBack] so ←, Back, Esc,
-/// ✕ and Cancel simply pop the picker back to the modal underneath.
+/// When [stacked], ←, Back, Esc, ✕ and Cancel return to the modal below.
 /// [use] is what "Dùng lời này" does with the chosen result; the default
 /// keeps it as the song's own copy. With [followsPlaying], a track change or
 /// playback stop closes the picker once. While any route covers it (including
@@ -32,7 +28,6 @@ const double _dialogWidth = 780;
 Future<PickedLyrics?> showLyricsPicker(
   BuildContext context,
   TrackId trackId, {
-  VoidCallback? onBack,
   VoidCallback? onNavigate,
   PickerUse? use,
   bool followsPlaying = false,
@@ -41,7 +36,6 @@ Future<PickedLyrics?> showLyricsPicker(
 }) {
   Widget content(BuildContext _) => LyricsPickerHost(
     trackId: trackId,
-    onBack: onBack,
     onNavigate: onNavigate,
     use: use,
     followsPlaying: followsPlaying,
@@ -65,7 +59,6 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
   const LyricsPickerHost({
     super.key,
     required this.trackId,
-    this.onBack,
     this.onNavigate,
     this.use,
     this.followsPlaying = false,
@@ -73,7 +66,6 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
   });
 
   final TrackId trackId;
-  final VoidCallback? onBack;
   final VoidCallback? onNavigate;
   final PickerUse? use;
   final bool followsPlaying;
@@ -105,12 +97,7 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
     if (closing) return;
     final route = ModalRoute.of(context);
     if (route == null || !route.isActive || !route.isCurrent) return;
-    if (!requestModalClose()) return;
-    final onBack = widget.onBack;
-    if (onBack == null) return;
-    // After the pop has started: the next modal opens over the same
-    // navigator, so its context outlives this one.
-    WidgetsBinding.instance.addPostFrameCallback((_) => onBack());
+    requestModalClose();
   }
 
   void _pick(PickedLyrics picked) {
@@ -143,21 +130,15 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
       close: requestModalClose,
       closeForNavigation: _closeForNavigation,
       back: _back,
-      showBack: widget.stacked || widget.onBack != null,
+      showBack: widget.stacked,
       pick: _pick,
     );
-    return PopScope(
-      canPop: widget.onBack == null || closing,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
-      child: Semantics(
-        scopesRoute: true,
-        explicitChildNodes: true,
-        child: FormFactor.of(context) == FormFactor.desktop
-            ? PickerDesktop(trackId: widget.trackId, actions: actions)
-            : PickerMobile(trackId: widget.trackId, actions: actions),
-      ),
+    return Semantics(
+      scopesRoute: true,
+      explicitChildNodes: true,
+      child: FormFactor.of(context) == FormFactor.desktop
+          ? PickerDesktop(trackId: widget.trackId, actions: actions)
+          : PickerMobile(trackId: widget.trackId, actions: actions),
     );
   }
 }

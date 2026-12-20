@@ -39,6 +39,7 @@ void main() {
         script: _script(),
         overrides: _sources(),
         size: const Size(400, 800),
+        withBack: false,
       );
       await settle(tester);
 
@@ -95,6 +96,7 @@ void main() {
         script: _script(),
         overrides: _sources(),
         size: const Size(400, 800),
+        withBack: false,
       );
       await settle(tester);
 

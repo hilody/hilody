@@ -37,11 +37,7 @@ bool kRouteIsSheet(BuildContext context) =>
 /// When [stacked] is true on [FormFactor.mobile], this sheet opens as a stacked
 /// child over an open parent sheet: its barrier is transparent (still
 /// dismissible), its height leaves room for the parent's peek strip, and the
-/// parent recedes behind it. When [replace] is given, this modal animates in
-/// via `Navigator.pushReplacement` (instant under reduced motion) to replace
-/// that exact route without un-receding the parent; if [replace] is no longer
-/// active and current on the target navigator, this is a no-op returning
-/// `Future.value(null)` (indistinguishable from a user dismissal).
+/// parent recedes behind it.
 Future<T?> showKSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -54,7 +50,6 @@ Future<T?> showKSheet<T>(
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
   bool stacked = false,
-  Route<dynamic>? replace,
   ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   if (FormFactor.of(context) == FormFactor.desktop) {
@@ -67,7 +62,6 @@ Future<T?> showKSheet<T>(
       maxHeightFraction: desktopMaxHeight == null ? maxHeightFraction : null,
       returnFocus: returnFocus,
       busy: busy,
-      replace: replace,
       onRoutePushed: onRoutePushed,
     );
   }
@@ -81,7 +75,6 @@ Future<T?> showKSheet<T>(
     returnFocus: returnFocus,
     busy: busy,
     stacked: stacked,
-    replace: replace,
     onRoutePushed: onRoutePushed,
   );
 }

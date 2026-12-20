@@ -22,7 +22,6 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
   KStackedDialogRoute({
     required ColorScheme scheme,
     required bool initialDesktop,
-    required this.isDialogReplacement,
     required bool reduceMotion,
     required CapturedThemes capturedThemes,
     required WidgetBuilder builder,
@@ -59,9 +58,6 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
   final ColorScheme _scheme;
   bool _desktopSurface;
   KStackedSheetRoute<dynamic>? _prevMobileSheet;
-
-  @override
-  final bool isDialogReplacement;
 
   void _syncDesktop(bool value) {
     if (_desktopSurface == value) return;
@@ -157,33 +153,23 @@ Future<T?> kShowDialogRoute<T>(
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
-  Route<dynamic>? replace,
   ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
   final desktop = FormFactor.of(context) == FormFactor.desktop;
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
-  if (replace != null &&
-      (!replace.isActive ||
-          !replace.isCurrent ||
-          !identical(replace.navigator, navigator))) {
-    return Future<T?>.value(null);
-  }
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   final route = KStackedDialogRoute<T>(
     scheme: scheme,
     initialDesktop: desktop,
-    isDialogReplacement: replace != null,
     reduceMotion: reduce,
     capturedThemes: themes,
     builder: builder,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     busy: busy,
   );
-  final Future<T?> result = replace != null
-      ? navigator.pushReplacement<T, Object?>(route)
-      : navigator.push<T>(route);
+  final result = navigator.push<T>(route);
   onRoutePushed?.call(route);
   return kReturnFocusAfter<T>(result, returnFocus);
 }
@@ -221,7 +207,6 @@ Future<T?> kShowDialogCard<T>(
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
-  Route<dynamic>? replace,
   ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   assert(
@@ -233,7 +218,6 @@ Future<T?> kShowDialogCard<T>(
     useRootNavigator: useRootNavigator,
     returnFocus: returnFocus,
     busy: busy,
-    replace: replace,
     onRoutePushed: onRoutePushed,
     builder: (context) {
       final height = maxHeightFraction == null
@@ -306,22 +290,14 @@ Future<T?> kShowBottomSheet<T>(
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
   bool stacked = false,
-  Route<dynamic>? replace,
   ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final localizations = MaterialLocalizations.of(context);
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
-  if (replace != null &&
-      (!replace.isActive ||
-          !replace.isCurrent ||
-          !identical(replace.navigator, navigator))) {
-    return Future<T?>.value(null);
-  }
   final route = KStackedSheetRoute<T>(
     scheme: scheme,
     stacked: stacked,
-    isReplacement: replace != null,
     capturedThemes: InheritedTheme.capture(
       from: context,
       to: navigator.context,
@@ -353,9 +329,7 @@ Future<T?> kShowBottomSheet<T>(
       return KBusyModalScope(busy: busy, blockDrag: true, child: scoped);
     },
   );
-  final Future<T?> result = replace != null
-      ? navigator.pushReplacement<T, Object?>(route)
-      : navigator.push<T>(route);
+  final result = navigator.push<T>(route);
   onRoutePushed?.call(route);
   return kReturnFocusAfter<T>(result, returnFocus);
 }

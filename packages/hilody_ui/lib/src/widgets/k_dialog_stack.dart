@@ -45,10 +45,6 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   /// (false for mobile bottom sheets and full-screen overlay pages).
   bool get isDesktopDialogSurface;
 
-  /// Whether this route was pushed via `Navigator.pushReplacement` to replace
-  /// an existing stacked child dialog without un-receding the parent.
-  bool get isDialogReplacement => false;
-
   bool get _isSelfLeaving {
     final status = animation?.status;
     return status == AnimationStatus.reverse ||
@@ -220,29 +216,13 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
       final dialogNext = nextRoute is KDesktopDialogStackMixin<dynamic>
           ? nextRoute
           : null;
-      if (dialogNext != null &&
-          dialogNext.isDialogReplacement &&
-          hasDesktopDialogBelow &&
-          !identical(_replacingDialog, dialogNext)) {
-        // This child dialog is being replaced in place: keep the parent
-        // smoothly receded underneath.
-        _nextDialog = null;
-        (_prevDialog ?? _replacingDialogOwner)?._beginDialogReplacement(
-          dialogNext,
-        );
-        _syncDialogListeners();
-        _dialogVisualChange.ping();
-        return;
-      }
       if (dialogNext != null && identical(_replacingDialog, dialogNext)) {
         _nextDialog = dialogNext;
         if (dialogNext.animation?.status == AnimationStatus.completed) {
           _detachDialogReplacement();
         }
       } else if (!identical(_nextDialog, modalNext)) {
-        if (dialogNext != null &&
-            (dialogRecedeProgress > 0.0 ||
-                (dialogNext.isDialogReplacement && _nextDialog != null))) {
+        if (dialogNext != null && dialogRecedeProgress > 0.0) {
           _beginDialogReplacement(dialogNext);
         } else {
           _detachDialogReplacement();

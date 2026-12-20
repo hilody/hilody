@@ -44,6 +44,30 @@ Future<BuildContext> _pumpHost(
   return rootContext;
 }
 
+// Exercise the low-level replacement transition directly. The public sheet
+// helper only pushes children, and stale callers must validate their own route.
+Future<void> _replaceCurrent(
+  BuildContext context,
+  Route<dynamic>? route,
+  WidgetBuilder builder,
+) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  if (route == null ||
+      !route.isActive ||
+      !route.isCurrent ||
+      !identical(route.navigator, navigator)) {
+    return;
+  }
+  await navigator.pushReplacement(
+    KStackedSheetRoute<void>(
+      scheme: Theme.of(context).colorScheme,
+      stacked: true,
+      isReplacement: true,
+      builder: builder,
+    ),
+  );
+}
+
 void main() {
   testWidgets(
     'F3-6 single light barrier paints above picker and below dialog',
@@ -447,12 +471,10 @@ void main() {
               builder: (c1) => SizedBox(
                 height: 220,
                 child: TextButton(
-                  onPressed: () => showKSheet<void>(
+                  onPressed: () => _replaceCurrent(
                     c1,
-                    stacked: true,
-                    replace: ModalRoute.of(c1),
-                    builder: (_) =>
-                        const SizedBox(height: 400, child: Text('replaced')),
+                    ModalRoute.of(c1),
+                    (_) => const SizedBox(height: 400, child: Text('replaced')),
                   ),
                   child: const Text('swap'),
                 ),
@@ -493,7 +515,7 @@ void main() {
   );
 
   testWidgets(
-    'C1/m4: showKSheet(replace:) refuses to replace a popped or covered route',
+    'C1/m4: the replacement caller refuses to replace a popped or covered route',
     (t) async {
       final ctx = await _pumpHost(t);
       Route<dynamic>? childRoute;
@@ -528,11 +550,10 @@ void main() {
       );
       await t.pumpAndSettle();
 
-      await showKSheet<void>(
+      await _replaceCurrent(
         ctx,
-        stacked: true,
-        replace: childRoute,
-        builder: (_) => const SizedBox(height: 180, child: Text('wrong')),
+        childRoute,
+        (_) => const SizedBox(height: 180, child: Text('wrong')),
       );
       await t.pumpAndSettle();
       expect(find.text('cover'), findsOneWidget);
@@ -542,11 +563,10 @@ void main() {
       nav.pop();
       await t.pumpAndSettle();
       nav.pop();
-      await showKSheet<void>(
+      await _replaceCurrent(
         ctx,
-        stacked: true,
-        replace: childRoute,
-        builder: (_) => const SizedBox(height: 180, child: Text('wrong')),
+        childRoute,
+        (_) => const SizedBox(height: 180, child: Text('wrong')),
       );
       await t.pumpAndSettle();
       expect(find.text('parent'), findsOneWidget);
