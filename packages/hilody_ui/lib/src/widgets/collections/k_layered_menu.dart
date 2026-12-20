@@ -75,6 +75,7 @@ class _MenuBody extends StatefulWidget {
 class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   late final List<MenuLevel> _stack = [MenuLevel(widget.root)];
   final List<KMenuSubSheetRoute> _subRoutes = [];
+  final _stackVersion = ValueNotifier<int>(0);
   late bool _keyboard = widget.viaKeyboard;
   final _wrapper = FocusNode(debugLabel: 'KLayeredMenu', skipTraversal: true);
   NavigatorState? _navigator;
@@ -92,6 +93,11 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     _navigator = Navigator.of(context, rootNavigator: true);
   }
 
+  void _mutateStack(VoidCallback mutate) {
+    setState(mutate);
+    _stackVersion.value++;
+  }
+
   void _push(MenuLevel source, KMenuRow row) {
     if (closing ||
         _overRunning ||
@@ -100,7 +106,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       return;
     }
     final level = MenuLevel(row.opens!, openerId: menuRowId(row));
-    setState(() => _stack.add(level));
+    _mutateStack(() => _stack.add(level));
     if (_isDesktop) {
       _focusAfterNavigation();
       return;
@@ -119,7 +125,21 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
         bindings: kMenuHeaderBindings(page: level.page, sub: true),
         onKey: _onKey,
         onMouseDown: () => _keyboard = false,
-        child: _panelForLevel(level, isSub: true, autofocus: _keyboard),
+        child: ValueListenableBuilder<int>(
+          valueListenable: _stackVersion,
+          builder: (_, _, _) {
+            final idx = _stack.indexOf(level);
+            final childOpenerId = idx >= 0
+                ? _stack.elementAtOrNull(idx + 1)?.openerId
+                : null;
+            return _panelForLevel(
+              level,
+              isSub: true,
+              autofocus: _keyboard,
+              openRowId: childOpenerId,
+            );
+          },
+        ),
       ),
     );
     _subRoutes.add(route);
@@ -153,7 +173,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     final idx = _stack.indexOf(level);
     if (idx <= 0) return;
     final openerId = _stack[idx].openerId;
-    setState(() => _stack.removeRange(idx, _stack.length));
+    _mutateStack(() => _stack.removeRange(idx, _stack.length));
     _focusAfterNavigation(_stack.last, openerId);
   }
 
@@ -175,7 +195,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       }
     }
     final openerId = _stack.last.openerId;
-    setState(() => _stack.removeLast());
+    _mutateStack(() => _stack.removeLast());
     _focusAfterNavigation(_stack.last, openerId);
   }
 
@@ -261,7 +281,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       final missing = _firstMissingOpenerLevel();
       if (missing == null) return;
       _dismissSubRoutesFrom(missing);
-      setState(() => _stack.removeRange(missing, _stack.length));
+      _mutateStack(() => _stack.removeRange(missing, _stack.length));
       _focusMenu();
     });
   }
@@ -422,6 +442,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
         });
       }
     }
+    _stackVersion.dispose();
     _wrapper.dispose();
     super.dispose();
   }
@@ -492,7 +513,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       // A second event from the same frame must not replace a newly opened one.
       if (!identical(topAtBuild, _stack.last)) return false;
       if (idx < _stack.length - 1) {
-        setState(() => _stack.removeRange(idx + 1, _stack.length));
+        _mutateStack(() => _stack.removeRange(idx + 1, _stack.length));
       }
       return true;
     }

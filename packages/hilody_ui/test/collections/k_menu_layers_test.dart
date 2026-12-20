@@ -1432,6 +1432,64 @@ void main() {
   );
 
   testWidgets(
+    'C4/m2: depth-2 opener disappearing prunes only level 2 and keeps level 1 usable',
+    (t) async {
+      final tracker = _RouteTracker();
+      var level1ActCalls = 0;
+      const level2 = KMenuPage(
+        title: 'Level2',
+        groups: [
+          [KMenuRow(title: 'Leaf2')],
+        ],
+      );
+      final level1Rows = <KMenuRow>[
+        const KMenuRow(title: 'Open2', opens: level2),
+        KMenuRow(title: 'Stay1', onTap: () => level1ActCalls++),
+      ];
+      final level1 = KMenuPage(title: 'Level1', groups: [level1Rows]);
+      await _open(
+        t,
+        tracker: tracker,
+        page: KMenuPage(
+          groups: [
+            [KMenuRow(title: 'Open1', opens: level1)],
+          ],
+        ),
+      );
+      final rootCount = tracker.live.length;
+
+      await t.tap(find.text('Open1'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Open2'));
+      await t.pumpAndSettle();
+      expect(tracker.live.length, rootCount + 2);
+      expect(find.byType(BottomSheet), findsNWidgets(3));
+
+      // Level 1 panel must know its openRowId while Level 2 is open.
+      final level1PanelFinder = find.byType(KMenuPanel).at(1);
+      expect(t.widget<KMenuPanel>(level1PanelFinder).openRowId, isNotNull);
+
+      // Remove Level 2's opener from Level 1 and mark ONLY Level 1's panel dirty.
+      level1Rows.removeAt(0);
+      t.element(level1PanelFinder).markNeedsBuild();
+      await t.pumpAndSettle();
+
+      // Only Level 2 closes; Level 1 remains open and usable.
+      expect(tracker.live.length, rootCount + 1);
+      expect(find.byType(BottomSheet), findsNWidgets(2));
+      expect(find.text('Level2'), findsNothing);
+      expect(find.text('Level1'), findsOneWidget);
+      expect(t.widget<KMenuPanel>(level1PanelFinder).openRowId, isNull);
+
+      await t.tap(find.text('Stay1'));
+      await t.pumpAndSettle();
+      expect(level1ActCalls, 1);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'desktop shows a visible scrollbar when parent or submenu body scrolls',
     (t) async {
       final longSub = KMenuPage(
