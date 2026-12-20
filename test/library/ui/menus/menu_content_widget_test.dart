@@ -15,8 +15,10 @@ import 'package:hilody/src/library/ui/menus/menu_renderer.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_menu_header.dart';
+import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/media/domain/track_art.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/playback/ui/track_block.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -387,6 +389,98 @@ void main() {
           goneBareLine3.style?.decoration,
           isNot(TextDecoration.lineThrough),
         );
+      },
+    );
+
+    testWidgets(
+      'renders cloud track status text and colour (error vs onSurfaceVariant) matching list rows',
+      (tester) async {
+        const art = TrackArt.local(coverKey: null, seed: 'x');
+        const duration = Duration(minutes: 6, seconds: 18);
+        final cases = <(CloudAvailability, String, String, bool)>[
+          (
+            CloudAvailability.gone,
+            'Navidrome',
+            '6:18 · No longer on Navidrome',
+            true,
+          ),
+          (
+            CloudAvailability.needsLogin,
+            'Navidrome',
+            '6:18 · Sign in again · Navidrome',
+            true,
+          ),
+          (
+            CloudAvailability.unreachable,
+            'Rclone',
+            '6:18 · Can’t connect · Rclone',
+            false,
+          ),
+          (
+            CloudAvailability.offline,
+            'Rclone',
+            '6:18 · Network required · Rclone',
+            false,
+          ),
+          (
+            CloudAvailability.removed,
+            'Rclone',
+            '6:18 · Account deleted · Rclone',
+            false,
+          ),
+        ];
+        final headers = [
+          for (final (availability, name, _, _) in cases)
+            songMenuHeader(
+              l10n,
+              title: 'Moon',
+              art: art,
+              artist: 'Fixture',
+              remote: true,
+              sourceName: name,
+              duration: duration,
+              block: cloudTrackBlock(l10n, (
+                uid: 'src:1',
+                kind: 'subsonic',
+                name: name,
+                availability: availability,
+              )),
+            ),
+        ];
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: SizedBox(
+                  width: 360,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final h in headers) MenuHeaderView(header: h),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scheme = Theme.of(
+          tester.element(find.byType(MenuHeaderView).first),
+        ).colorScheme;
+        for (final (availability, _, expectedText, expectError) in cases) {
+          final line3 = tester.widget<Text>(find.text(expectedText));
+          expect(
+            line3.style?.color,
+            expectError ? scheme.error : scheme.onSurfaceVariant,
+            reason: availability.name,
+          );
+        }
       },
     );
   });

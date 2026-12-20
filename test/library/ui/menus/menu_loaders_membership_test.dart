@@ -1,14 +1,16 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/hilody.dart' show cloudAccountStatesAppOverride;
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
-import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/domain/music_folder.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/state/music_folders_providers.dart';
@@ -293,6 +295,137 @@ void main() {
       );
       expect(hasRow(inSpec, MenuItemId.openOnSource), isFalse);
       expect(rowOf(inSpec, MenuItemId.library).title, 'Remove from library');
+    });
+
+    test('songMenuSpec reflects cloud gone, removed account, and live sync errors on header line 3', () async {
+      final goneId = TrackId(
+        await addLibraryTrack(
+          db,
+          source: cloudSrc,
+          locator: 'sub-gone',
+          title: 'Moon (m4a)',
+          artists: ['Fixture'],
+          durationMs: 378000,
+          status: TrackStatus.remote,
+        ),
+      );
+      final goneInfo = TrackInfo(
+        id: goneId,
+        title: 'Moon (m4a)',
+        status: TrackAvailability.remote,
+        relPath: 'sub-gone',
+        artist: 'Fixture',
+        durationMs: 378000,
+        cloudSourceUid: 'u1',
+        cloudSourceKind: SourceKind.subsonic,
+        cloudGone: true,
+      );
+      final goneSpec = await songMenuSpec(
+        container,
+        env(),
+        goneInfo,
+        const MenuOrigin.list(),
+      );
+      expect(goneSpec.header.note, '6:18 · No longer on Navidrome');
+      expect(goneSpec.header.noteDanger, isTrue);
+
+      // Live sync states (needsLogin, offline, unreachable) on a synced WebDAV track.
+      final davSrc = await addSource(
+        db,
+        kind: SourceKind.webdav,
+        uid: 'dav-status',
+        name: 'Rclone',
+      );
+      final davId = TrackId(
+        await addLibraryTrack(
+          db,
+          source: davSrc,
+          locator: 'Music/moon.m4a',
+          title: 'Moon (m4a)',
+          artists: ['Fixture'],
+          durationMs: 378000,
+        ),
+      );
+      final davInfo = TrackInfo(
+        id: davId,
+        title: 'Moon (m4a)',
+        status: TrackAvailability.present,
+        relPath: 'Music/moon.m4a',
+        artist: 'Fixture',
+        durationMs: 378000,
+        cloudSourceUid: 'dav-status',
+        cloudSourceKind: SourceKind.webdav,
+      );
+
+      Future<MenuSpec> loadWithStatus(CloudSyncStatus syncStatus) async {
+        final c = ProviderContainer(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            favoriteTrackIdsProvider.overrideWith(
+              (ref) => Stream.value(const <TrackId>{}),
+            ),
+            musicFoldersProvider.overrideWith(
+              (ref) => Stream.value(const <MusicFolder>[]),
+            ),
+            libraryMembershipProvider.overrideWithValue(spy),
+            fileManagerProvider.overrideWithValue(_StubFileManager()),
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            remoteSourcesProvider.overrideWithValue(RemoteSources({})),
+            cloudAccountStatesAppOverride,
+            cloudStatusProvider.overrideWith(
+              (ref, uid) => Stream.value(syncStatus),
+            ),
+          ],
+        );
+        try {
+          return await songMenuSpec(c, env(), davInfo, const MenuOrigin.list());
+        } finally {
+          c.dispose();
+        }
+      }
+
+      final okSpec = await loadWithStatus(
+        const CloudSyncStatus(SyncPhase.idle),
+      );
+      expect(okSpec.header.note, '6:18 · Rclone');
+      expect(okSpec.header.noteDanger, isFalse);
+
+      final unreachableSpec = await loadWithStatus(
+        const CloudSyncStatus(
+          SyncPhase.failed,
+          error: SourceError(SourceErrorKind.unreachable),
+        ),
+      );
+      expect(unreachableSpec.header.note, '6:18 · Can’t connect · Rclone');
+      expect(unreachableSpec.header.noteDanger, isFalse);
+
+      final offlineSpec = await loadWithStatus(
+        const CloudSyncStatus(
+          SyncPhase.failed,
+          error: SourceError(SourceErrorKind.offline),
+        ),
+      );
+      expect(offlineSpec.header.note, '6:18 · Network required · Rclone');
+      expect(offlineSpec.header.noteDanger, isFalse);
+
+      final loginSpec = await loadWithStatus(
+        const CloudSyncStatus(SyncPhase.needsLogin),
+      );
+      expect(loginSpec.header.note, '6:18 · Sign in again · Rclone');
+      expect(loginSpec.header.noteDanger, isTrue);
+
+      // Soft-deleted cloud account -> Account deleted (muted).
+      await (db.update(db.sources)..where((s) => s.id.equals(davSrc))).write(
+        const SourcesCompanion(deletedAt: Value(1000)),
+      );
+      final removedSpec = await songMenuSpec(
+        container,
+        env(),
+        davInfo,
+        const MenuOrigin.list(),
+      );
+      expect(removedSpec.header.note, '6:18 · Account deleted · Rclone');
+      expect(removedSpec.header.noteDanger, isFalse);
     });
 
     test(

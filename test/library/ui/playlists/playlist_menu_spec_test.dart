@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:hilody/src/database/database.dart' show TrackStatus;
 import 'package:hilody/src/library/domain/ask_ai_target.dart';
@@ -110,6 +111,10 @@ void main() {
         ]);
         expect(spec.actionBar?.kind, MenuBarKind.collection);
         expect(spec.actionBar?.playlistAction, isA<RunAction>());
+        final copy = rowOf(spec, MenuItemId.copy);
+        expect(copy.icon, KIcons.copy);
+        expect(copy.page, isNull);
+        expect(copy.subtitle, 'Chill');
       },
     );
 

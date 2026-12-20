@@ -2515,7 +2515,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryFolderMenuNote.
   ///
   /// In en, this message translates to:
-  /// **'{songs, plural, =1{1 song} other{{songs} songs}} · {duration}'**
+  /// **'{songs, plural, =1{1 song} other{{songs} songs}} • {duration}'**
   String libraryFolderMenuNote(int songs, String duration);
 
   /// No description provided for @libraryFolderNoSubfolders.

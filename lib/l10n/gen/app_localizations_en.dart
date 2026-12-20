@@ -1835,7 +1835,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other: '$songsString songs',
       one: '1 song',
     );
-    return '$_temp0 · $duration';
+    return '$_temp0 • $duration';
   }
 
   @override

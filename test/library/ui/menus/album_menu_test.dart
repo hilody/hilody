@@ -113,7 +113,7 @@ void main() {
     expect(spec.actionBar?.kind, MenuBarKind.collection);
     expect(spec.actionBar?.queueIds, trackIds(3));
     expect(spec.queueIds, trackIds(3));
-    expect(spec.header.subtitle, 'Miles · 2000 · 3 songs · 10 min');
+    expect(spec.header.subtitle, 'Miles • 2000 • 3 songs • 10 min');
     expect(rowOf(spec, MenuItemId.delete).subtitle, '3 files');
     expect(rowOf(spec, MenuItemId.edit).subtitle, '3 songs');
   });
@@ -309,7 +309,7 @@ void main() {
       folders: const [],
       isVa: true,
     );
-    expect(spec.header.subtitle, startsWith('Various Artists · 2000'));
+    expect(spec.header.subtitle, startsWith('Various Artists • 2000'));
     final row = rowOf(spec, MenuItemId.goTo);
     expect(row.enabled, isFalse);
     expect(row.subtitle, 'Various Artists');

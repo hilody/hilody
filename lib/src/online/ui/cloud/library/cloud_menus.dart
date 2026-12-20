@@ -15,6 +15,8 @@ import '../../../../library/domain/cloud/browse/browse_result.dart';
 import '../../../../library/domain/membership/saved_items.dart' show SavedRef;
 import '../../../../library/domain/playlists/playlist_models.dart';
 import '../../../../library/state/cloud/browse/cloud_browse_providers.dart';
+import '../../../../library/state/cloud/cloud_account_states_impl.dart'
+    show cloudAvailabilityOf, readCloudSyncStatus;
 import '../../../../library/ui/add_to_playlist/add_to_playlist.dart';
 import '../../../../library/ui/membership/favorite_flows.dart';
 import '../../../../library/ui/membership/remove_from_library_flow.dart';
@@ -30,6 +32,7 @@ import '../../../../library/ui/menus/song_menu_header.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
+import '../../../../playback/ui/track_block.dart';
 import '../../../../storage/domain/cloud/browse/cloud_cards.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/paging/card_page_merge.dart' show maxPagedRows;
@@ -109,6 +112,7 @@ MenuSpec buildCloudSongMenu({
   required VoidCallback onEnqueue,
   String? ownAlbumId,
   String? ownArtistId,
+  TrackBlock? block,
 }) {
   final title = cloudSongTitle(song);
   final tags = song.serverTags;
@@ -244,6 +248,7 @@ MenuSpec buildCloudSongMenu({
       remote: true,
       sourceName: accountName,
       duration: cloudSongDuration(song),
+      block: block,
     ),
     groups: withAdvanced(
       [saveGroup, goCopyGroup],
@@ -311,6 +316,17 @@ Future<void> openCloudSongMenu(
               tags?.albumArtists.firstOrNull ?? tags?.artists.firstOrNull,
         ),
       );
+      final cloudStatus = await readCloudSyncStatus(container, accountUid);
+      final block = cloudTrackBlock(l10n, (
+        uid: accountUid,
+        kind: kind.name,
+        name: accountName,
+        availability: cloudAvailabilityOf(
+          removed: false,
+          gone: false,
+          status: cloudStatus,
+        ),
+      ));
       final spec = buildCloudSongMenu(
         l10n: l10n,
         kind: kind,
@@ -323,6 +339,7 @@ Future<void> openCloudSongMenu(
         localCoverKey: localCoverKey,
         ownAlbumId: ownAlbumId,
         ownArtistId: ownArtistId,
+        block: block,
         onSetFavorite: (ctx, {required on}) => _setFavorite(
           container,
           ctx,

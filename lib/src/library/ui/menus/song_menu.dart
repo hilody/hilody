@@ -2,8 +2,10 @@ import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../playback/ui/track_block.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../../domain/playlists/playlist_models.dart';
@@ -29,6 +31,7 @@ class SongMenuData {
     this.lyricsLabel,
     this.openLyrics,
     this.online,
+    this.cloud,
   });
 
   final TrackInfo info;
@@ -51,6 +54,10 @@ class SongMenuData {
   /// What the source of an online song says (state, pages, web link); null
   /// for a local song and before the app supplied it.
   final OnlineMenuFacts? online;
+
+  /// Cloud account state of a cloud track (available, gone, needsLogin,
+  /// offline, unreachable, removed); null for local and plugin songs.
+  final CloudAccountState? cloud;
 }
 
 /// Menu of a song in the fixed group order.
@@ -77,6 +84,7 @@ MenuSpec buildSongMenu(
       selected: data.selected,
       inLibrary: data.inLibrary,
       facts: data.online,
+      cloud: data.cloud,
       origin: origin,
       env: env,
       lyricsLabel: data.lyricsLabel,
@@ -231,15 +239,25 @@ MenuSpec buildSongMenu(
   ];
   final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
 
+  final isCloud = info.cloudSourceUid != null;
+  final cloudState = isCloud
+      ? effectiveCloudState(info, links, data.cloud)
+      : null;
+  final block = cloudState == null ? null : cloudTrackBlock(l10n, cloudState);
+  final sourceName = isCloud ? (cloudState?.name ?? links.sourceName) : null;
+
   return MenuSpec(
     header: songMenuHeader(
       l10n,
       title: info.title,
       art: TrackArt.of(info),
       artist: artistText,
+      remote: isCloud,
+      sourceName: sourceName,
       duration: info.durationMs == null
           ? null
           : Duration(milliseconds: info.durationMs!),
+      block: block,
     ),
     groups: withAdvanced(
       [saveGroup, itemGroup, goCopyGroup],

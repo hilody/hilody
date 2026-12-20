@@ -22,6 +22,8 @@ import '../../domain/music_folder.dart';
 import '../../domain/browse/folder_tree.dart';
 import '../../state/browse/list_prefs_providers.dart';
 import '../../state/browse/selection_providers.dart';
+import '../../state/cloud/cloud_account_states_impl.dart'
+    show readCloudAccountState;
 import '../../state/favorites_providers.dart';
 import '../../state/membership/membership_providers.dart';
 import '../../state/music_folders_providers.dart';
@@ -159,6 +161,12 @@ Future<MenuSpec> songMenuSpec(
       inLibrary: inLibrary,
       lyricsLabel: lyricsLabel,
       online: await loadOnlineMenuFacts(container, info, links),
+      cloud: await readCloudAccountState(
+        container,
+        info,
+        sourceName: links.sourceName,
+        sourceRemoved: links.sourceRemoved,
+      ),
       openLyrics:
           openLyrics ??
           (entry == null ? null : (ctx) => entry.open(ctx, info.id)),

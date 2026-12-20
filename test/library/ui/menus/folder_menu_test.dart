@@ -74,7 +74,7 @@ void main() {
       trackIds(3),
     );
     expect(spec.header.subtitle, '2 folders');
-    expect(spec.header.note, '8 songs · 1 h 30 min');
+    expect(spec.header.note, '8 songs • 1 h 30 min');
     expect(spec.queueIds, trackIds(8));
     expect(rowIds(spec.advanced), [MenuItemId.exclude]);
   });
@@ -102,7 +102,7 @@ void main() {
     expect(hasRow(spec, MenuItemId.playDirect), isFalse);
     expect(rowOf(spec, MenuItemId.play).subtitle, isNull);
     expect(spec.queueIds, trackIds(4));
-    expect(spec.header.subtitle, '4 songs · 1 h 30 min');
+    expect(spec.header.subtitle, '4 songs • 1 h 30 min');
     expect(spec.header.note, isNull);
     expect(
       (rowOf(spec, MenuItemId.goTo).action as GoAction).location,

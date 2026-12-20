@@ -99,12 +99,12 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
           l10n.libraryAlbumCount(albumDestinations.length),
           l10n.librarySongCount(data.ids.length),
           formatTotalDuration(l10n, data.durationMs),
-        ].join(' · ')
+        ].join(' • ')
       : [
           if (data.key == null) l10n.libraryLanguageNoTag,
           l10n.librarySongCount(data.ids.length),
           formatTotalDuration(l10n, data.durationMs),
-        ].join(' · ');
+        ].join(' • ');
 
   // Coming-soon settings / split rows live in Advanced (never on root).
   final advanced = <List<MenuItemSpec>>[

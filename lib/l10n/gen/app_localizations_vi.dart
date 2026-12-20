@@ -1668,7 +1668,7 @@ class AppLocalizationsVi extends AppLocalizations {
         intl.NumberFormat.decimalPattern(localeName);
     final String songsString = songsNumberFormat.format(songs);
 
-    return '$songsString bài · $duration';
+    return '$songsString bài • $duration';
   }
 
   @override

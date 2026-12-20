@@ -73,7 +73,7 @@ CopyRowResult buildCopyRow(AppLocalizations l10n, List<CopyField> fields) {
     return CopyRowResult(
       MenuItemSpec(
         MenuItemId.copy,
-        icon: _iconOf(only.kind),
+        icon: KIcons.copy,
         title: l10n.libraryMenuCopyItem(label.toLowerCase()),
         subtitle: only.value,
         action: only.customAction ?? MenuAction.copy(only.value),

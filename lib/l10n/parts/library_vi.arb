@@ -341,7 +341,7 @@
     }
   },
   "libraryFolderHeaderUpHint": "Lên thư mục cha",
-  "libraryFolderMenuNote": "{songs} bài · {duration}",
+  "libraryFolderMenuNote": "{songs} bài • {duration}",
   "@libraryFolderMenuNote": {
     "placeholders": {
       "songs": {

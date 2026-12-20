@@ -202,7 +202,7 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
         l10n.libraryAlbumCount(artist.albumCount),
         l10n.librarySongCount(artist.trackCount),
         formatTotalDuration(l10n, artist.durationMs),
-      ].join(' · '),
+      ].join(' • '),
       itemKey: artist.key,
       art: TrackArt.local(coverKey: artist.coverKey, seed: artist.name),
       action: MenuTrailingSpec(
@@ -310,7 +310,7 @@ MenuSpec buildComposerMenu(
         l10n.libraryInfoComposer,
         l10n.librarySongCount(composer.trackCount),
         formatTotalDuration(l10n, composer.durationMs),
-      ].join(' · '),
+      ].join(' • '),
       itemKey: composer.key,
       art: TrackArt.local(coverKey: composer.coverKey, seed: composer.name),
     ),

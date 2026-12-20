@@ -341,7 +341,7 @@
     }
   },
   "libraryFolderHeaderUpHint": "Go up to the parent folder",
-  "libraryFolderMenuNote": "{songs, plural, =1{1 song} other{{songs} songs}} · {duration}",
+  "libraryFolderMenuNote": "{songs, plural, =1{1 song} other{{songs} songs}} • {duration}",
   "@libraryFolderMenuNote": {
     "placeholders": {
       "songs": {

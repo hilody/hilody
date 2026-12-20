@@ -16,6 +16,7 @@ import 'package:hilody/src/library/ui/folders/folder_locations.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/album_menu.dart';
 import 'package:hilody/src/library/ui/menus/artist_menu.dart';
+import 'package:hilody/src/library/ui/menus/copy_menu.dart';
 import 'package:hilody/src/library/ui/menus/folder_menu.dart';
 import 'package:hilody/src/library/ui/menus/go_to_menu.dart';
 import 'package:hilody/src/library/ui/menus/group_menu.dart';
@@ -896,9 +897,37 @@ void main() {
       );
       final row = rowOf(artist, MenuItemId.copy);
       expect(row.page, isNull);
+      expect(row.icon, KIcons.copy);
       expect(row.title, 'Copy artist name');
       expect(row.subtitle, 'Miles');
       expect(row.action, const MenuAction.copy('Miles'));
+
+      final playlistCopy = buildCopyRow(l10n, const [
+        CopyField(kind: CopyFieldKind.playlistName, value: 'E2E Mine'),
+      ]);
+      expect(playlistCopy.page, isNull);
+      expect(playlistCopy.row!.icon, KIcons.copy);
+      expect(playlistCopy.row!.title, 'Copy playlist name');
+      expect(playlistCopy.row!.subtitle, 'E2E Mine');
+
+      final composerSpec = buildComposerMenu(
+        ComposerMenuData(
+          composer: const ArtistSummary(
+            key: 'bach',
+            name: 'Bach',
+            trackCount: 3,
+            albumCount: 1,
+            durationMs: 600000,
+            coverKey: null,
+          ),
+          key: ArtistKey('bach'),
+          ids: trackIds(3),
+        ),
+        const MenuOrigin.list(),
+        env(),
+      );
+      expect(rowOf(composerSpec, MenuItemId.copy).icon, KIcons.copy);
+      expect(composerSpec.header.subtitle, 'Composer • 3 songs • 10 min');
     });
 
     test('Selection (0 fields) has no Copy row', () {

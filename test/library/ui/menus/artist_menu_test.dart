@@ -77,7 +77,8 @@ void main() {
       MenuItemId.delete,
     ]);
     expect(spec.actionBar?.kind, MenuBarKind.collection);
-    expect(spec.header.subtitle, '2 albums · 10 songs · 1 h');
+    expect(spec.header.subtitle, '2 albums • 10 songs • 1 h');
+    expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
     expect(rowOf(spec, MenuItemId.split).soon, isTrue);
   });
 

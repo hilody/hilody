@@ -10,6 +10,7 @@ import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/song_menu_header.dart';
 import '../../../library/ui/menus/web_link_rows.dart';
 import '../../../media/domain/track_art.dart';
+import '../../../playback/ui/track_block.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/contract/online_capabilities.dart';
 import '../rows/online_card_cover.dart' show onlineCardCoverRef;
@@ -86,6 +87,7 @@ MenuSpec buildOnlineSongMenu({
   required List<CardRef> artists,
   required bool canCopyLink,
   required OnlineSongMenuActions actions,
+  TrackBlock? block,
 }) {
   final radio = actions.radio;
 
@@ -183,6 +185,7 @@ MenuSpec buildOnlineSongMenu({
       remote: true,
       sourceName: sourceName,
       duration: card.duration,
+      block: block,
     ),
     groups: withAdvanced(
       [saveGroup, goCopyGroup],

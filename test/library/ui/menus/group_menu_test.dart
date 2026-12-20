@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/ui/browse/group_play.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
@@ -66,7 +67,8 @@ void main() {
     expect(rowIds(spec.advanced), [MenuItemId.split]);
     expect(rowOf(spec, MenuItemId.split).soon, isTrue);
     expect(spec.actionBar?.kind, MenuBarKind.collection);
-    expect(spec.header.subtitle, '7 albums · 5 songs · 10 min');
+    expect(spec.header.subtitle, '7 albums • 5 songs • 10 min');
+    expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
     expect(spec.queueIds, trackIds(5));
   });
 
@@ -89,12 +91,13 @@ void main() {
     ]);
     expect(rowIds(spec.advanced), [MenuItemId.languageSettings]);
     expect(rowOf(spec, MenuItemId.languageSettings).soon, isTrue);
-    expect(spec.header.subtitle, '5 songs · 10 min');
+    expect(spec.header.subtitle, '5 songs • 10 min');
+    expect(rowOf(spec, MenuItemId.copy).icon, KIcons.copy);
   });
 
   test('the unknown language header says it has no language tag', () {
     final spec = _menu(GroupMenuKind.language, key: null);
-    expect(spec.header.subtitle, 'No language tag · 5 songs · 10 min');
+    expect(spec.header.subtitle, 'No language tag • 5 songs • 10 min');
   });
 
   test('own page hides the kind link, play and shuffle', () {

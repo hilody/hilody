@@ -1,9 +1,11 @@
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../media/domain/cloud_account_states.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../playback/ui/track_block.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../library_locations.dart';
@@ -65,6 +67,7 @@ MenuSpec buildOnlineSongMenuSpec({
   required bool favorite,
   required bool selected,
   required OnlineMenuFacts? facts,
+  CloudAccountState? cloud,
   required MenuOrigin origin,
   required MenuEnv env,
   bool inLibrary = false,
@@ -77,10 +80,27 @@ MenuSpec buildOnlineSongMenuSpec({
   final isCloudOnly = info.remote == null && info.cloudSourceUid != null;
   final pluginFacts = isCloudOnly ? null : facts;
   final links = pluginFacts?.links;
-  final sourceName = pluginFacts?.sourceName ?? trackLinks.sourceName;
+  final cloudState = isCloudOnly
+      ? effectiveCloudState(info, trackLinks, cloud)
+      : null;
+  final sourceName = isCloudOnly
+      ? (cloudState?.name ?? trackLinks.sourceName)
+      : (pluginFacts?.sourceName ?? trackLinks.sourceName);
   final removed = pluginFacts?.state == TrackSourceState.removed;
   final playable = pluginFacts == null || pluginFacts.queueable;
   final hasBar = useActionBar && playable;
+  final trimmedSource = sourceName?.trim();
+  final nonEmptySource = trimmedSource == null || trimmedSource.isEmpty
+      ? null
+      : trimmedSource;
+  final headerBlock = isCloudOnly
+      ? (cloudState == null ? null : cloudTrackBlock(l10n, cloudState))
+      : (pluginFacts == null
+            ? null
+            : trackBlockOf(l10n, info, (
+                state: pluginFacts.state,
+                name: nonEmptySource,
+              )));
 
   // Destinations for "Đi tới".
   final goDestinations = <GoDestination>[];
@@ -267,7 +287,8 @@ MenuSpec buildOnlineSongMenuSpec({
       duration: info.durationMs == null
           ? null
           : Duration(milliseconds: info.durationMs!),
-      pluginGone: removed,
+      pluginGone: headerBlock == null && removed,
+      block: headerBlock,
     ),
     groups: withAdvanced(
       [saveGroup, itemGroup, goCopyGroup],

@@ -186,7 +186,7 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
         if (album.year != null) '${album.year}',
         l10n.librarySongCount(album.trackCount),
         formatTotalDuration(l10n, album.durationMs),
-      ].join(' · '),
+      ].join(' • '),
       itemKey: album.key,
       art: TrackArt.local(coverKey: album.coverKey, seed: album.key),
       action: MenuTrailingSpec(

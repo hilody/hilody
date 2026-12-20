@@ -8,6 +8,7 @@ import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/online_song_menu_spec.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
+import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
@@ -211,6 +212,7 @@ void main() {
             relPath: 'Music/song.flac',
             artists: const ['Billie Eilish'],
             album: 'dont smile at me',
+            durationMs: 378000,
             cloudSourceUid: 'dav-1',
             cloudSourceKind: SourceKind.webdav,
           ),
@@ -226,11 +228,64 @@ void main() {
         const MenuOrigin.list(),
         env(),
       );
+      expect(spec.header.note, '6:18 · NAS');
+      expect(spec.header.noteDanger, isFalse);
       expect(rowOf(spec, MenuItemId.hide).active, isTrue);
       expect(rowOf(spec, MenuItemId.hide).enabled, isTrue);
 
       final exclusion = await MembershipRepository(db).exclude([id], 5000);
       expect(exclusion.ids, {id});
+    },
+  );
+
+  test(
+    'a synced WebDAV song reflects cloud account states on header line 3',
+    () {
+      for (final (availability, expectedNote, expectedDanger) in [
+        (CloudAvailability.gone, '6:18 · No longer on Rclone', true),
+        (CloudAvailability.needsLogin, '6:18 · Sign in again · Rclone', true),
+        (CloudAvailability.unreachable, '6:18 · Can’t connect · Rclone', false),
+        (CloudAvailability.offline, '6:18 · Network required · Rclone', false),
+        (CloudAvailability.removed, '6:18 · Account deleted · Rclone', false),
+      ]) {
+        final spec = buildSongMenu(
+          SongMenuData(
+            info: TrackInfo(
+              id: TrackId(7),
+              title: 'Moon (m4a)',
+              status: TrackAvailability.present,
+              relPath: 'Music/moon.m4a',
+              artists: const ['Fixture'],
+              durationMs: 378000,
+              cloudSourceUid: 'dav-1',
+              cloudSourceKind: SourceKind.webdav,
+              cloudGone: availability == CloudAvailability.gone,
+            ),
+            links: trackLinks(
+              artists: const ['Fixture'],
+              album: 'Alb',
+              folder: 'Music',
+              sourceName: 'Rclone',
+            ),
+            favorite: false,
+            selected: false,
+            cloud: (
+              uid: 'dav-1',
+              kind: SourceKind.webdav,
+              name: 'Rclone',
+              availability: availability,
+            ),
+          ),
+          const MenuOrigin.list(),
+          env(),
+        );
+        expect(spec.header.note, expectedNote, reason: availability.name);
+        expect(
+          spec.header.noteDanger,
+          expectedDanger,
+          reason: availability.name,
+        );
+      }
     },
   );
 

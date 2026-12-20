@@ -1,8 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/ui/menus/song_menu_header.dart';
+import 'package:hilody/src/media/domain/cloud_account_states.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_art.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/ui/track_block.dart';
 
 import 'menu_fixtures.dart';
 
@@ -122,6 +126,111 @@ void main() {
     expect(blankSourceNoDuration.note, 'Plugin removed');
     expect(blankSourceNoDuration.noteDanger, isTrue);
   });
+
+  test(
+    'remote status blocks mirror list-row text and error flag on line 3',
+    () {
+      const duration = Duration(minutes: 6, seconds: 18);
+      final cloudCases = <(CloudAvailability, String, String, bool)>[
+        (
+          CloudAvailability.gone,
+          'Navidrome',
+          '6:18 · No longer on Navidrome',
+          true,
+        ),
+        (
+          CloudAvailability.needsLogin,
+          'Navidrome',
+          '6:18 · Sign in again · Navidrome',
+          true,
+        ),
+        (
+          CloudAvailability.unreachable,
+          'Rclone',
+          '6:18 · Can’t connect · Rclone',
+          false,
+        ),
+        (
+          CloudAvailability.offline,
+          'Rclone',
+          '6:18 · Network required · Rclone',
+          false,
+        ),
+        (
+          CloudAvailability.removed,
+          'Rclone',
+          '6:18 · Account deleted · Rclone',
+          false,
+        ),
+      ];
+      for (final (availability, name, expectedNote, expectedDanger)
+          in cloudCases) {
+        final block = cloudTrackBlock(l10n, (
+          uid: 'src:1',
+          kind: 'subsonic',
+          name: name,
+          availability: availability,
+        ));
+        final h = songMenuHeader(
+          l10n,
+          title: 'Moon',
+          art: art,
+          artist: 'Fixture',
+          remote: true,
+          sourceName: name,
+          duration: duration,
+          block: block,
+        );
+        expect(h.note, expectedNote, reason: availability.name);
+        expect(h.noteDanger, expectedDanger, reason: availability.name);
+      }
+
+      final pluginInfo = TrackInfo(
+        id: TrackId(2),
+        title: 'Starboy',
+        status: TrackAvailability.remote,
+        relPath: 'r1',
+        remote: const RemoteTrackInfo(
+          sourceId: 2,
+          installId: 'audius',
+          locator: 'r1',
+        ),
+      );
+      final removedBlock = trackBlockOf(l10n, pluginInfo, (
+        state: TrackSourceState.removed,
+        name: 'Audius',
+      ));
+      final removedHead = songMenuHeader(
+        l10n,
+        title: 'Starboy',
+        art: art,
+        artist: 'The Weeknd',
+        remote: true,
+        sourceName: 'Audius',
+        duration: const Duration(minutes: 3, seconds: 20),
+        block: removedBlock,
+      );
+      expect(removedHead.note, '3:20 · Plugin removed · Audius');
+      expect(removedHead.noteDanger, isTrue);
+
+      final lockedBlock = trackBlockOf(l10n, pluginInfo, (
+        state: TrackSourceState.locked,
+        name: 'Audius',
+      ));
+      final lockedHead = songMenuHeader(
+        l10n,
+        title: 'Starboy',
+        art: art,
+        artist: 'The Weeknd',
+        remote: true,
+        sourceName: 'Audius',
+        duration: const Duration(minutes: 3, seconds: 20),
+        block: lockedBlock,
+      );
+      expect(lockedHead.note, '3:20 · Audius');
+      expect(lockedHead.noteDanger, isFalse);
+    },
+  );
 
   test(
     'missingSongMenuHeader keeps artist on line 2 and missing note on line 3',
