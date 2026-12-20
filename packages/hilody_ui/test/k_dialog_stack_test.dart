@@ -469,4 +469,98 @@ void main() {
       expect(barriers.single.color!.a, closeTo(KModalScrim.dim, 0.01));
     },
   );
+
+  testWidgets(
+    'P2/I2: simultaneous close-both keeps child barrier transparent mid-exit while parent removal promotes surviving child',
+    (tester) async {
+      final host = await pumpDesktopHost(tester);
+      final nav = Navigator.of(host, rootNavigator: true);
+
+      // Part A: close both parent and child together -> at most 1 dim barrier
+      // throughout the exit animation (sampled every 20 ms including 40 ms).
+      final parentA = showKSheet<void>(
+        host,
+        maxWidth: KLayout.dialog,
+        builder: (parentCtx) => FilledButton(
+          onPressed: () {
+            showKSheet<void>(
+              parentCtx,
+              maxWidth: KLayout.dialog,
+              builder: (_) => const Text('Child B'),
+            );
+          },
+          child: const Text('Parent A'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Parent A'));
+      await tester.pumpAndSettle();
+      expect(nonZeroBarriers(tester), hasLength(1));
+
+      // Pop child and parent together (like successful Add / Save / preset).
+      nav
+        ..pop()
+        ..pop();
+      await tester.pump();
+      expect(nonZeroBarriers(tester).length, lessThanOrEqualTo(1));
+      for (final ms in [20, 20, 40, 40]) {
+        await tester.pump(Duration(milliseconds: ms));
+        final dim = nonZeroBarriers(tester);
+        expect(
+          dim.length,
+          lessThanOrEqualTo(1),
+          reason: 'close-both must never double the dim barrier mid-exit',
+        );
+        if (dim.isNotEmpty) {
+          expect(
+            dim.single.color!.a,
+            lessThanOrEqualTo(KModalScrim.dim + 0.01),
+          );
+        }
+      }
+      await tester.pumpAndSettle();
+      await parentA;
+
+      // Part B: removing only the parent while child stays alive promotes the
+      // surviving child to own the dim scrim, which then fades out on Esc.
+      ModalRoute<dynamic>? parentRoute;
+      final parent2 = showKSheet<void>(
+        host,
+        maxWidth: KLayout.dialog,
+        onRoutePushed: (r) => parentRoute = r,
+        builder: (parentCtx) => FilledButton(
+          onPressed: () {
+            showKSheet<void>(
+              parentCtx,
+              maxWidth: KLayout.dialog,
+              builder: (_) => const Text('Surviving Child'),
+            );
+          },
+          child: const Text('Parent 2'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Parent 2'));
+      await tester.pumpAndSettle();
+      expect(nonZeroBarriers(tester), hasLength(1));
+
+      nav.removeRoute(parentRoute!);
+      await tester.pumpAndSettle();
+      expect(find.text('Surviving Child'), findsOneWidget);
+      final promoted = nonZeroBarriers(tester);
+      expect(promoted, hasLength(1));
+      expect(promoted.single.color!.a, closeTo(KModalScrim.dim, 0.01));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+      final fading = nonZeroBarriers(tester);
+      expect(fading, hasLength(1));
+      expect(fading.single.color!.a, greaterThan(0.01));
+      expect(fading.single.color!.a, lessThan(KModalScrim.dim));
+
+      await tester.pumpAndSettle();
+      await parent2;
+    },
+  );
 }

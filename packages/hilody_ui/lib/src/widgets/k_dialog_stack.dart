@@ -26,6 +26,7 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   Animation<double>? _listenedDialogNext;
   Animation<double>? _listenedDialogReplacement;
   Animation<double>? _listenedDialogPrev;
+  bool _lastLiveHasDialogBelow = false;
   bool _dialogDisposed = false;
 
   final _DialogSignal _dialogVisualChange = _DialogSignal();
@@ -42,10 +43,13 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   /// an existing stacked child dialog without un-receding the parent.
   bool get isDialogReplacement => false;
 
-  /// True when an active, non-popping centred desktop dialog sits directly
-  /// below this route, so this route must use a transparent barrier
-  /// ([KModalScrim.none]) to avoid stacking a second dark scrim.
-  bool get hasDesktopDialogBelow {
+  bool get _isSelfLeaving {
+    final status = animation?.status;
+    return status == AnimationStatus.reverse ||
+        status == AnimationStatus.dismissed;
+  }
+
+  bool get _liveHasDesktopDialogBelow {
     final prev = _prevDialog;
     if (prev == null || !prev.isDesktopDialogSurface || !prev.isActive) {
       return false;
@@ -53,6 +57,20 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
     final status = prev.animation?.status;
     return status != AnimationStatus.reverse &&
         status != AnimationStatus.dismissed;
+  }
+
+  /// True when an active, non-popping centred desktop dialog sits directly
+  /// below this route, so this route must use a transparent barrier
+  /// ([KModalScrim.none]) to avoid stacking a second dark scrim.
+  ///
+  /// Once this route begins reversing, it keeps the barrier state it had
+  /// before leaving so simultaneous child+parent dismissal never doubles the
+  /// scrim mid-exit, while a surviving child still promotes to own the scrim
+  /// when its parent alone is removed.
+  bool get hasDesktopDialogBelow {
+    if (_isSelfLeaving) return _lastLiveHasDialogBelow;
+    _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow;
+    return _lastLiveHasDialogBelow;
   }
 
   /// True while a stacked child desktop dialog covers this route.
@@ -157,6 +175,9 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
     _prevDialog = previousRoute is KDesktopDialogStackMixin<dynamic>
         ? previousRoute
         : null;
+    if (!_isSelfLeaving) {
+      _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow;
+    }
     _syncDialogListeners();
     _dialogVisualChange.ping();
   }
