@@ -1,0 +1,276 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_intro_gap.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/reading_segment.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
+
+void main() {
+  const engineSrc = EngineReadingSource(
+    engineVersion: '1.0.0',
+    dictVersion: 'ja-ipadic-2026',
+  );
+  const pluginSrc = PluginReadingSource(
+    installId: 'plugin-demo-1',
+    pluginName: 'Demo Lyrics',
+    pluginVersion: '2.1.0',
+  );
+
+  group('LyricsReading alignment by text', () {
+    test('intro gap shifts line indices without breaking text lookup', () {
+      const original = Lyrics(
+        lines: [
+          LyricLine(Duration(seconds: 10), '夜空の星'),
+          LyricLine(Duration(seconds: 18), '風の歌'),
+        ],
+        synced: true,
+        origin: LyricsOrigin.lrc,
+      );
+      final gapped = withIntroGap(original);
+      expect(gapped.lines.length, 3);
+
+      const reading = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: {
+          '夜空の星': LineReading(
+            ruby: [
+              RubySpan(start: 0, end: 2, text: 'よぞら'),
+              RubySpan(start: 3, end: 4, text: 'ほし'),
+            ],
+            text: 'yozora no hoshi',
+          ),
+          '風の歌': LineReading(
+            ruby: [
+              RubySpan(start: 0, end: 1, text: 'かぜ'),
+              RubySpan(start: 2, end: 3, text: 'うた'),
+            ],
+            text: 'kaze no uta',
+          ),
+        },
+      );
+
+      expect(reading.readingFor(gapped.lines[0]), isNull);
+      expect(reading.readingFor(gapped.lines[1])?.text, 'yozora no hoshi');
+      expect(reading.readingFor(gapped.lines[2])?.text, 'kaze no uta');
+    });
+
+    test('repeated chorus lines all resolve to the same reading', () {
+      const chorus = '遠くの光';
+      const lines = [
+        LyricLine(Duration(seconds: 5), chorus),
+        LyricLine(Duration(seconds: 12), '静かな夜'),
+        LyricLine(Duration(seconds: 30), chorus),
+      ];
+      const reading = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: {
+          chorus: LineReading(
+            ruby: [RubySpan(start: 3, end: 4, text: 'ひかり')],
+            text: 'tooku no hikari',
+          ),
+        },
+      );
+
+      final first = reading.readingFor(lines[0]);
+      final second = reading.readingFor(lines[2]);
+      expect(first, isNotNull);
+      expect(second, equals(first));
+      expect(reading.readingFor(lines[1]), isNull);
+    });
+
+    test('leading and trailing whitespace matches verbatim first, else shifts trimmed ruby', () {
+      const paddedLine = LyricLine(Duration(seconds: 5), '  夜空の星  ');
+
+      // 1. Verbatim key present in byText.
+      const verbatim = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: {
+          '  夜空の星  ': LineReading(
+            ruby: [RubySpan(start: 2, end: 4, text: 'よぞら')],
+            text: 'yozora no hoshi',
+          ),
+        },
+      );
+      final exactHit = verbatim.readingFor(paddedLine);
+      expect(exactHit, isNotNull);
+      expect(exactHit!.ruby, const [RubySpan(start: 2, end: 4, text: 'よぞら')]);
+      expect(paddedLine.text.substring(2, 4), '夜空');
+
+      // 2. Only trimmed key present in byText -> offsets shifted by leading spaces.
+      const trimmedOnly = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: {
+          '夜空の星': LineReading(
+            ruby: [
+              RubySpan(start: 0, end: 2, text: 'よぞら'),
+              RubySpan(start: 3, end: 4, text: 'ほし'),
+            ],
+            text: 'yozora no hoshi',
+            segments: [
+              ReadingSegment(srcStart: 0, srcEnd: 2, readStart: 0, readEnd: 6),
+            ],
+          ),
+        },
+      );
+      final shifted = trimmedOnly.readingFor(paddedLine);
+      expect(shifted, isNotNull);
+      expect(shifted!.ruby, const [
+        RubySpan(start: 2, end: 4, text: 'よぞら'),
+        RubySpan(start: 5, end: 6, text: 'ほし'),
+      ]);
+      expect(
+        paddedLine.text.substring(shifted.ruby[0].start, shifted.ruby[0].end),
+        '夜空',
+      );
+      expect(
+        paddedLine.text.substring(shifted.ruby[1].start, shifted.ruby[1].end),
+        '星',
+      );
+      expect(shifted.segments, const [
+        ReadingSegment(srcStart: 2, srcEnd: 4, readStart: 0, readEnd: 6),
+      ]);
+
+      // Whitespace-only line returns null.
+      expect(
+        trimmedOnly.readingFor(const LyricLine(Duration.zero, '   ')),
+        isNull,
+      );
+    });
+  });
+
+  group('Part-by-part merge (T6)', () {
+    test('plugin with text only + engine with ruby produces both and CombinedReadingSource', () {
+      const line = '夜空の星';
+      const pluginReading = LyricsReading(
+        source: pluginSrc,
+        language: 'ja',
+        byText: {line: LineReading(text: 'yozora no hoshi (plugin)')},
+      );
+      const engineReading = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: {
+          line: LineReading(
+            ruby: [
+              RubySpan(start: 0, end: 2, text: 'よぞら'),
+              RubySpan(start: 3, end: 4, text: 'ほし'),
+            ],
+            text: 'yozora no hoshi (engine)',
+          ),
+        },
+      );
+
+      final merged = mergeLyricsReadings(
+        plugin: pluginReading,
+        engine: engineReading,
+      );
+
+      expect(merged, isNotNull);
+      expect(
+        merged!.source,
+        const CombinedReadingSource(plugin: pluginSrc, engine: engineSrc),
+      );
+      final out = merged.byText[line]!;
+      expect(out.text, 'yozora no hoshi (plugin)');
+      expect(out.ruby, const [
+        RubySpan(start: 0, end: 2, text: 'よぞら'),
+        RubySpan(start: 3, end: 4, text: 'ほし'),
+      ]);
+    });
+
+    test('plugin wins both parts when it provides both ruby and text', () {
+      const line = '夜空の星';
+      const pluginReading = LyricsReading(
+        source: pluginSrc,
+        language: 'ja',
+        byText: {
+          line: LineReading(
+            ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')],
+            text: 'plugin text',
+          ),
+        },
+      );
+      const engineReading = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: {
+          line: LineReading(
+            ruby: [RubySpan(start: 0, end: 2, text: 'エンジン')],
+            text: 'engine text',
+          ),
+        },
+      );
+
+      final merged = mergeLyricsReadings(
+        plugin: pluginReading,
+        engine: engineReading,
+      );
+
+      expect(merged!.source, pluginSrc);
+      expect(merged.byText[line]!.ruby.single.text, 'よぞら');
+      expect(merged.byText[line]!.text, 'plugin text');
+    });
+
+    test('plugin ruby only + engine text only combines both parts', () {
+      const line = '夜空の星';
+      const pluginReading = LyricsReading(
+        source: pluginSrc,
+        language: 'ja',
+        byText: {
+          line: LineReading(ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')]),
+        },
+      );
+      const engineReading = LyricsReading(
+        source: engineSrc,
+        language: 'ja',
+        byText: {
+          line: LineReading(
+            text: 'yozora no hoshi',
+            segments: [
+              ReadingSegment(srcStart: 0, srcEnd: 2, readStart: 0, readEnd: 6),
+            ],
+          ),
+        },
+      );
+
+      final merged = mergeLyricsReadings(
+        plugin: pluginReading,
+        engine: engineReading,
+      );
+
+      expect(
+        merged!.source,
+        const CombinedReadingSource(plugin: pluginSrc, engine: engineSrc),
+      );
+      expect(merged.byText[line]!.ruby, const [
+        RubySpan(start: 0, end: 2, text: 'よぞら'),
+      ]);
+      expect(merged.byText[line]!.text, 'yozora no hoshi');
+      expect(merged.byText[line]!.segments, hasLength(1));
+    });
+
+    test('invalid plugin ruby falls back to valid engine ruby', () {
+      const line = '夜空の星';
+      final merged = mergeLineReading(
+        sourceText: line,
+        plugin: const LineReading(
+          ruby: [RubySpan(start: 0, end: 99, text: 'invalid')],
+          text: 'plugin text',
+        ),
+        engine: const LineReading(
+          ruby: [RubySpan(start: 0, end: 2, text: 'よぞら')],
+          text: 'engine text',
+        ),
+      );
+
+      expect(merged, isNotNull);
+      expect(merged!.text, 'plugin text');
+      expect(merged.ruby, const [RubySpan(start: 0, end: 2, text: 'よぞら')]);
+    });
+  });
+}
