@@ -894,6 +894,79 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'P2 mobile: confirmAction / showKDialog over an open sheet recedes the sheet with 1 dim barrier and restores on close',
+    (t) async {
+      final ctx = await _pumpHost(t);
+      showKSheet<void>(
+        ctx,
+        builder: (sheetCtx) => SizedBox(
+          height: 300,
+          child: Center(
+            child: TextButton(
+              onPressed: () {
+                confirmAction(
+                  sheetCtx,
+                  title: 'Confirm over sheet?',
+                  confirmLabel: 'OK',
+                );
+              },
+              child: const Text('Ask'),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+
+      final sheet = find.byType(BottomSheet);
+      expect(sheet, findsOneWidget);
+      final restingRect = t.getRect(sheet);
+
+      await t.tap(find.text('Ask'));
+      await t.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Confirm over sheet?'), findsOneWidget);
+      expect(sheet, findsOneWidget);
+      final dimBarriers = t
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .where((b) => (b.color?.a ?? 0) > 0.01)
+          .toList();
+      expect(dimBarriers, hasLength(1));
+      expect(dimBarriers.single.color!.a, closeTo(KModalScrim.light, 0.01));
+      expect(
+        t.getRect(sheet).width,
+        closeTo(restingRect.width * KModal.sheetRecedeScale, 0.5),
+      );
+
+      // Closing the centred dialog restores the sheet underneath.
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(t.getRect(sheet).width, closeTo(restingRect.width, 0.5));
+    },
+  );
+
+  testWidgets(
+    'P2 mobile: standalone showKDialog not over a sheet keeps its own dim scrim (0.45)',
+    (t) async {
+      final ctx = await _pumpHost(t);
+      showKDialog<void>(
+        ctx,
+        builder: (_) => const AlertDialog(title: Text('Standalone dialog')),
+      );
+      await t.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      final dimBarriers = t
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .where((b) => (b.color?.a ?? 0) > 0.01)
+          .toList();
+      expect(dimBarriers, hasLength(1));
+      expect(dimBarriers.single.color!.a, closeTo(KModalScrim.dim, 0.01));
+    },
+  );
 }
 
 class _NonBlockingStackedRoute extends KStackedSheetRoute<void> {

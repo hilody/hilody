@@ -14,7 +14,6 @@ import 'package:hilody/src/library/state/saved_queues/saved_queue_providers.dart
 import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
 import 'package:hilody/src/library/ui/history/history_menus.dart';
 import 'package:hilody/src/library/ui/most_played/most_played_menus.dart';
-import 'package:hilody/src/library/ui/playlists/dialogs/playlist_name_dialog.dart';
 import 'package:hilody/src/library/ui/playlists/menu/playlist_menu.dart';
 import 'package:hilody/src/library/ui/saved_queues/saved_queue_menu.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
@@ -92,14 +91,15 @@ void main() {
       );
       expect(_dimBarriers(tester), hasLength(1));
 
-      // "New playlist…" opens as a stacked mobile sheet over the picker:
-      // picker recedes to 0.9 with a single dim barrier across the stack.
+      // "New playlist…" stays a centred input dialog over the picker:
+      // picker recedes Mochy-style (0.9) with a single dim barrier across the stack.
       final pickerWidthBefore = tester.getRect(sheets.at(1)).width;
       await tester.tap(find.text('New playlist…'));
       await tester.pumpAndSettle();
-      expect(find.byType(PlaylistNameDialog), findsOneWidget);
+      expect(find.byType(KInputDialog), findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
       expect(find.text('Add to playlist'), findsOneWidget);
-      expect(sheets, findsNWidgets(3));
+      expect(sheets, findsNWidgets(2));
       expect(_dimBarriers(tester), hasLength(1));
       expect(
         tester.getRect(sheets.at(1)).width,
@@ -109,7 +109,7 @@ void main() {
       // Cancel "New playlist" returns to the picker (menu still underneath).
       await tester.tap(find.widgetWithText(TextButton, 'Cancel').last);
       await tester.pumpAndSettle();
-      expect(find.byType(PlaylistNameDialog), findsNothing);
+      expect(find.byType(KInputDialog), findsNothing);
       expect(find.text('Add to playlist'), findsOneWidget);
       expect(sheets, findsNWidgets(2));
       expect(

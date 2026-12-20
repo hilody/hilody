@@ -58,6 +58,9 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
 
   final ColorScheme _scheme;
   bool _desktopSurface;
+  KStackedSheetRoute<dynamic>? _prevMobileSheet;
+  Animation<double>? _listenedMobileSheet;
+  bool _lastLiveHasMobileSheetBelow = false;
 
   @override
   final bool isDialogReplacement;
@@ -70,17 +73,63 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
     });
   }
 
+  bool get _isSelfDialogLeaving {
+    final status = animation?.status;
+    return status == AnimationStatus.reverse ||
+        status == AnimationStatus.dismissed;
+  }
+
+  bool get _liveHasMobileSheetBelow {
+    final sheet = _prevMobileSheet;
+    if (sheet == null || !sheet.isActive) return false;
+    final status = sheet.animation?.status;
+    return status != AnimationStatus.reverse &&
+        status != AnimationStatus.dismissed;
+  }
+
+  /// True on mobile when an active, non-popping bottom sheet sits directly
+  /// below this dialog, so the dialog shares that sheet's single scrim instead
+  /// of drawing a second dark barrier.
+  bool get hasMobileSheetBelow {
+    if (_desktopSurface) return false;
+    if (_isSelfDialogLeaving) return _lastLiveHasMobileSheetBelow;
+    _lastLiveHasMobileSheetBelow = _liveHasMobileSheetBelow;
+    return _lastLiveHasMobileSheetBelow;
+  }
+
+  void _onMobileSheetStatus(AnimationStatus status) {
+    notifyDesktopDialogSurfaceChanged();
+  }
+
+  void _syncMobileSheetListener() {
+    final wanted = _prevMobileSheet?.animation;
+    if (!identical(_listenedMobileSheet, wanted)) {
+      _listenedMobileSheet?.removeStatusListener(_onMobileSheetStatus);
+      _listenedMobileSheet = wanted;
+      _listenedMobileSheet?.addStatusListener(_onMobileSheetStatus);
+    }
+  }
+
   @override
   bool get isDesktopDialogSurface => _desktopSurface;
 
   @override
-  Color? get barrierColor => _desktopSurface && hasDesktopDialogBelow
+  Color? get barrierColor =>
+      (_desktopSurface && hasDesktopDialogBelow) ||
+          (!_desktopSurface && hasMobileSheetBelow)
       ? KModalScrim.of(_scheme, KModalScrim.none)
       : KModalScrim.of(_scheme, KModalScrim.dim);
 
   @override
   void didChangePrevious(Route<dynamic>? previousRoute) {
     super.didChangePrevious(previousRoute);
+    _prevMobileSheet = previousRoute is KStackedSheetRoute<dynamic>
+        ? previousRoute
+        : null;
+    if (!_isSelfDialogLeaving) {
+      _lastLiveHasMobileSheetBelow = _liveHasMobileSheetBelow;
+    }
+    _syncMobileSheetListener();
     handleDialogDidChangePrevious(previousRoute);
   }
 
@@ -98,6 +147,9 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
 
   @override
   void dispose() {
+    _listenedMobileSheet?.removeStatusListener(_onMobileSheetStatus);
+    _listenedMobileSheet = null;
+    _prevMobileSheet = null;
     handleDialogDispose();
     super.dispose();
   }

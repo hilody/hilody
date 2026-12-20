@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_modal.dart';
+import 'k_dialog_stack.dart';
 
 /// A [ModalBottomSheetRoute] that participates in Mochy-style vertical sheet
 /// stacking.
@@ -69,6 +70,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
 
   KStackedSheetRoute<dynamic>? _nextStacked;
   KStackedSheetRoute<dynamic>? _previousStacked;
+  ModalRoute<dynamic>? _nextDialogOverlay;
   KStackedSheetRoute<dynamic>? _replacingNext;
   KStackedSheetRoute<dynamic>? _replacingOwner;
   double? _replaceFromHeight;
@@ -84,6 +86,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
   Animation<double>? _listenedGrandchild;
   Animation<double>? _listenedReplacement;
   Animation<double>? _listenedDismissal;
+  Animation<double>? _listenedDialogOverlay;
 
   final _Signal _visualChange = _Signal();
   final Set<VoidCallback> _paintListeners = {};
@@ -92,10 +95,13 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
   /// before its first layout pass.
   double? get measuredHeight => _measuredHeight;
 
-  /// True while a stacked child sheet sits on top of this sheet and this sheet
-  /// is not the current route.
+  /// True while a stacked child sheet or mobile dialog sits on top of this
+  /// sheet and this sheet is not the current route.
   bool get isCoveredByStackedChild =>
-      (_nextStacked != null || _replacingNext != null) && !isCurrent;
+      (_nextStacked != null ||
+          _replacingNext != null ||
+          _nextDialogOverlay != null) &&
+      !isCurrent;
 
   /// Progress `t` in `[0, 1]` of the stacked child directly above this sheet.
   double get recedeProgress {
@@ -105,6 +111,10 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
       if (_dismissStartAnim <= 0) return 0;
       final frac = (cur / _dismissStartAnim).clamp(0.0, 1.0);
       return (_dismissBaseRecede * frac).clamp(0.0, 1.0);
+    }
+    final dialog = _nextDialogOverlay;
+    if (dialog != null) {
+      return (dialog.animation?.value ?? 0.0).clamp(0.0, 1.0);
     }
     if (_nextStacked == null && _replacingNext == null) return 0;
     final rep = _replacingNext;
@@ -227,6 +237,13 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
     _notifyPaintChain();
   }
 
+  void _onDialogOverlayTick() {
+    if (_disposed) return;
+    _visualChange.ping();
+    _previousStacked?._visualChange.ping();
+    _notifyPaintChain();
+  }
+
   void _onReplacementStatus(AnimationStatus status) {
     if (_disposed) return;
     if (status == AnimationStatus.completed ||
@@ -282,6 +299,13 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
       _listenedDismissal = wantedDismissal;
       _listenedDismissal?.addListener(_onAnimationTick);
       _listenedDismissal?.addStatusListener(_onDismissalStatus);
+    }
+
+    final wantedDialogOverlay = _nextDialogOverlay?.animation;
+    if (!identical(_listenedDialogOverlay, wantedDialogOverlay)) {
+      _listenedDialogOverlay?.removeListener(_onDialogOverlayTick);
+      _listenedDialogOverlay = wantedDialogOverlay;
+      _listenedDialogOverlay?.addListener(_onDialogOverlayTick);
     }
   }
 
@@ -347,6 +371,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
     if (_disposed) return;
 
     if (nextRoute is KStackedSheetRoute<dynamic> && nextRoute.stacked) {
+      _nextDialogOverlay = null;
       if (nextRoute.isReplacement &&
           stacked &&
           !identical(_replacingNext, nextRoute)) {
@@ -394,10 +419,18 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
         _detachReplacement();
         _detachDismissal();
       }
+    } else if (nextRoute is KDesktopDialogStackMixin<dynamic> &&
+        !nextRoute.isDesktopDialogSurface &&
+        nextRoute is! KStackedSheetRoute<dynamic>) {
+      _detachNext();
+      _detachReplacement();
+      _detachDismissal();
+      _nextDialogOverlay = nextRoute;
     } else {
       _detachNext();
       _detachReplacement();
       _detachDismissal();
+      _nextDialogOverlay = null;
     }
     _notifyStructureAndAncestors();
   }
@@ -441,10 +474,13 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
     _listenedReplacement?.removeStatusListener(_onReplacementStatus);
     _listenedDismissal?.removeListener(_onAnimationTick);
     _listenedDismissal?.removeStatusListener(_onDismissalStatus);
+    _listenedDialogOverlay?.removeListener(_onDialogOverlayTick);
     _listenedSecondary = null;
     _listenedGrandchild = null;
     _listenedReplacement = null;
     _listenedDismissal = null;
+    _listenedDialogOverlay = null;
+    _nextDialogOverlay = null;
     _detachNext();
     _detachReplacement();
     _detachDismissal();

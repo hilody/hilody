@@ -6,7 +6,6 @@ import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist_model.dart';
 import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist_options.dart';
-import 'package:hilody/src/library/ui/playlists/dialogs/playlist_name_dialog.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -293,10 +292,9 @@ void main() {
       tester,
     ) async {
       final c = await openDialog(tester);
-      final dialog = find.byType(PlaylistNameDialog);
       expect(
         find.descendant(
-          of: dialog,
+          of: find.byType(AlertDialog),
           matching: find.byWidgetPredicate(
             (w) => w is Text && w.data == c.l10n.playlistCreateTitle,
           ),
@@ -305,6 +303,7 @@ void main() {
       );
       // No description line: outside the field and the buttons, the title is
       // the only text, and there is no switch / checkbox row.
+      final dialog = find.byType(AlertDialog);
       final loose = find.descendant(of: dialog, matching: find.byType(Text));
       final inField = find.descendant(
         of: find.descendant(of: dialog, matching: find.byType(TextField)),
