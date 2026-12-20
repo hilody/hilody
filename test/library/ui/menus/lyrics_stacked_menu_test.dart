@@ -917,6 +917,36 @@ void main() {
     );
   });
 
+  for (final fromMenu in [true, false]) {
+    testWidgets(
+      'F3-2 track changes before lyrics box mounts (menu: $fromMenu)',
+      (tester) async {
+        final host = await _pumpHost(
+          tester,
+          homeBody: fromMenu
+              ? null
+              : SafeArea(child: LyricsScreenHeader(onClose: () {})),
+        );
+        if (fromMenu) {
+          unawaited(_openSongMenu(host.context, followsPlaying: true));
+          await pumpMenu(tester);
+          await tester.tap(find.text('Lyrics source'));
+        } else {
+          await tester.tap(find.byType(LyricsSourceButton));
+        }
+        host.play(2);
+        ProviderScope.containerOf(
+          host.context,
+          listen: false,
+        ).read(playingLyricsProvider);
+        await tester.pumpAndSettle();
+        expect(find.byType(LyricsForTrackBody), findsNothing);
+        expect(find.byType(MenuHeaderView), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+      },
+    );
+  }
+
   group('C8: track switch while stacked picker is open closes old track', () {
     testWidgets(
       'track switch between Find online and picker first frame closes picker, modal, and menu',

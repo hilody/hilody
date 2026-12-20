@@ -82,10 +82,14 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
   void initState() {
     super.initState();
     if (!widget.followsPlaying) return;
-    ref.listenManual(playingLyricsProvider.select((p) => p.trackId), (
-      _,
-      playing,
-    ) {
+    final track = playingLyricsProvider.select((p) => p.trackId);
+    if (ref.read(track) != widget.trackId) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onTrackChanged();
+      });
+      return;
+    }
+    ref.listenManual(track, (_, playing) {
       if (playing != widget.trackId) _onTrackChanged();
     });
   }
