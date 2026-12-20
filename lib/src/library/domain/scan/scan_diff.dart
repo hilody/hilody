@@ -7,6 +7,7 @@ class StoredTrackRow {
     required this.id,
     required this.locator,
     required this.status,
+    this.uid,
     this.mtimeMs,
     this.sizeBytes,
     this.revision,
@@ -20,6 +21,9 @@ class StoredTrackRow {
   });
 
   final int id;
+
+  /// Stable `tracks.uid` read from the database; null only in synthetic tests.
+  final String? uid;
   final String locator;
 
   /// `present` or `missing` (hidden and remote rows are not read).

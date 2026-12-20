@@ -23,6 +23,7 @@ class DetailsPatch {
     this.extraTags = const Value.absent(),
     required this.lrcLocator,
     required this.lrcRevision,
+    this.preserveLrc = false,
   });
 
   /// Absent leaves the stored comment alone (sidecar-only updates).
@@ -33,6 +34,10 @@ class DetailsPatch {
   final Value<String?> extraTags;
   final String? lrcLocator;
   final String? lrcRevision;
+
+  /// When true, leaves stored `lrc_locator` and `lrc_revision` untouched
+  /// (used when a write does not own sidecar metadata).
+  final bool preserveLrc;
 }
 
 /// One track row ready for the writer.
@@ -79,6 +84,7 @@ BuiltTrack buildTrackRow({
   LrcMatch? lrc,
   StoredTrackRow? stored,
   LibraryReadRules? readRules,
+  TagFields? overrideFields,
 }) {
   return buildSnapshotRow(
     sourceId: folder.sourceId,
@@ -94,6 +100,7 @@ BuiltTrack buildTrackRow({
     stored: stored,
     readRules: readRules,
     tagsVersion: tagsPassVersion,
+    overrideFields: overrideFields,
   );
 }
 
@@ -111,6 +118,9 @@ BuiltTrack buildSnapshotRow({
   LrcMatch? lrc,
   StoredTrackRow? stored,
   LibraryReadRules? readRules,
+  TagFields? overrideFields,
+  bool preserveLrcOnDetails = false,
+  bool forceWriteDetails = false,
 }) {
   final rules = readRules ?? LibraryReadRules.defaults;
   final splitRules = rules.artistSplit;
@@ -118,7 +128,7 @@ BuiltTrack buildSnapshotRow({
   if (error != null && error.transient && stored != null) {
     throw ArgumentError('a transient error on an existing row is not written');
   }
-  final f = error == null ? read.fields : null;
+  final f = overrideFields ?? (error == null ? read.fields : null);
   final transientNew = error != null && error.transient;
 
   final title = _blank(f?.title) ?? fileStemOf(locator);
@@ -249,6 +259,7 @@ BuiltTrack buildSnapshotRow({
     rgAlbumPeak: f?.rgAlbumPeak,
   );
   final writeDetails =
+      forceWriteDetails ||
       comment != null ||
       extraTags != null ||
       lrc != null ||
@@ -267,6 +278,7 @@ BuiltTrack buildSnapshotRow({
             extraTags: Value(extraTags),
             lrcLocator: lrc?.locator,
             lrcRevision: lrc?.revision,
+            preserveLrc: preserveLrcOnDetails,
           )
         : null,
   );
