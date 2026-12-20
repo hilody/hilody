@@ -20,6 +20,7 @@ class PickerResults extends StatelessWidget {
     required this.onResult,
     required this.onSearchOff,
     required this.closePicker,
+    this.scrollable = true,
   });
 
   final PickerView view;
@@ -31,6 +32,11 @@ class PickerResults extends StatelessWidget {
   /// Asks the sources that are off, now.
   final VoidCallback onSearchOff;
   final bool Function() closePicker;
+
+  /// When false, renders results in a shrink-wrapped [Column] so an enclosing
+  /// scroll view (such as [PickerMobile] at short landscape/keyboard heights)
+  /// scrolls header, search bar and results together without overflowing.
+  final bool scrollable;
 
   static bool _hasContent(PickerGroup g) => switch (g.part.phase) {
     SourceSearchPhase.empty => false,
@@ -57,28 +63,39 @@ class PickerResults extends StatelessWidget {
     }
     final all = view.filter == null;
     final selectable = FormFactor.of(context) == FormFactor.desktop;
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
-      children: [
-        for (final g in visible) ..._group(context, g, selectable),
-        if (all && view.pending.isNotEmpty)
-          PickerMoreCard(pending: view.pending, onSearch: onSearchOff)
-        else if (all && view.askedOff && !view.searching)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              KSpace.x4,
-              KSpace.x3,
-              KSpace.x4,
-              KSpace.x2,
-            ),
-            child: Text(
-              l10n.lyricsPickerAllAsked,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+    final items = <Widget>[
+      for (final g in visible) ..._group(context, g, selectable),
+      if (all && view.pending.isNotEmpty)
+        PickerMoreCard(pending: view.pending, onSearch: onSearchOff)
+      else if (all && view.askedOff && !view.searching)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x4,
+            KSpace.x3,
+            KSpace.x4,
+            KSpace.x2,
+          ),
+          child: Text(
+            l10n.lyricsPickerAllAsked,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
-      ],
+        ),
+    ];
+    if (!scrollable) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: items,
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
+      children: items,
     );
   }
 

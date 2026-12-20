@@ -90,26 +90,31 @@ class _PickerSearchBarState extends ConsumerState<PickerSearchBar> {
       ),
     );
     final desktop = FormFactor.of(context) == FormFactor.desktop;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        KSpace.x4,
-        KSpace.x1,
-        KSpace.x4,
-        KSpace.x2,
-      ),
-      child: desktop
-          ? Row(
-              spacing: KSpace.x2,
-              children: [
-                SizedBox(width: 170, child: chip),
-                Expanded(child: field),
-              ],
-            )
-          : Column(
-              spacing: KSpace.x2,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [field, chip],
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final inline = desktop || constraints.maxWidth >= 500;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x4,
+            KSpace.x1,
+            KSpace.x4,
+            KSpace.x2,
+          ),
+          child: inline
+              ? Row(
+                  spacing: KSpace.x2,
+                  children: [
+                    SizedBox(width: 170, child: chip),
+                    Expanded(child: field),
+                  ],
+                )
+              : Column(
+                  spacing: KSpace.x2,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [field, chip],
+                ),
+        );
+      },
     );
   }
 }

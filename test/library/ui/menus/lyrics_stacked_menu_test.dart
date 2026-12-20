@@ -18,6 +18,7 @@ import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_modal.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/picker/lyrics_picker.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_preview_page.dart';
 import 'package:hilody/src/plugins/domain/plugin_page_location.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
@@ -70,11 +71,21 @@ Future<
 _pumpHost(
   WidgetTester tester, {
   Size size = const Size(400, 800),
+  double textScale = 1,
+  double topInset = 0,
+  double keyboardInset = 0,
   List<LyricsSource>? sources,
   SearchScript? script,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
+  if (topInset > 0) {
+    tester.view.padding = FakeViewPadding(top: topInset);
+    tester.view.viewPadding = FakeViewPadding(top: topInset);
+  }
+  if (keyboardInset > 0) {
+    tester.view.viewInsets = FakeViewPadding(bottom: keyboardInset);
+  }
   addTearDown(tester.view.reset);
 
   final online = RecordingOnlineCommands();
@@ -172,6 +183,13 @@ _pumpHost(
         theme: buildHilodyTheme(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, app) => textScale == 1
+            ? app!
+            : MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(textScale)),
+                child: app!,
+              ),
         routerConfig: router,
       ),
     ),
@@ -660,5 +678,56 @@ void main() {
         expect(find.byType(BottomSheet), findsNothing);
       },
     );
+  });
+
+  group('C9: stacked picker fits landscape with keyboard and large text', () {
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets(
+        '800x400 with 24 dp top inset, 160 dp keyboard, ${(textScale * 100).round()}% text: no overflow, 24 dp peek, search and results reachable',
+        (tester) async {
+          final host = await _pumpHost(
+            tester,
+            size: const Size(800, 400),
+            topInset: 24,
+            textScale: textScale,
+          );
+          unawaited(_openSongMenu(host.context));
+          await pumpMenu(tester);
+
+          await tester.ensureVisible(find.text('Lyrics source'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Lyrics source'));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('Find lyrics online…'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Find lyrics online…'));
+          await settle(tester);
+
+          // Raise the 160 dp software keyboard while the stacked picker is open.
+          tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          final sheets = find.byType(BottomSheet);
+          expect(sheets, findsNWidgets(2));
+          final parentRect = tester.getRect(sheets.first);
+          final pickerRect = tester.getRect(sheets.last);
+          expect(
+            parentRect.top,
+            closeTo(pickerRect.top - KModal.sheetPeekHeight, 1.0),
+          );
+
+          // Search field is present and reachable.
+          expect(find.byType(KFilterField), findsOneWidget);
+
+          // Scroll result into view and verify it is reachable while keyboard is up.
+          final resultFinder = find.text('Found Song');
+          await tester.ensureVisible(resultFinder);
+          await tester.pumpAndSettle();
+          expect(resultFinder.hitTestable(), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
   });
 }

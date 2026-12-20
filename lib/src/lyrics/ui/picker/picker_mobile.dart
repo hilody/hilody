@@ -25,21 +25,33 @@ class PickerMobile extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final view = ref.watch(pickerViewProvider(trackId));
     final controller = ref.read(pickerControllerProvider(trackId).notifier);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        PickerHeader(
-          title: l10n.lyricsPickerTitle,
-          backTooltip: l10n.lyricsPickerBack,
-          onBack: actions.back,
-          onClose: () => actions.close(),
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PickerHeader(
+                title: l10n.lyricsPickerTitle,
+                backTooltip: l10n.lyricsPickerBack,
+                onBack: actions.back,
+                onClose: () => actions.close(),
+              ),
+              PickerSearchBar(trackId: trackId),
+              Divider(
+                height: 1,
+                color: Theme.of(context).colorScheme.outlineVariant,
+              ),
+            ],
+          ),
         ),
-        PickerSearchBar(trackId: trackId),
-        Divider(height: 1, color: Theme.of(context).colorScheme.outlineVariant),
-        Expanded(
+        SliverFillRemaining(
+          hasScrollBody: false,
           child: PickerResults(
             view: view,
             selected: null,
+            scrollable: false,
             onResult: (g, m) async {
               final picked = await showPickerPreviewPage(
                 context,
