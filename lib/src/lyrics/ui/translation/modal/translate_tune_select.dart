@@ -65,6 +65,7 @@ Future<void> showTuneSelect(
   required Future<void> Function(String value) onPick,
   TranslateModalControl? control,
 }) {
+  if (control?.isClosing == true) return Future<void>.value();
   final l10n = AppLocalizations.of(context);
   final listed = field.options;
   final options = [
@@ -96,8 +97,6 @@ Future<void> showTuneSelect(
       selected: selected,
     );
   }
-
-  if (control?.isClosing == true) return Future<void>.value();
 
   return showSelectionPicker<String>(
     context,

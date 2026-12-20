@@ -1,6 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/ui/translation/modal/translate_tune_select.dart';
+import 'package:hilody/src/plugins/domain/config/config_field.dart'
+    show ConfigOption, SelectField;
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
@@ -51,6 +55,36 @@ class _RecordingCommands extends TranslationCommands {
 }
 
 void main() {
+  testWidgets('F3-12 closing tune select skips building picker state', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: Text('host')),
+      ),
+    );
+    final context = tester.element(find.text('host'));
+    final control = TranslateModalControl(
+      trackId: trackOne,
+      followsPlaying: false,
+      navigator: Navigator.of(context),
+    )..closeAll();
+    final option = _CountingOption();
+    await showTuneSelect(
+      context,
+      title: 'Model',
+      field: SelectField(key: 'model', title: 'Model', options: [option]),
+      selected: null,
+      onPick: (_) async => fail('closed'),
+      control: control,
+    );
+    await tester.pumpAndSettle();
+    expect(option.reads, 0);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byType(Dialog), findsNothing);
+  });
   testWidgets(
     '1d mobile: Dịch lời sub-pages stack over parent with 0.9 recede, 1 scrim, and KSheetBackHeader',
     (tester) async {
@@ -419,4 +453,16 @@ void main() {
       expect(find.text('home'), findsOneWidget);
     },
   );
+}
+
+class _CountingOption extends ConfigOption {
+  _CountingOption() : super(value: 'm0', title: 'Model 0');
+
+  int reads = 0;
+
+  @override
+  String get value {
+    reads++;
+    return super.value;
+  }
 }
