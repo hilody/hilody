@@ -165,35 +165,74 @@ abstract interface class PortalAccentSource {
   Future<void> close();
 }
 
+class _PortalClientSession {
+  _PortalClientSession(this.client);
+
+  final DBusClient client;
+  StreamSubscription<DBusSignal>? signalSub;
+  bool invalidated = false;
+}
+
 /// Real XDG Desktop Portal accent source over the D-Bus session bus.
+///
+/// Sole owner of the active [DBusClient], its `SettingChanged` subscription,
+/// and the `ReadOne` deadline. Resetting a broken or timed-out client cancels
+/// the old subscription, drops any late signals from that client, and
+/// re-subscribes automatically after the next successful read on a fresh client.
 class DBusPortalAccentSource implements PortalAccentSource {
   DBusPortalAccentSource({
     DBusClient Function()? createClient,
+    Stream<DBusSignal> Function(DBusClient client)? createSignalStream,
     this.readTimeout = defaultReadTimeout,
     this.closeTimeout = defaultCloseTimeout,
-  }) : _createClient = createClient ?? DBusClient.session;
+  }) : _createClient = createClient ?? DBusClient.session,
+       _createSignalStream = createSignalStream ?? _defaultCreateSignalStream;
 
   static const Duration defaultReadTimeout = Duration(seconds: 3);
   static const Duration defaultCloseTimeout = Duration(milliseconds: 500);
 
+  static Stream<DBusSignal> _defaultCreateSignalStream(DBusClient client) =>
+      DBusSignalStream(
+        client,
+        sender: portalBusName,
+        path: DBusObjectPath(portalObjectPath),
+        interface: portalSettingsInterface,
+        name: 'SettingChanged',
+      );
+
   final DBusClient Function() _createClient;
+  final Stream<DBusSignal> Function(DBusClient client) _createSignalStream;
   final Duration readTimeout;
   final Duration closeTimeout;
 
-  DBusClient? _client;
+  late final StreamController<PortalAccentValue> _changesController =
+      StreamController<PortalAccentValue>.broadcast(
+        onListen: _onChangesListen,
+        onCancel: _onChangesCancel,
+      );
+
+  _PortalClientSession? _session;
   Timer? _activeReadTimer;
   Completer<DBusMethodSuccessResponse?>? _activeReadCompleter;
   bool _closed = false;
+
+  _PortalClientSession _ensureSession() {
+    final existing = _session;
+    if (existing != null && !existing.invalidated) return existing;
+    final created = _PortalClientSession(_createClient());
+    _session = created;
+    return created;
+  }
 
   @override
   Future<PortalAccentReadResult> read() async {
     if (_closed) {
       return const PortalAccentTransientError('closed');
     }
-    DBusClient? client;
+    _PortalClientSession? session;
     try {
-      client = _client ??= _createClient();
-      final response = await _callReadOne(client);
+      session = _ensureSession();
+      final response = await _callReadOne(session);
       if (_closed || response == null) {
         return const PortalAccentTransientError('closed');
       }
@@ -206,6 +245,12 @@ class DBusPortalAccentSource implements PortalAccentSource {
         _log.warning('portal ReadOne returned malformed accent-color value');
         return const PortalAccentTransientError('malformed');
       }
+      if (_changesController.hasListener &&
+          identical(_session, session) &&
+          !session.invalidated &&
+          session.signalSub == null) {
+        _attachSignalStream(session);
+      }
       return parsed;
     } on DBusMethodResponseException catch (e) {
       if (isDefinitivePortalAccentError(e.errorName)) {
@@ -213,19 +258,21 @@ class DBusPortalAccentSource implements PortalAccentSource {
       }
       _log.fine('portal ReadOne transient D-Bus error: ${e.errorName}');
       return PortalAccentTransientError(e.errorName);
-    } on Object catch (e) {
-      _log.fine('portal ReadOne bus failure: ${e.runtimeType}');
+    } on Object catch (e, st) {
+      _log.fine('portal ReadOne bus failure: ${e.runtimeType}', e, st);
       // A failed or timed-out connect leaves dbus 0.8.0's _connectCompleter
-      // stuck forever; discard this client so the next refresh creates a fresh
-      // session connection.
-      if (client != null) {
-        await _resetClient(client);
+      // stuck forever; discard this client and its subscription so the next
+      // refresh creates a fresh session and re-subscribes cleanly.
+      if (session != null) {
+        await _resetSession(session);
       }
       return PortalAccentTransientError('${e.runtimeType}');
     }
   }
 
-  Future<DBusMethodSuccessResponse?> _callReadOne(DBusClient client) {
+  Future<DBusMethodSuccessResponse?> _callReadOne(
+    _PortalClientSession session,
+  ) {
     _cancelActiveRead();
     final completer = Completer<DBusMethodSuccessResponse?>();
     final timer = Timer(readTimeout, () {
@@ -242,7 +289,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
     _activeReadTimer = timer;
     _activeReadCompleter = completer;
 
-    client
+    session.client
         .callMethod(
           destination: portalBusName,
           path: DBusObjectPath(portalObjectPath),
@@ -261,8 +308,10 @@ class DBusPortalAccentSource implements PortalAccentSource {
               _activeReadTimer = null;
               _activeReadCompleter = null;
             }
-            if (_closed || !identical(_client, client)) {
-              unawaited(_closeClientSafely(client));
+            if (_closed ||
+                session.invalidated ||
+                !identical(_session, session)) {
+              unawaited(_closeClientSafely(session.client));
             }
             if (!completer.isCompleted) completer.complete(value);
           },
@@ -272,8 +321,10 @@ class DBusPortalAccentSource implements PortalAccentSource {
               _activeReadTimer = null;
               _activeReadCompleter = null;
             }
-            if (_closed || !identical(_client, client)) {
-              unawaited(_closeClientSafely(client));
+            if (_closed ||
+                session.invalidated ||
+                !identical(_session, session)) {
+              unawaited(_closeClientSafely(session.client));
             }
             if (!completer.isCompleted) {
               completer.completeError(error, stackTrace);
@@ -294,37 +345,99 @@ class DBusPortalAccentSource implements PortalAccentSource {
   }
 
   @override
-  Stream<PortalAccentValue> get changes {
-    final client = _client;
-    if (_closed || client == null) return const Stream.empty();
-    final signals = DBusSignalStream(
-      client,
-      sender: portalBusName,
-      path: DBusObjectPath(portalObjectPath),
-      interface: portalSettingsInterface,
-      name: 'SettingChanged',
+  Stream<PortalAccentValue> get changes => Stream.multi((controller) {
+    final sub = _changesController.stream.listen(
+      controller.add,
+      onError: controller.addError,
+      onDone: controller.close,
     );
-    return signals.expand((signal) {
-      final parsed = parsePortalSettingChangedSignal(signal);
-      return parsed == null ? const <PortalAccentValue>[] : [parsed];
-    });
+    controller.onCancel = () async {
+      unawaited(sub.cancel());
+    };
+  }, isBroadcast: true);
+
+  void _onChangesListen() {
+    final session = _session;
+    if (_closed || session == null || session.invalidated) return;
+    _attachSignalStream(session);
+  }
+
+  void _onChangesCancel() {
+    final session = _session;
+    if (session == null) return;
+    final sub = session.signalSub;
+    session.signalSub = null;
+    if (sub != null) {
+      _cancelSignalSubSafely(sub);
+    }
+  }
+
+  void _attachSignalStream(_PortalClientSession session) {
+    if (_closed ||
+        session.invalidated ||
+        !identical(_session, session) ||
+        session.signalSub != null) {
+      return;
+    }
+    final signals = _createSignalStream(session.client);
+    session.signalSub = signals.listen(
+      (signal) {
+        if (_closed || session.invalidated || !identical(_session, session)) {
+          return;
+        }
+        final parsed = parsePortalSettingChangedSignal(signal);
+        if (parsed != null && !_changesController.isClosed) {
+          _changesController.add(parsed);
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        _log.fine(
+          'portal accent signal error: ${error.runtimeType}',
+          error,
+          stackTrace,
+        );
+      },
+      onDone: () {
+        session.signalSub = null;
+      },
+    );
   }
 
   @override
   Future<void> close() async {
+    if (_closed) return;
     _closed = true;
     _cancelActiveRead();
-    final client = _client;
-    _client = null;
-    if (client == null) return;
-    await _closeClientSafely(client);
+    final session = _session;
+    _session = null;
+    if (session != null) {
+      await _resetSession(session);
+    }
+    if (!_changesController.isClosed) {
+      unawaited(_changesController.close());
+    }
   }
 
-  Future<void> _resetClient(DBusClient failed) async {
-    if (identical(_client, failed)) {
-      _client = null;
+  Future<void> _resetSession(_PortalClientSession session) async {
+    final wasCurrent = identical(_session, session);
+    session.invalidated = true;
+    if (wasCurrent) {
+      _session = null;
     }
-    await _closeClientSafely(failed);
+    final sub = session.signalSub;
+    session.signalSub = null;
+    if (sub != null) {
+      _cancelSignalSubSafely(sub);
+    }
+    await _closeClientSafely(session.client);
+  }
+
+  void _cancelSignalSubSafely(StreamSubscription<DBusSignal> sub) {
+    unawaited(
+      sub.cancel().catchError((Object e, StackTrace st) {
+        _log.fine('portal D-Bus signal cancel failed: ${e.runtimeType}', e, st);
+      }),
+    );
   }
 
   Future<void> _closeClientSafely(DBusClient client) async {

@@ -114,6 +114,89 @@ DBusMethodSuccessResponse _rgbReply(double r, double g, double b) =>
 DBusMethodResponseException _dbusError(String errorName) =>
     DBusMethodResponseException(DBusMethodErrorResponse(errorName));
 
+/// Fake signal stream that mirrors dbus 0.8.0's DBusSignalStream (never emits
+/// onDone when the client closes) and can also deliver a late signal to the
+/// captured listener callback after cancel to test stale-session guards.
+class _FakeSignalStream extends Stream<DBusSignal> {
+  int listenCount = 0;
+  int cancelCount = 0;
+  void Function(DBusSignal)? _lastOnData;
+  final _controller = StreamController<DBusSignal>.broadcast();
+
+  void emit(DBusSignal signal) {
+    if (!_controller.isClosed) _controller.add(signal);
+  }
+
+  void emitLateAfterCancel(DBusSignal signal) {
+    _lastOnData?.call(signal);
+  }
+
+  @override
+  StreamSubscription<DBusSignal> listen(
+    void Function(DBusSignal event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) {
+    listenCount++;
+    _lastOnData = onData;
+    final inner = _controller.stream.listen(
+      onData,
+      onError: onError,
+      onDone: onDone,
+      cancelOnError: cancelOnError,
+    );
+    return _CountingSubscription<DBusSignal>(
+      inner,
+      onCancel: () => cancelCount++,
+    );
+  }
+}
+
+class _CountingSubscription<T> implements StreamSubscription<T> {
+  _CountingSubscription(this._inner, {required this.onCancel});
+
+  final StreamSubscription<T> _inner;
+  final void Function() onCancel;
+  bool _cancelled = false;
+
+  @override
+  Future<void> cancel() {
+    if (!_cancelled) {
+      _cancelled = true;
+      onCancel();
+    }
+    return _inner.cancel();
+  }
+
+  @override
+  void onData(void Function(T data)? handleData) => _inner.onData(handleData);
+
+  @override
+  void onDone(void Function()? handleDone) => _inner.onDone(handleDone);
+
+  @override
+  void onError(Function? handleError) => _inner.onError(handleError);
+
+  @override
+  void pause([Future<void>? resumeSignal]) => _inner.pause(resumeSignal);
+
+  @override
+  void resume() => _inner.resume();
+
+  @override
+  bool get isPaused => _inner.isPaused;
+
+  @override
+  Future<E> asFuture<E>([E? futureValue]) => _inner.asFuture<E>(futureValue);
+}
+
+DBusSignal _rgbSignal(double r, double g, double b) => _settingChanged([
+  const DBusString(portalAppearanceNamespace),
+  const DBusString(portalAccentColorKey),
+  DBusVariant(DBusStruct([DBusDouble(r), DBusDouble(g), DBusDouble(b)])),
+]);
+
 class _FakePortalSource implements PortalAccentSource {
   _FakePortalSource({this.onRead, this.onClose, this.onCancelChanges});
 
@@ -774,6 +857,145 @@ void main() {
       expect(accent.current, SystemAccentAvailable(0xFF336699));
       expect(seen, [SystemAccentAvailable(0xFF336699)]);
     });
+
+    test('DBusPortalAccentSource classifies definitive vs transient D-Bus errors, resets on socket error, and closes late reply after close', () async {
+      final clients = <_FakeDBusClient>[];
+      var readStep = 0;
+      final lateReply = Completer<DBusMethodSuccessResponse>();
+
+      final source = DBusPortalAccentSource(
+        createClient: () {
+          final client = _FakeDBusClient(
+            onCallMethod: (_, _, _, name, _, _) {
+              if (name != 'ReadOne') {
+                return Future.value(DBusMethodSuccessResponse());
+              }
+              return switch (readStep++) {
+                0 => Future.error(
+                  _dbusError('org.freedesktop.portal.Error.NotFound'),
+                ),
+                1 => Future.error(
+                  _dbusError('org.freedesktop.DBus.Error.ServiceUnknown'),
+                ),
+                2 => Future.error(
+                  _dbusError('org.freedesktop.DBus.Error.NoReply'),
+                ),
+                3 => Future.error(const SocketException('bus disconnected')),
+                4 => Future.value(_rgbReply(0.0, 0.5, 1.0)),
+                _ => lateReply.future,
+              };
+            },
+          );
+          clients.add(client);
+          return client;
+        },
+      );
+
+      // Definitive errors map to PortalAccentNotFound without resetting client.
+      expect(await source.read(), const PortalAccentNotFound());
+      expect(await source.read(), const PortalAccentNotFound());
+      // Transient D-Bus error keeps the connected client.
+      expect(await source.read(), isA<PortalAccentTransientError>());
+      expect(clients.length, 1);
+      expect(clients[0].closed, isFalse);
+
+      // Socket error resets and closes client 0; next read opens client 1.
+      expect(await source.read(), isA<PortalAccentTransientError>());
+      expect(clients[0].closed, isTrue);
+      expect(await source.read(), PortalAccentColor(0xFF0080FF));
+      expect(clients.length, 2);
+      expect(clients[1].closed, isFalse);
+
+      // Late ReadOne completion after close() triggers a safety close on client 1.
+      final pendingRead = source.read();
+      await source.close();
+      expect(await pendingRead, isA<PortalAccentTransientError>());
+      final closeCountBeforeLateReply = clients[1].closeCount;
+      lateReply.complete(_rgbReply(1.0, 1.0, 1.0));
+      await pumpEventQueue();
+      expect(clients[1].closeCount, greaterThan(closeCountBeforeLateReply));
+    });
+
+    testWidgets(
+      'H1: after client A timeout resets session (stream A never done), client B re-subscribes and late signals from A are ignored',
+      (tester) async {
+        final clients = <_FakeDBusClient>[];
+        final streamsByClient = <DBusClient, _FakeSignalStream>{};
+        final hangClientARefresh = Completer<DBusMethodSuccessResponse>();
+
+        final source = DBusPortalAccentSource(
+          createClient: () {
+            final index = clients.length;
+            late final _FakeDBusClient client;
+            var clientReads = 0;
+            client = _FakeDBusClient(
+              onCallMethod: (_, _, _, name, _, _) {
+                if (name != 'ReadOne') {
+                  return Future.value(DBusMethodSuccessResponse());
+                }
+                clientReads++;
+                if (index == 0) {
+                  // Client A: first read succeeds, refresh hangs until timeout.
+                  if (clientReads == 1) {
+                    return Future.value(_rgbReply(0.2, 0.4, 0.6));
+                  }
+                  return hangClientARefresh.future;
+                }
+                // Client B: returns a new color.
+                return Future.value(_rgbReply(0.0, 1.0, 0.0));
+              },
+            );
+            clients.add(client);
+            streamsByClient[client] = _FakeSignalStream();
+            return client;
+          },
+          createSignalStream: (client) => streamsByClient[client]!,
+        );
+
+        final accent = LinuxSystemAccent(source: source);
+        await tester.pump();
+
+        expect(clients.length, 1);
+        final clientA = clients[0];
+        final streamA = streamsByClient[clientA]!;
+        expect(accent.current, SystemAccentAvailable(0xFF336699));
+        expect(streamA.listenCount, 1);
+        expect(streamA.cancelCount, 0);
+
+        // Refresh on A times out after 3s; stream A never emits onDone.
+        unawaited(accent.refresh());
+        await tester.pump(const Duration(seconds: 3));
+        expect(clientA.closed, isTrue);
+        expect(streamA.cancelCount, 1);
+        expect(accent.current, SystemAccentAvailable(0xFF336699));
+
+        // Next refresh creates client B, reads new color, and re-subscribes on B.
+        unawaited(accent.refresh());
+        await tester.pump();
+        expect(clients.length, 2);
+        final clientB = clients[1];
+        final streamB = streamsByClient[clientB]!;
+        expect(accent.current, SystemAccentAvailable(0xFF00FF00));
+        expect(streamB.listenCount, 1);
+        expect(streamA.cancelCount, 1);
+
+        // Signal on client B updates state live.
+        streamB.emit(_rgbSignal(0.0, 0.0, 1.0));
+        await tester.pump();
+        expect(accent.current, SystemAccentAvailable(0xFF0000FF));
+
+        // Late signal from old client A (normal or direct callback) is ignored.
+        streamA.emit(_rgbSignal(1.0, 0.0, 0.0));
+        streamA.emitLateAfterCancel(_rgbSignal(1.0, 0.0, 0.0));
+        await tester.pump();
+        expect(accent.current, SystemAccentAvailable(0xFF0000FF));
+
+        var disposed = false;
+        unawaited(accent.dispose().then((_) => disposed = true));
+        await tester.pump();
+        expect(disposed, isTrue);
+      },
+    );
   });
 
   group('LinuxSystemAccent', () {
@@ -853,47 +1075,79 @@ void main() {
     testWidgets(
       '3s ReadOne timeout stays Pending without subscribing and recovers on refresh (fakeAsync)',
       (tester) async {
-        final hanging = Completer<PortalAccentReadResult>();
-        final source = _FakePortalSource(onRead: () => hanging.future);
+        final hanging = Completer<DBusMethodSuccessResponse>();
+        final clients = <_FakeDBusClient>[];
+        final source = DBusPortalAccentSource(
+          createClient: () {
+            final index = clients.length;
+            final client = _FakeDBusClient(
+              onCallMethod: (_, _, _, name, _, _) {
+                if (name == 'ReadOne') {
+                  if (index == 0) return hanging.future;
+                  return Future.value(_rgbReply(0.2667, 0.5333, 0.8));
+                }
+                if (name == 'GetNameOwner') {
+                  return Future.value(
+                    DBusMethodSuccessResponse(const [DBusString(':1.1')]),
+                  );
+                }
+                return Future.value(DBusMethodSuccessResponse());
+              },
+            );
+            clients.add(client);
+            return client;
+          },
+        );
         final accent = LinuxSystemAccent(source: source);
 
         await tester.pump();
-        expect(source.readCount, 1);
-        expect(source.listenCount, 0);
+        expect(clients.length, 1);
+        expect(clients[0].readOneCount, 1);
+        expect(clients[0].addMatchCount, 0);
         expect(accent.current, const SystemAccentPending());
 
         // Still pending just before the 3s deadline.
         await tester.pump(const Duration(milliseconds: 2999));
         expect(accent.current, const SystemAccentPending());
-        expect(source.listenCount, 0);
+        expect(clients[0].closed, isFalse);
+        expect(clients[0].addMatchCount, 0);
 
-        // At 3s the timeout triggers: remains Pending (not Unavailable), no subscribe.
+        // At 3s the timeout triggers: resets client 0, stays Pending, no subscribe.
         await tester.pump(const Duration(milliseconds: 1));
         expect(accent.current, const SystemAccentPending());
-        expect(source.listenCount, 0);
+        expect(clients[0].closed, isTrue);
+        expect(clients[0].addMatchCount, 0);
 
-        // A later refresh succeeds and subscribes.
-        source.setOnRead(() async => PortalAccentColor(0xFF4488CC));
+        // A later refresh creates client 1, succeeds, and subscribes.
         unawaited(accent.refresh());
         await tester.pump();
+        expect(clients.length, 2);
         expect(accent.current, SystemAccentAvailable(0xFF4488CC));
-        expect(source.listenCount, 1);
+        expect(clients[1].addMatchCount, 1);
 
-        await accent.dispose();
+        var disposed = false;
+        unawaited(accent.dispose().then((_) => disposed = true));
         await tester.pump();
+        expect(disposed, isTrue);
       },
     );
 
     testWidgets(
       'disposing during a hanging ReadOne cancels the read timer immediately (fakeAsync)',
       (tester) async {
-        final hanging = Completer<PortalAccentReadResult>();
-        final source = _FakePortalSource(onRead: () => hanging.future);
+        final hanging = Completer<DBusMethodSuccessResponse>();
+        final client = _FakeDBusClient(
+          onCallMethod: (_, _, _, _, _, _) => hanging.future,
+        );
+        final source = DBusPortalAccentSource(createClient: () => client);
         final accent = LinuxSystemAccent(source: source);
 
         await tester.pump();
-        await accent.dispose();
+        var disposed = false;
+        unawaited(accent.dispose().then((_) => disposed = true));
         await tester.pump();
+        expect(disposed, isTrue);
+        expect(client.closed, isTrue);
         expect(accent.current, const SystemAccentPending());
       },
     );
@@ -968,10 +1222,10 @@ void main() {
         await tester.pump();
         expect(disposed, isFalse);
 
-        // 500ms for cancel + 500ms for close = 1000ms max.
-        await tester.pump(const Duration(milliseconds: 500));
+        // Single bounded 500ms disposeTimeout covers both cancel and close.
+        await tester.pump(const Duration(milliseconds: 499));
         expect(disposed, isFalse);
-        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 1));
         expect(disposed, isTrue);
 
         // Late signals after dispose are ignored.

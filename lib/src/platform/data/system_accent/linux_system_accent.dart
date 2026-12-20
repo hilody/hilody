@@ -19,34 +19,36 @@ final _log = Logger('platform.system_accent');
 class LinuxSystemAccent extends SystemAccentHolder {
   LinuxSystemAccent({
     PortalAccentSource? source,
-    this.readTimeout = defaultReadTimeout,
+    Duration readTimeout = defaultReadTimeout,
     this.disposeTimeout = defaultDisposeTimeout,
-  }) : _source = source ?? DBusPortalAccentSource(readTimeout: readTimeout),
+  }) : _source =
+           source ??
+           DBusPortalAccentSource(
+             readTimeout: readTimeout,
+             closeTimeout: disposeTimeout,
+           ),
        super(const SystemAccentPending()) {
     unawaited(refresh());
   }
 
-  static const Duration defaultReadTimeout = Duration(seconds: 3);
-  static const Duration defaultDisposeTimeout = Duration(milliseconds: 500);
+  static const Duration defaultReadTimeout =
+      DBusPortalAccentSource.defaultReadTimeout;
+  static const Duration defaultDisposeTimeout =
+      DBusPortalAccentSource.defaultCloseTimeout;
 
   final PortalAccentSource _source;
-  final Duration readTimeout;
   final Duration disposeTimeout;
 
   StreamSubscription<PortalAccentValue>? _sub;
-  Timer? _activeReadTimer;
-  Completer<PortalAccentReadResult?>? _activeReadCompleter;
-  int _probeSeq = 0;
   int _signalVersion = 0;
 
   @override
   Future<void> refresh() async {
     if (isDisposed) return;
-    final seq = ++_probeSeq;
     final startSignalVersion = _signalVersion;
     try {
-      final result = await _readWithTimeout();
-      if (isDisposed || seq != _probeSeq || result == null) return;
+      final result = await _source.read();
+      if (isDisposed) return;
       switch (result) {
         case PortalAccentColor(:final argb):
           if (_signalVersion == startSignalVersion) {
@@ -73,60 +75,12 @@ class LinuxSystemAccent extends SystemAccentHolder {
         case PortalAccentTransientError(:final detail):
           _log.fine('portal accent read deferred: $detail');
       }
-    } on TimeoutException {
-      _log.fine('portal accent read timed out after $readTimeout');
-    } on Object catch (e) {
-      _log.fine('portal accent read failed transiently: ${e.runtimeType}');
-    }
-  }
-
-  Future<PortalAccentReadResult?> _readWithTimeout() {
-    _cancelActiveRead();
-    final completer = Completer<PortalAccentReadResult?>();
-    final timer = Timer(readTimeout, () {
-      if (_activeReadCompleter == completer) {
-        _activeReadTimer = null;
-        _activeReadCompleter = null;
-      }
-      if (!completer.isCompleted) {
-        completer.completeError(
-          TimeoutException('portal accent read timed out', readTimeout),
-        );
-      }
-    });
-    _activeReadTimer = timer;
-    _activeReadCompleter = completer;
-
-    _source.read().then(
-      (value) {
-        timer.cancel();
-        if (_activeReadTimer == timer) {
-          _activeReadTimer = null;
-          _activeReadCompleter = null;
-        }
-        if (!completer.isCompleted) completer.complete(value);
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        timer.cancel();
-        if (_activeReadTimer == timer) {
-          _activeReadTimer = null;
-          _activeReadCompleter = null;
-        }
-        if (!completer.isCompleted) {
-          completer.completeError(error, stackTrace);
-        }
-      },
-    );
-    return completer.future;
-  }
-
-  void _cancelActiveRead() {
-    _activeReadTimer?.cancel();
-    _activeReadTimer = null;
-    final pending = _activeReadCompleter;
-    _activeReadCompleter = null;
-    if (pending != null && !pending.isCompleted) {
-      pending.complete(null);
+    } on Object catch (e, st) {
+      _log.fine(
+        'portal accent read failed transiently: ${e.runtimeType}',
+        e,
+        st,
+      );
     }
   }
 
@@ -160,20 +114,29 @@ class LinuxSystemAccent extends SystemAccentHolder {
 
   @override
   Future<void> stopWatching() async {
-    _cancelActiveRead();
     final sub = _sub;
     _sub = null;
+    final cleanup = <Future<void>>[];
     if (sub != null) {
-      try {
-        await sub.cancel().timeout(disposeTimeout);
-      } on Object catch (e) {
-        _log.fine('portal accent signal cancel failed: ${e.runtimeType}');
-      }
+      cleanup.add(
+        sub.cancel().catchError((Object e, StackTrace st) {
+          _log.fine(
+            'portal accent signal cancel failed: ${e.runtimeType}',
+            e,
+            st,
+          );
+        }),
+      );
     }
+    cleanup.add(
+      _source.close().catchError((Object e, StackTrace st) {
+        _log.fine('portal accent source close failed: ${e.runtimeType}', e, st);
+      }),
+    );
     try {
-      await _source.close().timeout(disposeTimeout);
-    } on Object catch (e) {
-      _log.fine('portal accent source close failed: ${e.runtimeType}');
+      await Future.wait(cleanup).timeout(disposeTimeout);
+    } on TimeoutException {
+      _log.fine('portal accent dispose timed out after $disposeTimeout');
     }
   }
 }
