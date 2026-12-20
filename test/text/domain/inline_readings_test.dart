@@ -163,5 +163,20 @@ void main() {
         expect(res.ruby, isEmpty, reason: invalid);
       }
     });
+
+    test('known limitation (T10): intervening okurigana attaches ruby only to the trailing Han run', () {
+      const source = '思い出（おもいで）';
+      final result = inlineReadings(source);
+
+      expect(result.shown, '思い出');
+      expect(result.ruby, const [RubySpan(start: 2, end: 3, text: 'おもいで')]);
+      expect(
+        result.shown.substring(
+          result.ruby.single.start,
+          result.ruby.single.end,
+        ),
+        '出',
+      );
+    });
   });
 }

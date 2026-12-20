@@ -60,11 +60,16 @@ const int _openFull = 0xFF08; // （
 const int _closeFull = 0xFF09; // ）
 
 /// Extracts inline bracketed kana readings (`(...)` and `（...）`) that appear
-/// immediately after a Han run in [text].
+/// immediately after a Han run in [text] (T10).
 ///
 /// Only brackets at top level (not nested), with a matching closing bracket and
 /// non-empty all-kana content, are stripped and converted into [RubySpan]s.
 /// Any other bracketed text is preserved verbatim.
+///
+/// Known limitation (T10): ruby attaches only to the immediately preceding
+/// contiguous Han run, so words with intervening okurigana such as
+/// `思い出（おもいで）` attach the ruby span to `出` alone rather than the whole
+/// compound.
 InlineReadingsResult inlineReadings(String text) {
   final buffer = StringBuffer();
   final ruby = <RubySpan>[];
