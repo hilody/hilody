@@ -525,26 +525,117 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
       child: super.buildPage(context, animation, secondaryAnimation),
     );
 
-    return ListenableBuilder(
-      listenable: _visualChange,
-      builder: (context, child) {
-        final covered = isCoveredByStackedChild;
-        final opacity = recedeOpacity;
-        return ExcludeSemantics(
-          excluding: covered,
-          child: ExcludeFocus(
-            excluding: covered,
-            child: IgnorePointer(
-              ignoring: covered,
-              child: Opacity(
-                opacity: opacity,
-                child: _RecedingSheetTransform(route: this, child: child!),
-              ),
+    return _SheetRecedeHost(route: this, child: page);
+  }
+}
+
+/// Hosts a [KStackedSheetRoute] page with recede semantics/focus/pointer
+/// exclusion, saving and restoring the route's primary focus across
+/// `ExcludeFocus` transitions (matching desktop dialog stacking).
+class _SheetRecedeHost extends StatefulWidget {
+  const _SheetRecedeHost({required this.route, required this.child});
+
+  final KStackedSheetRoute<dynamic> route;
+  final Widget child;
+
+  @override
+  State<_SheetRecedeHost> createState() => _SheetRecedeHostState();
+}
+
+class _SheetRecedeHostState extends State<_SheetRecedeHost> {
+  FocusNode? _savedFocus;
+  bool _wasCovered = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wasCovered = widget.route.isCoveredByStackedChild;
+    widget.route._visualChange.addListener(_onVisualChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SheetRecedeHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.route, widget.route)) {
+      oldWidget.route._visualChange.removeListener(_onVisualChange);
+      widget.route._visualChange.addListener(_onVisualChange);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.route._visualChange.removeListener(_onVisualChange);
+    _savedFocus = null;
+    super.dispose();
+  }
+
+  bool _isInsideScope(FocusNode node, FocusScopeNode scope) {
+    FocusNode? cur = node;
+    while (cur != null) {
+      if (identical(cur, scope)) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  void _onVisualChange() {
+    if (!mounted) return;
+    final scope = FocusScope.of(context);
+    final covered = widget.route.isCoveredByStackedChild;
+    if (covered && !_wasCovered) {
+      final primary = FocusManager.instance.primaryFocus;
+      if (primary != null &&
+          !identical(primary, scope) &&
+          _isInsideScope(primary, scope)) {
+        _savedFocus = primary;
+      }
+    } else if (!covered && _wasCovered) {
+      final saved = _savedFocus;
+      _savedFocus = null;
+      if (saved != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              widget.route.isCoveredByStackedChild ||
+              !widget.route.isCurrent) {
+            return;
+          }
+          final currentScope = FocusScope.of(context);
+          final current = FocusManager.instance.primaryFocus;
+          final alreadyInRoute =
+              current != null &&
+              !identical(current, currentScope) &&
+              _isInsideScope(current, currentScope);
+          if (!alreadyInRoute &&
+              saved.context?.mounted == true &&
+              saved.canRequestFocus) {
+            saved.requestFocus();
+          }
+        });
+      }
+    }
+    _wasCovered = covered;
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final covered = widget.route.isCoveredByStackedChild;
+    final opacity = widget.route.recedeOpacity;
+    return ExcludeSemantics(
+      excluding: covered,
+      child: ExcludeFocus(
+        excluding: covered,
+        child: IgnorePointer(
+          ignoring: covered,
+          child: Opacity(
+            opacity: opacity,
+            child: _RecedingSheetTransform(
+              route: widget.route,
+              child: widget.child,
             ),
           ),
-        );
-      },
-      child: page,
+        ),
+      ),
     );
   }
 }
