@@ -295,7 +295,13 @@ void main() {
       await _openMenu(tester, 'T3');
       // The menu is taller than the view: scroll its own scrollable.
       final remove = find.text('Remove from queue', skipOffstage: false);
-      expect(tester.getRect(remove).bottom, greaterThan(800));
+      final viewport = find
+          .ancestor(of: remove, matching: find.byType(Scrollable))
+          .first;
+      expect(
+        tester.getRect(remove).bottom,
+        greaterThan(tester.getRect(viewport).bottom),
+      );
       await tester.ensureVisible(remove);
       await tester.pump();
       await h.tap(tester, find.text('Remove from queue'));

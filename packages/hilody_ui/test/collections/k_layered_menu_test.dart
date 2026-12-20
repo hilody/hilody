@@ -252,7 +252,7 @@ void main() {
     );
   }
 
-  testWidgets('desktop is a 400 wide dialog of at most 640 on a 45 % barrier', (
+  testWidgets('desktop is a 440 wide dialog of at most 640 on a 45 % barrier', (
     tester,
   ) async {
     useWindow(tester, const Size(1300, 900));
@@ -262,7 +262,7 @@ void main() {
         .descendant(of: find.byType(Dialog), matching: find.byType(Material))
         .first;
     final size = tester.getSize(surface);
-    expect(size.width, 400);
+    expect(size.width, 440);
     expect(size.height, lessThanOrEqualTo(640));
     expect(find.byType(BottomSheet), findsNothing);
     final barrier = tester
@@ -415,7 +415,7 @@ void main() {
     expect(tester.widget<Text>(find.text('Remove')).style!.color, scheme.error);
   });
 
-  testWidgets('a sub-page replaces the content; the arrow goes back', (
+  testWidgets('a sub-page keeps the parent visible; the arrow goes back', (
     tester,
   ) async {
     useWindow(tester, const Size(1300, 900));
@@ -425,7 +425,7 @@ void main() {
     await tester.tap(find.text('Advanced'));
     await tester.pumpAndSettle();
     expect(find.text('Advanced page'), findsOneWidget);
-    expect(find.text('Header'), findsNothing);
+    expect(find.text('Header'), findsOneWidget);
     await tester.tap(find.byIcon(KIcons.back));
     await tester.pumpAndSettle();
     expect(find.text('Header'), findsOneWidget);
@@ -750,8 +750,15 @@ void main() {
     useWindow(tester, const Size(1300, 900));
     await tester.pumpWidget(host(_opener(_page())));
     await _open(tester);
-    InkWell focusedRow() => FocusManager.instance.primaryFocus!.context!
-        .findAncestorWidgetOfExactType<InkWell>()!;
+    FocusNode focusedRow() {
+      final node = FocusManager.instance.primaryFocus!;
+      expect(
+        node.context?.findAncestorWidgetOfExactType<KMenuRowTile>(),
+        isNotNull,
+      );
+      return node;
+    }
+
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     final first = focusedRow();
@@ -913,7 +920,7 @@ void main() {
   });
 
   group('live toggle row', () {
-    testWidgets('follows the notifier, stays open, reports toggled', (
+    testWidgets('follows the notifier, stays open, reports selected', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -942,8 +949,8 @@ void main() {
         isSemantics(
           label: 'Like',
           isButton: true,
-          hasToggledState: true,
-          isToggled: false,
+          hasSelectedState: true,
+          isSelected: false,
           hasEnabledState: true,
           isEnabled: true,
           hasTapAction: true,
@@ -956,7 +963,7 @@ void main() {
       expect(find.text('Liked'), findsOneWidget, reason: 'menu stayed open');
       expect(
         tester.getSemantics(find.text('Liked')),
-        isSemantics(label: 'Liked', hasToggledState: true, isToggled: true),
+        isSemantics(label: 'Liked', hasSelectedState: true, isSelected: true),
       );
 
       liked.value = false; // changed from outside while the menu is open
@@ -1168,6 +1175,8 @@ void main() {
       final log = <String>[];
       await tester.pumpWidget(scaledHost(_opener(_page(log: log))));
       await _open(tester);
+      await tester.ensureVisible(find.text('Advanced'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Advanced'));
       await tester.pumpAndSettle();
       expect(find.text('Deep'), findsOneWidget);

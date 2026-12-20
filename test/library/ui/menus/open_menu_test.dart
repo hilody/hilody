@@ -22,7 +22,6 @@ import '../support/library_harness.dart';
 import '../support/ui_harness.dart';
 import 'menu_fakes.dart';
 import 'menu_pump.dart';
-import '../../../support/icon_button_finders.dart';
 
 Future<LibraryHarness> _pump(
   WidgetTester tester, {
@@ -196,7 +195,7 @@ void main() {
     },
   );
 
-  testWidgets('a sub-page replaces the menu; the arrow and Esc return', (
+  testWidgets('a sub-page keeps the parent visible and Back or Esc returns', (
     tester,
   ) async {
     await _pump(tester, width: 1280);
@@ -205,8 +204,8 @@ void main() {
     await pumpMenu(tester);
     await _tapAdvanced(tester);
     expect(find.text('Remove from library'), findsOneWidget);
-    expect(find.text('Go to album'), findsNothing);
-    await tester.tap(byIconButton('Back'));
+    expect(find.text('Go to album'), findsOneWidget);
+    await tester.tap(find.byType(KSheetBackHeader));
     await pumpMenu(tester);
     // Back lands where the page was left: Advanced is still in view.
     expect(find.text('Advanced'), findsOneWidget);

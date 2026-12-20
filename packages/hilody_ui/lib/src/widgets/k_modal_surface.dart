@@ -28,11 +28,6 @@ Future<T?> kShowDialogRoute<T>(
   final scheme = Theme.of(context).colorScheme;
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
-  final fade = CurveTween(curve: KMotion.dialogCurve);
-  final grow = Tween<double>(
-    begin: KMotion.dialogScaleBegin,
-    end: 1,
-  ).chain(fade);
   // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
   final result = showGeneralDialog<T>(
     context: context,
@@ -42,11 +37,7 @@ Future<T?> kShowDialogRoute<T>(
     barrierColor: KModalScrim.of(scheme, KModalScrim.dim),
     transitionDuration: reduce ? Duration.zero : KMotion.dialogIn,
     transitionBuilder: (context, animation, _, child) {
-      if (reduce) return child;
-      return FadeTransition(
-        opacity: animation.drive(fade),
-        child: ScaleTransition(scale: animation.drive(grow), child: child),
-      );
+      return reduce ? child : kDialogTransition(animation, child);
     },
     pageBuilder: (context, _, _) {
       Widget body = KModalEscScope(child: Builder(builder: builder));
@@ -57,6 +48,19 @@ Future<T?> kShowDialogRoute<T>(
     },
   );
   return kReturnFocusAfter<T>(result, returnFocus);
+}
+
+Widget kDialogTransition(Animation<double> animation, Widget child) {
+  final fade = CurveTween(curve: KMotion.dialogCurve);
+  final grow = Tween<double>(
+    begin: KMotion.dialogScaleBegin,
+    end: 1,
+  ).chain(fade);
+
+  return FadeTransition(
+    opacity: animation.drive(fade),
+    child: ScaleTransition(scale: animation.drive(grow), child: child),
+  );
 }
 
 /// The one centred dialog card of hilody_ui: [Dialog] with [KModal.dialogShape],
@@ -162,7 +166,7 @@ Future<T?> kShowBottomSheet<T>(
     constraints: const BoxConstraints(maxWidth: KLayout.sheet),
     builder: (context) {
       final scoped = KModalEscScope(
-        child: _buildBottomSheetContent(
+        child: kBuildBottomSheetContent(
           context,
           builder: builder,
           maxHeightFraction: maxHeightFraction,
@@ -179,7 +183,28 @@ Future<T?> kShowBottomSheet<T>(
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 
-Widget _buildBottomSheetContent(
+/// Bottom padding (system navigation/gesture inset plus bottom gap) handed to
+/// an edge-to-edge bottom sheet whose layers paint the grip and bottom surface
+/// themselves. Internal to hilody_ui (not exported).
+class KSheetBottomInset extends InheritedWidget {
+  const KSheetBottomInset({
+    super.key,
+    required this.bottom,
+    required super.child,
+  });
+
+  final double bottom;
+
+  static double of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<KSheetBottomInset>()?.bottom ??
+      0;
+
+  @override
+  bool updateShouldNotify(KSheetBottomInset oldWidget) =>
+      bottom != oldWidget.bottom;
+}
+
+Widget kBuildBottomSheetContent(
   BuildContext context, {
   required WidgetBuilder builder,
   required double maxHeightFraction,
@@ -187,6 +212,7 @@ Widget _buildBottomSheetContent(
   required bool draggable,
   required double bottomGap,
   required bool keyboardAware,
+  bool edgeToEdge = false,
 }) {
   final windowHeight = MediaQuery.sizeOf(context).height;
   final maxHeight = math.max(0.0, windowHeight * maxHeightFraction);
@@ -202,12 +228,28 @@ Widget _buildBottomSheetContent(
       media.padding.bottom,
       math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
     );
+    final bottom = system + bottomGap;
+    if (edgeToEdge) {
+      return KRowEdgesScope(
+        edges: KRowEdges.fullBleed,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: SizedBox(
+            width: double.infinity,
+            child: KSheetBottomInset(
+              bottom: bottom,
+              child: _withoutBottomInset(context, builder),
+            ),
+          ),
+        ),
+      );
+    }
     return KRowEdgesScope(
       edges: KRowEdges.fullBleed,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Padding(
-          padding: EdgeInsets.only(bottom: system + bottomGap),
+          padding: EdgeInsets.only(bottom: bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
