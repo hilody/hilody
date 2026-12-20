@@ -18,6 +18,7 @@ import 'package:hilody/src/online/ui/rows/online_top_result_card.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold;
 
 import '../../support/fake_playback_commands.dart';
+import '../../support/icon_button_finders.dart';
 import '../state/detail/detail_support.dart' show detailOk, listSection, song;
 import '../state/browse/browse_test_support.dart' show settle;
 import 'menus/menu_support.dart';
@@ -106,8 +107,10 @@ void main() {
       await rig.pump(tester, _card(results.topSong, onPlay: (_) {}));
       await tester.tap(_label(_en.libraryMenuMore));
       await settleMenu(tester);
+      expect(byMenuAction(_en.libraryMenuAddToQueueEnd), findsOneWidget);
+      await tester.tap(find.text(_en.libraryMenuAdvanced));
+      await settleMenu(tester);
       expect(find.text(_en.onlineStartRadio), findsOneWidget);
-      expect(find.text(_en.libraryMenuAddToQueue), findsWidgets);
     });
   });
 

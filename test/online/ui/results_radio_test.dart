@@ -75,9 +75,11 @@ final _topMore = find.descendant(
   matching: find.bySemanticsLabel(_vi.libraryMenuMore),
 );
 
-/// Opens the top card's song menu and chooses its radio row.
+/// Opens the top card's song menu, enters Advanced, and chooses its radio row.
 Future<void> _startRadio(WidgetTester tester) async {
   await tester.tap(_topMore);
+  await settleMenu(tester);
+  await tester.tap(find.text(_vi.libraryMenuAdvanced));
   await settleMenu(tester);
   await tester.tap(find.text(_vi.onlineStartRadio));
   await tester.pump();
@@ -98,6 +100,7 @@ void main() {
     await tester.tap(_topMore);
     await settleMenu(tester);
     expect(find.text(_vi.onlineStartRadio), findsNothing);
+    expect(find.text(_vi.libraryMenuAdvanced), findsNothing);
     expect(find.text('Phát'), findsOneWidget);
   });
 
