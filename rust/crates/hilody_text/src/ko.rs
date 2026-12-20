@@ -96,11 +96,51 @@ const NIEUN_INSERT_COMPOUNDS: &[(&str, usize)] = &[
     ("앞일", 1),
     ("막일", 1),
     ("할일", 1),
+    ("밭일", 1),
     ("식용유", 2),
     ("영업용", 2),
     ("콩엿", 1),
     ("서울역", 2),
     ("검열", 1),
+];
+
+/// Common Korean nominal postpositions (조사) that may attach directly after a
+/// compound noun without changing its internal morpheme boundary.
+const KNOWN_PARTICLES: &[&str] = &[
+    "이",
+    "가",
+    "을",
+    "를",
+    "은",
+    "는",
+    "에",
+    "에서",
+    "에게",
+    "의",
+    "도",
+    "만",
+    "로",
+    "으로",
+    "와",
+    "과",
+    "까지",
+    "부터",
+    "처럼",
+    "보다",
+    "마저",
+    "조차",
+    "밖에",
+    "이나",
+    "나",
+    "이라도",
+    "이야",
+    "야",
+    "이다",
+    "이에요",
+    "예요",
+    "이랑",
+    "랑",
+    "하고",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -240,7 +280,13 @@ fn romanize_hangul_word(word: &str) -> String {
 
     let len = syls.len();
 
-    // Stage 1: Palatalization (구개음화) — ㄷ/ㅌ/ㄾ + 이, ㄷ + 히.
+    // Stage 1: ㄴ-insertion (니은 첨가) at anchored compound/suffix boundaries.
+    // Must run before palatalization so compounds like 밭일 [반닐] insert ㄴ
+    // rather than palatalizing ㅌ+이 into ㅊ (which only applies to suffixes
+    // like 같이 [가치]).
+    apply_nieun_insertion(word, &mut syls);
+
+    // Stage 2: Palatalization (구개음화) — ㄷ/ㅌ/ㄾ + 이, ㄷ + 히.
     for i in 0..len.saturating_sub(1) {
         let tail = syls[i].tail;
         let next_lead = syls[i + 1].lead;
@@ -266,9 +312,6 @@ fn romanize_hangul_word(word: &str) -> String {
             syls[i + 1].lead = L_CH;
         }
     }
-
-    // Stage 2: ㄴ-insertion (니은 첨가) at known compound boundaries.
-    apply_nieun_insertion(word, &mut syls);
 
     // Stage 3: ㅎ-aspiration, ㅎ-deletion, and stop + ㅎ merger (거센소리되기 / ㅎ 탈락).
     for i in 0..len.saturating_sub(1) {
@@ -448,13 +491,19 @@ fn romanize_hangul_word(word: &str) -> String {
     out
 }
 
+fn is_word_or_particle_boundary(after: &str) -> bool {
+    let tail = after.strip_prefix('들').unwrap_or(after);
+    tail.is_empty() || KNOWN_PARTICLES.contains(&tail)
+}
+
 fn apply_nieun_insertion(word: &str, syls: &mut [Syllable]) {
     let char_bytes: Vec<usize> = word.char_indices().map(|(idx, _)| idx).collect();
     if char_bytes.len() != syls.len() {
         return;
     }
 
-    // Rule A: unambiguous compound second elements (잎, 여울, 여름, 연필, 이불…).
+    // Rule A: unambiguous compound second elements (잎, 여울, 여름, 연필, 이불…),
+    // anchored to the end of the Hangul run (optionally followed by a known particle).
     for i in 1..syls.len() {
         let prev_tail = syls[i - 1].tail;
         if prev_tail == T_NONE || matches!(prev_tail, T_H | T_NH | T_LH) {
@@ -464,23 +513,23 @@ fn apply_nieun_insertion(word: &str, syls: &mut [Syllable]) {
             continue;
         }
         let rest = &word[char_bytes[i]..];
-        if NIEUN_INSERT_SUFFIXES
-            .iter()
-            .any(|suffix| rest.starts_with(suffix))
-        {
+        if NIEUN_INSERT_SUFFIXES.iter().any(|suffix| {
+            rest.strip_prefix(suffix)
+                .is_some_and(is_word_or_particle_boundary)
+        }) {
             syls[i].lead = L_N;
         }
     }
 
-    // Rule B: known compound stems whose second syllable alone is ambiguous.
+    // Rule B: known compound stems anchored to the start of the Hangul run
+    // (optionally followed by a known particle).
     for &(compound, split_idx) in NIEUN_INSERT_COMPOUNDS {
-        for start in 0..syls.len() {
-            let rest = &word[char_bytes[start]..];
-            if rest.starts_with(compound) {
-                let target = start + split_idx;
-                if target < syls.len() && syls[target].lead == L_IEUNG {
-                    syls[target].lead = L_N;
-                }
+        if let Some(after) = word.strip_prefix(compound) {
+            if is_word_or_particle_boundary(after)
+                && split_idx < syls.len()
+                && syls[split_idx].lead == L_IEUNG
+            {
+                syls[split_idx].lead = L_N;
             }
         }
     }
@@ -581,6 +630,28 @@ mod tests {
             ("월요일", "woryoil"),
             ("목요일", "mogyoil"),
             ("번역", "beonyeok"),
+        ];
+        for (src, want) in cases {
+            assert_eq!(romanize(src), want, "input: {src}");
+        }
+    }
+
+    #[test]
+    fn nieun_insertion_respects_boundaries_and_precedes_palatalization() {
+        let cases = [
+            // Compound 밭+일 inserts ㄴ before ㅌ+이 palatalization (표준 발음법 제29항: 밭일 [반닐]).
+            ("밭일", "bannil"),
+            ("밭일을", "bannireul"),
+            // Suffix -이 still palatalizes ㅌ+이 -> ㅊ (표준 발음법 제17항: 같이 [가치]).
+            ("같이", "gachi"),
+            // Anchored suffixes still trigger before known particles.
+            ("꽃잎이", "kkonnipi"),
+            // Suffix 요기 must not match mid-word inside 필요기간 (필요 [피료] -> piryo).
+            ("필요기간", "piryogigan"),
+            // Compound 막일 must not match as a prefix of unspaced 막+일어나
+            // (liaison under 표준 발음법 제13/15항 & RR -> [마기러나] magireona).
+            ("막일", "mangnil"),
+            ("막일어나", "magireona"),
         ];
         for (src, want) in cases {
             assert_eq!(romanize(src), want, "input: {src}");
