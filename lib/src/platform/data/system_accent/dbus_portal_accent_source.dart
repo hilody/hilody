@@ -169,6 +169,9 @@ abstract interface class PortalAccentSource {
 /// Wraps [DBusAuthClient] so closing or resetting a [DBusPortalAccentSource]
 /// before `RawSocket.connect` completes aborts the handshake and closes the
 /// newly opened socket immediately, without waiting for any method reply.
+///
+/// Relies on dbus 0.8.0's internal `DBusClient._connect` call order:
+/// `_openSocket()` -> `requests` -> `await done` -> `if (!isAuthenticated) _socket?.close()`.
 class _CancelableDBusAuthClient extends DBusAuthClient {
   _CancelableDBusAuthClient({required this.onSocketOpened});
 
