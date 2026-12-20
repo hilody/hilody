@@ -1,9 +1,11 @@
-# Hilody native code: one Cargo workspace, three crates.
+# Hilody native code: one Cargo workspace, four crates.
 #
 # - hilody_media: tags, covers, waveform (lofty, symphonia, image). No FFI.
 # - hilody_plugin_runtime: untrusted plugin JS (QuickJS). No FFI.
+# - hilody_text: lyrics transliteration (kana, Korean RR, and future Japanese/
+#   Chinese dictionary engines). No FFI, no unsafe.
 # - hilody_bridge: the only cdylib / staticlib and the only crate that knows
-#   flutter_rust_bridge. It depends on both crates above; they never depend on
+#   flutter_rust_bridge. It depends on the crates above; they never depend on
 #   each other.
 #
 # cargokit (rust_builder/) builds crates/hilody_bridge; Cargo finds this
@@ -106,6 +108,7 @@ proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 
 hilody_media = { path = "crates/hilody_media" }
 hilody_plugin_runtime = { path = "crates/hilody_plugin_runtime" }
+hilody_text = { path = "crates/hilody_text" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
