@@ -40,6 +40,7 @@ Future<T?> showPickerFrame<T>(
   KAnchorAlign anchorAlign = KAnchorAlign.start,
   bool centred = false,
   bool dropdown = false,
+  bool stacked = false,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
 }) {
@@ -51,6 +52,7 @@ Future<T?> showPickerFrame<T>(
       builder: body,
       fixedHeight: sheetFixedHeight,
       maxHeightFraction: sheetMaxHeightFraction,
+      stacked: stacked,
       returnFocus: returnFocus,
       busy: busy,
     );

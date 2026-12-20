@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../icons/k_icons.dart';
 import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
+import '../tokens/k_modal.dart';
 import '../tokens/k_space.dart';
 import 'k_destructive_button.dart';
+import 'k_dialog_stack.dart';
 import 'k_icon_button.dart';
 import 'k_modal_surface.dart';
 import 'k_row_edges.dart';
@@ -27,16 +29,32 @@ Future<T?> showKDialog<T>(
     context,
     returnFocus: returnFocus,
     busy: busy,
-    builder: (context) => KRowEdgesScope(
-      edges: KRowEdges.inset,
-      // Tight width inside Dialog's inset padding keeps AlertDialog from
-      // shrinking to its IntrinsicWidth; Dialog clamps it on narrow screens.
-      child: DialogTheme(
-        data: DialogTheme.of(context)
-            .copyWith(constraints: BoxConstraints.tightFor(width: maxWidth)),
-        child: Builder(builder: builder),
-      ),
-    ),
+    builder: (context) {
+      final dialogTheme = DialogTheme.of(context);
+      final recedeT = KDialogRecedeScope.progressOf(context);
+      final baseBg =
+          dialogTheme.backgroundColor ??
+          Theme.of(context).colorScheme.surfaceContainerHigh;
+      final bg = recedeT <= 0
+          ? dialogTheme.backgroundColor
+          : Color.lerp(
+              baseBg,
+              KModal.dialogRecedeSurface(Theme.of(context).colorScheme),
+              recedeT,
+            );
+      return KRowEdgesScope(
+        edges: KRowEdges.inset,
+        // Tight width inside Dialog's inset padding keeps AlertDialog from
+        // shrinking to its IntrinsicWidth; Dialog clamps it on narrow screens.
+        child: DialogTheme(
+          data: dialogTheme.copyWith(
+            backgroundColor: bg,
+            constraints: BoxConstraints.tightFor(width: maxWidth),
+          ),
+          child: Builder(builder: builder),
+        ),
+      );
+    },
   );
 }
 

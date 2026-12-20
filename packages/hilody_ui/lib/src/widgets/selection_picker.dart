@@ -163,6 +163,7 @@ Future<T?> showSelectionPicker<T>(
   KAnchorAlign anchorAlign = KAnchorAlign.start,
   double? panelWidth,
   String? closeTooltip,
+  bool stacked = false,
   FocusNode? returnFocus,
 }) {
   assert(
@@ -214,6 +215,7 @@ Future<T?> showSelectionPicker<T>(
       anchorAlign: anchorAlign,
       centred: presentation == SelectionPickerPresentation.dialog,
       dropdown: presentation == SelectionPickerPresentation.anchored,
+      stacked: stacked,
       panelIntrinsicWidth: panelWidth == null,
       returnFocus: returnFocus,
       busy: busy,

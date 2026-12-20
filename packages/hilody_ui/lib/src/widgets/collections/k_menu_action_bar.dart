@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
@@ -9,28 +11,37 @@ import '../k_focus_ink_well.dart';
 import '../k_gap.dart';
 import '../k_row_edges.dart';
 
-/// One fixed footer slot. Supply [on] for an in-place toggle and
-/// [disabledReason] to keep an unavailable action in its usual position.
+/// One fixed footer slot. Supply [on] for an in-place toggle, [onRunOver] for
+/// an action that opens a stacked modal over the menu, and [disabledReason] to
+/// keep an unavailable action in its usual position.
 class KMenuAction {
   const KMenuAction({
     required this.icon,
     required this.label,
     required this.tooltip,
-    required this.onPressed,
+    this.onPressed,
+    this.onRunOver,
     this.disabledReason,
     this.on,
     this.onIcon,
     this.onLabel,
     this.onTooltip,
     this.closesOnTap,
-  });
+  }) : assert(
+         onPressed != null || onRunOver != null || disabledReason != null,
+         'provide onPressed, onRunOver, or disabledReason',
+       );
 
   final IconData icon;
 
   /// Short label of one or two words.
   final String label;
   final String tooltip;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
+
+  /// Runs over the open menu (keeping the menu open underneath). When the
+  /// returned future resolves to true, the menu closes once.
+  final Future<bool> Function()? onRunOver;
   final String? disabledReason;
   final ValueListenable<bool>? on;
   final IconData? onIcon;
@@ -52,11 +63,13 @@ class KMenuActionBar extends StatelessWidget {
     required this.actions,
     required this.onActivate,
     this.onToggle,
+    this.onRunOver,
   });
 
   final List<KMenuAction> actions;
   final ValueChanged<VoidCallback> onActivate;
   final ValueChanged<VoidCallback>? onToggle;
+  final ValueChanged<Future<bool> Function()>? onRunOver;
 
   @override
   Widget build(BuildContext context) {
@@ -78,11 +91,17 @@ class KMenuActionBar extends StatelessWidget {
       final closes = selected == null || (action.closesOnTap?.call() ?? false);
       final VoidCallback? tap = reason != null
           ? null
+          : action.onRunOver != null
+          ? (onRunOver == null
+                ? () => unawaited(action.onRunOver!())
+                : () => onRunOver!(action.onRunOver!))
+          : action.onPressed == null
+          ? null
           : closes
-          ? () => onActivate(action.onPressed)
+          ? () => onActivate(action.onPressed!)
           : onToggle == null
           ? action.onPressed
-          : () => onToggle!(action.onPressed);
+          : () => onToggle!(action.onPressed!);
       return Tooltip(
         message: name,
         excludeFromSemantics: true,

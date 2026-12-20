@@ -4,6 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import 'k_modal_surface.dart';
+import 'k_sheet_stack.dart';
+
+/// Whether [context] sits inside an open mobile bottom-sheet route
+/// ([KStackedSheetRoute] on [FormFactor.mobile]). Callers opening another
+/// sheet or menu from inside a sheet (such as the chat queue sheet) can use
+/// this to stack over the parent sheet automatically.
+bool kRouteIsSheet(BuildContext context) =>
+    FormFactor.of(context) == FormFactor.mobile &&
+    ModalRoute.of(context) is KStackedSheetRoute<dynamic>;
 
 /// Modal container: bottom sheet on [FormFactor.mobile], centred dialog card on
 /// [FormFactor.desktop].

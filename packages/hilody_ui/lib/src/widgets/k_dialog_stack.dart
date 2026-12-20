@@ -1,0 +1,398 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../tokens/k_modal.dart';
+
+/// Shared state for centred desktop modal routes that participate in Type B
+/// dialog-over-dialog stacking:
+///
+/// - **One shared scrim:** only the bottom-most dialog draws [KModalScrim.dim];
+///   any stacked dialog above it draws [KModalScrim.none] while remaining
+///   barrier-dismissible.
+/// - **Parent stays centred:** while covered by a stacked child dialog, the
+///   parent scales around its centre to [KModal.dialogRecedeScale] (0.95),
+///   shifts its surface fill to [KModal.dialogRecedeSurface]
+///   (`surfaceContainerHighest`), fades its interior content to
+///   [KModal.dialogRecedeOpacity] (0.55), and excludes pointer hits, focus and
+///   semantics.
+/// - **Focus return:** closing the child dialog restores focus to the control
+///   inside the parent that held focus before it was covered.
+mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
+  KDesktopDialogStackMixin<dynamic>? _prevDialog;
+  KDesktopDialogStackMixin<dynamic>? _nextDialog;
+  KDesktopDialogStackMixin<dynamic>? _replacingDialog;
+  KDesktopDialogStackMixin<dynamic>? _replacingDialogOwner;
+  double _replaceDialogBaseRecede = 1.0;
+
+  Animation<double>? _listenedDialogNext;
+  Animation<double>? _listenedDialogReplacement;
+  Animation<double>? _listenedDialogPrev;
+  bool _dialogDisposed = false;
+
+  final _DialogSignal _dialogVisualChange = _DialogSignal();
+
+  /// Fires whenever this route's stacking state (recede progress, coverage, or
+  /// presence of a desktop dialog underneath) changes.
+  Listenable get dialogVisualChange => _dialogVisualChange;
+
+  /// Whether this route is currently presenting a centred desktop dialog card
+  /// (false for mobile bottom sheets and full-screen overlay pages).
+  bool get isDesktopDialogSurface;
+
+  /// Whether this route was pushed via `Navigator.pushReplacement` to replace
+  /// an existing stacked child dialog without un-receding the parent.
+  bool get isDialogReplacement => false;
+
+  /// True when an active, non-popping centred desktop dialog sits directly
+  /// below this route, so this route must use a transparent barrier
+  /// ([KModalScrim.none]) to avoid stacking a second dark scrim.
+  bool get hasDesktopDialogBelow {
+    final prev = _prevDialog;
+    if (prev == null || !prev.isDesktopDialogSurface || !prev.isActive) {
+      return false;
+    }
+    final status = prev.animation?.status;
+    return status != AnimationStatus.reverse &&
+        status != AnimationStatus.dismissed;
+  }
+
+  /// True while a stacked child desktop dialog covers this route.
+  bool get isCoveredByDesktopDialog =>
+      isDesktopDialogSurface &&
+      (_nextDialog != null || _replacingDialog != null) &&
+      !isCurrent;
+
+  /// Progress in `[0, 1]` of the stacked child desktop dialog above this route.
+  double get dialogRecedeProgress {
+    if (!isDesktopDialogSurface) return 0.0;
+    final rep = _replacingDialog;
+    if (rep != null) {
+      final p = (rep.animation?.value ?? 1.0).clamp(0.0, 1.0);
+      return (_replaceDialogBaseRecede + (1.0 - _replaceDialogBaseRecede) * p)
+          .clamp(0.0, 1.0);
+    }
+    final next = _nextDialog;
+    if (next == null) return 0.0;
+    return (next.animation?.value ?? 0.0).clamp(0.0, 1.0);
+  }
+
+  /// Call when [isDesktopDialogSurface] may have changed (for example on a
+  /// viewport resize across the desktop breakpoint).
+  void notifyDesktopDialogSurfaceChanged() {
+    if (_dialogDisposed) return;
+    _dialogVisualChange.ping();
+    _prevDialog?._dialogVisualChange.ping();
+    _nextDialog?._dialogVisualChange.ping();
+  }
+
+  void _onDialogAnimTick() {
+    if (_dialogDisposed) return;
+    _dialogVisualChange.ping();
+  }
+
+  void _onDialogReplacementStatus(AnimationStatus status) {
+    if (_dialogDisposed) return;
+    if (status == AnimationStatus.completed ||
+        status == AnimationStatus.dismissed) {
+      _detachDialogReplacement();
+      _syncDialogListeners();
+      _dialogVisualChange.ping();
+    }
+  }
+
+  void _onDialogPrevStatus(AnimationStatus status) {
+    if (_dialogDisposed) return;
+    _dialogVisualChange.ping();
+  }
+
+  void _syncDialogListeners() {
+    if (_dialogDisposed) return;
+    final wantedNext = _nextDialog?.animation;
+    if (!identical(_listenedDialogNext, wantedNext)) {
+      _listenedDialogNext?.removeListener(_onDialogAnimTick);
+      _listenedDialogNext = wantedNext;
+      _listenedDialogNext?.addListener(_onDialogAnimTick);
+    }
+
+    final wantedRep = _replacingDialog?.animation;
+    if (!identical(_listenedDialogReplacement, wantedRep)) {
+      _listenedDialogReplacement?.removeListener(_onDialogAnimTick);
+      _listenedDialogReplacement?.removeStatusListener(
+        _onDialogReplacementStatus,
+      );
+      _listenedDialogReplacement = wantedRep;
+      _listenedDialogReplacement?.addListener(_onDialogAnimTick);
+      _listenedDialogReplacement?.addStatusListener(_onDialogReplacementStatus);
+    }
+
+    final wantedPrev = _prevDialog?.animation;
+    if (!identical(_listenedDialogPrev, wantedPrev)) {
+      _listenedDialogPrev?.removeStatusListener(_onDialogPrevStatus);
+      _listenedDialogPrev = wantedPrev;
+      _listenedDialogPrev?.addStatusListener(_onDialogPrevStatus);
+    }
+  }
+
+  void _beginDialogReplacement(KDesktopDialogStackMixin<dynamic> replacement) {
+    if (_dialogDisposed || identical(_replacingDialog, replacement)) return;
+    if (replacement.animation?.status == AnimationStatus.completed) return;
+    _replaceDialogBaseRecede = dialogRecedeProgress;
+    _replacingDialog?._replacingDialogOwner = null;
+    _replacingDialog = replacement;
+    replacement._replacingDialogOwner = this;
+    _syncDialogListeners();
+    _dialogVisualChange.ping();
+  }
+
+  void _detachDialogReplacement() {
+    final rep = _replacingDialog;
+    if (rep != null && identical(rep._replacingDialogOwner, this)) {
+      rep._replacingDialogOwner = null;
+    }
+    _replacingDialog = null;
+  }
+
+  /// Invoke from [ModalRoute.didChangePrevious].
+  void handleDialogDidChangePrevious(Route<dynamic>? previousRoute) {
+    if (_dialogDisposed) return;
+    _prevDialog = previousRoute is KDesktopDialogStackMixin<dynamic>
+        ? previousRoute
+        : null;
+    _syncDialogListeners();
+    _dialogVisualChange.ping();
+  }
+
+  /// Invoke from [ModalRoute.didChangeNext].
+  void handleDialogDidChangeNext(Route<dynamic>? nextRoute) {
+    if (_dialogDisposed) return;
+    if (nextRoute is KDesktopDialogStackMixin<dynamic> &&
+        nextRoute.isDesktopDialogSurface) {
+      if (nextRoute.isDialogReplacement &&
+          hasDesktopDialogBelow &&
+          !identical(_replacingDialog, nextRoute)) {
+        // This child dialog is being replaced in place: keep the parent
+        // smoothly receded underneath.
+        _nextDialog = null;
+        (_prevDialog ?? _replacingDialogOwner)?._beginDialogReplacement(
+          nextRoute,
+        );
+        _syncDialogListeners();
+        _dialogVisualChange.ping();
+        return;
+      }
+      if (identical(_replacingDialog, nextRoute)) {
+        _nextDialog = nextRoute;
+        if (nextRoute.animation?.status == AnimationStatus.completed) {
+          _detachDialogReplacement();
+        }
+      } else if (!identical(_nextDialog, nextRoute)) {
+        if (nextRoute.isDialogReplacement && _nextDialog != null) {
+          _beginDialogReplacement(nextRoute);
+        } else {
+          _detachDialogReplacement();
+        }
+        _nextDialog = nextRoute;
+      } else {
+        _detachDialogReplacement();
+      }
+    } else {
+      _nextDialog = null;
+      _detachDialogReplacement();
+    }
+    _syncDialogListeners();
+    _dialogVisualChange.ping();
+  }
+
+  /// Invoke from [ModalRoute.didPopNext].
+  void handleDialogDidPopNext(Route<dynamic> nextRoute) {
+    if (_dialogDisposed) return;
+    if (identical(_replacingDialog, nextRoute)) {
+      _detachDialogReplacement();
+      if (nextRoute is KDesktopDialogStackMixin<dynamic> &&
+          nextRoute.isDesktopDialogSurface) {
+        _nextDialog = nextRoute;
+      }
+    }
+    _syncDialogListeners();
+    _dialogVisualChange.ping();
+  }
+
+  /// Invoke from [ModalRoute.dispose].
+  void handleDialogDispose() {
+    _dialogDisposed = true;
+    _listenedDialogNext?.removeListener(_onDialogAnimTick);
+    _listenedDialogReplacement?.removeListener(_onDialogAnimTick);
+    _listenedDialogReplacement?.removeStatusListener(
+      _onDialogReplacementStatus,
+    );
+    _listenedDialogPrev?.removeStatusListener(_onDialogPrevStatus);
+    _listenedDialogNext = null;
+    _listenedDialogReplacement = null;
+    _listenedDialogPrev = null;
+    _detachDialogReplacement();
+    if (identical(_replacingDialogOwner?._replacingDialog, this)) {
+      _replacingDialogOwner!._replacingDialog = null;
+    }
+    _replacingDialogOwner = null;
+    _prevDialog = null;
+    _nextDialog = null;
+    _dialogVisualChange.dispose();
+  }
+}
+
+class _DialogSignal extends ChangeNotifier {
+  void ping() => notifyListeners();
+}
+
+/// Exposes the Type B desktop dialog recede progress (`0`..`1`) to card
+/// surfaces so they blend their background fill toward
+/// [KModal.dialogRecedeSurface] (`surfaceContainerHighest`) and dim their
+/// interior content to [KModal.dialogRecedeOpacity] (`0.55`).
+class KDialogRecedeScope extends InheritedWidget {
+  const KDialogRecedeScope({
+    super.key,
+    required this.progress,
+    required super.child,
+  });
+
+  final double progress;
+
+  static double progressOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<KDialogRecedeScope>()
+          ?.progress ??
+      0.0;
+
+  static double contentOpacityOf(BuildContext context) {
+    final t = progressOf(context);
+    return (1.0 - (1.0 - KModal.dialogRecedeOpacity) * t).clamp(0.0, 1.0);
+  }
+
+  static Color surfaceColorOf(BuildContext context, {Color? base}) {
+    final scheme = Theme.of(context).colorScheme;
+    final from = base ?? scheme.surfaceContainerHigh;
+    final t = progressOf(context);
+    if (t <= 0) return from;
+    return Color.lerp(from, KModal.dialogRecedeSurface(scheme), t)!;
+  }
+
+  @override
+  bool updateShouldNotify(KDialogRecedeScope oldWidget) =>
+      progress != oldWidget.progress;
+}
+
+/// Applies Type B desktop recede (centred scale to [KModal.dialogRecedeScale],
+/// blocked pointer/focus/semantics, and [KDialogRecedeScope]) to a desktop
+/// dialog card, and restores focus to the opener control once uncovered.
+class KDesktopDialogRecedeHost extends StatefulWidget {
+  const KDesktopDialogRecedeHost({
+    super.key,
+    required this.route,
+    required this.child,
+  });
+
+  final KDesktopDialogStackMixin<dynamic> route;
+  final Widget child;
+
+  @override
+  State<KDesktopDialogRecedeHost> createState() =>
+      _KDesktopDialogRecedeHostState();
+}
+
+class _KDesktopDialogRecedeHostState extends State<KDesktopDialogRecedeHost> {
+  bool _wasCovered = false;
+  FocusNode? _savedFocus;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.route.dialogVisualChange.addListener(_onVisualChange);
+  }
+
+  @override
+  void didUpdateWidget(KDesktopDialogRecedeHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.route, widget.route)) {
+      oldWidget.route.dialogVisualChange.removeListener(_onVisualChange);
+      widget.route.dialogVisualChange.addListener(_onVisualChange);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.route.dialogVisualChange.removeListener(_onVisualChange);
+    _savedFocus = null;
+    super.dispose();
+  }
+
+  bool _isInsideScope(FocusNode node, FocusScopeNode scope) {
+    FocusNode? cur = node;
+    while (cur != null) {
+      if (identical(cur, scope)) return true;
+      cur = cur.parent;
+    }
+    return false;
+  }
+
+  void _onVisualChange() {
+    if (!mounted) return;
+    final scope = FocusScope.of(context);
+    final covered = widget.route.isCoveredByDesktopDialog;
+    if (covered && !_wasCovered) {
+      final primary = FocusManager.instance.primaryFocus;
+      if (primary != null &&
+          !identical(primary, scope) &&
+          _isInsideScope(primary, scope)) {
+        _savedFocus = primary;
+      }
+    } else if (!covered && _wasCovered) {
+      final saved = _savedFocus;
+      _savedFocus = null;
+      if (saved != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted ||
+              widget.route.isCoveredByDesktopDialog ||
+              !widget.route.isCurrent) {
+            return;
+          }
+          final currentScope = FocusScope.of(context);
+          final current = FocusManager.instance.primaryFocus;
+          final alreadyInRoute =
+              current != null &&
+              !identical(current, currentScope) &&
+              _isInsideScope(current, currentScope);
+          if (!alreadyInRoute &&
+              saved.context?.mounted == true &&
+              saved.canRequestFocus) {
+            saved.requestFocus();
+          }
+        });
+      }
+    }
+    _wasCovered = covered;
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.route.dialogRecedeProgress;
+    final covered = widget.route.isCoveredByDesktopDialog;
+    final scale = 1.0 - (1.0 - KModal.dialogRecedeScale) * t;
+    return KDialogRecedeScope(
+      progress: t,
+      child: ExcludeSemantics(
+        excluding: covered,
+        child: ExcludeFocus(
+          excluding: covered,
+          child: IgnorePointer(
+            ignoring: covered,
+            child: Transform.scale(
+              scale: scale,
+              alignment: Alignment.center,
+              child: widget.child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
