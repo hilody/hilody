@@ -48,30 +48,70 @@ from `package:hilody/`. General Dart rules live in
     confirmations close the menu first; in-flow confirmations such as
     `showAlreadyInPlaylistDialog` open over the active sheet and return to it
     on cancel).
-  - **Stacked child sheets (mobile):** a sheet opened from another sheet (mobile
-    layered-menu sub-pages via `KMenuSubSheetRoute`, or `showKSheet(stacked: true)`)
-    pushes its own `KStackedSheetRoute` above the parent while the parent stays
-    open and recedes behind it (Mochy-style):
-    - **Rule:** a sheet opened from a sheet opens as a stacked child sheet
-      (`stacked: true`) — applied to layered menus and the lyrics source
-      modal/picker today, and extending to remaining sheet-from-sheet flows in
-      `5c-stack2`; confirmation / question dialogs (`showKDialog`) stay centred
-      dialogs instead.
-    - **Parent recede:** anchored at top-centre, the parent scales to
-      `KModal.sheetRecedeScale` (`0.9`), translates vertically so its top edge
-      peeks `KModal.sheetPeekHeight` (`24 dp`, revealing the parent's grip) above
-      the child's measured top edge, blends its fill from `KModal.sheetSurface`
-      to `KModal.sheetRecedeSurface` (`surfaceContainerHigh`), and excludes
-      pointer hits, focus and semantics while covered. At depth 2, level 0 fades
-      to opacity `0` so at most one receded parent peeks behind the front sheet.
-      A stacked child caps its height at
-      `screenHeight - topInset - KModal.sheetStatusBarGap (6 dp) - KModal.sheetPeekHeight (24 dp)`.
-    - **In-place replacement:** `showKSheet(stacked: true, replace: oldRoute)`
-      animates the incoming sheet in via `Navigator.pushReplacement` (instant
-      under reduced motion) after verifying `oldRoute` is still active and
-      current on the target navigator, keeping the parent smoothly receded
-      underneath (no-op returning `Future.value(null)` if `oldRoute` is no
-      longer active and current).
+  - **Stacked modals (general rule — mobile Mochy & desktop Type B):** a sheet
+    or centred dialog opened from another modal opens as a stacked child of it,
+    sharing a single scrim while the parent recedes behind it:
+    - **Mobile stacked child sheets (`KStackedSheetRoute`, `showKSheet(stacked: true)`,
+      `showKLayeredMenu(stacked: true)` / `KMenuSubSheetRoute`):** applies to
+      menu sub-pages, lyrics source modal and picker from menus, custom cover
+      from album/artist/playlist menus, Sleep timer and Translate lyrics from
+      ⋮ Now Playing, Add to playlist from every menu (with New playlist stacked
+      over the picker), Translate sub-pages and Model/Style picker (up to 4
+      levels deep; non-root Translate sub-pages use `KSheetBackHeader`), lyrics
+      picker Preview and Search sources, and Chat AI queue sheet → row menu /
+      selection menu / Add to playlist (via `kRouteIsSheet(context)`).
+      - **Parent recede:** anchored at top-centre, the parent scales to
+        `KModal.sheetRecedeScale` (`0.9`), translates vertically so its top edge
+        peeks `KModal.sheetPeekHeight` (`24 dp`, revealing the parent's grip)
+        above the child's measured top edge, blends its fill from
+        `KModal.sheetSurface` to `KModal.sheetRecedeSurface`
+        (`surfaceContainerHigh`), and excludes pointer hits, focus and semantics
+        while covered. At depth ≥ 2, only the immediate parent behind the front
+        sheet peeks; deeper ancestors fade to opacity `0`. A stacked child caps
+        its height at
+        `screenHeight - topInset - KModal.sheetStatusBarGap (6 dp) - KModal.sheetPeekHeight (24 dp)`.
+      - **In-place replacement:** `showKSheet(stacked: true, replace: oldRoute)`
+        animates the incoming sheet in via `Navigator.pushReplacement` (instant
+        under reduced motion) after verifying `oldRoute` is still active and
+        current on the target navigator, keeping the parent smoothly receded
+        underneath (no-op returning `Future.value(null)` if `oldRoute` is no
+        longer active and current).
+    - **Desktop dialog-over-dialog (Type B · stationary, `KDesktopDialogStackMixin`
+      & `KDesktopDialogRecedeHost`):** applies when any centred desktop dialog
+      (`showKDialog` / `kShowDialogRoute`, `showKSheet` on desktop,
+      `KMenuRoute`, `showKOverlayPage` box) opens over another active centred
+      desktop dialog (e.g. menu dialog → Song info 620, Lyrics 440, Custom
+      cover, Translate lyrics, Add to playlist → New playlist):
+      - **Single scrim:** only the bottom dialog draws `KModalScrim.dim`;
+        stacked child dialogs use `KModalScrim.none` (transparent yet outside
+        click still dismisses only the child).
+      - **Stationary parent recede:** staying centred, the covered parent scales
+        to `KModal.dialogRecedeScale` (`0.95`) around its centre, shifts its
+        card fill to `KModal.dialogRecedeSurface` (`surfaceContainerHighest`),
+        and dims interior content to `KModal.dialogRecedeOpacity` (`0.55`).
+      - **Isolation and focus:** covered parents exclude pointer hits, focus and
+        semantics; closing the child restores focus to the trigger control. Esc,
+        outside click, and ✕ close only the child; finishing an action closes
+        both and runs once. Reduced motion jumps straight to the final receded
+        state with no tween.
+      - **Unchanged:** desktop menu side submenus (Advanced, Go to, Copy) still
+        open beside the menu dialog (`KMenuLayers`), not as Type B stacked
+        dialogs.
+    - **Exceptions that keep closing the parent first:**
+      - Confirmation / destructive dialogs opened from a menu (Remove from
+        library?, Unfavorite online song?, Delete playlist / saved queue /
+        history / cloud folder / chat / split rules, Remove skin from the
+        seek-bar sheet).
+      - Sequential flows where the parent is only an entry step (install
+        plugin/skin from link or file → package install screen → install problem
+        dialog, multi-page online Save as playlist / Add to library progress
+        dialog, Edit / Duplicate playlist from a playlist menu, and anchored
+        Sort / Top-N dropdowns → dialog).
+      - Non-modal menu actions (Play next, Add to queue, Select) still close the
+        menu before running.
+      - In-flow questions inside an open picker (`showAlreadyInPlaylistDialog`,
+        `confirmAutoMode`, `showAddChoiceDialog`) stay centred dialogs over the
+        active picker and return to it on cancel.
   - `showKSheet` applies `fixedHeight` and `maxHeightFraction` to the bottom
     sheet only; on desktop it opens `kShowDialogCard` bounded by `maxWidth`
     (default `KLayout.sheet`) and optional `desktopMaxHeight`.
@@ -93,19 +133,21 @@ from `package:hilody/`. General Dart rules live in
 - **Modal scrims (`KModalScrim`) and surfaces (`KModal`):** every modal host
   draws its barrier from three alpha levels over `ColorScheme.scrim` (never
   hardcoded black or the Material 0.54 default):
-  - `none` (`0`): anchored panels (`showKAnchoredPanel`), sort popovers, and
-    stacked child sheets (`showKSheet(stacked: true)`, `KMenuSubSheetRoute` —
-    transparent yet dismissible so the stack shares the parent's single scrim).
+  - `none` (`0`): anchored panels (`showKAnchoredPanel`), sort popovers,
+    stacked child sheets (`showKSheet(stacked: true)`, `KMenuSubSheetRoute`),
+    and stacked desktop child dialogs (`KDesktopDialogStackMixin` — transparent
+    yet dismissible so the stack shares the root modal's single scrim).
   - `light` (`0.32`): root bottom sheets (`showKSheet`, `showKAdaptiveSheet`,
     mobile `KMenuRoute`) and side sheets (`showKSideSheet`).
-  - `dim` (`0.45`): centred dialogs (`showKDialog`, dialog cards, desktop
+  - `dim` (`0.45`): root centred dialogs (`showKDialog`, dialog cards, desktop
     layered menus, sort dialog) and overlay page boxes (`showKOverlayPage`).
   Bottom sheets have a single standard surface (`KModal.sheetSurface`,
   `KModal.sheetShape`, capped horizontally at `KLayout.sheet` = 640 and
-  centred on wider screens) plus the four stacking tokens
+  centred on wider screens) plus the mobile stacking tokens
   (`KModal.sheetRecedeScale`, `KModal.sheetPeekHeight`,
-  `KModal.sheetStatusBarGap`, `KModal.sheetRecedeSurface`); there is no separate
-  glowing modal variant.
+  `KModal.sheetStatusBarGap`, `KModal.sheetRecedeSurface`) and desktop Type B
+  stacking tokens (`KModal.dialogRecedeScale`, `KModal.dialogRecedeOpacity`,
+  `KModal.dialogRecedeSurface`); there is no separate glowing modal variant.
 - **Dialog entrance motion (`KMotion.dialogIn`):** every centred dialog
   (`showKDialog` and dialog cards) fades and scales in from `0.96` to `1.0`
   over `160 ms` (`KMotion.dialogCurve`), and opens immediately at full size
