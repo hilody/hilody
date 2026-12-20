@@ -161,6 +161,36 @@ void main() {
       expect(body.reading!.readingForText('朝の空')?.text, 'asa no sora');
       expect(body.reading!.readingForText('風が吹く')?.text, 'kaze ga fuku');
     });
+
+    test('R6: readings use strict filter stripping LRM/RLM/ALM while lyrics keep them', () {
+      const arabicLine = 'مرحبا\u200F!';
+      final body = _read({
+        'type': 'txt',
+        'data': arabicLine,
+        'romanized': {
+          'language': 'ar-Latn',
+          'data': 'mar\u200Ehaba\u200F\u061C!',
+        },
+      })!;
+      expect(body.plain, arabicLine);
+      expect(body.romanizedText, 'marhaba!');
+      expect(body.reading!.readingForText(arabicLine)?.text, 'marhaba!');
+
+      final rubyBody = _read({
+        'type': 'txt',
+        'data': '朝の空',
+        'ruby': [
+          {
+            'text': '朝の空',
+            'segments': [
+              {'text': '朝', 'ruby': 'あ\u200E\u200F\u061Cさ'},
+              {'text': 'の空'},
+            ],
+          },
+        ],
+      })!;
+      expect(rubyBody.reading!.readingForText('朝の空')?.ruby.single.text, 'あさ');
+    });
   });
 
   group('ruby alignment and combining', () {

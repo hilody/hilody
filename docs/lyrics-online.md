@@ -52,10 +52,11 @@ crosses a port in `plugins/`:
     with zero valid items throws `PluginOutputException` (broken plugin, not a
     miss). `durationMs >= 24 h` is ignored.
   - Lyrics body cap is 1 MiB (`maxLyricsTextBytes`); `{instrumental: true}` wins
-    over text and drops readings; `\r\n` and lone `\r` normalize to `\n`, and
-    C0/C1 controls (except `\n`/`\t`), bidi marks/overrides/isolates, and
-    Unicode line/paragraph separators are stripped via shared
-    `lib/src/foundation/text/unsafe_text.dart`; blank/unparseable text becomes
+    over text and drops readings; `\r\n`, lone `\r`, `\u2028`, and `\u2029`
+    normalize to `\n`, and C0/C1 controls (except `\n`/`\t`) and bidi
+    overrides/embeddings/isolates are stripped via shared
+    `lib/src/foundation/text/unsafe_text.dart` while preserving LRM/RLM/ALM in
+    lyrics (readings use the stricter filter); blank/unparseable text becomes
     `null` (no lyrics).
   - Optional plugin readings (`romanized: {language?, data}` <= 512 KiB raw
     JSON block, `ruby: [{text, segments: [{text, ruby?}]}]` <= 512 KiB raw JSON,

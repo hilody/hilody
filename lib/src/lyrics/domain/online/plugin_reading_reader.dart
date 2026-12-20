@@ -90,11 +90,11 @@ Map<String, String> alignRomanizedLines({
   return aligned;
 }
 
-/// Cleans multiline romanized text using the plugin boundary filter; returns
-/// null if it contains unpaired UTF-16 surrogates or becomes blank.
+/// Cleans multiline romanized text using the strict plugin reading filter;
+/// returns null if it contains unpaired UTF-16 surrogates or becomes blank.
 String? cleanPluginRomanizedText(String raw) {
   if (hasUnpairedSurrogate(raw)) return null;
-  final cleaned = stripUnsafeMultilineText(raw);
+  final cleaned = stripUnsafeReadingMultilineText(raw);
   return cleaned.trim().isEmpty ? null : cleaned;
 }
 

@@ -266,12 +266,17 @@ void main() {
       expect(inline.candidates.single.body!.plain, 'one\ntwo');
     });
 
-    test('C1 controls, direction marks and line separators are stripped while '
-        'ZWJ emoji survive', () {
+    test('R6: C1 controls and bidi overrides are stripped while LRM/RLM/ALM, '
+        'line separators as LF, and ZWJ emoji survive in lyrics', () {
       final body = read({
-        'data': 'a\u0085b\u200Ec\u200Fd\u061Ce\u2028f\u2029g 👨‍👩‍👧‍👦',
+        'data': 'a\u0085b\u202Ec\u2066d\u200Ee\u200Ff\u061Cg\u2028h\u2029i 👨‍👩‍👧‍👦',
       })!;
-      expect(body.plain, 'abcdefg 👨‍👩‍👧‍👦');
+      expect(body.plain, 'abcd\u200Ee\u200Ff\u061Cg\nh\ni 👨‍👩‍👧‍👦');
+
+      // Arabic lyrics containing RLM keep RLM intact.
+      const arabicWithRlm = 'مرحبا\u200F!\nالعالم\u200F';
+      final arabic = read({'data': arabicWithRlm})!;
+      expect(arabic.plain, arabicWithRlm);
     });
 
     test('a missing or unknown type is detected from a stamp', () {
