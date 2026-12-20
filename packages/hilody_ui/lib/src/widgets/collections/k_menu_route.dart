@@ -55,6 +55,25 @@ class KMenuRoute extends ModalBottomSheetRoute<void> {
 
   final Widget menu;
   final ColorScheme _scheme;
+  FormFactor? _formFactor;
+  bool _restoreScheduled = false;
+
+  void _restoreInterruptedDrag() {
+    if (_restoreScheduled) return;
+    _restoreScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _restoreScheduled = false;
+      final c = controller;
+      if (c == null ||
+          !isActive ||
+          c.isAnimating ||
+          c.status == AnimationStatus.reverse ||
+          c.value >= c.upperBound) {
+        return;
+      }
+      c.forward();
+    });
+  }
 
   @override
   Widget buildPage(
@@ -64,7 +83,13 @@ class KMenuRoute extends ModalBottomSheetRoute<void> {
   ) {
     return Builder(
       builder: (context) {
-        if (FormFactor.of(context) == FormFactor.mobile) {
+        final formFactor = FormFactor.of(context);
+        final previous = _formFactor;
+        _formFactor = formFactor;
+        if (previous != null && previous != formFactor) {
+          _restoreInterruptedDrag();
+        }
+        if (formFactor == FormFactor.mobile) {
           return super.buildPage(context, animation, secondaryAnimation);
         }
         // As showGeneralDialog does: screen readers announce a new route.

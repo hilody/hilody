@@ -73,29 +73,30 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   late bool _keyboard = widget.viaKeyboard;
   final _wrapper = FocusNode(debugLabel: 'KLayeredMenu', skipTraversal: true);
 
-  void _push(MenuLevel source, KMenuRow row, MenuRowFocusNode node) {
+  void _push(MenuLevel source, KMenuRow row, int openerIndex) {
     if (closing || row.opens == null || !identical(_stack.last, source)) return;
-    setState(
-      () => _stack.add(MenuLevel(row.opens!, opener: row, anchor: node)),
-    );
-    _focusAfterNavigation(null);
+    setState(() => _stack.add(MenuLevel(row.opens!, openerIndex: openerIndex)));
+    _focusAfterNavigation();
   }
 
   void _back() {
     if (_stack.length == 1 || closing) return;
-    final opener = _stack.last.anchor;
+    final openerIndex = _stack.last.openerIndex;
     setState(() => _stack.removeLast());
-    _focusAfterNavigation(opener);
+    _focusAfterNavigation(_stack.last, openerIndex);
   }
 
   Iterable<MenuRowFocusNode> get _rows => _wrapper.descendants
       .whereType<MenuRowFocusNode>()
       .where((node) => node.canRequestFocus);
 
-  void _focusAfterNavigation(MenuRowFocusNode? target) {
+  void _focusAfterNavigation([MenuLevel? level, int? openerIndex]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (_keyboard) {
+        final target = identical(level, _stack.last)
+            ? level?.rowNode(openerIndex)
+            : null;
         final row = target ?? _rows.firstOrNull;
         if (row != null &&
             row.context?.mounted == true &&
@@ -134,7 +135,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       final tile = source?.findAncestorWidgetOfExactType<KMenuRowTile>();
       if (tile != null && tile.row.active && tile.row.opens != null) {
         _keyboard = true;
-        tile.onOpen?.call(focused);
+        tile.onOpen?.call();
         return KeyEventResult.handled;
       }
     }
@@ -188,10 +189,12 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       onStay: (effect) {
         if (selectLevel()) effect();
       },
-      onOpen: (row, node) {
-        if (selectLevel()) _push(level, row, node);
+      onOpen: (row, rowIndex) {
+        if (selectLevel()) _push(level, row, rowIndex);
       },
-      openRow: child?.opener,
+      openRowIndex: child?.openerIndex,
+      onAttachRowNode: level.attachRow,
+      onDetachRowNode: level.detachRow,
       autofocus: index == 0 && widget.viaKeyboard,
     );
   }

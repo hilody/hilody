@@ -21,7 +21,9 @@ class KMenuPanel extends StatefulWidget {
     required this.onActivate,
     required this.onOpen,
     required this.onStay,
-    required this.openRow,
+    required this.openRowIndex,
+    required this.onAttachRowNode,
+    required this.onDetachRowNode,
     required this.autofocus,
   });
 
@@ -31,8 +33,10 @@ class KMenuPanel extends StatefulWidget {
   final VoidCallback? onHeader;
   final ValueChanged<VoidCallback> onActivate;
   final ValueChanged<VoidCallback> onStay;
-  final void Function(KMenuRow, MenuRowFocusNode) onOpen;
-  final KMenuRow? openRow;
+  final void Function(KMenuRow, int) onOpen;
+  final int? openRowIndex;
+  final void Function(int, MenuRowFocusNode) onAttachRowNode;
+  final void Function(int, MenuRowFocusNode) onDetachRowNode;
   final bool autofocus;
 
   @override
@@ -157,15 +161,17 @@ class _KMenuPanelState extends State<KMenuPanel> {
           );
         }
         for (final row in page.groups[index]) {
-          count++;
+          final rowIndex = count++;
           children.add(
             KMenuRowTile(
               row: row,
               autofocus: first && row.active,
-              open: !mobile && identical(row, widget.openRow),
+              open: !mobile && rowIndex == widget.openRowIndex,
               onActivate: widget.onActivate,
-              onOpen: (node) => widget.onOpen(row, node),
+              onOpen: () => widget.onOpen(row, rowIndex),
               onStay: widget.onStay,
+              onAttachNode: (node) => widget.onAttachRowNode(rowIndex, node),
+              onDetachNode: (node) => widget.onDetachRowNode(rowIndex, node),
             ),
           );
           if (row.active) first = false;

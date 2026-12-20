@@ -29,6 +29,8 @@ class KMenuRowTile extends StatefulWidget {
     this.autofocus = false,
     this.onOpen,
     this.onStay,
+    this.onAttachNode,
+    this.onDetachNode,
     this.open = false,
   });
 
@@ -38,8 +40,10 @@ class KMenuRowTile extends StatefulWidget {
   final void Function(VoidCallback effect) onActivate;
   final bool autofocus;
   final bool open;
-  final ValueChanged<MenuRowFocusNode>? onOpen;
+  final VoidCallback? onOpen;
   final ValueChanged<VoidCallback>? onStay;
+  final ValueChanged<MenuRowFocusNode>? onAttachNode;
+  final ValueChanged<MenuRowFocusNode>? onDetachNode;
 
   @override
   State<KMenuRowTile> createState() => _KMenuRowTileState();
@@ -51,7 +55,23 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
   final _main = MenuRowFocusNode();
 
   @override
+  void initState() {
+    super.initState();
+    widget.onAttachNode?.call(_main);
+  }
+
+  @override
+  void didUpdateWidget(KMenuRowTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.row, widget.row)) {
+      oldWidget.onDetachNode?.call(_main);
+      widget.onAttachNode?.call(_main);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.onDetachNode?.call(_main);
     _main.dispose();
     super.dispose();
   }
@@ -106,7 +126,7 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
     final VoidCallback? tap = !row.active
         ? null
         : row.opens != null
-        ? () => widget.onOpen?.call(_main)
+        ? () => widget.onOpen?.call()
         : foldable
         ? () => _stay(() => setState(() => _expanded = !_expanded))
         : on != null

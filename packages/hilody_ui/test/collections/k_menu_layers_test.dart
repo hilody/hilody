@@ -184,6 +184,144 @@ void main() {
     expect(t.getTopLeft(opener).dy, before - 16);
   });
 
+  testWidgets(
+    'desktop restores anchor and focus after resize recycles opener',
+    (t) async {
+      await _open(
+        t,
+        desktop: true,
+        keyboard: false,
+        page: KMenuPage(
+          groups: [
+            [
+              for (var i = 0; i < 60; i++)
+                KMenuRow(title: 'Row $i', opens: _sub),
+            ],
+          ],
+        ),
+      );
+      final panels = find.byType(KMenuPanel);
+      final opener = find.widgetWithText(KMenuRowTile, 'Row 12');
+      await t.tap(opener, kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+      final openedTop = t.getTopLeft(opener).dy;
+      expect(t.getRect(panels.last).top, openedTop);
+
+      t.view.physicalSize = const Size(1300, 350);
+      await t.pumpAndSettle();
+      expect(find.text('Row 12'), findsNothing);
+      expect(t.getRect(panels.last).bottom, 350);
+      expect(
+        t.getRect(panels.last).top,
+        greaterThan(t.getRect(panels.first).top),
+      );
+
+      t.view.physicalSize = const Size(1300, 800);
+      await t.pumpAndSettle();
+      expect(t.getRect(panels.last).top, t.getTopLeft(opener).dy);
+
+      await _key(t, LogicalKeyboardKey.escape);
+      expect(find.text('Child'), findsNothing);
+      expect(_ring(t, 'Row 12'), isTrue);
+      await _key(t, LogicalKeyboardKey.enter);
+      expect(find.text('Child'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'desktop restores anchor and focus after scroll recycles opener',
+    (t) async {
+      await _open(
+        t,
+        desktop: true,
+        keyboard: false,
+        page: KMenuPage(
+          groups: [
+            [
+              for (var i = 0; i < 60; i++)
+                KMenuRow(title: 'Row $i', opens: _sub),
+            ],
+          ],
+        ),
+      );
+      final panels = find.byType(KMenuPanel);
+      final opener = find.widgetWithText(KMenuRowTile, 'Row 5');
+      await t.tap(opener, kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+      final openedTop = t.getTopLeft(opener).dy;
+      expect(t.getRect(panels.last).top, openedTop);
+
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      final parentCenter = t.getCenter(panels.first);
+      t.binding.handlePointerEvent(pointer.hover(parentCenter));
+      t.binding.handlePointerEvent(pointer.scroll(const Offset(0, 1250)));
+      await t.pumpAndSettle();
+      expect(find.text('Row 5'), findsNothing);
+      expect(t.getRect(panels.last).top, openedTop);
+
+      t.binding.handlePointerEvent(pointer.scroll(const Offset(0, -1250)));
+      await t.pumpAndSettle();
+      expect(t.getRect(panels.last).top, t.getTopLeft(opener).dy);
+      // Confirm the rebuilt tile actively drives anchor placement, not just the cached y.
+      t.binding.handlePointerEvent(pointer.scroll(const Offset(0, 24)));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(opener).dy, openedTop - 24);
+      expect(t.getRect(panels.last).top, openedTop - 24);
+
+      await _key(t, LogicalKeyboardKey.escape);
+      expect(find.text('Child'), findsNothing);
+      expect(_ring(t, 'Row 5'), isTrue);
+      await _key(t, LogicalKeyboardKey.enter);
+      expect(find.text('Child'), findsOneWidget);
+    },
+  );
+
+  for (final distance in [210.0, 100.0]) {
+    testWidgets(
+      'sheet recovers when form factor changes mid-drag ($distance dp)',
+      (t) async {
+        var fourTaps = 0;
+        await _open(
+          t,
+          page: KMenuPage(
+            groups: [
+              [
+                const KMenuRow(title: 'More', opens: _sub),
+                const KMenuRow(title: 'Two'),
+                const KMenuRow(title: 'Three'),
+                KMenuRow(title: 'Four', onTap: () => fourTaps++),
+              ],
+            ],
+          ),
+        );
+        final sheet = find.byType(BottomSheet);
+        final grip = t.getRect(sheet).topCenter + const Offset(0, 12);
+        final drag = await t.startGesture(grip);
+        await drag.moveBy(const Offset(0, 25));
+        await drag.moveBy(Offset(0, distance));
+        await t.pump();
+
+        t.view.physicalSize = const Size(1300, 800);
+        await t.pumpAndSettle();
+        await drag.up();
+        await t.pumpAndSettle();
+
+        t.view.physicalSize = const Size(800, 800);
+        await t.pumpAndSettle();
+
+        final route = ModalRoute.of(t.element(find.text('Four')))!;
+        expect(route.animation!.value, 1.0);
+        expect(t.getRect(find.text('Four')).bottom, lessThanOrEqualTo(800));
+        expect(find.text('Four').hitTestable(), findsOneWidget);
+
+        await t.tap(find.text('Four'));
+        await t.pumpAndSettle();
+        expect(fourTaps, 1);
+        expect(find.byType(BottomSheet), findsNothing);
+      },
+    );
+  }
+
   testWidgets('two open levels follow desktop to mobile and back', (t) async {
     await _open(t, desktop: true);
     await _key(t, LogicalKeyboardKey.enter);

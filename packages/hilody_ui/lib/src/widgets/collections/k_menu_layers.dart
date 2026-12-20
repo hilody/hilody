@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_modal.dart';
@@ -8,11 +9,20 @@ import '../../tokens/k_space.dart';
 import 'k_menu_row.dart';
 
 class MenuLevel {
-  MenuLevel(this.page, {this.opener, this.anchor});
+  MenuLevel(this.page, {this.openerIndex});
   final KMenuPage page;
-  final KMenuRow? opener;
-  final MenuRowFocusNode? anchor;
+  final int? openerIndex;
+  double? lastAnchorTop;
   final panelKey = GlobalKey();
+  final Map<int, MenuRowFocusNode> _nodes = {};
+
+  void attachRow(int index, MenuRowFocusNode node) => _nodes[index] = node;
+
+  void detachRow(int index, MenuRowFocusNode node) {
+    if (identical(_nodes[index], node)) _nodes.remove(index);
+  }
+
+  MenuRowFocusNode? rowNode(int? index) => index == null ? null : _nodes[index];
 }
 
 class KMenuLayers extends StatelessWidget {
@@ -158,14 +168,27 @@ class _BesideRow extends FlowDelegate {
       final panel =
           levels[i - 1].panelKey.currentContext!.findRenderObject()!
               as RenderBox;
-      final node = levels[i].anchor;
-      final row = node?.context?.mounted == true
-          ? node!.context!.findRenderObject() as RenderBox?
-          : null;
       final parent =
           panel.localToGlobal(Offset.zero, ancestor: flow) & panel.size;
-      final top =
-          row?.localToGlobal(Offset.zero, ancestor: flow).dy ?? parent.top;
+      final node = levels[i - 1].rowNode(levels[i].openerIndex);
+      final rowContext = node?.context;
+      final row = rowContext != null && rowContext.mounted
+          ? rowContext.findRenderObject() as RenderBox?
+          : null;
+      double? measuredTop;
+      if (row != null && row.attached && row.hasSize) {
+        final viewport =
+            RenderAbstractViewport.maybeOf(row) as RenderBox? ?? panel;
+        final clip =
+            viewport.localToGlobal(Offset.zero, ancestor: flow) & viewport.size;
+        final rowRect =
+            row.localToGlobal(Offset.zero, ancestor: flow) & row.size;
+        if (rowRect.bottom > clip.top && rowRect.top < clip.bottom) {
+          measuredTop = rowRect.top;
+          levels[i].lastAnchorTop = measuredTop;
+        }
+      }
+      final top = measuredTop ?? levels[i].lastAnchorTop ?? parent.top;
       final size = context.getChildSize(i)!;
       final right = parent.right + KSpace.x2;
       final left = parent.left - KSpace.x2 - size.width;
@@ -181,7 +204,10 @@ class _BesideRow extends FlowDelegate {
           : rtl
           ? parent.left
           : parent.right - size.width;
-      final y = top.clamp(0.0, context.size.height - size.height);
+      final y = top.clamp(
+        0.0,
+        math.max<double>(0.0, context.size.height - size.height),
+      );
       context.paintChild(i, transform: Matrix4.translationValues(x, y, 0));
     }
   }
