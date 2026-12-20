@@ -382,7 +382,9 @@ class SelectionRow extends StatelessWidget {
           top: band,
           bottom: band,
           child: AnimatedContainer(
-            duration: KMotion.fast,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : KMotion.fast,
             decoration: ShapeDecoration(
               shape: KShape.of(corners),
               color: selected

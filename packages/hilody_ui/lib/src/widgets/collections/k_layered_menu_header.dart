@@ -3,8 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../tokens/k_shape.dart';
-import '../../tokens/k_space.dart';
-import '../k_icon_button.dart';
 import 'k_menu_row.dart';
 
 /// Header of a menu's root page. A plain widget when the page has no action;
@@ -61,44 +59,4 @@ Map<ShortcutActivator, VoidCallback> kMenuHeaderBindings({
     ): () =>
         tap(true),
   };
-}
-
-class KMenuSubPageTitle extends StatelessWidget {
-  const KMenuSubPageTitle({
-    super.key,
-    required this.title,
-    required this.onBack,
-    this.backTooltip,
-  });
-
-  final String title;
-  final VoidCallback onBack;
-  final String? backTooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
-      child: Row(
-        children: [
-          KIconButton(
-            tooltip:
-                backTooltip ??
-                MaterialLocalizations.of(context).backButtonTooltip,
-            onPressed: onBack,
-            icon: KIcons.back,
-          ),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

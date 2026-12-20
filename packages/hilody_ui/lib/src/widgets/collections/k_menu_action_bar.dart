@@ -1,0 +1,159 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:material_ui/material_ui.dart';
+
+import '../../tokens/k_icon_size.dart';
+import '../../tokens/k_layout.dart';
+import '../../tokens/k_shape.dart';
+import '../../tokens/k_space.dart';
+import '../k_gap.dart';
+import '../k_row_edges.dart';
+
+/// One fixed footer slot. Supply [on] for an in-place toggle and
+/// [disabledReason] to keep an unavailable action in its usual position.
+class KMenuAction {
+  const KMenuAction({
+    required this.icon,
+    required this.label,
+    required this.tooltip,
+    required this.onPressed,
+    this.disabledReason,
+    this.on,
+    this.onIcon,
+    this.onLabel,
+    this.onTooltip,
+  });
+
+  final IconData icon;
+
+  /// Short label of one or two words.
+  final String label;
+  final String tooltip;
+  final VoidCallback onPressed;
+  final String? disabledReason;
+  final ValueListenable<bool>? on;
+  final IconData? onIcon;
+  final String? onLabel;
+  final String? onTooltip;
+}
+
+/// Fixed slots. The menu owns [onActivate] so all non-toggle controls share
+/// its single close guard.
+class KMenuActionBar extends StatelessWidget {
+  const KMenuActionBar({
+    super.key,
+    required this.actions,
+    required this.onActivate,
+  });
+
+  final List<KMenuAction> actions;
+  final ValueChanged<VoidCallback> onActivate;
+
+  @override
+  Widget build(BuildContext context) {
+    assert(actions.isNotEmpty && actions.length <= 5);
+    final mobile = kHostIsSheet(context);
+    final scheme = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.labelSmall!;
+    final font = style.fontSize!;
+    final large = MediaQuery.textScalerOf(context).scale(font) > font;
+    final height = mobile ? KLayout.minTarget : KLayout.minTargetDesktop;
+    Widget tile(KMenuAction action, bool? selected) {
+      final active = selected == true;
+      final label = active ? action.onLabel ?? action.label : action.label;
+      final tooltip = active
+          ? action.onTooltip ?? action.tooltip
+          : action.tooltip;
+      final reason = action.disabledReason;
+      final name = reason == null ? tooltip : '$tooltip, $reason';
+      final VoidCallback? tap = reason != null
+          ? null
+          : selected == null
+          ? () => onActivate(action.onPressed)
+          : action.onPressed;
+      return Tooltip(
+        message: name,
+        excludeFromSemantics: true,
+        child: Semantics(
+          container: true,
+          excludeSemantics: true,
+          label: name,
+          button: true,
+          enabled: tap != null,
+          selected: selected,
+          onTap: tap,
+          child: Opacity(
+            opacity: tap == null ? .5 : 1,
+            child: Material(
+              color: mobile
+                  ? scheme.surfaceContainerHigh
+                  : scheme.surfaceContainerLowest,
+              borderRadius: KRadius.md,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: tap,
+                child: Container(
+                  constraints: BoxConstraints(minHeight: height + KSpace.x3),
+                  padding: const EdgeInsets.symmetric(vertical: KSpace.x1),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        active ? action.onIcon ?? action.icon : action.icon,
+                        size: KIconSize.md,
+                        color: active
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
+                      ),
+                      const KGap(KSpace.x1),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: KSpace.x1,
+                        children: [
+                          for (final word in large ? label.split(' ') : [label])
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                word,
+                                style: style,
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: KSpace.x3,
+        vertical: KSpace.x2,
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, action) in actions.indexed) ...[
+              if (i > 0) const KGap(KSpace.x2),
+              Expanded(
+                child: action.on == null
+                    ? tile(action, null)
+                    : ValueListenableBuilder<bool>(
+                        valueListenable: action.on!,
+                        builder: (_, value, _) => tile(action, value),
+                      ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
