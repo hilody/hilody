@@ -1,10 +1,24 @@
 import 'dart:convert';
 
+import 'package:logging/logging.dart';
+
 import '../../../text/domain/line_reading.dart';
 import '../../../text/domain/reading_segment.dart';
 import '../../../text/domain/ruby_span.dart';
-import '../../domain/online/plugin_output.dart' show rubyPayloadTooLarge;
+import '../../domain/online/plugin_output.dart' show exceedsUtf8ByteLimit;
 import '../../domain/reading/lyrics_reading.dart';
+
+final _log = Logger('hilody.lyrics.ruby_json');
+
+/// Largest serialized `ruby_json` payload stored in SQLite, in UTF-8 bytes
+/// (2 MiB). Separate from the 512 KiB plugin input cap (`maxRubyBytes`) because
+/// offset-based spans (`{"start":...,"end":...,"text":...}`) expand beyond
+/// 512 KiB for dense segment payloads.
+const maxStoredRubyJsonBytes = 2 * 1024 * 1024;
+
+/// Whether [rubyJson] exceeds [maxStoredRubyJsonBytes] in UTF-8 bytes.
+bool storedRubyJsonTooLarge(String? rubyJson) =>
+    exceedsUtf8ByteLimit(rubyJson, maxStoredRubyJsonBytes);
 
 /// Encodes ruby entries of [byText] (`Map<String, LineReading>`, keyed by
 /// trimmed line text) into the JSON stored in `online_lyrics.ruby_json` and
@@ -12,7 +26,7 @@ import '../../domain/reading/lyrics_reading.dart';
 ///
 /// Only entries with valid ruby spans (verified via [LineReading.sanitized])
 /// are written; returns `null` when none remain or when the encoded payload
-/// exceeds 512 KiB.
+/// exceeds [maxStoredRubyJsonBytes] (2 MiB).
 String? encodeRubyJson(Map<String, LineReading> byText) {
   if (byText.isEmpty) return null;
   final encoded = <String, Map<String, Object?>>{};
@@ -38,7 +52,12 @@ String? encodeRubyJson(Map<String, LineReading> byText) {
   }
   if (encoded.isEmpty) return null;
   final json = jsonEncode(encoded);
-  if (rubyPayloadTooLarge(json)) return null;
+  if (storedRubyJsonTooLarge(json)) {
+    _log.warning(
+      'Dropped encoded ruby_json exceeding $maxStoredRubyJsonBytes bytes',
+    );
+    return null;
+  }
   return json;
 }
 
@@ -50,10 +69,14 @@ String? encodeReadingRubyJson(LyricsReading? reading) =>
 /// Decodes a `ruby_json` column back into `Map<String, LineReading>` keyed by
 /// trimmed line text and validated via [LineReading.sanitized].
 ///
-/// Returns an empty unmodifiable map when [raw] is null, blank, over 512 KiB,
-/// or malformed JSON (never throws).
+/// Returns an empty unmodifiable map when [raw] is null, blank, over
+/// [maxStoredRubyJsonBytes] (2 MiB), or malformed JSON (never throws).
 Map<String, LineReading> decodeRubyJson(String? raw) {
-  if (raw == null || raw.trim().isEmpty || rubyPayloadTooLarge(raw)) {
+  if (raw == null || raw.trim().isEmpty) return const {};
+  if (storedRubyJsonTooLarge(raw)) {
+    _log.warning(
+      'Dropped stored ruby_json exceeding $maxStoredRubyJsonBytes bytes',
+    );
     return const {};
   }
   final Object? decoded;

@@ -1,10 +1,18 @@
+import 'package:logging/logging.dart';
+
 import '../../domain/online/online_text.dart';
 import '../../domain/online/plugin_output.dart'
-    show lyricsTextTooLarge, romanizedTextTooLarge, rubyPayloadTooLarge;
+    show lyricsTextTooLarge, romanizedTextTooLarge;
 import '../lyrics_parse_jobs.dart';
+import '../reading/ruby_json_codec.dart'
+    show maxStoredRubyJsonBytes, storedRubyJsonTooLarge;
 
 export '../../domain/online/plugin_output.dart'
-    show lyricsTextTooLarge, romanizedTextTooLarge, rubyPayloadTooLarge;
+    show lyricsTextTooLarge, romanizedTextTooLarge;
+export '../reading/ruby_json_codec.dart'
+    show maxStoredRubyJsonBytes, storedRubyJsonTooLarge;
+
+final _log = Logger('hilody.lyrics.store');
 
 /// What a write to the online lyrics tables did.
 enum StoreResult {
@@ -57,8 +65,9 @@ String? storableLyrics(String? text) {
 /// [run] off the calling isolate when their combined length exceeds
 /// [lyricsIsolateThreshold]). Returns `null` when the payload cannot be stored.
 ///
-/// Oversized `romanizedText` (> 512 KiB) or `rubyJson` (> 512 KiB) are dropped
-/// while keeping the lyrics. Instrumental-only rows never keep reading columns.
+/// Oversized `romanizedText` (> 512 KiB) or `rubyJson` (>
+/// [maxStoredRubyJsonBytes], 2 MiB) are dropped while keeping the lyrics.
+/// Instrumental-only rows never keep reading columns.
 Future<PreparedLyricsPayload?> prepareLyricsPayload({
   String? syncedText,
   String? plainText,
@@ -91,9 +100,16 @@ Future<PreparedLyricsPayload?> prepareLyricsPayload({
       ? cleanRom
       : null;
   final cleanRuby = storableText(rubyJson);
-  final keptRuby = cleanRuby != null && !rubyPayloadTooLarge(cleanRuby)
-      ? cleanRuby
-      : null;
+  String? keptRuby;
+  if (cleanRuby != null) {
+    if (storedRubyJsonTooLarge(cleanRuby)) {
+      _log.warning(
+        'Dropped ruby_json exceeding $maxStoredRubyJsonBytes bytes during store',
+      );
+    } else {
+      keptRuby = cleanRuby;
+    }
+  }
   final keptLang = (keptRom != null || keptRuby != null)
       ? storableText(romanizedLanguage)
       : null;

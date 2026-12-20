@@ -78,8 +78,10 @@ crosses a port in `plugins/`:
 - **Shared `ruby_json` codec:** `lib/src/lyrics/data/reading/ruby_json_codec.dart`
   is the single encoder/decoder for `online_lyrics.ruby_json` and
   `lyrics_pins.ruby_json` (`Map<String, LineReading>` keyed by trimmed line
-  text, validated via `LineReading.sanitized`, capped at 512 KiB). Malformed
-  JSON decodes as empty without throwing.
+  text, validated via `LineReading.sanitized`, capped at `maxStoredRubyJsonBytes`
+  = 2 MiB — separate from the 512 KiB plugin input cap `maxRubyBytes` so dense
+  offset-encoded spans survive storage; oversized `ruby_json` is dropped with a
+  warning log). Malformed JSON decodes as empty without throwing.
 - **Persistence & replacement:** `OnlineCacheStore.putFound`, `PinStore.put`
   (raw SQL `INSERT ... ON CONFLICT DO UPDATE`), `own_source_store`,
   `LookupWalk`, and `OnlineLyricsCommands` (`keep`, `keepAuto`, `keepPlaying`,

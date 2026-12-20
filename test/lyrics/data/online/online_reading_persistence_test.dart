@@ -27,6 +27,7 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
+import 'package:logging/logging.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../support/online_lookup_rig.dart'
@@ -99,7 +100,48 @@ void main() {
         decodeRubyJson('{"朝の空":{"ruby":[{"start":0,"end":99,"text":"x"}]}}'),
         isEmpty,
       );
-      expect(decodeRubyJson('{"a":${'"x"' * 200000}}'), isEmpty);
+      final overDbCap =
+          '{"a":{"ruby":[{"start":0,"end":1,"text":"${'x' * maxStoredRubyJsonBytes}"}]}}';
+      expect(storedRubyJsonTooLarge(overDbCap), isTrue);
+      expect(decodeRubyJson(overDbCap), isEmpty);
+    });
+
+    test('R2: logs warning when dropping ruby_json over 2 MiB cap', () async {
+      final logs = <LogRecord>[];
+      final sub = Logger.root.onRecord.listen(logs.add);
+      addTearDown(sub.cancel);
+
+      final hugeText = 'x' * (maxStoredRubyJsonBytes + 16);
+      final encoded = encodeRubyJson({
+        'a': LineReading(ruby: [RubySpan(start: 0, end: 1, text: hugeText)]),
+      });
+      expect(encoded, isNull);
+      expect(
+        logs.where((r) => r.loggerName == 'hilody.lyrics.ruby_json'),
+        hasLength(1),
+      );
+      expect(logs.last.level, Level.WARNING);
+
+      final overRaw = '{"a":{"ruby":[{"start":0,"end":1,"text":"$hugeText"}]}}';
+      expect(decodeRubyJson(overRaw), isEmpty);
+      expect(
+        logs.where((r) => r.loggerName == 'hilody.lyrics.ruby_json'),
+        hasLength(2),
+      );
+
+      final prepared = await prepareLyricsPayload(
+        plainText: 'a',
+        rubyJson: overRaw,
+        run: <R>(f) async => await f(),
+      );
+      expect(prepared, isNotNull);
+      expect(prepared!.plainText, 'a');
+      expect(prepared.rubyJson, isNull);
+      final storeWarnings = logs
+          .where((r) => r.loggerName == 'hilody.lyrics.store')
+          .toList();
+      expect(storeWarnings, hasLength(1));
+      expect(storeWarnings.single.level, Level.WARNING);
     });
   });
 
@@ -514,6 +556,94 @@ void main() {
         expect(reading.language, 'ja-Latn');
         expect(reading.readingForText('朝の空')?.text, 'asa no sora');
         expect(reading.readingForText('朝の空')?.ruby, hasLength(2));
+      },
+    );
+
+    test(
+      'R2: 17,000-segment ruby survives cache, pin, and mapper round-trip',
+      () async {
+        const segmentCount = 17000;
+        final line = 'a' * segmentCount;
+        final rawRuby = [
+          {
+            'text': line,
+            'segments': [
+              for (var i = 0; i < segmentCount; i++) {'text': 'a', 'ruby': 'b'},
+            ],
+          },
+        ];
+        final rawRubyJson = jsonEncode(rawRuby);
+        expect(utf8.encode(rawRubyJson).length, lessThan(maxRubyBytes));
+
+        final body = readLyricsOutput(
+          jsonEncode({'type': 'txt', 'data': line, 'ruby': rawRuby}),
+          providerId: 'p1',
+        )!;
+        expect(
+          body.reading!.readingForText(line)!.ruby,
+          hasLength(segmentCount),
+        );
+
+        final storedRubyJson = encodeReadingRubyJson(body.reading);
+        expect(storedRubyJson, isNotNull);
+        // Expanded offset JSON exceeds the 512 KiB plugin cap but stays within
+        // the 2 MiB DB cap.
+        expect(utf8.encode(storedRubyJson!).length, greaterThan(maxRubyBytes));
+        expect(
+          utf8.encode(storedRubyJson).length,
+          lessThan(maxStoredRubyJsonBytes),
+        );
+
+        // Cache round-trip via entryOfRow.
+        expect(
+          await cache.putFound(
+            'k-dense',
+            'p1',
+            remoteId: 'r-dense',
+            plainText: body.plain,
+            romanizedLanguage: body.romanizedLanguage,
+            rubyJson: storedRubyJson,
+            now: 1000,
+            run: <R>(f) async => await f(),
+          ),
+          StoreResult.stored,
+        );
+        final cachedRow = (await cache.readFresh('k-dense', now: 2000)).single;
+        expect(cachedRow.rubyJson, storedRubyJson);
+        final entry = await entryOfRow(cachedRow, <R>(f) async => await f());
+        final cachedSpans = entry.reading!.readingForText(line)!.ruby;
+        expect(cachedSpans, hasLength(segmentCount));
+        expect(cachedSpans.first, const RubySpan(start: 0, end: 1, text: 'b'));
+        expect(
+          cachedSpans.last,
+          const RubySpan(start: segmentCount - 1, end: segmentCount, text: 'b'),
+        );
+
+        // Pin round-trip via keep + pickOfRow.
+        expect(
+          await commands.keep(
+            track,
+            LyricsCandidate(
+              providerId: 'p1',
+              remoteId: 'r-dense',
+              title: 'Dense',
+              artist: 'Artist',
+              body: body,
+            ),
+            providerName: 'P1',
+          ),
+          StoreResult.stored,
+        );
+        final pinRow = (await pins.read(track))!;
+        expect(pinRow.rubyJson, storedRubyJson);
+        final pick = await pickOfRow(pinRow, <R>(f) async => await f());
+        final pinnedSpans = pick.reading!.readingForText(line)!.ruby;
+        expect(pinnedSpans, hasLength(segmentCount));
+        expect(pinnedSpans.first, const RubySpan(start: 0, end: 1, text: 'b'));
+        expect(
+          pinnedSpans.last,
+          const RubySpan(start: segmentCount - 1, end: segmentCount, text: 'b'),
+        );
       },
     );
   });
