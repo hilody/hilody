@@ -80,6 +80,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   NavigatorState? _navigator;
   bool? _lastDesktop;
   bool _formFactorSyncScheduled = false;
+  bool _overRunning = false;
   int _navGeneration = 0;
   bool _pruneScheduled = false;
 
@@ -475,6 +476,17 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       },
       onStay: (effect) {
         if (selectLevel()) effect();
+      },
+      onRunOver: (run) {
+        if (_overRunning || !selectLevel()) return;
+        _overRunning = true;
+        unawaited(
+          run()
+              .then((done) {
+                if (done && mounted) _closeMenu();
+              })
+              .whenComplete(() => _overRunning = false),
+        );
       },
       onOpen: (row) {
         if (selectLevel()) _push(level, row);

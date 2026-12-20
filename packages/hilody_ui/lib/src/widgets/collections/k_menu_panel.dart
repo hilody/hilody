@@ -21,6 +21,7 @@ class KMenuPanel extends StatefulWidget {
     required this.onActivate,
     required this.onOpen,
     required this.onStay,
+    this.onRunOver,
     required this.openRowId,
     required this.onAttachRowNode,
     required this.onDetachRowNode,
@@ -34,6 +35,7 @@ class KMenuPanel extends StatefulWidget {
   final VoidCallback? onHeader;
   final ValueChanged<VoidCallback> onActivate;
   final ValueChanged<VoidCallback> onStay;
+  final ValueChanged<Future<bool> Function()>? onRunOver;
   final ValueChanged<KMenuRow> onOpen;
   final Object? openRowId;
   final void Function(Object, MenuRowFocusNode) onAttachRowNode;
@@ -207,6 +209,7 @@ class KMenuPanelState extends State<KMenuPanel> {
               onActivate: widget.onActivate,
               onOpen: () => widget.onOpen(row),
               onStay: widget.onStay,
+              onRunOver: widget.onRunOver,
               onAttachNode: (node) => widget.onAttachRowNode(rowId, node),
               onDetachNode: (node) => widget.onDetachRowNode(rowId, node),
             ),
