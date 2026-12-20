@@ -5,9 +5,10 @@ use hilody_bridge::api::text::{romanize_lines, verify_catalog, RomanizeJob, Text
 #[test]
 fn native_versions_includes_hilody_text() {
     let versions = native_versions();
+    let expected = format!("text {}", hilody_text::CRATE_VERSION);
     assert!(
-        versions.contains("text 0.1.0"),
-        "expected text crate version in `{versions}`"
+        versions.contains(&expected),
+        "expected `{expected}` in `{versions}`"
     );
 }
 

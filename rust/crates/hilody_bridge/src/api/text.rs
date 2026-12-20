@@ -188,7 +188,7 @@ fn run_on_interactive<T: Send>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ed25519_dalek::{Signer, SigningKey};
+    use ed25519_dalek::{Signer, SigningKey, Verifier};
 
     #[test]
     fn romanize_lines_ko_runs_on_interactive_pool_and_returns_dtos() {
@@ -285,7 +285,11 @@ mod tests {
     fn catalog_public_key_matches_pinned_base64_and_parses() {
         const WANT_B64: &str = "bJNR5X6lyx3RndP0vtUCLMsNbE/pmOCwDh6sxQTvTZ4=";
         assert_eq!(encode_std_base64(&CATALOG_PUBLIC_KEY), WANT_B64);
-        assert!(VerifyingKey::from_bytes(&CATALOG_PUBLIC_KEY).is_ok());
+        let key = VerifyingKey::from_bytes(&CATALOG_PUBLIC_KEY).expect("valid pinned Ed25519 key");
+        assert!(
+            !key.is_weak(),
+            "pinned catalog public key must not be small-order"
+        );
         // Production key rejects a bogus signature.
         assert!(!verify_catalog(b"{\"dicts\":[]}".to_vec(), vec![0u8; 64]));
     }
@@ -327,6 +331,63 @@ mod tests {
         let mut too_long = valid_sig.to_vec();
         too_long.push(0);
         assert!(!verify_with_key(&pub_bytes, catalog, &too_long));
+    }
+
+    #[test]
+    fn ed25519_verify_strict_rejects_non_canonical_and_small_order_signatures() {
+        let msg = br#"{"version":1,"dicts":[]}"#;
+
+        // 1. Non-canonical public key encoding of the low-order identity point
+        //    (y = p + 1 = 2^255 - 18, reduced mod p to y = 1) paired with
+        //    small-order R = identity and S = 0. Non-strict `Verifier::verify`
+        //    accepts this vector (cf. ed25519-dalek validation_criteria:
+        //    NonCanonicalA + LowOrderA + LowOrderR), whereas `verify_strict`
+        //    must reject it.
+        let mut non_canonical_identity_key = [0xffu8; 32];
+        non_canonical_identity_key[0] = 0xee;
+        non_canonical_identity_key[31] = 0x7f;
+
+        let mut small_order_sig = [0u8; 64];
+        small_order_sig[0] = 0x01; // R = compressed identity point, S = 0
+
+        let vk = VerifyingKey::from_bytes(&non_canonical_identity_key)
+            .expect("ZIP-215 decompression accepts non-canonical identity");
+        let sig = Signature::from_bytes(&small_order_sig);
+        assert!(vk.is_weak());
+        assert!(
+            vk.verify(msg, &sig).is_ok(),
+            "non-strict verify accepts the low-order/non-canonical vector"
+        );
+        assert!(
+            !verify_with_key(&non_canonical_identity_key, msg, &small_order_sig),
+            "verify_strict must reject low-order/non-canonical signature"
+        );
+
+        // 2. Non-canonical scalar S' = S + L (S >= L, malleable scalar) on an
+        //    otherwise valid signature must be rejected.
+        let signing_key = SigningKey::from_bytes(&[0x37; 32]);
+        let pub_bytes = signing_key.verifying_key().to_bytes();
+        let valid_sig = signing_key.sign(msg).to_bytes();
+        assert!(verify_with_key(&pub_bytes, msg, &valid_sig));
+
+        // Ed25519 subgroup order L = 2^252 + 27742317777372353535851937790883648493 (LE).
+        const ORDER_L: [u8; 32] = [
+            0xed, 0xd3, 0xf5, 0x5c, 0x1a, 0x63, 0x12, 0x58, 0xd6, 0x9c, 0xf7, 0xa2, 0xde, 0xf9,
+            0xde, 0x14, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x10,
+        ];
+        let mut non_canonical_s_sig = valid_sig;
+        let mut carry = 0u16;
+        for i in 0..32 {
+            let sum = u16::from(non_canonical_s_sig[32 + i]) + u16::from(ORDER_L[i]) + carry;
+            non_canonical_s_sig[32 + i] = (sum & 0xff) as u8;
+            carry = sum >> 8;
+        }
+        assert_eq!(carry, 0, "S + L fits in 256 bits since S < L < 2^253");
+        assert!(
+            !verify_with_key(&pub_bytes, msg, &non_canonical_s_sig),
+            "non-canonical S >= L must be rejected"
+        );
     }
 
     fn encode_std_base64(bytes: &[u8]) -> String {
