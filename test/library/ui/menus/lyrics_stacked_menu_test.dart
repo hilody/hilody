@@ -38,8 +38,34 @@ import 'menu_fakes.dart';
 import 'menu_fixtures.dart';
 import 'menu_pump.dart';
 
+class _PlayingTrack extends Notifier<PlayingLyrics> {
+  @override
+  PlayingLyrics build() => const PlayingLyrics(
+    entryId: 1,
+    trackId: TrackId(1),
+    lyrics: LyricsNone(),
+  );
+
+  void play(int? id) => state = id == null
+      ? PlayingLyrics.none
+      : PlayingLyrics(
+          entryId: id,
+          trackId: TrackId(id),
+          lyrics: const LyricsNone(),
+        );
+}
+
+final _playingTrackProvider = NotifierProvider<_PlayingTrack, PlayingLyrics>(
+  _PlayingTrack.new,
+);
+
 Future<
-  ({BuildContext context, RecordingOnlineCommands online, GoRouter router})
+  ({
+    BuildContext context,
+    RecordingOnlineCommands online,
+    GoRouter router,
+    void Function(int?) play,
+  })
 >
 _pumpHost(
   WidgetTester tester, {
@@ -123,18 +149,25 @@ _pumpHost(
   );
   addTearDown(router.dispose);
 
+  final container = ProviderContainer(
+    overrides: [
+      settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+      musicFoldersProvider.overrideWith((ref) => Stream.value(const [])),
+      fileManagerProvider.overrideWithValue(FakeFileManager()),
+      trackLyricsProvider.overrideWith((ref, id) => const LyricsNone()),
+      playingLyricsProvider.overrideWith(
+        (ref) => ref.watch(_playingTrackProvider),
+      ),
+      lyricsChoiceCommandsProvider.overrideWithValue(choices),
+      ...onlineUiOverrides(sources: activeSources),
+      ...pickerOverrides(script: activeScript, online: online),
+    ],
+  );
+  addTearDown(container.dispose);
+
   await tester.pumpWidget(
-    ProviderScope(
-      overrides: [
-        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-        musicFoldersProvider.overrideWith((ref) => Stream.value(const [])),
-        fileManagerProvider.overrideWithValue(FakeFileManager()),
-        trackLyricsProvider.overrideWith((ref, id) => const LyricsNone()),
-        playingLyricsProvider.overrideWith((ref) => PlayingLyrics.none),
-        lyricsChoiceCommandsProvider.overrideWithValue(choices),
-        ...onlineUiOverrides(sources: activeSources),
-        ...pickerOverrides(script: activeScript, online: online),
-      ],
+    UncontrolledProviderScope(
+      container: container,
       child: MaterialApp.router(
         theme: buildHilodyTheme(brightness: Brightness.light),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -144,10 +177,18 @@ _pumpHost(
     ),
   );
   await tester.pumpAndSettle();
-  return (context: hostContext, online: online, router: router);
+  return (
+    context: hostContext,
+    online: online,
+    router: router,
+    play: (int? id) => container.read(_playingTrackProvider.notifier).play(id),
+  );
 }
 
-Future<void> _openSongMenu(BuildContext context) => openMenu(
+Future<void> _openSongMenu(
+  BuildContext context, {
+  bool followsPlaying = false,
+}) => openMenu(
   context,
   (_, e) async => buildSongMenu(
     SongMenuData(
@@ -158,7 +199,7 @@ Future<void> _openSongMenu(BuildContext context) => openMenu(
       openLyrics: (ctx) => showLyricsForTrack(
         ctx,
         const TrackId(1),
-        followsPlaying: false,
+        followsPlaying: followsPlaying,
         stacked: true,
       ),
     ),
@@ -533,6 +574,89 @@ void main() {
         );
         expect(find.text('plugin page lrclib'), findsOneWidget);
         expect(find.byType(MenuHeaderView), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+      },
+    );
+  });
+
+  group('C8: track switch during stacked replacement closes old track', () {
+    testWidgets(
+      'track switch between Find online and picker first frame closes picker',
+      (tester) async {
+        final host = await _pumpHost(tester);
+        unawaited(_openSongMenu(host.context, followsPlaying: true));
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        expect(find.byType(LyricsForTrackBody), findsOneWidget);
+
+        // Invoke Find online and switch playing track BEFORE picker mounts.
+        final findOnlineRow = tester.widget<KListRow>(
+          find.ancestor(
+            of: find.text('Find lyrics online…'),
+            matching: find.byType(KListRow),
+          ),
+        );
+        findOnlineRow.onTap!();
+        host.play(2);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LyricsPickerHost), findsNothing);
+        expect(find.byType(LyricsForTrackBody), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'track switch between picker <- and modal first frame closes modal',
+      (tester) async {
+        final host = await _pumpHost(tester);
+        unawaited(_openSongMenu(host.context, followsPlaying: true));
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+        expect(find.byType(LyricsPickerHost), findsOneWidget);
+
+        final backBtn = tester.widget<KIconButton>(
+          find.ancestor(
+            of: find.byIcon(KIcons.back),
+            matching: find.byType(KIconButton),
+          ),
+        );
+        backBtn.onPressed!();
+        host.play(2);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LyricsForTrackBody), findsNothing);
+        expect(find.byType(LyricsPickerHost), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'explicit preview choice still saves for original track after track switch',
+      (tester) async {
+        final host = await _pumpHost(tester);
+        unawaited(_openSongMenu(host.context, followsPlaying: true));
+        await pumpMenu(tester);
+
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+        await tester.tap(find.text('Found Song'));
+        await settle(tester);
+
+        // Track changes while preview covers the picker.
+        host.play(2);
+        await tester.pumpAndSettle();
+
+        // Explicit Use still applies to original track 1.
+        await tester.tap(find.text('Use these lyrics'));
+        await tester.pumpAndSettle();
+        expect(host.online.calls, ['keep:1:lrclib:r1:LRCLIB']);
         expect(find.byType(BottomSheet), findsNothing);
       },
     );

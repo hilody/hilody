@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,9 +57,25 @@ Future<bool> _showStackedLyricsForTrack(
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
   final done = Completer<bool>();
+  ValueNotifier<bool>? trackChanged;
+  ProviderSubscription<TrackId?>? playingSub;
+  if (followsPlaying) {
+    final notifier = ValueNotifier<bool>(false);
+    trackChanged = notifier;
+    final container = ProviderScope.containerOf(context, listen: false);
+    playingSub = container.listen<TrackId?>(
+      playingLyricsProvider.select((p) => p.trackId),
+      (_, playing) {
+        if (playing != id) notifier.value = true;
+      },
+    );
+  }
 
   void finish(bool closeMenu) {
-    if (!done.isCompleted) done.complete(closeMenu);
+    if (done.isCompleted) return;
+    playingSub?.close();
+    trackChanged?.dispose();
+    done.complete(closeMenu);
   }
 
   late void Function({Route<dynamic>? replace}) openModal;
@@ -87,6 +104,7 @@ Future<bool> _showStackedLyricsForTrack(
         builder: (_) => _LyricsForTrackModal(
           trackId: id,
           followsPlaying: followsPlaying,
+          trackChanged: trackChanged,
           onFindOnlineStacked: (route) {
             replaced = true;
             openPicker(replace: route);
@@ -117,6 +135,7 @@ Future<bool> _showStackedLyricsForTrack(
         navigator.context,
         id,
         followsPlaying: followsPlaying,
+        trackChanged: trackChanged,
         stacked: true,
         replace: replace,
         onBackReplace: (route) {
@@ -139,11 +158,13 @@ class _LyricsForTrackModal extends ConsumerStatefulWidget {
   const _LyricsForTrackModal({
     required this.trackId,
     required this.followsPlaying,
+    this.trackChanged,
     this.onFindOnlineStacked,
   });
 
   final TrackId trackId;
   final bool followsPlaying;
+  final ValueListenable<bool>? trackChanged;
   final void Function(Route<dynamic> route)? onFindOnlineStacked;
 
   @override
@@ -155,10 +176,22 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
     with KModalCloseOnce<_LyricsForTrackModal> {
   bool _openingPicker = false;
 
+  void _onExternalTrackChanged() {
+    if (widget.trackChanged?.value == true) requestModalClose();
+  }
+
   @override
   void initState() {
     super.initState();
-    if (widget.followsPlaying) {
+    final external = widget.trackChanged;
+    if (external != null) {
+      external.addListener(_onExternalTrackChanged);
+      if (external.value) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) requestModalClose();
+        });
+      }
+    } else if (widget.followsPlaying) {
       ref.listenManual(playingLyricsProvider.select((p) => p.trackId), (
         _,
         playing,
@@ -168,11 +201,17 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
     }
   }
 
+  @override
+  void dispose() {
+    widget.trackChanged?.removeListener(_onExternalTrackChanged);
+    super.dispose();
+  }
+
   /// "Tìm lời trực tuyến…": in stacked mode replaces this sheet in place with
   /// the picker so the parent menu stays receded; standalone closes and opens
   /// the picker in its place with ← reopening this modal.
   void _openPicker() {
-    if (closing) return;
+    if (closing || widget.trackChanged?.value == true) return;
     final stackedOpen = widget.onFindOnlineStacked;
     if (stackedOpen != null) {
       final route = ModalRoute.of(context);

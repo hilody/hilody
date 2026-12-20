@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -39,6 +40,7 @@ Future<PickedLyrics?> showLyricsPicker(
   VoidCallback? onNavigate,
   PickerUse? use,
   bool followsPlaying = false,
+  ValueListenable<bool>? trackChanged,
   bool stacked = false,
   Route<dynamic>? replace,
 }) {
@@ -49,6 +51,7 @@ Future<PickedLyrics?> showLyricsPicker(
     onNavigate: onNavigate,
     use: use,
     followsPlaying: followsPlaying,
+    trackChanged: trackChanged,
     stacked: stacked,
   );
   return showKSheet<PickedLyrics>(
@@ -74,6 +77,7 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
     this.onNavigate,
     this.use,
     this.followsPlaying = false,
+    this.trackChanged,
     this.stacked = false,
   });
 
@@ -83,6 +87,7 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
   final VoidCallback? onNavigate;
   final PickerUse? use;
   final bool followsPlaying;
+  final ValueListenable<bool>? trackChanged;
   final bool stacked;
 
   @override
@@ -94,9 +99,20 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
   bool _trackChanged = false;
   bool _replacing = false;
 
+  void _onExternalTrackChanged() {
+    if (_trackChanged || closing || widget.trackChanged?.value != true) return;
+    setState(() => _trackChanged = true);
+  }
+
   @override
   void initState() {
     super.initState();
+    final external = widget.trackChanged;
+    if (external != null) {
+      _trackChanged = external.value;
+      external.addListener(_onExternalTrackChanged);
+      return;
+    }
     if (!widget.followsPlaying) return;
     // Keep listening under the preview, even if playback returns to this song.
     ref.listenManual(playingLyricsProvider.select((p) => p.trackId), (
@@ -108,11 +124,20 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
     });
   }
 
+  @override
+  void dispose() {
+    widget.trackChanged?.removeListener(_onExternalTrackChanged);
+    super.dispose();
+  }
+
   void _back() {
     final onBack = widget.onBack;
     if (widget.stacked) {
       final onBackReplace = widget.onBackReplace;
-      if (closing || _replacing || (onBackReplace == null && onBack == null)) {
+      if (closing ||
+          _replacing ||
+          _trackChanged ||
+          (onBackReplace == null && onBack == null)) {
         return;
       }
       final route = ModalRoute.of(context);
