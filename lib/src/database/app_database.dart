@@ -73,6 +73,7 @@ void configureConnection(CommonDatabase db) {
     RemoteLibraryFolders,
     Tracks,
     TrackDetails,
+    TrackEdits,
     TrackArtists,
     TrackComposers,
     TrackAlbumArtists,
@@ -118,7 +119,7 @@ class AppDatabase extends $AppDatabase {
   /// Current schema version supported by this build; shared with
   /// [configureConnection] so newer databases are refused before persistent
   /// pragmas run.
-  static const int currentSchemaVersion = 5;
+  static const int currentSchemaVersion = 6;
 
   final bool _isReferenceDatabase;
 
@@ -429,6 +430,14 @@ class AppDatabase extends $AppDatabase {
                 expectedOnline,
               );
             }
+          }
+          if (from < 6) {
+            await m.createTable(trackEdits);
+            await _verifySchemaObject(
+              'table',
+              'track_edits',
+              plan.expectedObjects['table:track_edits']!,
+            );
           }
         });
         await _ensureWalMode();

@@ -126,7 +126,7 @@ void main() {
     );
 
     test(
-      'frozen schema_v3 fixture matches reference minus v5 changes',
+      'frozen schema_v3 fixture matches reference minus v5+ changes',
       () async {
         final ref = openTestDb();
         addTearDown(ref.close);
@@ -145,15 +145,16 @@ void main() {
         addTearDown(rawDb.close);
         final actual = await dumpSchema(rawDb);
 
-        const v5NewObjects = {
+        const laterNewObjects = {
           'table:lyrics_readings',
           'index:lyrics_readings_lookup',
           'table:track_reading_prefs',
+          'table:track_edits',
         };
         const v5AlteredObjects = {'table:lyrics_pins', 'table:online_lyrics'};
-        final expectedMinusV5 = {
+        final expectedMinusLater = {
           for (final e in expected.entries)
-            if (!v5NewObjects.contains(e.key) &&
+            if (!laterNewObjects.contains(e.key) &&
                 !v5AlteredObjects.contains(e.key))
               e.key: e.value,
         };
@@ -161,7 +162,7 @@ void main() {
           for (final e in actual.entries)
             if (!v5AlteredObjects.contains(e.key)) e.key: e.value,
         };
-        expect(actualMinusAltered, expectedMinusV5);
+        expect(actualMinusAltered, expectedMinusLater);
         expect(actual.keys, containsAll(v5AlteredObjects));
       },
     );

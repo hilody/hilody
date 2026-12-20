@@ -77,6 +77,11 @@ const Map<String, SchemaObject> _v5AlteredBaselineObjects = {
   ),
 };
 
+/// Objects introduced in schema v6; allowed to be absent or already present
+/// with the exact reference shape when resuming an interrupted upgrade from
+/// before v6.
+const Set<String> _v6SchemaObjects = {'table:track_edits'};
+
 /// Verified migration plan returned by [preflightBaseline].
 typedef MigrationPlan = ({
   List<({String name, SchemaObject expected})> missingIndexes,
@@ -199,6 +204,7 @@ Future<MigrationPlan> preflightBaseline(
     if (from < 2) ..._v2SchemaObjects,
     if (from < 3) ..._v3SchemaObjects,
     if (from < 5) ..._v5SchemaObjects,
+    if (from < 6) ..._v6SchemaObjects,
   };
   final alteredObjects = <String, SchemaObject>{
     if (from < 5) ..._v5AlteredBaselineObjects,
