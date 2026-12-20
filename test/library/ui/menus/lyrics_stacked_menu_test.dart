@@ -19,7 +19,6 @@ import 'package:hilody/src/lyrics/ui/lyrics_for_track_modal.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_source_button.dart';
 import 'package:hilody/src/lyrics/ui/picker/lyrics_picker.dart';
-import 'package:hilody/src/lyrics/ui/picker/picker_preview_page.dart';
 import 'package:hilody/src/plugins/domain/plugin_page_location.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -729,7 +728,16 @@ void main() {
 
           // Scroll result into view and verify it is reachable while keyboard is up.
           final resultFinder = find.text('Found Song');
-          await tester.ensureVisible(resultFinder);
+          await tester.scrollUntilVisible(
+            resultFinder,
+            80,
+            scrollable: find
+                .descendant(
+                  of: find.byType(LyricsPickerHost),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
           await tester.pumpAndSettle();
           expect(resultFinder.hitTestable(), findsOneWidget);
           expect(tester.takeException(), isNull);
