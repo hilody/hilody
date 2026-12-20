@@ -93,7 +93,12 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   }
 
   void _push(MenuLevel source, KMenuRow row) {
-    if (closing || row.opens == null || !identical(_stack.last, source)) return;
+    if (closing ||
+        _overRunning ||
+        row.opens == null ||
+        !identical(_stack.last, source)) {
+      return;
+    }
     final level = MenuLevel(row.opens!, openerId: menuRowId(row));
     setState(() => _stack.add(level));
     if (_isDesktop) {
@@ -132,7 +137,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   }
 
   void _back() {
-    if (_stack.length == 1 || closing) return;
+    if (_stack.length == 1 || closing || _overRunning) return;
     if (!_isDesktop && _subRoutes.isNotEmpty) {
       final topRoute = _subRoutes.last;
       final nav = _navigator ?? Navigator.of(context, rootNavigator: true);
@@ -437,14 +442,19 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     final topAtBuild = _stack.last;
 
     bool selectLevel() {
-      if (!mounted || closing || ModalRoute.of(context)?.isActive != true) {
-        return false;
-      }
+      if (!mounted || closing || _overRunning) return false;
+      final rootRoute = ModalRoute.of(context);
+      if (rootRoute == null || !rootRoute.isActive) return false;
       final idx = _stack.indexOf(level);
       if (idx < 0) return false;
       if (!_isDesktop) {
-        return identical(level, _stack.last);
+        if (!identical(level, _stack.last)) return false;
+        final levelRoute = idx == 0
+            ? rootRoute
+            : _subRoutes.elementAtOrNull(idx - 1);
+        return levelRoute != null && levelRoute.isCurrent;
       }
+      if (!rootRoute.isCurrent) return false;
       // A visible desktop parent may replace the branch it was displaying.
       // A second event from the same frame must not replace a newly opened one.
       if (!identical(topAtBuild, _stack.last)) return false;
@@ -475,10 +485,10 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
         if (selectLevel()) effect();
       },
       onRunOver: (run) {
-        if (_overRunning || !selectLevel()) return;
+        if (!selectLevel()) return;
         _overRunning = true;
         unawaited(
-          run()
+          Future<bool>.sync(run)
               .then((done) {
                 if (done && mounted) _closeMenu();
               })

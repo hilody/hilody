@@ -1203,6 +1203,84 @@ void main() {
   );
 
   testWidgets(
+    'C2: runOver blocks competing ordinary and submenu activations in the same frame',
+    (t) async {
+      final tracker = _RouteTracker();
+      var ordinaryCalls = 0;
+      late BuildContext hostContext;
+      await _open(
+        t,
+        tracker: tracker,
+        page: KMenuPage(
+          header: Builder(
+            builder: (ctx) {
+              hostContext = ctx;
+              return const Text('Head');
+            },
+          ),
+          groups: [
+            [
+              KMenuRow(
+                title: 'Over',
+                onRunOver: () => showKSheet<bool>(
+                  hostContext,
+                  stacked: true,
+                  builder: (_) => const SizedBox(
+                    height: 160,
+                    child: Center(child: Text('OverSheet')),
+                  ),
+                ).then((v) => v ?? false),
+              ),
+              KMenuRow(title: 'Other', onTap: () => ordinaryCalls++),
+              const KMenuRow(title: 'More', opens: _sub),
+            ],
+          ],
+        ),
+      );
+      final rootCount = tracker.live.length;
+
+      final overTap = t
+          .widget<InkWell>(find.widgetWithText(InkWell, 'Over'))
+          .onTap!;
+      final otherTap = t
+          .widget<InkWell>(find.widgetWithText(InkWell, 'Other'))
+          .onTap!;
+      final moreTap = t
+          .widget<InkWell>(find.widgetWithText(InkWell, 'More'))
+          .onTap!;
+
+      // Invoke runOver followed immediately by ordinary action and submenu open
+      // in the same frame with no pump.
+      overTap();
+      otherTap();
+      moreTap();
+      await t.pumpAndSettle();
+
+      // Only OverSheet opened; Other never ran; More never pushed above OverSheet.
+      expect(ordinaryCalls, 0);
+      expect(find.text('OverSheet'), findsOneWidget);
+      expect(find.text('Child'), findsNothing);
+      expect(tracker.live.length, rootCount + 1);
+
+      // Back from OverSheet returns to the still-open menu (no deferred close).
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text('OverSheet'), findsNothing);
+      expect(find.text('Other').hitTestable(), findsOneWidget);
+      expect(tracker.live.length, rootCount);
+
+      // Re-opening and resolving runOver to true still closes the menu.
+      await t.tap(find.text('Over'));
+      await t.pumpAndSettle();
+      expect(find.text('OverSheet'), findsOneWidget);
+      Navigator.of(hostContext, rootNavigator: true).pop(true);
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(tracker.live.length, rootCount - 1);
+    },
+  );
+
+  testWidgets(
     'mobile prune closes stacked child route when opener row disappears',
     (t) async {
       final tracker = _RouteTracker();
