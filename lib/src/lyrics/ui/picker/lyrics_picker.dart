@@ -45,6 +45,7 @@ Future<PickedLyrics?> showLyricsPicker(
     onNavigate: onNavigate,
     use: use,
     followsPlaying: followsPlaying,
+    stacked: stacked,
   );
   return showKSheet<PickedLyrics>(
     context,
@@ -68,6 +69,7 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
     this.onNavigate,
     this.use,
     this.followsPlaying = false,
+    this.stacked = false,
   });
 
   final TrackId trackId;
@@ -75,6 +77,7 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
   final VoidCallback? onNavigate;
   final PickerUse? use;
   final bool followsPlaying;
+  final bool stacked;
 
   @override
   ConsumerState<LyricsPickerHost> createState() => _LyricsPickerHostState();
@@ -140,6 +143,7 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
       close: requestModalClose,
       closeForNavigation: _closeForNavigation,
       back: _back,
+      showBack: widget.stacked || widget.onBack != null,
       pick: _pick,
     );
     return PopScope(
