@@ -151,12 +151,6 @@ Future<bool> _showStackedLyricsForTrack(
       finish(false);
       return;
     }
-    if (replace != null &&
-        (!replace.isActive ||
-            !replace.isCurrent ||
-            !identical(replace.navigator, navigator))) {
-      return;
-    }
     var replaced = false;
     unawaited(
       showKSheet<_StackedModalExit>(
@@ -188,12 +182,6 @@ Future<bool> _showStackedLyricsForTrack(
   openPicker = ({Route<dynamic>? replace}) {
     if (!navigator.mounted) {
       finish(false);
-      return;
-    }
-    if (replace != null &&
-        (!replace.isActive ||
-            !replace.isCurrent ||
-            !identical(replace.navigator, navigator))) {
       return;
     }
     var replaced = false;
