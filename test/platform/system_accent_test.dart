@@ -38,7 +38,7 @@ class _TestHolder extends SystemAccentHolder {
 }
 
 class _FakeDBusClient extends DBusClient {
-  _FakeDBusClient({this.onCallMethod})
+  _FakeDBusClient({this.onCallMethod, this.onClose})
     : super(DBusAddress.unix(dir: Directory.systemTemp));
 
   Future<DBusMethodSuccessResponse> Function(
@@ -50,6 +50,8 @@ class _FakeDBusClient extends DBusClient {
     DBusSignature? replySignature,
   )?
   onCallMethod;
+
+  Future<void> Function()? onClose;
 
   int callCount = 0;
   int readOneCount = 0;
@@ -99,6 +101,10 @@ class _FakeDBusClient extends DBusClient {
   @override
   Future<void> close() async {
     closeCount++;
+    final handler = onClose;
+    if (handler != null) {
+      await handler();
+    }
     closed = true;
   }
 }
@@ -1051,14 +1057,15 @@ void main() {
       expect(clients.length, 2);
       expect(clients[1].closed, isFalse);
 
-      // Late ReadOne completion after close() triggers a safety close on client 1.
+      // Late ReadOne completion after close() is ignored and reuses the shared close future.
       final pendingRead = source.read();
       await source.close();
       expect(await pendingRead, isA<PortalAccentTransientError>());
-      final closeCountBeforeLateReply = clients[1].closeCount;
+      expect(clients[1].closed, isTrue);
+      expect(clients[1].closeCount, 1);
       lateReply.complete(_rgbReply(1.0, 1.0, 1.0));
       await pumpEventQueue();
-      expect(clients[1].closeCount, greaterThan(closeCountBeforeLateReply));
+      expect(clients[1].closeCount, 1);
     });
 
     testWidgets(
@@ -1554,6 +1561,79 @@ void main() {
         expect(clients.length, 2);
         expect(accent.current, SystemAccentAvailable(0xFF4488CC));
         expect(clients[1].addMatchCount, 1);
+
+        var disposed = false;
+        unawaited(accent.dispose().then((_) => disposed = true));
+        await tester.pump();
+        expect(disposed, isTrue);
+      },
+    );
+
+    testWidgets(
+      'F3: 3s ReadOne timeout completes refresh at 3000ms even when close hangs and late reply reuses shared close future (fakeAsync)',
+      (tester) async {
+        final hangingRead = Completer<DBusMethodSuccessResponse>();
+        final hangingClose = Completer<void>();
+        final clients = <_FakeDBusClient>[];
+        final source = DBusPortalAccentSource(
+          createClient: () {
+            final index = clients.length;
+            final client = _FakeDBusClient(
+              onCallMethod: (_, _, _, name, _, _) {
+                if (name == 'ReadOne') {
+                  if (index == 0) return hangingRead.future;
+                  return Future.value(_rgbReply(0.2667, 0.5333, 0.8));
+                }
+                if (name == 'GetNameOwner') {
+                  return Future.value(
+                    DBusMethodSuccessResponse(const [DBusString(':1.1')]),
+                  );
+                }
+                return Future.value(DBusMethodSuccessResponse());
+              },
+              onClose: index == 0 ? () => hangingClose.future : null,
+            );
+            clients.add(client);
+            return client;
+          },
+        );
+        final accent = LinuxSystemAccent(source: source);
+        var refreshDone = false;
+        unawaited(accent.refresh().then((_) => refreshDone = true));
+
+        await tester.pump();
+        expect(clients.length, 1);
+        expect(refreshDone, isFalse);
+
+        // Still in-flight at 2999ms.
+        await tester.pump(const Duration(milliseconds: 2999));
+        expect(refreshDone, isFalse);
+        expect(clients[0].closeCount, 0);
+
+        // Exactly at 3000ms refresh completes even though client 0's close hangs.
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(refreshDone, isTrue);
+        expect(accent.current, const SystemAccentPending());
+        expect(clients[0].closeCount, 1);
+        expect(clients[0].closed, isFalse);
+
+        // Let the single 500ms background close timeout finish cleanly.
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(clients[0].closeCount, 1);
+
+        // Late reply arriving after background close timed out must not call
+        // close() again or schedule another 500ms timer (testWidgets checks
+        // zero pending timers at exit).
+        hangingRead.complete(_rgbReply(1.0, 0.0, 0.0));
+        await tester.pump();
+        expect(clients[0].closeCount, 1);
+        expect(accent.current, const SystemAccentPending());
+
+        // Next refresh opens client 1 and succeeds.
+        unawaited(accent.refresh());
+        await tester.pump();
+        expect(clients.length, 2);
+        expect(accent.current, SystemAccentAvailable(0xFF4488CC));
 
         var disposed = false;
         unawaited(accent.dispose().then((_) => disposed = true));

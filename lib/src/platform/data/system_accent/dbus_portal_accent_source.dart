@@ -272,6 +272,7 @@ class _PortalClientSession {
   final _CancelableDBusAuthClient? authClient;
   StreamSubscription<DBusSignal>? signalSub;
   _PendingRead? activeRead;
+  Future<void>? closeFuture;
   bool invalidated = false;
 
   void cancelActiveRead() {
@@ -419,7 +420,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
       // stuck forever; discard this client and its subscription so the next
       // refresh creates a fresh session and re-subscribes cleanly.
       if (session != null) {
-        await _resetSession(session);
+        _resetSessionInBackground(session);
       }
       return PortalAccentTransientError('${e.runtimeType}');
     }
@@ -435,6 +436,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
       if (identical(session.activeRead, pending)) {
         session.activeRead = null;
       }
+      _resetSessionInBackground(session);
       if (!completer.isCompleted) {
         completer.completeError(
           TimeoutException('portal ReadOne timed out', readTimeout),
@@ -576,7 +578,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
       stackTrace,
     );
     if (_closed || session.invalidated) return;
-    unawaited(_resetSession(session));
+    _resetSessionInBackground(session);
   }
 
   @override
@@ -586,14 +588,15 @@ class DBusPortalAccentSource implements PortalAccentSource {
     final session = _session;
     _session = null;
     if (session != null) {
-      await _resetSession(session);
+      _invalidateSession(session);
+      await _closeClientSafely(session);
     }
     if (!_changesController.isClosed) {
       unawaited(_changesController.close());
     }
   }
 
-  Future<void> _resetSession(_PortalClientSession session) async {
+  void _invalidateSession(_PortalClientSession session) {
     final wasCurrent = identical(_session, session);
     session.invalidated = true;
     if (wasCurrent) {
@@ -606,7 +609,11 @@ class DBusPortalAccentSource implements PortalAccentSource {
     if (sub != null) {
       _cancelSignalSubSafely(session, sub);
     }
-    await _closeClientSafely(session);
+  }
+
+  void _resetSessionInBackground(_PortalClientSession session) {
+    _invalidateSession(session);
+    unawaited(_closeClientSafely(session));
   }
 
   void _cancelSignalSubSafely(
@@ -630,6 +637,8 @@ class DBusPortalAccentSource implements PortalAccentSource {
   }
 
   Future<void> _closeClientSafely(_PortalClientSession session) {
+    final existing = session.closeFuture;
+    if (existing != null) return existing;
     final completer = Completer<void>();
     final ownerZone = Zone.current;
     session.busZone.run(() {
@@ -651,11 +660,13 @@ class DBusPortalAccentSource implements PortalAccentSource {
         },
       );
     });
-    return completer.future.timeout(
+    final future = completer.future.timeout(
       closeTimeout,
       onTimeout: () {
         _log.fine('portal D-Bus client close timed out after $closeTimeout');
       },
     );
+    session.closeFuture = future;
+    return future;
   }
 }
