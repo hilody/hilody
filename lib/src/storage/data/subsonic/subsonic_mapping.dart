@@ -9,6 +9,27 @@ String? _text(Object? value) => switch (value) {
 int? _number(Object? value) =>
     value is num && value.isFinite ? value.toInt() : null;
 
+const _maxRgGainDb = 64.0;
+const _maxRgPeak = 10.0;
+
+double? _rgGain(Object? value) {
+  if (value is! num || !value.isFinite) return null;
+  final d = value.toDouble();
+  if (d.abs() > _maxRgGainDb) return null;
+  final rounded = (d * 100).round() / 100;
+  return rounded == 0 ? 0.0 : rounded;
+}
+
+double? _rgPeak(Object? value) {
+  if (value is! num || !value.isFinite) return null;
+  final d = value.toDouble();
+  if (d <= 0 || d > _maxRgPeak) return null;
+  return d;
+}
+
+Map<Object?, Object?>? _rgMap(Object? value) =>
+    value is Map<Object?, Object?> ? value : null;
+
 List<String> _names(Object? objects, Object? fallback) {
   final names = <String>[];
   if (objects is List) {
@@ -52,7 +73,11 @@ final class SubsonicSong {
           : ((song['duration'] as num) * 1000).round(),
       size = _number(song['size']),
       bitrate = _number(song['bitRate']),
-      codec = _text(song['suffix']);
+      codec = _text(song['suffix']),
+      rgTrackGain = _rgGain(_rgMap(song['replayGain'])?['trackGain']),
+      rgTrackPeak = _rgPeak(_rgMap(song['replayGain'])?['trackPeak']),
+      rgAlbumGain = _rgGain(_rgMap(song['replayGain'])?['albumGain']),
+      rgAlbumPeak = _rgPeak(_rgMap(song['replayGain'])?['albumPeak']);
 
   factory SubsonicSong.fromJson(
     Map<String, dynamic> song, {
@@ -69,4 +94,5 @@ final class SubsonicSong {
   final String? revision, coverRef, album, codec;
   final List<String> artists, albumArtists, genres, composers;
   final int? trackNo, discNo, year, durationMs, size, bitrate;
+  final double? rgTrackGain, rgTrackPeak, rgAlbumGain, rgAlbumPeak;
 }

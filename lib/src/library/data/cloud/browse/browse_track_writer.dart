@@ -19,6 +19,8 @@ import '../../../domain/membership/library_membership.dart';
 import '../../../domain/membership/saved_items.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/tag_read.dart';
+import '../../../domain/tags/extra_tags.dart'
+    show ReplayGainKind, encodeExtraTags;
 import '../../membership/membership_writes.dart';
 import '../../membership/saved_item_writes.dart';
 import '../../playlists/playlist_repository.dart';
@@ -52,6 +54,7 @@ typedef _ExistingRow = ({
   String? coverSrc,
   String? lrcLocator,
   String? lrcRevision,
+  String? extraTags,
 });
 
 typedef _GoneCandidate = ({
@@ -445,6 +448,7 @@ class BrowseTrackWriter {
     final missingCoverItems = <CloudSongItem>[];
     final missingCoverLocators = <String>{};
     final existingCoverRefs = <({int trackId, String? coverSrc})>[];
+    final existingExtraTags = <({int trackId, String? extraTags})>[];
     final backfillPresentWebDavDetails = <_WebDavSidecarRow>[];
     final replaceRemoteWebDavDetails = <_WebDavSidecarRow>[];
     final resetWebDavCoverIds = <int>[];
@@ -498,6 +502,26 @@ class BrowseTrackWriter {
                 row.coverSrc != coverRef) {
               existingCoverRefs.add((trackId: row.id, coverSrc: coverRef));
             }
+          }
+        }
+        if (!isWebDav && row.extraTags == null) {
+          final tags = item.serverTags;
+          final extra = tags == null
+              ? null
+              : encodeExtraTags(
+                  rgTrackGain: tags.rgTrackGain,
+                  rgTrackKind: tags.rgTrackGain == null
+                      ? null
+                      : ReplayGainKind.rg,
+                  rgTrackPeak: tags.rgTrackPeak,
+                  rgAlbumGain: tags.rgAlbumGain,
+                  rgAlbumKind: tags.rgAlbumGain == null
+                      ? null
+                      : ReplayGainKind.rg,
+                  rgAlbumPeak: tags.rgAlbumPeak,
+                );
+          if (extra != null) {
+            existingExtraTags.add((trackId: row.id, extraTags: extra));
           }
         }
         if (isWebDav) {
@@ -571,6 +595,9 @@ class BrowseTrackWriter {
     await _clearCloudGone(clearGone, now);
     if (existingCoverRefs.isNotEmpty) {
       await _writeCoverRefs(existingCoverRefs);
+    }
+    if (existingExtraTags.isNotEmpty) {
+      await _writeExtraTags(existingExtraTags);
     }
     if (backfillPresentWebDavDetails.isNotEmpty) {
       await _backfillWebDavSidecars(backfillPresentWebDavDetails);
@@ -665,7 +692,7 @@ class BrowseTrackWriter {
           .customSelect(
             'SELECT t.id, t.locator, t.status, t.revision, t.scan_error, '
             't.album_base_title_key, t.cover_key, td.cover_src, '
-            'td.lrc_locator, td.lrc_revision '
+            'td.lrc_locator, td.lrc_revision, td.extra_tags '
             'FROM tracks t '
             'LEFT JOIN track_details td ON td.track_id = t.id '
             'WHERE t.source_id = ? '
@@ -688,6 +715,7 @@ class BrowseTrackWriter {
           coverSrc: r.readNullable<String>('cover_src'),
           lrcLocator: r.readNullable<String>('lrc_locator'),
           lrcRevision: r.readNullable<String>('lrc_revision'),
+          extraTags: r.readNullable<String>('extra_tags'),
         );
       }
     }
@@ -775,6 +803,7 @@ class BrowseTrackWriter {
 
     final remaining = <CloudSongItem>[];
     final relinkedCoverRefs = <({int trackId, String? coverSrc})>[];
+    final relinkedExtraTags = <({int trackId, String? extraTags})>[];
     for (final item in items) {
       final key = itemKeys[item];
       final matches = key == null ? null : goneByKey[key];
@@ -835,9 +864,16 @@ class BrowseTrackWriter {
       } else if (candidate.coverKey != null) {
         skipCoverLocators.add(item.locator);
       }
+      final extra = built.details?.extraTags.value;
+      if (extra != null) {
+        relinkedExtraTags.add((trackId: candidate.id, extraTags: extra));
+      }
     }
     if (relinkedCoverRefs.isNotEmpty) {
       await _writeCoverRefs(relinkedCoverRefs);
+    }
+    if (relinkedExtraTags.isNotEmpty) {
+      await _writeExtraTags(relinkedExtraTags);
     }
     return remaining;
   }
@@ -913,6 +949,7 @@ class BrowseTrackWriter {
     ], statusPolicy: statusPolicy);
 
     final coverRefs = <({int trackId, String? coverSrc})>[];
+    final extraTagRows = <({int trackId, String? extraTags})>[];
     final webDavSidecars = <_WebDavSidecarRow>[];
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
@@ -923,6 +960,10 @@ class BrowseTrackWriter {
         final coverRef = item.serverTags?.coverRef?.trim();
         if (coverRef != null && coverRef.isNotEmpty) {
           coverRefs.add((trackId: id, coverSrc: coverRef));
+        }
+        final extra = builtTracks[i].details?.extraTags.value;
+        if (extra != null) {
+          extraTagRows.add((trackId: id, extraTags: extra));
         }
       } else {
         final lrc = item.lrcLocator;
@@ -940,6 +981,9 @@ class BrowseTrackWriter {
     }
     if (coverRefs.isNotEmpty) {
       await _writeCoverRefs(coverRefs);
+    }
+    if (extraTagRows.isNotEmpty) {
+      await _writeExtraTags(extraTagRows);
     }
     if (webDavSidecars.isNotEmpty) {
       await _backfillWebDavSidecars(webDavSidecars);
@@ -1039,6 +1083,29 @@ class BrowseTrackWriter {
     }
   }
 
+  Future<void> _writeExtraTags(
+    List<({int trackId, String? extraTags})> entries,
+  ) async {
+    for (var from = 0; from < entries.length; from += _coverRefChunk) {
+      final end = from + _coverRefChunk > entries.length
+          ? entries.length
+          : from + _coverRefChunk;
+      final part = entries.sublist(from, end);
+      await _db.customInsert(
+        'INSERT INTO track_details (track_id, extra_tags) VALUES '
+        '${List.filled(part.length, '(?, ?)').join(', ')} '
+        'ON CONFLICT (track_id) DO UPDATE SET extra_tags = excluded.extra_tags',
+        variables: [
+          for (final entry in part) ...[
+            Variable<int>(entry.trackId),
+            Variable<String>(entry.extraTags),
+          ],
+        ],
+        updates: {_db.trackDetails},
+      );
+    }
+  }
+
   BuiltTrack _buildWebDavRow(
     CloudSongItem item,
     Source source,
@@ -1090,6 +1157,10 @@ class BrowseTrackWriter {
       durationMs: tags?.durationMs,
       bitrate: tags?.bitrate,
       codec: tags?.codec,
+      rgTrackGain: tags?.rgTrackGain,
+      rgTrackPeak: tags?.rgTrackPeak,
+      rgAlbumGain: tags?.rgAlbumGain,
+      rgAlbumPeak: tags?.rgAlbumPeak,
     );
   }
 

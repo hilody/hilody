@@ -91,4 +91,103 @@ void main() {
       expect(parsed.coverRef, '456');
     },
   );
+
+  group('replayGain', () {
+    test(
+      'reads full OpenSubsonic replayGain and ignores baseGain/fallbackGain',
+      () {
+        final parsed = SubsonicSong.fromJson({
+          'id': 's1',
+          'title': 'Song',
+          'replayGain': {
+            'trackGain': -7.214,
+            'trackPeak': 0.988542,
+            'albumGain': -6.834,
+            'albumPeak': 0.991234,
+            'baseGain': 0.0,
+            'fallbackGain': -3.0,
+          },
+        }, detail: true);
+        expect(parsed.rgTrackGain, -7.21);
+        expect(parsed.rgTrackPeak, 0.988542);
+        expect(parsed.rgAlbumGain, -6.83);
+        expect(parsed.rgAlbumPeak, 0.991234);
+      },
+    );
+
+    test('handles absent, null, empty, and non-map replayGain', () {
+      for (final raw in [
+        <String, dynamic>{'id': 's1', 'title': 'Old server'},
+        <String, dynamic>{'id': 's2', 'title': 'Null', 'replayGain': null},
+        <String, dynamic>{'id': 's3', 'title': 'Empty', 'replayGain': {}},
+        <String, dynamic>{'id': 's4', 'title': 'List', 'replayGain': []},
+        <String, dynamic>{'id': 's5', 'title': 'Str', 'replayGain': 'bad'},
+      ]) {
+        final parsed = SubsonicSong.fromJson(raw, detail: true);
+        expect(parsed.rgTrackGain, isNull, reason: parsed.locator);
+        expect(parsed.rgTrackPeak, isNull, reason: parsed.locator);
+        expect(parsed.rgAlbumGain, isNull, reason: parsed.locator);
+        expect(parsed.rgAlbumPeak, isNull, reason: parsed.locator);
+      }
+    });
+
+    test(
+      'drops invalid types and out-of-range fields without dropping the song',
+      () {
+        final parsed = SubsonicSong.fromJson({
+          'id': 's1',
+          'title': 'Mixed',
+          'replayGain': {
+            'trackGain': '-7.21',
+            'trackPeak': 0,
+            'albumGain': -6.8,
+            'albumPeak': 10.01,
+          },
+        }, detail: true);
+        expect(parsed.title, 'Mixed');
+        expect(parsed.rgTrackGain, isNull);
+        expect(parsed.rgTrackPeak, isNull);
+        expect(parsed.rgAlbumGain, -6.8);
+        expect(parsed.rgAlbumPeak, isNull);
+
+        final extreme = SubsonicSong.fromJson({
+          'id': 's2',
+          'title': 'Extreme',
+          'replayGain': {
+            'trackGain': 64.01,
+            'albumGain': -64.01,
+            'trackPeak': -0.2,
+            'albumPeak': true,
+          },
+        }, detail: true);
+        expect(extreme.rgTrackGain, isNull);
+        expect(extreme.rgAlbumGain, isNull);
+        expect(extreme.rgTrackPeak, isNull);
+        expect(extreme.rgAlbumPeak, isNull);
+      },
+    );
+
+    test('preserves zero gain and track-only replayGain', () {
+      final zero = SubsonicSong.fromJson({
+        'id': 's1',
+        'title': 'Zero',
+        'replayGain': {'trackGain': 0, 'albumGain': -0.004},
+      }, detail: true);
+      expect(zero.rgTrackGain, 0.0);
+      expect(zero.rgTrackGain!.isNegative, isFalse);
+      expect(zero.rgAlbumGain, 0.0);
+      expect(zero.rgAlbumGain!.isNegative, isFalse);
+      expect(zero.rgTrackPeak, isNull);
+
+      final trackOnly = SubsonicSong.fromJson({
+        'id': 's2',
+        'title': 'Track only',
+        'replayGain': {'trackGain': -5.4},
+      }, detail: true);
+      expect(trackOnly.rgTrackGain, -5.4);
+      expect(trackOnly.rgAlbumGain, isNull);
+      expect(trackOnly.rgTrackPeak, isNull);
+      expect(trackOnly.rgAlbumPeak, isNull);
+    });
+  });
 }

@@ -414,6 +414,10 @@ final class SubsonicLibraryBrowse implements LibraryCloudBrowse {
         durationMs: song.durationMs,
         bitrate: song.bitrate,
         codec: song.codec,
+        rgTrackGain: song.rgTrackGain,
+        rgTrackPeak: song.rgTrackPeak,
+        rgAlbumGain: song.rgAlbumGain,
+        rgAlbumPeak: song.rgAlbumPeak,
       ),
     );
   }
