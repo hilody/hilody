@@ -129,6 +129,14 @@ void main() {
         );
         await settle(tester);
         expect(find.text('LRCLIB · 20'), findsOneWidget);
+        if (name == 'mobile') {
+          // Results build lazily rather than mounting every row eagerly.
+          expect(find.byType(PickerResultRow).evaluate().length, lessThan(21));
+        }
+        final headerTopBefore = tester
+            .getTopLeft(find.text('Choose lyrics'))
+            .dy;
+        final fieldTopBefore = tester.getTopLeft(find.byType(TextField)).dy;
         await tester.scrollUntilVisible(
           find.text('Song n'),
           200,
@@ -138,6 +146,22 @@ void main() {
           ),
         );
         expect(find.text('NetEase · 1'), findsOneWidget);
+        // Header and search field stay pinned while scrolling results.
+        expect(
+          tester.getTopLeft(find.text('Choose lyrics')).dy,
+          equals(headerTopBefore),
+        );
+        expect(
+          tester.getTopLeft(find.byType(TextField)).dy,
+          equals(fieldTopBefore),
+        );
+        // The 21st row is hit-testable and responds to taps.
+        expect(find.text('Song n').hitTestable(), findsOneWidget);
+        await tester.tap(find.text('Song n'));
+        await settle(tester);
+        if (name == 'mobile') {
+          expect(find.text('Use these lyrics'), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
       });
 

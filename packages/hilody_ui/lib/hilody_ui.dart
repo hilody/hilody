@@ -86,6 +86,7 @@ export 'src/widgets/k_press_dim.dart';
 export 'src/widgets/k_pressable.dart';
 export 'src/widgets/k_sheet.dart';
 export 'src/widgets/k_sheet_back_header.dart';
+export 'src/widgets/k_sheet_pinned_layout.dart';
 export 'src/widgets/k_side_sheet.dart';
 export 'src/widgets/k_skeleton_line.dart';
 export 'src/widgets/k_modal_button.dart';

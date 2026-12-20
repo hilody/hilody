@@ -20,7 +20,6 @@ class PickerResults extends StatelessWidget {
     required this.onResult,
     required this.onSearchOff,
     required this.closePicker,
-    this.scrollable = true,
   });
 
   final PickerView view;
@@ -33,16 +32,68 @@ class PickerResults extends StatelessWidget {
   final VoidCallback onSearchOff;
   final bool Function() closePicker;
 
-  /// When false, renders results in a shrink-wrapped [Column] so an enclosing
-  /// scroll view (such as [PickerMobile] at short landscape/keyboard heights)
-  /// scrolls header, search bar and results together without overflowing.
-  final bool scrollable;
-
   static bool _hasContent(PickerGroup g) => switch (g.part.phase) {
     SourceSearchPhase.empty => false,
     SourceSearchPhase.results => g.part.matches.isNotEmpty,
     _ => true,
   };
+
+  /// Sliver equivalent of [PickerResults] for enclosing scroll views (such as
+  /// [PickerMobile] when the viewport is too short to pin its header). Result
+  /// rows build lazily via [SliverList.builder], and loading/empty states sit
+  /// in [SliverToBoxAdapter] so they never trigger intrinsic measurements.
+  static List<Widget> slivers(
+    BuildContext context, {
+    required PickerView view,
+    required ResultRef? selected,
+    required void Function(PickerGroup group, LyricsMatch match) onResult,
+    required VoidCallback onSearchOff,
+    required bool Function() closePicker,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    if (view.waiting) {
+      return [
+        SliverToBoxAdapter(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: PickerLoadingNote(label: l10n.lyricsSearchingTitle),
+          ),
+        ),
+      ];
+    }
+    final visible = view.visible;
+    if (!visible.any(_hasContent)) {
+      return [
+        SliverToBoxAdapter(
+          child: PickerEmpty(
+            enabledCount: view.enabledCount,
+            pending: view.filter == null ? view.pending : const [],
+            onSearchOff: view.filter == null ? onSearchOff : null,
+          ),
+        ),
+      ];
+    }
+    final selectable = FormFactor.of(context) == FormFactor.desktop;
+    final entries = _entriesOf(view, visible);
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
+        sliver: SliverList.builder(
+          itemCount: entries.length,
+          itemBuilder: (context, index) => _buildEntry(
+            context,
+            entries[index],
+            view: view,
+            selected: selected,
+            selectable: selectable,
+            onResult: onResult,
+            onSearchOff: onSearchOff,
+            closePicker: closePicker,
+          ),
+        ),
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -61,99 +112,163 @@ class PickerResults extends StatelessWidget {
         onSearchOff: view.filter == null ? onSearchOff : null,
       );
     }
-    final all = view.filter == null;
     final selectable = FormFactor.of(context) == FormFactor.desktop;
-    final items = <Widget>[
-      for (final g in visible) ..._group(context, g, selectable),
-      if (all && view.pending.isNotEmpty)
-        PickerMoreCard(pending: view.pending, onSearch: onSearchOff)
-      else if (all && view.askedOff && !view.searching)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            KSpace.x4,
-            KSpace.x3,
-            KSpace.x4,
-            KSpace.x2,
-          ),
-          child: Text(
-            l10n.lyricsPickerAllAsked,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-    ];
-    if (!scrollable) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: items,
-        ),
-      );
-    }
-    return ListView(
+    final entries = _entriesOf(view, visible);
+    return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
-      children: items,
+      itemCount: entries.length,
+      itemBuilder: (context, index) => _buildEntry(
+        context,
+        entries[index],
+        view: view,
+        selected: selected,
+        selectable: selectable,
+        onResult: onResult,
+        onSearchOff: onSearchOff,
+        closePicker: closePicker,
+      ),
     );
   }
 
-  List<Widget> _group(BuildContext context, PickerGroup g, bool selectable) {
-    final name = g.source.name;
-    final l10n = AppLocalizations.of(context);
-    switch (g.part.phase) {
-      case SourceSearchPhase.empty:
-        return const [];
-      case SourceSearchPhase.loading:
-        return [PickerLoadingNote(label: l10n.lyricsPickerSearching(name))];
-      case SourceSearchPhase.failed:
-      case SourceSearchPhase.needsConfig:
-      case SourceSearchPhase.paused:
-        return [
-          PickerFailureNote(
-            sourceId: g.source.id,
-            name: name,
-            part: g.part,
-            closePicker: closePicker,
-          ),
-        ];
-      case SourceSearchPhase.results:
-        final count = g.part.matches.length;
-        return [
-          Semantics(
-            header: true,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KSpace.x6,
-                KSpace.x3,
-                KSpace.x6,
-                KSpace.x1,
-              ),
-              child: Text(
-                g.off
-                    ? l10n.lyricsPickerGroupOff(name, count)
-                    : l10n.lyricsPickerGroup(name, count),
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-          for (final m in g.part.matches)
-            PickerResultRow(
-              key: ValueKey(
-                '${m.candidate.providerId}:${m.candidate.remoteId}',
-              ),
-              candidate: m.candidate,
-              sourceName: name,
-              sourceOff: g.off,
-              songDuration: view.songDuration,
-              selected: selectable && selected == m.candidate.ref,
-              onTap: () => onResult(g, m),
-            ),
-        ];
+  static List<_PickerEntry> _entriesOf(
+    PickerView view,
+    List<PickerGroup> visible,
+  ) {
+    final entries = <_PickerEntry>[];
+    for (final g in visible) {
+      switch (g.part.phase) {
+        case SourceSearchPhase.empty:
+          break;
+        case SourceSearchPhase.loading:
+          entries.add(_LoadingEntry(g));
+        case SourceSearchPhase.failed:
+        case SourceSearchPhase.needsConfig:
+        case SourceSearchPhase.paused:
+          entries.add(_FailureEntry(g));
+        case SourceSearchPhase.results:
+          entries.add(_GroupHeaderEntry(g));
+          for (final m in g.part.matches) {
+            entries.add(_MatchEntry(g, m));
+          }
+      }
     }
+    final all = view.filter == null;
+    if (all && view.pending.isNotEmpty) {
+      entries.add(const _MoreCardEntry());
+    } else if (all && view.askedOff && !view.searching) {
+      entries.add(const _AllAskedEntry());
+    }
+    return entries;
   }
+
+  static Widget _buildEntry(
+    BuildContext context,
+    _PickerEntry entry, {
+    required PickerView view,
+    required ResultRef? selected,
+    required bool selectable,
+    required void Function(PickerGroup group, LyricsMatch match) onResult,
+    required VoidCallback onSearchOff,
+    required bool Function() closePicker,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    return switch (entry) {
+      _LoadingEntry(:final group) => PickerLoadingNote(
+        label: l10n.lyricsPickerSearching(group.source.name),
+      ),
+      _FailureEntry(:final group) => PickerFailureNote(
+        sourceId: group.source.id,
+        name: group.source.name,
+        part: group.part,
+        closePicker: closePicker,
+      ),
+      _GroupHeaderEntry(:final group) => Semantics(
+        header: true,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x6,
+            KSpace.x3,
+            KSpace.x6,
+            KSpace.x1,
+          ),
+          child: Text(
+            group.off
+                ? l10n.lyricsPickerGroupOff(
+                    group.source.name,
+                    group.part.matches.length,
+                  )
+                : l10n.lyricsPickerGroup(
+                    group.source.name,
+                    group.part.matches.length,
+                  ),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: Theme.of(context).colorScheme.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ),
+      _MatchEntry(:final group, :final match) => PickerResultRow(
+        key: ValueKey(
+          '${match.candidate.providerId}:${match.candidate.remoteId}',
+        ),
+        candidate: match.candidate,
+        sourceName: group.source.name,
+        sourceOff: group.off,
+        songDuration: view.songDuration,
+        selected: selectable && selected == match.candidate.ref,
+        onTap: () => onResult(group, match),
+      ),
+      _MoreCardEntry() => PickerMoreCard(
+        pending: view.pending,
+        onSearch: onSearchOff,
+      ),
+      _AllAskedEntry() => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          KSpace.x4,
+          KSpace.x3,
+          KSpace.x4,
+          KSpace.x2,
+        ),
+        child: Text(
+          l10n.lyricsPickerAllAsked,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+        ),
+      ),
+    };
+  }
+}
+
+sealed class _PickerEntry {
+  const _PickerEntry();
+}
+
+final class _LoadingEntry extends _PickerEntry {
+  const _LoadingEntry(this.group);
+  final PickerGroup group;
+}
+
+final class _FailureEntry extends _PickerEntry {
+  const _FailureEntry(this.group);
+  final PickerGroup group;
+}
+
+final class _GroupHeaderEntry extends _PickerEntry {
+  const _GroupHeaderEntry(this.group);
+  final PickerGroup group;
+}
+
+final class _MatchEntry extends _PickerEntry {
+  const _MatchEntry(this.group, this.match);
+  final PickerGroup group;
+  final LyricsMatch match;
+}
+
+final class _MoreCardEntry extends _PickerEntry {
+  const _MoreCardEntry();
+}
+
+final class _AllAskedEntry extends _PickerEntry {
+  const _AllAskedEntry();
 }

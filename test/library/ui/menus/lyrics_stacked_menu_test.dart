@@ -743,6 +743,66 @@ void main() {
           expect(tester.takeException(), isNull);
         },
       );
+
+      testWidgets(
+        '800x400 with 24 dp top inset, 160 dp keyboard, ${(textScale * 100).round()}% text, all sources off: no intrinsic crash and search-off button reachable',
+        (tester) async {
+          final script = SearchScript()
+            ..enabled = []
+            ..disabledAnswers['lrclib'] = results([
+              candidate('lrclib', 'off1', title: 'Off Song'),
+            ])
+            ..disabledAnswers['netease'] = results([
+              candidate('netease', 'off2', title: 'Off Song 2'),
+            ]);
+          final host = await _pumpHost(
+            tester,
+            size: const Size(800, 400),
+            topInset: 24,
+            textScale: textScale,
+            sources: [
+              lyricsSource('lrclib', name: 'LRCLIB', enabled: false),
+              lyricsSource('netease', name: 'NetEase', enabled: false),
+            ],
+            script: script,
+          );
+          unawaited(_openSongMenu(host.context));
+          await pumpMenu(tester);
+
+          await tester.ensureVisible(find.text('Lyrics source'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Lyrics source'));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('Find lyrics online…'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Find lyrics online…'));
+          await settle(tester);
+
+          tester.view.viewInsets = const FakeViewPadding(bottom: 160);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+
+          final actionFinder = find.text('Search 2 sources that are off');
+          await tester.scrollUntilVisible(
+            actionFinder,
+            80,
+            scrollable: find
+                .descendant(
+                  of: find.byType(LyricsPickerHost),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          await tester.pumpAndSettle();
+          expect(actionFinder.hitTestable(), findsOneWidget);
+          await tester.tap(actionFinder);
+          await settle(tester);
+          expect(script.askedOff, [
+            {'lrclib', 'netease'},
+          ]);
+          expect(tester.takeException(), isNull);
+        },
+      );
     }
   });
 
