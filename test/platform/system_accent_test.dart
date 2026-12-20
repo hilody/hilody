@@ -699,6 +699,15 @@ void main() {
       ]);
       expect(parsePortalSettingChangedSignal(otherKey), isNull);
 
+      final otherKeyValidRgb = _settingChanged([
+        const DBusString(portalAppearanceNamespace),
+        const DBusString('other-color'),
+        DBusVariant(
+          DBusStruct(const [DBusDouble(0.1), DBusDouble(0.2), DBusDouble(0.3)]),
+        ),
+      ]);
+      expect(parsePortalSettingChangedSignal(otherKeyValidRgb), isNull);
+
       final otherNamespace = _settingChanged([
         const DBusString('org.example.other'),
         const DBusString(portalAccentColorKey),
@@ -1210,7 +1219,7 @@ void main() {
     });
 
     testWidgets(
-      '3s ReadOne timeout stays Pending without subscribing and recovers on refresh (fakeAsync)',
+      '3s ReadOne timeout stays Pending without subscribing, drops late reply, and recovers on refresh (fakeAsync)',
       (tester) async {
         final hanging = Completer<DBusMethodSuccessResponse>();
         final clients = <_FakeDBusClient>[];
@@ -1236,23 +1245,33 @@ void main() {
           },
         );
         final accent = LinuxSystemAccent(source: source);
+        var refreshDone = false;
+        unawaited(accent.refresh().then((_) => refreshDone = true));
 
         await tester.pump();
         expect(clients.length, 1);
-        expect(clients[0].readOneCount, 1);
         expect(clients[0].addMatchCount, 0);
         expect(accent.current, const SystemAccentPending());
+        expect(refreshDone, isFalse);
 
-        // Still pending just before the 3s deadline.
+        // Still in-flight just before the 3s deadline.
         await tester.pump(const Duration(milliseconds: 2999));
+        expect(refreshDone, isFalse);
         expect(accent.current, const SystemAccentPending());
         expect(clients[0].closed, isFalse);
         expect(clients[0].addMatchCount, 0);
 
-        // At 3s the timeout triggers: resets client 0, stays Pending, no subscribe.
+        // Exactly at 3000ms the timeout completes: resets client 0, stays Pending.
         await tester.pump(const Duration(milliseconds: 1));
+        expect(refreshDone, isTrue);
         expect(accent.current, const SystemAccentPending());
         expect(clients[0].closed, isTrue);
+        expect(clients[0].addMatchCount, 0);
+
+        // Late reply arriving after the deadline is ignored.
+        hanging.complete(_rgbReply(1.0, 0.0, 0.0));
+        await tester.pump();
+        expect(accent.current, const SystemAccentPending());
         expect(clients[0].addMatchCount, 0);
 
         // A later refresh creates client 1, succeeds, and subscribes.
