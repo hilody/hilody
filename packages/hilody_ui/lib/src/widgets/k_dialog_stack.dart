@@ -340,28 +340,21 @@ class KDesktopDialogRecedeHost extends StatefulWidget {
       _KDesktopDialogRecedeHostState();
 }
 
-class _KDesktopDialogRecedeHostState extends State<KDesktopDialogRecedeHost> {
-  bool _wasCovered = false;
+/// Remembers the opener while a modal is covered. A focus target chosen
+/// explicitly by the user or route during dismissal takes precedence.
+mixin KModalRecedeFocus<T extends StatefulWidget> on State<T> {
+  bool get isModalCovered;
+  bool get isModalCurrent;
+
   FocusNode? _savedFocus;
+  bool _wasCovered = false;
 
-  @override
-  void initState() {
-    super.initState();
-    widget.route.dialogVisualChange.addListener(_onVisualChange);
-  }
-
-  @override
-  void didUpdateWidget(KDesktopDialogRecedeHost oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.route, widget.route)) {
-      oldWidget.route.dialogVisualChange.removeListener(_onVisualChange);
-      widget.route.dialogVisualChange.addListener(_onVisualChange);
-    }
+  void rememberInitialCoverage() {
+    _wasCovered = isModalCovered;
   }
 
   @override
   void dispose() {
-    widget.route.dialogVisualChange.removeListener(_onVisualChange);
     _savedFocus = null;
     super.dispose();
   }
@@ -375,10 +368,10 @@ class _KDesktopDialogRecedeHostState extends State<KDesktopDialogRecedeHost> {
     return false;
   }
 
-  void _onVisualChange() {
+  void onModalVisualChange() {
     if (!mounted) return;
     final scope = FocusScope.of(context);
-    final covered = widget.route.isCoveredByDesktopDialog;
+    final covered = isModalCovered;
     if (covered && !_wasCovered) {
       final primary = FocusManager.instance.primaryFocus;
       if (primary != null &&
@@ -391,9 +384,7 @@ class _KDesktopDialogRecedeHostState extends State<KDesktopDialogRecedeHost> {
       _savedFocus = null;
       if (saved != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted ||
-              widget.route.isCoveredByDesktopDialog ||
-              !widget.route.isCurrent) {
+          if (!mounted || isModalCovered || !isModalCurrent) {
             return;
           }
           final currentScope = FocusScope.of(context);
@@ -412,6 +403,36 @@ class _KDesktopDialogRecedeHostState extends State<KDesktopDialogRecedeHost> {
     }
     _wasCovered = covered;
     setState(() {});
+  }
+}
+
+class _KDesktopDialogRecedeHostState extends State<KDesktopDialogRecedeHost>
+    with KModalRecedeFocus<KDesktopDialogRecedeHost> {
+  @override
+  bool get isModalCovered => widget.route.isCoveredByDesktopDialog;
+
+  @override
+  bool get isModalCurrent => widget.route.isCurrent;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.route.dialogVisualChange.addListener(onModalVisualChange);
+  }
+
+  @override
+  void didUpdateWidget(KDesktopDialogRecedeHost oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.route, widget.route)) {
+      oldWidget.route.dialogVisualChange.removeListener(onModalVisualChange);
+      widget.route.dialogVisualChange.addListener(onModalVisualChange);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.route.dialogVisualChange.removeListener(onModalVisualChange);
+    super.dispose();
   }
 
   @override

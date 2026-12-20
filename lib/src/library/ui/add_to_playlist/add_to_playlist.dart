@@ -12,6 +12,7 @@ import '../../state/browse/selection_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/membership/membership_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
+import '../router_top_location.dart';
 import 'add_to_playlist_confirm.dart';
 import 'add_to_playlist_message.dart';
 import 'add_to_playlist_model.dart';
@@ -95,15 +96,6 @@ void _notifyFailure(BuildContext context) {
   }
 }
 
-Route<dynamic>? _topRouteOf(NavigatorState navigator) {
-  Route<dynamic>? top;
-  navigator.popUntil((route) {
-    top = route;
-    return true;
-  });
-  return top;
-}
-
 Future<bool> _flow(
   BuildContext context,
   AddToPlaylistRequest request,
@@ -119,7 +111,7 @@ Future<bool> _flow(
   final invokingRoute =
       parentRoute ??
       ModalRoute.of(context) ??
-      (stacked ? _topRouteOf(navigator) : null);
+      (stacked ? topRouteOf(navigator) : null);
   final root = navigator.overlay?.context ?? navigator.context;
   final messenger = ScaffoldMessenger.of(navigator.context);
   final container = ProviderScope.containerOf(context, listen: false);

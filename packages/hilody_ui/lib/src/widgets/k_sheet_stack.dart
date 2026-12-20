@@ -704,79 +704,34 @@ class _SheetRecedeHost extends StatefulWidget {
   State<_SheetRecedeHost> createState() => _SheetRecedeHostState();
 }
 
-class _SheetRecedeHostState extends State<_SheetRecedeHost> {
-  FocusNode? _savedFocus;
-  bool _wasCovered = false;
+class _SheetRecedeHostState extends State<_SheetRecedeHost>
+    with KModalRecedeFocus<_SheetRecedeHost> {
+  @override
+  bool get isModalCovered => widget.route.isCoveredByStackedChild;
+
+  @override
+  bool get isModalCurrent => widget.route.isCurrent;
 
   @override
   void initState() {
     super.initState();
-    _wasCovered = widget.route.isCoveredByStackedChild;
-    widget.route._visualChange.addListener(_onVisualChange);
+    rememberInitialCoverage();
+    widget.route._visualChange.addListener(onModalVisualChange);
   }
 
   @override
   void didUpdateWidget(covariant _SheetRecedeHost oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.route, widget.route)) {
-      oldWidget.route._visualChange.removeListener(_onVisualChange);
-      widget.route._visualChange.addListener(_onVisualChange);
+      oldWidget.route._visualChange.removeListener(onModalVisualChange);
+      widget.route._visualChange.addListener(onModalVisualChange);
     }
   }
 
   @override
   void dispose() {
-    widget.route._visualChange.removeListener(_onVisualChange);
-    _savedFocus = null;
+    widget.route._visualChange.removeListener(onModalVisualChange);
     super.dispose();
-  }
-
-  bool _isInsideScope(FocusNode node, FocusScopeNode scope) {
-    FocusNode? cur = node;
-    while (cur != null) {
-      if (identical(cur, scope)) return true;
-      cur = cur.parent;
-    }
-    return false;
-  }
-
-  void _onVisualChange() {
-    if (!mounted) return;
-    final scope = FocusScope.of(context);
-    final covered = widget.route.isCoveredByStackedChild;
-    if (covered && !_wasCovered) {
-      final primary = FocusManager.instance.primaryFocus;
-      if (primary != null &&
-          !identical(primary, scope) &&
-          _isInsideScope(primary, scope)) {
-        _savedFocus = primary;
-      }
-    } else if (!covered && _wasCovered) {
-      final saved = _savedFocus;
-      _savedFocus = null;
-      if (saved != null) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted ||
-              widget.route.isCoveredByStackedChild ||
-              !widget.route.isCurrent) {
-            return;
-          }
-          final currentScope = FocusScope.of(context);
-          final current = FocusManager.instance.primaryFocus;
-          final alreadyInRoute =
-              current != null &&
-              !identical(current, currentScope) &&
-              _isInsideScope(current, currentScope);
-          if (!alreadyInRoute &&
-              saved.context?.mounted == true &&
-              saved.canRequestFocus) {
-            saved.requestFocus();
-          }
-        });
-      }
-    }
-    _wasCovered = covered;
-    setState(() {});
   }
 
   @override

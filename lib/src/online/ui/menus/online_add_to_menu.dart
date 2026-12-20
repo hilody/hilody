@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show BuildContext, Navigator, Route;
+import 'package:flutter/widgets.dart' show BuildContext, Navigator;
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
@@ -7,6 +7,7 @@ import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
+import '../../../library/ui/router_top_location.dart';
 import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_library_state.dart'
@@ -225,11 +226,7 @@ Future<void> openOnlineCardAddToMenu(
     Future<bool> withCardsBool(
       Future<bool> Function(List<OnlineCard> cards) use,
     ) async {
-      Route<dynamic>? menuRoute;
-      Navigator.of(root, rootNavigator: true).popUntil((r) {
-        menuRoute = r;
-        return true;
-      });
+      final menuRoute = topRouteOf(Navigator.of(root, rootNavigator: true));
       final cards = await loadDetailCardTracks(
         container,
         root,
@@ -240,7 +237,7 @@ Future<void> openOnlineCardAddToMenu(
       if (cards == null ||
           !root.mounted ||
           (menuRoute != null &&
-              (!menuRoute!.isActive || !menuRoute!.isCurrent))) {
+              (!menuRoute.isActive || !menuRoute.isCurrent))) {
         return false;
       }
       return use(cards);
