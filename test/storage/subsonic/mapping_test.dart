@@ -197,6 +197,37 @@ void main() {
       expect(trackOnly.rgAlbumPeak, isNull);
     });
 
+    test('treats placeholder zero replayGain as absent while keeping real 0 dB with peak', () {
+      for (final rg in [
+        {'trackGain': 0},
+        {'trackGain': 0, 'albumGain': 0},
+        {'trackGain': 0, 'albumGain': 0, 'trackPeak': 0, 'albumPeak': 0},
+        {'trackGain': 0, 'albumGain': 0, 'trackPeak': 1, 'albumPeak': 1},
+        {'trackGain': 0.0, 'trackPeak': 1.0},
+      ]) {
+        final parsed = SubsonicSong.fromJson({
+          'id': 's-zero',
+          'title': 'Untagged',
+          'replayGain': rg,
+        }, detail: true);
+        expect(parsed.rgTrackGain, isNull, reason: '$rg');
+        expect(parsed.rgTrackPeak, isNull, reason: '$rg');
+        expect(parsed.rgAlbumGain, isNull, reason: '$rg');
+        expect(parsed.rgAlbumPeak, isNull, reason: '$rg');
+      }
+
+      final realZero = SubsonicSong.fromJson({
+        'id': 's-real-zero',
+        'title': 'Real Zero',
+        'replayGain': {'trackGain': 0, 'trackPeak': 0.98},
+      }, detail: true);
+      expect(realZero.rgTrackGain, 0.0);
+      expect(realZero.rgTrackGain!.isNegative, isFalse);
+      expect(realZero.rgTrackPeak, 0.98);
+      expect(realZero.rgAlbumGain, isNull);
+      expect(realZero.rgAlbumPeak, isNull);
+    });
+
     test('keeps fingerprint unchanged for valid replayGain and isolates non-finite values', () async {
       final validRaw = fixture('navidrome', 'getAlbum')
         ..['replayGain'] = {

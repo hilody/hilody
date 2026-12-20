@@ -19,6 +19,46 @@ double? _rgPeak(Object? value) =>
 Map<Object?, Object?>? _rgMap(Object? value) =>
     value is Map<Object?, Object?> ? value : null;
 
+typedef _RgValues = ({
+  double? trackGain,
+  double? trackPeak,
+  double? albumGain,
+  double? albumPeak,
+});
+
+const _emptyRg = (
+  trackGain: null,
+  trackPeak: null,
+  albumGain: null,
+  albumPeak: null,
+);
+
+bool _isRawZero(Object? value) => value is num && value == 0;
+
+bool _isPlaceholderPeak(double? peak) => peak == null || peak == 1.0;
+
+_RgValues _parseReplayGain(Object? raw) {
+  final rg = _rgMap(raw);
+  if (rg == null) return _emptyRg;
+  final trackGain = _rgGain(rg['trackGain']);
+  final trackPeak = _rgPeak(rg['trackPeak']);
+  final albumGain = _rgGain(rg['albumGain']);
+  final albumPeak = _rgPeak(rg['albumPeak']);
+  // Older Navidrome emits zero gains with absent/0/1 peaks when tags are missing.
+  if (_isRawZero(rg['trackGain']) &&
+      (albumGain == null || _isRawZero(rg['albumGain'])) &&
+      _isPlaceholderPeak(trackPeak) &&
+      _isPlaceholderPeak(albumPeak)) {
+    return _emptyRg;
+  }
+  return (
+    trackGain: trackGain,
+    trackPeak: trackPeak,
+    albumGain: albumGain,
+    albumPeak: albumPeak,
+  );
+}
+
 bool _hasNonFinite(Object? value) => switch (value) {
   num n => !n.isFinite,
   Map m => m.values.any(_hasNonFinite),
@@ -69,6 +109,7 @@ final class SubsonicSong {
     this.locator,
     this.title,
     bool detail,
+    _RgValues rg,
   ) : revision = subsonicFingerprint(_forFingerprint(song), detail: detail),
       coverRef = _text(song['coverArt']),
       album = _text(song['album']),
@@ -85,10 +126,10 @@ final class SubsonicSong {
       size = _number(song['size']),
       bitrate = _number(song['bitRate']),
       codec = _text(song['suffix']),
-      rgTrackGain = _rgGain(_rgMap(song['replayGain'])?['trackGain']),
-      rgTrackPeak = _rgPeak(_rgMap(song['replayGain'])?['trackPeak']),
-      rgAlbumGain = _rgGain(_rgMap(song['replayGain'])?['albumGain']),
-      rgAlbumPeak = _rgPeak(_rgMap(song['replayGain'])?['albumPeak']);
+      rgTrackGain = rg.trackGain,
+      rgTrackPeak = rg.trackPeak,
+      rgAlbumGain = rg.albumGain,
+      rgAlbumPeak = rg.albumPeak;
 
   factory SubsonicSong.fromJson(
     Map<String, dynamic> song, {
@@ -99,7 +140,13 @@ final class SubsonicSong {
     if (id == null || title == null) {
       throw const SourceError(SourceErrorKind.protocol);
     }
-    return SubsonicSong._(song, id, title, detail);
+    return SubsonicSong._(
+      song,
+      id,
+      title,
+      detail,
+      _parseReplayGain(song['replayGain']),
+    );
   }
   final String locator, title;
   final String? revision, coverRef, album, codec;
