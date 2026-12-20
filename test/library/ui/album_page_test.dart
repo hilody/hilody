@@ -156,11 +156,27 @@ void main() {
       final sheet = find.byType(BottomSheet);
       expect(sheet, findsOneWidget);
       expect(
-        find.descendant(of: sheet, matching: find.text('Go to artist')),
+        find.descendant(of: sheet, matching: find.text('Go to')),
         findsOneWidget,
       );
       expect(
-        find.descendant(of: sheet, matching: find.text('Go to album')),
+        find.descendant(of: sheet, matching: find.text('Artist · Folder')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.descendant(of: sheet, matching: find.text('Go to')),
+      );
+      await pumpMenu(tester);
+      final artistRow = find.ancestor(
+        of: find.descendant(of: sheet, matching: find.text('Artist')),
+        matching: find.byType(InkWell),
+      );
+      expect(
+        find.descendant(of: artistRow, matching: find.text('Zed')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: sheet, matching: find.text('Album')),
         findsNothing,
       );
       await tester.tapAt(const Offset(195, 20));
@@ -185,20 +201,34 @@ void main() {
     // Links to the artist, but not back to this album; no Play (the page has
     // the buttons).
     expect(
-      find.descendant(of: sheet, matching: find.text('Go to artist')),
+      find.descendant(of: sheet, matching: find.text('Go to')),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: sheet, matching: find.text('Go to album')),
-      findsNothing,
+      find.descendant(of: sheet, matching: find.text('Artist · Folder')),
+      findsOneWidget,
     );
     expect(
       find.descendant(of: sheet, matching: find.text('Play')),
       findsNothing,
     );
     expect(
-      find.descendant(of: sheet, matching: find.text('Play next')),
+      find.descendant(of: sheet, matching: byMenuAction('Play next')),
       findsOneWidget,
+    );
+    await tester.tap(find.descendant(of: sheet, matching: find.text('Go to')));
+    await pumpMenu(tester);
+    final artistRow = find.ancestor(
+      of: find.descendant(of: sheet, matching: find.text('Artist')),
+      matching: find.byType(InkWell),
+    );
+    expect(
+      find.descendant(of: artistRow, matching: find.text('Zed')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('Album')),
+      findsNothing,
     );
     await tester.tapAt(const Offset(195, 20));
     await tester.pumpAndSettle();

@@ -11,6 +11,7 @@ import 'package:hilody/src/online/ui/rows/online_section.dart';
 import 'package:hilody/src/online/ui/source/flat_tab.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/icon_button_finders.dart';
 import 'menus/menu_support.dart';
 import 'online_ui_support.dart' show sourceId;
 import 'results_test_support.dart' show FakePlay, song;
@@ -129,7 +130,7 @@ class _Rig {
 
 _Menu _menuShown() {
   if (find.text(_en.libraryShuffle).evaluate().isNotEmpty) return _Menu.card;
-  if (find.text(_en.libraryMenuAddToPlaylist).evaluate().isNotEmpty) {
+  if (byMenuAction(_en.libraryMenuAddToPlaylist).evaluate().isNotEmpty) {
     return _Menu.song;
   }
   return _Menu.none;

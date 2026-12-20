@@ -47,6 +47,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/fake_favorites.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 import '../../browse/support/library_fixture.dart';
 import '../menus/menu_fakes.dart';
@@ -1043,7 +1044,7 @@ void main() {
 
         await tester.tap(find.byType(SongInfoMoreButton));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Remove from favorites'));
+        await tester.tap(byMenuAction('Remove from favorites'));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SelectionRow));
         await tester.pumpAndSettle();
@@ -1171,7 +1172,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SongInfoMoreButton));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Remove from favorites'));
+        await tester.tap(byMenuAction('Remove from favorites'));
         await tester.pumpAndSettle();
         await tester.tap(find.byType(SelectionRow));
         await tester.pumpAndSettle();

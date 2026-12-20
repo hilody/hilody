@@ -362,10 +362,10 @@ void main() {
       );
       await tester.tap(moreButtons);
       await tester.pumpAndSettle();
-      expect(find.text('Thêm vào Yêu thích'), findsOneWidget);
-      expect(find.text('Thêm vào playlist…'), findsOneWidget);
-      expect(find.text('Phát tiếp theo'), findsOneWidget);
-      expect(find.text('Thêm vào hàng đợi'), findsOneWidget);
+      expect(byMenuAction('Thêm vào Yêu thích'), findsOneWidget);
+      expect(byMenuAction('Thêm vào playlist…'), findsOneWidget);
+      expect(byMenuAction('Phát tiếp theo'), findsOneWidget);
+      expect(byMenuAction('Thêm vào cuối hàng đợi'), findsOneWidget);
       expect(find.text('Thêm vào thư viện'), findsNothing);
       expect(find.text('Sao chép link'), findsNothing);
     },
