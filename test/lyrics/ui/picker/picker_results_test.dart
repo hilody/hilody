@@ -130,8 +130,9 @@ void main() {
         await settle(tester);
         expect(find.text('LRCLIB · 20'), findsOneWidget);
         if (name == 'mobile') {
-          // Results build lazily rather than mounting every row eagerly.
+          // Results build lazily and the layout stays pinned (no CustomScrollView).
           expect(find.byType(PickerResultRow).evaluate().length, lessThan(21));
+          expect(find.byType(CustomScrollView), findsNothing);
         }
         final headerTopBefore = tester
             .getTopLeft(find.text('Choose lyrics'))
@@ -140,10 +141,17 @@ void main() {
         await tester.scrollUntilVisible(
           find.text('Song n'),
           200,
-          scrollable: find.descendant(
-            of: find.byType(PickerResults),
-            matching: find.byType(Scrollable),
-          ),
+          scrollable: name == 'mobile'
+              ? find
+                    .descendant(
+                      of: find.byType(KSheetPinnedLayout),
+                      matching: find.byType(Scrollable),
+                    )
+                    .last
+              : find.descendant(
+                  of: find.byType(PickerResults),
+                  matching: find.byType(Scrollable),
+                ),
         );
         expect(find.text('NetEase · 1'), findsOneWidget);
         // Header and search field stay pinned while scrolling results.
