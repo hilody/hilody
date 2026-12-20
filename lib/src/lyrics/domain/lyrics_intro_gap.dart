@@ -15,5 +15,6 @@ Lyrics withIntroGap(Lyrics lyrics) {
     lines: [const LyricLine(Duration.zero, ''), ...lyrics.lines],
     synced: true,
     origin: lyrics.origin,
+    online: lyrics.online,
   );
 }

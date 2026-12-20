@@ -28,6 +28,55 @@ const Set<String> _v3SchemaObjects = {
   'index:saved_item_tracks_track',
 };
 
+/// New objects introduced in schema v5; allowed to be absent or already
+/// present with the exact reference shape when resuming an interrupted upgrade
+/// from before v5.
+const Set<String> _v5SchemaObjects = {
+  'table:lyrics_readings',
+  'index:lyrics_readings_lookup',
+  'table:track_reading_prefs',
+};
+
+/// Pre-v5 normalized table definitions for tables recreated in schema v5.
+/// When migrating from before v5, each table must match either its pre-v5
+/// baseline shape or (when resuming an interrupted upgrade) the v5 reference.
+const Map<String, SchemaObject> _v5AlteredBaselineObjects = {
+  'table:lyrics_pins': (
+    table: 'lyrics_pins',
+    sql:
+        'CREATE TABLE "lyrics_pins" ('
+        '"track_id" INTEGER NOT NULL REFERENCES tracks (id) ON DELETE RESTRICT, '
+        '"uid" TEXT NOT NULL UNIQUE, '
+        '"provider_id" TEXT NOT NULL, '
+        '"provider_name" TEXT NOT NULL, '
+        '"remote_id" TEXT NOT NULL, '
+        '"synced_text" TEXT NULL, '
+        '"plain_text" TEXT NULL, '
+        '"instrumental" INTEGER NOT NULL DEFAULT 0 CHECK ("instrumental" IN (0, 1)), '
+        '"remote_duration_ms" INTEGER NULL, '
+        '"pinned_at" INTEGER NOT NULL, '
+        '"updated_at" INTEGER NOT NULL, '
+        'PRIMARY KEY ("track_id"), '
+        'CONSTRAINT lyrics_pins_body CHECK (synced_text IS NOT NULL OR plain_text IS NOT NULL OR instrumental = 1))',
+  ),
+  'table:online_lyrics': (
+    table: 'online_lyrics',
+    sql:
+        'CREATE TABLE "online_lyrics" ('
+        '"cache_key" TEXT NOT NULL, '
+        '"provider_id" TEXT NOT NULL, '
+        '"status" TEXT NOT NULL CHECK("status" IN (\'found\', \'not_found\')), '
+        '"remote_id" TEXT NULL, '
+        '"synced_text" TEXT NULL, '
+        '"plain_text" TEXT NULL, '
+        '"instrumental" INTEGER NOT NULL DEFAULT 0 CHECK ("instrumental" IN (0, 1)), '
+        '"remote_duration_ms" INTEGER NULL, '
+        '"fetched_at" INTEGER NOT NULL, '
+        'PRIMARY KEY ("cache_key", "provider_id"), '
+        'CONSTRAINT online_lyrics_status_columns CHECK ((status = \'found\' AND remote_id IS NOT NULL AND (synced_text IS NOT NULL OR plain_text IS NOT NULL OR instrumental = 1)) OR (status = \'not_found\' AND remote_id IS NULL AND synced_text IS NULL AND plain_text IS NULL AND instrumental = 0)))',
+  ),
+};
+
 /// Verified migration plan returned by [preflightBaseline].
 typedef MigrationPlan = ({
   List<({String name, SchemaObject expected})> missingIndexes,
@@ -149,6 +198,10 @@ Future<MigrationPlan> preflightBaseline(
   final laterObjects = <String>{
     if (from < 2) ..._v2SchemaObjects,
     if (from < 3) ..._v3SchemaObjects,
+    if (from < 5) ..._v5SchemaObjects,
+  };
+  final alteredObjects = <String, SchemaObject>{
+    if (from < 5) ..._v5AlteredBaselineObjects,
   };
   final missingIndexes = <({String name, SchemaObject expected})>[];
   final incompatible = <String>[];
@@ -156,6 +209,14 @@ Future<MigrationPlan> preflightBaseline(
   for (final e in expected.entries) {
     if (laterObjects.contains(e.key)) {
       if (actual.containsKey(e.key) && actual[e.key] != e.value) {
+        incompatible.add(e.key);
+      }
+      continue;
+    }
+    final baseline = alteredObjects[e.key];
+    if (baseline != null) {
+      final actualObj = actual[e.key];
+      if (actualObj != e.value && actualObj != baseline) {
         incompatible.add(e.key);
       }
       continue;
@@ -215,7 +276,10 @@ Future<MigrationPlan> preflightBaseline(
   missingIndexes.sort((a, b) => a.name.compareTo(b.name));
   return (
     missingIndexes: missingIndexes,
-    expectedObjects: {for (final key in laterObjects) key: expected[key]!},
+    expectedObjects: {
+      for (final key in laterObjects) key: expected[key]!,
+      for (final key in alteredObjects.keys) key: expected[key]!,
+    },
   );
 }
 

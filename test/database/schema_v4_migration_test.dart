@@ -111,38 +111,60 @@ void main() {
           'user_version',
         );
 
-    test('fresh database opens at v4 and matches reference schema', () async {
-      expect(AppDatabase.currentSchemaVersion, 4);
-      final fresh = AppDatabase.file(file);
-      expect(await userVersionOf(fresh), 4);
-      await fresh.verifySchemaMatchesReference();
-      await fresh.close();
+    test(
+      'fresh database opens at current version and matches reference schema',
+      () async {
+        final fresh = AppDatabase.file(file);
+        expect(await userVersionOf(fresh), AppDatabase.currentSchemaVersion);
+        await fresh.verifySchemaMatchesReference();
+        await fresh.close();
 
-      final reopened = AppDatabase.file(file);
-      addTearDown(reopened.close);
-      expect(await userVersionOf(reopened), 4);
-    });
+        final reopened = AppDatabase.file(file);
+        addTearDown(reopened.close);
+        expect(await userVersionOf(reopened), AppDatabase.currentSchemaVersion);
+      },
+    );
 
-    // v4 has no DDL change over v3; the next schema bump with DDL changes turns
-    // this into a v3-minus-new-objects assertion (like schema_v3_migration_test).
-    test('frozen schema_v3 fixture equals reference schema', () async {
-      final ref = openTestDb();
-      addTearDown(ref.close);
-      final expected = await dumpSchema(ref);
+    test(
+      'frozen schema_v3 fixture matches reference minus v5 changes',
+      () async {
+        final ref = openTestDb();
+        addTearDown(ref.close);
+        final expected = await dumpSchema(ref);
 
-      final v3File = File('${dir.path}/v3_only.db');
-      final raw = sqlite.sqlite3.open(v3File.path);
-      try {
-        raw.execute(
-          File('test/database/fixtures/schema_v3.sql').readAsStringSync(),
-        );
-      } finally {
-        raw.close();
-      }
-      final rawDb = _RawCheckDatabase(NativeDatabase(v3File));
-      addTearDown(rawDb.close);
-      expect(await dumpSchema(rawDb), expected);
-    });
+        final v3File = File('${dir.path}/v3_only.db');
+        final raw = sqlite.sqlite3.open(v3File.path);
+        try {
+          raw.execute(
+            File('test/database/fixtures/schema_v3.sql').readAsStringSync(),
+          );
+        } finally {
+          raw.close();
+        }
+        final rawDb = _RawCheckDatabase(NativeDatabase(v3File));
+        addTearDown(rawDb.close);
+        final actual = await dumpSchema(rawDb);
+
+        const v5NewObjects = {
+          'table:lyrics_readings',
+          'index:lyrics_readings_lookup',
+          'table:track_reading_prefs',
+        };
+        const v5AlteredObjects = {'table:lyrics_pins', 'table:online_lyrics'};
+        final expectedMinusV5 = {
+          for (final e in expected.entries)
+            if (!v5NewObjects.contains(e.key) &&
+                !v5AlteredObjects.contains(e.key))
+              e.key: e.value,
+        };
+        final actualMinusAltered = {
+          for (final e in actual.entries)
+            if (!v5AlteredObjects.contains(e.key)) e.key: e.value,
+        };
+        expect(actualMinusAltered, expectedMinusV5);
+        expect(actual.keys, containsAll(v5AlteredObjects));
+      },
+    );
 
     test('v3 DB with seekbar + other rows deletes seekbar rows, plugin_data and dirs while keeping others', () async {
       final seekbarLiveDir = createPluginPackageDir(_seekbarId1, 'v2-2000');
@@ -186,7 +208,7 @@ void main() {
       );
 
       final upgraded = AppDatabase.file(file);
-      expect(await userVersionOf(upgraded), 4);
+      expect(await userVersionOf(upgraded), AppDatabase.currentSchemaVersion);
       await upgraded.verifySchemaMatchesReference();
 
       final remainingPlugins = await upgraded
@@ -228,10 +250,10 @@ void main() {
 
       await upgraded.close();
 
-      // Reopen at v4 passes schema guard and preserves everything.
+      // Reopen at current version passes schema guard and preserves everything.
       final reopened = AppDatabase.file(file);
       addTearDown(reopened.close);
-      expect(await userVersionOf(reopened), 4);
+      expect(await userVersionOf(reopened), AppDatabase.currentSchemaVersion);
       final afterReopen = await reopened
           .customSelect('SELECT COUNT(*) AS n FROM plugins')
           .getSingle();
@@ -268,7 +290,10 @@ void main() {
 
           final upgraded = AppDatabase.file(file);
           addTearDown(upgraded.close);
-          expect(await userVersionOf(upgraded), 4);
+          expect(
+            await userVersionOf(upgraded),
+            AppDatabase.currentSchemaVersion,
+          );
           await upgraded.verifySchemaMatchesReference();
 
           final remaining = await upgraded
@@ -322,7 +347,7 @@ void main() {
       );
 
       final first = AppDatabase.file(file);
-      expect(await userVersionOf(first), 4);
+      expect(await userVersionOf(first), AppDatabase.currentSchemaVersion);
       await first.verifySchemaMatchesReference();
       await first.close();
 
@@ -336,7 +361,7 @@ void main() {
 
       final second = AppDatabase.file(file);
       addTearDown(second.close);
-      expect(await userVersionOf(second), 4);
+      expect(await userVersionOf(second), AppDatabase.currentSchemaVersion);
       await second.verifySchemaMatchesReference();
       final rows = await second
           .customSelect('SELECT install_id FROM plugins')
@@ -405,7 +430,7 @@ void main() {
 
       final upgraded = AppDatabase.file(file);
       addTearDown(upgraded.close);
-      expect(await userVersionOf(upgraded), 4);
+      expect(await userVersionOf(upgraded), AppDatabase.currentSchemaVersion);
       final rows = await upgraded
           .customSelect("SELECT install_id FROM plugins WHERE kind = 'seekbar'")
           .get();
@@ -451,7 +476,7 @@ void main() {
 
         final upgraded = AppDatabase.file(file);
         addTearDown(upgraded.close);
-        expect(await userVersionOf(upgraded), 4);
+        expect(await userVersionOf(upgraded), AppDatabase.currentSchemaVersion);
         expect(targetFile.existsSync(), isTrue);
         expect(
           FileSystemEntity.typeSync(pluginsLink.path, followLinks: false),
@@ -482,7 +507,7 @@ void main() {
           NativeDatabase(file, setup: configureConnection).interceptWith(spy),
         );
         addTearDown(upgraded.close);
-        expect(await userVersionOf(upgraded), 4);
+        expect(await userVersionOf(upgraded), AppDatabase.currentSchemaVersion);
         expect(spy.failedDatabaseList, isTrue);
         final rows = await upgraded
             .customSelect(
@@ -563,8 +588,10 @@ void main() {
               'isIncompatibleMigrationError',
             ),
             predicate(
-              (Object e) => e.toString().contains('(v3 -> v4)'),
-              'mentions (v3 -> v4)',
+              (Object e) => e.toString().contains(
+                '(v3 -> v${AppDatabase.currentSchemaVersion})',
+              ),
+              'mentions (v3 -> v${AppDatabase.currentSchemaVersion})',
             ),
           ),
         ),
