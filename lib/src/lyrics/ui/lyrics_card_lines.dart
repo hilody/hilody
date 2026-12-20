@@ -1,12 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_id.dart';
 import '../../text/domain/line_reading.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
-import '../domain/reading/reading_prefs.dart';
 import '../state/playing_lyrics_providers.dart';
 import '../state/reading/lyrics_reading_provider.dart';
 import '../state/reading/reading_settings.dart';
@@ -89,8 +87,6 @@ class CardSyncedLines extends ConsumerWidget {
           _CardRow(
             line: prev,
             reading: prevReading,
-            readingSize: readingSize,
-            dim: dim,
             active: false,
             style: style(false),
             textAlign: textAlign,
@@ -98,8 +94,6 @@ class CardSyncedLines extends ConsumerWidget {
           _CardRow(
             line: current,
             reading: currentReading,
-            readingSize: readingSize,
-            dim: dim,
             active: true,
             style: style(true),
             textAlign: textAlign,
@@ -123,8 +117,6 @@ class CardSyncedLines extends ConsumerWidget {
           _CardRow(
             line: next,
             reading: nextReading,
-            readingSize: readingSize,
-            dim: dim,
             active: false,
             style: style(false),
             textAlign: textAlign,
@@ -141,8 +133,6 @@ class _CardRow extends StatelessWidget {
   const _CardRow({
     required this.line,
     required this.reading,
-    required this.readingSize,
-    required this.dim,
     required this.active,
     required this.style,
     required this.textAlign,
@@ -150,8 +140,6 @@ class _CardRow extends StatelessWidget {
 
   final LyricLine? line;
   final LineReading? reading;
-  final ReadingSize readingSize;
-  final LyricsDim dim;
   final bool active;
   final TextStyle style;
   final TextAlign textAlign;
@@ -167,19 +155,9 @@ class _CardRow extends StatelessWidget {
       );
     }
     if (!line.isGap) {
+      // The lyrics card omits ruby annotations (per mockup) so card height
+      // stays constant when moving between kanji lines and kana/gap lines.
       final shown = reading?.shownText(line.text) ?? line.text;
-      if (active && reading != null && reading!.hasRuby) {
-        return KRubyText(
-          shown,
-          spans: toKRubySpans(reading!.ruby),
-          style: style,
-          readingScale: readingSize.lineScale,
-          rubyColor: lyricsReadingColor(context, current: true, dim: dim),
-          textAlign: textAlign,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        );
-      }
       return CardOneLine(text: shown, style: style, textAlign: textAlign);
     }
     return SizedBox(

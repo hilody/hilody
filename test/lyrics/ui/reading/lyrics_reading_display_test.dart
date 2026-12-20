@@ -279,23 +279,53 @@ void main() {
       },
     );
 
-    testWidgets('renders ruby and reading line on LyricsCard', (tester) async {
-      final host = LyricsUiHost(
-        lyrics: LyricsShown(_jaSynced()),
-        line: 0,
-        extra: [romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap))],
-      );
+    testWidgets(
+      'omits ruby on LyricsCard and keeps height stable between ruby and non-ruby lines',
+      (tester) async {
+        const kanaLine = 'さよなら また あした';
+        const mixedLyrics = Lyrics(
+          lines: [
+            LyricLine(Duration(seconds: 0), _jaLine1),
+            LyricLine(Duration(seconds: 4), kanaLine),
+            LyricLine(Duration(seconds: 8), _jaLine2),
+          ],
+          synced: true,
+          origin: LyricsOrigin.lrc,
+        );
+        final host = LyricsUiHost(
+          lyrics: LyricsShown(mixedLyrics),
+          line: 0,
+          extra: [
+            romanizerProvider.overrideWithValue(
+              _MapRomanizer({
+                ..._sampleMap,
+                kanaLine: const LineReading(text: 'sayonara mata ashita'),
+              }),
+            ),
+          ],
+        );
 
-      await host.pump(
-        tester,
-        LyricsCard(onOpen: () {}),
-        size: const Size(390, 844),
-      );
-      await tester.pumpAndSettle();
+        await host.pump(
+          tester,
+          LyricsCard(onOpen: () {}),
+          size: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('よぞら'), findsOneWidget);
-      expect(find.text('yozora ni hikaru hoshi'), findsOneWidget);
-    });
+        // Card keeps the reading line and omits ruby annotations.
+        expect(find.text('よぞら'), findsNothing);
+        expect(find.text(_jaLine1), findsOneWidget);
+        expect(find.text('yozora ni hikaru hoshi'), findsOneWidget);
+        final heightOnRubyLine = tester.getSize(find.byType(LyricsCard)).height;
+
+        // Moving to a kana-only line without ruby keeps the exact card height.
+        host.setLine(1);
+        await tester.pumpAndSettle();
+        expect(find.text('sayonara mata ashita'), findsOneWidget);
+        final heightOnKanaLine = tester.getSize(find.byType(LyricsCard)).height;
+        expect(heightOnKanaLine, heightOnRubyLine);
+      },
+    );
 
     testWidgets(
       'shows dictionary download prompt once, invokes callback, and dismisses',
