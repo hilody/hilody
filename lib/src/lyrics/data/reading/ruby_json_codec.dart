@@ -94,7 +94,8 @@ Map<String, LineReading> decodeRubyJson(String? raw) {
     final value = entry.value;
     if (key is! String || value is! Map) continue;
     if (hasUnpairedSurrogate(key)) continue;
-    final trimmed = key.replaceAll(unsafeControlAndBidiChars, '').trim();
+    if (unsafeControlAndBidiChars.hasMatch(key)) continue;
+    final trimmed = key.trim();
     if (trimmed.isEmpty || result.containsKey(trimmed)) continue;
 
     final rawDisplayText = value['displayText'];

@@ -293,6 +293,8 @@ Map<String, LineReading> _readRuby(Object? raw, OnlineText lyrics) {
   for (final item in raw) {
     final map = item as Map;
     final rawText = map['text'] as String;
+    // Filtering a key could redirect spans to a different lyric line.
+    if (unsafeControlAndBidiChars.hasMatch(rawText)) continue;
     final rawSegments = map['segments'] as List;
 
     final joined = StringBuffer();
@@ -319,7 +321,7 @@ Map<String, LineReading> _readRuby(Object? raw, OnlineText lyrics) {
 
     final full = joined.toString();
     final trimmed = full.trim();
-    final declared = rawText.replaceAll(unsafeControlAndBidiChars, '').trim();
+    final declared = rawText.trim();
     if (declared != trimmed) return const {};
     if (trimmed.isEmpty || spans.isEmpty) continue;
     if (!lyricLines.contains(trimmed)) continue;

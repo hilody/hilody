@@ -17,6 +17,22 @@ SearchRead _search(Object? data, {String providerId = 'prov-1'}) =>
     readLyricsSearchOutput(jsonEncode(data), providerId: providerId);
 
 void main() {
+  test('S3: a ruby key with RLM cannot move to a different line', () {
+    final body = _read({
+      'data': 'A\u200F\nA',
+      'ruby': [
+        {
+          'text': 'A\u200F',
+          'segments': [
+            {'text': 'A\u200F', 'ruby': 'wrong'},
+          ],
+        },
+      ],
+    })!;
+    expect(body.plain, 'A\u200F\nA');
+    expect(body.reading, isNull);
+  });
+
   group('romanized alignment', () {
     test(
       'aligns synced LRC by timestamp, handles gaps and repeated chorus',

@@ -198,35 +198,80 @@ void main() {
       expect(pick.reading, isNull);
     });
 
-    test('DB keys and values with only U+202E are filtered to null in entryOfRow and pickOfRow', () async {
-      final db = openTestDb();
-      addTearDown(db.close);
-      final track = TrackId(
-        await addTrack(db, await addSource(db), locator: 'bidi.flac'),
-      );
-      final cache = OnlineCacheStore(db);
-      final pins = PinStore(db);
+    test(
+      'S3: entryOfRow and pickOfRow drop unsafe keys and empty readings',
+      () async {
+        final db = openTestDb();
+        addTearDown(db.close);
+        final track = TrackId(
+          await addTrack(db, await addSource(db), locator: 'bidi.flac'),
+        );
+        final cache = OnlineCacheStore(db);
+        final pins = PinStore(db);
 
-      for (final (label, rubyJson, romText) in <(String, String?, String?)>[
-        (
-          'ruby span text is only U+202E',
-          '{"A":{"ruby":[{"start":0,"end":1,"text":"\u202E"}]}}',
-          null,
-        ),
-        (
-          'ruby key is only U+202E',
-          '{"\u202E":{"ruby":[{"start":0,"end":1,"text":"b"}]}}',
-          null,
-        ),
-        ('romanized_text is only U+202E', null, '\u202E'),
-      ]) {
+        for (final (label, rubyJson, romText) in <(String, String?, String?)>[
+          (
+            'RLM key must not be reassigned to A',
+            '{"A\u200F":{"ruby":[{"start":0,"end":1,"text":"b"}]}}',
+            null,
+          ),
+          (
+            'ruby span text is only U+202E',
+            '{"A":{"ruby":[{"start":0,"end":1,"text":"\u202E"}]}}',
+            null,
+          ),
+          (
+            'ruby key is only U+202E',
+            '{"\u202E":{"ruby":[{"start":0,"end":1,"text":"b"}]}}',
+            null,
+          ),
+          ('romanized_text is only U+202E', null, '\u202E'),
+        ]) {
+          await cache.putFound(
+            'k-bidi-$label',
+            'p1',
+            remoteId: 'r1',
+            plainText: 'A\u200F\nA',
+            romanizedText: romText,
+            rubyJson: rubyJson,
+            now: 1000,
+            run: <R>(f) async => await f(),
+          );
+          await pins.put(
+            track,
+            providerId: 'p1',
+            providerName: 'P1',
+            remoteId: 'r1',
+            plainText: 'A\u200F\nA',
+            romanizedText: romText,
+            rubyJson: rubyJson,
+            now: 1000,
+            run: <R>(f) async => await f(),
+          );
+
+          final entry = await entryOfRow(
+            (await cache.readFresh('k-bidi-$label', now: 2000)).single,
+            <R>(f) async => await f(),
+          );
+          expect(entry.reading, isNull, reason: 'entryOfRow: $label');
+
+          final pick = await pickOfRow(
+            (await pins.read(track))!,
+            <R>(f) async => await f(),
+          );
+          expect(pick.reading, isNull, reason: 'pickOfRow: $label');
+        }
+
+        // Mixed bidi inside otherwise valid DB reading is stripped cleanly.
+        const mixedRuby =
+            '{"朝":{"ruby":[{"start":0,"end":1,"text":"あ\u202Eさ"}]}}';
         await cache.putFound(
-          'k-bidi-$label',
+          'k-bidi-mixed',
           'p1',
           remoteId: 'r1',
-          plainText: 'A',
-          romanizedText: romText,
-          rubyJson: rubyJson,
+          plainText: '朝',
+          romanizedText: 'a\u202Esa',
+          rubyJson: mixedRuby,
           now: 1000,
           run: <R>(f) async => await f(),
         );
@@ -235,64 +280,27 @@ void main() {
           providerId: 'p1',
           providerName: 'P1',
           remoteId: 'r1',
-          plainText: 'A',
-          romanizedText: romText,
-          rubyJson: rubyJson,
+          plainText: '朝',
+          romanizedText: 'a\u202Esa',
+          rubyJson: mixedRuby,
           now: 1000,
           run: <R>(f) async => await f(),
         );
 
         final entry = await entryOfRow(
-          (await cache.readFresh('k-bidi-$label', now: 2000)).single,
+          (await cache.readFresh('k-bidi-mixed', now: 2000)).single,
           <R>(f) async => await f(),
         );
-        expect(entry.reading, isNull, reason: 'entryOfRow: $label');
+        expect(entry.reading!.readingForText('朝')?.text, 'asa');
+        expect(entry.reading!.readingForText('朝')?.ruby.single.text, 'あさ');
 
         final pick = await pickOfRow(
           (await pins.read(track))!,
           <R>(f) async => await f(),
         );
-        expect(pick.reading, isNull, reason: 'pickOfRow: $label');
-      }
-
-      // Mixed bidi inside otherwise valid DB reading is stripped cleanly.
-      const mixedRuby =
-          '{"朝":{"ruby":[{"start":0,"end":1,"text":"あ\u202Eさ"}]}}';
-      await cache.putFound(
-        'k-bidi-mixed',
-        'p1',
-        remoteId: 'r1',
-        plainText: '朝',
-        romanizedText: 'a\u202Esa',
-        rubyJson: mixedRuby,
-        now: 1000,
-        run: <R>(f) async => await f(),
-      );
-      await pins.put(
-        track,
-        providerId: 'p1',
-        providerName: 'P1',
-        remoteId: 'r1',
-        plainText: '朝',
-        romanizedText: 'a\u202Esa',
-        rubyJson: mixedRuby,
-        now: 1000,
-        run: <R>(f) async => await f(),
-      );
-
-      final entry = await entryOfRow(
-        (await cache.readFresh('k-bidi-mixed', now: 2000)).single,
-        <R>(f) async => await f(),
-      );
-      expect(entry.reading!.readingForText('朝')?.text, 'asa');
-      expect(entry.reading!.readingForText('朝')?.ruby.single.text, 'あさ');
-
-      final pick = await pickOfRow(
-        (await pins.read(track))!,
-        <R>(f) async => await f(),
-      );
-      expect(pick.reading!.readingForText('朝')?.text, 'asa');
-      expect(pick.reading!.readingForText('朝')?.ruby.single.text, 'あさ');
-    });
+        expect(pick.reading!.readingForText('朝')?.text, 'asa');
+        expect(pick.reading!.readingForText('朝')?.ruby.single.text, 'あさ');
+      },
+    );
   });
 }
