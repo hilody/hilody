@@ -75,6 +75,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   KStackedSheetRoute<dynamic>? _nextStacked;
   KStackedSheetRoute<dynamic>? _previousStacked;
   ModalRoute<dynamic>? _nextDialogOverlay;
+  double _dialogBase = 0;
+  double? _dialogReverseScale;
   KDesktopDialogStackMixin<dynamic>? _prevDialogBox;
   Listenable? _listenedPrevDialogBox;
   Animation<double>? _listenedPrevDialogBoxAnim;
@@ -122,7 +124,10 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     }
     final dialog = _nextDialogOverlay;
     if (dialog != null) {
-      return (dialog.animation?.value ?? 0.0).clamp(0.0, 1.0);
+      final progress = dialog.animation?.value ?? 0;
+      final reverse = _dialogReverseScale;
+      if (reverse != null) return (reverse * progress).clamp(0.0, 1.0);
+      return _dialogBase + (1 - _dialogBase) * progress;
     }
     if (_nextStacked == null && _replacingNext == null) return 0;
     final rep = _replacingNext;
@@ -524,7 +529,12 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       _detachNext();
       _detachReplacement();
       _detachDismissal();
-      _nextDialogOverlay = nextRoute;
+      if (!identical(_nextDialogOverlay, nextRoute)) {
+        // A new dialog can interrupt the previous one's reverse animation.
+        _dialogBase = _nextDialogOverlay == null ? 0 : recedeProgress;
+        _dialogReverseScale = null;
+        _nextDialogOverlay = nextRoute;
+      }
     } else {
       _detachNext();
       _detachReplacement();
@@ -538,6 +548,10 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   void didPopNext(Route<dynamic> nextRoute) {
     super.didPopNext(nextRoute);
     if (_disposed) return;
+    if (identical(_nextDialogOverlay, nextRoute)) {
+      final progress = _nextDialogOverlay!.animation?.value ?? 0;
+      _dialogReverseScale = progress > 0 ? recedeProgress / progress : 0;
+    }
     if (identical(_replacingNext, nextRoute)) {
       final capturedHeight = _currentEffectiveChildHeight();
       final capturedRecede = recedeProgress;
