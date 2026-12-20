@@ -270,7 +270,13 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   void _onDialogOverlayTick() {
     if (_disposed) return;
     _visualChange.ping();
-    _previousStacked?._visualChange.ping();
+    for (
+      var parent = _previousStacked;
+      parent != null;
+      parent = parent._previousStacked
+    ) {
+      parent._visualChange.ping();
+    }
     _notifyPaintChain();
   }
 
@@ -447,8 +453,30 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     }
   }
 
+  /// Move the sheet stack's one scrim to the active mobile dialog barrier.
+  /// Keep it there during reverse, until the dialog has actually disappeared.
+  bool lendsScrimTo(ModalRoute<dynamic> dialog) =>
+      identical(_nextDialogOverlay, dialog) && _lendsScrim;
+
+  Listenable get sheetVisualChange => _visualChange;
+
+  bool get _lendsScrim {
+    final dialog = _dialogCandidate;
+    if (dialog == null ||
+        dialog is! RawDialogRoute<dynamic> ||
+        dialog.isDesktopDialogSurface) {
+      return false;
+    }
+    return dialog.animation?.status != AnimationStatus.dismissed;
+  }
+
+  bool get _transparentBarrier =>
+      _hasDialogBoxBelow ||
+      _lendsScrim ||
+      (_nextStacked?._transparentBarrier ?? false);
+
   @override
-  Color get barrierColor => _hasDialogBoxBelow
+  Color get barrierColor => _transparentBarrier
       ? KModalScrim.of(_sheetScheme, KModalScrim.none)
       : super.barrierColor;
 
@@ -456,7 +484,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   Widget buildModalBarrier() => ListenableBuilder(
     listenable: _visualChange,
     builder: (context, _) {
-      if (_hasDialogBoxBelow) {
+      if (_transparentBarrier) {
         return ModalBarrier(
           color: KModalScrim.of(_sheetScheme, KModalScrim.none),
           dismissible: barrierDismissible,

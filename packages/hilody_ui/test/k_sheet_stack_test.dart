@@ -46,6 +46,64 @@ Future<BuildContext> _pumpHost(
 
 void main() {
   testWidgets(
+    'F3-6 single light barrier paints above picker and below dialog',
+    (t) async {
+      final ctx = await _pumpHost(t);
+      showKSheet<void>(ctx, builder: (_) => const SizedBox(height: 300));
+      await t.pumpAndSettle();
+      showKSheet<void>(
+        ctx,
+        stacked: true,
+        builder: (_) => const SizedBox(height: 400),
+      );
+      await t.pumpAndSettle();
+      void open() {
+        showKDialog<void>(
+          ctx,
+          builder: (_) => const AlertDialog(title: Text('New playlist')),
+        );
+      }
+
+      void checkOrder() {
+        final layers = t.allWidgets
+            .where(
+              (w) =>
+                  w is BottomSheet ||
+                  w is AlertDialog ||
+                  (w is ModalBarrier && (w.color?.a ?? 0) > .01),
+            )
+            .toList();
+        expect(layers, [
+          isA<BottomSheet>(),
+          isA<BottomSheet>(),
+          isA<ModalBarrier>(),
+          isA<AlertDialog>(),
+        ]);
+        expect((layers[2] as ModalBarrier).color!.a, closeTo(.32, .01));
+      }
+
+      open();
+      await t.pumpAndSettle();
+      checkOrder();
+      Navigator.of(ctx).pop();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 40));
+      checkOrder();
+      open();
+      await t.pumpAndSettle();
+      checkOrder();
+      Navigator.of(ctx).pop();
+      await t.pumpAndSettle();
+      expect(
+        t
+            .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+            .where((b) => (b.color?.a ?? 0) > .01),
+        hasLength(1),
+      );
+    },
+  );
+
+  testWidgets(
     'F3-5 closing menu stays full width under same-frame confirmation',
     (t) async {
       final ctx = await _pumpHost(t);
