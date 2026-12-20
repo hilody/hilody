@@ -202,7 +202,8 @@ List<KMenuAction> _actionBar(
         _ => null,
       },
       onPressed: switch (bar.playlistAction) {
-        null || AddToPlaylistAction() || RunOverAction() => null,
+        AddToPlaylistAction() || RunOverAction() => null,
+        null => bar.playlistDisabledReason == null ? () {} : null,
         final action => () => runner.run(action),
       },
     ),
