@@ -85,6 +85,10 @@ class KMenuPanelState extends State<KMenuPanel> {
   Widget build(BuildContext context) {
     final page = widget.page;
     assert(page.actions.isEmpty || page.footer.isEmpty);
+    assert(
+      menuRowIdsUnique(page),
+      'Two menu rows share a sub-page and title: give them a KMenuRow.key.',
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

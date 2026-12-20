@@ -22,6 +22,18 @@ export 'k_menu_page.dart';
 /// with [KMenuRow.title] so rows sharing a sub-page (or a title) stay distinct.
 Object menuRowId(KMenuRow row) => row.key ?? (row.opens, row.title);
 
+/// Debug check: every row of [page] has its own [menuRowId] (two rows with the
+/// same sub-page and title need an explicit [KMenuRow.key]).
+bool menuRowIdsUnique(KMenuPage page) {
+  final ids = <Object>{};
+  for (final group in page.groups) {
+    for (final row in group) {
+      if (!ids.add(menuRowId(row))) return false;
+    }
+  }
+  return true;
+}
+
 /// Distinguishes a row's main target from nested buttons and chips.
 class MenuRowFocusNode extends FocusNode {}
 

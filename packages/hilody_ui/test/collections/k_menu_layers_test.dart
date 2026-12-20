@@ -698,6 +698,30 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
+  test('rows sharing a sub-page and title need their own key', () {
+    const dup = KMenuPage(
+      title: 'Dup',
+      groups: [
+        [
+          KMenuRow(title: 'Same', opens: _leaf),
+          KMenuRow(title: 'Same', opens: _leaf),
+        ],
+      ],
+    );
+    const keyed = KMenuPage(
+      title: 'Keyed',
+      groups: [
+        [
+          KMenuRow(title: 'Same', opens: _leaf, key: 'a'),
+          KMenuRow(title: 'Same', opens: _leaf, key: 'b'),
+        ],
+      ],
+    );
+    expect(menuRowIdsUnique(dup), isFalse);
+    expect(menuRowIdsUnique(keyed), isTrue);
+    expect(menuRowIdsUnique(_root), isTrue);
+  });
+
   testWidgets('desktop outside click closes every level', (t) async {
     await _open(t, desktop: true);
     await _key(t, LogicalKeyboardKey.enter);
