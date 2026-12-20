@@ -179,6 +179,11 @@ bool isKanaCodePoint(int codePoint) =>
     (codePoint >= 0xFF66 && codePoint <= 0xFF9F) ||
     (codePoint >= 0x1B000 && codePoint <= 0x1B16F);
 
+/// Whether [codePoint] is a combining kana voiced (`U+3099`) or semi-voiced
+/// (`U+309A`) sound mark used in NFD-decomposed kana.
+bool isKanaCombiningVoiceMark(int codePoint) =>
+    codePoint == 0x3099 || codePoint == 0x309A;
+
 /// Whether [codePoint] is a Korean Hangul syllable or jamo.
 bool isHangulCodePoint(int codePoint) =>
     (codePoint >= 0xAC00 && codePoint <= 0xD7A3) ||

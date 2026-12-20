@@ -118,5 +118,50 @@ void main() {
         expect(result.ruby, const [RubySpan(start: 0, end: 2, text: 'よぞら')]);
       },
     );
+
+    test('accepts decomposed combining dakuten/handakuten after kana with matching boundaries', () {
+      const precomposed = '学(がく)の道';
+      const decomposed = '学(か\u3099く)の道';
+
+      final pre = inlineReadings(precomposed);
+      final dec = inlineReadings(decomposed);
+
+      expect(pre.shown, '学の道');
+      expect(dec.shown, pre.shown);
+      expect(pre.ruby, const [RubySpan(start: 0, end: 1, text: 'がく')]);
+      expect(dec.ruby, const [RubySpan(start: 0, end: 1, text: 'か\u3099く')]);
+      expect(dec.ruby.single.start, pre.ruby.single.start);
+      expect(dec.ruby.single.end, pre.ruby.single.end);
+
+      // Source indices remain exact for the unnormalized decomposed string.
+      expect(dec.sourceToShown.length, decomposed.length + 1);
+      expect(dec.shownToSource.length, dec.shown.length + 1);
+      for (var i = 0; i < dec.shown.length; i++) {
+        final srcIdx = dec.shownToSource[i];
+        expect(decomposed.codeUnitAt(srcIdx), dec.shown.codeUnitAt(i));
+        expect(dec.sourceToShown[srcIdx], i);
+      }
+      expect(dec.shownToSource[1], 6); // 'の' is at UTF-16 index 6 in decomposed
+      expect(dec.sourceToShown[decomposed.length], dec.shown.length);
+      expect(dec.shownToSource[dec.shown.length], decomposed.length);
+
+      // Semi-voiced combining mark (U+309A) after kana is also accepted.
+      final handakuten = inlineReadings('歩(ほ\u309A)');
+      expect(handakuten.shown, '歩');
+      expect(handakuten.ruby, const [
+        RubySpan(start: 0, end: 1, text: 'ほ\u309A'),
+      ]);
+
+      // Leading or repeated combining marks without preceding kana are kept verbatim.
+      for (final invalid in const [
+        '学(\u3099く)',
+        '学(\u3099)',
+        '学(か\u3099\u3099く)',
+      ]) {
+        final res = inlineReadings(invalid);
+        expect(res.shown, invalid, reason: invalid);
+        expect(res.ruby, isEmpty, reason: invalid);
+      }
+    });
   });
 }

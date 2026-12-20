@@ -147,10 +147,13 @@ InlineReadingsResult inlineReadings(String text) {
 }
 
 /// Returns the UTF-16 index of [expectedClose] if `text[openIdx..closeIdx]` is
-/// a non-nested, non-empty, all-kana bracketed reading; otherwise `-1`.
+/// a non-nested, non-empty, all-kana bracketed reading (accepting combining
+/// voiced/semi-voiced marks `U+3099`/`U+309A` immediately after kana without
+/// normalizing [text]); otherwise `-1`.
 int _matchKanaBracket(String text, int openIdx, int expectedClose) {
   var pos = openIdx + 1;
   var kanaCount = 0;
+  var prevWasKana = false;
 
   while (pos < text.length) {
     final unit = text.codeUnitAt(pos);
@@ -179,8 +182,14 @@ int _matchKanaBracket(String text, int openIdx, int expectedClose) {
       unitLen = 1;
     }
 
-    if (!isKanaCodePoint(rune)) return -1;
-    kanaCount++;
+    if (isKanaCodePoint(rune)) {
+      kanaCount++;
+      prevWasKana = true;
+    } else if (prevWasKana && isKanaCombiningVoiceMark(rune)) {
+      prevWasKana = false;
+    } else {
+      return -1;
+    }
     pos += unitLen;
   }
 
