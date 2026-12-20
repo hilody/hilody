@@ -253,6 +253,27 @@ void main() {
       expect(body.plain, 'a\nbcd');
     });
 
+    test('lone CR becomes LF instead of collapsing lines', () {
+      final plain = read({'data': 'first line\rsecond line'})!;
+      expect(plain.plain, 'first line\nsecond line');
+
+      final synced = read({'data': '[00:01.00] one\r[00:02.00] two'})!;
+      expect(synced.syncedLrc, '[00:01.00] one\n[00:02.00] two');
+
+      final inline = _search([
+        {'id': '1', 'title': 'a', 'artist': 'b', 'lyrics': 'one\rtwo'},
+      ]);
+      expect(inline.candidates.single.body!.plain, 'one\ntwo');
+    });
+
+    test('C1 controls, direction marks and line separators are stripped while '
+        'ZWJ emoji survive', () {
+      final body = read({
+        'data': 'a\u0085b\u200Ec\u200Fd\u061Ce\u2028f\u2029g 👨‍👩‍👧‍👦',
+      })!;
+      expect(body.plain, 'abcdefg 👨‍👩‍👧‍👦');
+    });
+
     test('a missing or unknown type is detected from a stamp', () {
       expect(read({'data': '[01:02.30] x'})!.syncedLrc, '[01:02.30] x');
       expect(

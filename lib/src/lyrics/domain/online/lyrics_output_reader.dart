@@ -1,13 +1,18 @@
+import '../../../foundation/text/unsafe_text.dart';
 import 'lyrics_candidate.dart';
 import 'online_text.dart';
 import 'plugin_output.dart';
+import 'plugin_reading_reader.dart';
 
 /// Reads the output JSON of `lyrics`: `null` (no lyrics), `{instrumental:
-/// true}` (wins over text) or `{data, type?}`. `type` `lrc` is synced text,
-/// `txt` plain text; anything else is synced when the text parses as timed
-/// lyrics. A blank `data` is no lyrics (null). Throws [PluginOutputException]
-/// for any other shape or a `data` over 1 MiB.
-LyricsBody? readLyricsOutput(String json) {
+/// true}` (wins over text) or `{data, type?, romanized?, ruby?}`. `type` `lrc`
+/// is synced text, `txt` plain text; anything else is synced when the text
+/// parses as timed lyrics. A blank `data` is no lyrics (null). Throws
+/// [PluginOutputException] for any other shape or a `data` over 1 MiB.
+///
+/// Malformed or oversized `romanized` (> 512 KiB) or `ruby` (> 512 KiB) fields
+/// are dropped while keeping the lyrics.
+LyricsBody? readLyricsOutput(String json, {String providerId = ''}) {
   final data = decodePluginOutput(json);
   if (data == null) return null;
   if (data is! Map) {
@@ -31,15 +36,27 @@ LyricsBody? readLyricsOutput(String json) {
   if (lyricsTextTooLarge(text)) {
     throw const PluginOutputException('"data" is larger than 1 MiB');
   }
-  return lyricsBodyOf(text, type as String?);
+  return lyricsBodyOf(
+    text,
+    type as String?,
+    providerId: providerId,
+    rawRomanized: data['romanized'],
+    rawRuby: data['ruby'],
+  );
 }
 
 /// The body of [raw]; null when it is blank. See [readLyricsOutput] for the
-/// type rules. Control characters other than `\n` and `\t` are removed and
-/// `\r\n` becomes `\n`; synced text that does not read as timed lyrics
-/// becomes plain.
-LyricsBody? lyricsBodyOf(String raw, String? type) {
-  final text = raw.replaceAll('\r\n', '\n').replaceAll(unsafeTextChars, '');
+/// type and reading rules. Line endings `\r\n` and lone `\r` become `\n`,
+/// control and bidi characters other than `\n` and `\t` are removed, and
+/// synced text that does not read as timed lyrics becomes plain.
+LyricsBody? lyricsBodyOf(
+  String raw,
+  String? type, {
+  String providerId = '',
+  Object? rawRomanized,
+  Object? rawRuby,
+}) {
+  final text = stripUnsafeMultilineText(raw);
   if (text.trim().isEmpty) return null;
   final wantsSynced = switch (type?.toLowerCase()) {
     'lrc' => true,
@@ -50,7 +67,27 @@ LyricsBody? lyricsBodyOf(String raw, String? type) {
   // lines) is no lyrics: kept, it would look like a body and never show.
   final parsed = parseOnlineText(synced: text);
   if (parsed == null) return null;
-  if (wantsSynced == false) return LyricsBody(plain: text);
-  if (parsed.synced) return LyricsBody(syncedLrc: text);
-  return LyricsBody(plain: text);
+  final isSynced = wantsSynced != false && parsed.synced;
+  final effectiveLyrics = isSynced == parsed.synced
+      ? parsed
+      : OnlineText(parsed.lines, synced: false);
+  final read = readPluginReading(
+    lyrics: effectiveLyrics,
+    providerId: providerId,
+    rawRomanized: rawRomanized,
+    rawRuby: rawRuby,
+  );
+  return isSynced
+      ? LyricsBody(
+          syncedLrc: text,
+          romanizedText: read.romanizedText,
+          romanizedLanguage: read.romanizedLanguage,
+          reading: read.reading,
+        )
+      : LyricsBody(
+          plain: text,
+          romanizedText: read.romanizedText,
+          romanizedLanguage: read.romanizedLanguage,
+          reading: read.reading,
+        );
 }

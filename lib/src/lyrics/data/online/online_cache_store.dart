@@ -34,7 +34,7 @@ class OnlineCacheStore {
     if (synced == null && plain == null && !instrumental) {
       return StoreResult.notStored;
     }
-    if (textTooLarge(synced) || textTooLarge(plain)) {
+    if (lyricsTextTooLarge(synced) || lyricsTextTooLarge(plain)) {
       return StoreResult.notStored;
     }
     await _db

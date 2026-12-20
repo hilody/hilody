@@ -1,7 +1,7 @@
-import 'dart:convert';
-
-import '../../domain/online/candidate_reader.dart' show maxLyricsTextBytes;
 import '../../domain/online/online_text.dart';
+
+export '../../domain/online/plugin_output.dart'
+    show lyricsTextTooLarge, romanizedTextTooLarge, rubyPayloadTooLarge;
 
 /// What a write to the online lyrics tables did.
 enum StoreResult {
@@ -23,12 +23,4 @@ String? storableText(String? text) =>
 String? storableLyrics(String? text) {
   final t = storableText(text);
   return t == null || parseOnlineText(synced: t) == null ? null : t;
-}
-
-/// Whether [text] is over the 1 MiB cap (in UTF-8 bytes).
-bool textTooLarge(String? text) {
-  if (text == null) return false;
-  if (text.length > maxLyricsTextBytes) return true;
-  if (text.length * 3 <= maxLyricsTextBytes) return false;
-  return utf8.encode(text).length > maxLyricsTextBytes;
 }

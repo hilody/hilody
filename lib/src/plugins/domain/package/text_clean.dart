@@ -1,21 +1,18 @@
-// Control characters (Cc), format characters (Cf: bidi overrides and
-// isolates, zero-width characters, BOM) and line / paragraph separators.
-final _unwanted = RegExp(r'[\p{Cc}\p{Cf}\u2028\u2029]', unicode: true);
-// The same, except a line feed.
-final _unwantedKeepNewline = RegExp(
-  r'(?!\n)\p{Cc}|[\p{Cf}\u2028\u2029]',
-  unicode: true,
-);
+import '../../../foundation/text/unsafe_text.dart';
 
 /// [text] without characters that could spoof or break a dialog, trimmed.
 /// Lengths in the plugin rules count Unicode code points (`runes`).
-String cleanText(String text, {bool keepNewlines = false}) =>
-    text.replaceAll(keepNewlines ? _unwantedKeepNewline : _unwanted, '').trim();
+String cleanText(String text, {bool keepNewlines = false}) => text
+    .replaceAll(
+      keepNewlines ? unsafeFormatCharsKeepNewline : unsafeFormatChars,
+      '',
+    )
+    .trim();
 
 /// [text] with unwanted characters shown as `?` and cut to [maxRunes] code
 /// points, for echoing attacker-controlled text in a problem detail.
 String limitText(String text, int maxRunes) {
-  final cleaned = text.replaceAll(_unwanted, '?');
+  final cleaned = text.replaceAll(unsafeFormatChars, '?');
   if (cleaned.runes.length <= maxRunes) return cleaned;
   return String.fromCharCodes(cleaned.runes.take(maxRunes));
 }

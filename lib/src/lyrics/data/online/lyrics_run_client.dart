@@ -60,7 +60,7 @@ class LyricsRunClient {
     'lyrics',
     lyricsScriptInput(remoteId),
     cancel,
-    (json) => _readLyricsText(_run, json),
+    (json) => _readLyricsText(_run, json, installId),
     (body) => body == null,
   );
 
@@ -88,7 +88,7 @@ class LyricsRunClient {
       installId,
       'lyrics',
       outcome,
-      (json) => _readLyricsText(_run, json),
+      (json) => _readLyricsText(_run, json, installId),
       (body) => body == null,
     );
   }
@@ -170,10 +170,13 @@ class LyricsRunClient {
 // inside a method would capture `this` (the client and its runner, with their
 // futures and ports), which cannot be sent to an isolate. Only the answer text
 // and the install id travel.
-Future<LyricsBody?> _readLyricsText(IsolateRunner run, String json) =>
-    json.length > lyricsIsolateThreshold
-    ? run(() => readLyricsOutput(json))
-    : Future.value(readLyricsOutput(json));
+Future<LyricsBody?> _readLyricsText(
+  IsolateRunner run,
+  String json,
+  String providerId,
+) => json.length > lyricsIsolateThreshold
+    ? run(() => readLyricsOutput(json, providerId: providerId))
+    : Future.value(readLyricsOutput(json, providerId: providerId));
 
 Future<SearchRead> _readSearchText(
   IsolateRunner run,

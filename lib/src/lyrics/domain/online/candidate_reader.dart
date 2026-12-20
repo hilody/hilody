@@ -110,7 +110,15 @@ SearchRead readLyricsSearchOutput(String json, {required String providerId}) {
           : album,
       duration: duration,
       // Inline lyrics make the result complete: no second fetch.
-      body: lyrics is String ? lyricsBodyOf(lyrics, null) : null,
+      body: lyrics is String
+          ? lyricsBodyOf(
+              lyrics,
+              null,
+              providerId: providerId,
+              rawRomanized: item['romanized'],
+              rawRuby: item['ruby'],
+            )
+          : null,
     ),
     problem: null,
   );
