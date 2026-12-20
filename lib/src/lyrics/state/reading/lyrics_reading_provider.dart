@@ -200,9 +200,12 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
 
       if (byText.isEmpty) return null;
       return LyricsReading(
-        source: EngineReadingSource(
-          engineVersion: usedEngine ? 'on-device' : 'inline',
-        ),
+        // shortcut: 'on-device' is a placeholder version until Phase 4 wires
+        // the real Rust engine version. Inline-only readings (T10) carry no
+        // external credit.
+        source: usedEngine
+            ? const EngineReadingSource(engineVersion: 'on-device')
+            : const InlineReadingSource(),
         language: songLang.bcp47,
         byText: byText,
       );

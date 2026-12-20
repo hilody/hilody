@@ -59,7 +59,7 @@ class FullLyricsLines extends ConsumerWidget {
         ? style
         : style.copyWith(locale: lyricsLocale);
     final lines = lyrics.lines;
-    final hasCredit = reading != null;
+    final hasCredit = hasReadingCredit(reading?.source);
     final list = ListView.builder(
       padding: EdgeInsets.fromLTRB(
         KSpace.x6,

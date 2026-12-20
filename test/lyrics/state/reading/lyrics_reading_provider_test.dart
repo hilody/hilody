@@ -277,7 +277,8 @@ void main() {
         }
         final reading = sub.read().asData?.value;
         expect(reading, isNotNull);
-        expect(reading!.readingForText(jaLine)!.displayText, '夜空に光る');
+        expect(reading!.source, const InlineReadingSource());
+        expect(reading.readingForText(jaLine)!.displayText, '夜空に光る');
       },
     );
   });

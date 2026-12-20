@@ -12,14 +12,22 @@ import '../state/translation/translation_layout_provider.dart'
 import 'reading/reading_text_styles.dart';
 import 'translation/translation_credit.dart';
 
+/// Whether [source] carries an end-of-lyrics credit label (engine or plugin,
+/// never inline T10 bracket annotations alone).
+bool hasReadingCredit(ReadingSource? source) =>
+    source != null && source is! InlineReadingSource;
+
 /// Whether the lyrics list ends with a credit line: online lyrics name their
 /// source, a shown translation names its maker, and active transliteration
-/// names its reading source.
+/// names its engine or plugin reading source.
 bool hasCreditItem(
   Lyrics lyrics,
   TranslationLayout? layout, {
   LyricsReading? reading,
-}) => lyrics.online != null || layout != null || reading != null;
+}) =>
+    lyrics.online != null ||
+    layout != null ||
+    hasReadingCredit(reading?.source);
 
 /// The line after the last lyric line, on one line of text: where online
 /// lyrics came from ("Lời: LRCLIB"), when a translation shows who made it

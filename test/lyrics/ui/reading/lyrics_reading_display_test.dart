@@ -431,6 +431,12 @@ void main() {
           const Locale('en'),
         );
         expect(find.text('Transliterated on device'), findsOneWidget);
+
+        // Inline-only readings (T10) omit the credit line entirely.
+        await pumpCredit(const InlineReadingSource(), const Locale('vi'));
+        expect(find.textContaining('Phiên âm'), findsNothing);
+        await pumpCredit(const InlineReadingSource(), const Locale('en'));
+        expect(find.textContaining('Transliterated'), findsNothing);
       },
     );
 
@@ -499,9 +505,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        // Both views stripped the inline brackets and rendered ruby above 夜空.
+        // Both views stripped the inline brackets and rendered ruby above 夜空,
+        // without showing a "Transliterated ..." credit line for T10-only data.
         expect(find.text('よぞら'), findsNWidgets(2));
         expect(find.text('夜空（よぞら）に光る'), findsNothing);
+        expect(find.textContaining('Transliterated'), findsNothing);
+        expect(find.byType(LyricsCreditLine), findsNothing);
       },
     );
 

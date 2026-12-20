@@ -91,9 +91,12 @@ TextStyle cardReadingLineStyle(
   );
 }
 
-/// Localized end-of-lyrics credit label for [source].
-String readingCreditText(AppLocalizations l10n, ReadingSource source) =>
+/// Localized end-of-lyrics credit label for [source], or `null` when the
+/// reading came purely from inline bracket annotations (T10) with no engine or
+/// plugin to credit.
+String? readingCreditText(AppLocalizations l10n, ReadingSource source) =>
     switch (source) {
+      InlineReadingSource() => null,
       EngineReadingSource() => l10n.lyricsReadingCreditOnDevice,
       PluginReadingSource(:final pluginName, :final installId) =>
         l10n.lyricsReadingCreditBy(pluginName ?? installId),
