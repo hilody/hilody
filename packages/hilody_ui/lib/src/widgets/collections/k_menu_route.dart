@@ -191,20 +191,32 @@ class KMenuSubSheetRoute extends KStackedSheetRoute<void> {
              : KMotion.routeAnimationStyle(context),
        );
 
-  /// Called synchronously when this route is popped by the user (drag, Back,
-  /// Esc, scrim tap or back header), unless [suppressed] was set by the menu
-  /// coordinator for a programmatic close, prune or form-factor switch.
+  /// Called once when this route leaves the navigator (pop, external removal,
+  /// or replacement), unless [suppressed] was set by the menu coordinator for
+  /// a programmatic close, prune or form-factor switch.
   final VoidCallback? onPopped;
 
   /// Suppresses [onPopped] during coordinator-driven pops/removals.
   bool suppressed = false;
 
+  bool _notified = false;
+
+  void _notifyRemoved() {
+    if (_notified || suppressed) return;
+    _notified = true;
+    onPopped?.call();
+  }
+
   @override
   bool didPop(void result) {
     final popped = super.didPop(result);
-    if (popped && !suppressed) {
-      onPopped?.call();
-    }
+    if (popped) _notifyRemoved();
     return popped;
+  }
+
+  @override
+  void didComplete(void result) {
+    super.didComplete(result);
+    _notifyRemoved();
   }
 }

@@ -127,7 +127,28 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   }
 
   void _onSubRoutePopped(KMenuSubSheetRoute route, MenuLevel level) {
-    _subRoutes.remove(route);
+    final routeIdx = _subRoutes.indexOf(route);
+    final dependent = routeIdx >= 0 && routeIdx + 1 < _subRoutes.length
+        ? _subRoutes.sublist(routeIdx + 1)
+        : const <KMenuSubSheetRoute>[];
+    if (routeIdx >= 0) {
+      _subRoutes.removeRange(routeIdx, _subRoutes.length);
+    }
+    for (final r in dependent) {
+      r.suppressed = true;
+    }
+    if (dependent.isNotEmpty) {
+      final nav = _navigator;
+      if (nav != null && nav.mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!nav.mounted) return;
+          for (final r in dependent.reversed) {
+            if (r.isActive) nav.removeRoute(r);
+          }
+        });
+        WidgetsBinding.instance.scheduleFrame();
+      }
+    }
     if (!mounted || closing) return;
     final idx = _stack.indexOf(level);
     if (idx <= 0) return;
@@ -257,10 +278,22 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       .whereType<MenuRowFocusNode>()
       .where((node) => node.canRequestFocus);
 
+  bool _isTopLevelCurrent() {
+    final rootRoute = ModalRoute.of(context);
+    if (rootRoute == null || !rootRoute.isActive) return false;
+    if (_isDesktop || _subRoutes.isEmpty) return rootRoute.isCurrent;
+    return _subRoutes.last.isCurrent;
+  }
+
   void _focusAfterNavigation([MenuLevel? level, Object? openerId]) {
     final gen = ++_navGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || closing || gen != _navGeneration) return;
+      if (!mounted ||
+          closing ||
+          gen != _navGeneration ||
+          !_isTopLevelCurrent()) {
+        return;
+      }
       if (!_keyboard) {
         _wrapper.requestFocus();
         return;

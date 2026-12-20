@@ -21,6 +21,11 @@ class _RouteTracker extends NavigatorObserver {
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
       live.remove(route);
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    if (oldRoute != null) live.remove(oldRoute);
+    if (newRoute != null) live.add(newRoute);
+  }
 }
 
 const _leaf = KMenuPage(
@@ -1277,6 +1282,119 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
       expect(tracker.live.length, rootCount - 1);
+    },
+  );
+
+  testWidgets(
+    'C3: external removeRoute on intermediate sub-sheet cleans descendants and keeps root usable',
+    (t) async {
+      final tracker = _RouteTracker();
+      var rootActCalls = 0;
+      const grandChild = KMenuPage(
+        title: 'GrandChild',
+        groups: [
+          [KMenuRow(title: 'Leaf')],
+        ],
+      );
+      const midChild = KMenuPage(
+        title: 'MidChild',
+        groups: [
+          [KMenuRow(title: 'Deeper', opens: grandChild)],
+        ],
+      );
+      await _open(
+        t,
+        tracker: tracker,
+        page: KMenuPage(
+          groups: [
+            [
+              const KMenuRow(title: 'More', opens: midChild),
+              KMenuRow(title: 'RootAct', onTap: () => rootActCalls++),
+            ],
+          ],
+        ),
+      );
+      final rootCount = tracker.live.length;
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      final routeMid = ModalRoute.of(t.element(find.text('Deeper')))!;
+
+      await t.tap(find.text('Deeper'));
+      await t.pumpAndSettle();
+      expect(tracker.live.length, rootCount + 2);
+
+      // Externally remove the intermediate sub-sheet route (skips didPop).
+      final nav = Navigator.of(
+        t.element(find.text('RootAct', skipOffstage: false)),
+        rootNavigator: true,
+      );
+      nav.removeRoute(routeMid);
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(find.text('MidChild'), findsNothing);
+      expect(find.text('GrandChild'), findsNothing);
+      expect(tracker.live.length, rootCount);
+
+      // Widening to desktop must not resurrect removed levels.
+      t.view.physicalSize = const Size(1400, 900);
+      await t.pumpAndSettle();
+      expect(find.text('MidChild'), findsNothing);
+      expect(find.text('GrandChild'), findsNothing);
+
+      // Narrow back to mobile and verify fresh root action works.
+      t.view.physicalSize = const Size(400, 800);
+      await t.pumpAndSettle();
+      await t.tap(find.text('RootAct'));
+      await t.pumpAndSettle();
+      expect(rootActCalls, 1);
+      expect(find.byType(BottomSheet), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'C3: replacing a sub-sheet with an external route reconciles stack once popped',
+    (t) async {
+      final tracker = _RouteTracker();
+      var rootActCalls = 0;
+      await _open(
+        t,
+        tracker: tracker,
+        page: KMenuPage(
+          groups: [
+            [
+              const KMenuRow(title: 'More', opens: _sub),
+              KMenuRow(title: 'RootAct', onTap: () => rootActCalls++),
+            ],
+          ],
+        ),
+      );
+      final rootCount = tracker.live.length;
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      final subRoute = ModalRoute.of(t.element(find.text('Next')))!;
+
+      final nav = Navigator.of(
+        t.element(find.text('RootAct', skipOffstage: false)),
+        rootNavigator: true,
+      );
+      nav.replace(
+        oldRoute: subRoute,
+        newRoute: MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('External')),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('External'), findsOneWidget);
+
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(tracker.live.length, rootCount);
+
+      await t.tap(find.text('RootAct'));
+      await t.pumpAndSettle();
+      expect(rootActCalls, 1);
     },
   );
 
