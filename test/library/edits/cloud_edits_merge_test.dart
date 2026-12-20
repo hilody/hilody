@@ -91,6 +91,74 @@ void main() {
     });
     tearDown(() => dir.deleteSync(recursive: true));
 
+    Future<void> listSong(
+      AppDatabase db,
+      String uid,
+      String stem, {
+      String etag = 'e1',
+    }) async {
+      await ListingRunner(
+        db,
+        FakeScanProvider(
+          files: {
+            'music': [
+              RemoteEntry(
+                locator: 'music/$stem.flac',
+                name: '$stem.flac',
+                etag: etag,
+                fileId: 'fid',
+                size: 100,
+              ),
+            ],
+          },
+          probes: {'music': const ScanProbe(caps: caps)},
+        ),
+      ).run(uid, CancelToken(), full: true);
+    }
+
+    test(
+      'rename without raw source keeps enriched tags pending reread',
+      () async {
+        final db = AppDatabase.file(dbFile);
+        addTearDown(db.close);
+        final src = await _seedWebDavSource(db, uid: 'src:no-base');
+        await listSong(db, src.sourceUid, 'a');
+        final runner = EnrichRunner(
+          db,
+          (track, _) async => TagRead(
+            path: track.locator,
+            fields: const TagFields(
+              title: 'Song',
+              artists: ['Real'],
+              album: 'Album',
+            ),
+          ),
+        );
+        await runner.run(src.sourceUid, CancelToken(), workers: 1);
+        final original = await db.select(db.tracks).getSingle();
+        await upsertTrackEdit(
+          db,
+          trackUid: original.uid,
+          edits: TrackEdits({TrackEditField.comment: 'Note'}),
+          sourceKind: TrackEditSourceKind.file,
+          now: 2,
+        );
+        await listSong(db, src.sourceUid, 'b');
+        final moved = await db.select(db.tracks).getSingle();
+        expect(
+          (moved.id, moved.artist, moved.album, moved.tagsVersion),
+          (original.id, 'Real', 'Album', 0),
+        );
+        expect(await runner.run(src.sourceUid, CancelToken(), workers: 1), 1);
+        final reread = await db.select(db.tracks).getSingle();
+        expect(
+          (reread.title, reread.artist, reread.tagsVersion),
+          ('Song', 'Real', cloudTagsVersion),
+        );
+        expect((await db.select(db.trackDetails).getSingle()).comment, 'Note');
+      },
+    );
+
     test('save and revert raced with WebDAV listing preserve state across reopen without touching source', () async {
       final db = AppDatabase.file(dbFile);
       final src = await _seedWebDavSource(db, uid: 'src:dav-race-list');

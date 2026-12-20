@@ -438,6 +438,11 @@ class ListingRunner {
       items.clear();
     }
 
+    final changed = await readTrackEditsByUids(db, [
+      for (final e in entries)
+        if (previous[e.locator] case final old?)
+          if (old.revision != remoteRevision(e)) old.uid,
+    ]);
     for (final e in entries) {
       final path = e.locator;
       final old = previous[path];
@@ -463,6 +468,27 @@ class ListingRunner {
           );
         }
         continue;
+      }
+      final edit = changed[old?.uid];
+      if (old != null && edit is UsableTrackEdit && edit.source == null) {
+        // Keep enriched columns until the new revision has been read.
+        final kept = await db.customUpdate(
+          "UPDATE tracks SET revision=?,mtime_ms=?,size_bytes=?,name_key=?,"
+          "tags_version=0,scan_error=NULL,cover_key=NULL,cover_scan_version=0,"
+          "cover_error=NULL,status='present',missing_since=NULL,"
+          "lib=(excluded_at IS NULL AND dup_hidden=0),updated_at=? "
+          "WHERE id=? AND tags_version>0",
+          variables: [
+            Variable(revision),
+            Variable<int>(e.modifiedAt?.millisecondsSinceEpoch),
+            Variable<int>(e.size),
+            Variable(groupKey(fileStemOf(path))),
+            Variable(now),
+            Variable(old.id),
+          ],
+          updates: {db.tracks},
+        );
+        if (kept > 0) continue;
       }
       items.add(
         PendingSnapshotWrite(
@@ -508,7 +534,11 @@ class ListingRunner {
     )..where((t) => t.id.equals(trackId))).getSingleOrNull();
     if (track == null) return;
     final storedEdit = (await readTrackEditsByUids(db, [track.uid]))[track.uid];
-    if (storedEdit is UsableTrackEdit) {
+    final needsSource =
+        storedEdit is UsableTrackEdit &&
+        storedEdit.source == null &&
+        track.tagsVersion > 0;
+    if (storedEdit is UsableTrackEdit && !needsSource) {
       final audioFields = TagFields(
         durationMs: track.durationMs,
         bitrate: track.bitrate,
@@ -524,14 +554,6 @@ class ListingRunner {
           storedEdit.edits.contains(TrackEditField.comment) ||
           storedEdit.edits.contains(TrackEditField.description) ||
           storedEdit.edits.contains(TrackEditField.releaseDate);
-      final nextTagsVersion =
-          track.tagsVersion > 0 &&
-              track.scanError == null &&
-              storedEdit.source == null &&
-              !storedEdit.edits.contains(TrackEditField.title) &&
-              track.title == oldStem
-          ? 0
-          : track.tagsVersion;
       final built = buildSnapshotRow(
         sourceId: source.id,
         sourceUid: source.uid,
@@ -542,7 +564,7 @@ class ListingRunner {
         revision: track.revision,
         read: TagRead(path: track.locator),
         now: now,
-        tagsVersion: nextTagsVersion,
+        tagsVersion: track.tagsVersion,
         stored: StoredTrackRow(
           id: track.id,
           locator: track.locator,
@@ -581,11 +603,20 @@ class ListingRunner {
     final tagsVersion = track.tagsVersion;
     final scanError = track.scanError;
     final newNameKey = groupKey(newStem);
-    final rebuildTitle = tagsVersion == 0 || title == oldStem;
+    final rebuildTitle =
+        tagsVersion == 0 ||
+        (title == oldStem &&
+            !(storedEdit is UsableTrackEdit &&
+                storedEdit.edits.contains(TrackEditField.title)));
     if (!rebuildTitle) {
       await db.customUpdate(
-        'UPDATE tracks SET name_key=?, updated_at=? WHERE id=?',
-        variables: [Variable(newNameKey), Variable(now), Variable(trackId)],
+        'UPDATE tracks SET name_key=?, tags_version=?, updated_at=? WHERE id=?',
+        variables: [
+          Variable(newNameKey),
+          Variable(needsSource && scanError == null ? 0 : tagsVersion),
+          Variable(now),
+          Variable(trackId),
+        ],
         updates: {db.tracks},
       );
       return;
