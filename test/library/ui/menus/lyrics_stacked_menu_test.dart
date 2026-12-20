@@ -17,12 +17,15 @@ import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_modal.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_source_button.dart';
 import 'package:hilody/src/lyrics/ui/picker/lyrics_picker.dart';
 import 'package:hilody/src/lyrics/ui/picker/picker_preview_page.dart';
 import 'package:hilody/src/plugins/domain/plugin_page_location.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen_header.dart';
 import 'package:hilody/src/library/state/music_folders_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -75,6 +78,7 @@ _pumpHost(
   double keyboardInset = 0,
   List<LyricsSource>? sources,
   SearchScript? script,
+  Widget? homeBody,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -111,8 +115,9 @@ _pumpHost(
                 path: '/',
                 builder: (context, _) {
                   hostContext = context;
-                  return const Scaffold(
-                    body: Center(child: Text('library screen')),
+                  return Scaffold(
+                    body:
+                        homeBody ?? const Center(child: Text('library screen')),
                   );
                 },
               ),
@@ -162,6 +167,7 @@ _pumpHost(
   final container = ProviderContainer(
     overrides: [
       settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+      nowPlayingProvider.overrideWith((ref) => const Stream.empty()),
       musicFoldersProvider.overrideWith((ref) => Stream.value(const [])),
       fileManagerProvider.overrideWithValue(FakeFileManager()),
       trackLyricsProvider.overrideWith((ref, id) => const LyricsNone()),
@@ -353,16 +359,15 @@ void main() {
   );
 
   testWidgets(
-    '16: standalone showLyricsForTrack (not from menu) opens with light scrim and no menu route',
+    '16: tapping LyricsSourceButton in lyrics screen header opens standalone modal with light scrim and no menu route',
     (tester) async {
-      final host = await _pumpHost(tester);
-      unawaited(
-        showLyricsForTrack(
-          host.context,
-          const TrackId(1),
-          followsPlaying: true,
-        ),
+      await _pumpHost(
+        tester,
+        homeBody: SafeArea(child: LyricsScreenHeader(onClose: () {})),
       );
+      expect(find.byType(LyricsSourceButton), findsOneWidget);
+
+      await tester.tap(find.byType(LyricsSourceButton));
       await tester.pumpAndSettle();
 
       expect(find.byType(BottomSheet), findsOneWidget);
