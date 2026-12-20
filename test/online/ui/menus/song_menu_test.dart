@@ -925,6 +925,13 @@ void main() {
       expect(find.byType(BottomSheet), findsOneWidget);
 
       tester.view.physicalSize = const Size(1280, 800);
+      await tester.pump(const Duration(milliseconds: 25));
+      expect(tester.takeException(), isNull);
+      // Still reversing in the overlay: liveFav must remain undisposed so any
+      // remounting listener during exit stays valid.
+      void noop() {}
+      liveFav.addListener(noop);
+      liveFav.removeListener(noop);
       for (var i = 0; i < 20; i++) {
         await tester.pump(const Duration(milliseconds: 25));
         expect(tester.takeException(), isNull);
