@@ -233,14 +233,12 @@ class _PortalClientSession {
 /// re-subscribes automatically after the next successful read on a fresh client.
 class DBusPortalAccentSource implements PortalAccentSource {
   DBusPortalAccentSource({
-    DBusClient Function()? createClient,
-    DBusAddress? address,
+    this._createClient,
+    this._address,
     Stream<DBusSignal> Function(DBusClient client)? createSignalStream,
     this.readTimeout = defaultReadTimeout,
     this.closeTimeout = defaultCloseTimeout,
-  }) : _createClient = createClient,
-       _address = address,
-       _createSignalStream = createSignalStream ?? _defaultCreateSignalStream;
+  }) : _createSignalStream = createSignalStream ?? _defaultCreateSignalStream;
 
   static const Duration defaultReadTimeout = Duration(seconds: 3);
   static const Duration defaultCloseTimeout = Duration(milliseconds: 500);
