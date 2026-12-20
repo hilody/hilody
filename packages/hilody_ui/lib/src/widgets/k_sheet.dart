@@ -28,10 +28,11 @@ import 'k_modal_surface.dart';
 /// When [stacked] is true on [FormFactor.mobile], this sheet opens as a stacked
 /// child over an open parent sheet: its barrier is transparent (still
 /// dismissible), its height leaves room for the parent's peek strip, and the
-/// parent recedes behind it. When [replace] is given, this modal replaces that
-/// exact route by identity (`Navigator.replace`) without un-receding the parent,
-/// and does nothing if [replace] is no longer active and current on the target
-/// navigator.
+/// parent recedes behind it. When [replace] is given, this modal animates in
+/// via `Navigator.pushReplacement` (instant under reduced motion) to replace
+/// that exact route without un-receding the parent; if [replace] is no longer
+/// active and current on the target navigator, this is a no-op returning
+/// `Future.value(null)` (indistinguishable from a user dismissal).
 Future<T?> showKSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,

@@ -295,10 +295,22 @@ void main() {
 
       expectMenuContinuouslyReceded();
 
-      // Tap "Find lyrics online…": picker replaces lyrics modal in place,
-      // menu stays continuously receded without flickering back to 0.
+      // Tap "Find lyrics online…": picker animates in replacing lyrics modal,
+      // menu stays continuously receded without flickering or jumping in 1 frame.
+      final menuTopBeforeReplace = tester.getRect(sheets.first).top;
       await tester.tap(find.text('Find lyrics online…'));
-      for (var i = 0; i < 6; i++) {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+      expectMenuContinuouslyReceded();
+      final pickerSheetMid = find
+          .ancestor(
+            of: find.byType(LyricsPickerHost),
+            matching: find.byType(BottomSheet),
+          )
+          .first;
+      final pickerTopMid = tester.getRect(pickerSheetMid).top;
+      final menuTopMid = tester.getRect(sheets.first).top;
+      for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 30));
         expectMenuContinuouslyReceded();
       }
@@ -309,11 +321,28 @@ void main() {
       expect(find.byType(LyricsForTrackBody), findsNothing);
       expect(find.byType(MenuHeaderView), findsOneWidget);
       expectMenuContinuouslyReceded();
+      final pickerTopSettled = tester.getRect(sheets.last).top;
+      final menuTopSettled = tester.getRect(sheets.first).top;
+      // Incoming picker must animate in rather than snapping immediately.
+      expect(pickerTopMid, greaterThan(pickerTopSettled + 10));
+      // Menu moves smoothly toward its new peek top rather than jumping in 1 frame.
+      expect(menuTopMid, greaterThan(menuTopSettled + 10));
+      expect(menuTopMid, lessThan(menuTopBeforeReplace));
 
-      // Tapping ← in picker replaces picker back with "Lyrics for this song"
-      // without un-receding the menu.
+      // Tapping ← in picker animates "Lyrics for this song" back in without
+      // un-receding the menu.
       await tester.tap(find.byIcon(KIcons.back));
-      for (var i = 0; i < 6; i++) {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+      expectMenuContinuouslyReceded();
+      final modalSheetMid = find
+          .ancestor(
+            of: find.byType(LyricsForTrackBody),
+            matching: find.byType(BottomSheet),
+          )
+          .first;
+      final modalTopMid = tester.getRect(modalSheetMid).top;
+      for (var i = 0; i < 5; i++) {
         await tester.pump(const Duration(milliseconds: 30));
         expectMenuContinuouslyReceded();
       }
@@ -322,6 +351,8 @@ void main() {
       expect(sheets, findsNWidgets(2));
       expect(find.byType(LyricsForTrackBody), findsOneWidget);
       expect(find.byType(LyricsPickerHost), findsNothing);
+      final modalTopSettled = tester.getRect(sheets.last).top;
+      expect(modalTopMid, greaterThan(modalTopSettled + 10));
 
       // Open picker again, then press system Back -> returns to menu!
       await tester.tap(find.text('Find lyrics online…'));
@@ -805,6 +836,77 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'K2/C1: invoking Find lyrics online mid-entry finishes picker animation at full height with 24 dp peek',
+    (tester) async {
+      final host = await _pumpHost(tester, topInset: 24);
+      unawaited(_openSongMenu(host.context));
+      await pumpMenu(tester);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pump();
+      // Stop halfway through the lyrics modal's entry animation.
+      await tester.pump(const Duration(milliseconds: 120));
+      final modalRoute = ModalRoute.of(
+        tester.element(find.byType(LyricsForTrackBody)),
+      )!;
+      expect(modalRoute.animation!.value, greaterThan(0.1));
+      expect(modalRoute.animation!.value, lessThan(0.95));
+
+      // Invoke "Find lyrics online…" directly while the sheet is mid-entry.
+      final findOnline = tester.widget<LyricsForTrackBody>(
+        find.byType(LyricsForTrackBody),
+      );
+      findOnline.onFindOnline!();
+      await settle(tester);
+
+      expect(find.byType(LyricsPickerHost), findsOneWidget);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
+      final pickerRoute = ModalRoute.of(
+        tester.element(find.byType(LyricsPickerHost)),
+      )!;
+      expect(pickerRoute.animation!.value, 1.0);
+      final sheets = find.byType(BottomSheet);
+      expect(sheets, findsNWidgets(2));
+      final parentRect = tester.getRect(sheets.first);
+      final pickerRect = tester.getRect(sheets.last);
+      // Full stacked picker height: 800 - 24 (top) - 6 (gap) - 24 (peek) = 746.
+      expect(pickerRect.height, closeTo(746, 2.0));
+      expect(
+        parentRect.top,
+        closeTo(pickerRect.top - KModal.sheetPeekHeight, 1.0),
+      );
+    },
+  );
+
+  testWidgets(
+    'K2/C1: reduced motion replaces lyrics modal with picker immediately',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final host = await _pumpHost(tester, topInset: 24);
+      unawaited(_openSongMenu(host.context));
+      await pumpMenu(tester);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Find lyrics online…'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(LyricsPickerHost), findsOneWidget);
+      final pickerRoute = ModalRoute.of(
+        tester.element(find.byType(LyricsPickerHost)),
+      )!;
+      expect(pickerRoute.animation!.value, 1.0);
+      await settle(tester);
+    },
+  );
 
   testWidgets(
     'm7: tapping Settings gear in stacked lyrics modal closes menu and opens Lyrics settings',

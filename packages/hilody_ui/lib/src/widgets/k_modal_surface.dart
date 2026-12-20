@@ -52,13 +52,9 @@ Future<T?> kShowDialogRoute<T>(
       return SafeArea(child: themes.wrap(body));
     },
   );
-  final Future<T?> result;
-  if (replace != null) {
-    navigator.replace<T>(oldRoute: replace, newRoute: route);
-    result = route.popped;
-  } else {
-    result = navigator.push<T>(route);
-  }
+  final Future<T?> result = replace != null
+      ? navigator.pushReplacement<T, Object?>(route)
+      : navigator.push<T>(route);
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 
@@ -179,6 +175,7 @@ Future<T?> kShowBottomSheet<T>(
   final route = KStackedSheetRoute<T>(
     scheme: scheme,
     stacked: stacked,
+    isReplacement: replace != null,
     capturedThemes: InheritedTheme.capture(
       from: context,
       to: navigator.context,
@@ -210,13 +207,9 @@ Future<T?> kShowBottomSheet<T>(
       return KBusyModalScope(busy: busy, blockDrag: true, child: scoped);
     },
   );
-  final Future<T?> result;
-  if (replace != null) {
-    navigator.replace<T>(oldRoute: replace, newRoute: route);
-    result = route.popped;
-  } else {
-    result = navigator.push<T>(route);
-  }
+  final Future<T?> result = replace != null
+      ? navigator.pushReplacement<T, Object?>(route)
+      : navigator.push<T>(route);
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 
