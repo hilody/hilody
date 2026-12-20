@@ -32,6 +32,89 @@ class _StatefulSearchHeaderState extends State<_StatefulSearchHeader> {
 
 void main() {
   testWidgets(
+    'F3-11 replacing same-size data releases the bottom anchor without a remount',
+    (tester) async {
+      Widget build(int generation, double height) => MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: height,
+            child: KSheetPinnedLayout(
+              dataVersion: generation,
+              header: const SizedBox(height: 80),
+              pinnedBuilder: (_, controller) => ListView.builder(
+                controller: controller,
+                itemExtent: 48,
+                itemCount: 30,
+                itemBuilder: (_, i) => Text('row $generation $i'),
+              ),
+              unpinnedSliversBuilder: (_) => const [],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(build(30, 500));
+      await tester.pumpAndSettle();
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final oldBottom = position.pixels;
+      await tester.pumpWidget(build(40, 500));
+      await tester.pumpAndSettle();
+      expect(position.maxScrollExtent, oldBottom);
+      await tester.pumpWidget(build(40, 300));
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<ScrollableState>(find.byType(Scrollable)).position,
+        same(position),
+      );
+      expect(position.pixels, closeTo(oldBottom, .1));
+      expect(find.text('row 40 29').hitTestable(), findsNothing);
+    },
+  );
+  testWidgets(
+    'F3-11 appending rows releases the bottom anchor without a remount',
+    (tester) async {
+      Widget build(int count, double height) => MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: height,
+            child: KSheetPinnedLayout(
+              header: const SizedBox(height: 80),
+              pinnedBuilder: (_, controller) => ListView.builder(
+                controller: controller,
+                itemExtent: 48,
+                itemCount: count,
+                itemBuilder: (_, i) => Text('row $i'),
+              ),
+              unpinnedSliversBuilder: (_) => const [],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(build(30, 500));
+      await tester.pumpAndSettle();
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final oldBottom = position.pixels;
+      await tester.pumpWidget(build(40, 500));
+      await tester.pumpAndSettle();
+      expect(position.maxScrollExtent, greaterThan(oldBottom));
+      await tester.pumpWidget(build(40, 300));
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<ScrollableState>(find.byType(Scrollable)).position,
+        same(position),
+      );
+      expect(position.pixels, closeTo(oldBottom, .1));
+      expect(find.text('row 39').hitTestable(), findsNothing);
+    },
+  );
+  testWidgets(
     'pins header when tall and folds it into scroll view when short, keeping internal header text and focus',
     (tester) async {
       Widget build(double height) => MaterialApp(

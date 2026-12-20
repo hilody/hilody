@@ -22,7 +22,11 @@ class KSheetPinnedLayout extends StatefulWidget {
     required this.pinnedBuilder,
     required this.unpinnedSliversBuilder,
     this.minBodyHeight = 84,
+    this.dataVersion,
   });
+
+  /// Change this when the data is replaced, even if its extent stays the same.
+  final Object? dataVersion;
 
   final Widget header;
 
@@ -61,6 +65,12 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
   double _lastHeaderHeight = 0;
   double? _measuredHeaderHeight;
   bool _headerResyncScheduled = false;
+
+  @override
+  void didUpdateWidget(KSheetPinnedLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dataVersion != widget.dataVersion) _resetBottomAnchor();
+  }
 
   void _resetBottomAnchor() {
     _anchoredAtBottom = false;
@@ -278,6 +288,7 @@ class _OneShotScrollController extends ScrollController {
       oldPosition: oldPosition,
       debugLabel: debugLabel,
       isAnchoredAtBottom: isAnchoredAtBottom,
+      onDataChanged: onFreshAttach,
     );
   }
 }
@@ -286,6 +297,7 @@ class _AnchoredScrollPosition extends ScrollPositionWithSingleContext {
   _AnchoredScrollPosition({
     required super.physics,
     required super.context,
+    required this.onDataChanged,
     super.initialPixels,
     super.keepScrollOffset,
     super.oldPosition,
@@ -294,6 +306,8 @@ class _AnchoredScrollPosition extends ScrollPositionWithSingleContext {
   });
 
   final bool Function() isAnchoredAtBottom;
+  final VoidCallback? onDataChanged;
+  double? _contentExtent;
   bool _viewportChanged = false;
 
   @override
@@ -308,6 +322,14 @@ class _AnchoredScrollPosition extends ScrollPositionWithSingleContext {
 
   @override
   bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
+    // A shorter viewport increases maxScrollExtent even with identical data.
+    // Compare the whole scrollable extent to separate a resize from new rows.
+    final extent = maxScrollExtent - minScrollExtent + viewportDimension;
+    final previous = _contentExtent;
+    _contentExtent = extent;
+    if (previous != null && (extent - previous).abs() > 0.5) {
+      onDataChanged?.call();
+    }
     final anchored = _viewportChanged;
     _viewportChanged = false;
     final accepted = super.applyContentDimensions(

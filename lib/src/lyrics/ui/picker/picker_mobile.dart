@@ -42,6 +42,7 @@ class PickerMobile extends ConsumerWidget {
     }
 
     return KSheetPinnedLayout(
+      dataVersion: view,
       header: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
