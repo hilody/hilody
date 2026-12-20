@@ -484,10 +484,13 @@ class _RenderRecedingSheet extends RenderProxyBox {
     _route = value;
     if (attached) _route._addPaintListener(_onPaintNeeded);
     markNeedsPaint();
+    markNeedsSemanticsUpdate();
   }
 
   void _onPaintNeeded() {
-    if (attached) markNeedsPaint();
+    if (!attached) return;
+    markNeedsPaint();
+    markNeedsSemanticsUpdate();
   }
 
   @override

@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody_ui/src/widgets/collections/k_menu_route.dart';
@@ -586,6 +587,95 @@ void main() {
       expect(pageBuilds, buildsBefore);
     },
   );
+
+  testWidgets(
+    'm9: semantics rect tracks receding transform when paint transform updates',
+    (t) async {
+      final handle = t.ensureSemantics();
+      try {
+        final ctx = await _pumpHost(t);
+        showKSheet<void>(
+          ctx,
+          builder: (c) => SizedBox(
+            height: 360,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: TextButton(
+                onPressed: () => Navigator.of(c, rootNavigator: true).push(
+                  _NonBlockingStackedRoute(
+                    scheme: Theme.of(c).colorScheme,
+                    builder: (_) =>
+                        const SizedBox(height: 160, child: Text('child')),
+                  ),
+                ),
+                child: const Text('parent row'),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+
+        final semBefore = _globalSemanticsRect(
+          t.getSemantics(find.text('parent row')),
+        );
+
+        await t.tap(find.text('parent row'));
+        await t.pumpAndSettle();
+
+        // Pop the non-blocking child so parent semantics is active during the
+        // reverse animation while the receding transform animates back to rest.
+        Navigator.of(ctx, rootNavigator: true).pop();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 20));
+        final semMid1 = _globalSemanticsRect(
+          t.getSemantics(find.text('parent row')),
+        );
+        final visualMid1 = t.getRect(find.text('parent row'));
+
+        await t.pump(const Duration(milliseconds: 100));
+        final semMid2 = _globalSemanticsRect(
+          t.getSemantics(find.text('parent row')),
+        );
+        final visualMid2 = t.getRect(find.text('parent row'));
+
+        expect((visualMid2.top - visualMid1.top).abs(), greaterThan(5.0));
+        expect(
+          semMid2.top - semMid1.top,
+          closeTo(visualMid2.top - visualMid1.top, 2.0),
+        );
+
+        await t.pumpAndSettle();
+        final semAfter = _globalSemanticsRect(
+          t.getSemantics(find.text('parent row')),
+        );
+        expect(semAfter.top, closeTo(semBefore.top, 1.0));
+        expect(semAfter.width, closeTo(semBefore.width, 1.0));
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
+}
+
+class _NonBlockingStackedRoute extends KStackedSheetRoute<void> {
+  _NonBlockingStackedRoute({required super.scheme, required super.builder})
+    : super(stacked: true);
+
+  @override
+  Widget buildModalBarrier() => const SizedBox.shrink();
+}
+
+Rect _globalSemanticsRect(SemanticsNode node) {
+  var rect = node.rect;
+  SemanticsNode? cur = node;
+  while (cur != null) {
+    final transform = cur.transform;
+    if (transform != null) {
+      rect = MatrixUtils.transformRect(transform, rect);
+    }
+    cur = cur.parent;
+  }
+  return rect;
 }
 
 class _CountingStackedRoute extends KStackedSheetRoute<void> {
