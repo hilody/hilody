@@ -254,8 +254,7 @@ void main() {
       await pumpMenu(tester);
       expect(find.text('Add to playlist…'), findsOneWidget);
       // A song that cannot play has no queue footer.
-      expect(find.text('Play next'), findsNothing);
-      expect(find.text('Add to queue'), findsNothing);
+      expect(find.byType(KMenuActionBar), findsNothing);
     });
 
     testWidgets('the card recovers when the plugin comes back', (tester) async {

@@ -110,7 +110,10 @@ void main() {
           expect(app.rig.base, favoritesPath, reason: 'not the Online tab');
           expect(app.rig.favoritesPage, findsOneWidget);
           expect(find.byType(KOverlayPageScope), findsNothing);
-          expect(find.text('Play next'), findsNothing);
+          expect(
+            find.byType(KMenuActionBar, skipOffstage: false),
+            findsNothing,
+          );
           expect(listOffset(tester, app.rig), at, reason: 'scroll kept');
           expect(navigator.userGestureInProgress, isFalse);
           expect(tester.takeException(), isNull);

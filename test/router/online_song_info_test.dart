@@ -42,11 +42,20 @@ void main() {
 
         await openInfoFromMenu(tester, app.rig, songTitle);
         expect(find.byType(KOverlayPageScope), findsOneWidget);
+        expect(
+          find.byType(KMenuActionBar, skipOffstage: false),
+          findsOneWidget,
+          reason: 'menu below',
+        );
         await tester.tap(link('Drake'));
         await tester.pumpAndSettle();
 
         expect(find.byType(KOverlayPageScope), findsNothing);
-        expect(find.text('Play next'), findsNothing, reason: 'menu closed');
+        expect(
+          find.byType(KMenuActionBar, skipOffstage: false),
+          findsNothing,
+          reason: 'menu closed',
+        );
         expect(app.rig.pushed, [OnlineLocations.artist(app.installId, 'a1')]);
         final page = tester.widget<OnlineArtistPage>(app.rig.artistPage);
         expect(page.nameHint, 'Drake');
@@ -57,7 +66,7 @@ void main() {
         expect(app.rig.pushed, isEmpty);
         expect(app.rig.favoritesPage, findsOneWidget);
         expect(find.byType(KOverlayPageScope), findsNothing);
-        expect(find.text('Play next'), findsNothing);
+        expect(find.byType(KMenuActionBar, skipOffstage: false), findsNothing);
         expect(listOffset(tester, app.rig), at, reason: 'scroll position kept');
         app.expectQuiet();
         await unmountApp(tester);
