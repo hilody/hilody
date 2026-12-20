@@ -48,13 +48,21 @@ class KSheetPinnedLayout extends StatefulWidget {
 
 class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
   final GlobalKey _headerKey = GlobalKey();
-  ScrollController _pinnedController = _OneShotScrollController();
-  ScrollController _unpinnedController = _OneShotScrollController();
+  late ScrollController _pinnedController = _OneShotScrollController(
+    onFreshAttach: _resetBottomAnchor,
+  );
+  late ScrollController _unpinnedController = _OneShotScrollController(
+    onFreshAttach: _resetBottomAnchor,
+  );
   bool? _lastPinned;
   bool _anchoredAtBottom = false;
   double _lastHeaderHeight = 0;
   double? _measuredHeaderHeight;
   bool _headerResyncScheduled = false;
+
+  void _resetBottomAnchor() {
+    _anchoredAtBottom = false;
+  }
 
   @override
   void dispose() {
@@ -91,6 +99,15 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
       _lastHeaderHeight = box.size.height;
     }
     return _lastHeaderHeight;
+  }
+
+  bool _onScrollMetricsNotification(ScrollMetricsNotification notification) {
+    if (notification.depth != 0) return false;
+    final metrics = notification.metrics;
+    if (metrics.hasContentDimensions && metrics.maxScrollExtent <= 0) {
+      _anchoredAtBottom = false;
+    }
+    return false;
   }
 
   bool _onScrollNotification(ScrollNotification notification) {
@@ -164,55 +181,60 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
         child: widget.header,
       ),
     );
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onScrollNotification,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final pinned =
-              !constraints.hasBoundedHeight ||
-              constraints.maxHeight >= threshold;
-          if (_lastPinned != null && _lastPinned != pinned) {
-            final headerHeight = _currentHeaderHeight();
-            final newViewportHeight = constraints.hasBoundedHeight
-                ? constraints.maxHeight
-                : 0.0;
-            final target = _transferOffset(
-              toPinned: pinned,
-              newViewportHeight: newViewportHeight,
-              headerHeight: headerHeight,
-            );
-            if (pinned) {
-              _disposeController(_pinnedController);
-              _pinnedController = _OneShotScrollController(
-                initialScrollOffset: target,
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: _onScrollMetricsNotification,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScrollNotification,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final pinned =
+                !constraints.hasBoundedHeight ||
+                constraints.maxHeight >= threshold;
+            if (_lastPinned != null && _lastPinned != pinned) {
+              final headerHeight = _currentHeaderHeight();
+              final newViewportHeight = constraints.hasBoundedHeight
+                  ? constraints.maxHeight
+                  : 0.0;
+              final target = _transferOffset(
+                toPinned: pinned,
+                newViewportHeight: newViewportHeight,
+                headerHeight: headerHeight,
               );
-            } else {
-              _disposeController(_unpinnedController);
-              _unpinnedController = _OneShotScrollController(
-                initialScrollOffset: target,
+              if (pinned) {
+                _disposeController(_pinnedController);
+                _pinnedController = _OneShotScrollController(
+                  initialScrollOffset: target,
+                  onFreshAttach: _resetBottomAnchor,
+                );
+              } else {
+                _disposeController(_unpinnedController);
+                _unpinnedController = _OneShotScrollController(
+                  initialScrollOffset: target,
+                  onFreshAttach: _resetBottomAnchor,
+                );
+              }
+            }
+            _lastPinned = pinned;
+            if (pinned) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  keyedHeader,
+                  Expanded(
+                    child: widget.pinnedBuilder(context, _pinnedController),
+                  ),
+                ],
               );
             }
-          }
-          _lastPinned = pinned;
-          if (pinned) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                keyedHeader,
-                Expanded(
-                  child: widget.pinnedBuilder(context, _pinnedController),
-                ),
+            return CustomScrollView(
+              controller: _unpinnedController,
+              slivers: [
+                SliverToBoxAdapter(child: keyedHeader),
+                ...widget.unpinnedSliversBuilder(context),
               ],
             );
-          }
-          return CustomScrollView(
-            controller: _unpinnedController,
-            slivers: [
-              SliverToBoxAdapter(child: keyedHeader),
-              ...widget.unpinnedSliversBuilder(context),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -220,13 +242,16 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
 
 /// Applies its [initialScrollOffset] only to the first [ScrollPosition] that
 /// attaches, so remounting a list (e.g. results -> empty -> new results) starts
-/// at the top instead of reapplying an earlier threshold-transfer offset.
+/// at the top instead of reapplying an earlier threshold-transfer offset, and
+/// notifies [onFreshAttach] so any bottom anchor scoped to the previous list is
+/// cleared.
 class _OneShotScrollController extends ScrollController {
-  _OneShotScrollController({double initialScrollOffset = 0})
+  _OneShotScrollController({double initialScrollOffset = 0, this.onFreshAttach})
     : _pendingOffset = initialScrollOffset,
       super(keepScrollOffset: false);
 
   double? _pendingOffset;
+  final VoidCallback? onFreshAttach;
 
   @override
   ScrollPosition createScrollPosition(
@@ -234,12 +259,13 @@ class _OneShotScrollController extends ScrollController {
     ScrollContext context,
     ScrollPosition? oldPosition,
   ) {
-    final offset = _pendingOffset ?? 0.0;
+    final pending = _pendingOffset;
     _pendingOffset = null;
+    if (pending == null) onFreshAttach?.call();
     return ScrollPositionWithSingleContext(
       physics: physics,
       context: context,
-      initialPixels: offset,
+      initialPixels: pending ?? 0.0,
       keepScrollOffset: keepScrollOffset,
       oldPosition: oldPosition,
       debugLabel: debugLabel,

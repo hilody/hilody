@@ -253,6 +253,74 @@ void main() {
   );
 
   testWidgets(
+    'P2: bottom anchor from list A resets when mounting fresh list B (A bottom -> empty -> B 500 -> shrink 180 keeps B 0)',
+    (tester) async {
+      Widget build(double height, {required String mode}) => MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            height: height,
+            child: KSheetPinnedLayout(
+              header: const SizedBox(height: 100, child: Text('Pinned Header')),
+              pinnedBuilder: (_, scrollController) {
+                if (mode == 'empty') return const Center(child: Text('Empty'));
+                return ListView.builder(
+                  controller: scrollController,
+                  itemCount: 30,
+                  itemBuilder: (_, i) =>
+                      SizedBox(height: 48, child: Text('$mode $i')),
+                );
+              },
+              unpinnedSliversBuilder: (_) {
+                if (mode == 'empty') {
+                  return const [
+                    SliverToBoxAdapter(child: Center(child: Text('Empty'))),
+                  ];
+                }
+                return [
+                  SliverList.builder(
+                    itemCount: 30,
+                    itemBuilder: (_, i) =>
+                        SizedBox(height: 48, child: Text('$mode $i')),
+                  ),
+                ];
+              },
+            ),
+          ),
+        ),
+      );
+
+      // Start pinned with A and scroll all the way to the bottom.
+      await tester.pumpWidget(build(500, mode: 'A'));
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.text('A 29'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('A 29'));
+      await tester.pump();
+      expect(find.text('A 29').hitTestable(), findsOneWidget);
+
+      // Switch to empty/loading, then mount fresh list B at 500 dp without scrolling B.
+      await tester.pumpWidget(build(500, mode: 'empty'));
+      await tester.pump();
+      expect(find.text('Empty'), findsOneWidget);
+
+      await tester.pumpWidget(build(500, mode: 'B'));
+      await tester.pump();
+      expect(find.text('B 0').hitTestable(), findsOneWidget);
+
+      // Shrink below threshold to 180 dp without scrolling B: B 0 stays visible.
+      await tester.pumpWidget(build(180, mode: 'B'));
+      await tester.pump();
+      expect(find.byType(CustomScrollView), findsOneWidget);
+      expect(find.text('B 0').hitTestable(), findsOneWidget);
+      expect(find.text('B 29'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'm3: pin threshold tracks measured header height plus scaled minBodyHeight without oscillating',
     (tester) async {
       Widget build(double height, double textScale) => MaterialApp(
