@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/ai/ui/chat_host.dart';
+import 'package:hilody/src/database/database.dart' show TrackStatus;
+import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/library/ui/selection/selection_panel.dart';
@@ -242,6 +244,86 @@ void main() {
       host.container.read(librarySelectionProvider.notifier).clear();
       await tester.pump();
       await tester.pump(const Duration(seconds: 3));
+    },
+  );
+
+  testWidgets(
+    'unfavorite remote track from chat queue sheet opens confirmWithCheck centered with 1 dark barrier and Mochy parent recede',
+    (tester) async {
+      late final UiHost host;
+      host = await pumpPlayerPanel(
+        tester,
+        play: false,
+        overrides: [
+          chatHostProvider.overrideWith(
+            (ref) => ChatHostShell(ref, () => host.router!),
+          ),
+        ],
+        rootRoutes: [
+          GoRoute(
+            path: '/chat',
+            builder: (_, _) => const Scaffold(body: Text('conversation')),
+          ),
+        ],
+      );
+      await host.run(tester, () async {
+        final trackId = host.h.tracks.first;
+        await host.h.db.customStatement(
+          'UPDATE tracks SET status = ? WHERE id = ?',
+          [TrackStatus.remote, trackId.value],
+        );
+        await host.container
+            .read(playlistStoreProvider)
+            .addToPlaylists(
+              tracks: [trackId],
+              playlistUids: [PlaylistUids.favorites],
+            );
+        await host.h.play();
+      });
+      await openNowPlaying(tester);
+      unawaited(host.router!.push('/chat'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      host.container.read(chatHostProvider).openQueue();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await settleIo(tester);
+
+      final sheets = find.byType(BottomSheet);
+      expect(sheets, findsOneWidget);
+      final queueWidth = tester.getRect(sheets.first).width;
+
+      // Tap filled heart on the remote track row to open confirmWithCheck.
+      final heart = find
+          .descendant(
+            of: find.byType(QueueRow).first,
+            matching: find.byIcon(KIcons.heartFilled),
+          )
+          .first;
+      await tester.tap(heart);
+      await pumpUntil(
+        tester,
+        () => find.byType(AlertDialog).evaluate().isNotEmpty,
+        what: 'unfavorite confirm dialog',
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(sheets, findsOneWidget);
+      expect(_dimBarriers(tester), hasLength(1));
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(queueWidth * KModal.sheetRecedeScale, 0.5),
+      );
+
+      // Cancel closes only the dialog; Chat Queue sheet un-recedes.
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(sheets, findsOneWidget);
+      expect(tester.getRect(sheets.first).width, closeTo(queueWidth, 0.5));
     },
   );
 }
