@@ -246,6 +246,35 @@ DBusAddress? resolveSessionBusAddress({
   return null;
 }
 
+/// Whether [error] is a known D-Bus/socket/address failure that should be
+/// isolated as a transient bus error rather than rethrown as a programming bug.
+bool _isKnownBusError(Object error) {
+  if (error is DBusMethodResponseException ||
+      error is DBusClosedException ||
+      error is DBusReplySignatureException ||
+      error is DBusSignalSignatureException ||
+      error is DBusPropertySignatureException ||
+      error is SocketException ||
+      error is OSError ||
+      error is TimeoutException ||
+      error is FormatException) {
+    return true;
+  }
+  // dbus 0.8.0 throws plain Strings for RemoveMatch mismatches, address
+  // transport errors, and unsupported auth mechanisms.
+  if (error is String) {
+    return error.startsWith('Attempted to remove match') ||
+        error.contains('D-Bus address') ||
+        error.startsWith('Failed to resolve host') ||
+        error.startsWith('Unable to determine') ||
+        error.startsWith("'Unable to determine") ||
+        error.startsWith('Invalid port number') ||
+        error.startsWith('Authentication not supported') ||
+        error == 'Unknown response type';
+  }
+  return false;
+}
+
 class _PendingRead {
   _PendingRead({required this.completer, required this.timer});
 
@@ -336,9 +365,23 @@ class DBusPortalAccentSource implements PortalAccentSource {
     final busZone = ownerZone.fork(
       specification: ZoneSpecification(
         handleUncaughtError: (self, parent, zone, error, stackTrace) {
+          if (_isKnownBusError(error)) {
+            ownerZone.run(() {
+              _handleAsyncBusError(session, error, stackTrace);
+            });
+            return;
+          }
           ownerZone.run(() {
-            _handleAsyncBusError(session, error, stackTrace);
+            _log.severe(
+              'unexpected portal D-Bus zone error: ${error.runtimeType}',
+              error,
+              stackTrace,
+            );
+            if (!_closed && !session.invalidated) {
+              _resetSessionInBackground(session);
+            }
           });
+          parent.handleUncaughtError(zone, error, stackTrace);
         },
       ),
     );
@@ -414,16 +457,51 @@ class DBusPortalAccentSource implements PortalAccentSource {
       }
       _log.fine('portal ReadOne transient D-Bus error: ${e.errorName}');
       return PortalAccentTransientError(e.errorName);
-    } on Object catch (e, st) {
-      _log.fine('portal ReadOne bus failure: ${e.runtimeType}', e, st);
-      // A failed or timed-out connect leaves dbus 0.8.0's _connectCompleter
-      // stuck forever; discard this client and its subscription so the next
-      // refresh creates a fresh session and re-subscribes cleanly.
+    } on DBusClosedException catch (e, st) {
+      return _handleTransientBusFailure(session, e, st);
+    } on DBusReplySignatureException catch (e, st) {
+      return _handleTransientBusFailure(session, e, st);
+    } on DBusSignalSignatureException catch (e, st) {
+      return _handleTransientBusFailure(session, e, st);
+    } on DBusPropertySignatureException catch (e, st) {
+      return _handleTransientBusFailure(session, e, st);
+    } on SocketException catch (e, st) {
+      return _handleTransientBusFailure(session, e, st);
+    } on OSError catch (e, st) {
+      return _handleTransientBusFailure(session, e, st);
+    } on TimeoutException catch (e, st) {
+      return _handleTransientBusFailure(session, e, st);
+    } on FormatException catch (e, st) {
+      return _handleTransientBusFailure(session, e, st);
+    } on String catch (e, st) {
+      if (_isKnownBusError(e)) {
+        return _handleTransientBusFailure(session, e, st);
+      }
+      _log.severe('unexpected portal ReadOne error: ${e.runtimeType}', e, st);
       if (session != null) {
         _resetSessionInBackground(session);
       }
-      return PortalAccentTransientError('${e.runtimeType}');
+      rethrow;
     }
+  }
+
+  PortalAccentTransientError _handleTransientBusFailure(
+    _PortalClientSession? session,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    _log.fine(
+      'portal ReadOne bus failure: ${error.runtimeType}',
+      error,
+      stackTrace,
+    );
+    // A failed or timed-out connect leaves dbus 0.8.0's _connectCompleter
+    // stuck forever; discard this client and its subscription so the next
+    // refresh creates a fresh session and re-subscribes cleanly.
+    if (session != null) {
+      _resetSessionInBackground(session);
+    }
+    return PortalAccentTransientError('${error.runtimeType}');
   }
 
   Future<DBusMethodSuccessResponse?> _callReadOne(
@@ -447,55 +525,82 @@ class DBusPortalAccentSource implements PortalAccentSource {
     session.activeRead = pending;
 
     final ownerZone = Zone.current;
+    final Future<DBusMethodSuccessResponse> callFuture;
+    try {
+      callFuture = session.busZone.run(
+        () => session.client.callMethod(
+          destination: portalBusName,
+          path: DBusObjectPath(portalObjectPath),
+          interface: portalSettingsInterface,
+          name: 'ReadOne',
+          values: const [
+            DBusString(portalAppearanceNamespace),
+            DBusString(portalAccentColorKey),
+          ],
+          replySignature: DBusSignature('v'),
+        ),
+      );
+    } catch (e, st) {
+      timer.cancel();
+      if (identical(session.activeRead, pending)) {
+        session.activeRead = null;
+      }
+      if (!_isKnownBusError(e)) {
+        _log.severe(
+          'unexpected portal ReadOne sync error: ${e.runtimeType}',
+          e,
+          st,
+        );
+        _resetSessionInBackground(session);
+      }
+      rethrow;
+    }
+
     session.busZone.run(() {
-      session.client
-          .callMethod(
-            destination: portalBusName,
-            path: DBusObjectPath(portalObjectPath),
-            interface: portalSettingsInterface,
-            name: 'ReadOne',
-            values: const [
-              DBusString(portalAppearanceNamespace),
-              DBusString(portalAccentColorKey),
-            ],
-            replySignature: DBusSignature('v'),
-          )
-          .then(
-            (value) {
-              ownerZone.run(() {
-                timer.cancel();
-                if (identical(session.activeRead, pending)) {
-                  session.activeRead = null;
-                }
-                if (_closed ||
-                    session.invalidated ||
-                    !identical(_session, session)) {
-                  unawaited(_closeClientSafely(session));
-                  if (!completer.isCompleted) completer.complete(null);
-                  return;
-                }
-                if (!completer.isCompleted) completer.complete(value);
-              });
-            },
-            onError: (Object error, StackTrace stackTrace) {
-              ownerZone.run(() {
-                timer.cancel();
-                if (identical(session.activeRead, pending)) {
-                  session.activeRead = null;
-                }
-                if (_closed ||
-                    session.invalidated ||
-                    !identical(_session, session)) {
-                  unawaited(_closeClientSafely(session));
-                  if (!completer.isCompleted) completer.complete(null);
-                  return;
-                }
-                if (!completer.isCompleted) {
-                  completer.completeError(error, stackTrace);
-                }
-              });
-            },
-          );
+      callFuture.then(
+        (value) {
+          ownerZone.run(() {
+            timer.cancel();
+            if (identical(session.activeRead, pending)) {
+              session.activeRead = null;
+            }
+            if (_closed ||
+                session.invalidated ||
+                !identical(_session, session)) {
+              unawaited(_closeClientSafely(session));
+              if (!completer.isCompleted) completer.complete(null);
+              return;
+            }
+            if (!completer.isCompleted) completer.complete(value);
+          });
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          ownerZone.run(() {
+            timer.cancel();
+            if (identical(session.activeRead, pending)) {
+              session.activeRead = null;
+            }
+            if (_closed ||
+                session.invalidated ||
+                !identical(_session, session)) {
+              unawaited(_closeClientSafely(session));
+              if (!completer.isCompleted) completer.complete(null);
+              return;
+            }
+            if (!_isKnownBusError(error)) {
+              _log.severe(
+                'unexpected portal ReadOne error: ${error.runtimeType}',
+                error,
+                stackTrace,
+              );
+              _resetSessionInBackground(session);
+            }
+            if (!completer.isCompleted) {
+              completer.completeError(error, stackTrace);
+            }
+          });
+        },
+      );
     });
     return completer.future;
   }
@@ -553,11 +658,23 @@ class DBusPortalAccentSource implements PortalAccentSource {
         },
         onError: (Object error, StackTrace stackTrace) {
           ownerZone.run(() {
-            _log.fine(
-              'portal accent signal error: ${error.runtimeType}',
+            if (_isKnownBusError(error)) {
+              _log.fine(
+                'portal accent signal error: ${error.runtimeType}',
+                error,
+                stackTrace,
+              );
+              return;
+            }
+            _log.severe(
+              'unexpected portal accent signal error: ${error.runtimeType}',
               error,
               stackTrace,
             );
+            if (!_closed && !session.invalidated) {
+              _resetSessionInBackground(session);
+            }
+            ownerZone.handleUncaughtError(error, stackTrace);
           });
         },
         onDone: () {
@@ -625,11 +742,20 @@ class DBusPortalAccentSource implements PortalAccentSource {
       unawaited(
         sub.cancel().catchError((Object e, StackTrace st) {
           ownerZone.run(() {
-            _log.fine(
-              'portal D-Bus signal cancel failed: ${e.runtimeType}',
+            if (_isKnownBusError(e)) {
+              _log.fine(
+                'portal D-Bus signal cancel failed: ${e.runtimeType}',
+                e,
+                st,
+              );
+              return;
+            }
+            _log.severe(
+              'unexpected portal D-Bus signal cancel error: ${e.runtimeType}',
               e,
               st,
             );
+            ownerZone.handleUncaughtError(e, st);
           });
         }),
       );
@@ -650,11 +776,20 @@ class DBusPortalAccentSource implements PortalAccentSource {
         },
         onError: (Object e, StackTrace st) {
           ownerZone.run(() {
-            _log.fine(
-              'portal D-Bus client close failed: ${e.runtimeType}',
-              e,
-              st,
-            );
+            if (_isKnownBusError(e)) {
+              _log.fine(
+                'portal D-Bus client close failed: ${e.runtimeType}',
+                e,
+                st,
+              );
+            } else {
+              _log.severe(
+                'unexpected portal D-Bus client close error: ${e.runtimeType}',
+                e,
+                st,
+              );
+              ownerZone.handleUncaughtError(e, st);
+            }
             if (!completer.isCompleted) completer.complete();
           });
         },

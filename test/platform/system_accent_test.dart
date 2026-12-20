@@ -346,6 +346,22 @@ class _SilentSocketServer {
   Future<void> close() => _server.close();
 }
 
+class _ThrowingValuesSignal extends DBusSignal {
+  _ThrowingValuesSignal(this._error)
+    : super(
+        sender: portalBusName,
+        path: DBusObjectPath(portalObjectPath),
+        interface: portalSettingsInterface,
+        name: 'SettingChanged',
+        values: const [],
+      );
+
+  final Error _error;
+
+  @override
+  List<DBusValue> get values => throw _error;
+}
+
 DBusSignal _settingChanged(List<DBusValue> values) => DBusSignal(
   sender: portalBusName,
   path: DBusObjectPath(portalObjectPath),
@@ -1303,6 +1319,151 @@ void main() {
         await tester.pump();
         expect(result3, PortalAccentColor(0xFF00FF00));
 
+        var closed = false;
+        unawaited(source.close().then((_) => closed = true));
+        await tester.pump();
+        expect(closed, isTrue);
+      },
+    );
+
+    test('F4/N5: busZone isolates AddMatch error but forwards StateError in signal callback to parent zone', () async {
+      final uncaughtErrors = <Object>[];
+      final clients = <_FakeDBusClient>[];
+      final streams = <DBusClient, _FakeSignalStream>{};
+      final bodyDone = Completer<void>();
+
+      runZonedGuarded(
+        () async {
+          try {
+            final source = DBusPortalAccentSource(
+              createClient: () {
+                final index = clients.length;
+                final client = _FakeDBusClient(
+                  onCallMethod: (_, _, _, name, _, _) {
+                    if (name == 'ReadOne') {
+                      return Future.value(_rgbReply(0.2, 0.4, 0.6));
+                    }
+                    return Future.value(DBusMethodSuccessResponse());
+                  },
+                );
+                clients.add(client);
+                if (index == 0) {
+                  // Client 0 uses default DBusSignalStream so AddMatch runs in busZone.
+                } else {
+                  streams[client] = _FakeSignalStream();
+                }
+                return client;
+              },
+              createSignalStream: (client) {
+                final fakeStream = streams[client];
+                if (fakeStream != null) return fakeStream;
+                // Client 0: emit an unawaited AddMatch DBus error in busZone.
+                scheduleMicrotask(() {
+                  throw _dbusError('org.freedesktop.DBus.Error.AccessDenied');
+                });
+                return _FakeSignalStream();
+              },
+            );
+
+            final sub = source.changes.listen((_) {});
+            addTearDown(sub.cancel);
+            addTearDown(source.close);
+
+            // Client 0: AddMatch error in busZone is isolated and resets client 0.
+            expect(await source.read(), PortalAccentColor(0xFF336699));
+            await pumpEventQueue();
+            expect(clients.length, 1);
+            expect(clients[0].closed, isTrue);
+            expect(uncaughtErrors, isEmpty);
+
+            // Client 1: StateError thrown inside the signal callback cleans up
+            // session 1 and propagates to the parent zone error handler.
+            expect(await source.read(), PortalAccentColor(0xFF336699));
+            await pumpEventQueue();
+            expect(clients.length, 2);
+            expect(clients[1].closed, isFalse);
+
+            streams[clients[1]]!.emit(
+              _ThrowingValuesSignal(StateError('signal callback bug')),
+            );
+            await pumpEventQueue();
+            expect(clients[1].closed, isTrue);
+            expect(uncaughtErrors, hasLength(1));
+            expect(uncaughtErrors.single, isA<StateError>());
+            bodyDone.complete();
+          } on Object catch (e, st) {
+            bodyDone.completeError(e, st);
+          }
+        },
+        (error, _) {
+          uncaughtErrors.add(error);
+        },
+      );
+
+      await bodyDone.future;
+      expect(uncaughtErrors, hasLength(1));
+      expect(uncaughtErrors.single, isA<StateError>());
+    });
+
+    testWidgets(
+      'F4: synchronous and asynchronous callMethod errors cancel read timer and propagate non-bus errors (fakeAsync)',
+      (tester) async {
+        final clients = <_FakeDBusClient>[];
+        var step = 0;
+        final source = DBusPortalAccentSource(
+          createClient: () {
+            final client = _FakeDBusClient(
+              onCallMethod: (_, _, _, name, _, _) {
+                if (name != 'ReadOne') {
+                  return Future.value(DBusMethodSuccessResponse());
+                }
+                switch (step++) {
+                  case 0:
+                    throw const SocketException('sync socket failure');
+                  case 1:
+                    throw StateError('sync programming bug');
+                  default:
+                    return Future.error(StateError('async programming bug'));
+                }
+              },
+            );
+            clients.add(client);
+            return client;
+          },
+        );
+
+        // Step 0: sync SocketException cancels timer, resets client 0, returns transient.
+        PortalAccentReadResult? syncSocketResult;
+        unawaited(source.read().then((r) => syncSocketResult = r));
+        await tester.pump();
+        expect(syncSocketResult, isA<PortalAccentTransientError>());
+        expect(clients[0].closed, isTrue);
+
+        // Step 1: sync StateError cancels timer, resets client 1, and propagates StateError.
+        Object? syncBug;
+        unawaited(
+          source.read().then<void>(
+            (_) {},
+            onError: (Object e, StackTrace _) => syncBug = e,
+          ),
+        );
+        await tester.pump();
+        expect(syncBug, isA<StateError>());
+        expect(clients[1].closed, isTrue);
+
+        // Step 2: async StateError cancels timer, resets client 2, and propagates StateError.
+        Object? asyncBug;
+        unawaited(
+          source.read().then<void>(
+            (_) {},
+            onError: (Object e, StackTrace _) => asyncBug = e,
+          ),
+        );
+        await tester.pump();
+        expect(asyncBug, isA<StateError>());
+        expect(clients[2].closed, isTrue);
+
+        // Close source cleanly; testWidgets asserts zero leaked 3s read timers.
         var closed = false;
         unawaited(source.close().then((_) => closed = true));
         await tester.pump();

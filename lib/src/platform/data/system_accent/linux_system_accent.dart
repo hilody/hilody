@@ -75,7 +75,7 @@ class LinuxSystemAccent extends SystemAccentHolder {
         case PortalAccentTransientError(:final detail):
           _log.fine('portal accent read deferred: $detail');
       }
-    } on Object catch (e, st) {
+    } on Exception catch (e, st) {
       _log.fine(
         'portal accent read failed transiently: ${e.runtimeType}',
         e,
