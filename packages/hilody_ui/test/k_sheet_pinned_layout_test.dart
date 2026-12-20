@@ -180,6 +180,76 @@ void main() {
   );
 
   testWidgets(
+    'P2: bottom anchor holds across viewport shrinks (180 -> 500 -> 200 -> 180 -> 110) until user scrolls away',
+    (tester) async {
+      Widget build(double height) => MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            height: height,
+            child: KSheetPinnedLayout(
+              header: const SizedBox(height: 100, child: Text('Pinned Header')),
+              pinnedBuilder: (_, scrollController) => ListView.builder(
+                controller: scrollController,
+                itemCount: 30,
+                itemBuilder: (_, i) =>
+                    SizedBox(height: 48, child: Text('Row $i')),
+              ),
+              unpinnedSliversBuilder: (_) => [
+                SliverList.builder(
+                  itemCount: 30,
+                  itemBuilder: (_, i) =>
+                      SizedBox(height: 48, child: Text('Row $i')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+
+      // Scroll to bottom at 180 dp (unpinned).
+      await tester.pumpWidget(build(180));
+      await tester.scrollUntilVisible(
+        find.text('Row 29'),
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Row 29'));
+      await tester.pump();
+      expect(find.text('Row 29').hitTestable(), findsOneWidget);
+
+      // 180 -> 500 (pinned) -> 200 (still pinned) -> 180 (unpinned) -> 110 (still unpinned):
+      // Row 29 must remain hit-testable at every step.
+      for (final h in [500.0, 200.0, 180.0, 110.0]) {
+        await tester.pumpWidget(build(h));
+        await tester.pump();
+        expect(
+          find.text('Row 29').hitTestable(),
+          findsOneWidget,
+          reason: 'Row 29 should stay hit-testable at viewport height $h',
+        );
+      }
+
+      // Scrolling away from the bottom releases the anchor: further shrinks do
+      // not snap back to Row 29.
+      await tester.pumpWidget(build(500));
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.text('Row 0'),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pump();
+      expect(find.text('Row 0').hitTestable(), findsOneWidget);
+
+      await tester.pumpWidget(build(200));
+      await tester.pump();
+      expect(find.text('Row 0').hitTestable(), findsOneWidget);
+      expect(find.text('Row 29'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'remounted pinned list after a layout flip starts at top instead of reusing stale transfer offset',
     (tester) async {
       Widget build(double height, {required String mode}) => MaterialApp(

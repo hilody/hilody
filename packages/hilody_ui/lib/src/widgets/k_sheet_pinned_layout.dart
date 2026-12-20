@@ -50,9 +50,11 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
   final GlobalKey _headerKey = GlobalKey();
   late ScrollController _pinnedController = _OneShotScrollController(
     onFreshAttach: _resetBottomAnchor,
+    isAnchoredAtBottom: () => _anchoredAtBottom,
   );
   late ScrollController _unpinnedController = _OneShotScrollController(
     onFreshAttach: _resetBottomAnchor,
+    isAnchoredAtBottom: () => _anchoredAtBottom,
   );
   bool? _lastPinned;
   bool _anchoredAtBottom = false;
@@ -205,12 +207,14 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
                 _pinnedController = _OneShotScrollController(
                   initialScrollOffset: target,
                   onFreshAttach: _resetBottomAnchor,
+                  isAnchoredAtBottom: () => _anchoredAtBottom,
                 );
               } else {
                 _disposeController(_unpinnedController);
                 _unpinnedController = _OneShotScrollController(
                   initialScrollOffset: target,
                   onFreshAttach: _resetBottomAnchor,
+                  isAnchoredAtBottom: () => _anchoredAtBottom,
                 );
               }
             }
@@ -246,12 +250,16 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
 /// notifies [onFreshAttach] so any bottom anchor scoped to the previous list is
 /// cleared.
 class _OneShotScrollController extends ScrollController {
-  _OneShotScrollController({double initialScrollOffset = 0, this.onFreshAttach})
-    : _pendingOffset = initialScrollOffset,
-      super(keepScrollOffset: false);
+  _OneShotScrollController({
+    double initialScrollOffset = 0,
+    this.onFreshAttach,
+    required this.isAnchoredAtBottom,
+  }) : _pendingOffset = initialScrollOffset,
+       super(keepScrollOffset: false);
 
   double? _pendingOffset;
   final VoidCallback? onFreshAttach;
+  final bool Function() isAnchoredAtBottom;
 
   @override
   ScrollPosition createScrollPosition(
@@ -262,14 +270,58 @@ class _OneShotScrollController extends ScrollController {
     final pending = _pendingOffset;
     _pendingOffset = null;
     if (pending == null) onFreshAttach?.call();
-    return ScrollPositionWithSingleContext(
+    return _AnchoredScrollPosition(
       physics: physics,
       context: context,
       initialPixels: pending ?? 0.0,
       keepScrollOffset: keepScrollOffset,
       oldPosition: oldPosition,
       debugLabel: debugLabel,
+      isAnchoredAtBottom: isAnchoredAtBottom,
     );
+  }
+}
+
+class _AnchoredScrollPosition extends ScrollPositionWithSingleContext {
+  _AnchoredScrollPosition({
+    required super.physics,
+    required super.context,
+    super.initialPixels,
+    super.keepScrollOffset,
+    super.oldPosition,
+    super.debugLabel,
+    required this.isAnchoredAtBottom,
+  });
+
+  final bool Function() isAnchoredAtBottom;
+  bool _viewportChanged = false;
+
+  @override
+  bool applyViewportDimension(double viewportDimension) {
+    final prev = hasViewportDimension ? this.viewportDimension : null;
+    final accepted = super.applyViewportDimension(viewportDimension);
+    if (prev != null && (prev - viewportDimension).abs() > 0.5) {
+      _viewportChanged = true;
+    }
+    return accepted;
+  }
+
+  @override
+  bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
+    final anchored = _viewportChanged;
+    _viewportChanged = false;
+    final accepted = super.applyContentDimensions(
+      minScrollExtent,
+      maxScrollExtent,
+    );
+    if (anchored &&
+        isAnchoredAtBottom() &&
+        maxScrollExtent > 0 &&
+        (pixels - maxScrollExtent).abs() > 0.5) {
+      correctPixels(maxScrollExtent);
+      return false;
+    }
+    return accepted;
   }
 }
 
