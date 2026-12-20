@@ -2,18 +2,29 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/library/domain/history/history_models.dart';
+import 'package:hilody/src/library/domain/history/history_ranges.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
+import 'package:hilody/src/library/state/saved_queues/saved_queue_providers.dart';
 import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
+import 'package:hilody/src/library/ui/history/history_menus.dart';
+import 'package:hilody/src/library/ui/most_played/most_played_menus.dart';
 import 'package:hilody/src/library/ui/playlists/dialogs/playlist_name_dialog.dart';
 import 'package:hilody/src/library/ui/playlists/menu/playlist_menu.dart';
+import 'package:hilody/src/library/ui/saved_queues/saved_queue_menu.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/fake_playback_commands.dart';
+import '../saved_queues/support/fake_saved_queue_store.dart';
 import '../support/detail_fixture.dart';
 import '../support/library_harness.dart';
 import '../support/ui_harness.dart';
@@ -23,6 +34,7 @@ Future<LibraryHarness> _pump(
   WidgetTester tester, {
   double width = 390,
   FakePlaybackCommands? playback,
+  List<Override> overrides = const [],
 }) async {
   final h = await pumpLibrary(
     tester,
@@ -30,6 +42,7 @@ Future<LibraryHarness> _pump(
     width: width,
     height: width > 1000 ? 900 : 844,
     playback: playback,
+    overrides: overrides,
   );
   await addAlbum(h, 'After Hours', 'The Weeknd', year: 2020);
   await tester.runAsync(() async {
@@ -309,6 +322,226 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
+      await unmountApp(tester);
+    },
+  );
+
+  testWidgets(
+    'I3 mobile: "Add to playlist…" row path (menu_renderer) stacks over Most played menu, Back returns, Add closes both',
+    (tester) async {
+      final h = await _pump(tester);
+      final tracks = (await tester.runAsync(
+        () => h.db.select(h.db.tracks).get(),
+      ))!;
+      final infos = (await tester.runAsync(
+        () => h.container.read(trackRowLoaderProvider)([
+          TrackId(tracks.first.id),
+        ]),
+      ))!;
+      final now = DateTime.now();
+
+      final ctx = tester.element(find.byType(SongTile).first);
+      unawaited(
+        openMostPlayedMenu(
+          ctx,
+          data: MostPlayed(
+            entries: [
+              TopEntry(
+                rank: 1,
+                track: infos.first,
+                count: 3,
+                lastPlayedAt: now.millisecondsSinceEpoch,
+              ),
+            ],
+            songs: 1,
+            plays: 3,
+          ),
+          range: const MostPlayedRange(preset: MostPlayedPreset.all),
+          today: now,
+          stale: false,
+        ),
+      );
+      await h.settle(tester);
+      await pumpMenu(tester);
+
+      final sheets = find.byType(BottomSheet);
+      expect(sheets, findsOneWidget);
+      final menuWidth = tester.getRect(sheets.first).width;
+
+      // Tap the "Add to playlist…" row (AddToPlaylistAction in menu_renderer).
+      await tester.tap(find.text('Add to playlist…'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add to playlist'), findsOneWidget);
+      expect(sheets, findsNWidgets(2));
+      expect(_dimBarriers(tester), hasLength(1));
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuWidth * KModal.sheetRecedeScale, 0.5),
+      );
+
+      // Back returns to the menu.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Add to playlist'), findsNothing);
+      expect(sheets, findsOneWidget);
+      expect(tester.getRect(sheets.first).width, closeTo(menuWidth, 0.5));
+
+      // Reopen via row, pick Road Trip, tap Add -> closes both.
+      await tester.tap(find.text('Add to playlist…'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Road Trip'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add to playlist'), findsNothing);
+      expect(sheets, findsNothing);
+      final summaries = (await tester.runAsync(
+        () => h.container.read(playlistStoreProvider).watchSummaries().first,
+      ))!;
+      expect(
+        summaries.playlists.firstWhere((p) => p.name == 'Road Trip').trackCount,
+        1,
+      );
+      await unmountApp(tester);
+    },
+  );
+
+  testWidgets(
+    'I3 mobile: History menu runOver "Add to playlist…" stacks over menu, Back returns, Add closes both',
+    (tester) async {
+      final h = await _pump(tester);
+      final tracks = (await tester.runAsync(
+        () => h.db.select(h.db.tracks).get(),
+      ))!;
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await tester.runAsync(() async {
+        await h.db
+            .into(h.db.playLog)
+            .insert(
+              PlayLogCompanion.insert(
+                uid: 'play-1',
+                trackId: tracks.first.id,
+                playedAt: now,
+                deviceId: 'test-dev',
+                updatedAt: now,
+              ),
+            );
+      });
+      await h.settle(tester);
+
+      final ctx = tester.element(find.byType(SongTile).first);
+      unawaited(openHistoryPageMenu(ctx));
+      await h.settle(tester);
+      await pumpMenu(tester);
+
+      final sheets = find.byType(BottomSheet);
+      expect(sheets, findsOneWidget);
+      final menuWidth = tester.getRect(sheets.first).width;
+
+      await tester.tap(find.text('Add to playlist…'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add to playlist'), findsOneWidget);
+      expect(sheets, findsNWidgets(2));
+      expect(_dimBarriers(tester), hasLength(1));
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuWidth * KModal.sheetRecedeScale, 0.5),
+      );
+
+      // Back returns to the history menu.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Add to playlist'), findsNothing);
+      expect(sheets, findsOneWidget);
+
+      // Reopen, pick Road Trip, tap Add -> closes both.
+      await tester.tap(find.text('Add to playlist…'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Road Trip'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add to playlist'), findsNothing);
+      expect(sheets, findsNothing);
+      final summaries = (await tester.runAsync(
+        () => h.container.read(playlistStoreProvider).watchSummaries().first,
+      ))!;
+      expect(
+        summaries.playlists.firstWhere((p) => p.name == 'Road Trip').trackCount,
+        1,
+      );
+      await unmountApp(tester);
+    },
+  );
+
+  testWidgets(
+    'I3 mobile: Saved queue menu runOver "Save as playlist…" stacks over menu, Back returns, Add closes both',
+    (tester) async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final store = FakeSavedQueueStore([
+        savedQueue('sq-1', savedAt: now, ids: [1, 2]),
+      ]);
+      final h = await _pump(
+        tester,
+        overrides: [savedQueueStoreProvider.overrideWithValue(store)],
+      );
+
+      final ctx = tester.element(find.byType(SongTile).first);
+      unawaited(openSavedQueueMenu(ctx, 'sq-1'));
+      await h.settle(tester);
+      await pumpMenu(tester);
+
+      final sheets = find.byType(BottomSheet);
+      expect(sheets, findsOneWidget);
+      final menuWidth = tester.getRect(sheets.first).width;
+
+      await tester.tap(find.text('Save as playlist…'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add to playlist'), findsOneWidget);
+      expect(sheets, findsNWidgets(2));
+      expect(_dimBarriers(tester), hasLength(1));
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuWidth * KModal.sheetRecedeScale, 0.5),
+      );
+
+      // Back returns to the saved queue menu.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Add to playlist'), findsNothing);
+      expect(sheets, findsOneWidget);
+
+      // Reopen, pick Road Trip, tap Add -> closes both.
+      await tester.tap(find.text('Save as playlist…'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Road Trip'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add to playlist'), findsNothing);
+      expect(sheets, findsNothing);
+      final summaries = (await tester.runAsync(
+        () => h.container.read(playlistStoreProvider).watchSummaries().first,
+      ))!;
+      expect(
+        summaries.playlists.firstWhere((p) => p.name == 'Road Trip').trackCount,
+        2,
+      );
       await unmountApp(tester);
     },
   );
