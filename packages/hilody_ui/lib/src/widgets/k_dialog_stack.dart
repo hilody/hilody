@@ -22,6 +22,7 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   KDesktopDialogStackMixin<dynamic>? _replacingDialog;
   KDesktopDialogStackMixin<dynamic>? _replacingDialogOwner;
   double _replaceDialogBaseRecede = 1.0;
+  double? _replaceDialogReverseScale;
 
   Animation<double>? _listenedDialogNext;
   Animation<double>? _listenedDialogReplacement;
@@ -85,6 +86,8 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
     final rep = _replacingDialog;
     if (rep != null) {
       final p = (rep.animation?.value ?? 1.0).clamp(0.0, 1.0);
+      final rev = _replaceDialogReverseScale;
+      if (rev != null) return (rev * p).clamp(0.0, 1.0);
       return (_replaceDialogBaseRecede + (1.0 - _replaceDialogBaseRecede) * p)
           .clamp(0.0, 1.0);
     }
@@ -154,6 +157,7 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
     if (_dialogDisposed || identical(_replacingDialog, replacement)) return;
     if (replacement.animation?.status == AnimationStatus.completed) return;
     _replaceDialogBaseRecede = dialogRecedeProgress;
+    _replaceDialogReverseScale = null;
     _replacingDialog?._replacingDialogOwner = null;
     _replacingDialog = replacement;
     replacement._replacingDialogOwner = this;
@@ -167,6 +171,7 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
       rep._replacingDialogOwner = null;
     }
     _replacingDialog = null;
+    _replaceDialogReverseScale = null;
   }
 
   /// Invoke from [ModalRoute.didChangePrevious].
@@ -206,7 +211,8 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
           _detachDialogReplacement();
         }
       } else if (!identical(_nextDialog, nextRoute)) {
-        if (nextRoute.isDialogReplacement && _nextDialog != null) {
+        if (dialogRecedeProgress > 0.0 ||
+            (nextRoute.isDialogReplacement && _nextDialog != null)) {
           _beginDialogReplacement(nextRoute);
         } else {
           _detachDialogReplacement();
@@ -227,7 +233,12 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   void handleDialogDidPopNext(Route<dynamic> nextRoute) {
     if (_dialogDisposed) return;
     if (identical(_replacingDialog, nextRoute)) {
-      _detachDialogReplacement();
+      final p = (_replacingDialog!.animation?.value ?? 0.0).clamp(0.0, 1.0);
+      if (p > 0.0) {
+        _replaceDialogReverseScale = dialogRecedeProgress / p;
+      } else {
+        _detachDialogReplacement();
+      }
       if (nextRoute is KDesktopDialogStackMixin<dynamic> &&
           nextRoute.isDesktopDialogSurface) {
         _nextDialog = nextRoute;

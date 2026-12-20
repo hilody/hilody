@@ -563,4 +563,115 @@ void main() {
       await parent2;
     },
   );
+
+  testWidgets(
+    'P2: pushing a new desktop child while previous child is reversing smoothly hands off parent recede without a full-size flash',
+    (tester) async {
+      final host = await pumpDesktopHost(tester);
+      final nav = Navigator.of(host, rootNavigator: true);
+
+      double parentOpacity() => tester
+          .widget<Opacity>(
+            find
+                .ancestor(
+                  of: find.text('Parent A'),
+                  matching: find.byType(Opacity),
+                )
+                .first,
+          )
+          .opacity;
+
+      double parentScale() => tester
+          .widget<Transform>(
+            find
+                .ancestor(
+                  of: find.text('Parent A'),
+                  matching: find.byType(Transform),
+                )
+                .first,
+          )
+          .transform
+          .storage[0];
+
+      late BuildContext parentContext;
+      final parentFuture = showKSheet<void>(
+        host,
+        maxWidth: KLayout.dialog,
+        builder: (ctx) {
+          parentContext = ctx;
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('Parent A'),
+          );
+        },
+      );
+      await tester.pumpAndSettle();
+
+      // Open Child B over A and settle.
+      final childB = showKSheet<void>(
+        parentContext,
+        maxWidth: KLayout.dialog,
+        builder: (_) => const Text('Child B'),
+      );
+      await tester.pumpAndSettle();
+      expect(parentOpacity(), closeTo(KModal.dialogRecedeOpacity, 0.001));
+      expect(parentScale(), closeTo(KModal.dialogRecedeScale, 0.001));
+
+      // Dismiss B and advance 40 ms into B's reverse animation.
+      nav.pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 40));
+
+      var prevOpacity = parentOpacity();
+      var prevScale = parentScale();
+      expect(prevOpacity, greaterThan(KModal.dialogRecedeOpacity));
+      expect(prevOpacity, lessThan(0.95));
+      expect(prevScale, greaterThan(KModal.dialogRecedeScale));
+      expect(prevScale, lessThan(0.995));
+
+      // Push Child C normally while B is still reversing: A must smoothly
+      // interpolate from its current recede back to full recede, never jumping
+      // to 1.0 on C's first frame or any subsequent frame.
+      final childC = showKSheet<void>(
+        parentContext,
+        maxWidth: KLayout.dialog,
+        builder: (_) => const Text('Child C'),
+      );
+      await tester.pump();
+      for (var step = 0; step < 10; step++) {
+        final op = parentOpacity();
+        final sc = parentScale();
+        expect(
+          op,
+          lessThanOrEqualTo(prevOpacity + 0.001),
+          reason: 'opacity jumped at step $step ($prevOpacity -> $op)',
+        );
+        expect(
+          sc,
+          lessThanOrEqualTo(prevScale + 0.001),
+          reason: 'scale jumped at step $step ($prevScale -> $sc)',
+        );
+        prevOpacity = op;
+        prevScale = sc;
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.pumpAndSettle();
+      await childB;
+
+      expect(find.text('Child C'), findsOneWidget);
+      expect(parentOpacity(), closeTo(KModal.dialogRecedeOpacity, 0.001));
+      expect(parentScale(), closeTo(KModal.dialogRecedeScale, 0.001));
+
+      // Closing C restores A to full size/opacity.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await childC;
+      expect(parentOpacity(), closeTo(1.0, 0.001));
+      expect(parentScale(), closeTo(1.0, 0.001));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await parentFuture;
+    },
+  );
 }
