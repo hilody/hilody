@@ -42,15 +42,16 @@ class _MapRomanizer implements Romanizer {
   };
 }
 
-class _DownloadedDictCatalog implements DictCatalog {
-  const _DownloadedDictCatalog();
+class _FixedDictCatalog implements DictCatalog {
+  const _FixedDictCatalog(this.status);
+
+  final DictStatus status;
 
   @override
-  DictStatus statusOf(ReadingLang lang) => const DictDownloaded(sizeBytes: 100);
+  DictStatus statusOf(ReadingLang lang) => status;
 
   @override
-  Stream<DictStatus> watch(ReadingLang lang) =>
-      Stream.value(const DictDownloaded(sizeBytes: 100));
+  Stream<DictStatus> watch(ReadingLang lang) => Stream.value(status);
 
   @override
   Future<void> download(ReadingLang lang) async {}
@@ -157,7 +158,9 @@ void main() {
         line: activeIndex,
         extra: [
           romanizerProvider.overrideWithValue(_MapRomanizer(readings)),
-          dictCatalogProvider.overrideWithValue(const _DownloadedDictCatalog()),
+          dictCatalogProvider.overrideWithValue(
+            const _FixedDictCatalog(DictDownloaded(sizeBytes: 100)),
+          ),
         ],
       );
       // Start with reading disabled so lines have single-row height first.
@@ -196,6 +199,72 @@ void main() {
       );
       final afterAnchorY = activeRect.top + activeRect.height * lyricsAnchor;
       expect((afterAnchorY - expectedAnchorY).abs(), lessThan(24));
+    },
+  );
+
+  testWidgets(
+    're-anchors active mid-song line after dismissing dictionary prompt',
+    (tester) async {
+      const count = 24;
+      const activeIndex = 12;
+      final lyrics = syncedLyrics(count, text: (i) => '夜空に光る星 $i');
+
+      final host = LyricsUiHost(
+        lyrics: LyricsShown(lyrics),
+        line: activeIndex - 1,
+        extra: [
+          dictCatalogProvider.overrideWithValue(
+            const _FixedDictCatalog(DictNotDownloaded()),
+          ),
+        ],
+      );
+
+      const viewportHeight = 600.0;
+      await host.pump(
+        tester,
+        SizedBox(
+          height: viewportHeight,
+          child: SyncedLyricsView(
+            lyrics: lyrics,
+            lineSize: 25,
+            sidePadding: 24,
+            viewportHeight: viewportHeight,
+            dim: LyricsDim.light,
+            align: LyricsAlign.start,
+            autoReturn: LyricsAutoReturn.off,
+            trackId: const TrackId(1),
+          ),
+        ),
+        size: const Size(400, viewportHeight),
+        disableAnimations: true,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dismiss'), findsOneWidget);
+
+      // Advance playback while the prompt is visible so the active line is
+      // anchored inside the reduced list viewport before dismissal.
+      host.setLine(activeIndex);
+      await tester.pumpAndSettle();
+
+      final listBefore = tester.getRect(find.byType(Scrollable).first);
+      final beforeRect = tester.getRect(find.text('夜空に光る星 $activeIndex'));
+      final beforeAnchorY = beforeRect.top + beforeRect.height * lyricsAnchor;
+      expect(
+        (beforeAnchorY - (listBefore.top + listBefore.height * lyricsAnchor))
+            .abs(),
+        lessThan(4.0),
+      );
+
+      await tester.tap(find.text('Dismiss'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dismiss'), findsNothing);
+      final viewTop = tester.getTopLeft(find.byType(SyncedLyricsView)).dy;
+      final expectedAnchorY = viewTop + viewportHeight * lyricsAnchor;
+      final activeRect = tester.getRect(find.text('夜空に光る星 $activeIndex'));
+      final afterAnchorY = activeRect.top + activeRect.height * lyricsAnchor;
+      expect((afterAnchorY - expectedAnchorY).abs(), lessThan(4.0));
     },
   );
 

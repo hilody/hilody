@@ -187,6 +187,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       (_, _) => reanchor(),
     );
     ref.listen(readingSizeProvider, (_, _) => reanchor());
+    // Re-anchor when the dictionary prompt appears or is dismissed because the
+    // lyrics list viewport height changes.
+    ref.listen(lyricsDictPromptProvider(readingKey), (_, _) => reanchor());
 
     final reading = ref.watch(lyricsReadingProvider(readingKey)).asData?.value;
     final readingSize = ref.watch(readingSizeProvider);
