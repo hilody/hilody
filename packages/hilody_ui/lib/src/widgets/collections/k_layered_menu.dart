@@ -81,6 +81,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   NavigatorState? _navigator;
   bool? _lastDesktop;
   bool _formFactorSyncScheduled = false;
+  bool _pendingMobileMirror = false;
   bool _overRunning = false;
   int _navGeneration = 0;
   bool _pruneScheduled = false;
@@ -91,6 +92,15 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _navigator = Navigator.of(context, rootNavigator: true);
+    final rootRoute = ModalRoute.of(context);
+    if (_pendingMobileMirror &&
+        rootRoute != null &&
+        rootRoute.isActive &&
+        rootRoute.isCurrent &&
+        !_isDesktop) {
+      _pendingMobileMirror = false;
+      _scheduleFormFactorSync();
+    }
   }
 
   void _mutateStack(VoidCallback mutate) {
@@ -244,9 +254,15 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _formFactorSyncScheduled = false;
       if (!mounted || closing) return;
+      final rootRoute = ModalRoute.of(context);
+      if (rootRoute == null || !rootRoute.isActive) {
+        _pendingMobileMirror = false;
+        return;
+      }
       final desktop = !kHostIsSheet(context);
       final nav = _navigator ?? Navigator.of(context, rootNavigator: true);
       if (desktop) {
+        _pendingMobileMirror = false;
         if (_subRoutes.isEmpty) return;
         final routes = List<KMenuSubSheetRoute>.of(_subRoutes);
         _subRoutes.clear();
@@ -256,7 +272,15 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
         }
         setState(() {});
       } else {
-        if (_stack.length <= 1 || _subRoutes.isNotEmpty) return;
+        if (_stack.length <= 1 || _subRoutes.isNotEmpty) {
+          _pendingMobileMirror = false;
+          return;
+        }
+        if (!rootRoute.isCurrent) {
+          _pendingMobileMirror = true;
+          return;
+        }
+        _pendingMobileMirror = false;
         for (var i = 1; i < _stack.length; i++) {
           _pushSubRoute(_stack[i], instantEntry: true);
         }

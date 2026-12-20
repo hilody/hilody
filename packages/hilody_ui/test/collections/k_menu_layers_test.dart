@@ -1490,6 +1490,75 @@ void main() {
   );
 
   testWidgets(
+    'C5: narrowing a covered desktop menu keeps the cover current and mirrors once uncovered',
+    (t) async {
+      final tracker = _RouteTracker();
+      await _open(t, desktop: true, tracker: tracker);
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      expect(find.text('Child'), findsOneWidget);
+
+      final nav = Navigator.of(
+        t.element(find.text('More')),
+        rootNavigator: true,
+      );
+      final cover = RawDialogRoute<void>(
+        pageBuilder: (_, _, _) => const Dialog(child: Text('CoverDialog')),
+      );
+      nav.push(cover);
+      await t.pumpAndSettle();
+      expect(cover.isCurrent, isTrue);
+
+      // Narrow below desktop while covered: cover must stay current, no child pushed above it.
+      t.view.physicalSize = const Size(400, 800);
+      await t.pumpAndSettle();
+      expect(cover.isCurrent, isTrue);
+      expect(find.text('CoverDialog').hitTestable(), findsOneWidget);
+      expect(tracker.live.last, same(cover));
+
+      // Once the cover pops, the mobile sub-sheet mirrors cleanly above the menu.
+      nav.pop();
+      await t.pumpAndSettle();
+      expect(find.text('CoverDialog'), findsNothing);
+      expect(find.text('Child'), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNWidgets(2));
+    },
+  );
+
+  testWidgets(
+    'C5: narrowing during external desktop menu dismissal pushes no orphan sub-sheet',
+    (t) async {
+      final tracker = _RouteTracker();
+      await _open(t, desktop: true, tracker: tracker);
+      final baseCount = tracker.live.length - 1;
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      expect(find.text('Child'), findsOneWidget);
+
+      // External pop (does not set KModalCloseOnce.closing).
+      final nav = Navigator.of(
+        t.element(find.text('More')),
+        rootNavigator: true,
+      );
+      nav.pop();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 20));
+
+      // Narrow while root dialog is still mounted and reversing out.
+      t.view.physicalSize = const Size(400, 800);
+      await t.pump();
+      await t.pump();
+      expect(tracker.live.length, baseCount);
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.text('Child'), findsNothing);
+      expect(tracker.live.length, baseCount);
+    },
+  );
+
+  testWidgets(
     'desktop shows a visible scrollbar when parent or submenu body scrolls',
     (t) async {
       final longSub = KMenuPage(
