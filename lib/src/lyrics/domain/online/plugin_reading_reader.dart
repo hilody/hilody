@@ -87,9 +87,32 @@ Map<String, String> alignRomanizedLines({
   return aligned;
 }
 
+/// Cleans multiline romanized text using the plugin boundary filter; returns
+/// null if it contains unpaired UTF-16 surrogates or becomes blank.
+String? cleanPluginRomanizedText(String raw) {
+  if (hasUnpairedSurrogate(raw)) return null;
+  final cleaned = stripUnsafeMultilineText(raw);
+  return cleaned.trim().isEmpty ? null : cleaned;
+}
+
+/// Cleans and validates an optional BCP 47 language tag; returns null when
+/// absent, blank, containing unpaired surrogates, or not a valid BCP 47 tag.
+String? cleanPluginLanguageTag(String? raw) {
+  if (raw == null || hasUnpairedSurrogate(raw)) return null;
+  final cleaned = raw.replaceAll(unsafeControlAndBidiChars, '').trim();
+  if (cleaned.isEmpty || cleaned.length > 35 || !_bcp47Tag.hasMatch(cleaned)) {
+    return null;
+  }
+  return cleaned;
+}
+
 /// Builds a sanitized [LyricsReading] by combining aligned romanized lines and
-/// decoded ruby lines for [lyrics]. Falls back to T7 script detection when
-/// [declaredLanguage] is null or blank.
+/// decoded ruby lines for [lyrics].
+///
+/// Only keys matching an actual trimmed non-empty line in [lyrics] are kept,
+/// and all reading text/ruby labels are filtered with the plugin control/bidi
+/// and surrogate rules. Returns `null` when no usable line remains. Falls back
+/// to T7 script detection when [declaredLanguage] is null or blank.
 LyricsReading? buildPluginLyricsReading({
   required OnlineText lyrics,
   required String providerId,
@@ -100,26 +123,58 @@ LyricsReading? buildPluginLyricsReading({
 }) {
   final keys = <String>{...romanizedByText.keys, ...rubyByText.keys};
   if (keys.isEmpty) return null;
+  final lyricLines = <String>{
+    for (final line in lyrics.lines)
+      if (line.text.trim().isNotEmpty) line.text.trim(),
+  };
+  if (lyricLines.isEmpty) return null;
+
   final byText = <String, LineReading>{};
   for (final key in keys) {
     final trimmed = key.trim();
-    if (trimmed.isEmpty) continue;
+    if (trimmed.isEmpty || !lyricLines.contains(trimmed)) continue;
+
+    final rawRom = romanizedByText[key];
+    String? cleanRom;
+    if (rawRom != null && !hasUnpairedSurrogate(rawRom)) {
+      final stripped = rawRom.replaceAll(unsafeControlAndBidiChars, '').trim();
+      if (stripped.isNotEmpty) cleanRom = stripped;
+    }
+
+    final rawRuby = rubyByText[key]?.ruby ?? const <RubySpan>[];
+    final cleanRuby = _cleanRubySpans(rawRuby);
+
     final line = LineReading.sanitized(
       sourceText: trimmed,
-      ruby: rubyByText[key]?.ruby ?? const [],
-      text: romanizedByText[key],
+      ruby: cleanRuby,
+      text: cleanRom,
     );
     if (!line.isEmpty) {
       byText.putIfAbsent(trimmed, () => line);
     }
   }
   if (byText.isEmpty) return null;
-  final lang = _resolveReadingLanguage(declaredLanguage, lyrics);
+  final lang = _resolveReadingLanguage(
+    cleanPluginLanguageTag(declaredLanguage),
+    lyrics,
+  );
   return LyricsReading(
     source: PluginReadingSource(installId: providerId, pluginName: pluginName),
     language: lang,
     byText: byText,
   );
+}
+
+List<RubySpan> _cleanRubySpans(List<RubySpan> spans) {
+  if (spans.isEmpty) return const [];
+  final out = <RubySpan>[];
+  for (final span in spans) {
+    if (hasUnpairedSurrogate(span.text)) return const [];
+    final cleaned = span.text.replaceAll(unsafeControlAndBidiChars, '').trim();
+    if (cleaned.isEmpty) return const [];
+    out.add(RubySpan(start: span.start, end: span.end, text: cleaned));
+  }
+  return out;
 }
 
 /// Reads optional `romanized` and `ruby` fields from a plugin `lyrics` or
@@ -206,8 +261,8 @@ _ParsedRomanized? _readRomanized(Object? raw, OnlineText lyrics) {
     }
   }
 
-  final cleanedData = stripUnsafeMultilineText(rawData);
-  if (cleanedData.trim().isEmpty) return null;
+  final cleanedData = cleanPluginRomanizedText(rawData);
+  if (cleanedData == null) return null;
 
   final aligned = alignRomanizedLines(
     lyrics: lyrics,

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:logging/logging.dart';
 
+import '../../../foundation/text/unsafe_text.dart';
 import '../../../text/domain/line_reading.dart';
 import '../../../text/domain/reading_segment.dart';
 import '../../../text/domain/ruby_span.dart';
@@ -92,24 +93,38 @@ Map<String, LineReading> decodeRubyJson(String? raw) {
     final key = entry.key;
     final value = entry.value;
     if (key is! String || value is! Map) continue;
-    final trimmed = key.trim();
+    if (hasUnpairedSurrogate(key)) continue;
+    final trimmed = key.replaceAll(unsafeControlAndBidiChars, '').trim();
     if (trimmed.isEmpty || result.containsKey(trimmed)) continue;
 
-    final displayText = value['displayText'];
-    if (displayText != null && displayText is! String) continue;
-    final text = value['text'];
-    if (text != null && text is! String) continue;
+    final rawDisplayText = value['displayText'];
+    if (rawDisplayText != null &&
+        (rawDisplayText is! String || hasUnpairedSurrogate(rawDisplayText))) {
+      continue;
+    }
+    final rawText = value['text'];
+    if (rawText != null &&
+        (rawText is! String || hasUnpairedSurrogate(rawText))) {
+      continue;
+    }
 
     final ruby = _decodeRubySpans(value['ruby']);
     if (ruby == null) continue;
     final segments = _decodeSegments(value['segments']);
     if (segments == null) continue;
 
+    final cleanDisplay = rawDisplayText is String
+        ? rawDisplayText.replaceAll(unsafeControlAndBidiChars, '')
+        : null;
+    final cleanText = rawText is String
+        ? rawText.replaceAll(unsafeControlAndBidiChars, '').trim()
+        : null;
+
     final sanitized = LineReading.sanitized(
       sourceText: trimmed,
-      displayText: displayText as String?,
+      displayText: cleanDisplay,
       ruby: ruby,
-      text: text as String?,
+      text: cleanText,
       segments: segments,
     );
     if (!sanitized.isEmpty) {
@@ -128,8 +143,14 @@ List<RubySpan>? _decodeRubySpans(Object? raw) {
     final start = item['start'];
     final end = item['end'];
     final text = item['text'];
-    if (start is! int || end is! int || text is! String) return null;
-    spans.add(RubySpan(start: start, end: end, text: text));
+    if (start is! int ||
+        end is! int ||
+        text is! String ||
+        hasUnpairedSurrogate(text)) {
+      return null;
+    }
+    final cleaned = text.replaceAll(unsafeControlAndBidiChars, '').trim();
+    spans.add(RubySpan(start: start, end: end, text: cleaned));
   }
   return spans;
 }

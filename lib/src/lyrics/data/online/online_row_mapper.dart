@@ -19,11 +19,12 @@ OnlineText? _parse({
   if (base == null) return null;
   if (romanizedText == null && rubyJson == null) return base;
 
-  final romByText =
-      romanizedText != null &&
-          romanizedText.trim().isNotEmpty &&
-          !romanizedTextTooLarge(romanizedText)
-      ? alignRomanizedLines(lyrics: base, romanizedData: romanizedText)
+  final cleanedRom =
+      romanizedText != null && !romanizedTextTooLarge(romanizedText)
+      ? cleanPluginRomanizedText(romanizedText)
+      : null;
+  final romByText = cleanedRom != null
+      ? alignRomanizedLines(lyrics: base, romanizedData: cleanedRom)
       : const <String, String>{};
   final rubyByText = decodeRubyJson(rubyJson);
   final reading = buildPluginLyricsReading(

@@ -65,14 +65,15 @@ LyricsBody? lyricsBodyOf(
   };
   // Text the LRC parser reads as no line (header tags only, blank timed
   // lines) is no lyrics: kept, it would look like a body and never show.
-  final parsed = parseOnlineText(synced: text);
+  // Passing `plain` when `type == 'txt'` keeps `parsed.synced == false` via
+  // the exact same rule the DB row mapper uses for `plain_text`.
+  final parsed = wantsSynced == false
+      ? parseOnlineText(plain: text)
+      : parseOnlineText(synced: text);
   if (parsed == null) return null;
-  final isSynced = wantsSynced != false && parsed.synced;
-  final effectiveLyrics = isSynced == parsed.synced
-      ? parsed
-      : OnlineText(parsed.lines, synced: false);
+  final isSynced = parsed.synced;
   final read = readPluginReading(
-    lyrics: effectiveLyrics,
+    lyrics: parsed,
     providerId: providerId,
     rawRomanized: rawRomanized,
     rawRuby: rawRuby,
