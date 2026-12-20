@@ -74,7 +74,24 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
 
   KStackedSheetRoute<dynamic>? _nextStacked;
   KStackedSheetRoute<dynamic>? _previousStacked;
-  ModalRoute<dynamic>? _nextDialogOverlay;
+  KDesktopDialogStackMixin<dynamic>? _dialogCandidate;
+
+  // A full-screen page can turn into a box without another route push.
+  ModalRoute<dynamic>? get _nextDialogOverlay {
+    final route = _dialogCandidate;
+    return route != null &&
+            (route.isDesktopDialogSurface || route is RawDialogRoute<dynamic>)
+        ? route
+        : null;
+  }
+
+  set _nextDialogOverlay(KDesktopDialogStackMixin<dynamic>? route) {
+    if (identical(route, _dialogCandidate)) return;
+    _dialogCandidate?.dialogVisualChange.removeListener(_onDialogOverlayTick);
+    _dialogCandidate = route;
+    route?.dialogVisualChange.addListener(_onDialogOverlayTick);
+  }
+
   double _dialogBase = 0;
   double? _dialogReverseScale;
   KDesktopDialogStackMixin<dynamic>? _prevDialogBox;
@@ -314,7 +331,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       _listenedDismissal?.addStatusListener(_onDismissalStatus);
     }
 
-    final wantedDialogOverlay = _nextDialogOverlay?.animation;
+    final wantedDialogOverlay = _dialogCandidate?.animation;
     if (!identical(_listenedDialogOverlay, wantedDialogOverlay)) {
       _listenedDialogOverlay?.removeListener(_onDialogOverlayTick);
       _listenedDialogOverlay = wantedDialogOverlay;
@@ -523,13 +540,11 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         _detachDismissal();
       }
     } else if (nextRoute is KDesktopDialogStackMixin<dynamic> &&
-        nextRoute is! KStackedSheetRoute<dynamic> &&
-        (nextRoute.isDesktopDialogSurface ||
-            nextRoute is RawDialogRoute<dynamic>)) {
+        nextRoute is! KStackedSheetRoute<dynamic>) {
       _detachNext();
       _detachReplacement();
       _detachDismissal();
-      if (!identical(_nextDialogOverlay, nextRoute)) {
+      if (!identical(_dialogCandidate, nextRoute)) {
         // A new dialog can interrupt the previous one's reverse animation.
         _dialogBase = _nextDialogOverlay == null ? 0 : recedeProgress;
         _dialogReverseScale = null;

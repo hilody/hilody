@@ -67,6 +67,44 @@ double _overlayBoxScale(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('F3-4 Song Info becomes a box above a receded menu on resize', (
+    tester,
+  ) async {
+    final host = await _pumpMidHost(tester);
+    tester.view.physicalSize = const Size(599, 900);
+    await tester.pumpAndSettle();
+    unawaited(
+      showKLayeredMenu(
+        host,
+        root: KMenuPage(
+          header: const Text('Song Header'),
+          onHeaderTap: (_) {
+            unawaited(
+              showKOverlayPage<void>(
+                host,
+                title: 'Song Info',
+                builder: (_) => const Text('Info Body'),
+              ),
+            );
+          },
+          groups: [
+            [KMenuRow(title: 'Play', onTap: () {})],
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Song Header'));
+    await tester.pumpAndSettle();
+    expect(find.byType(KOverlayBoxFrame), findsNothing);
+    expect(find.text('Info Body'), findsOneWidget);
+    tester.view.physicalSize = _midWidth;
+    await tester.pumpAndSettle();
+    expect(find.byType(KOverlayBoxFrame), findsOneWidget);
+    expect(_darkScrimCount(tester), 1);
+    expect(tester.getRect(find.byType(BottomSheet)).width, closeTo(720, .5));
+  });
+
   testWidgets(
     '800 dp: menu sheet -> overlay box (Song Info) keeps 1 dark barrier and recedes parent sheet',
     (tester) async {
