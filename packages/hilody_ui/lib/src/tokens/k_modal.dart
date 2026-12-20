@@ -30,6 +30,22 @@ abstract final class KModal {
   /// Fill of a bottom sheet.
   static Color sheetSurface(ColorScheme scheme) => scheme.surfaceContainerLow;
 
+  /// Scale of a bottom sheet receded behind a stacked child sheet (anchored at
+  /// top-center).
+  static const double sheetRecedeScale = 0.9;
+
+  /// Top strip of a receded parent sheet (its grip) left visible above the
+  /// stacked child sheet.
+  static const double sheetPeekHeight = 24;
+
+  /// Minimum clearance kept between the status bar and a receded parent
+  /// sheet's top edge.
+  static const double sheetStatusBarGap = 6;
+
+  /// Fill of a bottom sheet once it has receded behind a stacked child sheet.
+  static Color sheetRecedeSurface(ColorScheme scheme) =>
+      scheme.surfaceContainerHigh;
+
   /// Corners of a centred dialog card or overlay box.
   static const BorderRadius dialogRadius = KRadius.xl;
 
