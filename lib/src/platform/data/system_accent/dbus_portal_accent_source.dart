@@ -246,6 +246,20 @@ DBusAddress? resolveSessionBusAddress({
   return null;
 }
 
+class _PendingRead {
+  _PendingRead({required this.completer, required this.timer});
+
+  final Completer<DBusMethodSuccessResponse?> completer;
+  final Timer timer;
+
+  void cancel() {
+    timer.cancel();
+    if (!completer.isCompleted) {
+      completer.complete(null);
+    }
+  }
+}
+
 class _PortalClientSession {
   _PortalClientSession({
     required this.client,
@@ -257,7 +271,14 @@ class _PortalClientSession {
   final Zone busZone;
   final _CancelableDBusAuthClient? authClient;
   StreamSubscription<DBusSignal>? signalSub;
+  _PendingRead? activeRead;
   bool invalidated = false;
+
+  void cancelActiveRead() {
+    final pending = activeRead;
+    activeRead = null;
+    pending?.cancel();
+  }
 }
 
 /// Real XDG Desktop Portal accent source over the D-Bus session bus.
@@ -304,8 +325,6 @@ class DBusPortalAccentSource implements PortalAccentSource {
       );
 
   _PortalClientSession? _session;
-  Timer? _activeReadTimer;
-  Completer<DBusMethodSuccessResponse?>? _activeReadCompleter;
   bool _closed = false;
 
   _PortalClientSession _ensureSession() {
@@ -361,7 +380,10 @@ class DBusPortalAccentSource implements PortalAccentSource {
     try {
       session = _ensureSession();
       final response = await _callReadOne(session);
-      if (_closed || response == null) {
+      if (_closed ||
+          response == null ||
+          session.invalidated ||
+          !identical(_session, session)) {
         return const PortalAccentTransientError('closed');
       }
       if (response.returnValues.isEmpty) {
@@ -381,6 +403,11 @@ class DBusPortalAccentSource implements PortalAccentSource {
       }
       return parsed;
     } on DBusMethodResponseException catch (e) {
+      if (_closed ||
+          (session != null &&
+              (session.invalidated || !identical(_session, session)))) {
+        return const PortalAccentTransientError('closed');
+      }
       if (isDefinitivePortalAccentError(e.errorName)) {
         return const PortalAccentNotFound();
       }
@@ -401,12 +428,12 @@ class DBusPortalAccentSource implements PortalAccentSource {
   Future<DBusMethodSuccessResponse?> _callReadOne(
     _PortalClientSession session,
   ) {
-    _cancelActiveRead();
+    session.cancelActiveRead();
     final completer = Completer<DBusMethodSuccessResponse?>();
+    late final _PendingRead pending;
     final timer = Timer(readTimeout, () {
-      if (_activeReadCompleter == completer) {
-        _activeReadTimer = null;
-        _activeReadCompleter = null;
+      if (identical(session.activeRead, pending)) {
+        session.activeRead = null;
       }
       if (!completer.isCompleted) {
         completer.completeError(
@@ -414,8 +441,8 @@ class DBusPortalAccentSource implements PortalAccentSource {
         );
       }
     });
-    _activeReadTimer = timer;
-    _activeReadCompleter = completer;
+    pending = _PendingRead(completer: completer, timer: timer);
+    session.activeRead = pending;
 
     final ownerZone = Zone.current;
     session.busZone.run(() {
@@ -435,14 +462,15 @@ class DBusPortalAccentSource implements PortalAccentSource {
             (value) {
               ownerZone.run(() {
                 timer.cancel();
-                if (_activeReadTimer == timer) {
-                  _activeReadTimer = null;
-                  _activeReadCompleter = null;
+                if (identical(session.activeRead, pending)) {
+                  session.activeRead = null;
                 }
                 if (_closed ||
                     session.invalidated ||
                     !identical(_session, session)) {
                   unawaited(_closeClientSafely(session));
+                  if (!completer.isCompleted) completer.complete(null);
+                  return;
                 }
                 if (!completer.isCompleted) completer.complete(value);
               });
@@ -450,14 +478,15 @@ class DBusPortalAccentSource implements PortalAccentSource {
             onError: (Object error, StackTrace stackTrace) {
               ownerZone.run(() {
                 timer.cancel();
-                if (_activeReadTimer == timer) {
-                  _activeReadTimer = null;
-                  _activeReadCompleter = null;
+                if (identical(session.activeRead, pending)) {
+                  session.activeRead = null;
                 }
                 if (_closed ||
                     session.invalidated ||
                     !identical(_session, session)) {
                   unawaited(_closeClientSafely(session));
+                  if (!completer.isCompleted) completer.complete(null);
+                  return;
                 }
                 if (!completer.isCompleted) {
                   completer.completeError(error, stackTrace);
@@ -467,16 +496,6 @@ class DBusPortalAccentSource implements PortalAccentSource {
           );
     });
     return completer.future;
-  }
-
-  void _cancelActiveRead() {
-    _activeReadTimer?.cancel();
-    _activeReadTimer = null;
-    final pending = _activeReadCompleter;
-    _activeReadCompleter = null;
-    if (pending != null && !pending.isCompleted) {
-      pending.complete(null);
-    }
   }
 
   @override
@@ -564,7 +583,6 @@ class DBusPortalAccentSource implements PortalAccentSource {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    _cancelActiveRead();
     final session = _session;
     _session = null;
     if (session != null) {
@@ -581,6 +599,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
     if (wasCurrent) {
       _session = null;
     }
+    session.cancelActiveRead();
     session.authClient?.abort();
     final sub = session.signalSub;
     session.signalSub = null;
