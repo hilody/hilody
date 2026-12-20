@@ -67,6 +67,7 @@ typedef _GoneCandidate = ({
   String? albumBaseTitleKey,
   String? coverKey,
   String? coverSrc,
+  String? extraTags,
 });
 
 typedef _RelinkKey = ({
@@ -767,7 +768,7 @@ class BrowseTrackWriter {
       final goneRows = await _db
           .customSelect(
             'SELECT t.id, t.locator, t.title, t.artist, t.album, t.duration_ms, '
-            't.album_base_title_key, t.cover_key, td.cover_src '
+            't.album_base_title_key, t.cover_key, td.cover_src, td.extra_tags '
             'FROM tracks t '
             'LEFT JOIN track_details td ON td.track_id = t.id '
             "WHERE t.source_id = ? AND t.scan_error = 'cloud_gone' "
@@ -791,6 +792,7 @@ class BrowseTrackWriter {
           albumBaseTitleKey: r.readNullable<String>('album_base_title_key'),
           coverKey: r.readNullable<String>('cover_key'),
           coverSrc: r.readNullable<String>('cover_src'),
+          extraTags: r.readNullable<String>('extra_tags'),
         );
         final key = _relinkKey(
           title: candidate.title,
@@ -868,9 +870,25 @@ class BrowseTrackWriter {
       } else if (candidate.coverKey != null) {
         skipCoverLocators.add(item.locator);
       }
-      final extra = built.details?.extraTags.value;
-      if (extra != null) {
-        relinkedExtraTags.add((trackId: candidate.id, extraTags: extra));
+      final tags = item.serverTags;
+      final rgChanged = !replayGainEquals(
+        candidate.extraTags,
+        rgTrackGain: tags?.rgTrackGain,
+        rgTrackPeak: tags?.rgTrackPeak,
+        rgAlbumGain: tags?.rgAlbumGain,
+        rgAlbumPeak: tags?.rgAlbumPeak,
+      );
+      if (rgChanged) {
+        final nextExtra = updateExtraTagsReplayGain(
+          candidate.extraTags,
+          rgTrackGain: tags?.rgTrackGain,
+          rgTrackPeak: tags?.rgTrackPeak,
+          rgAlbumGain: tags?.rgAlbumGain,
+          rgAlbumPeak: tags?.rgAlbumPeak,
+        );
+        if (nextExtra != candidate.extraTags) {
+          relinkedExtraTags.add((trackId: candidate.id, extraTags: nextExtra));
+        }
       }
     }
     if (relinkedCoverRefs.isNotEmpty) {
