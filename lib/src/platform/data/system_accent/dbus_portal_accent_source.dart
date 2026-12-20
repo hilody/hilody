@@ -576,9 +576,11 @@ class DBusPortalAccentSource implements PortalAccentSource {
         (value) {
           ownerZone.run(() {
             timer.cancel();
-            if (identical(session.activeRead, pending)) {
+            final isCurrent = identical(session.activeRead, pending);
+            if (isCurrent) {
               session.activeRead = null;
             }
+            if (!isCurrent) return;
             if (_closed ||
                 session.invalidated ||
                 !identical(_session, session)) {
@@ -592,8 +594,25 @@ class DBusPortalAccentSource implements PortalAccentSource {
         onError: (Object error, StackTrace stackTrace) {
           ownerZone.run(() {
             timer.cancel();
-            if (identical(session.activeRead, pending)) {
+            final isCurrent = identical(session.activeRead, pending);
+            if (isCurrent) {
               session.activeRead = null;
+            }
+            if (!isCurrent) {
+              if (!_isKnownBusError(error, stackTrace)) {
+                _log.severe(
+                  'late unexpected portal ReadOne error: ${error.runtimeType}',
+                  error,
+                  stackTrace,
+                );
+              } else {
+                _log.fine(
+                  'late portal ReadOne bus error: ${error.runtimeType}',
+                  error,
+                  stackTrace,
+                );
+              }
+              return;
             }
             if (_closed ||
                 session.invalidated ||
@@ -604,13 +623,6 @@ class DBusPortalAccentSource implements PortalAccentSource {
             }
             if (!completer.isCompleted) {
               completer.completeError(error, stackTrace);
-            } else if (!_isKnownBusError(error, stackTrace)) {
-              _log.severe(
-                'unexpected portal ReadOne error: ${error.runtimeType}',
-                error,
-                stackTrace,
-              );
-              _resetSessionInBackground(session);
             }
           });
         },

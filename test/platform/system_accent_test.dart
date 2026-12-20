@@ -1327,6 +1327,60 @@ void main() {
       },
     );
 
+    test('CR2: late StateError from superseded read A logs severe with stack without resetting active read B on the same session', () async {
+      final pendingReads = <Completer<DBusMethodSuccessResponse>>[];
+      final clients = <_FakeDBusClient>[];
+      final severeRecords = <LogRecord>[];
+      final logSub = Logger('platform.system_accent').onRecord.listen((record) {
+        if (record.level >= Level.SEVERE) {
+          severeRecords.add(record);
+        }
+      });
+      addTearDown(logSub.cancel);
+
+      final source = DBusPortalAccentSource(
+        createClient: () {
+          final client = _FakeDBusClient(
+            onCallMethod: (_, _, _, name, _, _) {
+              if (name != 'ReadOne') {
+                return Future.value(DBusMethodSuccessResponse());
+              }
+              final completer = Completer<DBusMethodSuccessResponse>();
+              pendingReads.add(completer);
+              return completer.future;
+            },
+          );
+          clients.add(client);
+          return client;
+        },
+      );
+      addTearDown(source.close);
+
+      // Start read A, then supersede it with read B on the same session.
+      final futureA = source.read();
+      final futureB = source.read();
+      expect(await futureA, const PortalAccentTransientError('closed'));
+      expect(pendingReads, hasLength(2));
+      expect(clients, hasLength(1));
+      expect(clients.single.closed, isFalse);
+
+      // Late StateError from superseded read A must only log severe (with stack),
+      // never close the session or disturb pending read B.
+      final lateStack = StackTrace.current;
+      pendingReads[0].completeError(StateError('late read A bug'), lateStack);
+      await pumpEventQueue();
+      expect(clients.single.closed, isFalse);
+      expect(severeRecords, hasLength(1));
+      expect(severeRecords.single.error, isA<StateError>());
+      expect(severeRecords.single.stackTrace, isNotNull);
+
+      // Active read B still resolves with its RGB color on the same session.
+      pendingReads[1].complete(_rgbReply(1.0, 0.0, 0.0));
+      expect(await futureB, PortalAccentColor(0xFFFF0000));
+      expect(clients, hasLength(1));
+      expect(clients.single.closed, isFalse);
+    });
+
     test('F4/N5: busZone isolates AddMatch error but forwards StateError in signal callback to parent zone', () async {
       final uncaughtErrors = <Object>[];
       final clients = <_FakeDBusClient>[];
