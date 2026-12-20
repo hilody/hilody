@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../database/state/database_providers.dart';
+import '../../../foundation/domain/stored_data.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../text/data/fake_dict_catalog.dart';
@@ -10,6 +12,7 @@ import '../../../text/domain/reading_script.dart';
 import '../../../text/domain/romanizer.dart';
 import '../../../text/domain/ruby_span.dart';
 import '../../../text/state/text_providers.dart';
+import '../../data/reading/reading_cache.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_status.dart';
 import '../../domain/reading/lyrics_reading.dart';
@@ -117,6 +120,16 @@ final lyricsDictPromptProvider = Provider.autoDispose
           ? lang
           : null;
     });
+
+/// Refresh open lyrics only after the cache transaction has committed.
+final readingCacheProvider = Provider<StoredData>(
+  (ref) => ReadingCache(
+    ref.watch(appDatabaseProvider),
+    onCleared: () {
+      if (ref.mounted) ref.invalidate(_rawLyricsReadingProvider);
+    },
+  ),
+);
 
 final _rawLyricsReadingProvider = FutureProvider.autoDispose
     .family<LyricsReading?, Lyrics>((ref, lyrics) async {
