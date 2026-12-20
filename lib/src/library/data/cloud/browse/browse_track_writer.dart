@@ -19,8 +19,7 @@ import '../../../domain/membership/library_membership.dart';
 import '../../../domain/membership/saved_items.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/tag_read.dart';
-import '../../../domain/tags/extra_tags.dart'
-    show ReplayGainKind, encodeExtraTags;
+import '../../../domain/tags/extra_tags.dart' show encodeExtraTags;
 import '../../membership/membership_writes.dart';
 import '../../membership/saved_item_writes.dart';
 import '../../playlists/playlist_repository.dart';
@@ -510,14 +509,8 @@ class BrowseTrackWriter {
               ? null
               : encodeExtraTags(
                   rgTrackGain: tags.rgTrackGain,
-                  rgTrackKind: tags.rgTrackGain == null
-                      ? null
-                      : ReplayGainKind.rg,
                   rgTrackPeak: tags.rgTrackPeak,
                   rgAlbumGain: tags.rgAlbumGain,
-                  rgAlbumKind: tags.rgAlbumGain == null
-                      ? null
-                      : ReplayGainKind.rg,
                   rgAlbumPeak: tags.rgAlbumPeak,
                 );
           if (extra != null) {

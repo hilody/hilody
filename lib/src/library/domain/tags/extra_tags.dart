@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../../../media/domain/replay_gain.dart';
+
 /// Version written into every `track_details.extra_tags` blob.
 const extraTagsVersion = 1;
 
@@ -8,12 +10,6 @@ const _maxBytes = 4096;
 
 /// Raw release date strings are short; anything longer is dropped.
 const _maxReleaseDateBytes = 64;
-
-/// Maximum accepted absolute ReplayGain value in dB.
-const _maxRgGainDb = 64.0;
-
-/// Maximum accepted ReplayGain sample peak (must be strictly positive).
-const _maxRgPeak = 10.0;
 
 /// Which tag family a ReplayGain value came from.
 enum ReplayGainKind { rg, r128 }
@@ -91,21 +87,6 @@ String? _clean(String? s) {
   return t == null || t.isEmpty ? null : t;
 }
 
-double? _cleanGain(double? value) {
-  if (value == null || !value.isFinite || value.abs() > _maxRgGainDb) {
-    return null;
-  }
-  final rounded = (value * 100).round() / 100;
-  return rounded == 0 ? 0.0 : rounded;
-}
-
-double? _cleanPeak(double? value) {
-  if (value == null || !value.isFinite || value <= 0 || value > _maxRgPeak) {
-    return null;
-  }
-  return value;
-}
-
 String _json({
   String? releaseDate,
   String? description,
@@ -149,16 +130,16 @@ String? encodeExtraTags({
     date = null;
   }
   final text = _clean(description);
-  final trackGain = _cleanGain(rgTrackGain);
+  final trackGain = normalizeReplayGainDb(rgTrackGain);
   final trackKind = trackGain == null
       ? null
       : (rgTrackKind ?? ReplayGainKind.rg);
-  final trackPeak = _cleanPeak(rgTrackPeak);
-  final albumGain = _cleanGain(rgAlbumGain);
+  final trackPeak = normalizeReplayGainPeak(rgTrackPeak);
+  final albumGain = normalizeReplayGainDb(rgAlbumGain);
   final albumKind = albumGain == null
       ? null
       : (rgAlbumKind ?? ReplayGainKind.rg);
-  final albumPeak = _cleanPeak(rgAlbumPeak);
+  final albumPeak = normalizeReplayGainPeak(rgAlbumPeak);
   final hasOther =
       date != null ||
       trackGain != null ||
@@ -206,7 +187,7 @@ String? encodeExtraTags({
   Object? rawGain,
   Object? rawKind,
 ) {
-  final gain = rawGain is num ? _cleanGain(rawGain.toDouble()) : null;
+  final gain = rawGain is num ? normalizeReplayGainDb(rawGain) : null;
   if (gain == null) return (null, null);
   final kind = switch (rawKind) {
     null || 'rg' => ReplayGainKind.rg,
@@ -244,9 +225,9 @@ ExtraTags decodeExtraTags(String? raw) {
     description: text is String ? _clean(text) : null,
     rgTrackGain: trackGain,
     rgTrackKind: trackKind,
-    rgTrackPeak: trackPeak is num ? _cleanPeak(trackPeak.toDouble()) : null,
+    rgTrackPeak: trackPeak is num ? normalizeReplayGainPeak(trackPeak) : null,
     rgAlbumGain: albumGain,
     rgAlbumKind: albumKind,
-    rgAlbumPeak: albumPeak is num ? _cleanPeak(albumPeak.toDouble()) : null,
+    rgAlbumPeak: albumPeak is num ? normalizeReplayGainPeak(albumPeak) : null,
   );
 }

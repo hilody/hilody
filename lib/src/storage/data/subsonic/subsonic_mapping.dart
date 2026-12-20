@@ -1,3 +1,4 @@
+import '../../../media/domain/replay_gain.dart';
 import '../../domain/cloud/source_error.dart';
 import 'subsonic_fingerprint.dart';
 
@@ -9,23 +10,11 @@ String? _text(Object? value) => switch (value) {
 int? _number(Object? value) =>
     value is num && value.isFinite ? value.toInt() : null;
 
-const _maxRgGainDb = 64.0;
-const _maxRgPeak = 10.0;
+double? _rgGain(Object? value) =>
+    value is num ? normalizeReplayGainDb(value) : null;
 
-double? _rgGain(Object? value) {
-  if (value is! num || !value.isFinite) return null;
-  final d = value.toDouble();
-  if (d.abs() > _maxRgGainDb) return null;
-  final rounded = (d * 100).round() / 100;
-  return rounded == 0 ? 0.0 : rounded;
-}
-
-double? _rgPeak(Object? value) {
-  if (value is! num || !value.isFinite) return null;
-  final d = value.toDouble();
-  if (d <= 0 || d > _maxRgPeak) return null;
-  return d;
-}
+double? _rgPeak(Object? value) =>
+    value is num ? normalizeReplayGainPeak(value) : null;
 
 Map<Object?, Object?>? _rgMap(Object? value) =>
     value is Map<Object?, Object?> ? value : null;

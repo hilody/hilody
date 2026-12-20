@@ -7,8 +7,7 @@ import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/data/subsonic/subsonic_mapping.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/scan/read_rules.dart';
-import '../../../domain/tags/extra_tags.dart'
-    show ReplayGainKind, encodeExtraTags;
+import '../../../domain/tags/extra_tags.dart' show encodeExtraTags;
 import '../../scan/track_row_builder.dart';
 import 'subsonic_cover_import.dart';
 import 'subsonic_row_builder.dart';
@@ -163,10 +162,8 @@ final class SubsonicSongRefresh {
       final backfillExtra = old.extraTags == null
           ? encodeExtraTags(
               rgTrackGain: song.rgTrackGain,
-              rgTrackKind: song.rgTrackGain == null ? null : ReplayGainKind.rg,
               rgTrackPeak: song.rgTrackPeak,
               rgAlbumGain: song.rgAlbumGain,
-              rgAlbumKind: song.rgAlbumGain == null ? null : ReplayGainKind.rg,
               rgAlbumPeak: song.rgAlbumPeak,
             )
           : null;

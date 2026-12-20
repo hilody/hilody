@@ -1,7 +1,6 @@
 import '../../../domain/cloud/cloud_versions.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/tag_read.dart';
-import '../../../domain/tags/extra_tags.dart' show ReplayGainKind;
 import '../../scan/track_row_builder.dart';
 
 /// Builds a `tracks` snapshot row from normalized Subsonic song fields.
@@ -60,10 +59,8 @@ BuiltTrack buildSubsonicTrackRow({
       bitrate: bitrate,
       codec: codec,
       rgTrackGain: rgTrackGain,
-      rgTrackKind: rgTrackGain == null ? null : ReplayGainKind.rg,
       rgTrackPeak: rgTrackPeak,
       rgAlbumGain: rgAlbumGain,
-      rgAlbumKind: rgAlbumGain == null ? null : ReplayGainKind.rg,
       rgAlbumPeak: rgAlbumPeak,
     ),
   ),
