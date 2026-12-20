@@ -50,10 +50,11 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 - **Isolate error boundary (`DriftRemoteException`):** File-DB errors cross the
   background isolate as `DriftRemoteException` (`remoteCause` is the
   `SqliteException` one level down; `beforeOpen` and schema-guard errors are
-  nested, so callers rely on `toString()`). **Current code status:** no shared
-  unwrap helper exists in `lib/src/database/` yet; `writeWithTrackUidFallback`
-  in `lib/src/database/track_snapshot.dart` still catches `SqliteException`
-  directly (known gap vs [code-standards.md](code-standards.md), audit 13-01).
+  nested, so callers rely on `toString()`). Shared helpers
+  `unwrapSqliteException` and `isSqliteUniqueConstraintError` in
+  `lib/src/database/sqlite_errors.dart` unwrap `DriftRemoteException` for both
+  `AppDatabase` migrations and `writeWithTrackUidFallback` in
+  `lib/src/database/track_snapshot.dart`.
 - **Migrations and schema guard:** `AppDatabase.migration` runs `onCreate`
   for fresh files, refuses downgrades (`from > to`) immediately with
   `newerSchemaMessage` without modifying the file or triggering old-schema

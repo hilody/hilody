@@ -1,9 +1,9 @@
 import 'package:drift/drift.dart';
-import 'package:sqlite3/common.dart' show SqliteException;
 
 import '../foundation/ids/stable_uid.dart';
 import 'exclusion_sql.dart';
 import 'row_uids.dart';
+import 'sqlite_errors.dart';
 import 'tables.dart';
 
 /// Columns that identify a row; never rewritten by an upsert.
@@ -185,8 +185,8 @@ Future<T> writeWithTrackUidFallback<T>(
 ) async {
   try {
     return await write();
-  } on SqliteException catch (error) {
-    if (error.extendedResultCode != 2067) rethrow; // SQLITE_CONSTRAINT_UNIQUE
+  } on Object catch (error) {
+    if (!isSqliteUniqueConstraintError(error)) rethrow;
     final source = await db
         .customSelect(
           'SELECT uid FROM sources WHERE id=?',

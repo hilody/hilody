@@ -1,15 +1,15 @@
 import 'dart:io';
 
 import 'package:drift/drift.dart';
-import 'package:drift/isolate.dart' show DriftRemoteException;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:sqlite3/common.dart'
-    show CommonDatabase, SqlError, SqlExtendedError, SqliteException;
+    show CommonDatabase, SqlError, SqlExtendedError;
 
 import 'app_database.drift.dart';
 import 'schema_guard.dart';
 import 'seekbar_plugin_cleanup.dart';
+import 'sqlite_errors.dart';
 import 'tables.dart';
 
 /// Settings every Hilody database connection needs. Extensions open on
@@ -225,20 +225,11 @@ class AppDatabase extends $AppDatabase {
   }
 
   static bool _isUniqueConstraintError(Object error) {
-    Object? current = error;
-    for (var i = 0; i < 4 && current != null; i++) {
-      if (current is SqliteException) {
-        return current.extendedResultCode ==
-                SqlExtendedError.SQLITE_CONSTRAINT_UNIQUE ||
-            current.resultCode == SqlError.SQLITE_CONSTRAINT;
-      }
-      if (current is DriftRemoteException) {
-        current = current.remoteCause;
-      } else {
-        break;
-      }
-    }
-    return false;
+    final sqliteError = unwrapSqliteException(error);
+    if (sqliteError == null) return false;
+    return sqliteError.extendedResultCode ==
+            SqlExtendedError.SQLITE_CONSTRAINT_UNIQUE ||
+        sqliteError.resultCode == SqlError.SQLITE_CONSTRAINT;
   }
 
   /// Returns true when `sqlite_master` already holds [type] + [name] matching
