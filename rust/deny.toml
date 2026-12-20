@@ -43,6 +43,9 @@ wildcards = "deny"
 allow-wildcard-paths = true
 # Today's duplicates (the older version of each). A new one fails the gate.
 skip = [
+  { crate = "block-buffer@0.10.4", reason = "md-5 (flutter_rust_bridge_macros); ed25519-dalek 3.0 uses block-buffer 0.12" },
+  { crate = "crypto-common@0.1.7", reason = "md-5 (flutter_rust_bridge_macros); ed25519-dalek 3.0 uses crypto-common 0.2" },
+  { crate = "digest@0.10.7", reason = "md-5 (flutter_rust_bridge_macros); ed25519-dalek 3.0 uses digest 0.11" },
   { crate = "foldhash@0.1.5", reason = "hashbrown 0.15 (whatlang); the rest use foldhash 0.2" },
   { crate = "hashbrown@0.14.5", reason = "dashmap (oslog, flutter_rust_bridge on iOS); others use 0.15 and 0.17" },
   { crate = "hashbrown@0.15.5", reason = "whatlang; indexmap and rquickjs-core use 0.17" },

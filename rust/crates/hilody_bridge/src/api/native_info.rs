@@ -3,14 +3,15 @@
 use std::sync::Once;
 
 /// Versions of the bridge and the crates it links, e.g.
-/// `bridge 0.1.0, media 0.1.0, plugin_runtime 0.1.0`.
+/// `bridge 0.1.0, media 0.1.0, plugin_runtime 0.1.0, text 0.1.0`.
 #[flutter_rust_bridge::frb(sync)]
 pub fn native_versions() -> String {
     format!(
-        "bridge {}, media {}, plugin_runtime {}",
+        "bridge {}, media {}, plugin_runtime {}, text {}",
         env!("CARGO_PKG_VERSION"),
         hilody_media::CRATE_VERSION,
         hilody_plugin_runtime::CRATE_VERSION,
+        hilody_text::CRATE_VERSION,
     )
 }
 
@@ -43,5 +44,6 @@ mod tests {
         assert!(text.starts_with("bridge "));
         assert!(text.contains("media "));
         assert!(text.contains("plugin_runtime "));
+        assert!(text.contains("text "));
     }
 }
