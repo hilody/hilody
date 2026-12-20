@@ -372,5 +372,23 @@ void main() {
         expect(partialSub.read(), ReadingLang.ja);
       },
     );
+
+    test('hides prompt while dictionary catalog is FakeDictCatalog', () async {
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final jaKanjiKey = (trackId: null, lyrics: _lyricsOf(['夜空に光る星']));
+      final sub = container.listen(
+        lyricsDictPromptProvider(jaKanjiKey),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      expect(sub.read(), isNull);
+    });
   });
 }
