@@ -127,7 +127,7 @@ SearchRead readLyricsSearchOutput(String json, {required String providerId}) {
 
 String? _label(Object? raw) => raw is String
     ? raw
-          .replaceAll(unsafeControlAndBidiKeepNewlineTab, '')
+          .replaceAll(unsafeLyricsControlAndBidi, '')
           .replaceAll(_spaces, ' ')
           .trim()
     : null;

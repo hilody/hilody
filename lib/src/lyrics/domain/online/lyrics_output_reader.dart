@@ -47,7 +47,7 @@ LyricsBody? readLyricsOutput(String json, {String providerId = ''}) {
 
 /// The body of [raw]; null when it is blank. See [readLyricsOutput] for the
 /// type and reading rules. Line endings `\r\n`, lone `\r`, `\u2028`, and
-/// `\u2029` become `\n`, C0/C1 controls (except `\n` and `\t`) and bidi
+/// `\u2029` become `\n`, C0 controls (except `\n` and `\t`) plus DEL and bidi
 /// overrides/isolates are removed (preserving LRM/RLM/ALM for RTL lyrics), and
 /// synced text that does not read as timed lyrics becomes plain.
 LyricsBody? lyricsBodyOf(

@@ -266,12 +266,30 @@ void main() {
       expect(inline.candidates.single.body!.plain, 'one\ntwo');
     });
 
-    test('R6: C1 controls and bidi overrides are stripped while LRM/RLM/ALM, '
+    test(
+      'S5: search preserves C1 and direction marks in labels and lyrics',
+      () {
+        const text = 'a\u0080\u0085\u009F\u200E\u200F\u061Cb';
+        final candidate = _search([
+          {
+            'id': '1',
+            'title': text,
+            'artist': text,
+            'lyrics': '$text\u2028x\u2029y',
+          },
+        ]).candidates.single;
+        expect(candidate.title, text);
+        expect(candidate.artist, text);
+        expect(candidate.body!.plain, '$text\nx\ny');
+      },
+    );
+
+    test('S5: bidi overrides are stripped while C1, LRM/RLM/ALM, '
         'line separators as LF, and ZWJ emoji survive in lyrics', () {
       final body = read({
         'data': 'a\u0085b\u202Ec\u2066d\u200Ee\u200Ff\u061Cg\u2028h\u2029i 👨‍👩‍👧‍👦',
       })!;
-      expect(body.plain, 'abcd\u200Ee\u200Ff\u061Cg\nh\ni 👨‍👩‍👧‍👦');
+      expect(body.plain, 'a\u0085bcd\u200Ee\u200Ff\u061Cg\nh\ni 👨‍👩‍👧‍👦');
 
       // Arabic lyrics containing RLM keep RLM intact.
       const arabicWithRlm = 'مرحبا\u200F!\nالعالم\u200F';

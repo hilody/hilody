@@ -53,10 +53,11 @@ crosses a port in `plugins/`:
     miss). `durationMs >= 24 h` is ignored.
   - Lyrics body cap is 1 MiB (`maxLyricsTextBytes`); `{instrumental: true}` wins
     over text and drops readings; `\r\n`, lone `\r`, `\u2028`, and `\u2029`
-    normalize to `\n`, and C0/C1 controls (except `\n`/`\t`) and bidi
+    normalize to `\n`, and C0 controls (except `\n`/`\t`), DEL and bidi
     overrides/embeddings/isolates are stripped via shared
-    `lib/src/foundation/text/unsafe_text.dart` while preserving LRM/RLM/ALM in
-    lyrics (readings use the stricter filter); blank/unparseable text becomes
+    `lib/src/foundation/text/unsafe_text.dart`. Lyrics and search labels retain
+    C1 (U+0080–U+009F) and LRM/RLM/ALM. Readings strip both groups.
+    Blank/unparseable text becomes
     `null` (no lyrics).
   - Optional plugin readings (`romanized: {language?, data}` <= 512 KiB raw
     JSON block, `ruby: [{text, segments: [{text, ruby?}]}]` <= 512 KiB raw JSON,
