@@ -107,6 +107,7 @@ Future<void> showTuneSelect(
     options: live.value.options,
     selected: selected,
     live: live,
+    stacked: true,
     confirm: (value) async {
       await onPick(value);
       return true;
