@@ -106,12 +106,16 @@ void main() {
     expect(freshExtra.rgAlbumGain, -6.83);
     expect(freshExtra.rgAlbumKind, ReplayGainKind.rg);
 
-    // Pre-existing row without extra_tags gets backfilled on next browse.
+    // Pre-existing row without extra_tags gets backfilled on next browse with
+    // matching revision.
     final oldId = await addTrack(
       db,
       sourceId,
       locator: 'tr-old',
       status: TrackStatus.remote,
+    );
+    await (db.update(db.tracks)..where((t) => t.id.equals(oldId))).write(
+      const TracksCompanion(revision: Value('rev-old')),
     );
     await db
         .into(db.trackDetails)

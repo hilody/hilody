@@ -7,7 +7,8 @@ import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/data/subsonic/subsonic_mapping.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/scan/read_rules.dart';
-import '../../../domain/tags/extra_tags.dart' show encodeExtraTags;
+import '../../../domain/tags/extra_tags.dart'
+    show replayGainEquals, updateExtraTagsReplayGain;
 import '../../scan/track_row_builder.dart';
 import 'subsonic_cover_import.dart';
 import 'subsonic_row_builder.dart';
@@ -159,50 +160,56 @@ final class SubsonicSongRefresh {
     final hasCoverRef = ref != null && ref.isNotEmpty;
     final nextCoverRef = hasCoverRef ? ref : null;
     if (song.revision == old.revision && old.error == null) {
-      final backfillExtra = old.extraTags == null
-          ? encodeExtraTags(
-              rgTrackGain: song.rgTrackGain,
-              rgTrackPeak: song.rgTrackPeak,
-              rgAlbumGain: song.rgAlbumGain,
-              rgAlbumPeak: song.rgAlbumPeak,
-            )
-          : null;
-      if (hasCoverRef || backfillExtra != null) {
-        final needsCover = await db.transaction(() async {
-          final latest = await _target(id);
-          if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
-            return false;
-          }
-          final coverChanged = hasCoverRef && latest.coverRef != nextCoverRef;
-          final writeExtra = backfillExtra != null && latest.extraTags == null;
-          if (coverChanged || writeExtra) {
-            await upsertTrackDetails(
-              db,
-              TrackDetailsCompanion(
-                trackId: Value(id),
-                coverSrc: coverChanged
-                    ? Value(nextCoverRef)
-                    : const Value.absent(),
-                extraTags: writeExtra
-                    ? Value(backfillExtra)
-                    : const Value.absent(),
-              ),
-            );
-          }
-          if (coverChanged && latest.coverKey != null) {
-            await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
-              const TracksCompanion(
-                coverKey: Value(null),
-                coverScanVersion: Value(0),
-                coverError: Value(null),
-              ),
-            );
-          }
-          return hasCoverRef && (coverChanged || latest.coverKey == null);
-        });
-        if (needsCover && current()) {
-          await covers.load(old.sourceId, ref!, client, cancel);
+      final needsCover = await db.transaction(() async {
+        final latest = await _target(id);
+        if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
+          return false;
         }
+        final coverChanged = hasCoverRef && latest.coverRef != nextCoverRef;
+        final rgChanged = !replayGainEquals(
+          latest.extraTags,
+          rgTrackGain: song.rgTrackGain,
+          rgTrackPeak: song.rgTrackPeak,
+          rgAlbumGain: song.rgAlbumGain,
+          rgAlbumPeak: song.rgAlbumPeak,
+        );
+        final nextExtraTags = rgChanged
+            ? updateExtraTagsReplayGain(
+                latest.extraTags,
+                rgTrackGain: song.rgTrackGain,
+                rgTrackPeak: song.rgTrackPeak,
+                rgAlbumGain: song.rgAlbumGain,
+                rgAlbumPeak: song.rgAlbumPeak,
+              )
+            : latest.extraTags;
+        final writeExtra = rgChanged && nextExtraTags != latest.extraTags;
+        if (coverChanged || writeExtra) {
+          await upsertTrackDetails(
+            db,
+            TrackDetailsCompanion(
+              trackId: Value(id),
+              coverSrc: coverChanged
+                  ? Value(nextCoverRef)
+                  : const Value.absent(),
+              extraTags: writeExtra
+                  ? Value(nextExtraTags)
+                  : const Value.absent(),
+            ),
+          );
+        }
+        if (coverChanged && latest.coverKey != null) {
+          await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+            const TracksCompanion(
+              coverKey: Value(null),
+              coverScanVersion: Value(0),
+              coverError: Value(null),
+            ),
+          );
+        }
+        return hasCoverRef && (coverChanged || latest.coverKey == null);
+      });
+      if (needsCover && current()) {
+        await covers.load(old.sourceId, ref!, client, cancel);
       }
       return;
     }
@@ -236,8 +243,23 @@ final class SubsonicSongRefresh {
         statusPolicy: SnapshotStatusPolicy.remoteRef,
       );
       await writeTrackNames(db, id, built.names, fresh: false);
-      final nextExtraTags = built.details?.extraTags.value;
-      final extraTagsChanged = latest.extraTags != nextExtraTags;
+      final rgChanged = !replayGainEquals(
+        latest.extraTags,
+        rgTrackGain: song.rgTrackGain,
+        rgTrackPeak: song.rgTrackPeak,
+        rgAlbumGain: song.rgAlbumGain,
+        rgAlbumPeak: song.rgAlbumPeak,
+      );
+      final nextExtraTags = rgChanged
+          ? updateExtraTagsReplayGain(
+              latest.extraTags,
+              rgTrackGain: song.rgTrackGain,
+              rgTrackPeak: song.rgTrackPeak,
+              rgAlbumGain: song.rgAlbumGain,
+              rgAlbumPeak: song.rgAlbumPeak,
+            )
+          : latest.extraTags;
+      final extraTagsChanged = rgChanged && latest.extraTags != nextExtraTags;
       if (coverChanged || extraTagsChanged) {
         await upsertTrackDetails(
           db,

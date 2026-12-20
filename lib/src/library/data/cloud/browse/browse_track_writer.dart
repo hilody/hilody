@@ -19,7 +19,8 @@ import '../../../domain/membership/library_membership.dart';
 import '../../../domain/membership/saved_items.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/tag_read.dart';
-import '../../../domain/tags/extra_tags.dart' show encodeExtraTags;
+import '../../../domain/tags/extra_tags.dart'
+    show replayGainEquals, updateExtraTagsReplayGain;
 import '../../membership/membership_writes.dart';
 import '../../membership/saved_item_writes.dart';
 import '../../playlists/playlist_repository.dart';
@@ -503,18 +504,28 @@ class BrowseTrackWriter {
             }
           }
         }
-        if (!isWebDav && row.extraTags == null) {
+        if (!isWebDav &&
+            row.revision == item.revision &&
+            replayGainEquals(row.extraTags)) {
           final tags = item.serverTags;
-          final extra = tags == null
-              ? null
-              : encodeExtraTags(
-                  rgTrackGain: tags.rgTrackGain,
-                  rgTrackPeak: tags.rgTrackPeak,
-                  rgAlbumGain: tags.rgAlbumGain,
-                  rgAlbumPeak: tags.rgAlbumPeak,
-                );
-          if (extra != null) {
-            existingExtraTags.add((trackId: row.id, extraTags: extra));
+          if (tags != null &&
+              !replayGainEquals(
+                null,
+                rgTrackGain: tags.rgTrackGain,
+                rgTrackPeak: tags.rgTrackPeak,
+                rgAlbumGain: tags.rgAlbumGain,
+                rgAlbumPeak: tags.rgAlbumPeak,
+              )) {
+            final nextExtra = updateExtraTagsReplayGain(
+              row.extraTags,
+              rgTrackGain: tags.rgTrackGain,
+              rgTrackPeak: tags.rgTrackPeak,
+              rgAlbumGain: tags.rgAlbumGain,
+              rgAlbumPeak: tags.rgAlbumPeak,
+            );
+            if (nextExtra != row.extraTags) {
+              existingExtraTags.add((trackId: row.id, extraTags: nextExtra));
+            }
           }
         }
         if (isWebDav) {
@@ -954,7 +965,16 @@ class BrowseTrackWriter {
         if (coverRef != null && coverRef.isNotEmpty) {
           coverRefs.add((trackId: id, coverSrc: coverRef));
         }
-        final extra = builtTracks[i].details?.extraTags.value;
+        final tags = item.serverTags;
+        final extra = tags == null
+            ? null
+            : updateExtraTagsReplayGain(
+                null,
+                rgTrackGain: tags.rgTrackGain,
+                rgTrackPeak: tags.rgTrackPeak,
+                rgAlbumGain: tags.rgAlbumGain,
+                rgAlbumPeak: tags.rgAlbumPeak,
+              );
         if (extra != null) {
           extraTagRows.add((trackId: id, extraTags: extra));
         }
