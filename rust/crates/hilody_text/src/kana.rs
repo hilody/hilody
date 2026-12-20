@@ -219,13 +219,22 @@ fn convert_normalized_stream(chars: &[char]) -> String {
             continue;
         }
 
-        // Try 2-character kana digraph first, then single katakana.
-        let matched = if i + 1 < chars.len() {
-            lookup_digraph(ch, chars[i + 1]).map(|rom| (rom, 2usize))
+        // Counter/linking `ヶ` between digits or kanji (e.g. 三ヶ月, 3ヶ月,
+        // 三ヶ所) is read `ka` rather than `ke`.
+        let matched = if ch == 'ヶ'
+            && i > 0
+            && is_digit_or_kanji(chars[i - 1])
+            && chars.get(i + 1).copied().is_some_and(is_digit_or_kanji)
+        {
+            Some(("ka", 1usize))
         } else {
-            None
-        }
-        .or_else(|| lookup_single(ch).map(|rom| (rom, 1usize)));
+            (if i + 1 < chars.len() {
+                lookup_digraph(ch, chars[i + 1]).map(|rom| (rom, 2usize))
+            } else {
+                None
+            })
+            .or_else(|| lookup_single(ch).map(|rom| (rom, 1usize)))
+        };
 
         if let Some((rom, step)) = matched {
             if pending_n {
@@ -300,6 +309,22 @@ fn hiragana_to_katakana(c: char) -> char {
 fn is_repeatable_kana(c: char) -> bool {
     let code = c as u32;
     (0x30A1..=0x30FA).contains(&code) && !matches!(c, 'ッ' | 'ン' | 'ー')
+}
+
+fn is_digit_or_kanji(c: char) -> bool {
+    if c.is_ascii_digit() {
+        return true;
+    }
+    let code = c as u32;
+    matches!(
+        code,
+        0xFF10..=0xFF19 // Fullwidth digits ０..９
+        | 0x3007 // Ideographic number zero 〇
+        | 0x3400..=0x4DBF // CJK Unified Ideographs Extension A
+        | 0x4E00..=0x9FFF // CJK Unified Ideographs
+        | 0xF900..=0xFAFF // CJK Compatibility Ideographs
+        | 0x20000..=0x323AF // CJK Unified Ideographs Extensions B–I
+    )
 }
 
 fn halfwidth_to_katakana(c: char) -> Option<char> {
@@ -875,5 +900,41 @@ mod tests {
             KanaToken::word("た"),
         ]);
         assert_eq!(phrase, "watashi wa umi e hashitta");
+    }
+
+    #[test]
+    fn small_ke_counter_reads_ka_between_digits_or_kanji() {
+        let ka_cases = [
+            ("三ヶ月", "三ka月"),
+            ("一ヶ月", "一ka月"),
+            ("3ヶ月", "3ka月"),
+            ("１２ヶ月", "１２ka月"),
+            ("三ヶ所", "三ka所"),
+            ("二ヶ国", "二ka国"),
+            ("数ヶ月", "数ka月"),
+            ("〇ヶ月", "〇ka月"),
+        ];
+        for (src, want) in ka_cases {
+            assert_eq!(kana_to_romaji(src), want, "input: {src}");
+        }
+
+        // Cross-token counter ヶ between kanji also reads `ka`.
+        let split = kana_phrase_to_romaji(&[
+            KanaToken::word("三"),
+            KanaToken::word("ヶ"),
+            KanaToken::word("月"),
+        ]);
+        assert_eq!(split, "三ka月");
+
+        // Outside digit/kanji surroundings, ヶ keeps its default `ke` reading.
+        let ke_cases = [
+            ("ヶ", "ke"),
+            ("ヶ月", "ke月"),
+            ("三ヶ", "三ke"),
+            ("アヶ", "ake"),
+        ];
+        for (src, want) in ke_cases {
+            assert_eq!(kana_to_romaji(src), want, "input: {src}");
+        }
     }
 }
