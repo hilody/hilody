@@ -217,7 +217,7 @@ class _RubyCluster
 
   @override
   _RenderRubyCluster createRenderObject(BuildContext context) =>
-      _RenderRubyCluster(gap: gap);
+      _RenderRubyCluster(gap);
 
   @override
   void updateRenderObject(
@@ -230,7 +230,7 @@ class _RubyCluster
 
 class _RenderRubyCluster extends RenderBox
     with SlottedContainerRenderObjectMixin<_RubySlot, RenderBox> {
-  _RenderRubyCluster({required double gap}) : _gap = gap;
+  _RenderRubyCluster(this._gap);
 
   double _gap;
   double get gap => _gap;

@@ -3,13 +3,19 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_id.dart';
+import '../../text/domain/romanizer.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
+import '../domain/reading/lyrics_reading.dart';
+import '../domain/reading/reading_prefs.dart';
 import '../state/playing_lyrics_providers.dart';
+import '../state/reading/lyrics_reading_provider.dart';
+import '../state/reading/reading_settings.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_settings.dart';
 import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'lyrics_line.dart';
+import 'reading/lyrics_dict_prompt.dart';
 import 'synced_lyrics_list.dart';
 import 'synced_lyrics_playback.dart';
 import 'synced_lyrics_scroll.dart';
@@ -39,6 +45,7 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
     required this.align,
     required this.autoReturn,
     this.trackId,
+    this.onDownloadDict,
   });
 
   final Lyrics lyrics;
@@ -53,10 +60,13 @@ class SyncedLyricsView extends ConsumerStatefulWidget {
   final LyricsAlign align;
   final LyricsAutoReturn autoReturn;
 
-  /// The track whose translation the lines show; null shows none. Watching
-  /// it is what asks for the translation, so it is only watched while
-  /// translation is on.
+  /// The track whose translation and per-track reading overrides apply; null
+  /// uses global reading settings and shows no translation.
   final TrackId? trackId;
+
+  /// Optional override callback when the user taps Download on the dictionary
+  /// prompt; defaults to `dictCatalogProvider.download(lang)`.
+  final void Function(ReadingLang lang)? onDownloadDict;
 
   @override
   ConsumerState<SyncedLyricsView> createState() => _SyncedLyricsViewState();
@@ -120,10 +130,18 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
   double _estimateExtent(int? index, double crossAxisExtent) =>
       index == lineCount ? _estimatedCredit : _estimatedLine;
 
-  Widget _line(int i, TrackId? id, TranslationLayout? layout) {
+  Widget _line(
+    int i,
+    TrackId? id,
+    TranslationLayout? layout,
+    LyricsReading? reading,
+    ReadingSize readingSize,
+  ) {
+    final lyricLine = widget.lyrics.lines[i];
+    final lineReading = reading?.readingFor(lyricLine);
     Widget make(LineTranslation? translation) => LyricsLine(
       index: i,
-      line: widget.lyrics.lines[i],
+      line: lyricLine,
       active: activeLine,
       onTap: () => seekToLine(i),
       size: widget.lineSize,
@@ -131,11 +149,13 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       align: widget.align,
       translation: translation,
       translationSize: ref.read(translationSizeProvider),
+      reading: lineReading,
+      readingSize: readingSize,
     );
     return translatedLine(
       trackId: id,
       layout: layout,
-      line: widget.lyrics.lines[i],
+      line: lyricLine,
       make: make,
     );
   }
@@ -146,19 +166,43 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     ref.listen<int>(playingLyricsLineProvider, (_, i) => onLineChanged(i));
     final height = widget.viewportHeight;
     final id = widget.trackId;
+    final readingKey = (trackId: id, lyrics: lyrics);
     final layout = id == null ? null : ref.watch(translationLayoutProvider(id));
+    // Listen to translation layout changes even when translation starts off so
+    // an off -> on transition with cached data still re-anchors the active line.
+    if (id != null) {
+      ref.listen(translationLayoutProvider(id), (_, _) => reanchor());
+    }
     if (id != null && layout != null) {
       watchTranslationHeights(ref, id, reanchor);
-      ref.listen(translationLayoutProvider(id), (_, _) => reanchor());
       // Every translated line changes height with the size.
       ref.listen(translationSizeProvider, (_, _) => reanchor());
     }
+    // Re-anchor whenever readings arrive, toggle, change style, or change size.
+    ref.listen(
+      lyricsReadingProvider(readingKey).select((v) => v.asData?.value),
+      (_, _) => reanchor(),
+    );
+    ref.listen(readingSizeProvider, (_, _) => reanchor());
+
+    final reading = ref.watch(lyricsReadingProvider(readingKey)).asData?.value;
+    final readingSize = ref.watch(readingSizeProvider);
     final trSize = ref.watch(translationSizeProvider);
     final scaler = MediaQuery.textScalerOf(context);
+    final hasReadingRuby =
+        reading != null && reading.byText.values.any((r) => r.hasRuby);
+    final hasReadingLine =
+        reading != null && reading.byText.values.any((r) => r.hasText);
     _estimatedLine =
         scaler.scale(widget.lineSize) * 1.3 +
         2 * KSpace.x2 +
         KSpace.x1 +
+        (hasReadingRuby
+            ? scaler.scale(widget.lineSize * readingSize.rubyScale)
+            : 0) +
+        (hasReadingLine
+            ? scaler.scale(widget.lineSize * readingSize.lineScale) * 1.3
+            : 0) +
         (layout == null
             ? 0
             : scaler.scale(widget.lineSize * trSize.translation) * 1.3);
@@ -169,26 +213,40 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     return TranslationPresence(
       trackId: id,
       active: layout != null,
-      child: SyncedLyricsList(
-        scroll: scroll,
-        listController: listController,
-        locateSide: locateSide,
-        onPointerInput: onPointerInput,
-        onScrollUpdate: onScrollUpdate,
-        onBackToLine: backToLine,
-        estimateExtent: _estimateExtent,
-        sidePadding: side,
-        viewportHeight: height,
-        lineCount: lyrics.lines.length,
-        builtLines: _built,
-        lineBuilder: (context, i) => _line(i, id, layout),
-        creditBuilder: hasCreditItem(lyrics, layout)
-            ? (_) => lyricsCreditItem(
-                lyrics,
-                translatedTrack: layout == null ? null : id,
-                centered: widget.align == LyricsAlign.center,
-              )
-            : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LyricsDictPrompt(
+            readingKey: readingKey,
+            sidePadding: widget.sidePadding,
+            onDownload: widget.onDownloadDict,
+          ),
+          Expanded(
+            child: SyncedLyricsList(
+              scroll: scroll,
+              listController: listController,
+              locateSide: locateSide,
+              onPointerInput: onPointerInput,
+              onScrollUpdate: onScrollUpdate,
+              onBackToLine: backToLine,
+              estimateExtent: _estimateExtent,
+              sidePadding: side,
+              viewportHeight: height,
+              lineCount: lyrics.lines.length,
+              builtLines: _built,
+              lineBuilder: (context, i) =>
+                  _line(i, id, layout, reading, readingSize),
+              creditBuilder: hasCreditItem(lyrics, layout, reading: reading)
+                  ? (_) => lyricsCreditItem(
+                      lyrics,
+                      translatedTrack: layout == null ? null : id,
+                      readingSource: reading?.source,
+                      centered: widget.align == LyricsAlign.center,
+                    )
+                  : null,
+            ),
+          ),
+        ],
       ),
     );
   }

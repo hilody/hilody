@@ -127,8 +127,7 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
 
       for (final entry in byLang.entries) {
         if (cancel.isCancelled) return null;
-        final queries = <String>[for (final (_, query) in entry.value) query]
-            .toSet()
+        final queries = {for (final (_, query) in entry.value) query}
             .toList(growable: false);
         final results = await romanizer.read(
           queries,

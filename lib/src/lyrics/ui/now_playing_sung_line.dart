@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' show Bidi;
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:intl/intl.dart' show Bidi;
 import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_id.dart';
+import '../../text/domain/line_reading.dart';
 import '../domain/lyrics.dart';
 import '../domain/translation/translation_size.dart';
 import '../state/playing_lyrics_providers.dart';
+import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
 import 'lyrics_gap_mark.dart';
@@ -24,7 +26,7 @@ class SungLineRow {
   /// The sung line, or the translation that replaces it.
   static const line = SungLineRow._(18, 24, 0);
 
-  /// The original above a replacing translation.
+  /// The original above a replacing translation, and the romanized reading row.
   static const small = SungLineRow._(12, 16, 0.4);
 
   /// Most rows a text of the block takes before "…".
@@ -75,9 +77,9 @@ TextDirection? _directionOf(String text) => Bidi.startsWithRtl(text)
     ? TextDirection.ltr
     : null;
 
-/// The line of synced [lyrics] being sung, with its translation. It watches
-/// the line index itself, so a new line rebuilds nothing above it. Empty
-/// before the first line.
+/// The line of synced [lyrics] being sung, with its romanized reading and
+/// translation. It watches the line index itself, so a new line rebuilds
+/// nothing above it. Empty before the first line.
 class SungLine extends ConsumerWidget {
   const SungLine({
     super.key,
@@ -94,8 +96,13 @@ class SungLine extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final index = ref.watch(playingLyricsLineProvider);
     final layout = ref.watch(translationLayoutProvider(trackId));
+    final reading = ref
+        .watch(lyricsReadingProvider((trackId: trackId, lyrics: lyrics)))
+        .asData
+        ?.value;
     final lines = lyrics.lines;
     final line = index < 0 || index >= lines.length ? null : lines[index];
+    final lineReading = line == null ? null : reading?.readingFor(line);
     return TranslationPresence(
       trackId: trackId,
       active: layout != null,
@@ -109,6 +116,7 @@ class SungLine extends ConsumerWidget {
                     : _SungRows(
                         trackId: trackId,
                         line: line,
+                        reading: lineReading,
                         layout: layout,
                         accent: accent,
                         translationSize: translationSize,
@@ -119,12 +127,14 @@ class SungLine extends ConsumerWidget {
   }
 }
 
-/// One sung line: the line alone, the line and its translation, or the small
-/// original above a replacing one. Each text takes up to two rows.
+/// One sung line: the line alone, with its reading row and/or translation, or
+/// the small original (plus reading row) above a replacing translation.
+/// Furigana is omitted here because the compact 24 dp row has no room above it.
 class _SungRows extends ConsumerWidget {
   const _SungRows({
     required this.trackId,
     required this.line,
+    required this.reading,
     required this.layout,
     required this.accent,
     required this.translationSize,
@@ -132,6 +142,7 @@ class _SungRows extends ConsumerWidget {
 
   final TrackId trackId;
   final LyricLine line;
+  final LineReading? reading;
 
   /// Null while translation is off: then none is asked for.
   final TranslationLayout? layout;
@@ -148,22 +159,66 @@ class _SungRows extends ConsumerWidget {
                 .select((v) => lineTranslationOf(line, v)),
           );
     final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
+    final shownOriginal = reading?.shownText(line.text) ?? line.text;
+    final readingText = reading != null && reading!.hasText
+        ? reading!.text
+        : null;
     final translated = shown.text;
     final rtl = layout != null && layout.rtl ? TextDirection.rtl : null;
     const main = SungLineRow.line;
     final extra = SungLineRow.translation(translationSize);
+    final hasTranslationRow = translated != null || shown.pending;
+    final mainCap = readingText != null && hasTranslationRow
+        ? 1
+        : SungLineRow.maxRows;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: translated != null && layout!.replace
           ? [
-              SungLineRow.small.text(context, line.text, color: quiet),
-              main.text(context, translated, color: accent, direction: rtl),
+              SungLineRow.small.text(
+                context,
+                shownOriginal,
+                color: quiet,
+                maxLines: readingText != null ? 1 : SungLineRow.maxRows,
+              ),
+              if (readingText != null)
+                SungLineRow.small.text(
+                  context,
+                  readingText,
+                  color: quiet,
+                  maxLines: 1,
+                ),
+              main.text(
+                context,
+                translated,
+                color: accent,
+                direction: rtl,
+                maxLines: mainCap,
+              ),
             ]
           : [
-              main.text(context, line.text, color: accent),
+              main.text(
+                context,
+                shownOriginal,
+                color: accent,
+                maxLines: mainCap,
+              ),
+              if (readingText != null)
+                SungLineRow.small.text(
+                  context,
+                  readingText,
+                  color: quiet,
+                  maxLines: 1,
+                ),
               if (translated != null)
-                extra.text(context, translated, color: quiet, direction: rtl)
+                extra.text(
+                  context,
+                  translated,
+                  color: quiet,
+                  direction: rtl,
+                  maxLines: readingText != null ? 1 : SungLineRow.maxRows,
+                )
               else if (shown.pending)
                 SizedBox(
                   height: extra.heightIn(context),

@@ -1,46 +1,75 @@
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../text/domain/line_reading.dart';
+import '../../domain/reading/reading_prefs.dart';
+import '../reading/reading_text_styles.dart';
 import 'line_translation.dart';
 import 'translation_placeholder.dart';
 
-/// Space between the original and the translation under it.
+/// Space between stacked rows within a single lyric line.
 const double _gap = 2;
 
-/// A lyric line with its translation, drawn in the ambient text style (the
-/// main line): the original with the translation under it, or a bar while it
-/// is coming. When the translation replaces the line it is the main line and
-/// the original a small dim line above; a line without a translation stays
-/// its original. Both lyric views use it, so the layout is written once.
+/// A lyric line with optional phonetic readings (ruby above text and/or a
+/// reading line below) and optional translation (under the line or replacing
+/// it).
 ///
-/// The added lines keep one size and weight and only change colour with the
-/// sung line, so a line never changes height when it becomes current.
+/// Display order:
+/// - Normal: ruby -> original (`displayText ?? original`) -> reading line ->
+///   translation.
+/// - Replace ("Thay dòng", when a translation is ready): small dim original
+///   (without ruby) -> reading line at the same small size -> main translation.
+///
+/// Added rows keep one size and weight and animate only color with the active
+/// line so line heights stay stable while playback advances.
 class TranslatedLineText extends StatelessWidget {
   const TranslatedLineText({
     super.key,
     required this.original,
-    required this.translation,
-    required this.translationStyle,
-    required this.originalStyle,
+    this.translation,
+    this.translationStyle,
+    this.originalStyle,
+    this.reading,
+    this.readingStyle,
+    this.readingSize = ReadingSize.medium,
+    this.rubyColor,
     required this.textAlign,
     required this.duration,
     this.curve = KMotion.emphasized,
-  });
+  }) : assert(
+         translation == null ||
+             (translationStyle != null && originalStyle != null),
+         'translationStyle and originalStyle are required when translation is set',
+       );
 
   final String original;
-  final LineTranslation translation;
+  final LineTranslation? translation;
 
   /// The translation under the original.
-  final TextStyle translationStyle;
+  final TextStyle? translationStyle;
 
   /// The small original above a replacing translation.
-  final TextStyle originalStyle;
+  final TextStyle? originalStyle;
+
+  /// Optional phonetic reading (display text, ruby spans, reading line).
+  final LineReading? reading;
+
+  /// Style of the reading line under the original in normal mode.
+  final TextStyle? readingStyle;
+
+  /// Active reading size scale (used to size ruby at `0.84 * lineScale`).
+  final ReadingSize readingSize;
+
+  /// Color of ruby annotations above the original text.
+  final Color? rubyColor;
+
   final TextAlign textAlign;
 
   /// How long a colour change takes.
   final Duration duration;
 
-  /// Style changes use [KMotion.emphasized] by default or [KMotion.lyricStepCurve] to match synced scrolling.
+  /// Style changes use [KMotion.emphasized] by default or
+  /// [KMotion.lyricStepCurve] to match synced scrolling.
   final Curve curve;
 
   Widget _added(String text, TextStyle style, {TextDirection? direction}) =>
@@ -52,38 +81,79 @@ class TranslatedLineText extends StatelessWidget {
         child: Text(text, textDirection: direction),
       );
 
+  Widget _originalRow(String shown, List<KRubySpan> rubySpans) {
+    if (rubySpans.isEmpty) return Text(shown);
+    return KRubyText(
+      shown,
+      spans: rubySpans,
+      readingScale: readingSize.lineScale,
+      rubyColor: rubyColor,
+      textAlign: textAlign,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final text = translation.text;
-    final waiting = translation.pending && original.trim().isNotEmpty;
-    if (text == null && !waiting) return Text(original);
-    final direction = translation.rtl ? TextDirection.rtl : null;
+    final tr = translation;
+    final trText = tr?.text;
+    final waiting = (tr?.pending ?? false) && original.trim().isNotEmpty;
+    final shownOriginal = reading?.shownText(original) ?? original;
+    final rubySpans = reading != null && reading!.hasRuby
+        ? toKRubySpans(reading!.ruby)
+        : const <KRubySpan>[];
+    final readingText = reading != null && reading!.hasText
+        ? reading!.text
+        : null;
+
+    if (trText == null && !waiting && readingText == null) {
+      return _originalRow(shownOriginal, rubySpans);
+    }
+
+    final direction = (tr?.rtl ?? false) ? TextDirection.rtl : null;
+    final replace = trText != null && (tr?.replace ?? false);
     final children = <Widget>[
-      if (text != null && translation.replace) ...[
-        _added(original, originalStyle),
-        Text(text, textDirection: direction),
+      if (replace) ...[
+        _added(shownOriginal, originalStyle!),
+        if (readingText != null) _added(readingText, originalStyle!),
+        Text(trText, textDirection: direction),
       ] else ...[
-        Text(original),
-        const SizedBox(height: _gap),
-        if (text != null)
-          _added(text, translationStyle, direction: direction)
-        else
+        _originalRow(shownOriginal, rubySpans),
+        if (readingText != null) ...[
+          const SizedBox(height: _gap),
+          _added(readingText, readingStyle ?? originalStyle!),
+        ],
+        if (trText != null) ...[
+          const SizedBox(height: _gap),
+          _added(trText, translationStyle!, direction: direction),
+        ] else if (waiting) ...[
+          const SizedBox(height: _gap),
           TranslationPlaceholder(
-            style: translationStyle,
+            style: translationStyle!,
             centered: textAlign == TextAlign.center,
           ),
+        ],
       ],
     ];
+
     final column = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: children,
     );
-    if (text == null) return column;
-    return Semantics(
-      label: '$original, $text',
-      excludeSemantics: true,
-      child: column,
-    );
+    if (trText != null) {
+      return Semantics(
+        label: '$shownOriginal, $trText',
+        excludeSemantics: true,
+        child: column,
+      );
+    }
+    if (readingText != null) {
+      return Semantics(
+        label: shownOriginal,
+        excludeSemantics: true,
+        child: column,
+      );
+    }
+    return column;
   }
 }

@@ -5,12 +5,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/track_id.dart';
+import '../../text/domain/romanizer.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
+import '../state/reading/lyrics_reading_provider.dart';
+import '../state/reading/reading_settings.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_settings.dart';
 import 'lyrics_credit_line.dart';
 import 'lyrics_text_styles.dart';
+import 'reading/lyrics_dict_prompt.dart';
+import 'reading/reading_text_styles.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 import 'translation/translated_line_text.dart';
@@ -27,6 +32,7 @@ class PlainLyricsView extends ConsumerWidget {
     required this.sidePadding,
     required this.align,
     this.trackId,
+    this.onDownloadDict,
   });
 
   final Lyrics lyrics;
@@ -40,6 +46,10 @@ class PlainLyricsView extends ConsumerWidget {
   /// The track whose translation shows under each line; null shows none.
   final TrackId? trackId;
 
+  /// Optional override callback when the user taps Download on the dictionary
+  /// prompt; defaults to `dictCatalogProvider.download(lang)`.
+  final void Function(ReadingLang lang)? onDownloadDict;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -51,8 +61,11 @@ class PlainLyricsView extends ConsumerWidget {
     final textAlign = lyricsTextAlign(align);
     final lines = lyrics.lines;
     final id = trackId;
+    final readingKey = (trackId: id, lyrics: lyrics);
     final layout = id == null ? null : ref.watch(translationLayoutProvider(id));
     final trSize = ref.watch(translationSizeProvider);
+    final reading = ref.watch(lyricsReadingProvider(readingKey)).asData?.value;
+    final readingSize = ref.watch(readingSizeProvider);
     return TranslationPresence(
       trackId: id,
       active: layout != null,
@@ -71,7 +84,7 @@ class PlainLyricsView extends ConsumerWidget {
               children: [
                 Icon(
                   KIcons.lyricsNote,
-                  size: 18,
+                  size: KIconSize.sm,
                   color: scheme.onSurfaceVariant,
                 ),
                 Expanded(
@@ -82,6 +95,11 @@ class PlainLyricsView extends ConsumerWidget {
                 ),
               ],
             ),
+          ),
+          LyricsDictPrompt(
+            readingKey: readingKey,
+            sidePadding: sidePadding,
+            onDownload: onDownloadDict,
           ),
           Expanded(
             // Desktop platforms add a scrollbar; lyrics scroll without one.
@@ -99,28 +117,50 @@ class PlainLyricsView extends ConsumerWidget {
                   sidePadding,
                   KSpace.x6 + MediaQuery.paddingOf(context).bottom,
                 ),
-                // Online or translated: one more item, the credit line.
+                // Online, translated, or transliterated: one more item for credit.
                 itemCount:
-                    lines.length + (hasCreditItem(lyrics, layout) ? 1 : 0),
+                    lines.length +
+                    (hasCreditItem(lyrics, layout, reading: reading) ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (i == lines.length) {
                     return LyricsCreditLine(
                       sourceName: lyrics.online?.providerName,
                       translatedTrack: layout == null ? null : id,
+                      readingSource: reading?.source,
                       centered: align == LyricsAlign.center,
                     );
                   }
-                  final text = lines[i].text;
+                  final line = lines[i];
+                  final text = line.text;
+                  final lineReading = reading?.readingFor(line);
                   return Padding(
                     padding: const EdgeInsets.only(bottom: KSpace.x3),
                     // A blank line is the break between two stanzas.
                     child: text.isEmpty
                         ? SizedBox(height: style.fontSize! * 0.75)
                         : id == null || layout == null
-                        ? Text(text, style: style, textAlign: textAlign)
+                        ? (lineReading == null
+                              ? Text(text, style: style, textAlign: textAlign)
+                              : DefaultTextStyle(
+                                  style: style,
+                                  textAlign: textAlign,
+                                  child: TranslatedLineText(
+                                    original: text,
+                                    reading: lineReading,
+                                    readingSize: readingSize,
+                                    readingStyle: plainReadingLineStyle(
+                                      context,
+                                      style,
+                                      readingSize,
+                                    ),
+                                    rubyColor: scheme.onSurfaceVariant,
+                                    textAlign: textAlign,
+                                    duration: Duration.zero,
+                                  ),
+                                ))
                         : TranslatedLineScope(
                             trackId: id,
-                            line: lines[i],
+                            line: line,
                             layout: layout,
                             builder: (context, translation) => DefaultTextStyle(
                               style: style,
@@ -138,6 +178,14 @@ class PlainLyricsView extends ConsumerWidget {
                                   style,
                                   trSize,
                                 ),
+                                reading: lineReading,
+                                readingSize: readingSize,
+                                readingStyle: plainReadingLineStyle(
+                                  context,
+                                  style,
+                                  readingSize,
+                                ),
+                                rubyColor: scheme.onSurfaceVariant,
                                 textAlign: textAlign,
                                 duration: Duration.zero,
                               ),
