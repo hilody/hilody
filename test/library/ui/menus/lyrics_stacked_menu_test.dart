@@ -730,4 +730,30 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'm7: tapping Settings gear in stacked lyrics modal closes menu and opens Lyrics settings',
+    (tester) async {
+      final host = await _pumpHost(tester);
+      unawaited(_openSongMenu(host.context));
+      await pumpMenu(tester);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+
+      await tester.tap(find.byIcon(KIcons.settings));
+      await tester.pumpAndSettle();
+
+      expect(
+        host.router.routerDelegate.currentConfiguration.uri.toString(),
+        lyricsSettingsLocation,
+      );
+      expect(find.text('lyrics settings page'), findsOneWidget);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(MenuHeaderView), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+    },
+  );
 }
