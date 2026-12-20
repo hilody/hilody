@@ -389,7 +389,11 @@ Future<void> openCloudSongMenu(
     viaKeyboard: viaKeyboard,
     cleanup: () {
       watchingFav?.close();
+      watchingFav = null;
+    },
+    onMenuDisposed: () {
       liveFav?.dispose();
+      liveFav = null;
     },
   );
 }

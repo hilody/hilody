@@ -166,10 +166,18 @@ Future<void> _open(
           pro: true,
         ),
       ],
+      cleanup: () {
+        sleepLabel.stopWatching();
+        translateSubtitle.stopWatching();
+      },
+      onMenuDisposed: () {
+        sleepLabel.dispose();
+        translateSubtitle.dispose();
+      },
     );
   } finally {
-    sleepLabel.close();
-    translateSubtitle.close();
+    sleepLabel.stopWatching();
+    translateSubtitle.stopWatching();
     // Esc / a finished row action: focus goes back to the ⋮ button (desktop).
     if (!navigated &&
         context.mounted &&
@@ -224,10 +232,12 @@ class _TranslateSubtitle extends ValueNotifier<String> {
   }
 
   late final ProviderSubscription<TranslateEntryState> _sub;
+  bool _stopped = false;
 
-  void close() {
+  void stopWatching() {
+    if (_stopped) return;
+    _stopped = true;
     _sub.close();
-    dispose();
   }
 }
 
@@ -243,9 +253,11 @@ class _SleepTimerLabel extends ValueNotifier<String> {
   }
 
   late final ProviderSubscription<SleepTimerState> _sub;
+  bool _stopped = false;
 
-  void close() {
+  void stopWatching() {
+    if (_stopped) return;
+    _stopped = true;
     _sub.close();
-    dispose();
   }
 }

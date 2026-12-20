@@ -54,81 +54,75 @@ Future<void> openSongMenu(
   MenuItemSpec? selectReplacement,
   List<MenuItemSpec> tailGroup = const [],
   Future<bool> Function(BuildContext context)? openLyrics,
-}) async {
+  VoidCallback? cleanup,
+  VoidCallback? onMenuDisposed,
+}) {
   final liveLyrics = ValueNotifier<String>('');
-  var logicDone = false;
-  var routeDisposed = false;
-  var lyricsDisposed = false;
+  var stopped = false;
   VoidCallback? stopLyrics;
-  void disposeLyricsIfDone() {
-    if (lyricsDisposed || !logicDone || !routeDisposed) return;
-    lyricsDisposed = true;
-    liveLyrics.dispose();
-  }
 
-  try {
-    await presentMenu(
-      context,
-      (container, env) async => withSongPageRows(
-        await songMenuSpec(
-          container,
-          env,
-          info,
-          origin,
-          openLyrics: openLyrics,
-          beforeNavigate: beforeNavigate,
-          useActionBar: queueButtons,
-          liveLyricsLabel: liveLyrics,
-          onLyricsWatch: (stop) {
-            if (logicDone) {
-              stop();
-            } else {
-              stopLyrics?.call();
-              stopLyrics = stop;
-            }
-          },
-        ),
-        l10n: env.l10n,
-        playlistGroup: playlistGroup,
-        favoriteRow: favoriteRow,
-        selectRow: selectRow,
-        queueButtons: queueButtons,
-        leadingGroup: leadingGroup,
-        selectReplacement: selectReplacement,
-        tailGroup: tailGroup,
+  return presentMenu(
+    context,
+    (container, env) async => withSongPageRows(
+      await songMenuSpec(
+        container,
+        env,
+        info,
+        origin,
+        openLyrics: openLyrics,
+        beforeNavigate: beforeNavigate,
+        useActionBar: queueButtons,
+        liveLyricsLabel: liveLyrics,
+        onLyricsWatch: (stop) {
+          if (stopped) {
+            stop();
+          } else {
+            stopLyrics?.call();
+            stopLyrics = stop;
+          }
+        },
       ),
-      viaKeyboard: viaKeyboard,
-      beforeNavigate: beforeNavigate,
-      favoriteOf: favoriteRow ? info.id : null,
-      onMenuDisposed: () {
-        routeDisposed = true;
-        disposeLyricsIfDone();
-      },
-      onHeaderTap: (root, viaKeyboard) {
-        if (headerCloses) {
-          Navigator.of(root, rootNavigator: true).pop();
-        } else {
-          unawaited(
-            showSongInfo(
-              root,
-              info,
-              origin: origin,
-              playlistGroup: playlistGroup,
-              favoriteRow: favoriteRow,
-              menuBelow: true,
-              viaKeyboard: viaKeyboard,
-              beforeNavigate: beforeNavigate,
-            ),
-          );
-        }
-      },
-    );
-  } finally {
-    logicDone = true;
-    stopLyrics?.call();
-    stopLyrics = null;
-    disposeLyricsIfDone();
-  }
+      l10n: env.l10n,
+      playlistGroup: playlistGroup,
+      favoriteRow: favoriteRow,
+      selectRow: selectRow,
+      queueButtons: queueButtons,
+      leadingGroup: leadingGroup,
+      selectReplacement: selectReplacement,
+      tailGroup: tailGroup,
+    ),
+    viaKeyboard: viaKeyboard,
+    beforeNavigate: beforeNavigate,
+    favoriteOf: favoriteRow ? info.id : null,
+    cleanup: () {
+      stopped = true;
+      stopLyrics?.call();
+      stopLyrics = null;
+      cleanup?.call();
+    },
+    onMenuDisposed: () {
+      liveLyrics.dispose();
+      onMenuDisposed?.call();
+    },
+    onHeaderTap: (root, viaKeyboard) {
+      if (headerCloses) {
+        Navigator.of(root, rootNavigator: true).pop();
+      } else {
+        unawaited(
+          showSongInfo(
+            root,
+            info,
+            origin: origin,
+            playlistGroup: playlistGroup,
+            favoriteRow: favoriteRow,
+            menuBelow: true,
+            viaKeyboard: viaKeyboard,
+            beforeNavigate: beforeNavigate,
+          ),
+        );
+      }
+    },
+  );
 }
 
 /// Opens the menu of an album. On its own page pass [MenuOrigin.own].

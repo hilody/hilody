@@ -164,7 +164,11 @@ Future<void> openOnlineSongMenu(
     viaKeyboard: viaKeyboard,
     cleanup: () {
       watchingFav?.close();
+      watchingFav = null;
+    },
+    onMenuDisposed: () {
       liveFav?.dispose();
+      liveFav = null;
     },
   );
 }

@@ -98,4 +98,87 @@ void main() {
       await cardFuture;
     },
   );
+
+  testWidgets(
+    'M2: widening past 1200 dp during cloud song menu reverse keeps live favorite valid and disposes after exit',
+    (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+
+      final db = openTestDb();
+      addTearDown(db.close);
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appDatabaseProvider.overrideWithValue(db),
+            localLibraryCoverKeyLookupProvider.overrideWithValue(
+              (_, {cancel}) async => null,
+            ),
+            cloudBrowseCoverProvider.overrideWith((ref, request) async => null),
+            cloudFavoriteLocatorsProvider('sub-1')
+                .overrideWith((_) => Stream.value(const <String>{})),
+          ],
+          child: MaterialApp(
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  hostContext = context;
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      const song = CloudSongItem(
+        accountUid: 'sub-1',
+        locator: 's-1',
+        relPath: '',
+        serverTags: CloudSongTags(title: 'Moon', artists: ['Fixture']),
+      );
+
+      final songFuture = openCloudSongMenu(
+        hostContext,
+        kind: CloudKind.subsonic,
+        accountUid: 'sub-1',
+        accountName: 'Navidrome',
+        song: song,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+
+      final liveFav =
+          tester
+                  .widget<ValueListenableBuilder<bool>>(
+                    find.descendant(
+                      of: find.byType(KMenuActionBar),
+                      matching: find.byType(ValueListenableBuilder<bool>),
+                    ),
+                  )
+                  .valueListenable
+              as ValueNotifier<bool>;
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsOneWidget);
+
+      tester.view.physicalSize = const Size(1280, 800);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 25));
+        expect(tester.takeException(), isNull);
+      }
+
+      await songFuture;
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
+      expect(() => liveFav.addListener(() {}), throwsFlutterError);
+    },
+  );
 }

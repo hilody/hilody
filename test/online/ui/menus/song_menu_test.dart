@@ -895,4 +895,44 @@ void main() {
       expect(summaries.favorites.trackCount, 0);
     });
   });
+
+  testWidgets(
+    'M2: widening past 1200 dp during online song menu reverse keeps live favorite valid and disposes after exit',
+    (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.reset);
+
+      final rig = MenuRig();
+      await rig.pump(tester, _row(_song()));
+      await _openMore(tester);
+      expect(find.byType(BottomSheet), findsOneWidget);
+
+      final liveFav =
+          tester
+                  .widget<ValueListenableBuilder<bool>>(
+                    find.descendant(
+                      of: find.byType(KMenuActionBar),
+                      matching: find.byType(ValueListenableBuilder<bool>),
+                    ),
+                  )
+                  .valueListenable
+              as ValueNotifier<bool>;
+
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+      expect(find.byType(BottomSheet), findsOneWidget);
+
+      tester.view.physicalSize = const Size(1280, 800);
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 25));
+        expect(tester.takeException(), isNull);
+      }
+
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
+      expect(() => liveFav.addListener(() {}), throwsFlutterError);
+    },
+  );
 }
