@@ -1,0 +1,421 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
+import 'package:hilody/src/library/data/playlists/playlist_import_writes.dart';
+import 'package:hilody/src/library/data/scan/scan_writer.dart';
+import 'package:hilody/src/library/data/scan/tag_pass.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_import.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/storage/domain/local_folder_listing.dart';
+
+import '../../database/support/test_db.dart';
+import '../scan/support/scan_fixtures.dart';
+
+class _FailLocatorInterceptor extends QueryInterceptor {
+  _FailLocatorInterceptor(this.badLocator);
+  final String badLocator;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    if (statement.contains('INSERT INTO tracks') && args.contains(badLocator)) {
+      return Future<List<Map<String, Object?>>>.error(
+        Exception('simulated row failure for $badLocator'),
+      );
+    }
+    return executor.runSelect(statement, args);
+  }
+}
+
+void main() {
+  group('local scan transactional edit merge (file DB)', () {
+    late Directory dir;
+    late File dbFile;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('hilody_local_edits_');
+      dbFile = File('${dir.path}/hilody.db');
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('save raced between tag read and flush preserves edits and survives reopen', () async {
+      final db = AppDatabase.file(dbFile);
+      final folder = await addScanFolder(db, uid: 'src:local-race-save');
+      final reader = FakeTagReader();
+      reader.byName['song.flac'] = tagged(
+        'Initial Title',
+        fields: const TagFields(
+          title: 'Initial Title',
+          artists: ['Initial Artist'],
+          album: 'Initial Album',
+          durationMs: 200000,
+        ),
+      );
+
+      final firstListing = SourceListing(
+        files: [listed('song.flac', mtime: 10, size: 100)],
+      );
+      await runTagPass(folder, firstListing, passDeps(db, reader));
+      final initial = await trackAt(db, folder.sourceId, 'song.flac');
+
+      // Start a rescan for modified file tags, paused inside the tag reader
+      // after tags are read and before writeBatch flushes.
+      final readStarted = Completer<void>();
+      final releaseRead = Completer<void>();
+      reader.byName['song.flac'] = tagged(
+        'File V2 Title',
+        fields: const TagFields(
+          title: 'File V2 Title',
+          artists: ['File V2 Artist'],
+          album: 'File V2 Album',
+          year: 2025,
+          durationMs: 205000,
+        ),
+      );
+      reader.onRead = (_) async {
+        if (!readStarted.isCompleted) readStarted.complete();
+        await releaseRead.future;
+      };
+      final rescanFuture = runTagPass(
+        folder,
+        SourceListing(files: [listed('song.flac', mtime: 20, size: 200)]),
+        passDeps(db, reader, now: 7000),
+      );
+      await readStarted.future;
+
+      // Interleave a user Save (track_edits + tracks row) while the scan is
+      // suspended between tag reading and flush.
+      const savedAlbum = 'User Saved Album';
+      await db.transaction(() async {
+        await upsertTrackEdit(
+          db,
+          trackUid: initial.uid,
+          edits: TrackEdits({
+            TrackEditField.title: 'User Saved Title',
+            TrackEditField.album: savedAlbum,
+          }),
+          source: TrackSource.fromTagFields(
+            const TagFields(
+              title: 'Initial Title',
+              artists: ['Initial Artist'],
+              album: 'Initial Album',
+            ),
+          ),
+          sourceKind: TrackEditSourceKind.file,
+          now: 6000,
+        );
+        await (db.update(
+          db.tracks,
+        )..where((t) => t.id.equals(initial.id))).write(
+          TracksCompanion(
+            title: const Value('User Saved Title'),
+            titleSearch: Value(searchForm('User Saved Title')),
+            titleSort: Value(sortForm('User Saved Title')),
+            album: const Value(savedAlbum),
+            albumSearch: Value(searchForm(savedAlbum)),
+          ),
+        );
+      });
+
+      // Release the tag reader and let the scan flush.
+      releaseRead.complete();
+      final result = await rescanFuture;
+      expect(result.finished, isTrue);
+      expect(result.affectedAlbumBaseTitles, contains(groupKey(savedAlbum)));
+
+      Future<void> verifyCommitted(AppDatabase checkDb) async {
+        final row = await trackAt(checkDb, folder.sourceId, 'song.flac');
+        expect(row.uid, initial.uid);
+        expect(row.title, 'User Saved Title');
+        expect(row.titleSort, sortForm('User Saved Title'));
+        expect(row.album, savedAlbum);
+        expect(row.artist, 'File V2 Artist');
+        expect(row.year, 2025);
+
+        final editRow = await (checkDb.select(
+          checkDb.trackEdits,
+        )..where((e) => e.trackUid.equals(initial.uid))).getSingle();
+        final source =
+            (decodeTrackSource(editRow.source!) as TrackSourceDecoded).source;
+        expect(source.title, 'File V2 Title');
+        expect(source.artists, ['File V2 Artist']);
+        expect(source.album, 'File V2 Album');
+        expect(source.year, 2025);
+      }
+
+      await verifyCommitted(db);
+      await db.close();
+
+      final reopened = AppDatabase.file(dbFile);
+      addTearDown(reopened.close);
+      await verifyCommitted(reopened);
+    });
+
+    test('revert raced between tag read and flush does not resurrect edits and survives reopen', () async {
+      final db = AppDatabase.file(dbFile);
+      final folder = await addScanFolder(db, uid: 'src:local-race-revert');
+      final reader = FakeTagReader();
+      reader.byName['song.flac'] = tagged(
+        'Initial Title',
+        fields: const TagFields(title: 'Initial Title', durationMs: 200000),
+      );
+      await runTagPass(
+        folder,
+        SourceListing(files: [listed('song.flac', mtime: 10, size: 100)]),
+        passDeps(db, reader),
+      );
+      final initial = await trackAt(db, folder.sourceId, 'song.flac');
+
+      await upsertTrackEdit(
+        db,
+        trackUid: initial.uid,
+        edits: TrackEdits({TrackEditField.title: 'Temporary Edit'}),
+        source: TrackSource.fromTagFields(
+          const TagFields(title: 'Initial Title'),
+        ),
+        sourceKind: TrackEditSourceKind.file,
+        now: 5500,
+      );
+
+      final readStarted = Completer<void>();
+      final releaseRead = Completer<void>();
+      reader.byName['song.flac'] = tagged(
+        'Fresh Tag Title',
+        fields: const TagFields(title: 'Fresh Tag Title', durationMs: 200000),
+      );
+      reader.onRead = (_) async {
+        if (!readStarted.isCompleted) readStarted.complete();
+        await releaseRead.future;
+      };
+      final rescanFuture = runTagPass(
+        folder,
+        SourceListing(files: [listed('song.flac', mtime: 20, size: 200)]),
+        passDeps(db, reader, now: 7000),
+      );
+      await readStarted.future;
+
+      // Interleave user revert/unlock (deleting the track_edits row) before flush.
+      expect(await deleteTrackEdit(db, initial.uid), isTrue);
+
+      releaseRead.complete();
+      final result = await rescanFuture;
+      expect(result.finished, isTrue);
+
+      Future<void> verifyReverted(AppDatabase checkDb) async {
+        final row = await trackAt(checkDb, folder.sourceId, 'song.flac');
+        expect(row.title, 'Fresh Tag Title');
+        final edits = await checkDb.select(checkDb.trackEdits).get();
+        expect(edits, isEmpty);
+      }
+
+      await verifyReverted(db);
+      await db.close();
+
+      final reopened = AppDatabase.file(dbFile);
+      addTearDown(reopened.close);
+      await verifyReverted(reopened);
+    });
+
+    test('already-buffered PendingSnapshotWrite reads live edits inside writeBatch transaction', () async {
+      final db = AppDatabase.file(dbFile);
+      addTearDown(db.close);
+      final folder = await addScanFolder(db, uid: 'src:buffered-tx');
+      final file = listed('song.flac', mtime: 10, size: 100);
+
+      await writeBatch(db, folder.sourceId, [
+        PendingSnapshotWrite(
+          PendingTrackSnapshot.local(
+            folder: folder,
+            file: file,
+            read: const TagRead(
+              path: '/music/song.flac',
+              fields: TagFields(title: 'Orig'),
+            ),
+            now: 1000,
+          ),
+        ),
+      ]);
+      final existing = await trackAt(db, folder.sourceId, 'song.flac');
+
+      // Build PendingSnapshotWrite BEFORE user edits exist in the database.
+      final buffered = PendingSnapshotWrite(
+        PendingTrackSnapshot.local(
+          folder: folder,
+          file: listed('song.flac', mtime: 20, size: 200),
+          read: const TagRead(
+            path: '/music/song.flac',
+            fields: TagFields(title: 'Scan Title', album: 'Scan Album'),
+          ),
+          now: 2000,
+        ),
+      );
+
+      // Save user edits AFTER buffering and BEFORE flush.
+      await upsertTrackEdit(
+        db,
+        trackUid: existing.uid,
+        edits: TrackEdits({
+          TrackEditField.title: 'Saved After Buffer',
+          TrackEditField.album: 'Edited Album',
+        }),
+        source: TrackSource.fromTagFields(const TagFields(title: 'Orig')),
+        sourceKind: TrackEditSourceKind.file,
+        now: 1500,
+      );
+
+      final out = await writeBatch(db, folder.sourceId, [buffered]);
+      expect(out.albumBaseTitleKeys, [groupKey('Edited Album')]);
+      final after = await trackAt(db, folder.sourceId, 'song.flac');
+      expect(after.title, 'Saved After Buffer');
+      expect(after.album, 'Edited Album');
+    });
+  });
+
+  group('retry, identity, and playlist import boundaries', () {
+    test(
+      'writeBatchSafely per-item retry merges edits and updates source',
+      () async {
+        final db = AppDatabase(
+          NativeDatabase.memory(setup: configureConnection)
+              .interceptWith(_FailLocatorInterceptor('bad.flac')),
+        );
+        addTearDown(db.close);
+        final folder = await addScanFolder(db, uid: 'src:retry-merge');
+
+        final goodFile = listed('good.flac', mtime: 10, size: 100);
+        await writeBatch(db, folder.sourceId, [
+          PendingSnapshotWrite(
+            PendingTrackSnapshot.local(
+              folder: folder,
+              file: goodFile,
+              read: const TagRead(
+                path: '/music/good.flac',
+                fields: TagFields(title: 'Good V1'),
+              ),
+              now: 100,
+            ),
+          ),
+        ]);
+        final stored = await trackAt(db, folder.sourceId, 'good.flac');
+        await upsertTrackEdit(
+          db,
+          trackUid: stored.uid,
+          edits: TrackEdits({
+            TrackEditField.title: 'Kept Across Retry',
+            TrackEditField.album: 'Retry Album',
+          }),
+          source: TrackSource.fromTagFields(const TagFields(title: 'Good V1')),
+          sourceKind: TrackEditSourceKind.file,
+          now: 200,
+        );
+
+        final out = await writeBatchSafely(db, folder.sourceId, [
+          PendingSnapshotWrite(
+            PendingTrackSnapshot.local(
+              folder: folder,
+              file: listed('good.flac', mtime: 20, size: 200),
+              read: const TagRead(
+                path: '/music/good.flac',
+                fields: TagFields(
+                  title: 'Good V2',
+                  artists: ['Updated Artist'],
+                ),
+              ),
+              now: 300,
+            ),
+          ),
+          PendingSnapshotWrite(
+            PendingTrackSnapshot.local(
+              folder: folder,
+              file: listed('bad.flac', mtime: 20, size: 200),
+              read: const TagRead(
+                path: '/music/bad.flac',
+                fields: TagFields(title: 'Bad'),
+              ),
+              now: 300,
+            ),
+          ),
+        ]);
+
+        expect(out.failed, 1);
+        expect(out.ids[0], stored.id);
+        expect(out.ids[1], isNull);
+        expect(out.albumBaseTitleKeys[0], groupKey('Retry Album'));
+        expect(out.albumBaseTitleKeys[1], isNull);
+
+        final updated = await trackAt(db, folder.sourceId, 'good.flac');
+        expect(updated.title, 'Kept Across Retry');
+        expect(updated.artist, 'Updated Artist');
+        final edit = await (db.select(
+          db.trackEdits,
+        )..where((e) => e.trackUid.equals(stored.uid))).getSingle();
+        expect(
+          (decodeTrackSource(edit.source!) as TrackSourceDecoded).source.title,
+          'Good V2',
+        );
+      },
+    );
+
+    test('new local file and M3U import placeholder never apply orphaned track_edits', () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final folder = await addScanFolder(db, uid: 'src:orphan-guard');
+
+      // Seed orphaned track_edits matching derived UIDs for tracks not in `tracks`.
+      final freshUid = trackUid(folder.sourceUid, 'fresh.flac');
+      final missingUid = trackUid(folder.sourceUid, 'missing.flac');
+      for (final uid in [freshUid, missingUid]) {
+        await upsertTrackEdit(
+          db,
+          trackUid: uid,
+          edits: TrackEdits({TrackEditField.title: 'Orphan Override'}),
+          source: null,
+          sourceKind: TrackEditSourceKind.file,
+          now: 100,
+        );
+      }
+
+      // 1) New file scan: brand-new track row must ignore orphaned edit.
+      final reader = FakeTagReader();
+      reader.byName['fresh.flac'] = tagged(
+        'Real File Title',
+        fields: const TagFields(title: 'Real File Title', durationMs: 200000),
+      );
+      await runTagPass(
+        folder,
+        SourceListing(files: [listed('fresh.flac')]),
+        passDeps(db, reader),
+      );
+      final freshTrack = await trackAt(db, folder.sourceId, 'fresh.flac');
+      expect(freshTrack.title, 'Real File Title');
+
+      // 2) M3U import placeholder: must keep M3U title and ignore orphaned edit.
+      await createImportedPlaylistWrite(
+        db,
+        name: 'Imported',
+        entries: [
+          ImportedMissing(
+            sourceId: folder.sourceId,
+            locator: 'missing.flac',
+            title: 'M3U Placeholder Title',
+          ),
+        ],
+        now: 500,
+      );
+      final placeholder = await trackAt(db, folder.sourceId, 'missing.flac');
+      expect(placeholder.title, 'M3U Placeholder Title');
+      expect(placeholder.status, TrackStatus.missing);
+    });
+  });
+}

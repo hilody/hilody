@@ -1,22 +1,103 @@
 import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
 import 'package:logging/logging.dart';
 
-import '../../../database/database.dart';
+import '../../../database/database.dart' hide TrackEdits;
 import '../../../database/track_snapshot_batch.dart';
+import '../../../storage/domain/local_folder_listing.dart';
+import '../../domain/scan/lrc_match.dart';
+import '../../domain/scan/read_rules.dart';
+import '../../domain/scan/scan_diff.dart';
+import '../../domain/scan/scan_folder.dart';
+import '../../domain/scan/scan_versions.dart';
+import '../../domain/scan/tag_read.dart';
+import '../../domain/tags/track_edits.dart';
+import '../edits/track_edits_store.dart';
 import 'track_row_builder.dart';
 
 /// Most rows in one write transaction.
 const int writeBatchRows = 64;
+
+/// Raw tag-read input queued for [writeBatch] so `track_edits` lookup, source
+/// refresh, edit merging, and row construction all happen inside the write
+/// transaction (including per-item retries).
+class PendingTrackSnapshot {
+  const PendingTrackSnapshot({
+    required this.sourceId,
+    required this.sourceUid,
+    required this.locator,
+    required this.relPath,
+    required this.mtimeMs,
+    required this.sizeBytes,
+    required this.revision,
+    required this.read,
+    required this.now,
+    required this.tagsVersion,
+    this.lrc,
+    this.stored,
+    this.readRules,
+    this.clearCoverKey = false,
+    this.omitDetailsWhenUnedited = false,
+    this.preserveLrcOnDetails = false,
+  });
+
+  factory PendingTrackSnapshot.local({
+    required ScanFolder folder,
+    required ListedFile file,
+    required TagRead read,
+    required int now,
+    LrcMatch? lrc,
+    StoredTrackRow? stored,
+    LibraryReadRules? readRules,
+  }) => PendingTrackSnapshot(
+    sourceId: folder.sourceId,
+    sourceUid: folder.sourceUid,
+    locator: file.locator,
+    relPath: file.locator,
+    mtimeMs: file.mtimeMs,
+    sizeBytes: file.sizeBytes,
+    revision: revisionOf(file.mtimeMs, file.sizeBytes),
+    read: read,
+    now: now,
+    tagsVersion: tagsPassVersion,
+    lrc: lrc,
+    stored: stored,
+    readRules: readRules,
+  );
+
+  final int sourceId;
+  final String sourceUid;
+  final String locator;
+  final String relPath;
+  final int? mtimeMs;
+  final int? sizeBytes;
+  final String? revision;
+  final TagRead read;
+  final int now;
+  final int tagsVersion;
+  final LrcMatch? lrc;
+  final StoredTrackRow? stored;
+  final LibraryReadRules? readRules;
+  final bool clearCoverKey;
+  final bool omitDetailsWhenUnedited;
+  final bool preserveLrcOnDetails;
+}
 
 /// Something the tag pass writes.
 sealed class WriteItem {
   const WriteItem();
 }
 
-/// Insert or refresh one track: snapshot, name lists and `track_details`.
+/// Insert or refresh one track whose row was built directly.
 final class SnapshotWrite extends WriteItem {
   const SnapshotWrite(this.built);
   final BuiltTrack built;
+}
+
+/// Insert or refresh one track from raw tag input; edits are read and merged
+/// inside the write transaction.
+final class PendingSnapshotWrite extends WriteItem {
+  const PendingSnapshotWrite(this.input);
+  final PendingTrackSnapshot input;
 }
 
 /// Only the `.lrc` sidecar of an unchanged track.
@@ -28,10 +109,17 @@ final class LrcWrite extends WriteItem {
 
 /// Result of [writeBatch].
 class WriteOutcome {
-  const WriteOutcome({this.snapshotIds = const [], this.sourceGone = false});
+  const WriteOutcome({
+    this.snapshotIds = const [],
+    this.albumBaseTitleKeys = const [],
+    this.sourceGone = false,
+  });
 
-  /// `tracks.id` of each [SnapshotWrite], in order.
+  /// `tracks.id` of each snapshot write, in order.
   final List<int> snapshotIds;
+
+  /// Actual `album_base_title_key` written for each snapshot write, in order.
+  final List<String?> albumBaseTitleKeys;
 
   /// The source was removed or its mount disabled: nothing was written.
   final bool sourceGone;
@@ -66,10 +154,19 @@ Future<void> _writeDetails(AppDatabase db, int trackId, DetailsPatch patch) =>
         trackId: Value(trackId),
         comment: patch.comment,
         extraTags: patch.extraTags,
-        lrcLocator: Value(patch.lrcLocator),
-        lrcRevision: Value(patch.lrcRevision),
+        lrcLocator: patch.preserveLrc
+            ? const Value.absent()
+            : Value(patch.lrcLocator),
+        lrcRevision: patch.preserveLrc
+            ? const Value.absent()
+            : Value(patch.lrcRevision),
       ),
     );
+
+bool _editsTouchDetails(UsableTrackEdit edit) =>
+    edit.edits.contains(TrackEditField.comment) ||
+    edit.edits.contains(TrackEditField.description) ||
+    edit.edits.contains(TrackEditField.releaseDate);
 
 /// Writes [items] (at most [writeBatchRows]) in one transaction through the
 /// frozen helpers. The source is checked live first, in the same
@@ -90,27 +187,105 @@ Future<WriteOutcome> writeBatch(
       return const WriteOutcome(sourceGone: true);
     }
     final ids = <int>[];
+    final albumBaseTitleKeys = <String?>[];
     final nameWrites = <TrackNamesEntry>[];
     // Ids are never reused, so a row above the batch's highest id is new and
     // has no child rows to delete.
     final maxBefore = await _maxTrackId(db);
-    final rows = items
-        .whereType<SnapshotWrite>()
-        .map((item) => item.built.row)
-        .toList();
-    if (rows.any((row) => row.sourceId.value != sourceId)) {
-      throw ArgumentError('Snapshot source mismatch');
+
+    final pendingLocators = <String>[];
+    for (final item in items) {
+      switch (item) {
+        case SnapshotWrite(:final built):
+          if (built.row.sourceId.value != sourceId) {
+            throw ArgumentError('Snapshot source mismatch');
+          }
+        case PendingSnapshotWrite(:final input):
+          if (input.sourceId != sourceId) {
+            throw ArgumentError('Snapshot source mismatch');
+          }
+          pendingLocators.add(input.locator);
+        case LrcWrite():
+          break;
+      }
     }
+
+    final liveUids = pendingLocators.isEmpty
+        ? const <String, String>{}
+        : await readLiveTrackUidsByLocators(db, sourceId, pendingLocators);
+    final editsByUid = liveUids.isEmpty
+        ? const <String, StoredTrackEdit>{}
+        : await readTrackEditsByUids(db, liveUids.values);
+
+    final resolvedSnapshots = <BuiltTrack>[];
+    final rows = <TracksCompanion>[];
+    for (final item in items) {
+      switch (item) {
+        case SnapshotWrite(:final built):
+          resolvedSnapshots.add(built);
+          rows.add(built.row);
+        case PendingSnapshotWrite(:final input):
+          final liveUid = liveUids[input.locator];
+          final storedEdit = liveUid == null ? null : editsByUid[liveUid];
+          final merged = await mergeTrackEditInTx(
+            db,
+            storedEdit: storedEdit,
+            read: input.read,
+            now: input.now,
+          );
+          final forceDetails =
+              merged.applied &&
+              storedEdit is UsableTrackEdit &&
+              _editsTouchDetails(storedEdit);
+          var built = buildSnapshotRow(
+            sourceId: input.sourceId,
+            sourceUid: input.sourceUid,
+            locator: input.locator,
+            relPath: input.relPath,
+            mtimeMs: input.mtimeMs,
+            sizeBytes: input.sizeBytes,
+            revision: input.revision,
+            read: input.read,
+            now: input.now,
+            tagsVersion: input.tagsVersion,
+            lrc: input.lrc,
+            stored: input.stored,
+            readRules: input.readRules,
+            overrideFields: merged.overrideFields,
+            preserveLrcOnDetails: input.preserveLrcOnDetails,
+            forceWriteDetails: forceDetails,
+          );
+          if (input.clearCoverKey ||
+              (input.omitDetailsWhenUnedited && !merged.applied)) {
+            built = BuiltTrack(
+              row: input.clearCoverKey
+                  ? built.row.copyWith(coverKey: const Value(null))
+                  : built.row,
+              names: built.names,
+              details: input.omitDetailsWhenUnedited && !merged.applied
+                  ? null
+                  : built.details,
+            );
+          }
+          resolvedSnapshots.add(built);
+          rows.add(built.row);
+        case LrcWrite():
+          break;
+      }
+    }
+
     final written = await upsertTrackSnapshots(
       db,
       db.tracks,
       rows,
       statusPolicy: statusPolicy,
     );
+    var snapIdx = 0;
     for (final item in items) {
       switch (item) {
-        case SnapshotWrite(:final built):
-          final id = written[ids.length];
+        case SnapshotWrite() || PendingSnapshotWrite():
+          final built = resolvedSnapshots[snapIdx];
+          final id = written[snapIdx++];
           // A locator listed twice in one batch upserts the same id again:
           // its rows exist by then.
           final fresh = id > maxBefore && !ids.contains(id);
@@ -118,6 +293,11 @@ Future<WriteOutcome> writeBatch(
           final details = built.details;
           if (details != null) await _writeDetails(db, id, details);
           ids.add(id);
+          albumBaseTitleKeys.add(
+            built.row.albumBaseTitleKey.present
+                ? built.row.albumBaseTitleKey.value
+                : null,
+          );
         case LrcWrite(:final trackId, :final details):
           await _writeDetails(db, trackId, details);
       }
@@ -129,7 +309,10 @@ Future<WriteOutcome> writeBatch(
       });
     }
     await afterWrite?.call();
-    return WriteOutcome(snapshotIds: ids);
+    return WriteOutcome(
+      snapshotIds: ids,
+      albumBaseTitleKeys: albumBaseTitleKeys,
+    );
   });
 }
 
@@ -140,17 +323,26 @@ const int systemicFailureRows = 3;
 /// [writeBatch] that survives a bad row: when the batch fails it is retried
 /// one item at a time, each in its own transaction, and the items that still
 /// fail are logged and counted in [failed]. [ids] holds the id of each
-/// [SnapshotWrite] that was written, null for one that failed.
+/// snapshot write that was written, null for one that failed.
 ///
 /// When [systemicFailureRows] items in a row fail, the database is the problem, not a row: the retry stops and
 /// `systemic` is true. Programming errors ([ArgumentError], [StateError])
 /// are rethrown, not retried.
-Future<({List<int?> ids, bool sourceGone, int failed, bool systemic})>
+Future<
+  ({
+    List<int?> ids,
+    List<String?> albumBaseTitleKeys,
+    bool sourceGone,
+    int failed,
+    bool systemic,
+  })
+>
 writeBatchSafely(AppDatabase db, int sourceId, List<WriteItem> items) async {
   try {
     final out = await writeBatch(db, sourceId, items);
     return (
       ids: out.snapshotIds,
+      albumBaseTitleKeys: out.albumBaseTitleKeys,
       sourceGone: out.sourceGone,
       failed: 0,
       systemic: false,
@@ -163,16 +355,27 @@ writeBatchSafely(AppDatabase db, int sourceId, List<WriteItem> items) async {
     _log.warning('batch of ${items.length} failed, retrying one by one', e, st);
   }
   final ids = <int?>[];
+  final albumBaseTitleKeys = <String?>[];
   var failed = 0;
   var streak = 0;
   for (final item in items) {
+    final isSnapshot = item is SnapshotWrite || item is PendingSnapshotWrite;
     try {
       final out = await writeBatch(db, sourceId, [item]);
       if (out.sourceGone) {
-        return (ids: ids, sourceGone: true, failed: failed, systemic: false);
+        return (
+          ids: ids,
+          albumBaseTitleKeys: albumBaseTitleKeys,
+          sourceGone: true,
+          failed: failed,
+          systemic: false,
+        );
       }
       streak = 0;
-      if (item is SnapshotWrite) ids.add(out.snapshotIds.single);
+      if (isSnapshot) {
+        ids.add(out.snapshotIds.single);
+        albumBaseTitleKeys.add(out.albumBaseTitleKeys.single);
+      }
     } on ArgumentError {
       rethrow;
     } on StateError {
@@ -180,17 +383,33 @@ writeBatchSafely(AppDatabase db, int sourceId, List<WriteItem> items) async {
     } on Object catch (e, st) {
       failed++;
       streak++;
-      if (item is SnapshotWrite) ids.add(null);
+      if (isSnapshot) {
+        ids.add(null);
+        albumBaseTitleKeys.add(null);
+      }
       _log.severe('could not write ${_describe(item)}', e, st);
       if (streak >= systemicFailureRows) {
-        return (ids: ids, sourceGone: false, failed: failed, systemic: true);
+        return (
+          ids: ids,
+          albumBaseTitleKeys: albumBaseTitleKeys,
+          sourceGone: false,
+          failed: failed,
+          systemic: true,
+        );
       }
     }
   }
-  return (ids: ids, sourceGone: false, failed: failed, systemic: false);
+  return (
+    ids: ids,
+    albumBaseTitleKeys: albumBaseTitleKeys,
+    sourceGone: false,
+    failed: failed,
+    systemic: false,
+  );
 }
 
 String _describe(WriteItem item) => switch (item) {
   SnapshotWrite(:final built) => 'row ${built.row.locator.value}',
+  PendingSnapshotWrite(:final input) => 'row ${input.locator}',
   LrcWrite(:final trackId) => 'sidecar of track $trackId',
 };

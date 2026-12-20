@@ -130,18 +130,22 @@ Future<FolderTagResult> _runTagPass(
       }
       var snapIdx = 0;
       for (final item in chunk) {
-        if (item is! SnapshotWrite) continue;
-        final id = out.ids[snapIdx++];
+        final String locator;
+        switch (item) {
+          case SnapshotWrite(:final built):
+            locator = built.row.locator.value;
+          case PendingSnapshotWrite(:final input):
+            locator = input.locator;
+          case LrcWrite():
+            continue;
+        }
+        final idx = snapIdx++;
+        final id = out.ids[idx];
         if (id == null) continue;
         if (id <= maxBefore) report.updated++;
-        final row = item.built.row;
-        final newTitle = row.albumBaseTitleKey.present
-            ? row.albumBaseTitleKey.value
-            : null;
+        final newTitle = out.albumBaseTitleKeys[idx];
         if (newTitle != null) result.affectedAlbumBaseTitles.add(newTitle);
-        final oldTitle = row.locator.present
-            ? baseTitleByLocator[row.locator.value]
-            : null;
+        final oldTitle = baseTitleByLocator[locator];
         if (oldTitle != null) result.affectedAlbumBaseTitles.add(oldTitle);
       }
       await deps.yielder.tick();

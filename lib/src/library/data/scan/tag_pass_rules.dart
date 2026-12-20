@@ -9,7 +9,6 @@ import '../../domain/scan/scan_report.dart';
 import '../../domain/scan/tag_read.dart';
 import 'scan_writer.dart';
 import 'tag_pass_types.dart';
-import 'track_row_builder.dart';
 
 final _log = Logger('library.scan.tags');
 
@@ -81,8 +80,8 @@ void queueTagResult(
     deps.shortMemo.forget(folder.sourceId, file);
   }
   buffer.add(
-    SnapshotWrite(
-      buildTrackRow(
+    PendingSnapshotWrite(
+      PendingTrackSnapshot.local(
         folder: folder,
         file: file,
         read: answer,
