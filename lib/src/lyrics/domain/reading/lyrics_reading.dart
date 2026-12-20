@@ -10,6 +10,21 @@ sealed class ReadingSource {
   const ReadingSource();
 }
 
+/// Reading extracted purely from inline parenthetical annotations inside the
+/// lyrics themselves (T10); carries no external credit.
+final class InlineReadingSource extends ReadingSource {
+  const InlineReadingSource();
+
+  @override
+  bool operator ==(Object other) => other is InlineReadingSource;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
+  @override
+  String toString() => 'InlineReadingSource()';
+}
+
 /// Reading bundled with lyrics returned by a plugin (or produced by an AI
 /// plugin in 12c).
 final class PluginReadingSource extends ReadingSource {
@@ -424,11 +439,11 @@ bool _sameLanguage(String a, String b) {
 PluginReadingSource? _pluginSourceOf(ReadingSource source) => switch (source) {
   PluginReadingSource() => source,
   CombinedReadingSource(:final plugin) => plugin,
-  EngineReadingSource() => null,
+  EngineReadingSource() || InlineReadingSource() => null,
 };
 
 EngineReadingSource? _engineSourceOf(ReadingSource source) => switch (source) {
   EngineReadingSource() => source,
   CombinedReadingSource(:final engine) => engine,
-  PluginReadingSource() => null,
+  PluginReadingSource() || InlineReadingSource() => null,
 };

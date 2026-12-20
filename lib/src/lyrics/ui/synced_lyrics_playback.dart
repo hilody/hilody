@@ -1,0 +1,99 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
+
+import '../../playback/state/playback_position_provider.dart';
+import '../../playback/state/playback_providers.dart';
+import '../domain/lyrics.dart';
+import '../state/playing_lyrics_providers.dart';
+import 'synced_lyrics_scroll.dart';
+
+final _log = Logger('lyrics_view');
+
+/// Connects a synced lyrics view to playback: tracks the active line index,
+/// re-anchors when line heights change, and seeks when the user taps a line.
+mixin SyncedLyricsPlayback<T extends ConsumerStatefulWidget>
+    on ConsumerState<T>, SyncedLyricsScroll<T> {
+  /// The current line, shared by every built line.
+  final ValueNotifier<int> activeLine = ValueNotifier(-1);
+
+  bool _reanchoring = false;
+
+  /// Whether the file of the song is open: a line press seeks only then.
+  /// Kept by a listener (no rebuild); true until the player says otherwise.
+  bool _seekable = true;
+
+  /// The lyrics currently shown by this view.
+  Lyrics get currentLyrics;
+
+  /// Initializes playback index tracking and seekability observation.
+  void initPlayback() {
+    setActiveIndex(ref.read(playingLyricsLineProvider));
+    ref.listenManual<bool>(
+      playbackPositionProvider.select((p) => p.value?.seekable ?? true),
+      (_, seekable) => _seekable = seekable,
+      fireImmediately: true,
+    );
+  }
+
+  /// Disposes playback notifiers; call from `dispose`.
+  void disposePlayback() {
+    activeLine.dispose();
+  }
+
+  /// Content under or above lines changed height: measured extents of off-screen
+  /// lines are stale and the active line may have drifted off the anchor.
+  /// Runs at most once per frame without animation.
+  void reanchor() {
+    if (_reanchoring) return;
+    _reanchoring = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _reanchoring = false;
+      if (!mounted) return;
+      if (listController.isAttached) listController.invalidateAllExtents();
+      revealAfterLayout();
+    });
+  }
+
+  /// Updates the active line index for both scroll anchoring and line widgets.
+  void setActiveIndex(int index) {
+    if (index >= lineCount) index = lineCount - 1;
+    lineIndex = index;
+    activeLine.value = index;
+  }
+
+  /// Handles playback advancing to [index]: updates highlight and scrolls when
+  /// auto-scroll is not paused by the user.
+  void onLineChanged(int index) {
+    if (index == lineIndex) return;
+    setActiveIndex(index);
+    if (paused) {
+      updateDirection();
+    } else {
+      reveal(animate: true);
+    }
+  }
+
+  /// Seeks playback to [index] when the current track is seekable.
+  void seekToLine(int index) {
+    // The file is not open: a seek has nothing to act on, and marking the
+    // line first would leave it marked while the song stays where it is.
+    if (!_seekable) return;
+    // Pressing a line gives the view back to the song at once; the seek
+    // lands a moment later and the provider then agrees.
+    setActiveIndex(index);
+    backToLine();
+    unawaited(
+      ref
+          .read(playerControllerProvider)
+          .seek(currentLyrics.lines[index].time)
+          .catchError((Object error, StackTrace stack) {
+            _log.warning('seek from a lyric line failed', error, stack);
+            // The song did not move: highlight the line it is really on.
+            if (mounted) setActiveIndex(ref.read(playingLyricsLineProvider));
+          }),
+    );
+  }
+}

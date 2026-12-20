@@ -91,6 +91,7 @@ export 'src/widgets/k_side_sheet.dart';
 export 'src/widgets/k_skeleton_line.dart';
 export 'src/widgets/k_modal_button.dart';
 export 'src/widgets/k_row_edges.dart';
+export 'src/widgets/k_ruby_text.dart' show KRubySpan, KRubyText;
 export 'src/widgets/k_ruler.dart' show KRuler;
 export 'src/widgets/k_inline_reveal.dart';
 export 'src/widgets/k_slider.dart';

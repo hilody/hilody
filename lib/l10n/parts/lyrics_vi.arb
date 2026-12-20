@@ -1223,5 +1223,26 @@
         "type": "String"
       }
     }
-  }
+  },
+  "lyricsReadingCreditOnDevice": "Phiên âm trên máy",
+  "lyricsReadingCreditBy": "Phiên âm bởi {source}",
+  "@lyricsReadingCreditBy": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingCreditCombined": "Phiên âm bởi {plugin} + Trên máy",
+  "@lyricsReadingCreditCombined": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingDictNoticeJa": "Chữ Hán chưa có phiên âm: chưa tải từ điển tiếng Nhật",
+  "lyricsReadingDictNoticeZh": "Chữ Hán chưa có phiên âm: chưa tải từ điển tiếng Trung",
+  "lyricsReadingDictDismiss": "Bỏ qua",
+  "lyricsReadingDictDownload": "Tải"
 }
