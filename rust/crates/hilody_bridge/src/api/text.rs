@@ -1,0 +1,356 @@
+//! Dart API for on-device lyrics transliteration and dictionary catalog
+//! signature verification.
+//!
+//! Transliteration runs on the [`pools::interactive`] pool because the user is
+//! waiting on the lyrics sheet. Cancellation is cooperative via [`RomanizeJob`],
+//! checked between lines.
+
+use ed25519_dalek::{Signature, VerifyingKey};
+use flutter_rust_bridge::frb;
+use hilody_text::{Cancel, Lang, LineReadingOut, RubyOut, SegmentOut};
+
+use crate::error::{NativeError, NativeErrorKind};
+use crate::guard::guarded;
+use crate::pools;
+
+/// Ed25519 public key for verifying remote dictionary catalogs (`dicts.json.sig`).
+///
+/// Base64 (32 bytes): `bJNR5X6lyx3RndP0vtUCLMsNbE/pmOCwDh6sxQTvTZ4=`
+const CATALOG_PUBLIC_KEY: [u8; 32] = [
+    0x6c, 0x93, 0x51, 0xe5, 0x7e, 0xa5, 0xcb, 0x1d, 0xd1, 0x9d, 0xd3, 0xf4, 0xbe, 0xd5, 0x02, 0x2c,
+    0xcb, 0x0d, 0x6c, 0x4f, 0xe9, 0x98, 0xe0, 0xb0, 0x0e, 0x1e, 0xac, 0xc5, 0x04, 0xef, 0x4d, 0x9e,
+];
+
+/// Handle that cancels one [`romanize_lines`] call. Opaque to Dart.
+#[frb(opaque)]
+pub struct RomanizeJob {
+    cancel: Cancel,
+}
+
+impl RomanizeJob {
+    #[frb(sync)]
+    pub fn new() -> RomanizeJob {
+        RomanizeJob {
+            cancel: Cancel::new(),
+        }
+    }
+
+    /// Stops transliteration before the next line. Safe to call before,
+    /// during, or after [`romanize_lines`], and more than once.
+    #[frb(sync)]
+    pub fn cancel(&self) {
+        self.cancel.cancel();
+    }
+}
+
+#[frb(ignore)]
+impl Default for RomanizeJob {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Language selector passed across the bridge. Mirrors `hilody_text::Lang`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextLangDto {
+    Ja,
+    Zh,
+    Ko,
+}
+
+#[frb(ignore)]
+impl From<TextLangDto> for Lang {
+    fn from(lang: TextLangDto) -> Self {
+        match lang {
+            TextLangDto::Ja => Lang::Ja,
+            TextLangDto::Zh => Lang::Zh,
+            TextLangDto::Ko => Lang::Ko,
+        }
+    }
+}
+
+/// One ruby annotation positioned at `[start, end)` (UTF-16 code units).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RubySpanDto {
+    pub start: u32,
+    pub end: u32,
+    pub text: String,
+}
+
+#[frb(ignore)]
+impl From<RubyOut> for RubySpanDto {
+    fn from(r: RubyOut) -> Self {
+        Self {
+            start: r.start,
+            end: r.end,
+            text: r.text,
+        }
+    }
+}
+
+/// Alignment between `[src_start, src_end)` of the input line and
+/// `[read_start, read_end)` of [`LineReadingDto::text`] (UTF-16 code units).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadingSegmentDto {
+    pub src_start: u32,
+    pub src_end: u32,
+    pub read_start: u32,
+    pub read_end: u32,
+}
+
+#[frb(ignore)]
+impl From<SegmentOut> for ReadingSegmentDto {
+    fn from(s: SegmentOut) -> Self {
+        Self {
+            src_start: s.src_start,
+            src_end: s.src_end,
+            read_start: s.read_start,
+            read_end: s.read_end,
+        }
+    }
+}
+
+/// Transliteration result for a single lyrics line.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineReadingDto {
+    pub ruby: Vec<RubySpanDto>,
+    pub text: Option<String>,
+    pub segments: Vec<ReadingSegmentDto>,
+}
+
+#[frb(ignore)]
+impl From<LineReadingOut> for LineReadingDto {
+    fn from(r: LineReadingOut) -> Self {
+        Self {
+            ruby: r.ruby.into_iter().map(Into::into).collect(),
+            text: r.text,
+            segments: r.segments.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// Transliterates `texts` in `lang` on the `interactive` worker pool.
+///
+/// Returns one entry per input line in the same order (`None` when a line has
+/// no reading or fails). Returns a transient `Cancelled` error when `job` is
+/// cancelled before or during the batch.
+pub fn romanize_lines(
+    texts: Vec<String>,
+    lang: TextLangDto,
+    job: &RomanizeJob,
+) -> Result<Vec<Option<LineReadingDto>>, NativeError> {
+    let cancel = job.cancel.clone();
+    run_on_interactive(move || {
+        if cancel.is_cancelled() {
+            return Err(NativeError::new(
+                NativeErrorKind::Cancelled,
+                "romanization cancelled",
+                true,
+            ));
+        }
+        let readings = hilody_text::read_lines(&texts, lang.into(), &cancel);
+        if cancel.is_cancelled() {
+            return Err(NativeError::new(
+                NativeErrorKind::Cancelled,
+                "romanization cancelled",
+                true,
+            ));
+        }
+        Ok(readings
+            .into_iter()
+            .map(|opt| opt.map(Into::into))
+            .collect())
+    })
+}
+
+/// Verifies the detached Ed25519 signature `sig` over `json` using the
+/// pinned Hilody dictionary catalog public key.
+pub fn verify_catalog(json: Vec<u8>, sig: Vec<u8>) -> bool {
+    verify_with_key(&CATALOG_PUBLIC_KEY, &json, &sig)
+}
+
+fn verify_with_key(public_key: &[u8; 32], message: &[u8], sig: &[u8]) -> bool {
+    let Ok(verifying_key) = VerifyingKey::from_bytes(public_key) else {
+        return false;
+    };
+    let Ok(signature) = Signature::from_slice(sig) else {
+        return false;
+    };
+    verifying_key.verify_strict(message, &signature).is_ok()
+}
+
+fn run_on_interactive<T: Send>(
+    work: impl FnOnce() -> Result<T, NativeError> + Send,
+) -> Result<T, NativeError> {
+    pools::interactive().install(|| guarded(work))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::{Signer, SigningKey};
+
+    #[test]
+    fn romanize_lines_ko_runs_on_interactive_pool_and_returns_dtos() {
+        let on_interactive = run_on_interactive(|| {
+            Ok(std::thread::current()
+                .name()
+                .is_some_and(|n| n.starts_with("hilody-interactive-")))
+        })
+        .expect("pool probe");
+        assert!(on_interactive);
+
+        let texts = vec![
+            "사랑해".to_string(),
+            "English only".to_string(),
+            "🎵 보고 싶다".to_string(),
+        ];
+        let out = romanize_lines(texts, TextLangDto::Ko, &RomanizeJob::new()).expect("romanize ko");
+        assert_eq!(out.len(), 3);
+
+        let first = out[0].as_ref().expect("korean reading");
+        assert!(first.ruby.is_empty());
+        assert_eq!(first.text.as_deref(), Some("saranghae"));
+        assert_eq!(
+            first.segments,
+            vec![ReadingSegmentDto {
+                src_start: 0,
+                src_end: 3,
+                read_start: 0,
+                read_end: 9,
+            }]
+        );
+
+        assert!(out[1].is_none());
+
+        let third = out[2].as_ref().expect("emoji + korean reading");
+        assert_eq!(third.text.as_deref(), Some("🎵 bogo sipda"));
+        assert_eq!(
+            third.segments,
+            vec![
+                ReadingSegmentDto {
+                    src_start: 3,
+                    src_end: 5,
+                    read_start: 3,
+                    read_end: 7,
+                },
+                ReadingSegmentDto {
+                    src_start: 6,
+                    src_end: 8,
+                    read_start: 8,
+                    read_end: 13,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn romanize_lines_ja_and_zh_return_none_in_phase_2a() {
+        let ja = romanize_lines(
+            vec!["夜空の星".into()],
+            TextLangDto::Ja,
+            &RomanizeJob::new(),
+        )
+        .expect("ja stub");
+        assert_eq!(ja, vec![None]);
+
+        let zh = romanize_lines(
+            vec!["你好世界".into()],
+            TextLangDto::Zh,
+            &RomanizeJob::new(),
+        )
+        .expect("zh stub");
+        assert_eq!(zh, vec![None]);
+    }
+
+    #[test]
+    fn cancelled_romanize_job_returns_transient_cancelled_error() {
+        let job = RomanizeJob::new();
+        job.cancel();
+        let err = romanize_lines(vec!["사랑해".into()], TextLangDto::Ko, &job).unwrap_err();
+        assert_eq!(err.kind, NativeErrorKind::Cancelled);
+        assert!(err.transient);
+    }
+
+    #[test]
+    fn panic_on_interactive_pool_becomes_permanent_panic_error() {
+        let err =
+            run_on_interactive(|| -> Result<(), NativeError> { panic!("text bug") }).unwrap_err();
+        assert_eq!(err.kind, NativeErrorKind::Panic);
+        assert_eq!(err.detail, "text bug");
+        assert!(!err.transient);
+    }
+
+    #[test]
+    fn catalog_public_key_matches_pinned_base64_and_parses() {
+        const WANT_B64: &str = "bJNR5X6lyx3RndP0vtUCLMsNbE/pmOCwDh6sxQTvTZ4=";
+        assert_eq!(encode_std_base64(&CATALOG_PUBLIC_KEY), WANT_B64);
+        assert!(VerifyingKey::from_bytes(&CATALOG_PUBLIC_KEY).is_ok());
+        // Production key rejects a bogus signature.
+        assert!(!verify_catalog(b"{\"dicts\":[]}".to_vec(), vec![0u8; 64]));
+    }
+
+    #[test]
+    fn ed25519_verify_valid_invalid_tampered_and_wrong_length() {
+        let seed: [u8; 32] = [
+            0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee,
+            0xff, 0x00, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80, 0x90, 0xa0, 0xb0, 0xc0,
+            0xd0, 0xe0, 0xf0, 0x01,
+        ];
+        let signing_key = SigningKey::from_bytes(&seed);
+        let pub_bytes = signing_key.verifying_key().to_bytes();
+
+        let catalog = br#"{"version":1,"dicts":[{"id":"ja-ipadic"}]}"#;
+        let valid_sig = signing_key.sign(catalog).to_bytes();
+
+        // 1. Valid signature
+        assert!(verify_with_key(&pub_bytes, catalog, &valid_sig));
+
+        // 2. Invalid signature (single bit flipped in signature)
+        let mut bad_sig = valid_sig;
+        bad_sig[0] ^= 0x01;
+        assert!(!verify_with_key(&pub_bytes, catalog, &bad_sig));
+
+        // 3. Signature signed by a different key
+        let other_key = SigningKey::from_bytes(&[0x42; 32]);
+        let other_sig = other_key.sign(catalog).to_bytes();
+        assert!(!verify_with_key(&pub_bytes, catalog, &other_sig));
+
+        // 4. Catalog modified by a single byte
+        let mut tampered = catalog.to_vec();
+        tampered[10] ^= 0x01;
+        assert!(!verify_with_key(&pub_bytes, &tampered, &valid_sig));
+
+        // 5. Wrong signature lengths (empty, short 63 bytes, long 65 bytes)
+        assert!(!verify_with_key(&pub_bytes, catalog, &[]));
+        assert!(!verify_with_key(&pub_bytes, catalog, &valid_sig[..63]));
+        let mut too_long = valid_sig.to_vec();
+        too_long.push(0);
+        assert!(!verify_with_key(&pub_bytes, catalog, &too_long));
+    }
+
+    fn encode_std_base64(bytes: &[u8]) -> String {
+        const TABLE: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = String::new();
+        for chunk in bytes.chunks(3) {
+            let b0 = u32::from(chunk[0]);
+            let b1 = chunk.get(1).copied().map_or(0, u32::from);
+            let b2 = chunk.get(2).copied().map_or(0, u32::from);
+            let triple = (b0 << 16) | (b1 << 8) | b2;
+            out.push(TABLE[((triple >> 18) & 0x3f) as usize] as char);
+            out.push(TABLE[((triple >> 12) & 0x3f) as usize] as char);
+            if chunk.len() > 1 {
+                out.push(TABLE[((triple >> 6) & 0x3f) as usize] as char);
+            } else {
+                out.push('=');
+            }
+            if chunk.len() > 2 {
+                out.push(TABLE[(triple & 0x3f) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+        out
+    }
+}
