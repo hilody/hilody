@@ -74,22 +74,147 @@ class _MenuBody extends StatefulWidget {
 
 class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   late final List<MenuLevel> _stack = [MenuLevel(widget.root)];
+  final List<KMenuSubSheetRoute> _subRoutes = [];
   late bool _keyboard = widget.viaKeyboard;
   final _wrapper = FocusNode(debugLabel: 'KLayeredMenu', skipTraversal: true);
+  NavigatorState? _navigator;
+  bool? _lastDesktop;
+  bool _formFactorSyncScheduled = false;
   int _navGeneration = 0;
   bool _pruneScheduled = false;
 
+  bool get _isDesktop => _lastDesktop ?? !kHostIsSheet(context);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _navigator = Navigator.of(context, rootNavigator: true);
+  }
+
   void _push(MenuLevel source, KMenuRow row) {
     if (closing || row.opens == null || !identical(_stack.last, source)) return;
-    setState(() => _stack.add(MenuLevel(row.opens!, openerId: menuRowId(row))));
-    _focusAfterNavigation();
+    final level = MenuLevel(row.opens!, openerId: menuRowId(row));
+    setState(() => _stack.add(level));
+    if (_isDesktop) {
+      _focusAfterNavigation();
+      return;
+    }
+    _pushSubRoute(level);
+  }
+
+  void _pushSubRoute(MenuLevel level, {bool instantEntry = false}) {
+    final nav = _navigator ?? Navigator.of(context, rootNavigator: true);
+    late final KMenuSubSheetRoute route;
+    route = KMenuSubSheetRoute(
+      context,
+      instantEntry: instantEntry,
+      onPopped: () => _onSubRoutePopped(route, level),
+      builder: (_) => _SubSheetHost(
+        bindings: kMenuHeaderBindings(page: level.page, sub: true),
+        onKey: _onSubKey,
+        onMouseDown: () => _keyboard = false,
+        child: _panelForLevel(level, isSub: true, autofocus: _keyboard),
+      ),
+    );
+    _subRoutes.add(route);
+    unawaited(nav.push(route));
+  }
+
+  void _onSubRoutePopped(KMenuSubSheetRoute route, MenuLevel level) {
+    _subRoutes.remove(route);
+    if (!mounted || closing) return;
+    final idx = _stack.indexOf(level);
+    if (idx <= 0) return;
+    final openerId = _stack[idx].openerId;
+    setState(() => _stack.removeRange(idx, _stack.length));
+    _focusAfterNavigation(_stack.last, openerId);
   }
 
   void _back() {
     if (_stack.length == 1 || closing) return;
+    if (!_isDesktop && _subRoutes.isNotEmpty) {
+      final topRoute = _subRoutes.last;
+      final nav = _navigator ?? Navigator.of(context, rootNavigator: true);
+      if (topRoute.isCurrent) {
+        nav.pop();
+        return;
+      }
+      if (topRoute.isActive) {
+        topRoute.suppressed = true;
+        _subRoutes.removeLast();
+        nav.removeRoute(topRoute);
+      } else {
+        _subRoutes.removeLast();
+      }
+    }
     final openerId = _stack.last.openerId;
     setState(() => _stack.removeLast());
     _focusAfterNavigation(_stack.last, openerId);
+  }
+
+  /// Closes every route of this menu (all mobile sub-sheets plus the root
+  /// route) in the same frame so every sheet starts exiting together.
+  /// Returns true at most once per menu lifecycle (preserving audit 11-03).
+  bool _closeMenu() {
+    if (!mounted || closing) return false;
+    final rootRoute = ModalRoute.of(context);
+    if (rootRoute == null || !rootRoute.isActive) return false;
+    if (_subRoutes.isNotEmpty) {
+      final nav = _navigator ?? Navigator.of(context, rootNavigator: true);
+      final routes = List<KMenuSubSheetRoute>.of(_subRoutes);
+      _subRoutes.clear();
+      for (final r in routes.reversed) {
+        r.suppressed = true;
+        if (r.isCurrent) {
+          nav.pop();
+        } else if (r.isActive) {
+          nav.removeRoute(r);
+        }
+      }
+    }
+    return requestModalClose();
+  }
+
+  void _dismissSubRoutesFrom(int missingLevel) {
+    final start = missingLevel - 1;
+    if (start < 0 || start >= _subRoutes.length) return;
+    final nav = _navigator ?? Navigator.of(context, rootNavigator: true);
+    final doomed = _subRoutes.sublist(start);
+    _subRoutes.removeRange(start, _subRoutes.length);
+    for (final r in doomed.reversed) {
+      r.suppressed = true;
+      if (r.isCurrent) {
+        nav.pop();
+      } else if (r.isActive) {
+        nav.removeRoute(r);
+      }
+    }
+  }
+
+  void _scheduleFormFactorSync() {
+    if (_formFactorSyncScheduled) return;
+    _formFactorSyncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _formFactorSyncScheduled = false;
+      if (!mounted || closing) return;
+      final desktop = !kHostIsSheet(context);
+      final nav = _navigator ?? Navigator.of(context, rootNavigator: true);
+      if (desktop) {
+        if (_subRoutes.isEmpty) return;
+        final routes = List<KMenuSubSheetRoute>.of(_subRoutes);
+        _subRoutes.clear();
+        for (final r in routes.reversed) {
+          r.suppressed = true;
+          if (r.isActive) nav.removeRoute(r);
+        }
+        setState(() {});
+      } else {
+        if (_stack.length <= 1 || _subRoutes.isNotEmpty) return;
+        for (var i = 1; i < _stack.length; i++) {
+          _pushSubRoute(_stack[i], instantEntry: true);
+        }
+      }
+    });
   }
 
   int? _firstMissingOpenerLevel() {
@@ -108,6 +233,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       if (!mounted || closing) return;
       final missing = _firstMissingOpenerLevel();
       if (missing == null) return;
+      _dismissSubRoutesFrom(missing);
       setState(() => _stack.removeRange(missing, _stack.length));
       _focusMenu();
     });
@@ -243,6 +369,20 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
 
   @override
   void dispose() {
+    if (_subRoutes.isNotEmpty) {
+      final routes = List<KMenuSubSheetRoute>.of(_subRoutes);
+      _subRoutes.clear();
+      final nav = _navigator;
+      if (nav != null && nav.mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!nav.mounted) return;
+          for (final r in routes.reversed) {
+            r.suppressed = true;
+            if (r.isActive) nav.removeRoute(r);
+          }
+        });
+      }
+    }
     _wrapper.dispose();
     super.dispose();
   }
@@ -278,28 +418,40 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       _navGeneration++;
     }
     if (!(down || up) || !node.hasPrimaryFocus) return KeyEventResult.ignored;
-    final rows = _rows;
+    final rows = node.descendants.whereType<MenuRowFocusNode>().where(
+      (n) => n.canRequestFocus,
+    );
     if (rows.isEmpty) return KeyEventResult.ignored;
     (down ? rows.first : rows.last).requestFocus();
     return KeyEventResult.handled;
   }
 
-  Widget _panel(BuildContext _, int index) {
-    final level = _stack[index];
+  KeyEventResult _onSubKey(FocusNode node, KeyEvent event) =>
+      _onKey(node, event);
+
+  Widget _panelForLevel(
+    MenuLevel level, {
+    required bool isSub,
+    required bool autofocus,
+    Object? openRowId,
+  }) {
     final page = level.page;
-    final child = _stack.elementAtOrNull(index + 1);
-    final top = _stack.last;
-    // A visible desktop parent may replace the branch it was displaying.
-    // A second event from the same frame must not replace a newly opened one.
+    final topAtBuild = _stack.last;
+
     bool selectLevel() {
-      if (!mounted ||
-          closing ||
-          !identical(top, _stack.last) ||
-          ModalRoute.of(context)?.isActive != true) {
+      if (!mounted || closing || ModalRoute.of(context)?.isActive != true) {
         return false;
       }
-      if (child != null) {
-        setState(() => _stack.removeRange(index + 1, _stack.length));
+      final idx = _stack.indexOf(level);
+      if (idx < 0) return false;
+      if (!_isDesktop) {
+        return identical(level, _stack.last);
+      }
+      // A visible desktop parent may replace the branch it was displaying.
+      // A second event from the same frame must not replace a newly opened one.
+      if (!identical(topAtBuild, _stack.last)) return false;
+      if (idx < _stack.length - 1) {
+        setState(() => _stack.removeRange(idx + 1, _stack.length));
       }
       return true;
     }
@@ -308,7 +460,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       key: level.panelKey,
       page: page,
       backTooltip: widget.backTooltip,
-      onBack: index > 0
+      onBack: isSub
           ? () {
               if (selectLevel()) _back();
             }
@@ -319,7 +471,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
               if (selectLevel()) page.onHeaderTap!(_keyboard);
             },
       onActivate: (effect) {
-        if (selectLevel() && requestModalClose()) effect();
+        if (selectLevel() && _closeMenu()) effect();
       },
       onStay: (effect) {
         if (selectLevel()) effect();
@@ -327,25 +479,47 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       onOpen: (row) {
         if (selectLevel()) _push(level, row);
       },
-      openRowId: child?.openerId,
+      openRowId: openRowId,
       onAttachRowNode: level.attachRow,
       onDetachRowNode: level.detachRow,
       onOpenRowMissing: _schedulePruneIfNeeded,
+      autofocus: autofocus,
+    );
+  }
+
+  Widget _panel(BuildContext _, int index) {
+    final level = _stack[index];
+    final child = _stack.elementAtOrNull(index + 1);
+    return _panelForLevel(
+      level,
+      isSub: index > 0,
       autofocus: index == 0 && widget.viaKeyboard,
+      openRowId: child?.openerId,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     _schedulePruneIfNeeded();
-    final sub = _stack.length > 1;
+    final desktop = !kHostIsSheet(context);
+    final previousDesktop = _lastDesktop;
+    _lastDesktop = desktop;
+    if (previousDesktop != null && previousDesktop != desktop) {
+      _scheduleFormFactorSync();
+    }
+    final desktopSub = desktop && _stack.length > 1;
+    // On desktop wait for any mobile sub-routes to be removed before mounting
+    // levels 1..N inline so each MenuLevel.panelKey stays unique in the tree.
+    final visibleLevels = desktop && _subRoutes.isEmpty
+        ? _stack
+        : [_stack.first];
     return PopScope(
-      canPop: !sub,
+      canPop: !desktopSub,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && sub) _back();
+        if (!didPop && desktopSub) _back();
       },
       child: CallbackShortcuts(
-        bindings: kMenuHeaderBindings(page: _stack.last.page, sub: sub),
+        bindings: kMenuHeaderBindings(page: _stack.last.page, sub: desktopSub),
         child: Focus(
           focusNode: _wrapper,
           autofocus: !_keyboard,
@@ -356,8 +530,8 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
             },
             child: FocusTraversalGroup(
               child: KMenuLayers(
-                desktop: !kHostIsSheet(context),
-                levels: _stack,
+                desktop: desktop,
+                levels: visibleLevels,
                 panel: _panel,
                 back: _back,
                 width: KLayeredMenu.desktopWidth,
@@ -369,4 +543,48 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       ),
     );
   }
+}
+
+/// Hosts keyboard focus, arrow navigation and mouse tracking inside a mobile
+/// [KMenuSubSheetRoute].
+class _SubSheetHost extends StatefulWidget {
+  const _SubSheetHost({
+    required this.bindings,
+    required this.onKey,
+    required this.onMouseDown,
+    required this.child,
+  });
+
+  final Map<ShortcutActivator, VoidCallback> bindings;
+  final FocusOnKeyEventCallback onKey;
+  final VoidCallback onMouseDown;
+  final Widget child;
+
+  @override
+  State<_SubSheetHost> createState() => _SubSheetHostState();
+}
+
+class _SubSheetHostState extends State<_SubSheetHost> {
+  final _node = FocusNode(debugLabel: 'KLayeredMenuSub', skipTraversal: true);
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => CallbackShortcuts(
+    bindings: widget.bindings,
+    child: Focus(
+      focusNode: _node,
+      onKeyEvent: widget.onKey,
+      child: Listener(
+        onPointerDown: (event) {
+          if (event.kind == PointerDeviceKind.mouse) widget.onMouseDown();
+        },
+        child: FocusTraversalGroup(child: widget.child),
+      ),
+    ),
+  );
 }
