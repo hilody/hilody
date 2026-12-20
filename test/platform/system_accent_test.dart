@@ -626,6 +626,39 @@ void main() {
         expect(eventCancels, 1);
       },
     );
+
+    test('live event arriving while refresh probe is in-flight is not overwritten by stale probe reply', () async {
+      final secondProbe = Completer<Object?>();
+      var probeCount = 0;
+      messenger.setMockMethodCallHandler(method, (_) {
+        probeCount++;
+        if (probeCount == 1) {
+          return Future.value({'argb': 0xFF111111, 'reason': null});
+        }
+        return secondProbe.future;
+      });
+      attachEventStream();
+
+      final accent = AndroidSystemAccent(method: method, events: events);
+      addTearDown(accent.dispose);
+      await pumpEventQueue();
+      expect(accent.current, SystemAccentAvailable(0xFF111111));
+      expect(sink, isNotNull);
+
+      // Start a refresh whose probe reply stays in-flight.
+      final refreshFuture = accent.refresh();
+      await pumpEventQueue();
+
+      // Live event updates color before the probe returns.
+      sink!.success({'argb': 0xFF222222, 'reason': null});
+      await pumpEventQueue();
+      expect(accent.current, SystemAccentAvailable(0xFF222222));
+
+      // Stale probe reply must not overwrite the newer live event.
+      secondProbe.complete({'argb': 0xFF111111, 'reason': null});
+      await refreshFuture;
+      expect(accent.current, SystemAccentAvailable(0xFF222222));
+    });
   });
 
   group('Linux Portal parsers', () {
