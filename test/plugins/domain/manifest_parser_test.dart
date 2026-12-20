@@ -6,6 +6,7 @@ import 'package:hilody/src/plugins/domain/package/manifest_parser.dart';
 import 'package:hilody/src/plugins/domain/package/package_problem.dart';
 import 'package:hilody/src/plugins/domain/package/plugin_kind.dart';
 
+import 'chat_test_support.dart' show chatManifest;
 import 'plugin_test_support.dart';
 
 final _rlo = String.fromCharCode(0x202e);
@@ -343,6 +344,92 @@ void main() {
         parseOk(withMeta((m) => m['regexp'] = 'a' * 500)).regexp,
         hasLength(500),
       );
+    });
+  });
+
+  group('lyrics block', () {
+    test('is optional on lyrics and streaming plugins with script.lyrics', () {
+      expect(parseOk(validManifest()).lyrics, isNull);
+      expect(parseOk(validManifest()..['lyrics'] = null).lyrics, isNull);
+      expect(
+        parseOk(
+          streamingManifest(
+            script: {
+              'search': 'search.js',
+              'stream': 'stream.js',
+              'lyrics': 'lyrics.js',
+            },
+          ),
+        ).lyrics,
+        isNull,
+      );
+    });
+
+    test('parses romanized flag on lyrics plugins', () {
+      expect(
+        parseOk(validManifest()..['lyrics'] = {'romanized': true})
+            .lyrics
+            ?.romanized,
+        isTrue,
+      );
+      expect(
+        parseOk(validManifest()..['lyrics'] = {'romanized': false})
+            .lyrics
+            ?.romanized,
+        isFalse,
+      );
+      expect(
+        parseOk(validManifest()..['lyrics'] = <String, Object?>{})
+            .lyrics
+            ?.romanized,
+        isFalse,
+      );
+      expect(
+        parseOk(validManifest()..['lyrics'] = {'romanized': true, 'extra': 1})
+            .lyrics
+            ?.romanized,
+        isTrue,
+      );
+    });
+
+    test('parses romanized flag on streaming plugins with script.lyrics', () {
+      final json = streamingManifest(
+        script: {
+          'search': 'search.js',
+          'stream': 'stream.js',
+          'lyrics': 'lyrics.js',
+        },
+      )..['lyrics'] = {'romanized': true};
+      expect(parseOk(json).lyrics?.romanized, isTrue);
+    });
+
+    test('refuses lyrics block on streaming without script.lyrics', () {
+      final json = streamingManifest()..['lyrics'] = {'romanized': true};
+      expectInvalid(json, 'lyrics');
+    });
+
+    test('refuses lyrics block on translate, ai-translate, and ai-chat', () {
+      expectInvalid(
+        translateManifest((j) => j['lyrics'] = {'romanized': true}),
+        'lyrics',
+      );
+      expectInvalid(aiManifest()..['lyrics'] = {'romanized': true}, 'lyrics');
+      expectInvalid(
+        chatManifest((j) => j['lyrics'] = {'romanized': true}),
+        'lyrics',
+      );
+    });
+
+    test('refuses non-object lyrics block and non-bool romanized', () {
+      for (final bad in [true, 'yes', 1, <Object>[]]) {
+        expectInvalid(validManifest()..['lyrics'] = bad, 'lyrics');
+      }
+      for (final bad in ['true', 1, <Object>[], <String, Object?>{}]) {
+        expectInvalid(
+          validManifest()..['lyrics'] = {'romanized': bad},
+          'lyrics.romanized',
+        );
+      }
     });
   });
 }

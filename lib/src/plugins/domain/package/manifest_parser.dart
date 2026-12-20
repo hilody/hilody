@@ -73,6 +73,11 @@ PluginManifest _read(String text) {
   );
   final regexp = readRegexp(metadata['regexp']);
   final scripts = readScripts(root['script'], kind: kind);
+  final allowsLyricsSpec =
+      kind == PluginKind.lyrics ||
+      (kind == PluginKind.streaming && scripts.containsKey('lyrics'));
+  if (!allowsLyricsSpec && root['lyrics'] != null) invalid('lyrics');
+  final lyrics = allowsLyricsSpec ? _readLyricsSpec(root['lyrics']) : null;
   final translate = kind.isTranslation
       ? readTranslateSpec(root['translate']).spec
       : null;
@@ -93,8 +98,16 @@ PluginManifest _read(String text) {
     languages: parsePluginLanguages(metadata['languages']),
     scripts: scripts,
     regexp: regexp,
+    lyrics: lyrics,
     translate: translate,
     chat: chat,
     config: config,
   );
+}
+
+LyricsSpec? _readLyricsSpec(Object? value) {
+  if (value == null) return null;
+  final block = asObject(value);
+  if (block == null) invalid('lyrics');
+  return LyricsSpec(romanized: readBool(block, 'romanized', 'lyrics'));
 }
