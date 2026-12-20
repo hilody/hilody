@@ -996,6 +996,80 @@ void main() {
         expect(disposed, isTrue);
       },
     );
+
+    test('isolates unawaited AddMatch and RemoveMatch rejections without escaping zone and recovers on refresh', () async {
+      final uncaughtErrors = <Object>[];
+      final clients = <_FakeDBusClient>[];
+
+      await runZonedGuarded(
+        () async {
+          final source = DBusPortalAccentSource(
+            createClient: () {
+              final index = clients.length;
+              final client = _FakeDBusClient(
+                onCallMethod: (_, _, _, name, _, _) {
+                  if (name == 'ReadOne') {
+                    return Future.value(
+                      index == 0
+                          ? _rgbReply(0.2, 0.4, 0.6)
+                          : _rgbReply(0.0, 1.0, 0.5),
+                    );
+                  }
+                  if (name == 'GetNameOwner') {
+                    return Future.value(
+                      DBusMethodSuccessResponse(const [DBusString(':1.1')]),
+                    );
+                  }
+                  if (name == 'AddMatch' && index == 0) {
+                    return Future.error(
+                      _dbusError('org.freedesktop.DBus.Error.AccessDenied'),
+                    );
+                  }
+                  if (name == 'RemoveMatch') {
+                    return Future.error(
+                      _dbusError('org.freedesktop.DBus.Error.Failed'),
+                    );
+                  }
+                  return Future.value(DBusMethodSuccessResponse());
+                },
+              );
+              clients.add(client);
+              return client;
+            },
+          );
+
+          final accent = LinuxSystemAccent(source: source);
+          await pumpEventQueue();
+
+          // Client 0 read succeeded, AddMatch failed asynchronously -> client 0 invalidated.
+          expect(clients.length, 1);
+          expect(clients[0].addMatchCount, 1);
+          expect(clients[0].closed, isTrue);
+          expect(accent.current, SystemAccentAvailable(0xFF336699));
+          expect(uncaughtErrors, isEmpty);
+
+          // Next refresh creates client 1 and registers a live AddMatch listener.
+          await accent.refresh();
+          await pumpEventQueue();
+          expect(clients.length, 2);
+          expect(clients[1].closed, isFalse);
+          expect(clients[1].addMatchCount, 1);
+          expect(accent.current, SystemAccentAvailable(0xFF00FF80));
+          expect(uncaughtErrors, isEmpty);
+
+          // Dispose triggers RemoveMatch rejection on client 1 -> also isolated.
+          await accent.dispose();
+          await pumpEventQueue();
+          expect(clients[1].removeMatchCount, 1);
+          expect(uncaughtErrors, isEmpty);
+        },
+        (error, _) {
+          uncaughtErrors.add(error);
+        },
+      );
+
+      expect(uncaughtErrors, isEmpty);
+    });
   });
 
   group('LinuxSystemAccent', () {

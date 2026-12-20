@@ -166,9 +166,10 @@ abstract interface class PortalAccentSource {
 }
 
 class _PortalClientSession {
-  _PortalClientSession(this.client);
+  _PortalClientSession({required this.client, required this.busZone});
 
   final DBusClient client;
+  final Zone busZone;
   StreamSubscription<DBusSignal>? signalSub;
   bool invalidated = false;
 }
@@ -219,9 +220,21 @@ class DBusPortalAccentSource implements PortalAccentSource {
   _PortalClientSession _ensureSession() {
     final existing = _session;
     if (existing != null && !existing.invalidated) return existing;
-    final created = _PortalClientSession(_createClient());
-    _session = created;
-    return created;
+    final ownerZone = Zone.current;
+    late final _PortalClientSession session;
+    final busZone = ownerZone.fork(
+      specification: ZoneSpecification(
+        handleUncaughtError: (self, parent, zone, error, stackTrace) {
+          ownerZone.run(() {
+            _handleAsyncBusError(session, error, stackTrace);
+          });
+        },
+      ),
+    );
+    final client = busZone.run(_createClient);
+    session = _PortalClientSession(client: client, busZone: busZone);
+    _session = session;
+    return session;
   }
 
   @override
@@ -289,48 +302,55 @@ class DBusPortalAccentSource implements PortalAccentSource {
     _activeReadTimer = timer;
     _activeReadCompleter = completer;
 
-    session.client
-        .callMethod(
-          destination: portalBusName,
-          path: DBusObjectPath(portalObjectPath),
-          interface: portalSettingsInterface,
-          name: 'ReadOne',
-          values: const [
-            DBusString(portalAppearanceNamespace),
-            DBusString(portalAccentColorKey),
-          ],
-          replySignature: DBusSignature('v'),
-        )
-        .then(
-          (value) {
-            timer.cancel();
-            if (_activeReadTimer == timer) {
-              _activeReadTimer = null;
-              _activeReadCompleter = null;
-            }
-            if (_closed ||
-                session.invalidated ||
-                !identical(_session, session)) {
-              unawaited(_closeClientSafely(session.client));
-            }
-            if (!completer.isCompleted) completer.complete(value);
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            timer.cancel();
-            if (_activeReadTimer == timer) {
-              _activeReadTimer = null;
-              _activeReadCompleter = null;
-            }
-            if (_closed ||
-                session.invalidated ||
-                !identical(_session, session)) {
-              unawaited(_closeClientSafely(session.client));
-            }
-            if (!completer.isCompleted) {
-              completer.completeError(error, stackTrace);
-            }
-          },
-        );
+    final ownerZone = Zone.current;
+    session.busZone.run(() {
+      session.client
+          .callMethod(
+            destination: portalBusName,
+            path: DBusObjectPath(portalObjectPath),
+            interface: portalSettingsInterface,
+            name: 'ReadOne',
+            values: const [
+              DBusString(portalAppearanceNamespace),
+              DBusString(portalAccentColorKey),
+            ],
+            replySignature: DBusSignature('v'),
+          )
+          .then(
+            (value) {
+              ownerZone.run(() {
+                timer.cancel();
+                if (_activeReadTimer == timer) {
+                  _activeReadTimer = null;
+                  _activeReadCompleter = null;
+                }
+                if (_closed ||
+                    session.invalidated ||
+                    !identical(_session, session)) {
+                  unawaited(_closeClientSafely(session));
+                }
+                if (!completer.isCompleted) completer.complete(value);
+              });
+            },
+            onError: (Object error, StackTrace stackTrace) {
+              ownerZone.run(() {
+                timer.cancel();
+                if (_activeReadTimer == timer) {
+                  _activeReadTimer = null;
+                  _activeReadCompleter = null;
+                }
+                if (_closed ||
+                    session.invalidated ||
+                    !identical(_session, session)) {
+                  unawaited(_closeClientSafely(session));
+                }
+                if (!completer.isCompleted) {
+                  completer.completeError(error, stackTrace);
+                }
+              });
+            },
+          );
+    });
     return completer.future;
   }
 
@@ -368,7 +388,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
     final sub = session.signalSub;
     session.signalSub = null;
     if (sub != null) {
-      _cancelSignalSubSafely(sub);
+      _cancelSignalSubSafely(session, sub);
     }
   }
 
@@ -379,28 +399,50 @@ class DBusPortalAccentSource implements PortalAccentSource {
         session.signalSub != null) {
       return;
     }
-    final signals = _createSignalStream(session.client);
-    session.signalSub = signals.listen(
-      (signal) {
-        if (_closed || session.invalidated || !identical(_session, session)) {
-          return;
-        }
-        final parsed = parsePortalSettingChangedSignal(signal);
-        if (parsed != null && !_changesController.isClosed) {
-          _changesController.add(parsed);
-        }
-      },
-      onError: (Object error, StackTrace stackTrace) {
-        _log.fine(
-          'portal accent signal error: ${error.runtimeType}',
-          error,
-          stackTrace,
-        );
-      },
-      onDone: () {
-        session.signalSub = null;
-      },
+    final ownerZone = Zone.current;
+    session.busZone.run(() {
+      final signals = _createSignalStream(session.client);
+      session.signalSub = signals.listen(
+        (signal) {
+          if (_closed || session.invalidated || !identical(_session, session)) {
+            return;
+          }
+          final parsed = parsePortalSettingChangedSignal(signal);
+          if (parsed == null) return;
+          ownerZone.run(() {
+            if (!_closed && !_changesController.isClosed) {
+              _changesController.add(parsed);
+            }
+          });
+        },
+        onError: (Object error, StackTrace stackTrace) {
+          ownerZone.run(() {
+            _log.fine(
+              'portal accent signal error: ${error.runtimeType}',
+              error,
+              stackTrace,
+            );
+          });
+        },
+        onDone: () {
+          session.signalSub = null;
+        },
+      );
+    });
+  }
+
+  void _handleAsyncBusError(
+    _PortalClientSession session,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    _log.fine(
+      'portal D-Bus async error: ${error.runtimeType}',
+      error,
+      stackTrace,
     );
+    if (_closed || session.invalidated) return;
+    unawaited(_resetSession(session));
   }
 
   @override
@@ -427,24 +469,58 @@ class DBusPortalAccentSource implements PortalAccentSource {
     final sub = session.signalSub;
     session.signalSub = null;
     if (sub != null) {
-      _cancelSignalSubSafely(sub);
+      _cancelSignalSubSafely(session, sub);
     }
-    await _closeClientSafely(session.client);
+    await _closeClientSafely(session);
   }
 
-  void _cancelSignalSubSafely(StreamSubscription<DBusSignal> sub) {
-    unawaited(
-      sub.cancel().catchError((Object e, StackTrace st) {
-        _log.fine('portal D-Bus signal cancel failed: ${e.runtimeType}', e, st);
-      }),
+  void _cancelSignalSubSafely(
+    _PortalClientSession session,
+    StreamSubscription<DBusSignal> sub,
+  ) {
+    final ownerZone = Zone.current;
+    session.busZone.run(() {
+      unawaited(
+        sub.cancel().catchError((Object e, StackTrace st) {
+          ownerZone.run(() {
+            _log.fine(
+              'portal D-Bus signal cancel failed: ${e.runtimeType}',
+              e,
+              st,
+            );
+          });
+        }),
+      );
+    });
+  }
+
+  Future<void> _closeClientSafely(_PortalClientSession session) {
+    final completer = Completer<void>();
+    final ownerZone = Zone.current;
+    session.busZone.run(() {
+      session.client.close().then(
+        (_) {
+          ownerZone.run(() {
+            if (!completer.isCompleted) completer.complete();
+          });
+        },
+        onError: (Object e, StackTrace st) {
+          ownerZone.run(() {
+            _log.fine(
+              'portal D-Bus client close failed: ${e.runtimeType}',
+              e,
+              st,
+            );
+            if (!completer.isCompleted) completer.complete();
+          });
+        },
+      );
+    });
+    return completer.future.timeout(
+      closeTimeout,
+      onTimeout: () {
+        _log.fine('portal D-Bus client close timed out after $closeTimeout');
+      },
     );
-  }
-
-  Future<void> _closeClientSafely(DBusClient client) async {
-    try {
-      await client.close().timeout(closeTimeout);
-    } on Object catch (e) {
-      _log.fine('portal D-Bus client close failed: ${e.runtimeType}');
-    }
   }
 }
