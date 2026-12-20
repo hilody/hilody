@@ -115,8 +115,7 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
 
   @override
   Color? get barrierColor =>
-      (_desktopSurface && hasDesktopDialogBelow) ||
-          (!_desktopSurface && hasMobileSheetBelow)
+      hasDesktopDialogBelow || (!_desktopSurface && hasMobileSheetBelow)
       ? KModalScrim.of(_scheme, KModalScrim.none)
       : KModalScrim.of(_scheme, KModalScrim.dim);
 

@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_modal.dart';
 
+/// Marker implemented by [KStackedSheetRoute] so [KDesktopDialogStackMixin]
+/// recognizes an active mobile sheet surface without a circular import.
+abstract interface class KModalSheetSurface {}
+
 /// Shared state for centred desktop modal routes that participate in Type B
 /// dialog-over-dialog stacking:
 ///
@@ -18,7 +22,8 @@ import '../tokens/k_modal.dart';
 ///   inside the parent that held focus before it was covered.
 mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   KDesktopDialogStackMixin<dynamic>? _prevDialog;
-  KDesktopDialogStackMixin<dynamic>? _nextDialog;
+  ModalRoute<dynamic>? _prevBackdrop;
+  ModalRoute<dynamic>? _nextDialog;
   KDesktopDialogStackMixin<dynamic>? _replacingDialog;
   KDesktopDialogStackMixin<dynamic>? _replacingDialogOwner;
   double _replaceDialogBaseRecede = 1.0;
@@ -51,13 +56,25 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   }
 
   bool get _liveHasDesktopDialogBelow {
-    final prev = _prevDialog;
-    if (prev == null || !prev.isDesktopDialogSurface || !prev.isActive) {
-      return false;
-    }
+    final prev = _prevBackdrop;
+    if (prev == null || !prev.isActive) return false;
+    final hasSurface =
+        (prev is KDesktopDialogStackMixin<dynamic> &&
+            prev.isDesktopDialogSurface) ||
+        prev is KModalSheetSurface;
+    if (!hasSurface) return false;
     final status = prev.animation?.status;
     return status != AnimationStatus.reverse &&
         status != AnimationStatus.dismissed;
+  }
+
+  static bool _isModalOverlayChild(Route<dynamic>? route) {
+    if (route is KDesktopDialogStackMixin<dynamic>) {
+      return route.isDesktopDialogSurface ||
+          route is KModalSheetSurface ||
+          route is RawDialogRoute<dynamic>;
+    }
+    return route is KModalSheetSurface;
   }
 
   /// True when an active, non-popping centred desktop dialog sits directly
@@ -102,7 +119,10 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
     if (_dialogDisposed) return;
     _dialogVisualChange.ping();
     _prevDialog?._dialogVisualChange.ping();
-    _nextDialog?._dialogVisualChange.ping();
+    final next = _nextDialog;
+    if (next is KDesktopDialogStackMixin<dynamic>) {
+      next._dialogVisualChange.ping();
+    }
   }
 
   void _onDialogAnimTick() {
@@ -145,7 +165,7 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
       _listenedDialogReplacement?.addStatusListener(_onDialogReplacementStatus);
     }
 
-    final wantedPrev = _prevDialog?.animation;
+    final wantedPrev = _prevBackdrop?.animation;
     if (!identical(_listenedDialogPrev, wantedPrev)) {
       _listenedDialogPrev?.removeStatusListener(_onDialogPrevStatus);
       _listenedDialogPrev = wantedPrev;
@@ -180,6 +200,11 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
     _prevDialog = previousRoute is KDesktopDialogStackMixin<dynamic>
         ? previousRoute
         : null;
+    _prevBackdrop =
+        (previousRoute is KDesktopDialogStackMixin<dynamic> ||
+            previousRoute is KModalSheetSurface)
+        ? previousRoute as ModalRoute<dynamic>
+        : null;
     if (!_isSelfLeaving) {
       _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow;
     }
@@ -190,34 +215,39 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   /// Invoke from [ModalRoute.didChangeNext].
   void handleDialogDidChangeNext(Route<dynamic>? nextRoute) {
     if (_dialogDisposed) return;
-    if (nextRoute is KDesktopDialogStackMixin<dynamic> &&
-        nextRoute.isDesktopDialogSurface) {
-      if (nextRoute.isDialogReplacement &&
+    if (_isModalOverlayChild(nextRoute)) {
+      final modalNext = nextRoute! as ModalRoute<dynamic>;
+      final dialogNext = nextRoute is KDesktopDialogStackMixin<dynamic>
+          ? nextRoute
+          : null;
+      if (dialogNext != null &&
+          dialogNext.isDialogReplacement &&
           hasDesktopDialogBelow &&
-          !identical(_replacingDialog, nextRoute)) {
+          !identical(_replacingDialog, dialogNext)) {
         // This child dialog is being replaced in place: keep the parent
         // smoothly receded underneath.
         _nextDialog = null;
         (_prevDialog ?? _replacingDialogOwner)?._beginDialogReplacement(
-          nextRoute,
+          dialogNext,
         );
         _syncDialogListeners();
         _dialogVisualChange.ping();
         return;
       }
-      if (identical(_replacingDialog, nextRoute)) {
-        _nextDialog = nextRoute;
-        if (nextRoute.animation?.status == AnimationStatus.completed) {
+      if (dialogNext != null && identical(_replacingDialog, dialogNext)) {
+        _nextDialog = dialogNext;
+        if (dialogNext.animation?.status == AnimationStatus.completed) {
           _detachDialogReplacement();
         }
-      } else if (!identical(_nextDialog, nextRoute)) {
-        if (dialogRecedeProgress > 0.0 ||
-            (nextRoute.isDialogReplacement && _nextDialog != null)) {
-          _beginDialogReplacement(nextRoute);
+      } else if (!identical(_nextDialog, modalNext)) {
+        if (dialogNext != null &&
+            (dialogRecedeProgress > 0.0 ||
+                (dialogNext.isDialogReplacement && _nextDialog != null))) {
+          _beginDialogReplacement(dialogNext);
         } else {
           _detachDialogReplacement();
         }
-        _nextDialog = nextRoute;
+        _nextDialog = modalNext;
       } else {
         _detachDialogReplacement();
       }
@@ -239,9 +269,8 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
       } else {
         _detachDialogReplacement();
       }
-      if (nextRoute is KDesktopDialogStackMixin<dynamic> &&
-          nextRoute.isDesktopDialogSurface) {
-        _nextDialog = nextRoute;
+      if (_isModalOverlayChild(nextRoute)) {
+        _nextDialog = nextRoute as ModalRoute<dynamic>;
       }
     }
     _syncDialogListeners();
@@ -266,6 +295,7 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
     }
     _replacingDialogOwner = null;
     _prevDialog = null;
+    _prevBackdrop = null;
     _nextDialog = null;
     _dialogVisualChange.dispose();
   }

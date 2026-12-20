@@ -22,7 +22,8 @@ import 'k_dialog_stack.dart';
 ///   [KModal.sheetRecedeSurface], and excludes pointer hits, focus and
 ///   semantics. When a second stacked level opens above its child (depth 2),
 ///   this sheet fades to opacity 0.
-class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
+class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
+    implements KModalSheetSurface {
   KStackedSheetRoute({
     required WidgetBuilder builder,
     required ColorScheme scheme,
@@ -48,7 +49,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
     super.anchorPoint,
     super.useSafeArea = true,
     super.sheetAnimationStyle,
-  }) : super(
+  }) : _sheetScheme = scheme,
+       super(
          builder: (context) => _StackedSheetSurface(
            route: ModalRoute.of(context)! as KStackedSheetRoute<dynamic>,
            builder: builder,
@@ -61,6 +63,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
              : (modalBarrierColor ?? KModalScrim.of(scheme, KModalScrim.light)),
        );
 
+  final ColorScheme _sheetScheme;
+
   /// Whether this sheet is a stacked child over a parent sheet.
   final bool stacked;
 
@@ -71,6 +75,10 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
   KStackedSheetRoute<dynamic>? _nextStacked;
   KStackedSheetRoute<dynamic>? _previousStacked;
   ModalRoute<dynamic>? _nextDialogOverlay;
+  KDesktopDialogStackMixin<dynamic>? _prevDialogBox;
+  Listenable? _listenedPrevDialogBox;
+  Animation<double>? _listenedPrevDialogBoxAnim;
+  bool _lastLiveHasDialogBoxBelow = false;
   KStackedSheetRoute<dynamic>? _replacingNext;
   KStackedSheetRoute<dynamic>? _replacingOwner;
   double? _replaceFromHeight;
@@ -365,6 +373,96 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
     _dismissStartAnim = 0.0;
   }
 
+  bool get _isSelfSheetLeaving {
+    final status = animation?.status;
+    return status == AnimationStatus.reverse ||
+        status == AnimationStatus.dismissed;
+  }
+
+  bool get _liveHasDialogBoxBelow {
+    final prev = _prevDialogBox;
+    if (prev == null || !prev.isDesktopDialogSurface || !prev.isActive) {
+      return false;
+    }
+    final status = prev.animation?.status;
+    return status != AnimationStatus.reverse &&
+        status != AnimationStatus.dismissed;
+  }
+
+  /// True when an active, non-popping centred overlay box (such as
+  /// `KPullPageRoute` at 600–1199 dp) sits directly below this sheet, so this
+  /// sheet shares that box's scrim instead of drawing a second dark barrier.
+  bool get _hasDialogBoxBelow {
+    if (stacked) return false;
+    if (_isSelfSheetLeaving) return _lastLiveHasDialogBoxBelow;
+    _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow;
+    return _lastLiveHasDialogBoxBelow;
+  }
+
+  void _onPrevDialogBoxChanged() {
+    if (_disposed) return;
+    _visualChange.ping();
+  }
+
+  void _onPrevDialogBoxStatus(AnimationStatus status) {
+    if (_disposed) return;
+    _visualChange.ping();
+  }
+
+  void _syncPrevDialogBoxListeners() {
+    if (_disposed) return;
+    final wantedSignal = _prevDialogBox?.dialogVisualChange;
+    if (!identical(_listenedPrevDialogBox, wantedSignal)) {
+      _listenedPrevDialogBox?.removeListener(_onPrevDialogBoxChanged);
+      _listenedPrevDialogBox = wantedSignal;
+      _listenedPrevDialogBox?.addListener(_onPrevDialogBoxChanged);
+    }
+    final wantedAnim = _prevDialogBox?.animation;
+    if (!identical(_listenedPrevDialogBoxAnim, wantedAnim)) {
+      _listenedPrevDialogBoxAnim?.removeStatusListener(_onPrevDialogBoxStatus);
+      _listenedPrevDialogBoxAnim = wantedAnim;
+      _listenedPrevDialogBoxAnim?.addStatusListener(_onPrevDialogBoxStatus);
+    }
+  }
+
+  @override
+  Color get barrierColor => _hasDialogBoxBelow
+      ? KModalScrim.of(_sheetScheme, KModalScrim.none)
+      : super.barrierColor;
+
+  @override
+  Widget buildModalBarrier() => ListenableBuilder(
+    listenable: _visualChange,
+    builder: (context, _) {
+      if (_hasDialogBoxBelow) {
+        return ModalBarrier(
+          color: KModalScrim.of(_sheetScheme, KModalScrim.none),
+          dismissible: barrierDismissible,
+          semanticsLabel: barrierLabel,
+          barrierSemanticsDismissible: semanticsDismissible,
+          semanticsOnTapHint: barrierOnTapHint,
+        );
+      }
+      return super.buildModalBarrier();
+    },
+  );
+
+  @override
+  void didChangePrevious(Route<dynamic>? previousRoute) {
+    super.didChangePrevious(previousRoute);
+    if (_disposed) return;
+    _prevDialogBox =
+        previousRoute is KDesktopDialogStackMixin<dynamic> &&
+            previousRoute is! KStackedSheetRoute<dynamic>
+        ? previousRoute
+        : null;
+    if (!_isSelfSheetLeaving) {
+      _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow;
+    }
+    _syncPrevDialogBoxListeners();
+    _visualChange.ping();
+  }
+
   @override
   void didChangeNext(Route<dynamic>? nextRoute) {
     super.didChangeNext(nextRoute);
@@ -420,8 +518,9 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
         _detachDismissal();
       }
     } else if (nextRoute is KDesktopDialogStackMixin<dynamic> &&
-        !nextRoute.isDesktopDialogSurface &&
-        nextRoute is! KStackedSheetRoute<dynamic>) {
+        nextRoute is! KStackedSheetRoute<dynamic> &&
+        (nextRoute.isDesktopDialogSurface ||
+            nextRoute is RawDialogRoute<dynamic>)) {
       _detachNext();
       _detachReplacement();
       _detachDismissal();
@@ -475,11 +574,16 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
     _listenedDismissal?.removeListener(_onAnimationTick);
     _listenedDismissal?.removeStatusListener(_onDismissalStatus);
     _listenedDialogOverlay?.removeListener(_onDialogOverlayTick);
+    _listenedPrevDialogBox?.removeListener(_onPrevDialogBoxChanged);
+    _listenedPrevDialogBoxAnim?.removeStatusListener(_onPrevDialogBoxStatus);
     _listenedSecondary = null;
     _listenedGrandchild = null;
     _listenedReplacement = null;
     _listenedDismissal = null;
     _listenedDialogOverlay = null;
+    _listenedPrevDialogBox = null;
+    _listenedPrevDialogBoxAnim = null;
+    _prevDialogBox = null;
     _nextDialogOverlay = null;
     _detachNext();
     _detachReplacement();
