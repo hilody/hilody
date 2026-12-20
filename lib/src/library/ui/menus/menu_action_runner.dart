@@ -10,6 +10,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../../playback/state/playback_providers.dart';
+import '../../domain/playlists/playlist_models.dart';
 import '../../state/browse/selection_providers.dart';
 import '../../state/folder_exclusion_providers.dart';
 import '../browse/library_navigation.dart';
@@ -175,6 +176,18 @@ class MenuActionRunner {
       return await action.run(_context);
     } on Object catch (e, s) {
       _fail('running a menu action', _l10n.libraryActionFailed, e, s);
+      return false;
+    }
+  }
+
+  /// Opens the add-to-playlist picker stacked over the open menu. True when
+  /// the user added to playlists (so the menu closes too); false on cancel or
+  /// failure (returning to the menu).
+  Future<bool> runAddToPlaylistOver(AddToPlaylistRequest request) async {
+    try {
+      return await showAddToPlaylist(_context, request, stacked: true);
+    } on Object catch (e, s) {
+      _fail('adding to a playlist', _l10n.playlistAddFailed, e, s);
       return false;
     }
   }

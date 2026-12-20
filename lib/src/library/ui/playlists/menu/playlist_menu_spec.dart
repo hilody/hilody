@@ -6,7 +6,6 @@ import '../../../domain/ask_ai_target.dart';
 import '../../../domain/playlists/playlist_models.dart';
 import '../../../domain/playlists/playlist_text_rules.dart';
 import '../../../state/playlists/playlist_providers.dart';
-import '../../add_to_playlist/add_to_playlist.dart';
 import '../../library_locations.dart';
 import '../../menus/copy_menu.dart';
 import '../../menus/favorite_all.dart';
@@ -122,9 +121,7 @@ MenuSpec buildPlaylistMenu(
         (c, _) => c.read(playlistStoreProvider).addAllToFavorites(summary.uid),
       ),
     ),
-    playlistAction: MenuAction.run(
-      (ctx) => showAddToPlaylist(ctx, copyRequest),
-    ),
+    playlistAction: MenuAction.addToPlaylist(copyRequest),
   );
   final contextGroup = playRows(
     l10n,

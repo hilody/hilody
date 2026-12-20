@@ -5,7 +5,6 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../media/domain/play_context.dart';
 import '../../../domain/playlists/playlist_models.dart';
 import '../../../state/custom_cover_providers.dart' show CustomCoverKind;
-import '../../add_to_playlist/add_to_playlist.dart';
 import '../../browse/library_labels.dart';
 import '../../covers/pick_custom_cover.dart';
 import '../../m3u/m3u_entry_points.dart';
@@ -95,7 +94,7 @@ MenuItemSpec playlistCopyToRow(PlaylistDetail detail, AppLocalizations l10n) {
     title: l10n.playlistMenuCopyTo,
     hint: l10n.playlistMenuCopyToHint(request.tracks.length),
     enabled: request.tracks.isNotEmpty,
-    action: MenuAction.run((ctx) => showAddToPlaylist(ctx, request)),
+    action: MenuAction.addToPlaylist(request),
   );
 }
 

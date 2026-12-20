@@ -177,7 +177,7 @@ MenuSpec _onlineBrowseSong({
   canCopyLink: canCopyLink,
   actions: OnlineSongMenuActions(
     setFavorite: (_, {required on}) async {},
-    addToPlaylist: _noop,
+    addToPlaylist: (_) async => false,
     addToLibrary: _noop,
     removeFromLibrary: _noop,
     goArtist: (_, _) async {},
@@ -217,7 +217,7 @@ MenuSpec _cloudBrowseSong({
   onPlayNext: () {},
   onEnqueue: () {},
   onSetFavorite: (_, {required on}) async {},
-  onAddToPlaylist: _noop,
+  onAddToPlaylist: (_) async => false,
   onAddToLibrary: _noop,
   onRemoveFromLibrary: _noop,
 );

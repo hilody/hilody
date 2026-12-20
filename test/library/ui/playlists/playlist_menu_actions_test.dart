@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:logging/logging.dart';
 import 'package:hilody/src/library/state/covers/cover_dialog_options.dart';
+import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
 import 'package:hilody/src/library/ui/covers/cover_dialog.dart';
 import 'package:hilody/src/database/database.dart' show TrackStatus;
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
@@ -547,8 +548,9 @@ void main() {
       }
       expect(find.byType(CoverDialog), findsNothing);
 
-      final playlistAct = spec.actionBar!.playlistAction! as RunAction;
-      unawaited(h.launch(t, playlistAct.run));
+      final playlistAct =
+          spec.actionBar!.playlistAction! as AddToPlaylistAction;
+      unawaited(h.launch(t, (c) => showAddToPlaylist(c, playlistAct.request)));
       expect(find.text(l10n.playlistPickerTitle), findsNothing);
       await pumpLiveUntil(
         t,

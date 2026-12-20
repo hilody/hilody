@@ -32,7 +32,7 @@ class OnlineAddToActions {
 
   final Future<void> Function(BuildContext context) queue;
   final Future<void> Function(BuildContext context) playNext;
-  final Future<void> Function(BuildContext context) playlist;
+  final Future<bool> Function(BuildContext context) playlist;
   final Future<void> Function(BuildContext context) save;
 
   /// Saves an album or playlist to the library or un-saves it; null for artist
@@ -84,7 +84,7 @@ MenuSpec buildOnlineAddToMenu({
         MenuItemId.playlist,
         icon: KIcons.playlistAdd,
         title: l10n.onlineAddToPlaylist,
-        action: MenuAction.run(actions.playlist),
+        action: MenuAction.runOver(actions.playlist),
       ),
       MenuItemSpec(
         MenuItemId.playlistSaveAs,
@@ -170,7 +170,8 @@ Future<void> openOnlineAddToMenu(
                       alreadyCapped: loaded.capped,
                     )
             : null,
-        playlist: (ctx) => acts.addCardsToPlaylist(ctx, cards, title),
+        playlist: (ctx) =>
+            acts.addCardsToPlaylist(ctx, cards, title, stacked: true),
         save: (ctx) => saveAsNewPlaylist(container, ctx, snapshot),
       ),
     );
@@ -221,6 +222,20 @@ Future<void> openOnlineCardAddToMenu(
       await use(cards);
     }
 
+    Future<bool> withCardsBool(
+      Future<bool> Function(List<OnlineCard> cards) use,
+    ) async {
+      final cards = await loadDetailCardTracks(
+        container,
+        root,
+        installId: installId,
+        card: card,
+        cancel: cancelOnRoutePop(route),
+      );
+      if (cards == null || !root.mounted) return false;
+      return use(cards);
+    }
+
     final spec = buildOnlineAddToMenu(
       l10n: l10n,
       title: card.title,
@@ -247,8 +262,9 @@ Future<void> openOnlineCardAddToMenu(
                       cancel: cancelOnRoutePop(route),
                     )
             : null,
-        playlist: (_) => withCards(
-          (cards) => acts.addCardsToPlaylist(root, cards, card.title),
+        playlist: (_) => withCardsBool(
+          (cards) =>
+              acts.addCardsToPlaylist(root, cards, card.title, stacked: true),
         ),
         save: (ctx) => saveDetailCard(
           container,
