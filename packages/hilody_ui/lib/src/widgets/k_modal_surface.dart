@@ -143,6 +143,7 @@ Future<T?> kShowDialogRoute<T>(
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
   Route<dynamic>? replace,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
@@ -168,6 +169,7 @@ Future<T?> kShowDialogRoute<T>(
   final Future<T?> result = replace != null
       ? navigator.pushReplacement<T, Object?>(route)
       : navigator.push<T>(route);
+  onRoutePushed?.call(route);
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 
@@ -205,6 +207,7 @@ Future<T?> kShowDialogCard<T>(
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
   Route<dynamic>? replace,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   assert(
     maxHeight == null || maxHeightFraction == null,
@@ -216,6 +219,7 @@ Future<T?> kShowDialogCard<T>(
     returnFocus: returnFocus,
     busy: busy,
     replace: replace,
+    onRoutePushed: onRoutePushed,
     builder: (context) {
       final height = maxHeightFraction == null
           ? maxHeight
@@ -288,6 +292,7 @@ Future<T?> kShowBottomSheet<T>(
   ValueListenable<bool>? busy,
   bool stacked = false,
   Route<dynamic>? replace,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final localizations = MaterialLocalizations.of(context);
@@ -336,6 +341,7 @@ Future<T?> kShowBottomSheet<T>(
   final Future<T?> result = replace != null
       ? navigator.pushReplacement<T, Object?>(route)
       : navigator.push<T>(route);
+  onRoutePushed?.call(route);
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 

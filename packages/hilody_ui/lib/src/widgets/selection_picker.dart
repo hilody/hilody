@@ -165,6 +165,7 @@ Future<T?> showSelectionPicker<T>(
   String? closeTooltip,
   bool stacked = false,
   FocusNode? returnFocus,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   assert(
     (confirmLabel == null) == (cancelLabel == null),
@@ -219,6 +220,7 @@ Future<T?> showSelectionPicker<T>(
       panelIntrinsicWidth: panelWidth == null,
       returnFocus: returnFocus,
       busy: busy,
+      onRoutePushed: onRoutePushed,
       panelConstraints: panelWidth == null
           ? const BoxConstraints(
               minWidth: KLayout.anchoredPickerMinWidth,

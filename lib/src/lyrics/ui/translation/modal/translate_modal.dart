@@ -58,6 +58,12 @@ class _TranslateModalState extends ConsumerState<_TranslateModal> {
     super.initState();
     final control = widget.control;
     if (control.followsPlaying) {
+      if (ref.read(playingLyricsProvider.select((p) => p.trackId)) !=
+          control.trackId) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          control.closeAll(closeParent: true);
+        });
+      }
       ref.listenManual(playingLyricsProvider.select((p) => p.trackId), (
         _,
         playing,

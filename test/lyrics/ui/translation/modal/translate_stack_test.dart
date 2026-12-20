@@ -2,7 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/translation/modal/translate_frame.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_commands.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_services_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
@@ -345,6 +347,76 @@ void main() {
       expect(find.text('Model 1'), findsNothing);
       expect(find.text('Translate lyrics'), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'P1(a): track change right after tapping Model 0 (before first build) closes the Model picker too',
+    (tester) async {
+      final host = TranslateHost(tune: tuneOf());
+      host.setServices(
+        const TranslateServices(all: [google, gemini], current: gemini),
+      );
+      await host.turnOn();
+      await host.open(tester, followsPlaying: true);
+
+      await tester.ensureVisible(find.text('AI tuning'));
+      await tester.pump();
+      await tester.tap(find.text('AI tuning'));
+      await host.settle(tester);
+
+      await tester.tap(find.text('Model 0'));
+      // Deliver track change immediately after push, before the picker builds.
+      host.play(const TrackId(2));
+      host.container.read(playingLyricsProvider);
+      await host.settle(tester);
+
+      expect(find.text('Model 1'), findsNothing);
+      expect(find.text('Translate lyrics'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'P1(b): opening Dịch lời with followsPlaying when provider already reports another track closes it immediately',
+    (tester) async {
+      final host = TranslateHost(tune: tuneOf());
+      await host.turnOn();
+      host.play(const TrackId(2));
+      await host.open(tester, followsPlaying: true);
+
+      expect(find.text('Translate lyrics'), findsNothing);
+      expect(find.byType(BottomSheet), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'P1(late): registering a route on an already-closing TranslateModalControl closes it immediately',
+    (tester) async {
+      final navKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: navKey,
+          home: const Scaffold(body: Text('home')),
+        ),
+      );
+      final nav = navKey.currentState!;
+      final control = TranslateModalControl(
+        trackId: trackOne,
+        followsPlaying: true,
+        navigator: nav,
+      );
+      control.closeAll(closeParent: true);
+
+      final lateRoute = MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('late')),
+      );
+      nav.push(lateRoute);
+      control.registerRoute(lateRoute);
+      await tester.pumpAndSettle();
+
+      expect(find.text('late'), findsNothing);
+      expect(find.text('home'), findsOneWidget);
     },
   );
 }

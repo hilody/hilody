@@ -55,6 +55,7 @@ Future<T?> showKSheet<T>(
   ValueListenable<bool>? busy,
   bool stacked = false,
   Route<dynamic>? replace,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   if (FormFactor.of(context) == FormFactor.desktop) {
     return kShowDialogCard<T>(
@@ -67,6 +68,7 @@ Future<T?> showKSheet<T>(
       returnFocus: returnFocus,
       busy: busy,
       replace: replace,
+      onRoutePushed: onRoutePushed,
     );
   }
   return kShowBottomSheet<T>(
@@ -80,5 +82,6 @@ Future<T?> showKSheet<T>(
     busy: busy,
     stacked: stacked,
     replace: replace,
+    onRoutePushed: onRoutePushed,
   );
 }

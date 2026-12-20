@@ -43,6 +43,7 @@ Future<T?> showPickerFrame<T>(
   bool stacked = false,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   final rect = centred ? null : AnchoredPanelLayout.rectOf(anchor);
   final panel = dropdown && rect != null;
@@ -55,6 +56,7 @@ Future<T?> showPickerFrame<T>(
       stacked: stacked,
       returnFocus: returnFocus,
       busy: busy,
+      onRoutePushed: onRoutePushed,
     );
   }
   if (rect == null) {
@@ -65,6 +67,7 @@ Future<T?> showPickerFrame<T>(
       maxHeight: dialogMaxHeight,
       returnFocus: returnFocus,
       busy: busy,
+      onRoutePushed: onRoutePushed,
     );
   }
   return showKAnchoredPanel<T>(

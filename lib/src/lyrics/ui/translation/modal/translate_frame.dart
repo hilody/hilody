@@ -26,15 +26,31 @@ class TranslateModalControl {
   bool _closing = false;
   bool _closeParent = false;
 
+  /// True when the modal is closing or already closed.
+  bool get isClosing => _closing;
+
   /// True when the modal ended due to navigation or a playing-track change and
   /// an enclosing menu underneath should also close.
   bool get closeParent => _closeParent;
 
-  void _register(ModalRoute<Object?> route) {
-    if (!_routes.contains(route)) _routes.add(route);
+  /// Registers [route] synchronously at push time so [closeAll] can close it
+  /// even before its first build. If [closeAll] already ran, closes [route]
+  /// immediately instead of leaving an orphan.
+  void registerRoute(ModalRoute<Object?> route) {
+    if (_closing) {
+      _closeRoute(route);
+      return;
+    }
+    if (!_routes.contains(route)) {
+      _routes.add(route);
+      route.popped.whenComplete(() => _routes.remove(route));
+    }
   }
 
-  void _unregister(ModalRoute<Object?> route) => _routes.remove(route);
+  void _closeRoute(ModalRoute<Object?> route) {
+    if (!navigator.mounted || !route.isActive) return;
+    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+  }
 
   /// Closes the sub-pages and the modal, the topmost first. False when it is
   /// already closing, so a caller never acts twice.
@@ -43,8 +59,7 @@ class TranslateModalControl {
     _closing = true;
     if (closeParent) _closeParent = true;
     for (final route in _routes.reversed.toList()) {
-      if (!route.isActive) continue;
-      route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+      _closeRoute(route);
     }
     return true;
   }
@@ -60,8 +75,12 @@ Future<void> showTranslateFrame(
   WidgetBuilder content, {
   bool stacked = false,
 }) {
-  Widget framed(BuildContext context) =>
-      _FrameScope(control: control, child: content(context));
+  if (control.isClosing) return Future<void>.value();
+  Widget framed(BuildContext context) => Semantics(
+    scopesRoute: true,
+    explicitChildNodes: true,
+    child: content(context),
+  );
   return showKSheet<void>(
     context,
     maxWidth: KLayout.dialog,
@@ -69,63 +88,7 @@ Future<void> showTranslateFrame(
     desktopMaxHeight: double.infinity,
     useRootNavigator: true,
     stacked: stacked,
+    onRoutePushed: control.registerRoute,
     builder: framed,
-  );
-}
-
-/// Registers the enclosing [ModalRoute] with [control] while mounted so
-/// [TranslateModalControl.closeAll] closes auxiliary routes (such as the
-/// Model / Style picker) together with the modal pages.
-class TranslateRouteTracker extends StatefulWidget {
-  const TranslateRouteTracker({
-    super.key,
-    required this.control,
-    required this.child,
-  });
-
-  final TranslateModalControl control;
-  final Widget child;
-
-  @override
-  State<TranslateRouteTracker> createState() => _TranslateRouteTrackerState();
-}
-
-class _TranslateRouteTrackerState extends State<TranslateRouteTracker> {
-  ModalRoute<Object?>? _route;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route != null && route != _route) {
-      final prev = _route;
-      if (prev != null) widget.control._unregister(prev);
-      _route = route;
-      widget.control._register(route);
-    }
-  }
-
-  @override
-  void dispose() {
-    final route = _route;
-    if (route != null) widget.control._unregister(route);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
-}
-
-/// Names the page for screen readers and tells the control about its route.
-class _FrameScope extends StatelessWidget {
-  const _FrameScope({required this.control, required this.child});
-
-  final TranslateModalControl control;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => TranslateRouteTracker(
-    control: control,
-    child: Semantics(scopesRoute: true, explicitChildNodes: true, child: child),
   );
 }

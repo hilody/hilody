@@ -97,13 +97,11 @@ Future<void> showTuneSelect(
     );
   }
 
-  final titleWidget = control == null
-      ? Text(title)
-      : TranslateRouteTracker(control: control, child: Text(title));
+  if (control?.isClosing == true) return Future<void>.value();
 
   return showSelectionPicker<String>(
     context,
-    title: titleWidget,
+    title: Text(title),
     header: searchable
         ? TuneSearchField(
             hint: l10n.lyricsTranslateSearchHint(options.length),
@@ -114,6 +112,7 @@ Future<void> showTuneSelect(
     selected: selected,
     live: live,
     stacked: true,
+    onRoutePushed: control?.registerRoute,
     confirm: (value) async {
       await onPick(value);
       return true;
