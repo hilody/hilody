@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'package:logging/logging.dart';
 
 import '../../../foundation/text/unsafe_text.dart';
 import '../../../text/domain/line_reading.dart';
@@ -10,8 +10,14 @@ import '../reading/lyrics_reading.dart';
 import 'online_text.dart';
 import 'plugin_output.dart';
 
+final _log = Logger('hilody.lyrics.plugin_reading');
+
 // BCP 47 language tag (e.g. `ja`, `ja-Latn`, `zh-Latn-pinyin`, `ko-Latn`).
 final _bcp47Tag = RegExp(r'^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$');
+
+// Valid T9 ruby shape nests 4 containers (List -> Map -> List -> Map -> leaf);
+// any deeper plugin reading tree is rejected without recursing further.
+const _maxReadingJsonDepth = 8;
 
 /// Parsed plugin reading output alongside the raw values kept for DB storage.
 typedef PluginReadingRead = ({
@@ -119,32 +125,58 @@ LyricsReading? buildPluginLyricsReading({
 /// Reads optional `romanized` and `ruby` fields from a plugin `lyrics` or
 /// inline `search` object for already-parsed [lyrics].
 ///
-/// Malformed or oversized reading parts are silently dropped while keeping the
-/// lyrics (and any other valid reading part).
+/// Malformed, oversized, or throwing reading parts are dropped while keeping
+/// the lyrics (and any other valid reading part); unexpected errors are caught
+/// and logged on a single line.
 PluginReadingRead readPluginReading({
   required OnlineText lyrics,
   required String providerId,
   Object? rawRomanized,
   Object? rawRuby,
 }) {
-  final rom = _readRomanized(rawRomanized, lyrics);
-  final rubyByText = _readRuby(rawRuby, lyrics);
-  if (rom == null && rubyByText.isEmpty) return _emptyReading;
+  try {
+    final rom = _safeReadRomanized(rawRomanized, lyrics);
+    final rubyByText = _safeReadRuby(rawRuby, lyrics);
+    if (rom == null && rubyByText.isEmpty) return _emptyReading;
 
-  final reading = buildPluginLyricsReading(
-    lyrics: lyrics,
-    providerId: providerId,
-    declaredLanguage: rom?.language,
-    romanizedByText: rom?.byText ?? const {},
-    rubyByText: rubyByText,
-  );
-  if (reading == null) return _emptyReading;
+    final reading = buildPluginLyricsReading(
+      lyrics: lyrics,
+      providerId: providerId,
+      declaredLanguage: rom?.language,
+      romanizedByText: rom?.byText ?? const {},
+      rubyByText: rubyByText,
+    );
+    if (reading == null) return _emptyReading;
 
-  return (
-    romanizedText: rom?.data,
-    romanizedLanguage: reading.language.isEmpty ? null : reading.language,
-    reading: reading,
-  );
+    return (
+      romanizedText: rom?.data,
+      romanizedLanguage: reading.language.isEmpty ? null : reading.language,
+      reading: reading,
+    );
+  } on Object catch (e) {
+    _log.warning('Dropped plugin reading (${e.runtimeType})');
+    return _emptyReading;
+  }
+}
+
+_ParsedRomanized? _safeReadRomanized(Object? raw, OnlineText lyrics) {
+  try {
+    return _readRomanized(raw, lyrics);
+  } on Object catch (e) {
+    _log.warning(
+      'Dropped malformed plugin romanized reading (${e.runtimeType})',
+    );
+    return null;
+  }
+}
+
+Map<String, LineReading> _safeReadRuby(Object? raw, OnlineText lyrics) {
+  try {
+    return _readRuby(raw, lyrics);
+  } on Object catch (e) {
+    _log.warning('Dropped malformed plugin ruby reading (${e.runtimeType})');
+    return const {};
+  }
 }
 
 typedef _ParsedRomanized = ({
@@ -155,14 +187,18 @@ typedef _ParsedRomanized = ({
 
 _ParsedRomanized? _readRomanized(Object? raw, OnlineText lyrics) {
   if (raw == null || raw is! Map) return null;
+  // Measure the raw JSON size of the entire romanized block (including
+  // `language` and any unknown fields) before cleaning or trimming.
+  if (_exceedsRawJsonBudget(raw, maxRomanizedBytes)) return null;
+
   final rawData = raw['data'];
   if (rawData is! String) return null;
-  if (romanizedTextTooLarge(rawData)) return null;
+  if (hasUnpairedSurrogate(rawData)) return null;
 
   final rawLang = raw['language'];
   String? language;
   if (rawLang != null) {
-    if (rawLang is! String) return null;
+    if (rawLang is! String || hasUnpairedSurrogate(rawLang)) return null;
     final cleaned = rawLang.replaceAll(unsafeControlAndBidiChars, '').trim();
     if (cleaned.isNotEmpty) {
       if (cleaned.length > 35 || !_bcp47Tag.hasMatch(cleaned)) return null;
@@ -183,7 +219,11 @@ _ParsedRomanized? _readRomanized(Object? raw, OnlineText lyrics) {
 
 Map<String, LineReading> _readRuby(Object? raw, OnlineText lyrics) {
   if (raw == null || raw is! List || raw.isEmpty) return const {};
-  if (rubyPayloadTooLarge(jsonEncode(raw))) return const {};
+  // Check T9 shape and enforce depth/byte budget without calling jsonEncode on
+  // arbitrary untrusted trees (which can throw on non-finite numbers or deep
+  // nesting).
+  if (!_hasValidRubyShape(raw)) return const {};
+  if (_exceedsRawJsonBudget(raw, maxRubyBytes)) return const {};
 
   final lyricLines = <String>{
     for (final line in lyrics.lines)
@@ -193,24 +233,20 @@ Map<String, LineReading> _readRuby(Object? raw, OnlineText lyrics) {
 
   final result = <String, LineReading>{};
   for (final item in raw) {
-    if (item is! Map) return const {};
-    final rawText = item['text'];
-    if (rawText != null && rawText is! String) return const {};
-    final rawSegments = item['segments'];
-    if (rawSegments is! List || rawSegments.isEmpty) return const {};
+    final map = item as Map;
+    final rawText = map['text'] as String;
+    final rawSegments = map['segments'] as List;
 
     final joined = StringBuffer();
     final spans = <RubySpan>[];
     var offset = 0;
     for (final seg in rawSegments) {
-      if (seg is! Map) return const {};
-      final segTextRaw = seg['text'];
-      if (segTextRaw is! String) return const {};
-      final segRubyRaw = seg['ruby'];
-      if (segRubyRaw != null && segRubyRaw is! String) return const {};
+      final segMap = seg as Map;
+      final segTextRaw = segMap['text'] as String;
+      final segRubyRaw = segMap['ruby'] as String?;
 
       final segText = segTextRaw.replaceAll(unsafeControlAndBidiChars, '');
-      final segRuby = segRubyRaw is String
+      final segRuby = segRubyRaw != null
           ? segRubyRaw.replaceAll(unsafeControlAndBidiChars, '').trim()
           : null;
       if (segRuby != null && segRuby.isNotEmpty) {
@@ -225,10 +261,8 @@ Map<String, LineReading> _readRuby(Object? raw, OnlineText lyrics) {
 
     final full = joined.toString();
     final trimmed = full.trim();
-    if (rawText is String) {
-      final declared = rawText.replaceAll(unsafeControlAndBidiChars, '').trim();
-      if (declared != trimmed) return const {};
-    }
+    final declared = rawText.replaceAll(unsafeControlAndBidiChars, '').trim();
+    if (declared != trimmed) return const {};
     if (trimmed.isEmpty || spans.isEmpty) continue;
     if (!lyricLines.contains(trimmed)) continue;
 
@@ -248,6 +282,112 @@ Map<String, LineReading> _readRuby(Object? raw, OnlineText lyrics) {
     }
   }
   return result;
+}
+
+bool _hasValidRubyShape(List<Object?> raw) {
+  for (final item in raw) {
+    if (item is! Map) return false;
+    final rawText = item['text'];
+    if (rawText is! String || hasUnpairedSurrogate(rawText)) return false;
+    final rawSegments = item['segments'];
+    if (rawSegments is! List || rawSegments.isEmpty) return false;
+    for (final seg in rawSegments) {
+      if (seg is! Map) return false;
+      final segText = seg['text'];
+      if (segText is! String || hasUnpairedSurrogate(segText)) return false;
+      final segRuby = seg['ruby'];
+      if (segRuby != null &&
+          (segRuby is! String || hasUnpairedSurrogate(segRuby))) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+/// Returns true when [root] exceeds [maxBytes] in serialized JSON UTF-8 bytes,
+/// nests deeper than [_maxReadingJsonDepth], or contains a non-finite number or
+/// unsupported JSON value.
+bool _exceedsRawJsonBudget(Object? root, int maxBytes) =>
+    _measureRawJsonBytes(root, maxBytes, 1) < 0;
+
+int _measureRawJsonBytes(Object? node, int remaining, int depth) {
+  if (remaining < 0 || depth > _maxReadingJsonDepth) return -1;
+  if (node == null) return remaining - 4;
+  if (node is bool) return remaining - (node ? 4 : 5);
+  if (node is num) {
+    if (node is double && !node.isFinite) return -1;
+    return remaining - node.toString().length;
+  }
+  if (node is String) return _consumeJsonStringBytes(node, remaining);
+  if (node is List) {
+    var left = remaining - 2;
+    if (left < 0) return -1;
+    if (node.isEmpty) return left;
+    if (depth + 1 > _maxReadingJsonDepth) return -1;
+    left -= node.length - 1;
+    if (left < 0) return -1;
+    for (var i = 0; i < node.length; i++) {
+      left = _measureRawJsonBytes(node[i], left, depth + 1);
+      if (left < 0) return -1;
+    }
+    return left;
+  }
+  if (node is Map) {
+    var left = remaining - 2;
+    if (left < 0) return -1;
+    if (node.isEmpty) return left;
+    if (depth + 1 > _maxReadingJsonDepth) return -1;
+    left -= node.length - 1;
+    if (left < 0) return -1;
+    for (final entry in node.entries) {
+      final k = entry.key;
+      if (k is! String) return -1;
+      left = _consumeJsonStringBytes(k, left);
+      if (left < 0) return -1;
+      left -= 1; // ':'
+      if (left < 0) return -1;
+      left = _measureRawJsonBytes(entry.value, left, depth + 1);
+      if (left < 0) return -1;
+    }
+    return left;
+  }
+  return -1;
+}
+
+int _consumeJsonStringBytes(String s, int remaining) {
+  var left = remaining - 2; // surrounding quotes
+  if (left < 0) return -1;
+  final len = s.length;
+  if (len > left) return -1;
+  for (var i = 0; i < len; i++) {
+    final u = s.codeUnitAt(i);
+    if (u < 0x80) {
+      if (u == 0x22 || u == 0x5C) {
+        left -= 2;
+      } else if (u < 0x20) {
+        left -= (u == 0x08 || u == 0x09 || u == 0x0A || u == 0x0C || u == 0x0D)
+            ? 2
+            : 6;
+      } else {
+        left -= 1;
+      }
+    } else if (u < 0x800) {
+      left -= 2;
+    } else if (u >= 0xD800 && u <= 0xDBFF && i + 1 < len) {
+      final next = s.codeUnitAt(i + 1);
+      if (next >= 0xDC00 && next <= 0xDFFF) {
+        left -= 4;
+        i++;
+      } else {
+        left -= 3;
+      }
+    } else {
+      left -= 3;
+    }
+    if (left < 0) return -1;
+  }
+  return left;
 }
 
 String _resolveReadingLanguage(String? declaredLanguage, OnlineText lyrics) {

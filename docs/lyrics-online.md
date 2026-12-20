@@ -57,9 +57,10 @@ crosses a port in `plugins/`:
     Unicode line/paragraph separators are stripped via shared
     `lib/src/foundation/text/unsafe_text.dart`; blank/unparseable text becomes
     `null` (no lyrics).
-  - Optional plugin readings (`romanized: {language?, data}` <= 512 KiB,
-    `ruby: [{text?, segments: [{text, ruby?}]}]` <= 512 KiB) are parsed on both
-    `lyrics` and inline `search` outputs (`plugin_reading_reader.dart`) into a
+  - Optional plugin readings (`romanized: {language?, data}` <= 512 KiB raw
+    JSON block, `ruby: [{text, segments: [{text, ruby?}]}]` <= 512 KiB raw JSON,
+    depth <= 8) are parsed on both `lyrics` and inline `search` outputs
+    (`plugin_reading_reader.dart`) inside an error-isolating boundary into a
     sanitized `LyricsReading` with `PluginReadingSource`. Synced LRC aligns by
     timestamp, plain text aligns only when non-empty line counts match exactly
     (mismatch drops the whole romanized part), and ruby joins `segments[].text`

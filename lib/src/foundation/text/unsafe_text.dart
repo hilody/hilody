@@ -41,3 +41,21 @@ String stripUnsafeMultilineText(String raw) => raw
     .replaceAll('\r\n', '\n')
     .replaceAll('\r', '\n')
     .replaceAll(unsafeControlAndBidiKeepNewlineTab, '');
+
+/// Whether [text] contains an unpaired UTF-16 lead (`0xD800..0xDBFF`) or trail
+/// (`0xDC00..0xDFFF`) surrogate code unit.
+bool hasUnpairedSurrogate(String text) {
+  final len = text.length;
+  for (var i = 0; i < len; i++) {
+    final u = text.codeUnitAt(i);
+    if (u >= 0xD800 && u <= 0xDBFF) {
+      if (i + 1 >= len) return true;
+      final next = text.codeUnitAt(i + 1);
+      if (next < 0xDC00 || next > 0xDFFF) return true;
+      i++;
+    } else if (u >= 0xDC00 && u <= 0xDFFF) {
+      return true;
+    }
+  }
+  return false;
+}

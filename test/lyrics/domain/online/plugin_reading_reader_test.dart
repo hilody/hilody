@@ -1,10 +1,14 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/online/candidate_reader.dart';
 import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
+import 'package:hilody/src/lyrics/domain/online/online_text.dart';
+import 'package:hilody/src/lyrics/domain/online/plugin_reading_reader.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
+import 'package:logging/logging.dart';
 
 LyricsBody? _read(Object? data, {String providerId = 'prov-1'}) =>
     readLyricsOutput(jsonEncode(data), providerId: providerId);
@@ -472,7 +476,8 @@ void main() {
     });
 
     test('romanized over 512 KiB is dropped while lyrics stay', () {
-      final exact = 'a' * maxRomanizedBytes;
+      const overhead = '{"language":"ja-Latn","data":""}';
+      final exact = 'a' * (maxRomanizedBytes - overhead.length);
       final ok = _read({
         'data': '朝の空',
         'romanized': {'language': 'ja-Latn', 'data': exact},
@@ -542,4 +547,244 @@ void main() {
       expect(body.reading!.readingForText(lyricLines.first)?.hasText, isTrue);
     });
   });
+
+  group('R1 plugin boundary isolation and strict validation', () {
+    void expectIsolatedBothPaths(
+      String label, {
+      required String lyricsJson,
+      required String searchJson,
+      bool expectRomanized = false,
+      bool expectRuby = false,
+    }) {
+      test('$label keeps lyrics and search candidates', () {
+        final body = readLyricsOutput(lyricsJson, providerId: 'prov-1')!;
+        expect(body.plain, '朝の空');
+        if (expectRomanized) {
+          expect(body.romanizedText, 'asa no sora');
+          expect(body.reading?.readingForText('朝の空')?.text, 'asa no sora');
+        } else {
+          expect(body.romanizedText, isNull);
+        }
+        if (expectRuby) {
+          expect(body.reading?.readingForText('朝の空')?.hasRuby, isTrue);
+        } else {
+          expect(
+            body.reading?.readingForText('朝の空')?.hasRuby ?? false,
+            isFalse,
+          );
+        }
+        if (!expectRomanized && !expectRuby) {
+          expect(body.reading, isNull);
+        }
+
+        final search = readLyricsSearchOutput(searchJson, providerId: 'prov-1');
+        expect(search.candidates, hasLength(2));
+        expect(search.candidates[0].body!.plain, '朝の空');
+        expect(search.candidates[1].remoteId, 's2');
+        expect(search.candidates[1].body!.plain, '風が吹く');
+        if (expectRomanized) {
+          expect(
+            search.candidates[0].body!.reading?.readingForText('朝の空')?.text,
+            'asa no sora',
+          );
+        } else {
+          expect(search.candidates[0].body!.romanizedText, isNull);
+        }
+        if (expectRuby) {
+          expect(
+            search.candidates[0].body!.reading?.readingForText('朝の空')?.hasRuby,
+            isTrue,
+          );
+        } else {
+          expect(
+            search.candidates[0].body!.reading
+                    ?.readingForText('朝の空')
+                    ?.hasRuby ??
+                false,
+            isFalse,
+          );
+        }
+      });
+    }
+
+    String wrapLyricsJson(String fields) => '{"data":"朝の空",$fields}';
+    String wrapSearchJson(String fields) =>
+        '[{"id":"s1","title":"Asa","artist":"A","lyrics":"朝の空",$fields},'
+        '{"id":"s2","title":"Kaze","artist":"A","lyrics":"風が吹く"}]';
+
+    // 1. "ruby":[1e400] -> jsonDecode produces double.infinity; must not throw
+    // JsonUnsupportedObjectError and must preserve valid romanized + lyrics.
+    expectIsolatedBothPaths(
+      'non-finite ruby [1e400]',
+      lyricsJson: wrapLyricsJson(
+        '"romanized":{"language":"ja-Latn","data":"asa no sora"},"ruby":[1e400]',
+      ),
+      searchJson: wrapSearchJson(
+        '"romanized":{"language":"ja-Latn","data":"asa no sora"},"ruby":[1e400]',
+      ),
+      expectRomanized: true,
+    );
+
+    // 2. Ruby nested 1000 levels deep (both direct nesting and inside extra
+    // field on an otherwise valid ruby item).
+    final deep1000 = '${'[' * 1000}${']' * 1000}';
+    expectIsolatedBothPaths(
+      'ruby nested 1000 levels directly',
+      lyricsJson: wrapLyricsJson(
+        '"romanized":{"language":"ja-Latn","data":"asa no sora"},"ruby":$deep1000',
+      ),
+      searchJson: wrapSearchJson(
+        '"romanized":{"language":"ja-Latn","data":"asa no sora"},"ruby":$deep1000',
+      ),
+      expectRomanized: true,
+    );
+
+    final validRubyWithDeepExtra =
+        '[{"text":"朝の空","segments":[{"text":"朝","ruby":"あさ"},{"text":"の空"}],'
+        '"extra":$deep1000}]';
+    expectIsolatedBothPaths(
+      'ruby item with extra field nested 1000 levels',
+      lyricsJson: wrapLyricsJson(
+        '"romanized":{"language":"ja-Latn","data":"asa no sora"},'
+        '"ruby":$validRubyWithDeepExtra',
+      ),
+      searchJson: wrapSearchJson(
+        '"romanized":{"language":"ja-Latn","data":"asa no sora"},'
+        '"ruby":$validRubyWithDeepExtra',
+      ),
+      expectRomanized: true,
+    );
+
+    // 3. 600 KiB language (spaces + ja) and unknown field over 512 KiB.
+    final hugeLang = '${' ' * (600 * 1024)}ja';
+    final hugeLangJson = jsonEncode({
+      'language': hugeLang,
+      'data': 'asa no sora',
+    });
+    expectIsolatedBothPaths(
+      'romanized with 600 KiB padded language',
+      lyricsJson: wrapLyricsJson('"romanized":$hugeLangJson'),
+      searchJson: wrapSearchJson('"romanized":$hugeLangJson'),
+    );
+
+    final hugeExtraJson = jsonEncode({
+      'language': 'ja-Latn',
+      'data': 'asa no sora',
+      'extra': 'x' * (600 * 1024),
+    });
+    expectIsolatedBothPaths(
+      'romanized with 600 KiB unknown field',
+      lyricsJson: wrapLyricsJson('"romanized":$hugeExtraJson'),
+      searchJson: wrapSearchJson('"romanized":$hugeExtraJson'),
+    );
+
+    // 4. Ruby item missing required `text` (T9).
+    const missingTextRuby =
+        '[{"segments":[{"text":"朝","ruby":"あさ"},{"text":"の空"}]}]';
+    expectIsolatedBothPaths(
+      'ruby item missing text',
+      lyricsJson: wrapLyricsJson('"ruby":$missingTextRuby'),
+      searchJson: wrapSearchJson('"ruby":$missingTextRuby'),
+    );
+
+    const nullTextRuby =
+        '[{"text":null,"segments":[{"text":"朝","ruby":"あさ"},{"text":"の空"}]}]';
+    expectIsolatedBothPaths(
+      'ruby item with null text',
+      lyricsJson: wrapLyricsJson('"ruby":$nullTextRuby'),
+      searchJson: wrapSearchJson('"ruby":$nullTextRuby'),
+    );
+
+    // 5. Unpaired surrogate \uD800 in romanized and in ruby label.
+    expectIsolatedBothPaths(
+      'unpaired surrogate \\uD800 in romanized',
+      lyricsJson: wrapLyricsJson(
+        r'"romanized":{"language":"ja-Latn","data":"asa \uD800 sora"}',
+      ),
+      searchJson: wrapSearchJson(
+        r'"romanized":{"language":"ja-Latn","data":"asa \uD800 sora"}',
+      ),
+    );
+
+    expectIsolatedBothPaths(
+      'unpaired surrogate \\uD800 in ruby label',
+      lyricsJson: wrapLyricsJson(
+        r'"ruby":[{"text":"朝の空","segments":[{"text":"朝","ruby":"\uD800"},{"text":"の空"}]}]',
+      ),
+      searchJson: wrapSearchJson(
+        r'"ruby":[{"text":"朝の空","segments":[{"text":"朝","ruby":"\uD800"},{"text":"の空"}]}]',
+      ),
+    );
+
+    // Surrogate pair split across two ruby segments must be rejected.
+    test('split surrogate pair across ruby segments drops ruby', () {
+      final body = readLyricsOutput(
+        '{"data":"🎵朝","ruby":[{"text":"🎵朝","segments":['
+        r'{"text":"\uD83C"},{"text":"\uDFB5"},{"text":"朝","ruby":"あさ"}]}]}',
+        providerId: 'prov-1',
+      )!;
+      expect(body.plain, '🎵朝');
+      expect(body.reading, isNull);
+    });
+
+    // Leading whitespace before ruby segments rebases spans accurately.
+    test('leading whitespace before ruby segments rebases span offsets', () {
+      final body = _read({
+        'type': 'txt',
+        'data': '朝の空',
+        'ruby': [
+          {
+            'text': '  朝の空',
+            'segments': [
+              {'text': '  '},
+              {'text': '朝', 'ruby': 'あさ'},
+              {'text': 'の空'},
+            ],
+          },
+        ],
+      })!;
+      expect(body.reading!.readingForText('朝の空')?.ruby, const [
+        RubySpan(start: 0, end: 1, text: 'あさ'),
+      ]);
+    });
+
+    // Catch-all error boundary: throwing Error/Exception inside reading reader
+    // drops only the offending part, preserves lyrics & other reading, and logs
+    // one warning line.
+    test('unexpected error in reading boundary is caught, logged once, and drops only failing part', () {
+      final records = <LogRecord>[];
+      final sub = Logger('hilody.lyrics.plugin_reading').onRecord
+          .listen(records.add);
+      addTearDown(sub.cancel);
+
+      final lyrics = parseOnlineText(plain: '朝の空')!;
+      final out = readPluginReading(
+        lyrics: lyrics,
+        providerId: 'prov-1',
+        rawRomanized: {'language': 'ja-Latn', 'data': 'asa no sora'},
+        rawRuby: _ThrowingList(),
+      );
+      expect(out.romanizedText, 'asa no sora');
+      expect(out.reading?.readingForText('朝の空')?.text, 'asa no sora');
+      expect(out.reading?.readingForText('朝の空')?.hasRuby, isFalse);
+      expect(records, hasLength(1));
+      expect(records.single.level, Level.WARNING);
+      expect(records.single.message, contains('StateError'));
+      expect(records.single.message, isNot(contains('\n')));
+    });
+  });
+}
+
+class _ThrowingList extends ListBase<Object?> {
+  @override
+  int get length => 1;
+
+  @override
+  set length(int _) => throw StateError('boom');
+
+  @override
+  Object? operator [](int index) => throw StateError('boom');
+
+  @override
+  void operator []=(int index, Object? value) => throw StateError('boom');
 }

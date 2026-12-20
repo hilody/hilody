@@ -312,9 +312,9 @@ readings), or `{data, type?, romanized?, ruby?}`:
 
 - `data`: required string `<= 1 MiB` UTF-8 (larger rejects the output). Line endings `\r\n` and lone `\r` normalize to `\n`; C0/C1 controls (except `\n`/`\t`), bidi marks/overrides/isolates, and Unicode line/paragraph separators are stripped. Blank or header-only LRC reads as `null`.
 - `type`: optional string `'lrc'` or `'txt'` (omitted or unknown `type` strings auto-detect timed LRC; any non-null non-string `type` rejects the output).
-- `romanized`: optional `{language?, data}` (`data` `<= 512 KiB` UTF-8). `language` is an optional BCP 47 tag (`^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$`, e.g. `ja-Latn`, `zh-Latn-pinyin`, `ko-Latn`); when omitted or blank, the host detects the script language from the lyrics (`ja`, `zh`, `ko`). Alignment: synced LRC pairs lines by timestamp; plain `txt` pairs lines only when the non-empty line counts match exactly (any mismatch drops the entire `romanized` part).
-- `ruby`: optional array `[{text?, segments: [{text, ruby?}]}]` (serialized JSON `<= 512 KiB` UTF-8). Each item's `segments[].text` concatenate to the line text (checked against `text` when provided) and produce UTF-16 ruby spans assigned to every lyric line with the same trimmed text.
-- **Per-part caps and fault tolerance:** Within the runtime's 2 MiB `MAX_OUTPUT_BYTES` ceiling, `data` is capped at `1 MiB`, `romanized.data` at `512 KiB`, and `ruby` at `512 KiB`. Malformed or oversized `romanized` or `ruby` drops only the offending reading part while keeping the lyrics. The manifest `"lyrics": {"romanized": true}` flag is advisory only; readings are accepted even when a plugin omits it.
+- `romanized`: optional `{language?, data}` (entire raw JSON block `<= 512 KiB` UTF-8, including `language` and any extra fields, measured before cleaning; unpaired UTF-16 surrogates drop the block). `language` is an optional BCP 47 tag (`^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$`, e.g. `ja-Latn`, `zh-Latn-pinyin`, `ko-Latn`); when omitted or blank, the host detects the script language from the lyrics (`ja`, `zh`, `ko`). Alignment: synced LRC pairs lines by timestamp; plain `txt` pairs lines only when the non-empty line counts match exactly (any mismatch drops the entire `romanized` part).
+- `ruby`: optional array `[{text, segments: [{text, ruby?}]}]` (serialized raw JSON `<= 512 KiB` UTF-8, max nesting depth 8; `text` is a required string matching joined `segments[].text`; unpaired UTF-16 surrogates drop the block). Each item's `segments[].text` concatenate to the line text and produce UTF-16 ruby spans assigned to every lyric line with the same trimmed text.
+- **Per-part caps and fault tolerance:** Within the runtime's 2 MiB `MAX_OUTPUT_BYTES` ceiling, `data` is capped at `1 MiB`, `romanized` (whole block) at `512 KiB`, and `ruby` at `512 KiB`. Malformed, oversized, or throwing `romanized` or `ruby` drops only the offending reading part (logging one line on unexpected error) while keeping the lyrics. The manifest `"lyrics": {"romanized": true}` flag is advisory only; readings are accepted even when a plugin omits it.
 
 **Error folding.** Lyrics consumers fold `auth`, `unavailable`, and
 `unsupported` into server error, and `quota` into rate limit. A bare script
@@ -429,7 +429,7 @@ the per-install queue (bypassing serialization) with empty non-persistent
 **`lyrics` (optional).** Input: `{id}` (always an object, unlike `lyrics`
 plugins). App output contract is identical to `lyrics` plugins (`null`,
 `{instrumental: true}`, or `{data, type?, romanized?, ruby?}` with caps `data`
-`<= 1 MiB`, `romanized.data` `<= 512 KiB`, `ruby` `<= 512 KiB`). Streaming
+`<= 1 MiB`, `romanized` `<= 512 KiB`, `ruby` `<= 512 KiB`). Streaming
 plugins that declare `script.lyrics` may also include the optional manifest
 `"lyrics": {"romanized": true}` block. Clean BOM/CRLF/credits.
 `null` and script errors of kind `unavailable`/`unsupported` cache as "no
