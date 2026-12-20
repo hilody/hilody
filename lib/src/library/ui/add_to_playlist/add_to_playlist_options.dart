@@ -163,21 +163,28 @@ class AddToPlaylistPickerContent {
   );
 
   Future<SelectionOption<String>?> _addPending(BuildContext context) async {
-    // The dialog pops itself after `submit`, so the name is read after it.
+    // The dialog/sheet pops itself after `submit`, so the name is read after it.
     String? name;
-    await showKDialog<void>(
-      context,
-      builder: (_) => PlaylistNameDialog(
-        title: l10n.playlistCreateTitle,
-        confirmLabel: l10n.playlistPickerNewConfirm,
-        initialName: nextDefaultName(
-          l10n.playlistDefaultName,
-          l10n.plAddDefaultNameNumbered,
-          [..._userNames, ...pendingNames.values],
-        ),
-        submit: (n) async => name = n,
+    Widget form(BuildContext _) => PlaylistNameDialog(
+      title: l10n.playlistCreateTitle,
+      confirmLabel: l10n.playlistPickerNewConfirm,
+      initialName: nextDefaultName(
+        l10n.playlistDefaultName,
+        l10n.plAddDefaultNameNumbered,
+        [..._userNames, ...pendingNames.values],
       ),
+      submit: (n) async => name = n,
     );
+    if (kRouteIsSheet(context)) {
+      await showKSheet<void>(
+        context,
+        stacked: true,
+        maxWidth: KLayout.dialog,
+        builder: form,
+      );
+    } else {
+      await showKDialog<void>(context, builder: form);
+    }
     final picked = name;
     if (picked == null) return null;
     final key = pendingKey(++_typed);

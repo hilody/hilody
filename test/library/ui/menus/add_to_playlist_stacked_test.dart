@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
+import 'package:hilody/src/library/ui/playlists/dialogs/playlist_name_dialog.dart';
 import 'package:hilody/src/library/ui/playlists/menu/playlist_menu.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -78,18 +79,31 @@ void main() {
       );
       expect(_dimBarriers(tester), hasLength(1));
 
-      // "New playlist…" opens over the picker (picker stays underneath).
+      // "New playlist…" opens as a stacked mobile sheet over the picker:
+      // picker recedes to 0.9 with a single dim barrier across the stack.
+      final pickerWidthBefore = tester.getRect(sheets.at(1)).width;
       await tester.tap(find.text('New playlist…'));
       await tester.pumpAndSettle();
-      expect(find.byType(KInputDialog), findsOneWidget);
+      expect(find.byType(PlaylistNameDialog), findsOneWidget);
       expect(find.text('Add to playlist'), findsOneWidget);
+      expect(sheets, findsNWidgets(3));
+      expect(_dimBarriers(tester), hasLength(1));
+      expect(
+        tester.getRect(sheets.at(1)).width,
+        closeTo(pickerWidthBefore * KModal.sheetRecedeScale, 0.5),
+      );
 
       // Cancel "New playlist" returns to the picker (menu still underneath).
       await tester.tap(find.widgetWithText(TextButton, 'Cancel').last);
       await tester.pumpAndSettle();
-      expect(find.byType(KInputDialog), findsNothing);
+      expect(find.byType(PlaylistNameDialog), findsNothing);
       expect(find.text('Add to playlist'), findsOneWidget);
       expect(sheets, findsNWidgets(2));
+      expect(
+        tester.getRect(sheets.at(1)).width,
+        closeTo(pickerWidthBefore, 0.5),
+      );
+      expect(_dimBarriers(tester), hasLength(1));
 
       // Back on picker returns to the menu (un-receding it).
       await tester.binding.handlePopRoute();

@@ -72,6 +72,65 @@ class _PlaylistNameDialogState extends State<PlaylistNameDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final actions = playlistDialogActions(
+      context,
+      confirmLabel: widget.confirmLabel,
+      enabled: _form.valid,
+      busy: _busy,
+      onConfirm: () => unawaited(_submit()),
+      onCancel: () => Navigator.of(context).pop(),
+    );
+    final field = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PlaylistNameField(
+          controller: _form.nameController,
+          autofocus: true,
+          enabled: !_busy,
+          onSubmitted: () => unawaited(_submit()),
+        ),
+        ?widget.extra,
+      ],
+    );
+    if (kHostIsSheet(context)) {
+      return PopScope(
+        canPop: !_busy,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x5,
+            KSpace.x1,
+            KSpace.x5,
+            KSpace.x4,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                namesRoute: true,
+                child: Text(
+                  widget.title,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const KGap(KSpace.x4),
+              field,
+              const KGap(KSpace.x4),
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: KSpace.x2,
+                overflowAlignment: OverflowBarAlignment.end,
+                overflowSpacing: KSpace.x2,
+                children: actions,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return PopScope(
       canPop: !_busy,
       child: KInputDialog(
@@ -79,30 +138,8 @@ class _PlaylistNameDialogState extends State<PlaylistNameDialog> {
         title: Text(widget.title),
         // Full width: the dialog sizes to its content, which would otherwise
         // shrink to the text field's intrinsic width.
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PlaylistNameField(
-                controller: _form.nameController,
-                autofocus: true,
-                enabled: !_busy,
-                onSubmitted: () => unawaited(_submit()),
-              ),
-              ?widget.extra,
-            ],
-          ),
-        ),
-        actions: playlistDialogActions(
-          context,
-          confirmLabel: widget.confirmLabel,
-          enabled: _form.valid,
-          busy: _busy,
-          onConfirm: () => unawaited(_submit()),
-          onCancel: () => Navigator.of(context).pop(),
-        ),
+        content: SizedBox(width: double.maxFinite, child: field),
+        actions: actions,
       ),
     );
   }
