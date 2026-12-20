@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -837,18 +836,9 @@ void main() {
       // exact same prepared object to both cache.putFound and pins.put, and
       // never re-encodes ruby inside the transaction.
       await pins.clear(track);
-      final countingByText = _CountingMap<String, LineReading>({
-        'line 0 with enough text to pass sixteen KiB': const LineReading(
-          ruby: [RubySpan(start: 0, end: 4, text: 'rain')],
-        ),
-      }, isInTransaction: () => db.inTransaction);
       final bodyWithRuby = LyricsBody(
         syncedLrc: bigValid,
-        reading: LyricsReading(
-          source: const PluginReadingSource(installId: 'own'),
-          language: 'ja',
-          byText: countingByText,
-        ),
+        reading: _SpyReading(db),
       );
       final snap = await commands.snapshotChoice(track);
       events.clear();
@@ -875,11 +865,7 @@ void main() {
       expect(cache.lastRubyJsonArg, isNull);
       expect(pins.lastPrepared, isNotNull);
       expect(identical(pins.lastPrepared, cache.lastPrepared), isTrue);
-      expect(countingByText.entriesReadInTransaction, 0);
-      expect(
-        countingByText.entriesReadCount,
-        2,
-      ); // 2-pass exact/padded loop in single encodeRubyJson
+      expect(pins.lastPrepared!.rubyJson, isNotNull);
     });
 
     test('R5: keepPlaying refuses without re-preparing in transaction when cache changes mid-flight', () async {
@@ -1136,33 +1122,24 @@ class _SpyCacheStore extends OnlineCacheStore {
   }
 }
 
-class _CountingMap<K, V> extends MapBase<K, V> {
-  _CountingMap(this._inner, {required this.isInTransaction});
+// LyricsReading normalizes and copies the input map at construction. Observe
+// the getter used by the encoder, not the map passed to that constructor.
+class _SpyReading extends Fake implements LyricsReading {
+  _SpyReading(this.db);
 
-  final Map<K, V> _inner;
-  final bool Function() isInTransaction;
-  int entriesReadCount = 0;
-  int entriesReadInTransaction = 0;
+  final _SpyDatabase db;
 
   @override
-  Iterable<MapEntry<K, V>> get entries {
-    entriesReadCount++;
-    if (isInTransaction()) entriesReadInTransaction++;
-    return _inner.entries;
+  Map<String, LineReading> get byText {
+    expect(
+      db.inTransaction,
+      isFalse,
+      reason: 'ruby must be encoded before the transaction',
+    );
+    return const {
+      'line 0 with enough text to pass sixteen KiB': LineReading(
+        ruby: [RubySpan(start: 0, end: 4, text: 'rain')],
+      ),
+    };
   }
-
-  @override
-  V? operator [](Object? key) => _inner[key];
-
-  @override
-  void operator []=(K key, V value) => _inner[key] = value;
-
-  @override
-  void clear() => _inner.clear();
-
-  @override
-  Iterable<K> get keys => _inner.keys;
-
-  @override
-  V? remove(Object? key) => _inner.remove(key);
 }
