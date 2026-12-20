@@ -670,6 +670,25 @@ void main() {
     String wrapSearchJson(String fields) =>
         '[{"id":"s1","title":"Asa","artist":"A","lyrics":"朝の空",$fields},'
         '{"id":"s2","title":"Kaze","artist":"A","lyrics":"風が吹く"}]';
+    for (final (label, extra) in [
+      ('large value', '"extra":"${r'\uD800' * 90000}"'),
+      ('nested key', r'"extra":{"\uDC00":1}'),
+      ('trailing lead', r'"extra":"x\uD800"'),
+    ]) {
+      for (final (part, fields) in [
+        ('romanized', '"romanized":{"data":"asa no sora",$extra}'),
+        (
+          'ruby',
+          '"ruby":[{"text":"朝の空","segments":[{"text":"朝の空","ruby":"あさのそら"}],$extra}]',
+        ),
+      ]) {
+        expectIsolatedBothPaths(
+          'S1: lone surrogate in $part unknown $label',
+          lyricsJson: wrapLyricsJson(fields),
+          searchJson: wrapSearchJson(fields),
+        );
+      }
+    }
 
     // 1. "ruby":[1e400] -> jsonDecode produces double.infinity; must not throw
     // JsonUnsupportedObjectError and must preserve valid romanized + lyrics.

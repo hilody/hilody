@@ -365,7 +365,7 @@ bool _hasValidRubyShape(List<Object?> raw) {
 
 /// Returns true when [root] exceeds [maxBytes] in serialized JSON UTF-8 bytes,
 /// nests deeper than [_maxReadingJsonDepth], or contains a non-finite number or
-/// unsupported JSON value.
+/// unsupported JSON value, including unpaired surrogates in keys or values.
 bool _exceedsRawJsonBudget(Object? root, int maxBytes) =>
     _measureRawJsonBytes(root, maxBytes, 1) < 0;
 
@@ -432,14 +432,11 @@ int _consumeJsonStringBytes(String s, int remaining) {
       }
     } else if (u < 0x800) {
       left -= 2;
-    } else if (u >= 0xD800 && u <= 0xDBFF && i + 1 < len) {
-      final next = s.codeUnitAt(i + 1);
-      if (next >= 0xDC00 && next <= 0xDFFF) {
-        left -= 4;
-        i++;
-      } else {
-        left -= 3;
-      }
+    } else if (u >= 0xD800 && u <= 0xDFFF) {
+      if (u > 0xDBFF || i + 1 == len) return -1;
+      final next = s.codeUnitAt(++i);
+      if (next < 0xDC00 || next > 0xDFFF) return -1;
+      left -= 4;
     } else {
       left -= 3;
     }
