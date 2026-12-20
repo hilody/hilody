@@ -304,9 +304,9 @@ Map<String, LineReading> _readRuby(Object? raw, OnlineText lyrics) {
       final segRubyRaw = segMap['ruby'] as String?;
 
       final segText = segTextRaw.replaceAll(unsafeControlAndBidiChars, '');
-      final segRuby = segRubyRaw != null
-          ? segRubyRaw.replaceAll(unsafeControlAndBidiChars, '').trim()
-          : null;
+      final segRuby = segRubyRaw
+          ?.replaceAll(unsafeControlAndBidiChars, '')
+          .trim();
       if (segRuby != null && segRuby.isNotEmpty) {
         if (segText.isEmpty) return const {};
         spans.add(

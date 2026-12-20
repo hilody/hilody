@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../../foundation/text/unsafe_text.dart';
 import 'm3u_decode.dart';
 import 'm3u_limits.dart';
-import 'm3u_text.dart';
 
 /// The `#EXTINF` data written before a path line.
 class M3uExtInf {
@@ -93,7 +93,8 @@ Uint8List _preview(Uint8List raw) {
 
 bool _isExtInf(String text) =>
     text.length >= _extInfTag.length &&
-    text.substring(0, _extInfTag.length).toLowerCase() == _extInfTag.toLowerCase();
+    text.substring(0, _extInfTag.length).toLowerCase() ==
+        _extInfTag.toLowerCase();
 
 /// A file that starts with a UTF-16 byte order mark is converted to UTF-8 so
 /// the line rules stay the same; anything else is returned as is.
@@ -117,8 +118,7 @@ M3uExtInf _parseExtInf(String body) {
   final token = header.trim().split(RegExp(r'\s')).first;
   // Plain decimal only: no hex, exponent or sign.
   final seconds = _decimal.hasMatch(token) ? double.tryParse(token) : null;
-  final durationMs =
-      seconds == null || seconds <= 0 || seconds > _maxSeconds
+  final durationMs = seconds == null || seconds <= 0 || seconds > _maxSeconds
       ? null
       : (seconds * 1000).round();
   String? artist;
@@ -146,7 +146,8 @@ int _firstUnquotedComma(String text) {
   return -1;
 }
 
-String _clean(String text) => text.replaceAll(m3uUnsafeTextChars, ' ').trim();
+String _clean(String text) =>
+    text.replaceAll(unsafeControlAndBidiChars, ' ').trim();
 
 String? _orNull(String text) {
   final t = text.trim();

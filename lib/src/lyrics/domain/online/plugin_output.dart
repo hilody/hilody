@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import '../../../foundation/text/unsafe_text.dart';
 import 'lyrics_candidate.dart';
 
 /// Most results one `search` answer may carry; the rest is dropped.
@@ -55,10 +54,6 @@ class SearchRead {
       ? null
       : '${dropped.length} dropped: ${dropped.take(3).join('; ')}';
 }
-
-// C0/C1 controls except \n and \t, bidi marks/overrides/isolates, and Unicode
-// line/paragraph separators.
-final unsafeTextChars = unsafeControlAndBidiKeepNewlineTab;
 
 /// Decodes the JSON [json] of a plugin output; a text that is not JSON throws
 /// [PluginOutputException].

@@ -1,3 +1,4 @@
+import '../../../foundation/text/unsafe_text.dart';
 import 'lyrics_candidate.dart';
 import 'lyrics_output_reader.dart';
 import 'plugin_output.dart';
@@ -125,7 +126,10 @@ SearchRead readLyricsSearchOutput(String json, {required String providerId}) {
 }
 
 String? _label(Object? raw) => raw is String
-    ? raw.replaceAll(unsafeTextChars, '').replaceAll(_spaces, ' ').trim()
+    ? raw
+          .replaceAll(unsafeControlAndBidiKeepNewlineTab, '')
+          .replaceAll(_spaces, ' ')
+          .trim()
     : null;
 
 int? _positiveInt(Object value) {

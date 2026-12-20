@@ -5,12 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/result.dart';
+import '../../../foundation/text/unsafe_text.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../platform/domain/document_picker.dart';
 import '../../../platform/state/document_picker_provider.dart';
 import '../../../storage/data/m3u/m3u_document_filter.dart';
 import '../../../storage/domain/m3u/m3u_limits.dart';
-import '../../../storage/domain/m3u/m3u_text.dart';
 import '../../data/m3u/m3u_export_service.dart';
 import '../../data/m3u/m3u_results.dart';
 import '../../state/m3u/m3u_providers.dart';
@@ -118,7 +118,7 @@ void _toast(ScaffoldMessengerState messenger, String message) {
 /// nothing is left.
 String suggestedM3uFileName(String displayName, String fallback) {
   var stem = displayName
-      .replaceAll(m3uUnsafeTextChars, ' ')
+      .replaceAll(unsafeControlAndBidiChars, ' ')
       .replaceAll(_pathChars, '_')
       .trim();
   stem = stem.characters.take(m3uNameMaxLength).toString().trim();
