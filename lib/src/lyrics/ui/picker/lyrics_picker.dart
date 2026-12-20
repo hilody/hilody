@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,11 +19,11 @@ const double _dialogWidth = 780;
 /// the sources that are on at once; the ones that are off are asked only when
 /// the user taps Tìm.
 ///
-/// [onBack] runs when the user taps ← (and also on Back / Esc when not
-/// [stacked]): it opens "Lời cho bài này" again; without it they only close.
-/// When [stacked] is true (opened as a child of a song menu), ← invokes
-/// [onBack] directly to replace this sheet in place without un-receding the
-/// menu, while Back, Esc, ✕ and tapping outside return to the menu.
+/// [onBack] runs when the user taps ← (and on Back / Esc / Cancel) after
+/// closing this picker: callers that opened the picker directly without
+/// "Lời cho bài này" underneath pass it to open "Lời cho bài này". When opened
+/// as a [stacked] child over "Lời cho bài này", omit [onBack] so ←, Back, Esc,
+/// ✕ and Cancel simply pop the picker back to the modal underneath.
 /// [use] is what "Dùng lời này" does with the chosen result; the default
 /// keeps it as the song's own copy. With [followsPlaying], a track change or
 /// playback stop closes the picker once. While any route covers it (including
@@ -36,23 +33,18 @@ Future<PickedLyrics?> showLyricsPicker(
   BuildContext context,
   TrackId trackId, {
   VoidCallback? onBack,
-  void Function(Route<dynamic> route)? onBackReplace,
   VoidCallback? onNavigate,
   PickerUse? use,
   bool followsPlaying = false,
-  ValueListenable<bool>? trackChanged,
   bool stacked = false,
-  Route<dynamic>? replace,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   Widget content(BuildContext _) => LyricsPickerHost(
     trackId: trackId,
     onBack: onBack,
-    onBackReplace: onBackReplace,
     onNavigate: onNavigate,
     use: use,
     followsPlaying: followsPlaying,
-    trackChanged: trackChanged,
-    stacked: stacked,
   );
   return showKSheet<PickedLyrics>(
     context,
@@ -61,7 +53,7 @@ Future<PickedLyrics?> showLyricsPicker(
     useRootNavigator: true,
     fixedHeight: true,
     stacked: stacked,
-    replace: replace,
+    onRoutePushed: onRoutePushed,
     builder: content,
   );
 }
@@ -73,22 +65,16 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
     super.key,
     required this.trackId,
     this.onBack,
-    this.onBackReplace,
     this.onNavigate,
     this.use,
     this.followsPlaying = false,
-    this.trackChanged,
-    this.stacked = false,
   });
 
   final TrackId trackId;
   final VoidCallback? onBack;
-  final void Function(Route<dynamic> route)? onBackReplace;
   final VoidCallback? onNavigate;
   final PickerUse? use;
   final bool followsPlaying;
-  final ValueListenable<bool>? trackChanged;
-  final bool stacked;
 
   @override
   ConsumerState<LyricsPickerHost> createState() => _LyricsPickerHostState();
@@ -97,22 +83,10 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
 class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
     with KModalCloseOnce<LyricsPickerHost> {
   bool _trackChanged = false;
-  bool _replacing = false;
-
-  void _onExternalTrackChanged() {
-    if (_trackChanged || closing || widget.trackChanged?.value != true) return;
-    setState(() => _trackChanged = true);
-  }
 
   @override
   void initState() {
     super.initState();
-    final external = widget.trackChanged;
-    if (external != null) {
-      _trackChanged = external.value;
-      external.addListener(_onExternalTrackChanged);
-      return;
-    }
     if (!widget.followsPlaying) return;
     // Keep listening under the preview, even if playback returns to this song.
     ref.listenManual(playingLyricsProvider.select((p) => p.trackId), (
@@ -124,33 +98,12 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
     });
   }
 
-  @override
-  void dispose() {
-    widget.trackChanged?.removeListener(_onExternalTrackChanged);
-    super.dispose();
-  }
-
   void _back() {
-    final onBack = widget.onBack;
-    if (widget.stacked) {
-      final onBackReplace = widget.onBackReplace;
-      if (closing ||
-          _replacing ||
-          _trackChanged ||
-          (onBackReplace == null && onBack == null)) {
-        return;
-      }
-      final route = ModalRoute.of(context);
-      if (route == null || !route.isActive || !route.isCurrent) return;
-      _replacing = true;
-      if (onBackReplace != null) {
-        onBackReplace(route);
-      } else {
-        onBack!();
-      }
-      return;
-    }
+    if (closing) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isActive || !route.isCurrent) return;
     if (!requestModalClose()) return;
+    final onBack = widget.onBack;
     if (onBack == null) return;
     // After the pop has started: the next modal opens over the same
     // navigator, so its context outlives this one.
@@ -189,11 +142,8 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
       back: _back,
       pick: _pick,
     );
-    // When stacked over a menu, Back / Esc / scrim pop the picker back to the
-    // menu while ← replaces it with "Lời cho bài này". Standalone Back / Esc
-    // mirror ← when [onBack] is given.
     return PopScope(
-      canPop: widget.stacked || widget.onBack == null || closing,
+      canPop: widget.onBack == null || closing,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },

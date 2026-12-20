@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -240,6 +241,11 @@ Future<void> _openSongMenu(
   ),
 );
 
+List<ModalBarrier> _dimBarriers(WidgetTester tester) => tester
+    .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+    .where((b) => (b.color?.a ?? 0) > 0.01)
+    .toList();
+
 void main() {
   testWidgets(
     '14: song menu Lyrics source stacks modal over receding menu and closes back to menu',
@@ -280,7 +286,7 @@ void main() {
   );
 
   testWidgets(
-    '15: lyrics modal from menu -> Find lyrics online keeps menu receded; <- returns to modal, Back returns to menu, Use closes both',
+    '15: lyrics modal from menu -> Find lyrics online stacks picker over receding modal (menu faded at level 3), <-/Back/X return to modal, Use closes all',
     (tester) async {
       final host = await _pumpHost(tester);
       unawaited(_openSongMenu(host.context));
@@ -292,87 +298,84 @@ void main() {
       await tester.tap(find.text('Lyrics source'));
       await tester.pumpAndSettle();
       expect(sheets, findsNWidgets(2));
-      void expectMenuContinuouslyReceded() {
-        expect(
-          tester.getRect(sheets.first).width,
-          closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
-        );
-        final opacity = tester.widget<Opacity>(
-          find.ancestor(of: sheets.first, matching: find.byType(Opacity)).first,
-        );
-        expect(opacity.opacity, 1.0);
-      }
+      expect(_dimBarriers(tester), hasLength(1));
+      final modalBefore = tester.getRect(sheets.last);
 
-      expectMenuContinuouslyReceded();
-
-      // Tap "Find lyrics online…": picker animates in replacing lyrics modal,
-      // menu stays continuously receded without flickering or jumping in 1 frame.
-      final menuTopBeforeReplace = tester.getRect(sheets.first).top;
+      // Tap "Find lyrics online…": picker opens stacked as level-2 child over
+      // the lyrics modal (level 1 recedes 0.9 with 24 dp peek, menu at level 0
+      // fades out to opacity 0, still 1 dim scrim total).
       await tester.tap(find.text('Find lyrics online…'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 30));
-      expectMenuContinuouslyReceded();
-      final pickerSheetMid = find
-          .ancestor(
-            of: find.byType(LyricsPickerHost),
-            matching: find.byType(BottomSheet),
-          )
-          .first;
-      final pickerTopMid = tester.getRect(pickerSheetMid).top;
-      final menuTopMid = tester.getRect(sheets.first).top;
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 30));
-        expectMenuContinuouslyReceded();
-      }
       await settle(tester);
 
-      expect(sheets, findsNWidgets(2));
+      expect(sheets, findsNWidgets(3));
+      expect(_dimBarriers(tester), hasLength(1));
       expect(find.byType(LyricsPickerHost), findsOneWidget);
-      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
       expect(find.byType(MenuHeaderView), findsOneWidget);
-      expectMenuContinuouslyReceded();
-      final pickerTopSettled = tester.getRect(sheets.last).top;
-      final menuTopSettled = tester.getRect(sheets.first).top;
-      // Incoming picker must animate in rather than snapping immediately.
-      expect(pickerTopMid, greaterThan(pickerTopSettled + 10));
-      // Menu moves smoothly toward its new peek top rather than jumping in 1 frame.
-      expect(menuTopMid, greaterThan(menuTopSettled + 10));
-      expect(menuTopMid, lessThan(menuTopBeforeReplace));
 
-      // Tapping ← in picker animates "Lyrics for this song" back in without
-      // un-receding the menu.
+      final menuOpacity = tester.widget<Opacity>(
+        find.ancestor(of: sheets.at(0), matching: find.byType(Opacity)).first,
+      );
+      expect(menuOpacity.opacity, closeTo(0.0, 0.01));
+
+      final modalReceded = tester.getRect(sheets.at(1));
+      final pickerRect = tester.getRect(sheets.at(2));
+      expect(
+        modalReceded.width,
+        closeTo(modalBefore.width * KModal.sheetRecedeScale, 0.5),
+      );
+      expect(
+        modalReceded.top,
+        closeTo(pickerRect.top - KModal.sheetPeekHeight, 1.0),
+      );
+
+      // Tapping ← in picker closes only the picker and restores the lyrics modal.
       await tester.tap(find.byIcon(KIcons.back));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 30));
-      expectMenuContinuouslyReceded();
-      final modalSheetMid = find
-          .ancestor(
-            of: find.byType(LyricsForTrackBody),
-            matching: find.byType(BottomSheet),
-          )
-          .first;
-      final modalTopMid = tester.getRect(modalSheetMid).top;
-      for (var i = 0; i < 5; i++) {
-        await tester.pump(const Duration(milliseconds: 30));
-        expectMenuContinuouslyReceded();
-      }
       await tester.pumpAndSettle();
 
       expect(sheets, findsNWidgets(2));
-      expect(find.byType(LyricsForTrackBody), findsOneWidget);
       expect(find.byType(LyricsPickerHost), findsNothing);
-      final modalTopSettled = tester.getRect(sheets.last).top;
-      expect(modalTopMid, greaterThan(modalTopSettled + 10));
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      expect(
+        tester.getRect(sheets.last).width,
+        closeTo(modalBefore.width, 0.5),
+      );
 
-      // Open picker again, then press system Back -> returns to menu!
+      // Open picker again, then press system Back -> closes only picker, back to modal.
       await tester.tap(find.text('Find lyrics online…'));
       await settle(tester);
+      expect(sheets, findsNWidgets(3));
       expect(find.byType(LyricsPickerHost), findsOneWidget);
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(sheets, findsOneWidget);
+      expect(sheets, findsNWidgets(2));
       expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+
+      // Open picker again, tap ✕ -> closes only picker, back to modal.
+      await tester.tap(find.text('Find lyrics online…'));
+      await settle(tester);
+      expect(sheets, findsNWidgets(3));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(LyricsPickerHost),
+          matching: find.byWidgetPredicate(
+            (w) => w is KIconButton && w.tooltip == 'Close',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(sheets, findsNWidgets(2));
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+
+      // Second Back closes lyrics modal and restores menu at scale 1.0.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(sheets, findsOneWidget);
       expect(find.byType(LyricsForTrackBody), findsNothing);
       expect(find.byType(MenuHeaderView), findsOneWidget);
       expect(
@@ -381,7 +384,7 @@ void main() {
       );
 
       // Open picker once more and pick "Use these lyrics" -> saves & closes
-      // both picker and menu (same outcome relative to library screen).
+      // picker, lyrics modal, and menu (returns to library screen).
       await tester.tap(find.text('Lyrics source'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Find lyrics online…'));
@@ -393,153 +396,86 @@ void main() {
 
       expect(host.online.calls, ['keep:1:lrclib:r1:LRCLIB']);
       expect(sheets, findsNothing);
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
       expect(find.byType(MenuHeaderView), findsNothing);
       expect(find.text('library screen'), findsOneWidget);
     },
   );
 
   testWidgets(
-    '15b: K2 interrupting picker entry at 120 ms with <- glides parent menu without jumping',
+    '15b: desktop Type B stacks picker over lyrics modal (recede 0.95, 1 scrim, Esc/Cancel return, Use closes all)',
     (tester) async {
-      final host = await _pumpHost(tester);
+      final host = await _pumpHost(tester, size: const Size(1400, 900));
       unawaited(_openSongMenu(host.context));
       await pumpMenu(tester);
 
-      final sheets = find.byType(BottomSheet);
-      final menuBefore = tester.getRect(sheets.first);
-
       await tester.tap(find.text('Lyrics source'));
       await tester.pumpAndSettle();
-      expect(sheets, findsNWidgets(2));
-      final menuTopAtModal = tester.getRect(sheets.first).top;
-
-      // Start Find online, then interrupt at 120 ms into picker entry.
-      await tester.tap(find.text('Find lyrics online…'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 120));
-      expect(find.byType(LyricsPickerHost), findsOneWidget);
-
-      final menuRectBefore = tester.getRect(sheets.first);
-      expect(menuRectBefore.top, lessThan(menuTopAtModal - 10));
-      expect(
-        menuRectBefore.width,
-        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
-      );
-
-      // Tap <- on the entering picker; handoff must preserve parent geometry.
-      await tester.tap(find.byIcon(KIcons.back));
-      await tester.pump(Duration.zero);
-
-      final menuRectHandoff = tester.getRect(sheets.first);
-      expect(menuRectHandoff.top, closeTo(menuRectBefore.top, 1.0));
-      expect(menuRectHandoff.width, closeTo(menuRectBefore.width, 0.5));
-
-      var prevTop = menuRectHandoff.top;
-      var maxStep = 0.0;
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 20));
-        final rect = tester.getRect(sheets.first);
-        expect(
-          rect.width,
-          closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
-        );
-        // Glides smoothly back down toward the modal peek top, never jumps up.
-        expect(rect.top, greaterThanOrEqualTo(prevTop - 1.0));
-        final step = (rect.top - prevTop).abs();
-        if (step > maxStep) maxStep = step;
-        prevTop = rect.top;
-      }
-      await tester.pumpAndSettle();
-
-      expect(maxStep, lessThan(40));
-      expect(sheets, findsNWidgets(2));
       expect(find.byType(LyricsForTrackBody), findsOneWidget);
-      expect(find.byType(LyricsPickerHost), findsNothing);
-      expect(tester.getRect(sheets.first).top, closeTo(menuTopAtModal, 1.0));
-      expect(
-        tester.getRect(sheets.first).width,
-        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+      final modalDialogFinder = find.ancestor(
+        of: find.byType(LyricsForTrackBody),
+        matching: find.byType(Dialog),
       );
-    },
-  );
+      expect(modalDialogFinder, findsOneWidget);
+      final dialogsBeforePicker = tester
+          .widgetList<Dialog>(find.byType(Dialog))
+          .length;
+      final modalWidth = tester.getRect(modalDialogFinder).width;
+      final scheme = Theme.of(tester.element(find.byType(LyricsForTrackBody)))
+          .colorScheme;
 
-  testWidgets(
-    '15c: K2 interrupting picker entry at 120 ms with system Back glides parent menu back to rest without jumping',
-    (tester) async {
-      final host = await _pumpHost(tester);
-      unawaited(_openSongMenu(host.context));
-      await pumpMenu(tester);
-
-      final sheets = find.byType(BottomSheet);
-      final menuBefore = tester.getRect(sheets.first);
-
-      await tester.tap(find.text('Lyrics source'));
-      await tester.pumpAndSettle();
-      expect(sheets, findsNWidgets(2));
-      final menuTopAtModal = tester.getRect(sheets.first).top;
-
-      // Start Find online, then press system Back at 120 ms into picker entry.
       await tester.tap(find.text('Find lyrics online…'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 120));
-      expect(find.byType(LyricsPickerHost), findsOneWidget);
+      await settle(tester);
 
-      final menuRectBefore = tester.getRect(sheets.first);
-      expect(menuRectBefore.top, lessThan(menuTopAtModal - 10));
+      expect(find.byType(Dialog), findsNWidgets(dialogsBeforePicker + 1));
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      expect(find.byType(LyricsPickerHost), findsOneWidget);
+      expect(_dimBarriers(tester), hasLength(1));
       expect(
-        menuRectBefore.width,
-        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+        tester.getRect(modalDialogFinder).width,
+        closeTo(modalWidth * KModal.dialogRecedeScale, 0.5),
+      );
+      expect(
+        tester.widget<Dialog>(modalDialogFinder).backgroundColor,
+        equals(KModal.dialogRecedeSurface(scheme)),
       );
 
-      await tester.binding.handlePopRoute();
-      await tester.pump(Duration.zero);
-
-      final menuRectHandoff = tester.getRect(sheets.first);
-      expect(menuRectHandoff.top, closeTo(menuRectBefore.top, 1.0));
-      expect(menuRectHandoff.width, closeTo(menuRectBefore.width, 0.5));
-
-      var prevTop = menuRectHandoff.top;
-      var prevWidth = menuRectHandoff.width;
-      var maxTopStep = 0.0;
-      var maxWidthStep = 0.0;
-      var sawIntermediateWidth = false;
-      for (var i = 0; i < 20; i++) {
-        await tester.pump(const Duration(milliseconds: 15));
-        final rect = tester.getRect(sheets.first);
-        // Never jumps upward or shrinks back down while dismissing.
-        expect(rect.top, greaterThanOrEqualTo(prevTop - 1.0));
-        expect(rect.width, greaterThanOrEqualTo(prevWidth - 0.5));
-        final topStep = (rect.top - prevTop).abs();
-        final widthStep = (rect.width - prevWidth).abs();
-        if (topStep > maxTopStep) maxTopStep = topStep;
-        if (widthStep > maxWidthStep) maxWidthStep = widthStep;
-        if (rect.width > menuRectBefore.width + 2 &&
-            rect.width < menuBefore.width - 2) {
-          sawIntermediateWidth = true;
-        }
-        prevTop = rect.top;
-        prevWidth = rect.width;
-      }
+      // Esc closes only the picker and restores the lyrics modal.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNWidgets(dialogsBeforePicker));
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      expect(tester.getRect(modalDialogFinder).width, closeTo(modalWidth, 0.5));
 
-      expect(sawIntermediateWidth, isTrue);
-      expect(maxTopStep, lessThan(50));
-      expect(maxWidthStep, lessThan(10));
-      expect(sheets, findsOneWidget);
+      // Reopen picker and click Cancel -> returns to lyrics modal.
+      await tester.tap(find.text('Find lyrics online…'));
+      await settle(tester);
+      expect(find.byType(Dialog), findsNWidgets(dialogsBeforePicker + 1));
+      await tester.tap(find.widgetWithText(KModalButton, 'Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsNWidgets(dialogsBeforePicker));
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+
+      // Reopen picker and click Use -> closes picker, lyrics modal, and menu.
+      await tester.tap(find.text('Find lyrics online…'));
+      await settle(tester);
+      await tester.tap(find.widgetWithText(KModalButton, 'Use these lyrics'));
+      await tester.pumpAndSettle();
+      expect(host.online.calls, ['keep:1:lrclib:r1:LRCLIB']);
+      expect(find.byType(Dialog), findsNothing);
       expect(find.byType(LyricsPickerHost), findsNothing);
       expect(find.byType(LyricsForTrackBody), findsNothing);
-      expect(tester.getRect(sheets.first).top, closeTo(menuBefore.top, 1.0));
-      expect(
-        tester.getRect(sheets.first).width,
-        closeTo(menuBefore.width, 0.5),
-      );
+      expect(find.byType(MenuHeaderView), findsNothing);
     },
   );
 
   testWidgets(
-    '16: tapping LyricsSourceButton in lyrics screen header opens standalone modal with light scrim and no menu route',
+    '16: tapping LyricsSourceButton opens standalone modal; Find lyrics online stacks picker over it, Back returns, Use and track change close both',
     (tester) async {
-      await _pumpHost(
+      final host = await _pumpHost(
         tester,
         homeBody: SafeArea(child: LyricsScreenHeader(onClose: () {})),
       );
@@ -548,27 +484,70 @@ void main() {
       await tester.tap(find.byType(LyricsSourceButton));
       await tester.pumpAndSettle();
 
-      expect(find.byType(BottomSheet), findsOneWidget);
+      final sheets = find.byType(BottomSheet);
+      expect(sheets, findsOneWidget);
       expect(find.byType(MenuHeaderView), findsNothing);
       expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      final modalWidth = tester.getRect(sheets.first).width;
       final barrier = tester
           .widgetList<ModalBarrier>(find.byType(ModalBarrier))
           .last;
       expect(barrier.color?.a ?? 0, closeTo(KModalScrim.light, 0.01));
 
-      // Standalone picker Back still returns to "Lyrics for this song".
+      // Standalone picker stacks over "Lyrics for this song" with 1 dim scrim.
       await tester.tap(find.text('Find lyrics online…'));
       await settle(tester);
+      expect(sheets, findsNWidgets(2));
+      expect(_dimBarriers(tester), hasLength(1));
       expect(find.byType(LyricsPickerHost), findsOneWidget);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(modalWidth * KModal.sheetRecedeScale, 0.5),
+      );
+      expect(
+        tester.getRect(sheets.first).top,
+        closeTo(tester.getRect(sheets.last).top - KModal.sheetPeekHeight, 1.0),
+      );
+
+      // System Back closes only picker and restores modal.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      expect(sheets, findsOneWidget);
+      expect(find.byType(LyricsPickerHost), findsNothing);
       expect(find.byType(LyricsForTrackBody), findsOneWidget);
       expect(find.byType(MenuHeaderView), findsNothing);
+      expect(tester.getRect(sheets.first).width, closeTo(modalWidth, 0.5));
+
+      // Open picker and tap "Use these lyrics" -> closes both picker and modal.
+      await tester.tap(find.text('Find lyrics online…'));
+      await settle(tester);
+      await tester.tap(find.text('Found Song'));
+      await settle(tester);
+      await tester.tap(find.text('Use these lyrics'));
+      await tester.pumpAndSettle();
+      expect(host.online.calls, ['keep:1:lrclib:r1:LRCLIB']);
+      expect(sheets, findsNothing);
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(LyricsSourceButton), findsOneWidget);
+
+      // Reopen standalone modal -> picker, then switch track -> closes both.
+      await tester.tap(find.byType(LyricsSourceButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find lyrics online…'));
+      await settle(tester);
+      expect(sheets, findsNWidgets(2));
+      host.play(2);
+      await tester.pumpAndSettle();
+      expect(sheets, findsNothing);
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
     },
   );
 
-  group('C1/m4: late lyrics replacement callbacks never replace menu or cover', () {
-    testWidgets('picker <- callback after Back does not replace menu', (
+  group('C1/m4: late lyrics callbacks never close parent or cover', () {
+    testWidgets('picker <- callback after Back does not close modal or menu', (
       tester,
     ) async {
       final host = await _pumpHost(tester);
@@ -595,15 +574,15 @@ void main() {
       staleBack();
       await tester.pumpAndSettle();
 
-      // Menu must remain intact; replacement modal must not have replaced it.
+      // Modal and menu must remain intact; stale <- must not pop modal.
       expect(find.byType(MenuHeaderView), findsOneWidget);
-      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
       expect(find.byType(LyricsPickerHost), findsNothing);
-      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(BottomSheet), findsNWidgets(2));
     });
 
     testWidgets(
-      'picker <- callback while covered does not replace cover and remains usable after',
+      'picker <- callback while covered does not pop cover and remains usable after',
       (tester) async {
         final host = await _pumpHost(tester);
         unawaited(_openSongMenu(host.context));
@@ -634,9 +613,10 @@ void main() {
         capturedBack();
         await tester.pumpAndSettle();
 
-        // Cover must stay on top; picker must still be below it.
+        // Cover must stay on top; picker and modal must still be below it.
         expect(find.text('Cover'), findsOneWidget);
-        expect(find.byType(LyricsForTrackBody), findsNothing);
+        expect(find.byType(LyricsPickerHost), findsOneWidget);
+        expect(find.byType(LyricsForTrackBody), findsOneWidget);
 
         // Pop cover: picker is revealed and <- still works cleanly.
         nav.pop();
@@ -646,6 +626,7 @@ void main() {
 
         await tester.tap(find.byIcon(KIcons.back));
         await tester.pumpAndSettle();
+        expect(find.byType(LyricsPickerHost), findsNothing);
         expect(find.byType(LyricsForTrackBody), findsOneWidget);
         expect(find.byType(MenuHeaderView), findsOneWidget);
       },
@@ -936,9 +917,9 @@ void main() {
     );
   });
 
-  group('C8: track switch during stacked replacement closes old track', () {
+  group('C8: track switch while stacked picker is open closes old track', () {
     testWidgets(
-      'track switch between Find online and picker first frame closes picker',
+      'track switch between Find online and picker first frame closes picker, modal, and menu',
       (tester) async {
         final host = await _pumpHost(tester);
         unawaited(_openSongMenu(host.context, followsPlaying: true));
@@ -961,11 +942,41 @@ void main() {
 
         expect(find.byType(LyricsPickerHost), findsNothing);
         expect(find.byType(LyricsForTrackBody), findsNothing);
+        expect(find.byType(MenuHeaderView), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
       },
     );
 
+    testWidgets('track switch right after picker <- closes modal and menu', (
+      tester,
+    ) async {
+      final host = await _pumpHost(tester);
+      unawaited(_openSongMenu(host.context, followsPlaying: true));
+      await pumpMenu(tester);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find lyrics online…'));
+      await settle(tester);
+      expect(find.byType(LyricsPickerHost), findsOneWidget);
+
+      final backBtn = tester.widget<KIconButton>(
+        find.ancestor(
+          of: find.byIcon(KIcons.back),
+          matching: find.byType(KIconButton),
+        ),
+      );
+      backBtn.onPressed!();
+      host.play(2);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(MenuHeaderView), findsNothing);
+    });
+
     testWidgets(
-      'track switch between picker <- and modal first frame closes modal',
+      'm1: track change while stacked picker is open closes picker, modal, and menu',
       (tester) async {
         final host = await _pumpHost(tester);
         unawaited(_openSongMenu(host.context, followsPlaying: true));
@@ -976,34 +987,7 @@ void main() {
         await tester.tap(find.text('Find lyrics online…'));
         await settle(tester);
         expect(find.byType(LyricsPickerHost), findsOneWidget);
-
-        final backBtn = tester.widget<KIconButton>(
-          find.ancestor(
-            of: find.byIcon(KIcons.back),
-            matching: find.byType(KIconButton),
-          ),
-        );
-        backBtn.onPressed!();
-        host.play(2);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(LyricsForTrackBody), findsNothing);
-        expect(find.byType(LyricsPickerHost), findsNothing);
-      },
-    );
-
-    testWidgets(
-      'm1: track change while stacked picker is open closes both picker and menu',
-      (tester) async {
-        final host = await _pumpHost(tester);
-        unawaited(_openSongMenu(host.context, followsPlaying: true));
-        await pumpMenu(tester);
-
-        await tester.tap(find.text('Lyrics source'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Find lyrics online…'));
-        await settle(tester);
-        expect(find.byType(LyricsPickerHost), findsOneWidget);
+        expect(find.byType(LyricsForTrackBody), findsOneWidget);
         expect(find.byType(MenuHeaderView), findsOneWidget);
 
         host.play(2);
@@ -1017,7 +1001,7 @@ void main() {
     );
 
     testWidgets(
-      'no-pump Find online replacement followed by immediate pop throws no disposed-notifier error and completes once',
+      'no-pump Find online push followed by immediate pop returns cleanly to modal and completes once on modal close',
       (tester) async {
         final host = await _pumpHost(tester);
         var completions = 0;
@@ -1039,102 +1023,16 @@ void main() {
         final nav = Navigator.of(host.context, rootNavigator: true);
         findOnlineRow.onTap!();
         nav.pop();
-        await tester.idle();
-
-        for (var i = 0; i < 12; i++) {
-          await tester.pump(const Duration(milliseconds: 30));
-          expect(tester.takeException(), isNull);
-        }
         await tester.pumpAndSettle();
-        await done;
-        expect(completions, 1);
+        expect(completions, 0);
         expect(find.byType(LyricsPickerHost), findsNothing);
-        expect(find.byType(LyricsForTrackBody), findsNothing);
-        expect(tester.takeException(), isNull);
-      },
-    );
+        expect(find.byType(LyricsForTrackBody), findsOneWidget);
 
-    testWidgets(
-      'no-pump picker <- replacement followed by immediate pop throws no disposed-notifier error and completes once',
-      (tester) async {
-        final host = await _pumpHost(tester);
-        var completions = 0;
-        final done = showLyricsForTrack(
-          host.context,
-          const TrackId(1),
-          followsPlaying: true,
-          stacked: true,
-        ).then((_) => completions++);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Find lyrics online…'));
-        await settle(tester);
-        expect(find.byType(LyricsPickerHost), findsOneWidget);
-
-        final backBtn = tester.widget<KIconButton>(
-          find.ancestor(
-            of: find.byIcon(KIcons.back),
-            matching: find.byType(KIconButton),
-          ),
-        );
-        final nav = Navigator.of(host.context, rootNavigator: true);
-        backBtn.onPressed!();
         nav.pop();
-        await tester.idle();
-
-        for (var i = 0; i < 12; i++) {
-          await tester.pump(const Duration(milliseconds: 30));
-          expect(tester.takeException(), isNull);
-        }
         await tester.pumpAndSettle();
         await done;
         expect(completions, 1);
         expect(find.byType(LyricsForTrackBody), findsNothing);
-        expect(find.byType(LyricsPickerHost), findsNothing);
-        expect(tester.takeException(), isNull);
-      },
-    );
-
-    testWidgets(
-      'C8: finish closes provider subscription at pop while keeping shared listenable valid through route reversal',
-      (tester) async {
-        final host = await _pumpHost(tester);
-        var completions = 0;
-        final done = showLyricsForTrack(
-          host.context,
-          const TrackId(1),
-          followsPlaying: true,
-          stacked: true,
-        ).then((_) => completions++);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Find lyrics online…'));
-        await settle(tester);
-
-        final signal = tester
-            .widget<LyricsPickerHost>(find.byType(LyricsPickerHost))
-            .trackChanged!;
-        final nav = Navigator.of(host.context, rootNavigator: true);
-        nav.pop();
-        await tester.idle();
-        await done;
-        expect(completions, 1);
-
-        // Provider subscription stopped at logical completion: switching track
-        // now must not flip the signal.
-        host.play(2);
-        expect(signal.value, isFalse);
-
-        // Route is still reversing in the overlay: listenable must remain valid
-        // (no disposed-ChangeNotifier error if a widget attaches/detaches).
-        await tester.pump(const Duration(milliseconds: 30));
-        expect(find.byType(LyricsPickerHost), findsOneWidget);
-        void probe() {}
-        expect(() {
-          signal.addListener(probe);
-          signal.removeListener(probe);
-        }, returnsNormally);
-
-        await tester.pumpAndSettle();
-        expect(find.byType(LyricsPickerHost), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -1195,8 +1093,8 @@ void main() {
 
           expect(tester.takeException(), isNull);
           final sheets = find.byType(BottomSheet);
-          expect(sheets, findsNWidgets(2));
-          final parentRect = tester.getRect(sheets.first);
+          expect(sheets, findsNWidgets(3));
+          final parentRect = tester.getRect(sheets.at(1));
           final pickerRect = tester.getRect(sheets.last);
           expect(
             parentRect.top,
@@ -1478,14 +1376,14 @@ void main() {
       await settle(tester);
 
       expect(find.byType(LyricsPickerHost), findsOneWidget);
-      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
       final pickerRoute = ModalRoute.of(
         tester.element(find.byType(LyricsPickerHost)),
       )!;
       expect(pickerRoute.animation!.value, 1.0);
       final sheets = find.byType(BottomSheet);
-      expect(sheets, findsNWidgets(2));
-      final parentRect = tester.getRect(sheets.first);
+      expect(sheets, findsNWidgets(3));
+      final parentRect = tester.getRect(sheets.at(1));
       final pickerRect = tester.getRect(sheets.last);
       // Full stacked picker height: 800 - 24 (top) - 6 (gap) - 24 (peek) = 746.
       expect(pickerRect.height, closeTo(746, 2.0));
@@ -1497,7 +1395,7 @@ void main() {
   );
 
   testWidgets(
-    'K2/C1: reduced motion replaces lyrics modal with picker immediately',
+    'K2/C1: reduced motion stacks picker over lyrics modal immediately',
     (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
           const FakeAccessibilityFeatures(disableAnimations: true);
@@ -1516,6 +1414,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(LyricsPickerHost), findsOneWidget);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
       final pickerRoute = ModalRoute.of(
         tester.element(find.byType(LyricsPickerHost)),
       )!;
