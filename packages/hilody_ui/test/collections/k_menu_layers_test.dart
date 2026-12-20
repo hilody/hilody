@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1282,6 +1284,72 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNothing);
       expect(tracker.live.length, rootCount - 1);
+    },
+  );
+
+  testWidgets(
+    'C2: Alt+Enter header shortcut respects runOver guard in same frame and while pending with keyboard focus',
+    (t) async {
+      var headerCalls = 0;
+      Completer<bool>? pendingRun;
+      await _open(
+        t,
+        keyboard: true,
+        page: KMenuPage(
+          header: const Text('Head'),
+          onHeaderTap: (_) => headerCalls++,
+          groups: [
+            [
+              KMenuRow(
+                title: 'Over',
+                onRunOver: () {
+                  pendingRun = Completer<bool>();
+                  return pendingRun!.future;
+                },
+              ),
+            ],
+          ],
+        ),
+      );
+
+      final shortcuts = t.widget<CallbackShortcuts>(
+        find
+            .ancestor(
+              of: find.text('Head'),
+              matching: find.byType(CallbackShortcuts),
+            )
+            .first,
+      );
+      expect(shortcuts.bindings.length, 1);
+      final altEnterBinding = shortcuts.bindings.values.single;
+      final overTap = t
+          .widget<InkWell>(find.widgetWithText(InkWell, 'Over'))
+          .onTap!;
+
+      // Same-frame race: runOver starts and captured Alt+Enter fires before pump.
+      overTap();
+      altEnterBinding();
+      await t.pump();
+      expect(headerCalls, 0);
+
+      // While runOver future stays pending and menu still holds keyboard focus,
+      // real Alt+Enter key press is also blocked.
+      await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await t.pump();
+      expect(headerCalls, 0);
+
+      // Once runOver resolves to false, Alt+Enter works again.
+      pendingRun!.complete(false);
+      await t.pumpAndSettle();
+      await t.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await t.pump();
+      expect(headerCalls, 1);
     },
   );
 

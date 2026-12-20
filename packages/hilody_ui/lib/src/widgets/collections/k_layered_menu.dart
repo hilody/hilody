@@ -523,6 +523,48 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     return KeyEventResult.handled;
   }
 
+  bool _selectLevel(
+    MenuLevel level, {
+    required MenuLevel topAtBuild,
+    bool requireCurrent = false,
+  }) {
+    if (!mounted || closing || _overRunning) return false;
+    final rootRoute = ModalRoute.of(context);
+    if (rootRoute == null || !rootRoute.isActive) return false;
+    final idx = _stack.indexOf(level);
+    if (idx < 0) return false;
+    if (!_isDesktop) {
+      if (!identical(level, _stack.last)) return false;
+      if (requireCurrent) {
+        final levelRoute = idx == 0
+            ? rootRoute
+            : _subRoutes.elementAtOrNull(idx - 1);
+        return levelRoute != null && levelRoute.isCurrent;
+      }
+      return true;
+    }
+    if (requireCurrent && !rootRoute.isCurrent) return false;
+    // A visible desktop parent may replace the branch it was displaying.
+    // A second event from the same frame must not replace a newly opened one.
+    if (!identical(topAtBuild, _stack.last)) return false;
+    if (idx < _stack.length - 1) {
+      _mutateStack(() => _stack.removeRange(idx + 1, _stack.length));
+    }
+    return true;
+  }
+
+  void _triggerHeader(
+    MenuLevel level, {
+    required MenuLevel topAtBuild,
+    required bool viaKeyboard,
+  }) {
+    final tap = level.page.onHeaderTap;
+    if (tap == null) return;
+    if (_selectLevel(level, topAtBuild: topAtBuild, requireCurrent: true)) {
+      tap(viaKeyboard);
+    }
+  }
+
   Widget _panelForLevel(
     MenuLevel level, {
     required bool isSub,
@@ -532,31 +574,11 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     final page = level.page;
     final topAtBuild = _stack.last;
 
-    bool selectLevel({bool requireCurrent = false}) {
-      if (!mounted || closing || _overRunning) return false;
-      final rootRoute = ModalRoute.of(context);
-      if (rootRoute == null || !rootRoute.isActive) return false;
-      final idx = _stack.indexOf(level);
-      if (idx < 0) return false;
-      if (!_isDesktop) {
-        if (!identical(level, _stack.last)) return false;
-        if (requireCurrent) {
-          final levelRoute = idx == 0
-              ? rootRoute
-              : _subRoutes.elementAtOrNull(idx - 1);
-          return levelRoute != null && levelRoute.isCurrent;
-        }
-        return true;
-      }
-      if (requireCurrent && !rootRoute.isCurrent) return false;
-      // A visible desktop parent may replace the branch it was displaying.
-      // A second event from the same frame must not replace a newly opened one.
-      if (!identical(topAtBuild, _stack.last)) return false;
-      if (idx < _stack.length - 1) {
-        _mutateStack(() => _stack.removeRange(idx + 1, _stack.length));
-      }
-      return true;
-    }
+    bool selectLevel({bool requireCurrent = false}) => _selectLevel(
+      level,
+      topAtBuild: topAtBuild,
+      requireCurrent: requireCurrent,
+    );
 
     return KMenuPanel(
       key: level.panelKey,
@@ -569,11 +591,11 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
           : null,
       onHeader: page.onHeaderTap == null
           ? null
-          : () {
-              if (selectLevel(requireCurrent: true)) {
-                page.onHeaderTap!(_keyboard);
-              }
-            },
+          : () => _triggerHeader(
+              level,
+              topAtBuild: topAtBuild,
+              viaKeyboard: _keyboard,
+            ),
       onActivate: (effect) {
         if (selectLevel() && _closeMenu()) effect();
       },
@@ -629,13 +651,23 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     final visibleLevels = desktop && !closing && _subRoutes.isEmpty
         ? _stack
         : [_stack.first];
+    final rootLevel = _stack.first;
+    final topAtBuild = _stack.last;
     return PopScope(
       canPop: !desktopSub,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && desktopSub) _back();
       },
       child: CallbackShortcuts(
-        bindings: kMenuHeaderBindings(page: _stack.last.page, sub: desktopSub),
+        bindings: kMenuHeaderBindings(
+          page: topAtBuild.page,
+          sub: desktopSub,
+          onTrigger: () => _triggerHeader(
+            rootLevel,
+            topAtBuild: topAtBuild,
+            viaKeyboard: true,
+          ),
+        ),
         child: Focus(
           focusNode: _wrapper,
           autofocus: !_keyboard,

@@ -42,12 +42,13 @@ class KMenuHeader extends StatelessWidget {
   }
 }
 
-/// Alt+Enter on a root page with [KMenuPage.onHeaderTap] runs it as a
-/// keyboard activation. Key repeat is ignored, so holding the keys opens the
-/// target once.
+/// Alt+Enter on a root page with [KMenuPage.onHeaderTap] runs [onTrigger]
+/// (or `page.onHeaderTap(true)` when omitted) as a keyboard activation. Key
+/// repeat is ignored, so holding the keys opens the target once.
 Map<ShortcutActivator, VoidCallback> kMenuHeaderBindings({
   required KMenuPage page,
   required bool sub,
+  VoidCallback? onTrigger,
 }) {
   final tap = page.onHeaderTap;
   if (sub || tap == null) return const {};
@@ -56,7 +57,6 @@ Map<ShortcutActivator, VoidCallback> kMenuHeaderBindings({
       LogicalKeyboardKey.enter,
       alt: true,
       includeRepeats: false,
-    ): () =>
-        tap(true),
+    ): onTrigger ?? () => tap(true),
   };
 }
