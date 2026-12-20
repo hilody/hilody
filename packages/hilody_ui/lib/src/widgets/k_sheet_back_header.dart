@@ -7,6 +7,7 @@ import '../tokens/k_layout.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_busy_modal_scope.dart';
+import 'k_focus_ink_well.dart';
 import 'k_gap.dart';
 
 /// One back target for a modal sub-page. Trailing controls stay independent.
@@ -47,7 +48,7 @@ class KSheetBackHeader extends StatelessWidget {
                 onTap: busy ? null : onBack,
                 child: Opacity(
                   opacity: busy ? .5 : 1,
-                  child: InkWell(
+                  child: KFocusInkWell(
                     borderRadius: KRadius.full,
                     onTap: busy ? null : onBack,
                     child: Container(

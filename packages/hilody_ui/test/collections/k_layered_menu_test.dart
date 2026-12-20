@@ -750,7 +750,15 @@ void main() {
     useWindow(tester, const Size(1300, 900));
     await tester.pumpWidget(host(_opener(_page())));
     await _open(tester);
-    FocusNode focusedRow() => FocusManager.instance.primaryFocus!;
+    FocusNode focusedRow() {
+      final node = FocusManager.instance.primaryFocus!;
+      expect(
+        node.context?.findAncestorWidgetOfExactType<KMenuRowTile>(),
+        isNotNull,
+      );
+      return node;
+    }
+
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     final first = focusedRow();
@@ -912,7 +920,7 @@ void main() {
   });
 
   group('live toggle row', () {
-    testWidgets('follows the notifier, stays open, reports toggled', (
+    testWidgets('follows the notifier, stays open, reports selected', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -941,8 +949,8 @@ void main() {
         isSemantics(
           label: 'Like',
           isButton: true,
-          hasToggledState: true,
-          isToggled: false,
+          hasSelectedState: true,
+          isSelected: false,
           hasEnabledState: true,
           isEnabled: true,
           hasTapAction: true,
@@ -955,7 +963,7 @@ void main() {
       expect(find.text('Liked'), findsOneWidget, reason: 'menu stayed open');
       expect(
         tester.getSemantics(find.text('Liked')),
-        isSemantics(label: 'Liked', hasToggledState: true, isToggled: true),
+        isSemantics(label: 'Liked', hasSelectedState: true, isSelected: true),
       );
 
       liked.value = false; // changed from outside while the menu is open

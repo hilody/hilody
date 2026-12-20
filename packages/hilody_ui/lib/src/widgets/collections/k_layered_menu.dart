@@ -1,15 +1,15 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../layout/form_factor.dart';
 import '../../tokens/k_layout.dart';
-import '../../tokens/k_space.dart';
 import '../k_modal_close_once.dart';
 import '../k_modal_surface.dart';
 import '../k_row_edges.dart';
 import 'k_layered_menu_header.dart';
 import 'k_menu_layers.dart';
 import 'k_menu_panel.dart';
+import 'k_menu_route.dart';
 import 'k_menu_row.dart';
 
 export 'k_menu_action_bar.dart';
@@ -31,30 +31,18 @@ Future<void> showKLayeredMenu(
   bool viaKeyboard = false,
   FocusNode? returnFocus,
 }) {
-  final desktop = FormFactor.of(context) == FormFactor.desktop;
-  Widget body(BuildContext _) => _MenuBody(
-    desktop: desktop,
-    root: root,
-    backTooltip: backTooltip,
-    viaKeyboard: viaKeyboard,
-  );
-  if (!desktop) {
-    return kShowBottomSheet<void>(
-      context,
-      builder: body,
-      maxHeightFraction: 0.85,
-      // Some phones report no bottom inset at all (MIUI full-screen
-      // gestures): the gap keeps the last row off the gesture area.
-      bottomGap: KSpace.x6,
-      keyboardAware: false,
-      returnFocus: returnFocus,
-    );
-  }
-  return kShowDialogRoute<void>(
+  final route = KMenuRoute(
     context,
-    builder: (context) =>
-        KRowEdgesScope(edges: KRowEdges.inset, child: body(context)),
-    returnFocus: returnFocus,
+    _MenuBody(
+      key: GlobalKey(),
+      root: root,
+      backTooltip: backTooltip,
+      viaKeyboard: viaKeyboard,
+    ),
+  );
+  return kReturnFocusAfter<void>(
+    Navigator.of(context, rootNavigator: true).push(route),
+    returnFocus,
   );
 }
 
@@ -67,12 +55,11 @@ abstract final class KLayeredMenu {
 class _MenuBody extends StatefulWidget {
   const _MenuBody({
     required this.root,
-    required this.desktop,
+    super.key,
     this.backTooltip,
     this.viaKeyboard = false,
   });
 
-  final bool desktop;
   final KMenuPage root;
   final String? backTooltip;
   final bool viaKeyboard;
@@ -82,53 +69,38 @@ class _MenuBody extends StatefulWidget {
 }
 
 class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
-  late final List<MenuLevel> _stack = [
-    (page: widget.root, opener: null, anchor: Rect.zero),
-  ];
+  late final List<MenuLevel> _stack = [MenuLevel(widget.root)];
   late bool _keyboard = widget.viaKeyboard;
-  final _wrapper = FocusNode(debugLabel: 'KLayeredMenu');
+  final _wrapper = FocusNode(debugLabel: 'KLayeredMenu', skipTraversal: true);
 
-  void _push(KMenuRow row, BuildContext source) {
-    if (closing || row.opens == null) return;
-    var anchor = Rect.zero;
-    if (widget.desktop) {
-      final route = context.findRenderObject()! as RenderBox;
-      final tile = source.findRenderObject()! as RenderBox;
-      final offset =
-          tile.localToGlobal(Offset.zero, ancestor: route) -
-          route.size.center(Offset.zero);
-      final width = _stack.length == 1
-          ? KLayeredMenu.desktopWidth
-          : KMenuLayers.submenuWidth;
-      anchor = Rect.fromCenter(
-        center: Offset(offset.dx + tile.size.width / 2, offset.dy),
-        width: width,
-        height: 0,
-      );
-    }
-    setState(() => _stack.add((page: row.opens!, opener: row, anchor: anchor)));
+  void _push(MenuLevel source, KMenuRow row, MenuRowFocusNode node) {
+    if (closing || row.opens == null || !identical(_stack.last, source)) return;
+    setState(
+      () => _stack.add(MenuLevel(row.opens!, opener: row, anchor: node)),
+    );
     _focusAfterNavigation(null);
   }
 
   void _back() {
     if (_stack.length == 1 || closing) return;
-    final opener = _stack.last.opener;
+    final opener = _stack.last.anchor;
     setState(() => _stack.removeLast());
     _focusAfterNavigation(opener);
   }
 
-  void _focusAfterNavigation(KMenuRow? target) {
+  Iterable<MenuRowFocusNode> get _rows => _wrapper.descendants
+      .whereType<MenuRowFocusNode>()
+      .where((node) => node.canRequestFocus);
+
+  void _focusAfterNavigation(MenuRowFocusNode? target) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_keyboard || (widget.desktop && target != null)) {
-        for (final d in _wrapper.descendants) {
-          if (!d.canRequestFocus) continue;
-          final tile = d.context?.findAncestorWidgetOfExactType<KMenuRowTile>();
-          if (tile == null ||
-              (target != null && !identical(tile.row, target))) {
-            continue;
-          }
-          d.requestFocus();
+      if (_keyboard) {
+        final row = target ?? _rows.firstOrNull;
+        if (row != null &&
+            row.context?.mounted == true &&
+            row.canRequestFocus) {
+          row.requestFocus();
           return;
         }
       }
@@ -149,17 +121,20 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) _keyboard = true;
     if (key == LogicalKeyboardKey.arrowLeft && _stack.length > 1) {
       _keyboard = true;
       _back();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowRight) {
-      final source = FocusManager.instance.primaryFocus?.context;
+      final focused = FocusManager.instance.primaryFocus;
+      if (focused is! MenuRowFocusNode) return KeyEventResult.ignored;
+      final source = focused.context;
       final tile = source?.findAncestorWidgetOfExactType<KMenuRowTile>();
       if (tile != null && tile.row.active && tile.row.opens != null) {
         _keyboard = true;
-        _push(tile.row, source!);
+        tile.onOpen?.call(focused);
         return KeyEventResult.handled;
       }
     }
@@ -167,33 +142,56 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     final up = key == LogicalKeyboardKey.arrowUp;
     if (down || up || key == LogicalKeyboardKey.tab) _keyboard = true;
     if (!(down || up) || !node.hasPrimaryFocus) return KeyEventResult.ignored;
-    final rows = [
-      for (final d in node.descendants)
-        if (d.canRequestFocus &&
-            d.context?.findAncestorWidgetOfExactType<KMenuRowTile>() != null)
-          d,
-    ];
+    final rows = _rows;
     if (rows.isEmpty) return KeyEventResult.ignored;
     (down ? rows.first : rows.last).requestFocus();
     return KeyEventResult.handled;
   }
 
-  void _activate(VoidCallback effect) {
-    if (requestModalClose()) effect();
-  }
+  Widget _panel(BuildContext _, int index) {
+    final level = _stack[index];
+    final page = level.page;
+    final child = _stack.elementAtOrNull(index + 1);
+    final top = _stack.last;
+    // A visible desktop parent may replace the branch it was displaying.
+    // A second event from the same frame must not replace a newly opened one.
+    bool selectLevel() {
+      if (!mounted ||
+          closing ||
+          !identical(top, _stack.last) ||
+          ModalRoute.of(context)?.isActive != true) {
+        return false;
+      }
+      if (child != null) {
+        setState(() => _stack.removeRange(index + 1, _stack.length));
+      }
+      return true;
+    }
 
-  Widget _panel(BuildContext context, int index) {
-    final page = _stack[index].page;
     return KMenuPanel(
+      key: level.panelKey,
       page: page,
       backTooltip: widget.backTooltip,
-      onBack: index > 0 ? _back : null,
+      onBack: index > 0
+          ? () {
+              if (selectLevel()) _back();
+            }
+          : null,
       onHeader: page.onHeaderTap == null
           ? null
-          : () => page.onHeaderTap!(_keyboard),
-      onActivate: _activate,
-      onOpen: _push,
-      openRow: _stack.elementAtOrNull(index + 1)?.opener,
+          : () {
+              if (selectLevel()) page.onHeaderTap!(_keyboard);
+            },
+      onActivate: (effect) {
+        if (selectLevel() && requestModalClose()) effect();
+      },
+      onStay: (effect) {
+        if (selectLevel()) effect();
+      },
+      onOpen: (row, node) {
+        if (selectLevel()) _push(level, row, node);
+      },
+      openRow: child?.opener,
       autofocus: index == 0 && widget.viaKeyboard,
     );
   }
@@ -212,14 +210,19 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
           focusNode: _wrapper,
           autofocus: !_keyboard,
           onKeyEvent: _onKey,
-          child: FocusTraversalGroup(
-            child: KMenuLayers(
-              desktop: widget.desktop,
-              levels: _stack,
-              panel: _panel,
-              back: _back,
-              width: KLayeredMenu.desktopWidth,
-              maxHeight: KLayeredMenu.desktopMaxHeight,
+          child: Listener(
+            onPointerDown: (event) {
+              if (event.kind == PointerDeviceKind.mouse) _keyboard = false;
+            },
+            child: FocusTraversalGroup(
+              child: KMenuLayers(
+                desktop: !kHostIsSheet(context),
+                levels: _stack,
+                panel: _panel,
+                back: _back,
+                width: KLayeredMenu.desktopWidth,
+                maxHeight: KLayeredMenu.desktopMaxHeight,
+              ),
             ),
           ),
         ),

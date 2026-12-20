@@ -17,6 +17,9 @@ import 'k_menu_page.dart';
 
 export 'k_menu_page.dart';
 
+/// Distinguishes a row's main target from nested buttons and chips.
+class MenuRowFocusNode extends FocusNode {}
+
 /// Row widget: icon, texts, badges, trailing button, chips.
 class KMenuRowTile extends StatefulWidget {
   const KMenuRowTile({
@@ -25,6 +28,7 @@ class KMenuRowTile extends StatefulWidget {
     required this.onActivate,
     this.autofocus = false,
     this.onOpen,
+    this.onStay,
     this.open = false,
   });
 
@@ -34,7 +38,8 @@ class KMenuRowTile extends StatefulWidget {
   final void Function(VoidCallback effect) onActivate;
   final bool autofocus;
   final bool open;
-  final ValueChanged<BuildContext>? onOpen;
+  final ValueChanged<MenuRowFocusNode>? onOpen;
+  final ValueChanged<VoidCallback>? onStay;
 
   @override
   State<KMenuRowTile> createState() => _KMenuRowTileState();
@@ -43,7 +48,19 @@ class KMenuRowTile extends StatefulWidget {
 class _KMenuRowTileState extends State<KMenuRowTile> {
   // When the primary target navigates, keep secondary chips accessible.
   late bool _expanded = widget.row.chipsExpanded || widget.row.opens != null;
-  bool _focused = false;
+  final _main = MenuRowFocusNode();
+
+  @override
+  void dispose() {
+    _main.dispose();
+    super.dispose();
+  }
+
+  void _stay(VoidCallback effect) {
+    final run = widget.onStay;
+    if (run == null) return effect();
+    run(effect);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -89,11 +106,11 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
     final VoidCallback? tap = !row.active
         ? null
         : row.opens != null
-        ? () => widget.onOpen?.call(context)
+        ? () => widget.onOpen?.call(_main)
         : foldable
-        ? () => setState(() => _expanded = !_expanded)
+        ? () => _stay(() => setState(() => _expanded = !_expanded))
         : on != null
-        ? () => row.onTap?.call()
+        ? () => _stay(row.onTap ?? () {})
         : () => widget.onActivate(row.onTap ?? () {});
     final trailing = row.trailing;
     final edges = KRowEdgesScope.maybeOf(context);
@@ -105,20 +122,24 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
           Semantics(
             button: true,
             enabled: row.active,
-            toggled: on,
+            selected: on,
             hint: row.hint,
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
-              child: KFocusRing(
-                focused: _focused,
-                radius: edges.corners(KRadius.md),
+              child: ListenableBuilder(
+                listenable: _main,
+                builder: (_, child) => KFocusRing(
+                  focused: _main.hasPrimaryFocus,
+                  radius: edges.corners(KRadius.md),
+                  child: child!,
+                ),
                 child: Material(
                   color: scheme.secondaryContainer.withValues(
                     alpha: widget.open ? 1 : 0,
                   ),
                   borderRadius: edges.corners(KRadius.md),
                   child: InkWell(
-                    onFocusChange: (value) => setState(() => _focused = value),
+                    focusNode: _main,
                     hoverColor: scheme.onSurface.withValues(alpha: .08),
                     highlightColor: scheme.onSurface.withValues(alpha: .12),
                     autofocus: widget.autofocus,

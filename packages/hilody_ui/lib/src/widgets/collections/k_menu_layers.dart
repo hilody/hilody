@@ -7,8 +7,13 @@ import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import 'k_menu_row.dart';
 
-/// Opener coordinates relative to the centre of the dialog route.
-typedef MenuLevel = ({KMenuPage page, KMenuRow? opener, Rect anchor});
+class MenuLevel {
+  MenuLevel(this.page, {this.opener, this.anchor});
+  final KMenuPage page;
+  final KMenuRow? opener;
+  final MenuRowFocusNode? anchor;
+  final panelKey = GlobalKey();
+}
 
 class KMenuLayers extends StatelessWidget {
   const KMenuLayers({
@@ -39,7 +44,10 @@ class KMenuLayers extends StatelessWidget {
         excluding: covered,
         child: ExcludeFocus(
           excluding: covered,
-          child: IgnorePointer(ignoring: covered, child: panel(context, i)),
+          child: IgnorePointer(
+            ignoring: !desktop && covered,
+            child: panel(context, i),
+          ),
         ),
       );
       if (desktop) {
@@ -56,17 +64,12 @@ class KMenuLayers extends StatelessWidget {
             ),
           );
         }
-        return Positioned.fill(
-          child: CustomSingleChildLayout(
-            delegate: _BesideRow(levels[i].anchor, maxHeight),
-            child: Material(
-              shape: KModal.panelShape,
-              clipBehavior: Clip.antiAlias,
-              elevation: 4,
-              color: scheme.surfaceContainerHigh,
-              child: page,
-            ),
-          ),
+        return Material(
+          shape: KModal.panelShape,
+          clipBehavior: Clip.antiAlias,
+          elevation: 4,
+          color: scheme.surfaceContainerHigh,
+          child: page,
         );
       }
       if (i == 0) return page;
@@ -87,6 +90,25 @@ class KMenuLayers extends StatelessWidget {
       );
     }
 
+    if (desktop) {
+      // A list can scroll inside its own repaint boundary without otherwise
+      // invalidating the placement of the submenus.
+      return NotificationListener<LayoutChangedNotification>(
+        onNotification: (_) {
+          if (levels.length > 1) context.findRenderObject()?.markNeedsPaint();
+          return false;
+        },
+        child: Flow.unwrapped(
+          delegate: _BesideRow(
+            context,
+            List.of(levels),
+            maxHeight,
+            Directionality.of(context),
+          ),
+          children: [for (var i = 0; i < levels.length; i++) layer(i)],
+        ),
+      );
+    }
     // All mobile panels participate in sizing. The tallest determines the
     // sheet height and smaller panels sit flush against its lower edge.
     return Stack(
@@ -99,11 +121,9 @@ class KMenuLayers extends StatelessWidget {
                 excludeFromSemantics: true,
                 behavior: HitTestBehavior.opaque,
                 onTap: back,
-                child: desktop
-                    ? null
-                    : ColoredBox(
-                        color: KModalScrim.of(scheme, KModalScrim.light),
-                      ),
+                child: ColoredBox(
+                  color: KModalScrim.of(scheme, KModalScrim.light),
+                ),
               ),
             ),
           layer(i),
@@ -113,28 +133,63 @@ class KMenuLayers extends StatelessWidget {
   }
 }
 
-class _BesideRow extends SingleChildLayoutDelegate {
-  const _BesideRow(this.anchor, this.maxHeight);
-  final Rect anchor;
+/// Flow applies each parent's transform before measuring the next opener.
+/// Reading the actual panel and row after layout avoids stale centre offsets
+/// when a dialog hits its height limit or the window changes direction.
+class _BesideRow extends FlowDelegate {
+  const _BesideRow(this.host, this.levels, this.maxHeight, this.direction);
+  final BuildContext host;
+  final List<MenuLevel> levels;
   final double maxHeight;
+  final TextDirection direction;
 
   @override
-  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.tightFor(width: KMenuLayers.submenuWidth)
-          .copyWith(maxHeight: math.min(maxHeight, constraints.maxHeight));
+  BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
+      i == 0
+      ? constraints
+      : BoxConstraints.tightFor(width: KMenuLayers.submenuWidth)
+            .copyWith(maxHeight: math.min(maxHeight, constraints.maxHeight));
 
   @override
-  Offset getPositionForChild(Size size, Size childSize) {
-    final parent = anchor.shift(size.center(Offset.zero));
-    final right = parent.right + KSpace.x2;
-    final left = parent.left - KSpace.x2 - childSize.width;
-    return Offset(
-      right + childSize.width <= size.width ? right : math.max(0, left),
-      parent.top.clamp(0, size.height - childSize.height),
-    );
+  void paintChildren(FlowPaintingContext context) {
+    final flow = host.findRenderObject()!;
+    context.paintChild(0);
+    for (var i = 1; i < context.childCount; i++) {
+      final panel =
+          levels[i - 1].panelKey.currentContext!.findRenderObject()!
+              as RenderBox;
+      final node = levels[i].anchor;
+      final row = node?.context?.mounted == true
+          ? node!.context!.findRenderObject() as RenderBox?
+          : null;
+      final parent =
+          panel.localToGlobal(Offset.zero, ancestor: flow) & panel.size;
+      final top =
+          row?.localToGlobal(Offset.zero, ancestor: flow).dy ?? parent.top;
+      final size = context.getChildSize(i)!;
+      final right = parent.right + KSpace.x2;
+      final left = parent.left - KSpace.x2 - size.width;
+      final fitsRight = right + size.width <= context.size.width;
+      final fitsLeft = left >= 0;
+      final rtl = direction == TextDirection.rtl;
+      // If neither side fits, keep the whole elevated child inside the parent
+      // edge. Clamping it to the window would hide an arbitrary strip of rows.
+      final x = fitsRight && (!rtl || !fitsLeft)
+          ? right
+          : fitsLeft
+          ? left
+          : rtl
+          ? parent.left
+          : parent.right - size.width;
+      final y = top.clamp(0.0, context.size.height - size.height);
+      context.paintChild(i, transform: Matrix4.translationValues(x, y, 0));
+    }
   }
 
   @override
   bool shouldRelayout(_BesideRow oldDelegate) =>
-      anchor != oldDelegate.anchor || maxHeight != oldDelegate.maxHeight;
+      maxHeight != oldDelegate.maxHeight;
+
+  @override
+  bool shouldRepaint(_BesideRow oldDelegate) => true;
 }

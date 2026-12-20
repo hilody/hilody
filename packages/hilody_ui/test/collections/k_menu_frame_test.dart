@@ -31,6 +31,63 @@ Future<void> _open(
 }
 
 void main() {
+  for (final bar in [false, true]) {
+    for (final covered in [false, true]) {
+      testWidgets('closing blocks live toggle (bar $bar, covered $covered)', (
+        t,
+      ) async {
+        final liked = ValueNotifier(false);
+        addTearDown(liked.dispose);
+        var calls = 0;
+        await _open(
+          t,
+          KMenuPage(
+            groups: [
+              [
+                KMenuRow(title: 'Exit', onTap: () {}),
+                if (!bar)
+                  KMenuRow(title: 'Like', on: liked, onTap: () => calls++),
+              ],
+            ],
+            actions: [
+              if (bar)
+                KMenuAction(
+                  icon: KIcons.heart,
+                  label: 'Like',
+                  tooltip: 'Favorite',
+                  on: liked,
+                  onPressed: () => calls++,
+                ),
+            ],
+          ),
+        );
+        final toggle = t
+            .widget<InkWell>(find.widgetWithText(InkWell, 'Like'))
+            .onTap!;
+        final exit = t
+            .widget<InkWell>(find.widgetWithText(InkWell, 'Exit'))
+            .onTap!;
+        final navigator = Navigator.of(t.element(find.text('Exit')));
+        // Under a second route the menu stays active until uncovered. Only
+        // the close latch can stop an already queued toggle in that interval.
+        if (covered) {
+          navigator.push(
+            PageRouteBuilder<void>(
+              pageBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          );
+          await t.pumpAndSettle();
+        }
+        exit();
+        toggle();
+        expect(calls, 0);
+        if (covered) navigator.pop();
+        await t.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+      });
+    }
+  }
+
   testWidgets(
     'back title and arrow share one button and honour the busy lock',
     (t) async {
@@ -149,19 +206,30 @@ void main() {
   testWidgets('12-15 selected tint switches instantly with reduced motion', (
     t,
   ) async {
-    await t.pumpWidget(
+    Future<void> show(bool selected) => t.pumpWidget(
       host(
-        const SelectionRow(title: Text('Choice'), selected: true),
+        SelectionRow(title: const Text('Choice'), selected: selected),
         reduceMotion: true,
       ),
     );
-    final tint = find.descendant(
-      of: find.byType(SelectionRow),
-      matching: find.byWidgetPredicate(
-        (w) => w is AnimatedContainer && w.decoration is ShapeDecoration,
-      ),
-    );
-    expect(t.widget<AnimatedContainer>(tint.first).duration, Duration.zero);
+    Color? paintedTint() {
+      final tint = find.descendant(
+        of: find.byType(SelectionRow),
+        matching: find.byWidgetPredicate(
+          (w) => w is DecoratedBox && w.decoration is ShapeDecoration,
+        ),
+      );
+      final box = t.widget<DecoratedBox>(tint.first);
+      return (box.decoration as ShapeDecoration).color;
+    }
+
+    await show(false);
+    final color = Theme.of(t.element(find.byType(SelectionRow)))
+        .colorScheme
+        .secondaryContainer;
+    expect(paintedTint(), color.withValues(alpha: 0));
+    await show(true);
+    expect(paintedTint(), color);
   });
 
   for (final desktop in [false, true]) {
@@ -230,6 +298,17 @@ void main() {
         expect(find.text('Liked'), findsOneWidget);
         expect(bySemanticsSelected('Remove favorite'), findsOneWidget);
         expect(node.hasPrimaryFocus, isTrue);
+        expect(
+          t
+              .widget<KFocusRing>(
+                find.ancestor(
+                  of: find.text('Liked'),
+                  matching: find.byType(KFocusRing),
+                ),
+              )
+              .visible,
+          isTrue,
+        );
         final press = t.widget<InkWell>(next).onTap!;
         press();
         press();

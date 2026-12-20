@@ -7,7 +7,6 @@ import 'package:hilody_ui/src/widgets/collections/k_menu_row.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
-import '../support/scaled_host.dart';
 
 const _leaf = KMenuPage(
   title: 'Last',
@@ -37,34 +36,284 @@ Future<void> _open(
   KMenuPage page = _root,
   bool desktop = false,
   bool reduce = false,
+  bool? keyboard,
+  bool rtl = false,
 }) async {
   useWindow(t, Size(desktop ? 1300 : 400, 800));
   await t.pumpWidget(
-    scaledHost(
-      Builder(
-        builder: (context) => TextButton(
-          onPressed: () =>
-              showKLayeredMenu(context, root: page, viaKeyboard: desktop),
-          child: const Text('open'),
+    MaterialApp(
+      theme: buildHilodyTheme(brightness: Brightness.light),
+      builder: (context, app) => Directionality(
+        textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: reduce),
+          child: app!,
         ),
       ),
-      reduceMotion: reduce,
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showKLayeredMenu(
+              context,
+              root: page,
+              viaKeyboard: keyboard ?? desktop,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
     ),
   );
   await t.tap(find.text('open'));
   await t.pumpAndSettle();
 }
 
+bool _ring(WidgetTester t, String title) => t
+    .widget<KFocusRing>(
+      find
+          .ancestor(of: find.text(title), matching: find.byType(KFocusRing))
+          .first,
+    )
+    .visible;
+Future<void> _key(WidgetTester t, LogicalKeyboardKey key) async {
+  await t.sendKeyEvent(key);
+  await t.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('Esc restores the main button even with a trailing action', (
+    t,
+  ) async {
+    var calls = 0;
+    await _open(
+      t,
+      desktop: true,
+      page: KMenuPage(
+        groups: [
+          [
+            KMenuRow(
+              title: 'More',
+              opens: _sub,
+              trailing: KMenuTrailing(
+                icon: KIcons.openInNew,
+                tooltip: 'Reveal',
+                onPressed: () => calls++,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+    await _key(t, LogicalKeyboardKey.enter);
+    expect(find.text('Child'), findsOneWidget);
+    await _key(t, LogicalKeyboardKey.escape);
+    expect(_ring(t, 'More'), isTrue);
+    await _key(t, LogicalKeyboardKey.enter);
+    expect(calls, 0);
+    expect(find.text('Child'), findsOneWidget);
+  });
+
+  testWidgets('two opens in one frame take only one Esc', (t) async {
+    await _open(t, desktop: true);
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await _key(t, LogicalKeyboardKey.enter);
+    expect(find.text('Child'), findsOneWidget);
+    await _key(t, LogicalKeyboardKey.escape);
+    expect(find.text('Child'), findsNothing);
+    expect(_ring(t, 'More'), isTrue);
+  });
+
+  testWidgets('desktop tracks opener after height and width changes', (
+    t,
+  ) async {
+    await _open(
+      t,
+      desktop: true,
+      page: KMenuPage(
+        groups: [
+          [
+            const KMenuRow(title: 'More', opens: _sub),
+            for (var i = 0; i < 16; i++) KMenuRow(title: 'Row $i'),
+          ],
+        ],
+      ),
+    );
+    await _key(t, LogicalKeyboardKey.enter);
+    t.view.physicalSize = const Size(1300, 500);
+    await t.pumpAndSettle();
+    final panels = find.byType(KMenuPanel);
+    final opener = find.widgetWithText(KMenuRowTile, 'More');
+    expect(t.getRect(panels.last).top, t.getTopLeft(opener).dy);
+    // Keep desktop mode but restrict the safe area so neither side fits.
+    t.view.physicalSize = const Size(1200, 500);
+    t.view.padding = const FakeViewPadding(left: 100, right: 100);
+    await t.pumpAndSettle();
+    expect(t.getRect(panels.last).right, t.getRect(panels.first).right);
+    expect(
+      find.ancestor(
+        of: panels.last,
+        matching: find.byWidgetPredicate(
+          (w) => w is Material && w.elevation > 0,
+        ),
+      ),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('a scrolling lazy parent keeps the submenu aligned', (t) async {
+    await _open(
+      t,
+      desktop: true,
+      page: KMenuPage(
+        groups: [
+          [
+            const KMenuRow(title: 'More', opens: _sub),
+            for (var i = 0; i < 50; i++) KMenuRow(title: 'Row $i'),
+          ],
+        ],
+      ),
+    );
+    await _key(t, LogicalKeyboardKey.enter);
+    final panels = find.byType(KMenuPanel);
+    final opener = find.widgetWithText(KMenuRowTile, 'More');
+    final before = t.getTopLeft(opener).dy;
+    final scroll = t.widget<ListView>(find.byType(ListView).first).controller!;
+    scroll.jumpTo(16);
+    await t.pumpAndSettle();
+    expect(t.getRect(panels.last).top, t.getTopLeft(opener).dy);
+    expect(t.getTopLeft(opener).dy, before - 16);
+  });
+
+  testWidgets('two open levels follow desktop to mobile and back', (t) async {
+    await _open(t, desktop: true);
+    await _key(t, LogicalKeyboardKey.enter);
+    await _key(t, LogicalKeyboardKey.enter);
+    final panels = find.byType(KMenuPanel);
+    t.view.physicalSize = const Size(800, 800);
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    expect(
+      t.getRect(panels.last).bottomRight,
+      t.getRect(panels.first).bottomRight,
+    );
+    expect(t.getSize(find.widgetWithText(InkWell, 'Last')).height, 48);
+    expect(find.text('Leaf').hitTestable(), findsOneWidget);
+    t.view.physicalSize = const Size(1400, 800);
+    await t.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(t.getSize(find.widgetWithText(InkWell, 'Last')).height, 40);
+    expect(t.getRect(panels.at(1)).left, t.getRect(panels.first).right + 8);
+    expect(t.getRect(panels.last).right, t.getRect(panels.at(1)).left - 8);
+    expect(
+      t.getRect(panels.last).top,
+      t.getTopLeft(find.widgetWithText(KMenuRowTile, 'Next')).dy,
+    );
+    expect(find.text('Leaf').hitTestable(), findsOneWidget);
+    await _key(t, LogicalKeyboardKey.escape);
+    expect(_ring(t, 'Next'), isTrue);
+  });
+
+  testWidgets('RTL opens left then flips right', (t) async {
+    await _open(t, desktop: true, rtl: true);
+    final panels = find.byType(KMenuPanel);
+    await _key(t, LogicalKeyboardKey.enter);
+    expect(t.getRect(panels.last).right, t.getRect(panels.first).left - 8);
+    await _key(t, LogicalKeyboardKey.enter);
+    expect(t.getRect(panels.last).left, t.getRect(panels.at(1)).right + 8);
+  });
+
+  testWidgets('mouse back leaves no ring and keyboard back shows it', (
+    t,
+  ) async {
+    final previous = FocusManager.instance.highlightStrategy;
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = previous);
+    await _open(t, desktop: true, keyboard: false);
+    for (final label in ['More', 'Child']) {
+      await t.tap(find.text(label), kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+    }
+    expect(_ring(t, 'More'), isFalse);
+    await _key(t, LogicalKeyboardKey.arrowDown);
+    await _key(t, LogicalKeyboardKey.enter);
+    await _key(t, LogicalKeyboardKey.escape);
+    expect(_ring(t, 'More'), isTrue);
+  });
+
+  testWidgets('desktop parent switches branch in one click', (t) async {
+    await _open(
+      t,
+      desktop: true,
+      page: const KMenuPage(
+        groups: [
+          [
+            KMenuRow(title: 'More', opens: _sub),
+            KMenuRow(title: 'Other', opens: _leaf),
+          ],
+        ],
+      ),
+    );
+    await _key(t, LogicalKeyboardKey.enter);
+    await t.tap(find.text('Other'));
+    await t.pumpAndSettle();
+    expect(find.text('Child'), findsNothing);
+    expect(find.text('Last'), findsOneWidget);
+  });
+
+  testWidgets('desktop parent runs an action while a child is open', (t) async {
+    var calls = 0;
+    await _open(
+      t,
+      desktop: true,
+      page: KMenuPage(
+        groups: [
+          [
+            const KMenuRow(title: 'More', opens: _sub),
+            KMenuRow(title: 'Run', onTap: () => calls++),
+          ],
+        ],
+      ),
+    );
+    await _key(t, LogicalKeyboardKey.enter);
+    await t.tap(find.text('Run'), kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('desktop outside click closes every level', (t) async {
+    await _open(t, desktop: true);
+    await _key(t, LogicalKeyboardKey.enter);
+    await t.tapAt(const Offset(10, 10));
+    await t.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+  });
+
+  testWidgets('keyboard back header has a focus ring', (t) async {
+    await _open(t, desktop: true);
+    await _key(t, LogicalKeyboardKey.enter);
+    await _key(t, LogicalKeyboardKey.tab);
+    expect(
+      Focus.of(t.element(find.text('Child'))).hasPrimaryFocus,
+      isTrue,
+      reason: FocusManager.instance.primaryFocus.toString(),
+    );
+    expect(_ring(t, 'Child'), isTrue);
+  });
+
   testWidgets(
     'sheet keeps the taller parent, blocks it, and retreats one level',
     (t) async {
       await _open(t);
       final sheet = find.byType(BottomSheet);
       final before = t.getRect(sheet);
+      final parentFocus = Focus.of(t.element(find.text('More')));
       final point = t.getCenter(find.text('More'));
       await t.tapAt(point);
       await t.pump();
+      expect(parentFocus.canRequestFocus, isFalse);
       final start = t.getTopLeft(find.text('Child')).dy;
       await t.pumpAndSettle();
       expect(t.getTopLeft(find.text('Child')).dy, lessThan(start));
@@ -100,6 +349,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Child'), findsNothing);
       expect(find.text('More').hitTestable(), findsOneWidget);
+      expect(parentFocus.canRequestFocus, isTrue);
     },
   );
 

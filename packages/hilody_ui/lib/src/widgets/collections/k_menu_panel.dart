@@ -20,6 +20,7 @@ class KMenuPanel extends StatefulWidget {
     required this.onHeader,
     required this.onActivate,
     required this.onOpen,
+    required this.onStay,
     required this.openRow,
     required this.autofocus,
   });
@@ -29,7 +30,8 @@ class KMenuPanel extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onHeader;
   final ValueChanged<VoidCallback> onActivate;
-  final void Function(KMenuRow, BuildContext) onOpen;
+  final ValueChanged<VoidCallback> onStay;
+  final void Function(KMenuRow, MenuRowFocusNode) onOpen;
   final KMenuRow? openRow;
   final bool autofocus;
 
@@ -70,7 +72,11 @@ class _KMenuPanelState extends State<KMenuPanel> {
           ),
         Flexible(child: _body(page)),
         if (page.actions.isNotEmpty)
-          KMenuActionBar(actions: page.actions, onActivate: widget.onActivate)
+          KMenuActionBar(
+            onToggle: widget.onStay,
+            actions: page.actions,
+            onActivate: widget.onActivate,
+          )
         else if (page.footer.isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(KSpace.x4),
@@ -158,7 +164,8 @@ class _KMenuPanelState extends State<KMenuPanel> {
               autofocus: first && row.active,
               open: !mobile && identical(row, widget.openRow),
               onActivate: widget.onActivate,
-              onOpen: (context) => widget.onOpen(row, context),
+              onOpen: (node) => widget.onOpen(row, node),
+              onStay: widget.onStay,
             ),
           );
           if (row.active) first = false;

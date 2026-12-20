@@ -28,11 +28,6 @@ Future<T?> kShowDialogRoute<T>(
   final scheme = Theme.of(context).colorScheme;
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
-  final fade = CurveTween(curve: KMotion.dialogCurve);
-  final grow = Tween<double>(
-    begin: KMotion.dialogScaleBegin,
-    end: 1,
-  ).chain(fade);
   // reuse-ok: kui-raw-dialog: modal surface owner: the one raw dialog and sheet call
   final result = showGeneralDialog<T>(
     context: context,
@@ -42,11 +37,7 @@ Future<T?> kShowDialogRoute<T>(
     barrierColor: KModalScrim.of(scheme, KModalScrim.dim),
     transitionDuration: reduce ? Duration.zero : KMotion.dialogIn,
     transitionBuilder: (context, animation, _, child) {
-      if (reduce) return child;
-      return FadeTransition(
-        opacity: animation.drive(fade),
-        child: ScaleTransition(scale: animation.drive(grow), child: child),
-      );
+      return reduce ? child : kDialogTransition(animation, child);
     },
     pageBuilder: (context, _, _) {
       Widget body = KModalEscScope(child: Builder(builder: builder));
@@ -57,6 +48,19 @@ Future<T?> kShowDialogRoute<T>(
     },
   );
   return kReturnFocusAfter<T>(result, returnFocus);
+}
+
+Widget kDialogTransition(Animation<double> animation, Widget child) {
+  final fade = CurveTween(curve: KMotion.dialogCurve);
+  final grow = Tween<double>(
+    begin: KMotion.dialogScaleBegin,
+    end: 1,
+  ).chain(fade);
+
+  return FadeTransition(
+    opacity: animation.drive(fade),
+    child: ScaleTransition(scale: animation.drive(grow), child: child),
+  );
 }
 
 /// The one centred dialog card of hilody_ui: [Dialog] with [KModal.dialogShape],
@@ -162,7 +166,7 @@ Future<T?> kShowBottomSheet<T>(
     constraints: const BoxConstraints(maxWidth: KLayout.sheet),
     builder: (context) {
       final scoped = KModalEscScope(
-        child: _buildBottomSheetContent(
+        child: kBuildBottomSheetContent(
           context,
           builder: builder,
           maxHeightFraction: maxHeightFraction,
@@ -179,7 +183,7 @@ Future<T?> kShowBottomSheet<T>(
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 
-Widget _buildBottomSheetContent(
+Widget kBuildBottomSheetContent(
   BuildContext context, {
   required WidgetBuilder builder,
   required double maxHeightFraction,

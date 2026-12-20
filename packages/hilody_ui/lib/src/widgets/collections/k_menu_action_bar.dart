@@ -5,6 +5,7 @@ import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import '../k_focus_ink_well.dart';
 import '../k_gap.dart';
 import '../k_row_edges.dart';
 
@@ -43,10 +44,12 @@ class KMenuActionBar extends StatelessWidget {
     super.key,
     required this.actions,
     required this.onActivate,
+    this.onToggle,
   });
 
   final List<KMenuAction> actions;
   final ValueChanged<VoidCallback> onActivate;
+  final ValueChanged<VoidCallback>? onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -69,7 +72,9 @@ class KMenuActionBar extends StatelessWidget {
           ? null
           : selected == null
           ? () => onActivate(action.onPressed)
-          : action.onPressed;
+          : onToggle == null
+          ? action.onPressed
+          : () => onToggle!(action.onPressed);
       return Tooltip(
         message: name,
         excludeFromSemantics: true,
@@ -89,7 +94,8 @@ class KMenuActionBar extends StatelessWidget {
                   : scheme.surfaceContainerLowest,
               borderRadius: KRadius.md,
               clipBehavior: Clip.antiAlias,
-              child: InkWell(
+              child: KFocusInkWell(
+                borderRadius: KRadius.md,
                 onTap: tap,
                 child: Container(
                   constraints: BoxConstraints(minHeight: height + KSpace.x3),

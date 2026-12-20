@@ -88,7 +88,7 @@ class KMenuRow {
   /// Live toggle row: while `on.value` is true the row shows [onTitle] and
   /// [onIcon] (each falls back to [title] / [icon]), else [title] and [icon];
   /// it follows the notifier while the menu is open. Tapping runs [onTap] and
-  /// keeps the menu open so the change is seen at once. Semantics: toggled.
+  /// keeps the menu open so the change is seen at once. Semantics: selected.
   final ValueListenable<bool>? on;
   final String? onTitle;
   final IconData? onIcon;
