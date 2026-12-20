@@ -21,7 +21,7 @@ class KSheetPinnedLayout extends StatefulWidget {
     required this.header,
     required this.pinnedBuilder,
     required this.unpinnedSliversBuilder,
-    this.minPinnedHeight = 300,
+    this.minBodyHeight = 84,
   });
 
   final Widget header;
@@ -35,10 +35,10 @@ class KSheetPinnedLayout extends StatefulWidget {
   /// unpinned [CustomScrollView] form.
   final List<Widget> Function(BuildContext context) unpinnedSliversBuilder;
 
-  /// Minimum height (at 100 % text scale) needed to keep [header] pinned above
-  /// [pinnedBuilder]. Scaled with the current text scale so enlarged headers
-  /// unpin before crowding out the body.
-  final double minPinnedHeight;
+  /// Minimum height (at 100 % text scale) reserved for the scrollable body
+  /// below [header] (at least one result row plus list padding). The pin
+  /// threshold is `measuredHeaderHeight + minBodyHeight * textScale`.
+  final double minBodyHeight;
 
   @override
   State<KSheetPinnedLayout> createState() => _KSheetPinnedLayoutState();
@@ -50,12 +50,28 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
   ScrollController _unpinnedController = ScrollController();
   bool? _lastPinned;
   double _lastHeaderHeight = 0;
+  double? _measuredHeaderHeight;
+  bool _headerResyncScheduled = false;
 
   @override
   void dispose() {
     _pinnedController.dispose();
     _unpinnedController.dispose();
     super.dispose();
+  }
+
+  void _onHeaderHeight(double height) {
+    final prev = _measuredHeaderHeight;
+    _measuredHeaderHeight = height;
+    _lastHeaderHeight = height;
+    if (prev == null || (prev - height).abs() > 1.0) {
+      if (_headerResyncScheduled) return;
+      _headerResyncScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _headerResyncScheduled = false;
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   void _disposeController(ScrollController controller) {
@@ -104,11 +120,16 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
   @override
   Widget build(BuildContext context) {
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.5);
-    final threshold = widget.minPinnedHeight * (1.0 + (scale - 1.0) * 0.6);
+    // Use the real measured header height once laid out; before frame 0, fall
+    // back to a mobile sheet header + search bar estimate so short viewports
+    // start unpinned without a first-frame overflow.
+    final headerEstimate =
+        _measuredHeaderHeight ?? (170.0 * (1.0 + (scale - 1.0) * 0.35));
+    final threshold = headerEstimate + widget.minBodyHeight * scale;
     final keyedHeader = KeyedSubtree(
       key: _headerKey,
       child: _HeaderHeightProbe(
-        onHeight: (h) => _lastHeaderHeight = h,
+        onHeight: _onHeaderHeight,
         child: widget.header,
       ),
     );

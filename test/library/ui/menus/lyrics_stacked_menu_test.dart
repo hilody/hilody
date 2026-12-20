@@ -1408,6 +1408,49 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'm3: portrait 200% text with keyboard stays pinned without oscillating when header + search + one row fit',
+      (tester) async {
+        final host = await _pumpHost(
+          tester,
+          size: const Size(390, 851),
+          topInset: 24,
+          textScale: 2.0,
+        );
+        unawaited(_openSongMenu(host.context));
+        await pumpMenu(tester);
+
+        await tester.ensureVisible(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lyrics source'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Find lyrics online…'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Find lyrics online…'));
+        await settle(tester);
+
+        final scrollForm = find.descendant(
+          of: find.byType(KSheetPinnedLayout),
+          matching: find.byType(CustomScrollView),
+        );
+        expect(scrollForm, findsNothing);
+
+        // Raise a portrait phone keyboard (300 dp) at 200% text: header +
+        // search bar + at least one result row still fit, so the layout must
+        // stay pinned and never oscillate across frames.
+        tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 20));
+          expect(scrollForm, findsNothing);
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        expect(scrollForm, findsNothing);
+        expect(find.text('Found Song').hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   testWidgets(

@@ -17,7 +17,6 @@ void main() {
             width: 400,
             height: height,
             child: KSheetPinnedLayout(
-              minPinnedHeight: 300,
               header: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -85,7 +84,6 @@ void main() {
             width: 400,
             height: height,
             child: KSheetPinnedLayout(
-              minPinnedHeight: 300,
               header: const SizedBox(height: 100, child: Text('Pinned Header')),
               pinnedBuilder: (_, scrollController) => ListView.builder(
                 controller: scrollController,
@@ -127,6 +125,57 @@ void main() {
       await tester.pump();
       expect(find.byType(CustomScrollView), findsOneWidget);
       expect(find.text('Row 29').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'm3: pin threshold tracks measured header height plus scaled minBodyHeight without oscillating',
+    (tester) async {
+      Widget build(double height, double textScale) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+          child: Scaffold(
+            body: SizedBox(
+              width: 390,
+              height: height,
+              child: KSheetPinnedLayout(
+                minBodyHeight: 84,
+                header: const SizedBox(height: 229, child: Text('Tall Header')),
+                pinnedBuilder: (_, scrollController) => ListView.builder(
+                  controller: scrollController,
+                  itemCount: 10,
+                  itemBuilder: (_, i) =>
+                      SizedBox(height: 80, child: Text('Item $i')),
+                ),
+                unpinnedSliversBuilder: (_) => [
+                  SliverList.builder(
+                    itemCount: 10,
+                    itemBuilder: (_, i) =>
+                        SizedBox(height: 80, child: Text('Item $i')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // At 200% text with a 229 dp header and 84 dp minBodyHeight, threshold is
+      // 229 + 168 = 397 dp: a 465 dp portrait sheet with keyboard stays pinned.
+      await tester.pumpWidget(build(465, 2.0));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(find.byType(CustomScrollView), findsNothing);
+      }
+      expect(find.text('Item 0').hitTestable(), findsOneWidget);
+
+      // Just below 397 dp (e.g. 380 dp) unpins cleanly without oscillating.
+      await tester.pumpWidget(build(380, 2.0));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 20));
+        expect(find.byType(CustomScrollView), findsOneWidget);
+      }
       expect(tester.takeException(), isNull);
     },
   );
