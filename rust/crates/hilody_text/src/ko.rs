@@ -13,6 +13,13 @@ use crate::{LineReadingOut, SegmentOut};
 
 const HANGUL_BASE: u32 = 0xAC00;
 const HANGUL_END: u32 = 0xD7A3;
+const JAMO_L_BASE: u32 = 0x1100;
+const JAMO_L_END: u32 = 0x1112;
+const JAMO_V_BASE: u32 = 0x1161;
+const JAMO_V_END: u32 = 0x1175;
+const JAMO_T_BASE: u32 = 0x11A7;
+const JAMO_T_FIRST: u32 = 0x11A8;
+const JAMO_T_END: u32 = 0x11C2;
 const VOWEL_COUNT: u32 = 21;
 const TAIL_COUNT: u32 = 28;
 const LEAD_STRIDE: u32 = VOWEL_COUNT * TAIL_COUNT;
@@ -182,26 +189,28 @@ impl Syllable {
 
 /// Romanizes a Korean string according to Revised Romanization.
 ///
-/// Contiguous Hangul syllable runs are romanized with phonological assimilation;
-/// spaces, punctuation, Latin text, and other scripts pass through unchanged.
+/// Contiguous Hangul syllable runs (both precomposed NFC and decomposed NFD
+/// conjoining jamo) are romanized with phonological assimilation; spaces,
+/// punctuation, Latin text, and other scripts pass through unchanged.
 pub fn romanize(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
-    let mut run_start: Option<usize> = None;
+    let mut run = String::new();
+    let mut chars = input.chars().peekable();
 
-    for (byte_idx, ch) in input.char_indices() {
-        if is_hangul_syllable(ch) {
-            if run_start.is_none() {
-                run_start = Some(byte_idx);
+    while let Some(unit) = next_hangul_unit(&mut chars) {
+        match unit {
+            HangulUnit::Syllable { ch, .. } => run.push(ch),
+            HangulUnit::Other { ch, .. } => {
+                if !run.is_empty() {
+                    out.push_str(&romanize_hangul_word(&run));
+                    run.clear();
+                }
+                out.push(ch);
             }
-        } else {
-            if let Some(start) = run_start.take() {
-                out.push_str(&romanize_hangul_word(&input[start..byte_idx]));
-            }
-            out.push(ch);
         }
     }
-    if let Some(start) = run_start {
-        out.push_str(&romanize_hangul_word(&input[start..]));
+    if !run.is_empty() {
+        out.push_str(&romanize_hangul_word(&run));
     }
     out
 }
@@ -209,9 +218,14 @@ pub fn romanize(input: &str) -> String {
 /// Romanizes a lyrics line for Korean, returning `None` when the line contains
 /// no Hangul syllables.
 ///
+/// Composes NFD Hangul jamo before romanizing while keeping returned UTF-16
+/// `src_start`/`src_end` offsets relative to the original input string.
 /// Produces no ruby spans; returns `text` and word-level UTF-16 `segments`.
 pub fn romanize_line(line: &str) -> Option<LineReadingOut> {
-    if !line.chars().any(is_hangul_syllable) {
+    if !line
+        .chars()
+        .any(|c| is_hangul_syllable(c) || is_leading_jamo(c))
+    {
         return None;
     }
 
@@ -220,39 +234,46 @@ pub fn romanize_line(line: &str) -> Option<LineReadingOut> {
     let mut src_u16: u32 = 0;
     let mut read_u16: u32 = 0;
 
-    let mut run_byte_start: Option<usize> = None;
+    let mut run = String::new();
     let mut run_src_u16_start: u32 = 0;
+    let mut has_hangul = false;
+    let mut chars = line.chars().peekable();
 
-    for (byte_idx, ch) in line.char_indices() {
-        let ch_u16 = ch.len_utf16() as u32;
-        if is_hangul_syllable(ch) {
-            if run_byte_start.is_none() {
-                run_byte_start = Some(byte_idx);
-                run_src_u16_start = src_u16;
-            }
-        } else {
-            if let Some(start) = run_byte_start.take() {
-                let rom = romanize_hangul_word(&line[start..byte_idx]);
-                let rom_u16 = utf16_len(&rom);
-                if rom_u16 > 0 {
-                    segments.push(SegmentOut {
-                        src_start: run_src_u16_start,
-                        src_end: src_u16,
-                        read_start: read_u16,
-                        read_end: read_u16.saturating_add(rom_u16),
-                    });
+    while let Some(unit) = next_hangul_unit(&mut chars) {
+        match unit {
+            HangulUnit::Syllable { ch, src_u16_len } => {
+                if run.is_empty() {
+                    run_src_u16_start = src_u16;
                 }
-                out.push_str(&rom);
-                read_u16 = read_u16.saturating_add(rom_u16);
+                has_hangul = true;
+                run.push(ch);
+                src_u16 = src_u16.saturating_add(src_u16_len);
             }
-            out.push(ch);
-            read_u16 = read_u16.saturating_add(ch_u16);
+            HangulUnit::Other { ch, src_u16_len } => {
+                if !run.is_empty() {
+                    let rom = romanize_hangul_word(&run);
+                    run.clear();
+                    let rom_u16 = utf16_len(&rom);
+                    if rom_u16 > 0 {
+                        segments.push(SegmentOut {
+                            src_start: run_src_u16_start,
+                            src_end: src_u16,
+                            read_start: read_u16,
+                            read_end: read_u16.saturating_add(rom_u16),
+                        });
+                    }
+                    out.push_str(&rom);
+                    read_u16 = read_u16.saturating_add(rom_u16);
+                }
+                out.push(ch);
+                read_u16 = read_u16.saturating_add(src_u16_len);
+                src_u16 = src_u16.saturating_add(src_u16_len);
+            }
         }
-        src_u16 = src_u16.saturating_add(ch_u16);
     }
 
-    if let Some(start) = run_byte_start {
-        let rom = romanize_hangul_word(&line[start..]);
+    if !run.is_empty() {
+        let rom = romanize_hangul_word(&run);
         let rom_u16 = utf16_len(&rom);
         if rom_u16 > 0 {
             segments.push(SegmentOut {
@@ -265,7 +286,7 @@ pub fn romanize_line(line: &str) -> Option<LineReadingOut> {
         out.push_str(&rom);
     }
 
-    if out.trim().is_empty() {
+    if !has_hangul || out.trim().is_empty() {
         return None;
     }
 
@@ -276,8 +297,78 @@ pub fn romanize_line(line: &str) -> Option<LineReadingOut> {
     })
 }
 
+enum HangulUnit {
+    Syllable { ch: char, src_u16_len: u32 },
+    Other { ch: char, src_u16_len: u32 },
+}
+
+/// Reads the next Hangul syllable (composing Unicode §3.12 conjoining jamo
+/// `L+V`, `L+V+T`, and `LV+T`) or non-Hangul character, recording its exact
+/// UTF-16 code-unit length in the original input.
+fn next_hangul_unit(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> Option<HangulUnit> {
+    let ch = chars.next()?;
+    let code = ch as u32;
+
+    if (HANGUL_BASE..=HANGUL_END).contains(&code) {
+        let offset = code - HANGUL_BASE;
+        if offset.is_multiple_of(TAIL_COUNT) {
+            if let Some(&next) = chars.peek() {
+                let t_code = next as u32;
+                if (JAMO_T_FIRST..=JAMO_T_END).contains(&t_code) {
+                    chars.next();
+                    let t_idx = t_code - JAMO_T_BASE;
+                    if let Some(composed) = char::from_u32(code + t_idx) {
+                        return Some(HangulUnit::Syllable {
+                            ch: composed,
+                            src_u16_len: 2,
+                        });
+                    }
+                }
+            }
+        }
+        return Some(HangulUnit::Syllable { ch, src_u16_len: 1 });
+    }
+
+    if (JAMO_L_BASE..=JAMO_L_END).contains(&code) {
+        if let Some(&v_ch) = chars.peek() {
+            let v_code = v_ch as u32;
+            if (JAMO_V_BASE..=JAMO_V_END).contains(&v_code) {
+                chars.next();
+                let l_idx = code - JAMO_L_BASE;
+                let v_idx = v_code - JAMO_V_BASE;
+                let mut t_idx = 0u32;
+                let mut src_u16_len = 2u32;
+                if let Some(&t_ch) = chars.peek() {
+                    let t_code = t_ch as u32;
+                    if (JAMO_T_FIRST..=JAMO_T_END).contains(&t_code) {
+                        chars.next();
+                        t_idx = t_code - JAMO_T_BASE;
+                        src_u16_len = 3;
+                    }
+                }
+                let composed_code = HANGUL_BASE + l_idx * LEAD_STRIDE + v_idx * TAIL_COUNT + t_idx;
+                if let Some(composed) = char::from_u32(composed_code) {
+                    return Some(HangulUnit::Syllable {
+                        ch: composed,
+                        src_u16_len,
+                    });
+                }
+            }
+        }
+    }
+
+    Some(HangulUnit::Other {
+        ch,
+        src_u16_len: ch.len_utf16() as u32,
+    })
+}
+
 fn is_hangul_syllable(c: char) -> bool {
     (HANGUL_BASE..=HANGUL_END).contains(&(c as u32))
+}
+
+fn is_leading_jamo(c: char) -> bool {
+    (JAMO_L_BASE..=JAMO_L_END).contains(&(c as u32))
 }
 
 fn romanize_hangul_word(word: &str) -> String {
@@ -714,5 +805,67 @@ mod tests {
         for (src, want) in cases {
             assert_eq!(romanize(src), want, "input: {src}");
         }
+    }
+
+    #[test]
+    fn nfd_hangul_jamo_composes_and_preserves_original_utf16_offsets() {
+        // NFD "한" = ㅎ(1112) + ㅏ(1161) + ㄴ(11AB): 3 UTF-16 units in source.
+        let han_nfd = "\u{1112}\u{1161}\u{11AB}";
+        assert_eq!(romanize(han_nfd), "han");
+        let han_reading = romanize_line(han_nfd).expect("nfd hangul reading");
+        assert_eq!(han_reading.text.as_deref(), Some("han"));
+        assert_eq!(
+            han_reading.segments,
+            vec![SegmentOut {
+                src_start: 0,
+                src_end: 3,
+                read_start: 0,
+                read_end: 3,
+            }]
+        );
+
+        // Emoji (2 UTF-16 units) + space (1) + NFD "보고" (2+2=4) + space (1) + NFD "싶다" (3+2=5) + "!".
+        let line = "🎵 \u{1107}\u{1169}\u{1100}\u{1169} \u{1109}\u{1175}\u{11C1}\u{1103}\u{1161}!";
+        let reading = romanize_line(line).expect("nfd mixed line");
+        assert_eq!(reading.text.as_deref(), Some("🎵 bogo sipda!"));
+        assert_eq!(
+            reading.segments,
+            vec![
+                SegmentOut {
+                    src_start: 3,
+                    src_end: 7,
+                    read_start: 3,
+                    read_end: 7,
+                },
+                SegmentOut {
+                    src_start: 8,
+                    src_end: 13,
+                    read_start: 8,
+                    read_end: 13,
+                },
+            ]
+        );
+
+        // NFD compound "밭일" = ㅂ(1107) ㅏ(1161) ㅌ(11C0) + ㅇ(110B) ㅣ(1175) ㄹ(11AF).
+        let bannil_nfd = "\u{1107}\u{1161}\u{11C0}\u{110B}\u{1175}\u{11AF}";
+        assert_eq!(romanize(bannil_nfd), "bannil");
+
+        // Partially composed LV + T: "하" + ㄴ(11AB) = 2 UTF-16 units in source.
+        let lv_plus_t = "하\u{11AB}";
+        let lv_reading = romanize_line(lv_plus_t).expect("lv+t reading");
+        assert_eq!(lv_reading.text.as_deref(), Some("han"));
+        assert_eq!(
+            lv_reading.segments,
+            vec![SegmentOut {
+                src_start: 0,
+                src_end: 2,
+                read_start: 0,
+                read_end: 3,
+            }]
+        );
+
+        // Lone leading jamo does not compose into a Hangul syllable.
+        assert!(romanize_line("\u{1100}").is_none());
+        assert_eq!(romanize("\u{1100}a"), "\u{1100}a");
     }
 }
