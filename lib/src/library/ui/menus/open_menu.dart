@@ -54,48 +54,68 @@ Future<void> openSongMenu(
   MenuItemSpec? selectReplacement,
   List<MenuItemSpec> tailGroup = const [],
   Future<bool> Function(BuildContext context)? openLyrics,
-}) => presentMenu(
-  context,
-  (container, env) async => withSongPageRows(
-    await songMenuSpec(
-      container,
-      env,
-      info,
-      origin,
-      openLyrics: openLyrics,
-      useActionBar: queueButtons,
-    ),
-    l10n: env.l10n,
-    playlistGroup: playlistGroup,
-    favoriteRow: favoriteRow,
-    selectRow: selectRow,
-    queueButtons: queueButtons,
-    leadingGroup: leadingGroup,
-    selectReplacement: selectReplacement,
-    tailGroup: tailGroup,
-  ),
-  viaKeyboard: viaKeyboard,
-  beforeNavigate: beforeNavigate,
-  favoriteOf: favoriteRow ? info.id : null,
-  onHeaderTap: (root, viaKeyboard) {
-    if (headerCloses) {
-      Navigator.of(root, rootNavigator: true).pop();
-    } else {
-      unawaited(
-        showSongInfo(
-          root,
+}) async {
+  final liveLyrics = ValueNotifier<String>('');
+  var disposed = false;
+  VoidCallback? stopLyrics;
+  try {
+    await presentMenu(
+      context,
+      (container, env) async => withSongPageRows(
+        await songMenuSpec(
+          container,
+          env,
           info,
-          origin: origin,
-          playlistGroup: playlistGroup,
-          favoriteRow: favoriteRow,
-          menuBelow: true,
-          viaKeyboard: viaKeyboard,
-          beforeNavigate: beforeNavigate,
+          origin,
+          openLyrics: openLyrics,
+          useActionBar: queueButtons,
+          liveLyricsLabel: liveLyrics,
+          onLyricsWatch: (stop) {
+            if (disposed) {
+              stop();
+            } else {
+              stopLyrics?.call();
+              stopLyrics = stop;
+            }
+          },
         ),
-      );
-    }
-  },
-);
+        l10n: env.l10n,
+        playlistGroup: playlistGroup,
+        favoriteRow: favoriteRow,
+        selectRow: selectRow,
+        queueButtons: queueButtons,
+        leadingGroup: leadingGroup,
+        selectReplacement: selectReplacement,
+        tailGroup: tailGroup,
+      ),
+      viaKeyboard: viaKeyboard,
+      beforeNavigate: beforeNavigate,
+      favoriteOf: favoriteRow ? info.id : null,
+      onHeaderTap: (root, viaKeyboard) {
+        if (headerCloses) {
+          Navigator.of(root, rootNavigator: true).pop();
+        } else {
+          unawaited(
+            showSongInfo(
+              root,
+              info,
+              origin: origin,
+              playlistGroup: playlistGroup,
+              favoriteRow: favoriteRow,
+              menuBelow: true,
+              viaKeyboard: viaKeyboard,
+              beforeNavigate: beforeNavigate,
+            ),
+          );
+        }
+      },
+    );
+  } finally {
+    disposed = true;
+    stopLyrics?.call();
+    liveLyrics.dispose();
+  }
+}
 
 /// Opens the menu of an album. On its own page pass [MenuOrigin.own].
 Future<void> openAlbumMenu(

@@ -6,12 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
+import 'package:hilody/src/lyrics/data/online/pin_store.dart';
+import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:hilody/src/database/database.dart' show TrackStatus;
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/folder_exclusion_providers.dart';
 import 'package:hilody/src/library/ui/collections/album_tile.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -99,6 +102,9 @@ class _Entry implements SongLyricsEntry {
     if (fails) throw StateError('no label');
     return 'Lyrics in tag · Synced';
   }
+
+  @override
+  VoidCallback watchLabel(db, container, id, l10n, onChanged) => () {};
 
   @override
   Future<bool> open(BuildContext context, id) async {
@@ -429,4 +435,50 @@ void main() {
     expect(find.text('Lyrics in tag · Synced'), findsNothing);
     await unmountApp(tester);
   });
+
+  testWidgets(
+    'C11: choosing No lyrics in stacked modal refreshes open menu subtitle',
+    (tester) async {
+      final h = await _pump(
+        tester,
+        extraOverrides: [
+          songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+        ],
+      );
+      final firstId = await tester.runAsync(() async {
+        final rows = await h.db.select(h.db.tracks).get();
+        final amber = rows.firstWhere((r) => r.title == 'Amber 1');
+        final id = TrackId(amber.id);
+        await PinStore(h.db).put(
+          id,
+          providerId: 'lrclib',
+          providerName: 'LRCLIB',
+          remoteId: 'r1',
+          syncedText: '[00:01.00]Hello',
+          now: 1,
+        );
+        return id;
+      });
+      expect(firstId!.value, greaterThan(0));
+
+      await tester.tap(_firstMore());
+      await pumpMenu(tester);
+      expect(find.text('Lyrics source'), findsOneWidget);
+      expect(find.text('LRCLIB · Synced'), findsOneWidget);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      expect(find.text('Don’t show lyrics'), findsOneWidget);
+
+      await tester.tap(find.text('Don’t show lyrics'));
+      await h.settle(tester);
+      await tester.pumpAndSettle();
+
+      // The revealed menu stays open and updates its subtitle to "Lyrics off".
+      expect(_sheet(), findsOneWidget);
+      expect(find.text('LRCLIB · Synced'), findsNothing);
+      expect(find.text('Lyrics off'), findsOneWidget);
+      await unmountApp(tester);
+    },
+  );
 }

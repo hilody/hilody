@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter/widgets.dart' show BuildContext, VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -18,6 +18,17 @@ abstract interface class SongLyricsEntry {
     ProviderContainer container,
     TrackId id,
     AppLocalizations l10n,
+  );
+
+  /// Watches the "Lyrics source" subtitle for [id] while a song menu stays
+  /// open, calling [onChanged] with the latest label after stored lyrics facts
+  /// or kept online copies change. Returns a cancel callback run on menu close.
+  VoidCallback watchLabel(
+    AppDatabase db,
+    ProviderContainer container,
+    TrackId id,
+    AppLocalizations l10n,
+    void Function(String? label) onChanged,
   );
 
   /// Opens "Lyrics for this song" for [id] over the open menu; it stays on

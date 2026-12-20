@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -29,6 +30,7 @@ class SongMenuData {
     required this.selected,
     this.inLibrary = false,
     this.lyricsLabel,
+    this.liveLyricsLabel,
     this.openLyrics,
     this.online,
     this.cloud,
@@ -46,6 +48,9 @@ class SongMenuData {
 
   /// Subtitle of the "Lyrics source" row; null when not known.
   final String? lyricsLabel;
+
+  /// Live subtitle for "Lyrics source" while the menu remains open.
+  final ValueListenable<String>? liveLyricsLabel;
 
   /// Opens the lyrics modal of the song over the open menu; null without a
   /// lyrics module (the row is then a soon row inside Advanced). Returns true
@@ -89,6 +94,7 @@ MenuSpec buildSongMenu(
       origin: origin,
       env: env,
       lyricsLabel: data.lyricsLabel,
+      liveLyricsLabel: data.liveLyricsLabel,
       openLyrics: data.openLyrics,
       useActionBar: useActionBar,
     );
@@ -164,7 +170,12 @@ MenuSpec buildSongMenu(
     if (copyResult.page != null) copyPageKey: copyResult.page!,
   };
 
-  final lyricsRow = lyricsSourceRow(l10n, data.lyricsLabel, data.openLyrics);
+  final lyricsRow = lyricsSourceRow(
+    l10n,
+    data.lyricsLabel,
+    data.openLyrics,
+    liveLabel: data.liveLyricsLabel,
+  );
   final aiRow = askAiRow(
     env,
     l10n.libraryMenuAskAiSong,

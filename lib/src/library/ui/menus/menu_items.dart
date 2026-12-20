@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show BuildContext, IconData;
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -43,14 +44,16 @@ MenuItemSpec showLyricsRow(AppLocalizations l10n, void Function() show) =>
 MenuItemSpec lyricsSourceRow(
   AppLocalizations l10n,
   String? label,
-  Future<bool> Function(BuildContext context)? open,
-) => open == null
+  Future<bool> Function(BuildContext context)? open, {
+  ValueListenable<String>? liveLabel,
+}) => open == null
     ? soonRow(MenuItemId.lyrics, KIcons.lyrics, l10n.playbackLyricsSource)
     : MenuItemSpec(
         MenuItemId.lyrics,
         icon: KIcons.lyrics,
         title: l10n.playbackLyricsSource,
         subtitle: label,
+        liveSubtitle: liveLabel,
         action: MenuAction.runOver(open),
       );
 
