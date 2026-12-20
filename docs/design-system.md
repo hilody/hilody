@@ -44,14 +44,19 @@ from `package:hilody/`. General Dart rules live in
     (`SelectionPickerPresentation.anchored`, `showKSortPopover`) stay anchored
     on both shells; question/confirmation dialogs opened from a sheet or menu
     (`SelectionPickerPresentation.dialog` / `showKDialog`) stay a centred dialog
-    on both shells and close their parent sheet rather than stacking over it.
+    on both shells so a second sheet never stacks over a sheet (some menu
+    confirmations close the menu first; in-flow confirmations such as
+    `showAlreadyInPlaylistDialog` open over the active sheet and return to it
+    on cancel).
   - **Stacked child sheets (mobile):** a sheet opened from another sheet (mobile
     layered-menu sub-pages via `KMenuSubSheetRoute`, or `showKSheet(stacked: true)`)
     pushes its own `KStackedSheetRoute` above the parent while the parent stays
     open and recedes behind it (Mochy-style):
     - **Rule:** a sheet opened from a sheet opens as a stacked child sheet
-      (`stacked: true`); confirmation / question dialogs (`showKDialog`) keep
-      closing the parent instead.
+      (`stacked: true`) — applied to layered menus and the lyrics source
+      modal/picker today, and extending to remaining sheet-from-sheet flows in
+      `5c-stack2`; confirmation / question dialogs (`showKDialog`) stay centred
+      dialogs instead.
     - **Parent recede:** anchored at top-centre, the parent scales to
       `KModal.sheetRecedeScale` (`0.9`), translates vertically so its top edge
       peeks `KModal.sheetPeekHeight` (`24 dp`, revealing the parent's grip) above
@@ -62,9 +67,11 @@ from `package:hilody/`. General Dart rules live in
       A stacked child caps its height at
       `screenHeight - topInset - KModal.sheetStatusBarGap (6 dp) - KModal.sheetPeekHeight (24 dp)`.
     - **In-place replacement:** `showKSheet(stacked: true, replace: oldRoute)`
-      replaces `oldRoute` by route identity (`Navigator.replace`) without
-      un-receding the parent underneath (no-op if `oldRoute` is no longer active
-      and current).
+      animates the incoming sheet in via `Navigator.pushReplacement` (instant
+      under reduced motion) after verifying `oldRoute` is still active and
+      current on the target navigator, keeping the parent smoothly receded
+      underneath (no-op returning `Future.value(null)` if `oldRoute` is no
+      longer active and current).
   - `showKSheet` applies `fixedHeight` and `maxHeightFraction` to the bottom
     sheet only; on desktop it opens `kShowDialogCard` bounded by `maxWidth`
     (default `KLayout.sheet`) and optional `desktopMaxHeight`.
