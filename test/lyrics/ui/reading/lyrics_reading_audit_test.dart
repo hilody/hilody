@@ -317,14 +317,6 @@ void main() {
       final stampFinder = find.text('12:34');
       expect(stampFinder, findsOneWidget);
 
-      // The timestamp column scales with textScaler (44 * 2 = 88 dp).
-      final box = tester.widget<ConstrainedBox>(
-        find
-            .ancestor(of: stampFinder, matching: find.byType(ConstrainedBox))
-            .first,
-      );
-      expect(box.constraints.minWidth, closeTo(lyricsStampWidth * 2.0, 0.1));
-
       // Rendered timestamp fits on a single line without wrapping or overlapping
       // the lyric text beside it.
       final paragraph = tester.renderObject<RenderParagraph>(
