@@ -6,23 +6,35 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_modal.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
+import 'k_menu_panel.dart';
 import 'k_menu_row.dart';
 
 class MenuLevel {
-  MenuLevel(this.page, {this.openerIndex});
+  MenuLevel(this.page, {this.openerId});
   final KMenuPage page;
-  final int? openerIndex;
+  final Object? openerId;
   double? lastAnchorTop;
-  final panelKey = GlobalKey();
-  final Map<int, MenuRowFocusNode> _nodes = {};
+  final panelKey = GlobalKey<KMenuPanelState>();
+  final Map<Object, MenuRowFocusNode> _nodes = {};
 
-  void attachRow(int index, MenuRowFocusNode node) => _nodes[index] = node;
+  void attachRow(Object rowId, MenuRowFocusNode node) => _nodes[rowId] = node;
 
-  void detachRow(int index, MenuRowFocusNode node) {
-    if (identical(_nodes[index], node)) _nodes.remove(index);
+  void detachRow(Object rowId, MenuRowFocusNode node) {
+    if (identical(_nodes[rowId], node)) _nodes.remove(rowId);
   }
 
-  MenuRowFocusNode? rowNode(int? index) => index == null ? null : _nodes[index];
+  MenuRowFocusNode? rowNode(Object? rowId) =>
+      rowId == null ? null : _nodes[rowId];
+
+  KMenuRow? rowById(Object? rowId) {
+    if (rowId == null) return null;
+    for (final group in page.groups) {
+      for (final row in group) {
+        if (menuRowId(row) == rowId) return row;
+      }
+    }
+    return null;
+  }
 }
 
 class KMenuLayers extends StatelessWidget {
@@ -170,7 +182,7 @@ class _BesideRow extends FlowDelegate {
               as RenderBox;
       final parent =
           panel.localToGlobal(Offset.zero, ancestor: flow) & panel.size;
-      final node = levels[i - 1].rowNode(levels[i].openerIndex);
+      final node = levels[i - 1].rowNode(levels[i].openerId);
       final rowContext = node?.context;
       final row = rowContext != null && rowContext.mounted
           ? rowContext.findRenderObject() as RenderBox?

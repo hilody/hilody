@@ -17,6 +17,11 @@ import 'k_menu_page.dart';
 
 export 'k_menu_page.dart';
 
+/// Stable identifier for a row across list changes and tile rebinding.
+/// Uses explicit [KMenuRow.key] when set; otherwise pairs [KMenuRow.opens]
+/// with [KMenuRow.title] so rows sharing a sub-page (or a title) stay distinct.
+Object menuRowId(KMenuRow row) => row.key ?? (row.opens, row.title);
+
 /// Distinguishes a row's main target from nested buttons and chips.
 class MenuRowFocusNode extends FocusNode {}
 
@@ -63,7 +68,7 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
   @override
   void didUpdateWidget(KMenuRowTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.row, widget.row)) {
+    if (menuRowId(oldWidget.row) != menuRowId(widget.row)) {
       oldWidget.onDetachNode?.call(_main);
       widget.onAttachNode?.call(_main);
     }

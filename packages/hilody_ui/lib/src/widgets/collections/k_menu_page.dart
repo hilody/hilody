@@ -37,6 +37,7 @@ class KMenuChip {
 /// is dimmed and inert.
 class KMenuRow {
   const KMenuRow({
+    this.key,
     required this.title,
     this.subtitle,
     this.icon,
@@ -59,6 +60,9 @@ class KMenuRow {
     this.liveSubtitle,
   });
 
+  /// Optional stable identifier when a page's rows can change while open or
+  /// when two rows share both [opens] and [title]. Defaults to `(opens, title)`.
+  final Object? key;
   final String title;
   final String? subtitle;
   final IconData? icon;

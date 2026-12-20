@@ -276,6 +276,258 @@ void main() {
     },
   );
 
+  testWidgets(
+    'desktop keeps opener anchor and focus after inserting a row above it',
+    (t) async {
+      final rows = <KMenuRow>[
+        const KMenuRow(title: 'More', opens: _sub),
+        const KMenuRow(title: 'Run'),
+        const KMenuRow(title: 'Tail'),
+      ];
+      await _open(t, desktop: true, page: KMenuPage(groups: [rows]));
+      await _key(t, LogicalKeyboardKey.enter);
+      expect(find.text('Child'), findsOneWidget);
+
+      rows.insert(0, const KMenuRow(title: 'Inserted'));
+      t.view.physicalSize = const Size(800, 800);
+      await t.pumpAndSettle();
+      t.view.physicalSize = const Size(1300, 800);
+      await t.pumpAndSettle();
+
+      final panels = find.byType(KMenuPanel);
+      final more = find.widgetWithText(KMenuRowTile, 'More');
+      final inserted = find.widgetWithText(KMenuRowTile, 'Inserted');
+      final tint = Theme.of(t.element(more)).colorScheme.secondaryContainer;
+      expect(find.text('Inserted'), findsOneWidget);
+      expect(find.text('Child'), findsOneWidget);
+      expect(t.getRect(panels.last).top, t.getTopLeft(more).dy);
+      expect(
+        find.descendant(
+          of: more,
+          matching: find.byWidgetPredicate(
+            (w) => w is Material && w.color == tint,
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: inserted,
+          matching: find.byWidgetPredicate(
+            (w) => w is Material && w.color == tint,
+          ),
+        ),
+        findsNothing,
+      );
+
+      await _key(t, LogicalKeyboardKey.escape);
+      expect(find.text('Child'), findsNothing);
+      expect(_ring(t, 'More'), isTrue);
+      expect(_ring(t, 'Inserted'), isFalse);
+
+      await _key(t, LogicalKeyboardKey.enter);
+      expect(find.text('Child'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'explicit KMenuRow.key keeps opener bound after rename and shift',
+    (t) async {
+      final rows = <KMenuRow>[
+        const KMenuRow(key: 'more-id', title: 'More', opens: _sub),
+        const KMenuRow(title: 'Run'),
+      ];
+      await _open(t, desktop: true, page: KMenuPage(groups: [rows]));
+      await _key(t, LogicalKeyboardKey.enter);
+      expect(find.text('Child'), findsOneWidget);
+
+      rows[0] = const KMenuRow(key: 'more-id', title: 'Renamed', opens: _sub);
+      rows.insert(0, const KMenuRow(title: 'Inserted'));
+      t.view.physicalSize = const Size(800, 800);
+      await t.pumpAndSettle();
+      t.view.physicalSize = const Size(1300, 800);
+      await t.pumpAndSettle();
+
+      final panels = find.byType(KMenuPanel);
+      final renamed = find.widgetWithText(KMenuRowTile, 'Renamed');
+      expect(find.text('Child'), findsOneWidget);
+      expect(t.getRect(panels.last).top, t.getTopLeft(renamed).dy);
+
+      await _key(t, LogicalKeyboardKey.escape);
+      expect(find.text('Child'), findsNothing);
+      expect(_ring(t, 'Renamed'), isTrue);
+      await _key(t, LogicalKeyboardKey.enter);
+      expect(find.text('Child'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'removing the opener row while its child is open closes the child and focuses the menu',
+    (t) async {
+      final rows = <KMenuRow>[
+        const KMenuRow(title: 'More', opens: _sub),
+        const KMenuRow(title: 'Run'),
+        const KMenuRow(title: 'Tail'),
+      ];
+      await _open(t, desktop: true, page: KMenuPage(groups: [rows]));
+      await _key(t, LogicalKeyboardKey.enter);
+      expect(find.text('Child'), findsOneWidget);
+
+      rows.removeAt(0);
+      t.view.physicalSize = const Size(800, 800);
+      await t.pumpAndSettle();
+      t.view.physicalSize = const Size(1300, 800);
+      await t.pumpAndSettle();
+
+      expect(find.text('More'), findsNothing);
+      expect(find.text('Child'), findsNothing);
+      expect(find.byType(Dialog), findsOneWidget);
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'KLayeredMenu');
+      expect(_ring(t, 'Run'), isFalse);
+
+      await _key(t, LogicalKeyboardKey.arrowDown);
+      expect(_ring(t, 'Run'), isTrue);
+      await _key(t, LogicalKeyboardKey.escape);
+      expect(find.byType(Dialog), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Esc scrolls a mounted off-screen opener back into view and focuses it',
+    (t) async {
+      await _open(
+        t,
+        desktop: true,
+        keyboard: false,
+        page: KMenuPage(
+          groups: [
+            [
+              for (var i = 0; i < 60; i++)
+                KMenuRow(title: 'Row $i', opens: _sub),
+            ],
+          ],
+        ),
+      );
+      final panels = find.byType(KMenuPanel);
+      final opener = find.widgetWithText(KMenuRowTile, 'Row 5');
+      await t.tap(opener, kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      final parentCenter = t.getCenter(panels.first);
+      t.binding.handlePointerEvent(pointer.hover(parentCenter));
+      t.binding.handlePointerEvent(pointer.scroll(const Offset(0, 350)));
+      await t.pumpAndSettle();
+      // Still mounted in cacheExtent, but scrolled above the visible viewport.
+      final cachedOpener = find.widgetWithText(
+        KMenuRowTile,
+        'Row 5',
+        skipOffstage: false,
+      );
+      expect(cachedOpener, findsOneWidget);
+      expect(opener, findsNothing);
+      expect(
+        t.getRect(cachedOpener).bottom,
+        lessThanOrEqualTo(t.getRect(panels.first).top),
+      );
+
+      await _key(t, LogicalKeyboardKey.escape);
+      expect(find.text('Child'), findsNothing);
+      final panelRect = t.getRect(panels.first);
+      final rowRect = t.getRect(opener);
+      expect(rowRect.top, greaterThanOrEqualTo(panelRect.top));
+      expect(rowRect.bottom, lessThanOrEqualTo(panelRect.bottom));
+      expect(_ring(t, 'Row 5'), isTrue);
+
+      await _key(t, LogicalKeyboardKey.enter);
+      expect(find.text('Child'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Esc scrolls a recycled opener back into view and focuses it', (
+    t,
+  ) async {
+    await _open(
+      t,
+      desktop: true,
+      keyboard: false,
+      page: KMenuPage(
+        groups: [
+          [for (var i = 0; i < 60; i++) KMenuRow(title: 'Row $i', opens: _sub)],
+        ],
+      ),
+    );
+    final panels = find.byType(KMenuPanel);
+    final opener = find.widgetWithText(KMenuRowTile, 'Row 5');
+    await t.tap(opener, kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+
+    final pointer = TestPointer(1, PointerDeviceKind.mouse);
+    final parentCenter = t.getCenter(panels.first);
+    t.binding.handlePointerEvent(pointer.hover(parentCenter));
+    t.binding.handlePointerEvent(pointer.scroll(const Offset(0, 1250)));
+    await t.pumpAndSettle();
+    expect(find.text('Row 5'), findsNothing);
+
+    await _key(t, LogicalKeyboardKey.escape);
+    expect(find.text('Child'), findsNothing);
+    expect(opener, findsOneWidget);
+    final panelRect = t.getRect(panels.first);
+    final rowRect = t.getRect(opener);
+    expect(rowRect.top, greaterThanOrEqualTo(panelRect.top));
+    expect(rowRect.bottom, lessThanOrEqualTo(panelRect.bottom));
+    expect(_ring(t, 'Row 5'), isTrue);
+
+    await _key(t, LogicalKeyboardKey.enter);
+    expect(find.text('Child'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Esc jumps immediately to a recycled opener with reduced motion',
+    (t) async {
+      await _open(
+        t,
+        desktop: true,
+        reduce: true,
+        keyboard: false,
+        page: KMenuPage(
+          groups: [
+            [
+              for (var i = 0; i < 60; i++)
+                KMenuRow(title: 'Row $i', opens: _sub),
+            ],
+          ],
+        ),
+      );
+      final panels = find.byType(KMenuPanel);
+      final opener = find.widgetWithText(KMenuRowTile, 'Row 5');
+      await t.tap(opener, kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      final parentCenter = t.getCenter(panels.first);
+      t.binding.handlePointerEvent(pointer.hover(parentCenter));
+      t.binding.handlePointerEvent(pointer.scroll(const Offset(0, 1250)));
+      await t.pumpAndSettle();
+      expect(find.text('Row 5'), findsNothing);
+
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pump();
+      await t.pump();
+      await t.pump();
+      expect(find.text('Child'), findsNothing);
+      expect(opener, findsOneWidget);
+      final panelRect = t.getRect(panels.first);
+      final rowRect = t.getRect(opener);
+      expect(rowRect.top, greaterThanOrEqualTo(panelRect.top));
+      expect(rowRect.bottom, lessThanOrEqualTo(panelRect.bottom));
+      expect(_ring(t, 'Row 5'), isTrue);
+
+      await _key(t, LogicalKeyboardKey.enter);
+      expect(find.text('Child'), findsOneWidget);
+    },
+  );
+
   for (final distance in [210.0, 100.0]) {
     testWidgets(
       'sheet recovers when form factor changes mid-drag ($distance dp)',

@@ -1,8 +1,12 @@
+import 'dart:async' show Completer, unawaited;
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_layout.dart';
+import '../../tokens/k_motion.dart';
 import '../k_modal_close_once.dart';
 import '../k_modal_surface.dart';
 import '../k_row_edges.dart';
@@ -72,41 +76,169 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   late final List<MenuLevel> _stack = [MenuLevel(widget.root)];
   late bool _keyboard = widget.viaKeyboard;
   final _wrapper = FocusNode(debugLabel: 'KLayeredMenu', skipTraversal: true);
+  int _navGeneration = 0;
+  bool _pruneScheduled = false;
 
-  void _push(MenuLevel source, KMenuRow row, int openerIndex) {
+  void _push(MenuLevel source, KMenuRow row) {
     if (closing || row.opens == null || !identical(_stack.last, source)) return;
-    setState(() => _stack.add(MenuLevel(row.opens!, openerIndex: openerIndex)));
+    setState(() => _stack.add(MenuLevel(row.opens!, openerId: menuRowId(row))));
     _focusAfterNavigation();
   }
 
   void _back() {
     if (_stack.length == 1 || closing) return;
-    final openerIndex = _stack.last.openerIndex;
+    final openerId = _stack.last.openerId;
     setState(() => _stack.removeLast());
-    _focusAfterNavigation(_stack.last, openerIndex);
+    _focusAfterNavigation(_stack.last, openerId);
+  }
+
+  int? _firstMissingOpenerLevel() {
+    for (var i = 1; i < _stack.length; i++) {
+      final opener = _stack[i - 1].rowById(_stack[i].openerId);
+      if (opener == null || opener.opens == null) return i;
+    }
+    return null;
+  }
+
+  void _schedulePruneIfNeeded() {
+    if (_pruneScheduled || _firstMissingOpenerLevel() == null) return;
+    _pruneScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pruneScheduled = false;
+      if (!mounted || closing) return;
+      final missing = _firstMissingOpenerLevel();
+      if (missing == null) return;
+      setState(() => _stack.removeRange(missing, _stack.length));
+      _focusMenu();
+    });
+  }
+
+  void _focusMenu() {
+    final gen = ++_navGeneration;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || closing || gen != _navGeneration) return;
+      _wrapper.requestFocus();
+    });
   }
 
   Iterable<MenuRowFocusNode> get _rows => _wrapper.descendants
       .whereType<MenuRowFocusNode>()
       .where((node) => node.canRequestFocus);
 
-  void _focusAfterNavigation([MenuLevel? level, int? openerIndex]) {
+  void _focusAfterNavigation([MenuLevel? level, Object? openerId]) {
+    final gen = ++_navGeneration;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (_keyboard) {
-        final target = identical(level, _stack.last)
-            ? level?.rowNode(openerIndex)
-            : null;
-        final row = target ?? _rows.firstOrNull;
+      if (!mounted || closing || gen != _navGeneration) return;
+      if (!_keyboard) {
+        _wrapper.requestFocus();
+        return;
+      }
+      if (level == null) {
+        final row = _rows.firstOrNull;
         if (row != null &&
             row.context?.mounted == true &&
             row.canRequestFocus) {
           row.requestFocus();
           return;
         }
+        _wrapper.requestFocus();
+        return;
       }
-      _wrapper.requestFocus();
+      if (!identical(level, _stack.last) || level.rowById(openerId) == null) {
+        _wrapper.requestFocus();
+        return;
+      }
+      _revealAndFocus(level, openerId!, gen);
     });
+  }
+
+  void _revealAndFocus(MenuLevel level, Object openerId, int gen) {
+    final node = level.rowNode(openerId);
+    final rowContext = node?.context;
+    if (node != null &&
+        rowContext != null &&
+        rowContext.mounted &&
+        node.canRequestFocus &&
+        _isRowVisible(rowContext)) {
+      node.requestFocus();
+      return;
+    }
+    _wrapper.requestFocus();
+    unawaited(_scrollAndFocusRow(level, openerId, gen));
+  }
+
+  Future<void> _scrollAndFocusRow(
+    MenuLevel level,
+    Object openerId,
+    int gen,
+  ) async {
+    bool active() =>
+        mounted &&
+        !closing &&
+        gen == _navGeneration &&
+        _keyboard &&
+        identical(level, _stack.last);
+
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    final duration = reduce ? Duration.zero : KMotion.fast;
+
+    for (var attempt = 0; attempt < 4; attempt++) {
+      if (!active()) return;
+      final existing = level.rowNode(openerId);
+      if (existing?.context?.mounted == true) break;
+      final panel = level.panelKey.currentState;
+      if (panel == null) return;
+      final moved = await panel.scrollTowardRow(
+        openerId,
+        duration: duration,
+        curve: KMotion.dialogCurve,
+      );
+      if (!moved || !active()) return;
+      await _nextFrame();
+    }
+
+    if (!active()) return;
+    final node = level.rowNode(openerId);
+    final rowContext = node?.context;
+    if (node == null || rowContext == null || !rowContext.mounted) {
+      _wrapper.requestFocus();
+      return;
+    }
+    await Scrollable.ensureVisible(
+      rowContext,
+      alignment: 0.5,
+      duration: duration,
+      curve: KMotion.dialogCurve,
+    );
+    if (!active()) return;
+    final target = level.rowNode(openerId);
+    if (target != null &&
+        target.context?.mounted == true &&
+        target.canRequestFocus) {
+      target.requestFocus();
+    } else {
+      _wrapper.requestFocus();
+    }
+  }
+
+  bool _isRowVisible(BuildContext rowContext) {
+    final box = rowContext.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached || !box.hasSize) return false;
+    final viewport = RenderAbstractViewport.maybeOf(box) as RenderBox?;
+    if (viewport == null || !viewport.attached || !viewport.hasSize) {
+      return true;
+    }
+    final rect = box.localToGlobal(Offset.zero, ancestor: viewport) & box.size;
+    return rect.top >= -0.5 && rect.bottom <= viewport.size.height + 0.5;
+  }
+
+  Future<void> _nextFrame() {
+    final completer = Completer<void>();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!completer.isCompleted) completer.complete();
+    });
+    WidgetsBinding.instance.scheduleFrame();
+    return completer.future;
   }
 
   @override
@@ -141,7 +273,10 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     }
     final down = key == LogicalKeyboardKey.arrowDown;
     final up = key == LogicalKeyboardKey.arrowUp;
-    if (down || up || key == LogicalKeyboardKey.tab) _keyboard = true;
+    if (down || up || key == LogicalKeyboardKey.tab) {
+      _keyboard = true;
+      _navGeneration++;
+    }
     if (!(down || up) || !node.hasPrimaryFocus) return KeyEventResult.ignored;
     final rows = _rows;
     if (rows.isEmpty) return KeyEventResult.ignored;
@@ -189,18 +324,20 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       onStay: (effect) {
         if (selectLevel()) effect();
       },
-      onOpen: (row, rowIndex) {
-        if (selectLevel()) _push(level, row, rowIndex);
+      onOpen: (row) {
+        if (selectLevel()) _push(level, row);
       },
-      openRowIndex: child?.openerIndex,
+      openRowId: child?.openerId,
       onAttachRowNode: level.attachRow,
       onDetachRowNode: level.detachRow,
+      onOpenRowMissing: _schedulePruneIfNeeded,
       autofocus: index == 0 && widget.viaKeyboard,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    _schedulePruneIfNeeded();
     final sub = _stack.length > 1;
     return PopScope(
       canPop: !sub,

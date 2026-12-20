@@ -21,9 +21,10 @@ class KMenuPanel extends StatefulWidget {
     required this.onActivate,
     required this.onOpen,
     required this.onStay,
-    required this.openRowIndex,
+    required this.openRowId,
     required this.onAttachRowNode,
     required this.onDetachRowNode,
+    this.onOpenRowMissing,
     required this.autofocus,
   });
 
@@ -33,18 +34,46 @@ class KMenuPanel extends StatefulWidget {
   final VoidCallback? onHeader;
   final ValueChanged<VoidCallback> onActivate;
   final ValueChanged<VoidCallback> onStay;
-  final void Function(KMenuRow, int) onOpen;
-  final int? openRowIndex;
-  final void Function(int, MenuRowFocusNode) onAttachRowNode;
-  final void Function(int, MenuRowFocusNode) onDetachRowNode;
+  final ValueChanged<KMenuRow> onOpen;
+  final Object? openRowId;
+  final void Function(Object, MenuRowFocusNode) onAttachRowNode;
+  final void Function(Object, MenuRowFocusNode) onDetachRowNode;
+  final VoidCallback? onOpenRowMissing;
   final bool autofocus;
 
   @override
-  State<KMenuPanel> createState() => _KMenuPanelState();
+  State<KMenuPanel> createState() => KMenuPanelState();
 }
 
-class _KMenuPanelState extends State<KMenuPanel> {
+class KMenuPanelState extends State<KMenuPanel> {
   final _scroll = ScrollController(keepScrollOffset: false);
+
+  /// Moves the lazy list toward [rowId] when its tile has been recycled so the
+  /// tile mounts and [Scrollable.ensureVisible] can align it precisely.
+  Future<bool> scrollTowardRow(
+    Object rowId, {
+    required Duration duration,
+    required Curve curve,
+  }) async {
+    if (!_scroll.hasClients) return false;
+    final located = _locateItem(widget.page, rowId);
+    if (located == null) return false;
+    final (itemIndex, itemCount) = located;
+    if (itemCount <= 0) return false;
+    final p = _scroll.position;
+    final perItem = (p.maxScrollExtent + p.viewportDimension) / itemCount;
+    final target = (itemIndex * perItem - p.viewportDimension / 2).clamp(
+      p.minScrollExtent,
+      p.maxScrollExtent,
+    );
+    if ((target - p.pixels).abs() < 0.5) return false;
+    if (duration == Duration.zero) {
+      _scroll.jumpTo(target);
+    } else {
+      await _scroll.animateTo(target, duration: duration, curve: curve);
+    }
+    return true;
+  }
 
   @override
   void dispose() {
@@ -136,6 +165,7 @@ class _KMenuPanelState extends State<KMenuPanel> {
     ];
     var first = widget.autofocus;
     var count = 0;
+    var openRowFound = false;
     for (final card in _mergeCards(page.groups)) {
       if (count > 0) items.add(const KGap(KSpace.x2));
       final children = <Widget>[];
@@ -161,17 +191,20 @@ class _KMenuPanelState extends State<KMenuPanel> {
           );
         }
         for (final row in page.groups[index]) {
-          final rowIndex = count++;
+          count++;
+          final rowId = menuRowId(row);
+          final isOpen = rowId == widget.openRowId && row.opens != null;
+          if (isOpen) openRowFound = true;
           children.add(
             KMenuRowTile(
               row: row,
               autofocus: first && row.active,
-              open: !mobile && rowIndex == widget.openRowIndex,
+              open: !mobile && isOpen,
               onActivate: widget.onActivate,
-              onOpen: () => widget.onOpen(row, rowIndex),
+              onOpen: () => widget.onOpen(row),
               onStay: widget.onStay,
-              onAttachNode: (node) => widget.onAttachRowNode(rowIndex, node),
-              onDetachNode: (node) => widget.onDetachRowNode(rowIndex, node),
+              onAttachNode: (node) => widget.onAttachRowNode(rowId, node),
+              onDetachNode: (node) => widget.onDetachRowNode(rowId, node),
             ),
           );
           if (row.active) first = false;
@@ -209,6 +242,9 @@ class _KMenuPanelState extends State<KMenuPanel> {
         );
       }
     }
+    if (widget.openRowId != null && !openRowFound) {
+      widget.onOpenRowMissing?.call();
+    }
     return ListView.builder(
       controller: _scroll,
       shrinkWrap: count <= _lazyFrom,
@@ -222,6 +258,37 @@ class _KMenuPanelState extends State<KMenuPanel> {
   }
 
   static const _lazyFrom = 24;
+}
+
+/// Returns `(itemIndex, itemCount)` in the panel's `ListView` for [rowId],
+/// matching the exact card-merging and lazy-slicing layout of `_body`.
+(int, int)? _locateItem(KMenuPage page, Object rowId) {
+  var itemCount = page.note == null ? 0 : 1;
+  var seenRows = 0;
+  int? found;
+  for (final card in _mergeCards(page.groups)) {
+    if (seenRows > 0) itemCount++;
+    var cardChildren = 0;
+    int? rowPosInCard;
+    for (final index in card) {
+      if (page.groupTitles.elementAtOrNull(index) != null) cardChildren++;
+      for (final row in page.groups[index]) {
+        if (found == null && rowPosInCard == null && menuRowId(row) == rowId) {
+          rowPosInCard = cardChildren;
+        }
+        cardChildren++;
+        seenRows++;
+      }
+    }
+    if (cardChildren > KMenuPanelState._lazyFrom) {
+      if (rowPosInCard != null) found = itemCount + rowPosInCard;
+      itemCount += cardChildren;
+    } else {
+      if (rowPosInCard != null) found = itemCount;
+      itemCount += 1;
+    }
+  }
+  return found == null ? null : (found, itemCount);
 }
 
 /// Keep group indices so headings survive a merge and never count as rows.
