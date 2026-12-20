@@ -429,6 +429,12 @@ void main() {
     test('formats dB with U+2212 minus, plus for positive, and 0 for -0', () {
       expect(formatReplayGainDb(-7.21, 'vi'), '\u22127,2');
       expect(formatReplayGainDb(-7.21, 'en'), '\u22127.2');
+      expect(formatReplayGainDb(-7.25, 'vi'), '\u22127,3');
+      expect(formatReplayGainDb(-7.25, 'en'), '\u22127.3');
+      expect(formatReplayGainDb(-0.05, 'vi'), '\u22120,1');
+      expect(formatReplayGainDb(-0.05, 'en'), '\u22120.1');
+      expect(formatReplayGainDb(0.05, 'vi'), '+0,1');
+      expect(formatReplayGainDb(0.05, 'en'), '+0.1');
       expect(formatReplayGainDb(1.52, 'vi'), '+1,5');
       expect(formatReplayGainDb(1.52, 'en'), '+1.5');
       expect(formatReplayGainDb(0.0, 'vi'), '0,0');
@@ -453,6 +459,25 @@ void main() {
         _rows(_groups(trackOnly, l10n: _en))[InfoRowId.replayGain]!.copyText,
         'Track \u22127.2 dB',
       );
+
+      final albumOnly = fullDetails(
+        rgTrackGain: null,
+        rgTrackKind: null,
+        rgTrackPeak: null,
+        rgAlbumGain: -6.83,
+        rgAlbumKind: ReplayGainKind.rg,
+        rgAlbumPeak: null,
+      );
+      final albumOnlyVi = _rows(
+        _groups(albumOnly, l10n: _vi),
+      )[InfoRowId.replayGain]!;
+      expect(albumOnlyVi.value, 'Album\u00A0\u22126,8\u00A0dB');
+      expect(albumOnlyVi.copyText, 'Album \u22126,8 dB');
+      final albumOnlyEn = _rows(
+        _groups(albumOnly, l10n: _en),
+      )[InfoRowId.replayGain]!;
+      expect(albumOnlyEn.value, 'Album\u00A0\u22126.8\u00A0dB');
+      expect(albumOnlyEn.copyText, 'Album \u22126.8 dB');
 
       final r128Both = fullDetails(
         rgTrackGain: -10.0,
