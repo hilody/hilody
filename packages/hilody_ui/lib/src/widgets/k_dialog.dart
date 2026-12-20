@@ -32,6 +32,7 @@ Future<T?> showKDialog<T>(
     builder: (context) {
       final dialogTheme = DialogTheme.of(context);
       final recedeT = KDialogRecedeScope.progressOf(context);
+      final contentOpacity = KDialogRecedeScope.contentOpacityOf(context);
       final baseBg =
           dialogTheme.backgroundColor ??
           Theme.of(context).colorScheme.surfaceContainerHigh;
@@ -42,18 +43,29 @@ Future<T?> showKDialog<T>(
               KModal.dialogRecedeSurface(Theme.of(context).colorScheme),
               recedeT,
             );
-      return KRowEdgesScope(
-        edges: KRowEdges.inset,
-        // Tight width inside Dialog's inset padding keeps AlertDialog from
-        // shrinking to its IntrinsicWidth; Dialog clamps it on narrow screens.
-        child: DialogTheme(
-          data: dialogTheme.copyWith(
-            backgroundColor: bg,
-            constraints: BoxConstraints.tightFor(width: maxWidth),
-          ),
-          child: Builder(builder: builder),
+      // Tight width inside Dialog's inset padding keeps AlertDialog from
+      // shrinking to its IntrinsicWidth; Dialog clamps it on narrow screens.
+      Widget content = DialogTheme(
+        data: dialogTheme.copyWith(
+          backgroundColor: bg,
+          constraints: BoxConstraints.tightFor(width: maxWidth),
         ),
+        child: Builder(builder: builder),
       );
+      if (recedeT > 0 && bg != null) {
+        // Blend interior pixels toward the opaque receded surface with alpha
+        // `1 - contentOpacity` via srcATop: transparent pixels outside the card
+        // stay untouched, card surface pixels stay exact opaque `bg`, and
+        // interior text/controls/images fade to `contentOpacity` (55% at rest).
+        content = ColorFiltered(
+          colorFilter: ColorFilter.mode(
+            bg.withValues(alpha: 1.0 - contentOpacity),
+            BlendMode.srcATop,
+          ),
+          child: content,
+        );
+      }
+      return KRowEdgesScope(edges: KRowEdges.inset, child: content);
     },
   );
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/custom_covers_store.dart';
 import 'package:hilody/src/library/domain/covers/cover_choice.dart';
@@ -694,4 +695,71 @@ void main() {
       throwsAssertionError,
     );
   });
+
+  uiTest(
+    'P2 desktop: Edit playlist (showKDialog parent) dims interior to 55% while retaining surface color when Change cover opens',
+    (t) async {
+      final h = await PlaylistUiHarness.pump(t, width: 1280);
+      final l10n = h.l10n(t);
+      final src = await seedPlaylist(t, h);
+      await _open(t, h, src);
+
+      final alert = find.byType(AlertDialog);
+      expect(alert, findsOneWidget);
+      final scheme = Theme.of(t.element(alert)).colorScheme;
+      final editDimFilter = find.ancestor(
+        of: alert,
+        matching: find.byType(ColorFiltered),
+      );
+      expect(editDimFilter, findsNothing);
+
+      await t.tap(find.text(l10n.playlistCoverChoose));
+      await t.pumpAndSettle();
+
+      final dimBarriers = t
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .where((b) => (b.color?.a ?? 0) > 0.01)
+          .toList();
+      expect(dimBarriers, hasLength(1));
+
+      expect(
+        DialogTheme.of(t.element(alert)).backgroundColor,
+        equals(KModal.dialogRecedeSurface(scheme)),
+      );
+      final scale = t
+          .widget<Transform>(
+            find.ancestor(of: alert, matching: find.byType(Transform)).first,
+          )
+          .transform
+          .storage[0];
+      expect(scale, closeTo(KModal.dialogRecedeScale, 0.001));
+
+      expect(editDimFilter, findsOneWidget);
+      expect(
+        t.widget<ColorFiltered>(editDimFilter).colorFilter,
+        equals(
+          ColorFilter.mode(
+            KModal.dialogRecedeSurface(scheme)
+                .withValues(alpha: 1.0 - KModal.dialogRecedeOpacity),
+            BlendMode.srcATop,
+          ),
+        ),
+      );
+
+      // Esc closes Change cover only and restores Edit playlist to full opacity.
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(editDimFilter, findsNothing);
+      final restoredScale = t
+          .widget<Transform>(
+            find.ancestor(of: alert, matching: find.byType(Transform)).first,
+          )
+          .transform
+          .storage[0];
+      expect(restoredScale, closeTo(1.0, 0.001));
+
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+    },
+  );
 }
