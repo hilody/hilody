@@ -7,6 +7,7 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
+import 'package:hilody/src/library/domain/browse/menu_targets.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
@@ -71,12 +72,10 @@ OnlineMenuFacts _facts(
   TrackSourceState state,
   OnlineSongLinks? links, {
   String name = 'Audius',
-  bool linkLoading = false,
 }) => OnlineMenuFacts(
   state: state,
   sourceName: name,
   links: links,
-  linkLoading: linkLoading,
   openLink: (BuildContext _, String url) async => _opened.add(url),
 );
 
@@ -209,6 +208,72 @@ void main() {
       rowOf(ownAlbum, MenuItemId.goTo).action,
       MenuAction.go(LibraryLocations.artist(ArtistKey(groupKey('The Weeknd')))),
     );
+  });
+
+  test('in-library online song with albumKey and empty title keeps Album destination with untitled fallback', () {
+    final key = albumKeyOf('After Hours', 'The Weeknd');
+    final info = TrackInfo(
+      id: TrackId(1),
+      title: 'Blinding Lights',
+      status: TrackAvailability.remote,
+      relPath: 'x',
+      artist: 'The Weeknd',
+      album: '',
+      durationMs: 200000,
+      remote: const RemoteTrackInfo(
+        sourceId: 2,
+        installId: 'audius',
+        locator: 'x',
+      ),
+    );
+    final withArtist = buildSongMenu(
+      SongMenuData(
+        info: info,
+        links: TrackLinks(
+          albumKey: key,
+          albumTitle: '',
+          artists: [ArtistRef(ArtistKey(groupKey('The Weeknd')), 'The Weeknd')],
+          albumArtists: const [],
+          folder: null,
+          sourceName: 'Audius',
+        ),
+        favorite: false,
+        selected: false,
+        inLibrary: true,
+        online: _facts(TrackSourceState.available, _full),
+      ),
+      const MenuOrigin.list(),
+      env(),
+    );
+    final goRows = withArtist.pages[goToPageKey]!.groups.single;
+    expect(goRows.first.title, l10n.libraryMenuUntitledAlbum);
+    expect(goRows.first.action, MenuAction.go(LibraryLocations.album(key)));
+
+    // Sole destination when artist is also missing -> direct Go to album row.
+    final soleAlbum = buildSongMenu(
+      SongMenuData(
+        info: info,
+        links: TrackLinks(
+          albumKey: key,
+          albumTitle: '',
+          artists: const [],
+          albumArtists: const [],
+          folder: null,
+          sourceName: 'Audius',
+        ),
+        favorite: false,
+        selected: false,
+        inLibrary: true,
+        online: _facts(TrackSourceState.available, _full),
+      ),
+      const MenuOrigin.list(),
+      env(),
+    );
+    final goRow = rowOf(soleAlbum, MenuItemId.goTo);
+    expect(goRow.page, isNull);
+    expect(goRow.title, l10n.libraryMenuGoAlbum);
+    expect(goRow.subtitle, l10n.libraryMenuUntitledAlbum);
+    expect(goRow.action, MenuAction.go(LibraryLocations.album(key)));
   });
 
   test('not-in-library Go to sub-page opens the plugin pages with the name as extra', () {

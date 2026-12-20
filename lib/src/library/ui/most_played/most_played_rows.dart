@@ -3,7 +3,6 @@ import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/play_context.dart';
-import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_lines.dart';
 import '../../../media/domain/track_playable.dart';
 import '../../domain/history/history_models.dart';
@@ -11,6 +10,7 @@ import '../browse/library_list_scaffold.dart' show libraryRowGutter;
 import '../history/history_locations.dart';
 import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
+import '../menus/song_menu_header.dart';
 import '../songs/song_tile.dart';
 
 /// The ranked songs as a list of rows. [entries] are in rank order; a tap on
@@ -115,17 +115,10 @@ class MostPlayedRow extends StatelessWidget {
     MenuItemSpec history,
   ) =>
       ({required viaKeyboard}) => openMenu(context, (container, env) async {
-        final info = entry.track;
         return MenuSpec(
-          header: MenuHeader(
-            image: MenuImage.track,
-            title: info.title,
-            subtitle: [
-              trackArtistLine(info),
-              env.l10n.historyMenuMissing,
-            ].where((s) => s.isNotEmpty).join(' · '),
-            // Not in the library: the placeholder, no cover.
-            art: TrackArt.local(coverKey: null, seed: info.coverSeed),
+          header: missingSongMenuHeader(
+            entry.track,
+            note: env.l10n.historyMenuMissing,
           ),
           groups: [
             [history],

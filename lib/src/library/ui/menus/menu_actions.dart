@@ -28,10 +28,6 @@ sealed class MenuAction {
   /// Puts [text] on the clipboard.
   const factory MenuAction.copy(String text) = CopyAction;
 
-  /// Puts the text returned by [read] on the clipboard (for a row whose value
-  /// resolved after the menu opened, such as an async plugin web link).
-  const factory MenuAction.copyLive(String? Function() read) = CopyLiveAction;
-
   /// Shows the file or folder at [path] in the file manager.
   const factory MenuAction.reveal(String path) = RevealAction;
 
@@ -122,18 +118,6 @@ class CopyAction extends MenuAction {
 
   @override
   int get hashCode => text.hashCode;
-}
-
-class CopyLiveAction extends MenuAction {
-  const CopyLiveAction(this.read);
-  final String? Function() read;
-
-  @override
-  bool operator ==(Object other) =>
-      other is CopyLiveAction && other.read == read;
-
-  @override
-  int get hashCode => read.hashCode;
 }
 
 class RevealAction extends MenuAction {

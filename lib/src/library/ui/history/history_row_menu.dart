@@ -2,11 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../media/domain/track_art.dart';
-import '../../../media/domain/track_lines.dart';
 import '../../domain/history/history_models.dart';
 import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
+import '../menus/song_menu_header.dart';
 import 'history_locations.dart';
 import 'history_remove_toast.dart';
 
@@ -41,17 +40,10 @@ Future<void> Function({required bool viaKeyboard}) missingPlayMenu(
   HistoryPlay play,
 ) =>
     ({required bool viaKeyboard}) => openMenu(context, (container, env) async {
-      final info = play.track;
       return MenuSpec(
-        header: MenuHeader(
-          image: MenuImage.track,
-          title: info.title,
-          subtitle: [
-            trackArtistLine(info),
-            env.l10n.historyMenuMissing,
-          ].where((s) => s.isNotEmpty).join(' · '),
-          // Not in the library: the placeholder, no cover.
-          art: TrackArt.local(coverKey: null, seed: info.coverSeed),
+        header: missingSongMenuHeader(
+          play.track,
+          note: env.l10n.historyMenuMissing,
         ),
         groups: [historyRowMenuItems(env.l10n, play)],
       );

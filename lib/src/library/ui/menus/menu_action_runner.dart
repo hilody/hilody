@@ -110,11 +110,6 @@ class MenuActionRunner {
         );
       case CopyAction(:final text):
         await _copyText(text);
-      case CopyLiveAction(:final read):
-        final text = read()?.trim();
-        if (text != null && text.isNotEmpty) {
-          await _copyText(text);
-        }
       case RevealAction(:final path):
         final message = _l10n.libraryMenuRevealFailed;
         await _guard('revealing $path', message, () async {

@@ -488,15 +488,6 @@
       }
     }
   },
-  "libraryMenuCopyFieldLinkLoading": "{source} link · loading…",
-  "@libraryMenuCopyFieldLinkLoading": {
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "libraryMenuCopyFieldLinkLoadingGeneric": "Link · loading…",
   "libraryMenuCopyFieldAlbumName": "Album name",
   "libraryMenuCopyFieldArtistAlbum": "Artist – Album",
   "libraryMenuCopyFieldArtistName": "Artist name",

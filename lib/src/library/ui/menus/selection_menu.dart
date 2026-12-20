@@ -52,7 +52,6 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
   final bar = collectionActionBar(
     ids: data.ids,
     favoriteOn: data.allFavorite,
-    favoriteClosesWhenOn: hasRemote,
     playlistDisabledReason: l10n.libraryMenuBarInSelectionBar,
   );
 
@@ -104,5 +103,6 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
     advanced: advanced,
     queueIds: data.ids,
     actionBar: bar,
+    favoriteClosesWhenOn: hasRemote,
   );
 }

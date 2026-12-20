@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:hilody_ui/hilody_ui.dart';
 
@@ -11,6 +10,7 @@ import '../library_locations.dart';
 import '../membership/remove_from_library_flow.dart';
 import 'copy_menu.dart';
 import 'go_to_menu.dart';
+import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
 import 'menu_origin.dart';
@@ -26,8 +26,6 @@ class OnlineMenuFacts {
     required this.sourceName,
     required this.openLink,
     this.links,
-    this.linkLoading = false,
-    this.liveLink,
   });
 
   /// Whether the source can play the song now.
@@ -39,14 +37,6 @@ class OnlineMenuFacts {
   /// The pages and web link of the song; null when the port is missing, failed
   /// or took too long (the linked rows are then left out).
   final OnlineSongLinks? links;
-
-  /// True while the web link is still being fetched (≤ 3 s) and no stored URL
-  /// is known yet.
-  final bool linkLoading;
-
-  /// Optional live link stream when the link fetch is still in flight while
-  /// the menu is open.
-  final ValueListenable<CopyLinkState>? liveLink;
 
   /// Open the web link; the link is the argument.
   final Future<void> Function(BuildContext context, String url) openLink;
@@ -63,9 +53,9 @@ class OnlineMenuFacts {
 /// - Group 3 (This item): Lyrics source, Select (when no bar)
 /// - Group 3b (Go to + Copy): consolidated Go to (library destinations when
 ///   [inLibrary], plugin pages when outside library) + Copy (cloud copies only
-///   title / artist / album; plugin keeps stored `remote.webUrl` even when
-///   removed or links have not arrived yet, and shows a skeleton Link row while
-///   fetching ≤ 3 s).
+///   title / artist / album; plugin uses `links.webLink` when fetched before
+///   opening, falls back to stored `remote.webUrl`, and omits Link when neither
+///   exists).
 /// - Group 4 (Advanced ›): A1 Source ("Open on <source>" for plugins),
 ///   A4 Remove ("Remove from library" when [inLibrary])
 /// - Action bar (5 slots) when [useActionBar] and playable.
@@ -95,21 +85,13 @@ MenuSpec buildOnlineSongMenuSpec({
   // Destinations for "Đi tới".
   final goDestinations = <GoDestination>[];
   if (inLibrary) {
-    final albumKey = trackLinks.albumKey;
-    if (albumKey != null &&
-        !(origin is AlbumOrigin && origin.key == albumKey)) {
-      final rawAlbum = (trackLinks.albumTitle ?? info.album ?? '').trim();
-      final albumName = rawAlbum.isNotEmpty
-          ? rawAlbum
-          : l10n.libraryMenuUntitledAlbum;
-      goDestinations.add(
-        GoDestination(
-          kind: GoDestKind.album,
-          name: albumName,
-          action: MenuAction.go(LibraryLocations.album(albumKey)),
-        ),
-      );
-    }
+    final albumDest = albumGoDestination(
+      l10n,
+      links: trackLinks,
+      info: info,
+      origin: origin,
+    );
+    if (albumDest != null) goDestinations.add(albumDest);
     if (trackLinks.artists.isEmpty) {
       goDestinations.add(
         GoDestination.missing(
@@ -171,9 +153,9 @@ MenuSpec buildOnlineSongMenuSpec({
       ? info.artist
       : trackLinks.artists.map((a) => a.name).join(', ');
   // Copy fields: cloud songs have only title / artist / album (no "Artist –
-  // Title", path, or link). Plugin songs retain links?.webLink or stored
-  // info.remote?.webUrl even when the plugin is removed or facts have not
-  // arrived; while fetching (≤ 3 s) with no URL yet, show the loading Link row.
+  // Title", path, or link). Plugin songs use links?.webLink if online facts
+  // loaded before opening, fall back to stored info.remote?.webUrl, and omit
+  // Link when neither exists.
   final liveUrl = links?.webLink?.trim();
   final storedUrl = info.remote?.webUrl?.trim();
   final copyLinkUrl = isCloudOnly
@@ -192,13 +174,6 @@ MenuSpec buildOnlineSongMenuSpec({
       webLink: copyLinkUrl,
       sourceName: sourceName,
       includeArtistTitle: !isCloudOnly,
-      webLinkLoading:
-          !isCloudOnly &&
-          copyLinkUrl == null &&
-          (pluginFacts?.linkLoading ?? false),
-      liveWebLink: !isCloudOnly && copyLinkUrl == null
-          ? pluginFacts?.liveLink
-          : null,
     ),
   );
 
@@ -309,8 +284,6 @@ MenuSpec buildOnlineSongMenuSpec({
             queueIds: [id],
             favoriteIds: [id],
             favoriteOn: favorite,
-            favoriteClosesWhenOn: true,
-            favoriteClosesWhenOff: !inLibrary,
             playlistAction: playlistAction,
             selectAction: selectAction,
             selected: selected,
@@ -321,7 +294,7 @@ MenuSpec buildOnlineSongMenuSpec({
     // dialog; adding ♥ on a song outside the library also closes because the
     // DB trigger adds it to the library. Adding ♥ on an in-library song updates
     // in place without closing.
-    favoriteClosesMenu: true,
+    favoriteClosesWhenOn: true,
     favoriteClosesWhenOff: !inLibrary,
   );
 }

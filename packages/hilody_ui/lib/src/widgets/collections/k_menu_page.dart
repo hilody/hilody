@@ -66,8 +66,6 @@ class KMenuRow {
     this.closesOnTap,
     this.liveTitle,
     this.liveSubtitle,
-    this.loading = false,
-    this.liveLoading,
   });
 
   /// Optional stable identifier when a page's rows can change while open or
@@ -126,16 +124,6 @@ class KMenuRow {
 
   /// Like [liveTitle] for the second line; shown instead of [subtitle].
   final ValueListenable<String>? liveSubtitle;
-
-  /// Draws a single-line skeleton placeholder in place of the title while data
-  /// is loading, keeping the exact line height so the row does not jump when
-  /// the value arrives. Inert while loading.
-  final bool loading;
-
-  /// Live loading flag overriding [loading] while the menu is open. When this
-  /// transitions from true to false and [liveTitle] is empty, the row collapses
-  /// out of the list.
-  final ValueListenable<bool>? liveLoading;
 
   bool get active => enabled && soonLabel == null;
 }

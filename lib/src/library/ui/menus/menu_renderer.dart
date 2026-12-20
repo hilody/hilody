@@ -71,12 +71,19 @@ KMenuPage renderMenu(
       l10n,
       runner,
       favorite: favorite,
-      favoriteClosesWhenOn: spec.favoriteClosesMenu,
+      favoriteClosesWhenOn: spec.favoriteClosesWhenOn,
       favoriteClosesWhenOff: spec.favoriteClosesWhenOff,
     ),
     actions: bar == null
         ? const []
-        : _actionBar(bar, l10n, runner, favorite: favorite),
+        : _actionBar(
+            bar,
+            l10n,
+            runner,
+            favorite: favorite,
+            favoriteClosesWhenOn: spec.favoriteClosesWhenOn,
+            favoriteClosesWhenOff: spec.favoriteClosesWhenOff,
+          ),
     footer: bar != null || spec.queueIds.isEmpty
         ? const []
         : [
@@ -99,6 +106,8 @@ List<KMenuAction> _actionBar(
   AppLocalizations l10n,
   MenuActionRunner runner, {
   ValueListenable<bool>? favorite,
+  bool favoriteClosesWhenOn = false,
+  bool favoriteClosesWhenOff = false,
 }) {
   final isSong = bar.kind == MenuBarKind.song;
   final liveFav = bar.favoriteDisabledReason != null
@@ -126,11 +135,8 @@ List<KMenuAction> _actionBar(
       );
     }
     if (liveFav != null) {
-      final closesOnTap =
-          (bar.favoriteClosesWhenOn || bar.favoriteClosesWhenOff)
-          ? () => liveFav.value
-                ? bar.favoriteClosesWhenOn
-                : bar.favoriteClosesWhenOff
+      final closesOnTap = (favoriteClosesWhenOn || favoriteClosesWhenOff)
+          ? () => liveFav.value ? favoriteClosesWhenOn : favoriteClosesWhenOff
           : null;
       return KMenuAction(
         icon: KIcons.heart,
@@ -326,7 +332,5 @@ KMenuRow _row(
     hint: item.hint,
     liveTitle: item.liveTitle,
     liveSubtitle: item.liveSubtitle,
-    loading: item.loading,
-    liveLoading: item.liveLoading,
   );
 }

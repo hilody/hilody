@@ -116,7 +116,6 @@ MenuSpec buildPlaylistMenu(
   final copyRequest = playlistCopyRequest(detail, l10n);
   final bar = collectionActionBar(
     ids: playable,
-    favoriteClosesWhenOn: hasRemote,
     favoriteAddAction: MenuAction.run(
       (ctx) => addAllToFavoritesAndSay(
         ctx,
@@ -163,5 +162,6 @@ MenuSpec buildPlaylistMenu(
     queueIds: playable,
     actionBar: bar,
     origin: MenuOrigin.playlist(summary.uid),
+    favoriteClosesWhenOn: hasRemote,
   );
 }

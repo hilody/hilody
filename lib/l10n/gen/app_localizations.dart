@@ -1406,11 +1406,11 @@ abstract class AppLocalizations {
   /// **'Play this track'**
   String get playbackRowPlay;
 
-  /// No description provided for @playbackRowPlayNext.
+  /// No description provided for @playbackRowMoveUpNext.
   ///
   /// In en, this message translates to:
   /// **'Move up next'**
-  String get playbackRowPlayNext;
+  String get playbackRowMoveUpNext;
 
   /// No description provided for @playbackRowAlreadyNext.
   ///
@@ -2847,18 +2847,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{source} link'**
   String libraryMenuCopyFieldLinkSource(String source);
-
-  /// No description provided for @libraryMenuCopyFieldLinkLoading.
-  ///
-  /// In en, this message translates to:
-  /// **'{source} link · loading…'**
-  String libraryMenuCopyFieldLinkLoading(String source);
-
-  /// No description provided for @libraryMenuCopyFieldLinkLoadingGeneric.
-  ///
-  /// In en, this message translates to:
-  /// **'Link · loading…'**
-  String get libraryMenuCopyFieldLinkLoadingGeneric;
 
   /// No description provided for @libraryMenuCopyFieldAlbumName.
   ///

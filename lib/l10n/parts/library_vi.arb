@@ -488,15 +488,6 @@
       }
     }
   },
-  "libraryMenuCopyFieldLinkLoading": "Link {source} · đang lấy…",
-  "@libraryMenuCopyFieldLinkLoading": {
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "libraryMenuCopyFieldLinkLoadingGeneric": "Link · đang lấy…",
   "libraryMenuCopyFieldAlbumName": "Tên album",
   "libraryMenuCopyFieldArtistAlbum": "Nghệ sĩ – Album",
   "libraryMenuCopyFieldArtistName": "Tên nghệ sĩ",

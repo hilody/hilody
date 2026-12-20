@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart' show BuildContext, Widget;
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../foundation/format/duration_clock.dart';
 import '../../../media/domain/track_art.dart';
+import '../../../media/domain/track_info.dart';
+import '../../../media/domain/track_lines.dart';
 import 'menu_model.dart';
 
 /// The head of every song menu (L, O, C, R, E, Q, N), always 3 single-line
@@ -15,8 +17,8 @@ import 'menu_model.dart';
 ///   - local: `m:ss` (or empty slot when duration is unknown)
 ///   - remote (plugin / cloud): `m:ss · <source>` (or `<source>` when duration
 ///     is unknown); removed plugin: `m:ss · Plugin removed · <source>` (or
-///     `Plugin removed · <source>`), coloured `colorScheme.error` without
-///     strikethrough.
+///     `m:ss · Plugin removed` when source name is unknown), coloured
+///     `colorScheme.error` without strikethrough.
 MenuHeader songMenuHeader(
   AppLocalizations l10n, {
   required String title,
@@ -48,10 +50,10 @@ MenuHeader songMenuHeader(
   final source = trimmedSource == null || trimmedSource.isEmpty
       ? null
       : trimmedSource;
-  final sourcePart = source == null
-      ? null
-      : pluginGone
-      ? l10n.libraryMenuPluginGone(source)
+  final sourcePart = pluginGone
+      ? (source == null
+            ? l10n.libraryRowPluginGone
+            : l10n.libraryMenuPluginGone(source))
       : source;
   final note = [?clock, ?sourcePart].join(' · ');
   return MenuHeader(
@@ -59,9 +61,28 @@ MenuHeader songMenuHeader(
     title: title,
     subtitle: artistText ?? l10n.libraryInfoUnknownArtist,
     note: note,
-    noteDanger: pluginGone && sourcePart != null,
+    noteDanger: pluginGone,
     fixedThreeLines: true,
     art: art,
     leadingBuilder: leadingBuilder,
   );
 }
+
+/// The 3-line head of a missing / unplayable song menu (playlist missing
+/// entries, History, Most played):
+///
+/// - Line 1: song title
+/// - Line 2: artist only (never joined with the status text; empty slot keeps
+///   its height)
+/// - Line 3: [note] (e.g. "Not in library" or "Can't play") in normal
+///   `onSurfaceVariant` colour, matching playlist missing entries.
+MenuHeader missingSongMenuHeader(TrackInfo info, {required String note}) =>
+    MenuHeader(
+      image: MenuImage.track,
+      title: info.title,
+      subtitle: trackArtistLine(info),
+      note: note,
+      fixedThreeLines: true,
+      // Not in the library / file missing: the placeholder, no cover.
+      art: TrackArt.local(coverKey: null, seed: info.coverSeed),
+    );

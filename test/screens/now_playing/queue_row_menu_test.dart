@@ -123,9 +123,11 @@ void main() {
     expect(find.text('Sleep timer'), findsNothing);
     expect(find.text('Translate lyrics…'), findsNothing);
     expect(find.text('Visual effects'), findsNothing);
-    // The queue already holds the song: no footer / action bar.
+    // The queue already holds the song: no footer / action bar, and "Play next"
+    // is reserved for inserting a copy elsewhere.
     expect(find.text('Add to queue'), findsNothing);
     expect(find.text('Next'), findsNothing);
+    expect(find.text('Play next'), findsNothing);
     expect(find.text(_moveUpNext), findsOneWidget);
     // The header is the song's (artist on line 2, no album); Remove has its key hint on desktop panel.
     expect(

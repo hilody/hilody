@@ -6,6 +6,7 @@ import 'package:hilody/src/library/domain/history/history_ranges.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/library/ui/history/history_locations.dart';
+import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/most_played/most_played_hero.dart';
 import 'package:hilody/src/library/ui/most_played/most_played_menus.dart';
@@ -266,12 +267,23 @@ void main() {
         top: topList([
           topEntry(
             1,
-            track: info(1, title: 'Gone', status: TrackAvailability.missing),
+            track: info(
+              1,
+              title: 'Gone',
+              artist: 'Miles',
+              status: TrackAvailability.missing,
+            ),
           ),
         ]),
       );
       await tester.tap(_rowMenuButton(tester, 'Gone'));
       await pumpMenu(tester);
+      final header = tester
+          .widget<MenuHeaderView>(find.byType(MenuHeaderView))
+          .header;
+      expect(header.fixedThreeLines, isTrue);
+      expect(header.subtitle, 'Miles');
+      expect(header.note, mostPlayedL10n(tester).historyMenuMissing);
       expect(find.text('Lịch sử bài này'), findsOneWidget);
       expect(find.text('Thêm vào playlist…'), findsNothing);
     });

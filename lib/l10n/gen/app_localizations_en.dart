@@ -894,7 +894,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackRowPlay => 'Play this track';
 
   @override
-  String get playbackRowPlayNext => 'Move up next';
+  String get playbackRowMoveUpNext => 'Move up next';
 
   @override
   String get playbackRowAlreadyNext => 'Already up next';
@@ -2050,14 +2050,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String libraryMenuCopyFieldLinkSource(String source) {
     return '$source link';
   }
-
-  @override
-  String libraryMenuCopyFieldLinkLoading(String source) {
-    return '$source link · loading…';
-  }
-
-  @override
-  String get libraryMenuCopyFieldLinkLoadingGeneric => 'Link · loading…';
 
   @override
   String get libraryMenuCopyFieldAlbumName => 'Album name';

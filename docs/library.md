@@ -398,8 +398,9 @@ trio). Readers always use stored columns and never recompute keys. Changing
     sub-page (≥ 2 targets), showing a missing-data row only when sole;
     `buildCopyRow` consolidates copyable fields (1 field direct, ≥ 2 opens
     "Copy" sub-page; cloud songs copy only title / artist / album; plugin songs
-    retain stored `TrackInfo.remote.webUrl` when removed or before links load
-    and show a non-jumping loading row while fetching ≤ 3 s).
+    use the live `webLink` when online facts load before opening (≤ 3 s), fall
+    back to stored `TrackInfo.remote.webUrl` when removed or links are
+    unavailable, and omit Link when neither exists).
   - Online song menu (`buildOnlineSongMenuSpec`, `online_song_menu_spec.dart`):
     library Go-to destinations when `inLibrary` (omitting missing album;
     unnamed albums fall back to `libraryMenuUntitledAlbum`) or plugin pages

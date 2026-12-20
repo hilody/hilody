@@ -165,7 +165,7 @@
   },
   "playbackUndo": "Undo",
   "playbackRowPlay": "Play this track",
-  "playbackRowPlayNext": "Move up next",
+  "playbackRowMoveUpNext": "Move up next",
   "playbackRowAlreadyNext": "Already up next",
   "playbackAskAi": "Ask AI",
   "playbackRemoveFromQueue": "Remove from queue",

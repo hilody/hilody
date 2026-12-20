@@ -485,7 +485,7 @@
   },
   "playbackUndo": "Hoàn tác",
   "playbackRowPlay": "Phát bài này",
-  "playbackRowPlayNext": "Đưa lên tiếp theo",
+  "playbackRowMoveUpNext": "Đưa lên tiếp theo",
   "playbackRowAlreadyNext": "Đã ở ngay tiếp theo",
   "playbackAskAi": "Hỏi AI",
   "playbackRemoveFromQueue": "Bỏ khỏi hàng đợi",
@@ -1318,15 +1318,6 @@
       }
     }
   },
-  "libraryMenuCopyFieldLinkLoading": "Link {source} · đang lấy…",
-  "@libraryMenuCopyFieldLinkLoading": {
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "libraryMenuCopyFieldLinkLoadingGeneric": "Link · đang lấy…",
   "libraryMenuCopyFieldAlbumName": "Tên album",
   "libraryMenuCopyFieldArtistAlbum": "Nghệ sĩ – Album",
   "libraryMenuCopyFieldArtistName": "Tên nghệ sĩ",

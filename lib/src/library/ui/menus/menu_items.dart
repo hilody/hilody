@@ -127,7 +127,6 @@ List<List<MenuItemSpec>> withAdvanced(
 MenuActionBarSpec? collectionActionBar({
   required List<TrackId> ids,
   bool favoriteOn = false,
-  bool favoriteClosesWhenOn = false,
   MenuAction? favoriteAddAction,
   String? favoriteDisabledReason,
   MenuAction? playlistAction,
@@ -139,7 +138,6 @@ MenuActionBarSpec? collectionActionBar({
     queueIds: ids,
     favoriteIds: ids,
     favoriteOn: favoriteOn,
-    favoriteClosesWhenOn: favoriteClosesWhenOn,
     favoriteToggle: favoriteAddAction == null
         ? null
         : (on) => on ? MenuAction.favorite(ids, on: false) : favoriteAddAction,

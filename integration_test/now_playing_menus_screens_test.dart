@@ -166,7 +166,7 @@ void main() {
       () => find.text(l10n().playbackRowPlay).evaluate().isNotEmpty,
       what: 'the song menu of the queue entry',
     );
-    expect(find.text(l10n().playbackRowPlayNext), findsOneWidget);
+    expect(find.text(l10n().playbackRowMoveUpNext), findsOneWidget);
     expect(find.text(l10n().playbackSleepTimer), findsNothing);
     expect(find.text(l10n().playbackTranslateLyrics), findsNothing);
     await shot('04-queue-row-menu');

@@ -485,7 +485,7 @@
   },
   "playbackUndo": "Undo",
   "playbackRowPlay": "Play this track",
-  "playbackRowPlayNext": "Move up next",
+  "playbackRowMoveUpNext": "Move up next",
   "playbackRowAlreadyNext": "Already up next",
   "playbackAskAi": "Ask AI",
   "playbackRemoveFromQueue": "Remove from queue",
@@ -1318,15 +1318,6 @@
       }
     }
   },
-  "libraryMenuCopyFieldLinkLoading": "{source} link · loading…",
-  "@libraryMenuCopyFieldLinkLoading": {
-    "placeholders": {
-      "source": {
-        "type": "String"
-      }
-    }
-  },
-  "libraryMenuCopyFieldLinkLoadingGeneric": "Link · loading…",
   "libraryMenuCopyFieldAlbumName": "Album name",
   "libraryMenuCopyFieldArtistAlbum": "Artist – Album",
   "libraryMenuCopyFieldArtistName": "Artist name",

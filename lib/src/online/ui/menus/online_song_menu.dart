@@ -163,8 +163,6 @@ MenuSpec buildOnlineSongMenu({
     enqueue: actions.enqueue,
     favoriteOn: favorite == true,
     favoriteLive: favoriteLive,
-    favoriteClosesWhenOn: true,
-    favoriteClosesWhenOff: inLibrary == false,
     favoriteDisabledReason: favorite == null
         ? l10n.libraryMenuBarStatusUnknown
         : null,
@@ -194,6 +192,7 @@ MenuSpec buildOnlineSongMenu({
     advanced: advanced,
     pages: pages,
     actionBar: bar,
-    favoriteClosesMenu: true,
+    favoriteClosesWhenOn: true,
+    favoriteClosesWhenOff: inLibrary == false,
   );
 }

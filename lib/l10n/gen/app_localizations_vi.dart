@@ -820,7 +820,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackRowPlay => 'Phát bài này';
 
   @override
-  String get playbackRowPlayNext => 'Đưa lên tiếp theo';
+  String get playbackRowMoveUpNext => 'Đưa lên tiếp theo';
 
   @override
   String get playbackRowAlreadyNext => 'Đã ở ngay tiếp theo';
@@ -1876,14 +1876,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String libraryMenuCopyFieldLinkSource(String source) {
     return 'Link $source';
   }
-
-  @override
-  String libraryMenuCopyFieldLinkLoading(String source) {
-    return 'Link $source · đang lấy…';
-  }
-
-  @override
-  String get libraryMenuCopyFieldLinkLoadingGeneric => 'Link · đang lấy…';
 
   @override
   String get libraryMenuCopyFieldAlbumName => 'Tên album';

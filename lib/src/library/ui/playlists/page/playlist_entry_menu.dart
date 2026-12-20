@@ -2,11 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
-import '../../../../media/domain/track_art.dart';
-import '../../../../media/domain/track_lines.dart';
 import '../../../domain/playlists/playlist_models.dart';
 import '../../menus/menu_model.dart';
 import '../../menus/open_menu.dart';
+import '../../menus/song_menu_header.dart';
 
 /// The group a song's menu gets inside a playlist (normal mode): a single
 /// "Move" row with ↑ / ↓ trailing buttons (only when the rows are in playlist
@@ -67,17 +66,8 @@ Future<void> openMissingEntryMenu(
   bool viaKeyboard = false,
 }) => openMenu(context, (container, env) async {
   final l10n = env.l10n;
-  final info = entry.info;
   return MenuSpec(
-    header: MenuHeader(
-      image: MenuImage.track,
-      title: info.title,
-      subtitle: trackArtistLine(info),
-      note: l10n.playlistNotInLibrary,
-      fixedThreeLines: true,
-      // Not in the library: the placeholder, no cover.
-      art: TrackArt.local(coverKey: null, seed: info.coverSeed),
-    ),
+    header: missingSongMenuHeader(entry.info, note: l10n.playlistNotInLibrary),
     groups: [
       playlistEntryMenuGroup(
         l10n,

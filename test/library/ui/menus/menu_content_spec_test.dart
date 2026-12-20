@@ -409,7 +409,7 @@ void main() {
           MenuItemSpec(
             MenuItemId.playNext,
             icon: KIcons.playlistPlay,
-            title: l10n.playbackRowPlayNext,
+            title: l10n.playbackRowMoveUpNext,
           ),
         ],
         tailGroup: [
@@ -816,44 +816,63 @@ void main() {
       );
     });
 
-    test('plugin link loading shows skeleton placeholder row when no link is known yet', () {
-      final spec = buildOnlineSongMenuSpec(
-        info: TrackInfo(
-          id: TrackId(9),
-          title: 'Blinding Lights',
-          status: TrackAvailability.remote,
-          relPath: 'r1',
-          artist: 'The Weeknd',
-          album: 'After Hours',
-          durationMs: 200000,
-          remote: const RemoteTrackInfo(
-            sourceId: 2,
-            installId: 'audius',
-            locator: 'r1',
-          ),
-        ),
-        trackLinks: trackLinks(
-          artists: const ['The Weeknd'],
-          album: 'After Hours',
-          folder: null,
-          sourceName: 'Audius',
-        ),
-        favorite: false,
-        selected: false,
-        inLibrary: true,
-        facts: OnlineMenuFacts(
-          state: TrackSourceState.available,
-          sourceName: 'Audius',
-          linkLoading: true,
-          openLink: (_, _) async {},
-        ),
-        origin: const MenuOrigin.list(),
-        env: env(),
+    test('plugin Copy uses live webLink, falls back to stored webUrl, or omits Link', () {
+      MenuSpec build({String? liveUrl, String? storedUrl}) =>
+          buildOnlineSongMenuSpec(
+            info: TrackInfo(
+              id: TrackId(9),
+              title: 'Blinding Lights',
+              status: TrackAvailability.remote,
+              relPath: 'r1',
+              artist: 'The Weeknd',
+              album: 'After Hours',
+              durationMs: 200000,
+              remote: RemoteTrackInfo(
+                sourceId: 2,
+                installId: 'audius',
+                locator: 'r1',
+                webUrl: storedUrl,
+              ),
+            ),
+            trackLinks: trackLinks(
+              artists: const ['The Weeknd'],
+              album: 'After Hours',
+              folder: null,
+              sourceName: 'Audius',
+            ),
+            favorite: false,
+            selected: false,
+            inLibrary: true,
+            facts: OnlineMenuFacts(
+              state: TrackSourceState.available,
+              sourceName: 'Audius',
+              links: liveUrl == null ? null : OnlineSongLinks(webLink: liveUrl),
+              openLink: (_, _) async {},
+            ),
+            origin: const MenuOrigin.list(),
+            env: env(),
+          );
+
+      final withLive = build(
+        liveUrl: 'https://audius.co/live',
+        storedUrl: 'https://audius.co/stored',
       );
-      final linkRow = spec.pages[copyPageKey]!.groups.single.last;
-      expect(linkRow.loading, isTrue);
-      expect(linkRow.subtitle, l10n.libraryMenuCopyFieldLinkLoading('Audius'));
-      expect(linkRow.action, isNull);
+      expect(
+        withLive.pages[copyPageKey]!.groups.single.last.action,
+        const MenuAction.copy('https://audius.co/live'),
+      );
+
+      final withStored = build(storedUrl: 'https://audius.co/stored');
+      expect(
+        withStored.pages[copyPageKey]!.groups.single.last.action,
+        const MenuAction.copy('https://audius.co/stored'),
+      );
+
+      final withNone = build();
+      expect(
+        withNone.pages[copyPageKey]!.groups.single.map((r) => r.subtitle),
+        isNot(contains(l10n.libraryMenuCopyFieldLinkSource('Audius'))),
+      );
     });
 
     test('1 copyable field copies directly with kind-specific title', () {
@@ -960,8 +979,10 @@ void main() {
     test('Queue move-up-next wording in English and Vietnamese', () {
       final en = lookupAppLocalizations(const Locale('en'));
       final vi = lookupAppLocalizations(const Locale('vi'));
-      expect(en.playbackRowPlayNext, 'Move up next');
-      expect(vi.playbackRowPlayNext, 'Đưa lên tiếp theo');
+      expect(en.playbackRowMoveUpNext, 'Move up next');
+      expect(vi.playbackRowMoveUpNext, 'Đưa lên tiếp theo');
+      expect(en.libraryMenuPlayNext, 'Play next');
+      expect(vi.libraryMenuPlayNext, 'Phát tiếp theo');
     });
   });
 

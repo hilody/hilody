@@ -149,7 +149,6 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
   );
   final bar = collectionActionBar(
     ids: data.ids,
-    favoriteClosesWhenOn: hasRemote,
     favoriteAddAction: MenuAction.run(
       (ctx) => addAllToFavoritesAndSay(
         ctx,
@@ -208,5 +207,6 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
     pages: pages,
     queueIds: data.ids,
     actionBar: bar,
+    favoriteClosesWhenOn: hasRemote,
   );
 }

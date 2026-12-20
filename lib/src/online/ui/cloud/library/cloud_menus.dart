@@ -216,8 +216,6 @@ MenuSpec buildCloudSongMenu({
     enqueue: onEnqueue,
     favoriteOn: favorite,
     favoriteLive: favoriteLive,
-    favoriteClosesWhenOn: true,
-    favoriteClosesWhenOff: inLibrary == false,
     favoriteToggle: (currentOn) =>
         MenuAction.run((ctx) => onSetFavorite(ctx, on: !currentOn)),
     playlistAction: MenuAction.run(onAddToPlaylist),
@@ -255,7 +253,8 @@ MenuSpec buildCloudSongMenu({
     advanced: advanced,
     pages: pages,
     actionBar: bar,
-    favoriteClosesMenu: true,
+    favoriteClosesWhenOn: true,
+    favoriteClosesWhenOff: inLibrary == false,
   );
 }
 

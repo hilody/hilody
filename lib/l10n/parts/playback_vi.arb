@@ -165,7 +165,7 @@
   },
   "playbackUndo": "Hoàn tác",
   "playbackRowPlay": "Phát bài này",
-  "playbackRowPlayNext": "Đưa lên tiếp theo",
+  "playbackRowMoveUpNext": "Đưa lên tiếp theo",
   "playbackRowAlreadyNext": "Đã ở ngay tiếp theo",
   "playbackAskAi": "Hỏi AI",
   "playbackRemoveFromQueue": "Bỏ khỏi hàng đợi",

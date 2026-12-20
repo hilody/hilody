@@ -12,6 +12,7 @@ import 'package:hilody/src/library/ui/history/history_locations.dart';
 import 'package:hilody/src/library/ui/history/history_day_menu.dart';
 import 'package:hilody/src/library/ui/history/history_menus.dart';
 import 'package:hilody/src/library/ui/history/history_row_menu.dart';
+import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
@@ -418,7 +419,12 @@ void main() {
     testWidgets('a missing play\'s menu holds only the two history rows', (
       tester,
     ) async {
-      final gone = info(9, title: 'Gone', status: TrackAvailability.missing);
+      final gone = info(
+        9,
+        title: 'Gone',
+        artist: 'Miles',
+        status: TrackAvailability.missing,
+      );
       final h = await pumpHistoryPage(
         tester,
         byYear: {
@@ -441,6 +447,12 @@ void main() {
       );
       await tester.tap(find.descendant(of: row, matching: menuButtons));
       await pumpMenu(tester);
+      final header = tester
+          .widget<MenuHeaderView>(find.byType(MenuHeaderView))
+          .header;
+      expect(header.fixedThreeLines, isTrue);
+      expect(header.subtitle, 'Miles');
+      expect(header.note, l10n.historyMenuMissing);
       expect(find.text(l10n.historyMenuTrackHistory), findsOneWidget);
       expect(find.text(l10n.historyMenuRemovePlay), findsOneWidget);
       expect(find.text(l10n.libraryMenuAddToPlaylist), findsNothing);

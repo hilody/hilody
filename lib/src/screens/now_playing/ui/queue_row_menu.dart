@@ -22,7 +22,7 @@ final _log = Logger('QueueRowMenu');
 
 /// Opens the menu of one queue row: the song menu of that entry (the library's
 /// renderer and way of opening) with the queue's own rows around it:
-/// [Play this, Play next] first, "Select" acting on the queue selection,
+/// [Play this, Move up next] first, "Select" acting on the queue selection,
 /// [Remove from queue] before "Advanced", no "Play next / Add to queue" footer
 /// and none of the Now Playing rows.
 ///
@@ -102,7 +102,7 @@ void openQueueRowMenu(
         MenuItemSpec(
           MenuItemId.playNext,
           icon: KIcons.playlistPlay,
-          title: l10n.playbackRowPlayNext,
+          title: l10n.playbackRowMoveUpNext,
           subtitle: moveUpNextReason,
           enabled: canMoveUpNext,
           action: MenuAction.run(

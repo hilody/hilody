@@ -178,7 +178,7 @@ void main() {
     expect(spec.advanced.expand((g) => g), isEmpty);
     expect(spec.queueIds, [TrackId(1)]);
     expect(spec.actionBar, isNotNull);
-    expect(spec.actionBar!.favoriteClosesWhenOn, isTrue);
+    expect(spec.favoriteClosesWhenOn, isTrue);
   });
 
   test(

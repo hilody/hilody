@@ -6,22 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/ui/covers/cover_dialog_head.dart';
-import 'package:hilody/src/library/ui/menus/copy_menu.dart';
 import 'package:hilody/src/library/ui/menus/menu_action_runner.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/menus/menu_origin.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
 import 'package:hilody/src/library/ui/menus/menu_renderer.dart';
-import 'package:hilody/src/library/ui/menus/online_song_menu_spec.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_menu.dart';
 import 'package:hilody/src/library/ui/menus/song_menu_header.dart';
-import 'package:hilody/src/media/domain/remote_sources.dart';
-import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_art.dart';
-import 'package:hilody/src/media/domain/track_id.dart';
-import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -217,12 +211,12 @@ void main() {
           actionBar: MenuActionBarSpec(
             kind: MenuBarKind.song,
             favoriteLive: fav,
-            favoriteClosesWhenOn: true,
             favoriteToggle: (currentOn) => MenuAction.run((_) async {
               calls.add(!currentOn);
               if (!currentOn) fav.value = true;
             }),
           ),
+          favoriteClosesWhenOn: true,
         );
         final runner = MenuActionRunner(container, root);
         final page = renderMenu(spec, l10n, runner);
@@ -298,134 +292,6 @@ void main() {
     );
   });
 
-  group('Plugin link loading row in Copy sub-page', () {
-    testWidgets(
-      'shows skeleton + loading subtitle, resolves to URL with zero height jump, and copies',
-      (tester) async {
-        final copied = <String>[];
-        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          (call) async {
-            if (call.method == 'Clipboard.setData') {
-              copied.add((call.arguments as Map)['text'] as String);
-            }
-            return null;
-          },
-        );
-        addTearDown(
-          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-            SystemChannels.platform,
-            null,
-          ),
-        );
-
-        final liveLink = ValueNotifier<CopyLinkState>(const CopyLinkLoading());
-        addTearDown(liveLink.dispose);
-        final container = ProviderContainer();
-        addTearDown(container.dispose);
-        late BuildContext root;
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: container,
-            child: MaterialApp(
-              theme: buildHilodyTheme(brightness: Brightness.light),
-              locale: const Locale('en'),
-              localizationsDelegates: AppLocalizations.localizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: Scaffold(
-                body: Builder(
-                  builder: (c) {
-                    root = c;
-                    return const SizedBox.shrink();
-                  },
-                ),
-              ),
-            ),
-          ),
-        );
-
-        final spec = buildOnlineSongMenuSpec(
-          info: TrackInfo(
-            id: TrackId(9),
-            title: 'Blinding Lights',
-            status: TrackAvailability.remote,
-            relPath: 'r1',
-            artist: 'The Weeknd',
-            album: 'After Hours',
-            durationMs: 200000,
-            remote: const RemoteTrackInfo(
-              sourceId: 2,
-              installId: 'audius',
-              locator: 'r1',
-            ),
-          ),
-          trackLinks: trackLinks(
-            artists: const ['The Weeknd'],
-            album: 'After Hours',
-            folder: null,
-            sourceName: 'Audius',
-          ),
-          favorite: false,
-          selected: false,
-          inLibrary: true,
-          facts: OnlineMenuFacts(
-            state: TrackSourceState.available,
-            sourceName: 'Audius',
-            liveLink: liveLink,
-            openLink: (_, _) async {},
-          ),
-          origin: const MenuOrigin.list(),
-          env: env(),
-        );
-        final runner = MenuActionRunner(container, root);
-        final page = renderMenu(spec, l10n, runner);
-        final menu = showKLayeredMenu(root, root: page);
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Copy'));
-        await tester.pumpAndSettle();
-
-        expect(find.byType(KSkeletonLine), findsOneWidget);
-        expect(find.text('Audius link · loading…'), findsOneWidget);
-        final linkTile = find.ancestor(
-          of: find.text('Audius link · loading…'),
-          matching: find.byType(InkWell),
-        );
-        final loadingHeight = tester.getSize(linkTile).height;
-
-        // Tapping while loading does not close or copy.
-        await tester.tap(linkTile);
-        await tester.pump();
-        expect(copied, isEmpty);
-        expect(find.byType(BottomSheet), findsOneWidget);
-
-        // Resolve link -> skeleton replaced by URL with exact same row height.
-        const resolvedUrl = 'https://audius.co/x';
-        liveLink.value = const CopyLinkReady(resolvedUrl);
-        await tester.pump();
-        expect(find.byType(KSkeletonLine), findsNothing);
-        expect(find.text(resolvedUrl), findsOneWidget);
-        expect(find.text('Audius link'), findsOneWidget);
-        final readyHeight = tester
-            .getSize(
-              find.ancestor(
-                of: find.text(resolvedUrl),
-                matching: find.byType(InkWell),
-              ),
-            )
-            .height;
-        expect(readyHeight, closeTo(loadingHeight, 0.5));
-
-        // Tapping now copies the resolved URL and closes the menu.
-        await tester.tap(find.text(resolvedUrl));
-        await tester.pumpAndSettle();
-        await menu;
-        expect(copied, [resolvedUrl]);
-        expect(find.text('Copied'), findsOneWidget);
-      },
-    );
-  });
-
   group('Song menu 3-line header', () {
     testWidgets(
       'keeps constant 3-line height when lines are empty and colours removed plugin line in error',
@@ -451,10 +317,20 @@ void main() {
           duration: const Duration(minutes: 3, seconds: 20),
           pluginGone: true,
         );
+        final goneNoSource = songMenuHeader(
+          l10n,
+          title: 'Mystery Track',
+          art: art,
+          artist: 'The Weeknd',
+          remote: true,
+          duration: const Duration(minutes: 3, seconds: 20),
+          pluginGone: true,
+        );
 
         final fullKey = GlobalKey();
         final sparseKey = GlobalKey();
         final goneKey = GlobalKey();
+        final goneNoSourceKey = GlobalKey();
         await tester.pumpWidget(
           ProviderScope(
             child: MaterialApp(
@@ -471,6 +347,10 @@ void main() {
                       MenuHeaderView(key: fullKey, header: full),
                       MenuHeaderView(key: sparseKey, header: sparse),
                       MenuHeaderView(key: goneKey, header: gone),
+                      MenuHeaderView(
+                        key: goneNoSourceKey,
+                        header: goneNoSource,
+                      ),
                     ],
                   ),
                 ),
@@ -498,6 +378,15 @@ void main() {
         );
         expect(goneLine3.style?.color, scheme.error);
         expect(goneLine3.style?.decoration, isNot(TextDecoration.lineThrough));
+        // Removed plugin with unknown source still shows "m:ss · Plugin removed" in error.
+        final goneBareLine3 = tester.widget<Text>(
+          find.text('3:20 · Plugin removed'),
+        );
+        expect(goneBareLine3.style?.color, scheme.error);
+        expect(
+          goneBareLine3.style?.decoration,
+          isNot(TextDecoration.lineThrough),
+        );
       },
     );
   });

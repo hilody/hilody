@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/ui/menus/song_menu_header.dart';
 import 'package:hilody/src/media/domain/track_art.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 
 import 'menu_fixtures.dart';
 
@@ -94,4 +96,49 @@ void main() {
     expect(withoutDuration.note, 'Plugin removed · Audius');
     expect(withoutDuration.noteDanger, isTrue);
   });
+
+  test('a removed plugin without a known source still formats "m:ss · Plugin removed" in error', () {
+    final withDuration = songMenuHeader(
+      l10n,
+      title: 'T',
+      art: art,
+      artist: 'A',
+      remote: true,
+      duration: const Duration(minutes: 3, seconds: 20),
+      pluginGone: true,
+    );
+    expect(withDuration.note, '3:20 · Plugin removed');
+    expect(withDuration.noteDanger, isTrue);
+
+    final blankSourceNoDuration = songMenuHeader(
+      l10n,
+      title: 'T',
+      art: art,
+      artist: 'A',
+      remote: true,
+      sourceName: '   ',
+      pluginGone: true,
+    );
+    expect(blankSourceNoDuration.note, 'Plugin removed');
+    expect(blankSourceNoDuration.noteDanger, isTrue);
+  });
+
+  test(
+    'missingSongMenuHeader keeps artist on line 2 and missing note on line 3',
+    () {
+      final info = TrackInfo(
+        id: TrackId(1),
+        title: 'Gone',
+        status: TrackAvailability.missing,
+        relPath: 'gone.mp3',
+        artist: 'Miles',
+      );
+      final h = missingSongMenuHeader(info, note: l10n.historyMenuMissing);
+      expect(h.title, 'Gone');
+      expect(h.subtitle, 'Miles');
+      expect(h.note, l10n.historyMenuMissing);
+      expect(h.fixedThreeLines, isTrue);
+      expect(h.noteDanger, isFalse);
+    },
+  );
 }

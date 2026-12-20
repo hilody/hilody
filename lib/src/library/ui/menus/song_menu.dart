@@ -86,27 +86,14 @@ MenuSpec buildSongMenu(
   }
 
   final goDestinations = <GoDestination>[];
-  final albumKey = links.albumKey;
-  if (albumKey == null) {
-    goDestinations.add(
-      GoDestination.missing(
-        kind: GoDestKind.album,
-        reason: l10n.libraryMenuNoAlbum,
-      ),
-    );
-  } else if (!(origin is AlbumOrigin && origin.key == albumKey)) {
-    final rawAlbum = (links.albumTitle ?? info.album ?? '').trim();
-    final albumName = rawAlbum.isNotEmpty
-        ? rawAlbum
-        : l10n.libraryMenuUntitledAlbum;
-    goDestinations.add(
-      GoDestination(
-        kind: GoDestKind.album,
-        name: albumName,
-        action: MenuAction.go(LibraryLocations.album(albumKey)),
-      ),
-    );
-  }
+  final albumDest = albumGoDestination(
+    l10n,
+    links: links,
+    info: info,
+    origin: origin,
+    includeMissing: true,
+  );
+  if (albumDest != null) goDestinations.add(albumDest);
 
   if (links.artists.isEmpty) {
     goDestinations.add(

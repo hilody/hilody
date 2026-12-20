@@ -142,8 +142,6 @@ class MenuItemSpec {
     this.shortcut,
     this.liveTitle,
     this.liveSubtitle,
-    this.loading = false,
-    this.liveLoading,
   });
 
   final MenuItemId id;
@@ -187,13 +185,6 @@ class MenuItemSpec {
   /// build time).
   final ValueListenable<String>? liveTitle;
   final ValueListenable<String>? liveSubtitle;
-
-  /// Draws a single-line skeleton placeholder in place of the title while data
-  /// is still being fetched (inert while loading).
-  final bool loading;
-
-  /// Live loading flag overriding [loading] while the menu is open.
-  final ValueListenable<bool>? liveLoading;
 
   /// Whether the row does anything when chosen.
   bool get active => enabled && !soon;
@@ -295,8 +286,6 @@ class MenuActionBarSpec {
     this.favoriteLive,
     this.favoriteAction,
     this.favoriteToggle,
-    this.favoriteClosesWhenOn = false,
-    this.favoriteClosesWhenOff = false,
     this.favoriteDisabledReason,
     this.playlistAction,
     this.playlistDisabledReason,
@@ -335,15 +324,6 @@ class MenuActionBarSpec {
   /// to `MenuAction.favorite(favoriteIds, on: !currentOn)`.
   final MenuAction Function(bool currentOn)? favoriteToggle;
 
-  /// True when turning favorites OFF must close the menu first (e.g. online
-  /// songs or mixed collections that open the unfavorite confirmation dialog).
-  final bool favoriteClosesWhenOn;
-
-  /// True when turning favorites ON must close the menu first (e.g. online
-  /// songs outside the library where adding ♥ also adds them to the library,
-  /// which would leave "Add to library" stale).
-  final bool favoriteClosesWhenOff;
-
   /// Non-null keeps the favorite slot in place, dimmed, with this reason.
   final String? favoriteDisabledReason;
 
@@ -361,8 +341,6 @@ class MenuActionBarSpec {
     bool clearSelectDisabled = false,
     String? favoriteDisabledReason,
     bool clearFavoriteDisabled = false,
-    bool? favoriteClosesWhenOn,
-    bool? favoriteClosesWhenOff,
   }) => MenuActionBarSpec(
     kind: kind,
     queueIds: queueIds,
@@ -373,8 +351,6 @@ class MenuActionBarSpec {
     favoriteLive: favoriteLive,
     favoriteAction: favoriteAction,
     favoriteToggle: favoriteToggle,
-    favoriteClosesWhenOn: favoriteClosesWhenOn ?? this.favoriteClosesWhenOn,
-    favoriteClosesWhenOff: favoriteClosesWhenOff ?? this.favoriteClosesWhenOff,
     favoriteDisabledReason: clearFavoriteDisabled
         ? null
         : favoriteDisabledReason ?? this.favoriteDisabledReason,
@@ -398,7 +374,7 @@ class MenuSpec {
     this.queueIds = const [],
     this.actionBar,
     this.origin,
-    this.favoriteClosesMenu = false,
+    this.favoriteClosesWhenOn = false,
     this.favoriteClosesWhenOff = false,
   });
 
@@ -423,12 +399,15 @@ class MenuSpec {
   /// (a song's "Add to playlist" leaves out the playlist it is listed in).
   final MenuOrigin? origin;
 
-  /// True when un-favoriting an online song must close the menu first to show
-  /// the confirmation dialog.
-  final bool favoriteClosesMenu;
+  /// True when turning favorites OFF must close the menu first (e.g. online
+  /// songs or mixed collections that open the unfavorite confirmation dialog).
+  /// Applies to both the body favorite row and the sticky action bar slot.
+  final bool favoriteClosesWhenOn;
 
-  /// True when favoriting an online song outside the library must close the
-  /// menu first because the DB trigger also adds it to the library.
+  /// True when turning favorites ON must close the menu first (e.g. online
+  /// songs outside the library where adding ♥ also adds them to the library,
+  /// which would leave "Add to library" stale). Applies to both the body
+  /// favorite row and the sticky action bar slot.
   final bool favoriteClosesWhenOff;
 
   /// A copy with selected fields replaced; every other field is kept.
@@ -447,7 +426,7 @@ class MenuSpec {
     queueIds: queueIds ?? this.queueIds,
     actionBar: clearActionBar ? null : actionBar ?? this.actionBar,
     origin: origin,
-    favoriteClosesMenu: favoriteClosesMenu,
+    favoriteClosesWhenOn: favoriteClosesWhenOn,
     favoriteClosesWhenOff: favoriteClosesWhenOff,
   );
 }

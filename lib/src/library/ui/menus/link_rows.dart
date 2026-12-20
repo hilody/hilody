@@ -1,9 +1,13 @@
 import 'package:hilody_ui/hilody_ui.dart';
 
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../media/domain/track_info.dart';
 import '../../domain/browse/menu_targets.dart';
 import '../folders/folder_locations.dart';
+import '../library_locations.dart';
 import 'go_to_menu.dart';
 import 'menu_model.dart';
+import 'menu_origin.dart';
 
 /// The folder a [FolderRef] opens in the Folders tab.
 String folderLocation(FolderRef folder) =>
@@ -24,6 +28,35 @@ MenuTrailingSpec? folderRevealTrailing(MenuEnv env, FolderRef folder) {
     icon: KIcons.openInNew,
     tooltip: env.l10n.libraryMenuReveal,
     action: MenuAction.reveal(path),
+  );
+}
+
+/// Builds a library album [GoDestination] for a song, returning null when the
+/// menu opened on that album's own page or when [links.albumKey] is null and
+/// [includeMissing] is false. Falls back to
+/// [AppLocalizations.libraryMenuUntitledAlbum] when an album key has no title.
+GoDestination? albumGoDestination(
+  AppLocalizations l10n, {
+  required TrackLinks links,
+  required TrackInfo info,
+  required MenuOrigin origin,
+  bool includeMissing = false,
+}) {
+  final albumKey = links.albumKey;
+  if (albumKey == null) {
+    return includeMissing
+        ? GoDestination.missing(
+            kind: GoDestKind.album,
+            reason: l10n.libraryMenuNoAlbum,
+          )
+        : null;
+  }
+  if (origin is AlbumOrigin && origin.key == albumKey) return null;
+  final rawAlbum = (links.albumTitle ?? info.album ?? '').trim();
+  return GoDestination(
+    kind: GoDestKind.album,
+    name: rawAlbum.isNotEmpty ? rawAlbum : l10n.libraryMenuUntitledAlbum,
+    action: MenuAction.go(LibraryLocations.album(albumKey)),
   );
 }
 
