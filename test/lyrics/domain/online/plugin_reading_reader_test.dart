@@ -62,20 +62,49 @@ void main() {
       expect(body.reading!.readingForText('静かな海')?.text, 'shizuka na umi');
     });
 
-    test('drops plain romanized when lyrics are synced LRC', () {
-      final body = _read({
+    test('R4: aligns plain romanized to synced LRC in order when non-empty line counts match, drops on mismatch', () {
+      final ok = _read({
         'type': 'lrc',
-        'data': '[00:01.00] 朝の空\n[00:05.00] 風が吹く',
+        'data':
+            '[00:01.00] 朝の空\n'
+            '[00:03.00]\n'
+            '[00:05.00] 風が吹く',
+        'romanized': {
+          'language': 'ja-Latn',
+          'data': '\nasa no sora\n\nkaze ga fuku\n',
+        },
+      })!;
+
+      expect(ok.syncedLrc, isNotNull);
+      expect(ok.romanizedLanguage, 'ja-Latn');
+      expect(ok.romanizedText, isNotNull);
+      expect(ok.reading!.readingForText('朝の空')?.text, 'asa no sora');
+      expect(ok.reading!.readingForText('風が吹く')?.text, 'kaze ga fuku');
+
+      final tooFew = _read({
+        'type': 'lrc',
+        'data': '[00:01.00] 朝の空\n[00:05.00] 風が吹く\n[00:09.00] 白い雲',
         'romanized': {
           'language': 'ja-Latn',
           'data': 'asa no sora\nkaze ga fuku',
         },
       })!;
+      expect(tooFew.syncedLrc, isNotNull);
+      expect(tooFew.reading, isNull);
+      expect(tooFew.romanizedText, isNull);
+      expect(tooFew.romanizedLanguage, isNull);
 
-      expect(body.syncedLrc, isNotNull);
-      expect(body.reading, isNull);
-      expect(body.romanizedText, isNull);
-      expect(body.romanizedLanguage, isNull);
+      final tooMany = _read({
+        'type': 'lrc',
+        'data': '[00:01.00] 朝の空\n[00:05.00] 風が吹く',
+        'romanized': {
+          'language': 'ja-Latn',
+          'data': 'asa no sora\nkaze ga fuku\nshiroi kumo',
+        },
+      })!;
+      expect(tooMany.syncedLrc, isNotNull);
+      expect(tooMany.reading, isNull);
+      expect(tooMany.romanizedText, isNull);
     });
 
     test('aligns plain txt only when non-empty line counts match exactly', () {

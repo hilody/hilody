@@ -35,38 +35,41 @@ const PluginReadingRead _emptyReading = (
 /// Aligns cleaned [romanizedData] to [lyrics] lines, keyed by trimmed lyric
 /// line text.
 ///
-/// - Synced lyrics: parses [romanizedData] as LRC and pairs lines by exact
-///   timestamp (consuming repeated timestamps in order). Returns empty if
-///   [romanizedData] has no timed lines or no timestamp matches.
-/// - Plain lyrics: requires the exact same number of non-empty lines; any
-///   mismatch drops the entire romanized part (returns empty).
+/// - Synced lyrics with timed LRC [romanizedData]: pairs lines by exact
+///   timestamp (consuming repeated timestamps in order). Returns empty if no
+///   timestamp matches.
+/// - Synced lyrics with untimed (plain) [romanizedData], or plain lyrics:
+///   requires the exact same number of non-empty lines and pairs them in order;
+///   any mismatch drops the entire romanized part (returns empty).
 Map<String, String> alignRomanizedLines({
   required OnlineText lyrics,
   required String romanizedData,
 }) {
   if (lyrics.synced) {
     final romParsed = parseLyricsText(romanizedData, LyricsOrigin.lrc);
-    if (romParsed == null || !romParsed.synced) return const {};
-    final byTime = <Duration, List<String>>{};
-    for (final line in romParsed.lines) {
-      final text = line.text.trim();
-      if (text.isEmpty) continue;
-      (byTime[line.time] ??= <String>[]).add(text);
+    if (romParsed == null) return const {};
+    if (romParsed.synced) {
+      final byTime = <Duration, List<String>>{};
+      for (final line in romParsed.lines) {
+        final text = line.text.trim();
+        if (text.isEmpty) continue;
+        (byTime[line.time] ??= <String>[]).add(text);
+      }
+      if (byTime.isEmpty) return const {};
+      final used = <Duration, int>{};
+      final aligned = <String, String>{};
+      for (final line in lyrics.lines) {
+        final key = line.text.trim();
+        if (key.isEmpty) continue;
+        final list = byTime[line.time];
+        if (list == null) continue;
+        final idx = used[line.time] ?? 0;
+        if (idx >= list.length) continue;
+        used[line.time] = idx + 1;
+        aligned.putIfAbsent(key, () => list[idx]);
+      }
+      return aligned;
     }
-    if (byTime.isEmpty) return const {};
-    final used = <Duration, int>{};
-    final aligned = <String, String>{};
-    for (final line in lyrics.lines) {
-      final key = line.text.trim();
-      if (key.isEmpty) continue;
-      final list = byTime[line.time];
-      if (list == null) continue;
-      final idx = used[line.time] ?? 0;
-      if (idx >= list.length) continue;
-      used[line.time] = idx + 1;
-      aligned.putIfAbsent(key, () => list[idx]);
-    }
-    return aligned;
   }
 
   final lyricLines = [

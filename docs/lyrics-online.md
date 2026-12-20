@@ -61,9 +61,11 @@ crosses a port in `plugins/`:
     JSON block, `ruby: [{text, segments: [{text, ruby?}]}]` <= 512 KiB raw JSON,
     depth <= 8) are parsed on both `lyrics` and inline `search` outputs
     (`plugin_reading_reader.dart`) inside an error-isolating boundary into a
-    sanitized `LyricsReading` with `PluginReadingSource`. Synced LRC aligns by
-    timestamp, plain text aligns only when non-empty line counts match exactly
-    (mismatch drops the whole romanized part), and ruby joins `segments[].text`
+    sanitized `LyricsReading` with `PluginReadingSource`. Synced LRC aligns timed
+    romanized LRC by timestamp, or untimed (plain) romanized lines in order when
+    non-empty line counts match exactly; plain text aligns in order only when
+    non-empty line counts match exactly (mismatch drops the whole romanized
+    part), and ruby joins `segments[].text`
     to assign spans to every matching trimmed lyric line. Missing `language`
     falls back to script detection (`detectSongReadingLang`); malformed or
     oversized reading parts are dropped while keeping the lyrics.
