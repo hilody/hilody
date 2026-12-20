@@ -1,5 +1,3 @@
-import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -11,9 +9,12 @@ import 'package:hilody/src/playback/state/playing_cover_colors.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/playback/ui/flight_source.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
+import 'package:hilody/src/playback/ui/queue/queue_header.dart';
 import 'package:hilody/src/playback/ui/queue/queue_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,12 +37,14 @@ Future<UiHost> _openFromNowPlaying(
   Size size = const Size(390, 844),
   double textScale = 1,
   bool withArtist = false,
+  bool reduceMotion = false,
   List<Override> overrides = const [],
 }) async {
   final host = await pumpPlayerPanel(
     tester,
     shellBody: const Text('home'),
     size: size,
+    reduceMotion: reduceMotion,
     textScale: textScale,
     overrides: [
       ...overrides,
@@ -72,6 +75,28 @@ Future<UiHost> _openFromNowPlaying(
 Finder get _sheet => find.byType(QueueStage);
 
 void main() {
+  for (final reduced in [true, false]) {
+    testWidgets(
+      'portrait queue head menu stays over sheet (reduced: $reduced)',
+      (tester) async {
+        await _openFromNowPlaying(
+          tester,
+          size: const Size(400, 800),
+          reduceMotion: reduced,
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(QueueMoreMenu),
+            matching: byIconButton('More'),
+          ),
+        );
+        await _frames(tester);
+        expect(_sheet, findsOneWidget);
+        expect(find.text('Select several').hitTestable(), findsOneWidget);
+      },
+    );
+  }
+
   testWidgets(
     'changing flight at the end of a hold keeps the same queue panel',
     (tester) async {

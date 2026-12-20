@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/finders.dart';
 import '../support/host.dart';
+import '../support/scaled_host.dart';
 
 const _sizes = [0, 100, 200, 300, 1000, 1500, 10000]; // uneven, KB
 
@@ -24,18 +25,21 @@ KStopSliderSpec<int> _spec(List<int> commits, {int value = 200}) =>
 Future<void> _open(
   WidgetTester tester,
   List<KSliderSpec> sliders, {
+  GlobalKey? anchor,
   double textScale = 1,
   bool reduceMotion = false,
 }) async {
   await tester.pumpWidget(
-    host(
+    scaledHost(
       Builder(
         builder: (context) => TextButton(
+          key: anchor,
           onPressed: () => showSliderSheet(
             context,
             title: const Text('Bỏ qua tệp nhỏ hơn'),
             caption: const Text('Tệp nhỏ hơn mức này không được quét.'),
             sliders: sliders,
+            anchor: anchor,
           ),
           child: const Text('open'),
         ),
@@ -253,13 +257,20 @@ void main() {
         onCommitted: (_) {},
       ),
     ], textScale: 2);
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.byType(Slider))).scale(14),
+      28,
+    );
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('animations off: still opens and works', (tester) async {
     useWindow(tester, const Size(400, 800));
     await _open(tester, [_spec([])], reduceMotion: true);
-    expect(find.byType(Slider), findsOneWidget);
+    expect(
+      MediaQuery.disableAnimationsOf(tester.element(find.byType(Slider))),
+      isTrue,
+    );
   });
 
   testWidgets('keyboard focus on the slider shows the ring', (tester) async {
@@ -332,7 +343,7 @@ void main() {
     expect(visibleRings(), 1);
   });
 
-  testWidgets('Esc in the middle of a drag leaves the opening value saved', (
+  testWidgets('Esc in the middle of a drag keeps the last shown stop', (
     tester,
   ) async {
     useWindow(tester, const Size(400, 800));
@@ -347,7 +358,7 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(find.text('Bỏ qua tệp nhỏ hơn'), findsNothing);
-    expect(commits.isEmpty || commits.last == 200, isTrue, reason: '$commits');
+    expect(commits, [10000]);
   });
 
   testWidgets('a click on the second slider moves focus and the ring to it, '
@@ -465,13 +476,16 @@ void main() {
       expect(commits, [300]);
     });
 
-    testWidgets('Esc puts every slider back to its opening value and closes', (
+    testWidgets('Esc closes the desktop popover keeping committed values', (
       tester,
     ) async {
-      useWindow(tester, const Size(400, 800));
+      useWindow(tester, const Size(1300, 800));
       final first = <int>[];
       final second = <int>[];
-      await _open(tester, [_spec(first), _spec(second, value: 100)]);
+      await _open(tester, [
+        _spec(first),
+        _spec(second, value: 100),
+      ], anchor: GlobalKey());
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump();
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
@@ -480,7 +494,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.text('Bỏ qua tệp nhỏ hơn'), findsNothing);
-      expect(first, [300, 1000, 200]);
+      expect(first, [300, 1000]);
       // The second slider never moved: nothing to save.
       expect(second, isEmpty);
     });

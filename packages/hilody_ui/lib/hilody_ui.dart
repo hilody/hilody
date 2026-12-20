@@ -50,6 +50,7 @@ export 'src/widgets/k_detail_title.dart'
     show KDetailCardName, KDetailTitle, KDetailTitleHost;
 export 'src/widgets/k_destructive_button.dart';
 export 'src/widgets/k_dialog.dart';
+export 'src/widgets/k_input_dialog.dart';
 export 'src/widgets/k_drag_handle.dart';
 export 'src/widgets/k_empty.dart';
 export 'src/widgets/k_empty_page.dart';

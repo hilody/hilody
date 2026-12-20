@@ -74,7 +74,7 @@ class _PlaylistNameDialogState extends State<PlaylistNameDialog> {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: !_busy,
-      child: AlertDialog(
+      child: KInputDialog(
         scrollable: true,
         title: Text(widget.title),
         // Full width: the dialog sizes to its content, which would otherwise

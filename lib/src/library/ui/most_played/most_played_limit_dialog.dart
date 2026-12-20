@@ -60,7 +60,7 @@ class _MostPlayedLimitDialogState extends State<MostPlayedLimitDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
+    return KInputDialog(
       title: Text(l10n.historyMostPlayedLimitTitle),
       content: ValueListenableBuilder<TextEditingValue>(
         valueListenable: _controller,
