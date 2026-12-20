@@ -25,7 +25,6 @@ import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/library/state/music_folders_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:hilody_ui/src/widgets/k_sheet_stack.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../lyrics/ui/online/modal_harness.dart'
@@ -278,18 +277,25 @@ void main() {
       await tester.tap(find.text('Lyrics source'));
       await tester.pumpAndSettle();
       expect(sheets, findsNWidgets(2));
-      final menuRoute =
-          ModalRoute.of(tester.element(find.byType(MenuHeaderView)))!
-              as KStackedSheetRoute;
-      expect(menuRoute.recedeProgress, 1.0);
+      void expectMenuContinuouslyReceded() {
+        expect(
+          tester.getRect(sheets.first).width,
+          closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+        );
+        final opacity = tester.widget<Opacity>(
+          find.ancestor(of: sheets.first, matching: find.byType(Opacity)).first,
+        );
+        expect(opacity.opacity, 1.0);
+      }
+
+      expectMenuContinuouslyReceded();
 
       // Tap "Find lyrics online…": picker replaces lyrics modal in place,
       // menu stays continuously receded without flickering back to 0.
       await tester.tap(find.text('Find lyrics online…'));
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 30));
-        expect(menuRoute.recedeProgress, 1.0);
-        expect(menuRoute.recedeOpacity, 1.0);
+        expectMenuContinuouslyReceded();
       }
       await settle(tester);
 
@@ -297,18 +303,14 @@ void main() {
       expect(find.byType(LyricsPickerHost), findsOneWidget);
       expect(find.byType(LyricsForTrackBody), findsNothing);
       expect(find.byType(MenuHeaderView), findsOneWidget);
-      expect(
-        tester.getRect(sheets.first).width,
-        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
-      );
+      expectMenuContinuouslyReceded();
 
       // Tapping ← in picker replaces picker back with "Lyrics for this song"
       // without un-receding the menu.
       await tester.tap(find.byIcon(KIcons.back));
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 30));
-        expect(menuRoute.recedeProgress, 1.0);
-        expect(menuRoute.recedeOpacity, 1.0);
+        expectMenuContinuouslyReceded();
       }
       await tester.pumpAndSettle();
 
