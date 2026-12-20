@@ -242,6 +242,31 @@ void main() {
     expect(_ring(t, 'More'), isTrue);
   });
 
+  testWidgets('keyboard open then mouse back leaves no ring', (t) async {
+    final previous = FocusManager.instance.highlightStrategy;
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = previous);
+    await _open(t, desktop: true);
+    await _key(t, LogicalKeyboardKey.enter);
+    await t.tap(find.text('Child'), kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    expect(find.text('Next'), findsNothing);
+    expect(_ring(t, 'More'), isFalse);
+  });
+
+  testWidgets('desktop menu is its own semantics route', (t) async {
+    bool scopes(Widget w) => w is Semantics && w.properties.scopesRoute == true;
+    await _open(t, desktop: true);
+    expect(
+      find.ancestor(
+        of: find.text('More'),
+        matching: find.byWidgetPredicate(scopes),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('desktop parent switches branch in one click', (t) async {
     await _open(
       t,

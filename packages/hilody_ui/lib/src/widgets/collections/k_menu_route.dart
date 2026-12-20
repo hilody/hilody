@@ -11,6 +11,7 @@ import '../k_row_edges.dart';
 
 /// Keep a single route (including the sheet's drag controller) while moving
 /// the keyed menu between sheet and dialog at the desktop breakpoint.
+// Fourth modal route next to kShowBottomSheet; merging them is a follow-up (5c-1 F6 / M3).
 class KMenuRoute extends ModalBottomSheetRoute<void> {
   KMenuRoute(BuildContext context, this.menu)
     : _scheme = Theme.of(context).colorScheme,
@@ -66,10 +67,15 @@ class KMenuRoute extends ModalBottomSheetRoute<void> {
         if (FormFactor.of(context) == FormFactor.mobile) {
           return super.buildPage(context, animation, secondaryAnimation);
         }
-        final dialog = SafeArea(
-          child: capturedThemes!.wrap(
-            KModalEscScope(
-              child: KRowEdgesScope(edges: KRowEdges.inset, child: menu),
+        // As showGeneralDialog does: screen readers announce a new route.
+        final dialog = Semantics(
+          scopesRoute: true,
+          explicitChildNodes: true,
+          child: SafeArea(
+            child: capturedThemes!.wrap(
+              KModalEscScope(
+                child: KRowEdgesScope(edges: KRowEdges.inset, child: menu),
+              ),
             ),
           ),
         );
