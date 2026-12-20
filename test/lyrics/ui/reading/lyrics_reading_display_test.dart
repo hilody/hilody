@@ -305,10 +305,7 @@ void main() {
         final host = LyricsUiHost(
           lyrics: LyricsShown(_jaSynced()),
           line: 0,
-          extra: [
-            romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap)),
-            dictCatalogProvider.overrideWithValue(catalog),
-          ],
+          extra: [dictCatalogProvider.overrideWithValue(catalog)],
         );
 
         await host.pump(

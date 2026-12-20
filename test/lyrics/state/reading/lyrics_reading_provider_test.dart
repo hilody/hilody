@@ -336,5 +336,41 @@ void main() {
       await pumpEventQueue();
       expect(sub.read(), isNull);
     });
+
+    test(
+      'hides prompt when all Han characters already have ruby readings',
+      () async {
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            dictCatalogProvider.overrideWithValue(_StubDictCatalog(const {})),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        // Every kanji has an inline bracketed ruby reading -> no prompt.
+        final fullyAnnotatedKey = (
+          trackId: null,
+          lyrics: _lyricsOf(['夜空（よぞら）に光（ひか）る星（ほし）', 'さよなら また あした']),
+        );
+        final fullSub = container.listen(
+          lyricsDictPromptProvider(fullyAnnotatedKey),
+          (_, _) {},
+        );
+        addTearDown(fullSub.close);
+        await pumpEventQueue();
+        expect(fullSub.read(), isNull);
+
+        // Partially annotated line still has uncovered kanji (光, 星) -> prompt.
+        final partialKey = (trackId: null, lyrics: _lyricsOf(['夜空（よぞら）に光る星']));
+        final partialSub = container.listen(
+          lyricsDictPromptProvider(partialKey),
+          (_, _) {},
+        );
+        addTearDown(partialSub.close);
+        await pumpEventQueue();
+        expect(partialSub.read(), ReadingLang.ja);
+      },
+    );
   });
 }
