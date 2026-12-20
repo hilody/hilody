@@ -31,7 +31,6 @@ import '../../storage/subsonic/server.dart';
 import '../../support/fake_scan_provider.dart';
 import '../cloud/fixture.dart';
 
-// reuse-ok: test-fake: extends FakeScanProvider with a Completer gate for listing concurrency tests.
 class _GatedScanProvider extends FakeScanProvider {
   _GatedScanProvider({
     required super.files,
@@ -486,6 +485,77 @@ void main() {
       expect(movedAgain.uid, originalUid);
       expect(movedAgain.title, 'Custom Edited A');
       expect(movedAgain.artist, 'Custom Artist');
+    });
+
+    test('WebDAV relocate on unenriched track (tagsVersion=0) with edits rebuilds via builder and keeps edited title', () async {
+      final db = AppDatabase.file(dbFile);
+      addTearDown(db.close);
+      final src = await _seedWebDavSource(db, uid: 'src:dav-reloc-v0');
+
+      await ListingRunner(
+        db,
+        FakeScanProvider(
+          files: {
+            'music': const [
+              RemoteEntry(
+                locator: 'music/raw_name.flac',
+                name: 'raw_name.flac',
+                etag: 'e1',
+                fileId: 'fid-v0',
+                size: 100,
+              ),
+            ],
+          },
+          probes: {'music': const ScanProbe(caps: caps)},
+        ),
+      ).run(src.sourceUid, CancelToken(), full: true);
+
+      final orig = await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals('music/raw_name.flac'))).getSingle();
+      expect(orig.tagsVersion, 0);
+
+      await upsertTrackEdit(
+        db,
+        trackUid: orig.uid,
+        edits: TrackEdits({
+          TrackEditField.title: 'User Title Before Enrich',
+          TrackEditField.artist: 'User Artist',
+        }),
+        source: null,
+        sourceKind: TrackEditSourceKind.file,
+        now: 2000,
+      );
+
+      // Relocate with same revision (hits _rebuildMovedNameFields).
+      await ListingRunner(
+        db,
+        FakeScanProvider(
+          files: {
+            'music': const [
+              RemoteEntry(
+                locator: 'music/renamed_file.flac',
+                name: 'renamed_file.flac',
+                etag: 'e1',
+                fileId: 'fid-v0',
+                size: 100,
+              ),
+            ],
+          },
+          probes: {'music': const ScanProbe(caps: caps)},
+        ),
+      ).run(src.sourceUid, CancelToken(), full: true);
+
+      final moved = await (db.select(
+        db.tracks,
+      )..where((t) => t.locator.equals('music/renamed_file.flac'))).getSingle();
+      expect(moved.id, orig.id);
+      expect(moved.uid, orig.uid);
+      expect(moved.title, 'User Title Before Enrich');
+      expect(moved.titleSort, sortForm('User Title Before Enrich'));
+      expect(moved.artist, 'User Artist');
+      expect(moved.nameKey, groupKey('renamed_file'));
+      expect(moved.tagsVersion, 0);
     });
   });
 
