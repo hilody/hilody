@@ -168,7 +168,9 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
 ## Pass versions, errors, scheduling, and GC
 
 - **Versions (`scan_versions.dart`, `library_keys.dart`):** `tagsPassVersion`
-  `5`, `coverPassVersion` `1`, `libraryKeysVersion` `3`.
+  `6`, `coverPassVersion` `1`, `libraryKeysVersion` `3`. Cloud sources keep
+  their own `cloudTagsVersion` (`5` in `cloud_versions.dart`) so bumping local
+  `tagsPassVersion` does not re-read cloud rows.
 - **Error invariant:** bump pass version **only** on success or permanent error.
   Transient errors on new files write filename-only rows (`tags_version = 0`,
   NULL `revision`/`mtime_ms`/`size_bytes`); on existing rows they never write
