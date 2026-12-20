@@ -539,7 +539,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         _detachReplacement();
         _detachDismissal();
       }
-    } else if (nextRoute is KDesktopDialogStackMixin<dynamic> &&
+    } else if (!_isSelfSheetLeaving &&
+        nextRoute is KDesktopDialogStackMixin<dynamic> &&
         nextRoute is! KStackedSheetRoute<dynamic>) {
       _detachNext();
       _detachReplacement();

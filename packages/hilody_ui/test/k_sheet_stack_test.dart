@@ -45,6 +45,36 @@ Future<BuildContext> _pumpHost(
 }
 
 void main() {
+  testWidgets(
+    'F3-5 closing menu stays full width under same-frame confirmation',
+    (t) async {
+      final ctx = await _pumpHost(t);
+      showKLayeredMenu(
+        ctx,
+        root: KMenuPage(
+          header: const Text('Playlist'),
+          groups: [
+            [KMenuRow(title: 'Delete', onTap: () {})],
+          ],
+        ),
+      );
+      await t.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      final start = t.getRect(sheet);
+      Navigator.of(ctx).pop();
+      confirmAction(ctx, title: 'Delete?', confirmLabel: 'OK');
+      await t.pump();
+      for (var i = 0; i < 6; ++i) {
+        await t.pump(const Duration(milliseconds: 16));
+        expect(t.getRect(sheet).width, closeTo(start.width, .1));
+      }
+      expect(t.getRect(sheet).top, greaterThan(start.top));
+      await t.pumpAndSettle();
+      expect(sheet, findsNothing);
+      expect(find.text('Delete?'), findsOneWidget);
+    },
+  );
+
   testWidgets('F3-3 dialog handoff preserves sheet width frame by frame', (
     t,
   ) async {
