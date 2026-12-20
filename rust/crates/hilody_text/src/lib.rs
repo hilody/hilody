@@ -6,6 +6,7 @@
 
 pub mod cancel;
 pub mod kana;
+pub mod ko;
 pub mod utf16;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -64,8 +65,9 @@ fn read_line(line: &str, lang: Lang) -> Option<LineReadingOut> {
         return None;
     }
     match lang {
-        // Phase 2a: Korean lands in A3; Japanese (lindera) in 2b; Chinese in 2c.
-        Lang::Ja | Lang::Zh | Lang::Ko => None,
+        Lang::Ko => ko::romanize_line(line),
+        // Japanese (lindera) lands in Phase 2b; Chinese in Phase 2c.
+        Lang::Ja | Lang::Zh => None,
     }
 }
 
