@@ -1559,6 +1559,57 @@ void main() {
   );
 
   testWidgets(
+    'C6: widening to desktop during mobile action exit does not reuse panel GlobalKeys',
+    (t) async {
+      final tracker = _RouteTracker();
+      var calls = 0;
+      await _open(
+        t,
+        tracker: tracker,
+        page: KMenuPage(
+          groups: [
+            [
+              KMenuRow(
+                title: 'More',
+                opens: KMenuPage(
+                  title: 'Child',
+                  groups: [
+                    [KMenuRow(title: 'Do', onTap: () => calls++)],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+      final baseCount = tracker.live.length - 1;
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+
+      // Trigger action in mobile child: starts coordinated exit with nonzero reverse duration.
+      await t.tap(find.text('Do'));
+      await t.pump();
+
+      // Widen to desktop on the next frame before reverse animations complete.
+      t.view.physicalSize = const Size(1400, 900);
+      for (var i = 0; i < 15; i++) {
+        await t.pump(const Duration(milliseconds: 30));
+        expect(t.takeException(), isNull);
+        // Exiting child panel must not be reparented into the desktop dialog host.
+        expect(
+          find.descendant(of: find.byType(Flow), matching: find.text('Do')),
+          findsNothing,
+        );
+      }
+      await t.pumpAndSettle();
+
+      expect(t.takeException(), isNull);
+      expect(calls, 1);
+      expect(tracker.live.length, baseCount);
+    },
+  );
+
+  testWidgets(
     'desktop shows a visible scrollbar when parent or submenu body scrolls',
     (t) async {
       final longSub = KMenuPage(

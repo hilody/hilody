@@ -220,6 +220,9 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       final nav = _navigator ?? Navigator.of(context, rootNavigator: true);
       final routes = List<KMenuSubSheetRoute>.of(_subRoutes);
       _subRoutes.clear();
+      if (_stack.length > 1) {
+        _stack.removeRange(1, _stack.length);
+      }
       for (final r in routes.reversed) {
         r.suppressed = true;
         if (r.isCurrent) {
@@ -605,9 +608,10 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
       _scheduleFormFactorSync();
     }
     final desktopSub = desktop && _stack.length > 1;
-    // On desktop wait for any mobile sub-routes to be removed before mounting
-    // levels 1..N inline so each MenuLevel.panelKey stays unique in the tree.
-    final visibleLevels = desktop && _subRoutes.isEmpty
+    // On desktop wait for any mobile sub-routes to be removed (and never mount
+    // logical children during coordinated exit) so each MenuLevel.panelKey
+    // stays unique in the tree.
+    final visibleLevels = desktop && !closing && _subRoutes.isEmpty
         ? _stack
         : [_stack.first];
     return PopScope(
