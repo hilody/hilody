@@ -18,20 +18,29 @@ Future<bool> storeOwnFound(
   IsolateRunner run = runInIsolate,
   PreparedLyricsPayload? prepared,
 }) async {
-  if (prepared == null && (body == null || !body.isUsable)) return false;
+  if (prepared != null) {
+    final stored = await cache.putFound(
+      item.cacheKey,
+      item.installId,
+      remoteId: item.itemId,
+      now: now,
+      prepared: prepared,
+    );
+    return stored == StoreResult.stored;
+  }
+  if (body == null || !body.isUsable) return false;
   final stored = await cache.putFound(
     item.cacheKey,
     item.installId,
     remoteId: item.itemId,
-    syncedText: body?.syncedLrc,
-    plainText: body?.plain,
-    instrumental: body?.instrumental ?? false,
-    romanizedText: body?.romanizedText,
-    romanizedLanguage: body?.romanizedLanguage,
-    rubyJson: encodeReadingRubyJson(body?.reading),
+    syncedText: body.syncedLrc,
+    plainText: body.plain,
+    instrumental: body.instrumental,
+    romanizedText: body.romanizedText,
+    romanizedLanguage: body.romanizedLanguage,
+    rubyJson: encodeReadingRubyJson(body.reading),
     now: now,
     run: run,
-    prepared: prepared,
   );
   return stored == StoreResult.stored;
 }

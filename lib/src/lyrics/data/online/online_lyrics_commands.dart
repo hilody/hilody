@@ -173,22 +173,18 @@ class OnlineLyricsCommands {
         }
         return StoreResult.notStored;
       }
-      final matchesInitial = initial != null && _sameCachePayload(row, initial);
-      if (matchesInitial && prepared == null) return StoreResult.notStored;
+      if (initial == null ||
+          prepared == null ||
+          !_sameCachePayload(row, initial)) {
+        return StoreResult.notStored;
+      }
       final stored = await pins.put(
         track,
         providerId: item.installId,
         providerName: name,
         remoteId: item.itemId,
-        syncedText: matchesInitial ? null : row.syncedText,
-        plainText: matchesInitial ? null : row.plainText,
-        instrumental: matchesInitial ? false : row.instrumental,
         remoteDurationMs: row.remoteDurationMs,
-        romanizedText: matchesInitial ? null : row.romanizedText,
-        romanizedLanguage: matchesInitial ? null : row.romanizedLanguage,
-        rubyJson: matchesInitial ? null : row.rubyJson,
-        prepared: matchesInitial ? prepared : null,
-        run: run,
+        prepared: prepared,
         now: now(),
       );
       if (stored == StoreResult.stored) await clearLyricsChoice(db, track);
@@ -250,7 +246,7 @@ class OnlineLyricsCommands {
           !await storeOwnFound(
             cache,
             item,
-            body,
+            null,
             now: at,
             prepared: prepared,
           )) {

@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
@@ -649,21 +652,33 @@ void main() {
   });
 
   group('audit regressions (08-R09, 08-02)', () {
-    test('08-R09: rejects >1 MiB text before parsing and offloads large text before transaction', () async {
-      final db = openTestDb();
+    test('08-R09: rejects >1 MiB text before parsing and prepares payload before opening transaction', () async {
+      final db = _SpyDatabase();
       addTearDown(db.close);
       final track = TrackId(
         await addTrack(db, await addSource(db), locator: 'big.flac'),
       );
-      final pins = PinStore(db);
-      final cache = OnlineCacheStore(db);
+      final pins = _SpyPinStore(db);
+      final cache = _SpyCacheStore(db);
       final rejects = RejectStore(db);
 
+      final events = <String>[];
       var runCalls = 0;
+      var runSawTransaction = false;
       Future<R> countingRun<R>(FutureOr<R> Function() f) async {
         runCalls++;
+        if (db.inTransaction) runSawTransaction = true;
+        events.add('run');
         return await f();
       }
+
+      const ownItem = SourceItem(
+        installId: 'own',
+        account: null,
+        itemId: 'i-own',
+      );
+      OnlineLyricsRef? shown;
+      ({SourceItem item, String name})? own = (item: ownItem, name: 'Own');
 
       final commands = OnlineLyricsCommands(
         db: db,
@@ -671,10 +686,11 @@ void main() {
         cache: cache,
         rejects: rejects,
         now: () => 5000,
-        shownOnline: (_) => null,
-        cacheKeyOf: (_, _) => 'k1',
+        shownOnline: (_) => shown,
+        cacheKeyOf: (_, provider) =>
+            provider == 'own' ? ownItem.cacheKey : 'k1',
         onRejected: (_) {},
-        playingOf: (_) => null,
+        playingOf: (_) => own,
         run: <R>(f) => countingRun<R>(f),
       );
 
@@ -705,10 +721,14 @@ void main() {
       );
       expect(runCalls, 0);
 
-      // Large valid text (> 16 KiB) in keep must offload via run before write.
       final bigValid = _largeSyncedLyrics();
       expect(bigValid.length, greaterThan(lyricsIsolateThreshold));
-      final stored = await commands.keep(
+
+      // 1. keep: prepares BEFORE transaction, passes exact prepared object to pins.put.
+      events.clear();
+      db.events = events;
+      pins.reset();
+      final keepRes = await commands.keep(
         track,
         LyricsCandidate(
           providerId: 'p1',
@@ -719,8 +739,184 @@ void main() {
         ),
         providerName: 'P1',
       );
-      expect(stored, StoreResult.stored);
+      expect(keepRes, StoreResult.stored);
       expect(runCalls, 1);
+      expect(runSawTransaction, isFalse);
+      expect(pins.lastPrepared, isNotNull);
+      expect(pins.lastPrepared!.syncedText, bigValid);
+      expect(pins.inTransactionAtPut, isTrue);
+      expect(
+        events.indexOf('run'),
+        lessThan(events.indexOf('tx:start')),
+        reason: 'keep must prepare payload before opening transaction',
+      );
+
+      // 2. keepAuto: prepares BEFORE transaction, passes prepared object to pins.put.
+      await cache.putFound(
+        'k1',
+        'p1',
+        remoteId: 'r1',
+        syncedText: bigValid,
+        now: 1000,
+        run: <R>(f) async => await f(),
+      );
+      shown = const OnlineLyricsRef(
+        providerId: 'p1',
+        providerName: 'P1',
+        remoteId: 'r1',
+        how: OnlineHow.auto,
+      );
+      events.clear();
+      runCalls = 0;
+      pins.reset();
+      expect(await commands.keepAuto(track), StoreResult.stored);
+      expect(runCalls, 1);
+      expect(runSawTransaction, isFalse);
+      expect(pins.lastPrepared, isNotNull);
+      expect(pins.lastPrepared!.syncedText, bigValid);
+      expect(pins.inTransactionAtPut, isTrue);
+      expect(
+        events.indexOf('run'),
+        lessThan(events.indexOf('tx:start')),
+        reason: 'keepAuto must prepare payload before opening transaction',
+      );
+
+      // 3. keepPlaying: prepares BEFORE transaction, passes prepared object to pins.put.
+      await cache.putFound(
+        ownItem.cacheKey,
+        ownItem.installId,
+        remoteId: ownItem.itemId,
+        syncedText: bigValid,
+        now: 1000,
+        run: <R>(f) async => await f(),
+      );
+      events.clear();
+      runCalls = 0;
+      pins.reset();
+      expect(await commands.keepPlaying(track), StoreResult.stored);
+      expect(runCalls, 1);
+      expect(runSawTransaction, isFalse);
+      expect(pins.lastPrepared, isNotNull);
+      expect(pins.lastPrepared!.syncedText, bigValid);
+      expect(pins.inTransactionAtPut, isTrue);
+      expect(
+        events.indexOf('run'),
+        lessThan(events.indexOf('tx:start')),
+        reason: 'keepPlaying must prepare payload before opening transaction',
+      );
+
+      // 4. storePlaying: prepares + hashes BEFORE transaction, passes the
+      // exact same prepared object to both cache.putFound and pins.put, and
+      // never re-encodes ruby inside the transaction.
+      await pins.clear(track);
+      final countingByText = _CountingMap<String, LineReading>({
+        'line 0 with enough text to pass sixteen KiB': const LineReading(
+          ruby: [RubySpan(start: 0, end: 4, text: 'rain')],
+        ),
+      }, isInTransaction: () => db.inTransaction);
+      final bodyWithRuby = LyricsBody(
+        syncedLrc: bigValid,
+        reading: LyricsReading(
+          source: const PluginReadingSource(installId: 'own'),
+          language: 'ja',
+          byText: countingByText,
+        ),
+      );
+      final snap = await commands.snapshotChoice(track);
+      events.clear();
+      runCalls = 0;
+      pins.reset();
+      cache.reset();
+      final storeRes = await commands.storePlaying(
+        track,
+        ownItem,
+        'Own',
+        bodyWithRuby,
+        use: true,
+        since: snap,
+      );
+      expect(storeRes, PlayingStore.used);
+      expect(runCalls, 2); // validate + hash, both outside transaction
+      expect(runSawTransaction, isFalse);
+      expect(
+        events.lastIndexOf('run'),
+        lessThan(events.indexOf('tx:start')),
+        reason: 'storePlaying must finish prepare and hash before transaction',
+      );
+      expect(cache.lastPrepared, isNotNull);
+      expect(cache.lastRubyJsonArg, isNull);
+      expect(pins.lastPrepared, isNotNull);
+      expect(identical(pins.lastPrepared, cache.lastPrepared), isTrue);
+      expect(countingByText.entriesReadInTransaction, 0);
+      expect(
+        countingByText.entriesReadCount,
+        2,
+      ); // 2-pass exact/padded loop in single encodeRubyJson
+    });
+
+    test('R5: keepPlaying refuses without re-preparing in transaction when cache changes mid-flight', () async {
+      final db = _SpyDatabase();
+      addTearDown(db.close);
+      final track = TrackId(
+        await addTrack(db, await addSource(db), locator: 'race.flac'),
+      );
+      final pins = _SpyPinStore(db);
+      final cache = OnlineCacheStore(db);
+      final rejects = RejectStore(db);
+
+      const ownItem = SourceItem(
+        installId: 'own',
+        account: null,
+        itemId: 'i-race',
+      );
+      final bigV1 = _largeSyncedLyrics();
+      final bigV2 = '$bigV1[10:01.00] changed while preparing\n';
+
+      await cache.putFound(
+        ownItem.cacheKey,
+        ownItem.installId,
+        remoteId: ownItem.itemId,
+        syncedText: bigV1,
+        now: 1000,
+        run: <R>(f) async => await f(),
+      );
+
+      var runCalls = 0;
+      var runInTx = false;
+      final commands = OnlineLyricsCommands(
+        db: db,
+        pins: pins,
+        cache: cache,
+        rejects: rejects,
+        now: () => 5000,
+        shownOnline: (_) => null,
+        cacheKeyOf: (_, _) => ownItem.cacheKey,
+        onRejected: (_) {},
+        playingOf: (_) => (item: ownItem, name: 'Own'),
+        run: <R>(f) async {
+          runCalls++;
+          if (db.inTransaction) runInTx = true;
+          // Mutate the cache row while initial prepareLyricsPayload is in
+          // flight, before db.transaction opens.
+          if (runCalls == 1) {
+            await cache.putFound(
+              ownItem.cacheKey,
+              ownItem.installId,
+              remoteId: ownItem.itemId,
+              syncedText: bigV2,
+              now: 2000,
+              run: <R>(g) async => await g(),
+            );
+          }
+          return await f();
+        },
+      );
+
+      expect(await commands.keepPlaying(track), StoreResult.notStored);
+      expect(runCalls, 1);
+      expect(runInTx, isFalse);
+      expect(pins.putCalls, 0);
+      expect(await pins.read(track), isNull);
     });
 
     test('08-02: real Isolate.run succeeds on >16 KiB lyrics in reject and storePlaying', () async {
@@ -784,4 +980,161 @@ void main() {
       expect((await pins.read(track))!.syncedText, big);
     });
   });
+}
+
+class _SpyDatabase extends AppDatabase {
+  _SpyDatabase()
+    : super(() {
+        driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+        return NativeDatabase.memory(setup: configureConnection);
+      }());
+
+  bool inTransaction = false;
+  List<String>? events;
+
+  @override
+  Future<T> transaction<T>(
+    Future<T> Function() action, {
+    bool requireNew = false,
+  }) async {
+    events?.add('tx:start');
+    inTransaction = true;
+    try {
+      return await super.transaction(action, requireNew: requireNew);
+    } finally {
+      inTransaction = false;
+      events?.add('tx:end');
+    }
+  }
+}
+
+class _SpyPinStore extends PinStore {
+  _SpyPinStore(this._spyDb) : super(_spyDb);
+
+  final _SpyDatabase _spyDb;
+  int putCalls = 0;
+  PreparedLyricsPayload? lastPrepared;
+  bool? inTransactionAtPut;
+
+  void reset() {
+    putCalls = 0;
+    lastPrepared = null;
+    inTransactionAtPut = null;
+  }
+
+  @override
+  Future<StoreResult> put(
+    TrackId track, {
+    required String providerId,
+    required String providerName,
+    required String remoteId,
+    String? syncedText,
+    String? plainText,
+    bool instrumental = false,
+    int? remoteDurationMs,
+    String? romanizedText,
+    String? romanizedLanguage,
+    String? rubyJson,
+    required int now,
+    IsolateRunner run = runInIsolate,
+    PreparedLyricsPayload? prepared,
+  }) {
+    putCalls++;
+    lastPrepared = prepared;
+    inTransactionAtPut = _spyDb.inTransaction;
+    return super.put(
+      track,
+      providerId: providerId,
+      providerName: providerName,
+      remoteId: remoteId,
+      syncedText: syncedText,
+      plainText: plainText,
+      instrumental: instrumental,
+      remoteDurationMs: remoteDurationMs,
+      romanizedText: romanizedText,
+      romanizedLanguage: romanizedLanguage,
+      rubyJson: rubyJson,
+      now: now,
+      run: run,
+      prepared: prepared,
+    );
+  }
+}
+
+class _SpyCacheStore extends OnlineCacheStore {
+  _SpyCacheStore(super.db);
+
+  PreparedLyricsPayload? lastPrepared;
+  String? lastRubyJsonArg;
+
+  void reset() {
+    lastPrepared = null;
+    lastRubyJsonArg = null;
+  }
+
+  @override
+  Future<StoreResult> putFound(
+    String cacheKey,
+    String providerId, {
+    required String remoteId,
+    String? syncedText,
+    String? plainText,
+    bool instrumental = false,
+    int? remoteDurationMs,
+    String? romanizedText,
+    String? romanizedLanguage,
+    String? rubyJson,
+    required int now,
+    IsolateRunner run = runInIsolate,
+    PreparedLyricsPayload? prepared,
+  }) {
+    lastPrepared = prepared;
+    lastRubyJsonArg = rubyJson;
+    return super.putFound(
+      cacheKey,
+      providerId,
+      remoteId: remoteId,
+      syncedText: syncedText,
+      plainText: plainText,
+      instrumental: instrumental,
+      remoteDurationMs: remoteDurationMs,
+      romanizedText: romanizedText,
+      romanizedLanguage: romanizedLanguage,
+      rubyJson: rubyJson,
+      now: now,
+      run: run,
+      prepared: prepared,
+    );
+  }
+}
+
+class _CountingMap<K, V> extends MapBase<K, V> {
+  _CountingMap(this._inner, {required this.isInTransaction});
+
+  final Map<K, V> _inner;
+  final bool Function() isInTransaction;
+  int entriesReadCount = 0;
+  int entriesReadInTransaction = 0;
+
+  @override
+  Iterable<MapEntry<K, V>> get entries {
+    entriesReadCount++;
+    if (isInTransaction()) entriesReadInTransaction++;
+    return _inner.entries;
+  }
+
+  @override
+  V? operator [](Object? key) => _inner[key];
+
+  @override
+  void operator []=(K key, V value) => _inner[key] = value;
+
+  @override
+  void clear() => _inner.clear();
+
+  @override
+  Iterable<K> get keys => _inner.keys;
+
+  @override
+  V? remove(Object? key) => _inner.remove(key);
 }
