@@ -173,9 +173,6 @@ abstract interface class PortalAccentSource {
 /// Relies on dbus 0.8.0's internal `DBusClient._connect` call order:
 /// `_openSocket()` -> `requests` -> `await done` -> `if (!isAuthenticated) _socket?.close()`.
 class _CancelableDBusAuthClient extends DBusAuthClient {
-  _CancelableDBusAuthClient({required this.onSocketOpened});
-
-  final void Function() onSocketOpened;
   final _abortCompleter = Completer<void>();
   bool _aborted = false;
 
@@ -196,7 +193,6 @@ class _CancelableDBusAuthClient extends DBusAuthClient {
 
   @override
   Stream<String> get requests {
-    onSocketOpened();
     if (_aborted) return const Stream<String>.empty();
     return super.requests;
   }
@@ -293,15 +289,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
     } else {
       final resolvedAddress = _address ?? _resolveSessionBusAddress();
       if (resolvedAddress != null) {
-        authClient = _CancelableDBusAuthClient(
-          onSocketOpened: () {
-            ownerZone.run(() {
-              if (_closed || session.invalidated) {
-                unawaited(_closeClientSafely(session));
-              }
-            });
-          },
-        );
+        authClient = _CancelableDBusAuthClient();
         client = busZone.run(
           () => DBusClient(resolvedAddress, authClient: authClient),
         );
