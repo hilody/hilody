@@ -316,17 +316,22 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    final media = MediaQuery.of(context);
-    final topInset = math.max(media.padding.top, media.viewPadding.top);
-    final maxStackedHeight = stacked
-        ? math.max(
-            0.0,
-            media.size.height -
-                topInset -
-                KModal.sheetStatusBarGap -
-                KModal.sheetPeekHeight,
-          )
-        : null;
+    final double? maxStackedHeight;
+    if (stacked) {
+      final topInset = math.max(
+        MediaQuery.paddingOf(context).top,
+        MediaQuery.viewPaddingOf(context).top,
+      );
+      maxStackedHeight = math.max(
+        0.0,
+        MediaQuery.sizeOf(context).height -
+            topInset -
+            KModal.sheetStatusBarGap -
+            KModal.sheetPeekHeight,
+      );
+    } else {
+      maxStackedHeight = null;
+    }
 
     final page = KStackedSheetScope(
       maxStackedHeight: maxStackedHeight,

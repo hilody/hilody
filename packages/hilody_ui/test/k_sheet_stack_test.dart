@@ -540,6 +540,72 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'm8: KStackedSheetRoute.buildPage does not rebuild on unrelated MediaQuery changes',
+    (t) async {
+      useWindow(t, const Size(400, 800));
+      final boldText = ValueNotifier<bool>(false);
+      addTearDown(boldText.dispose);
+      late BuildContext rootContext;
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light),
+          builder: (context, app) => ValueListenableBuilder<bool>(
+            valueListenable: boldText,
+            builder: (context, bold, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(boldText: bold),
+              child: child!,
+            ),
+            child: app,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) {
+                rootContext = context;
+                return const Text('home');
+              },
+            ),
+          ),
+        ),
+      );
+
+      var pageBuilds = 0;
+      Navigator.of(rootContext, rootNavigator: true).push(
+        _CountingStackedRoute(
+          scheme: Theme.of(rootContext).colorScheme,
+          onBuildPage: () => pageBuilds++,
+          builder: (_) => const SizedBox(height: 160, child: Text('child')),
+        ),
+      );
+      await t.pumpAndSettle();
+      final buildsBefore = pageBuilds;
+
+      boldText.value = true;
+      await t.pump();
+      expect(pageBuilds, buildsBefore);
+    },
+  );
+}
+
+class _CountingStackedRoute extends KStackedSheetRoute<void> {
+  _CountingStackedRoute({
+    required super.scheme,
+    required this.onBuildPage,
+    required super.builder,
+  }) : super(stacked: true);
+
+  final VoidCallback onBuildPage;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    onBuildPage();
+    return super.buildPage(context, animation, secondaryAnimation);
+  }
 }
 
 class _StateProbe extends StatefulWidget {
