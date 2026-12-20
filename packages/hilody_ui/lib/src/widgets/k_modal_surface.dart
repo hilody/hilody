@@ -22,7 +22,7 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
   KStackedDialogRoute({
     required ColorScheme scheme,
     required bool initialDesktop,
-    required bool isReplacement,
+    required this.isDialogReplacement,
     required bool reduceMotion,
     required CapturedThemes capturedThemes,
     required WidgetBuilder builder,
@@ -30,7 +30,6 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
     ValueListenable<bool>? busy,
   }) : _scheme = scheme,
        _desktopSurface = initialDesktop,
-       _isReplacement = isReplacement,
        super(
          barrierDismissible: true,
          barrierLabel: barrierLabel,
@@ -59,7 +58,9 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
 
   final ColorScheme _scheme;
   bool _desktopSurface;
-  final bool _isReplacement;
+
+  @override
+  final bool isDialogReplacement;
 
   void _syncDesktop(bool value) {
     if (_desktopSurface == value) return;
@@ -71,9 +72,6 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
 
   @override
   bool get isDesktopDialogSurface => _desktopSurface;
-
-  @override
-  bool get isDialogReplacement => _isReplacement;
 
   @override
   Color? get barrierColor => _desktopSurface && hasDesktopDialogBelow
@@ -160,7 +158,7 @@ Future<T?> kShowDialogRoute<T>(
   final route = KStackedDialogRoute<T>(
     scheme: scheme,
     initialDesktop: desktop,
-    isReplacement: replace != null,
+    isDialogReplacement: replace != null,
     reduceMotion: reduce,
     capturedThemes: themes,
     builder: builder,

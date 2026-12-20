@@ -19,13 +19,12 @@ class KMenuRoute extends KStackedSheetRoute<void>
   KMenuRoute(
     BuildContext context,
     this.menu, {
-    bool stacked = false,
+    super.stacked = false,
     this.onRouteDisposed,
   }) : _scheme = Theme.of(context).colorScheme,
        _isDesktopSurface = FormFactor.of(context) == FormFactor.desktop,
        super(
          scheme: Theme.of(context).colorScheme,
-         stacked: stacked,
          builder: (context) => KModalEscScope(
            child: kBuildBottomSheetContent(
              context,
