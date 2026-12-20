@@ -40,7 +40,9 @@ abstract class SystemAccentHolder implements SystemAccentSource {
     try {
       await stopWatching();
     } finally {
-      await _controller.close();
+      // Do not await `_controller.close()` indefinitely when a downstream
+      // broadcast listener is paused; closing still delivers done once resumed.
+      unawaited(_controller.close());
     }
   }
 }

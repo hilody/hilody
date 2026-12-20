@@ -360,6 +360,33 @@ void main() {
         );
       },
     );
+
+    testWidgets(
+      'holder dispose completes without hanging when a changes listener is paused (fakeAsync)',
+      (tester) async {
+        final holder = _TestHolder();
+        var doneSeen = false;
+        final sub = holder.changes.listen(
+          (_) {},
+          onDone: () => doneSeen = true,
+        );
+        sub.pause();
+
+        var disposed = false;
+        unawaited(holder.dispose().then((_) => disposed = true));
+        await tester.pump();
+
+        expect(disposed, isTrue);
+        expect(holder.stopped, 1);
+        expect(doneSeen, isFalse);
+
+        // Resuming the paused listener delivers the pending done event.
+        sub.resume();
+        await tester.pump();
+        expect(doneSeen, isTrue);
+        unawaited(sub.cancel());
+      },
+    );
   });
 
   group('AndroidSystemAccent', () {
