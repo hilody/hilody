@@ -520,7 +520,7 @@ Future<void> _launchHilody({
       fontRegistrar: fontRegistrar,
       resolveWindowMode: resolveWindowMode,
       edgeToEdge: edgeToEdge,
-      createSystemAccent: () => systemAccentSourceFor(Platform.operatingSystem),
+      createSystemAccent: systemAccentFactoryFor(Platform.operatingSystem),
       documents: documents,
       overrides: overrides,
     ),

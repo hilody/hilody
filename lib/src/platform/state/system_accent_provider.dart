@@ -1,18 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/system_accent/android_system_accent.dart';
+import '../data/system_accent/dbus_portal_accent_source.dart';
 import '../data/system_accent/linux_system_accent.dart';
 import '../data/system_accent/unsupported_system_accent.dart';
 import '../domain/system_accent.dart';
 
+/// Returns the factory that creates the platform [SystemAccentSource] for an
+/// operating system name (`Platform.operatingSystem`), without instantiating
+/// the source or opening any platform channel or D-Bus connection.
+SystemAccentSource Function() systemAccentFactoryFor(
+  String operatingSystem, {
+  PortalAccentSource Function()? createLinuxPortalSource,
+}) => switch (operatingSystem) {
+  'android' => AndroidSystemAccent.new,
+  'linux' => () => LinuxSystemAccent(source: createLinuxPortalSource?.call()),
+  _ => UnsupportedSystemAccent.new,
+};
+
 /// Creates the platform [SystemAccentSource] for an operating system name
 /// (`Platform.operatingSystem`).
-SystemAccentSource systemAccentSourceFor(String operatingSystem) =>
-    switch (operatingSystem) {
-      'android' => AndroidSystemAccent(),
-      'linux' => LinuxSystemAccent(),
-      _ => const UnsupportedSystemAccent(),
-    };
+SystemAccentSource systemAccentSourceFor(
+  String operatingSystem, {
+  PortalAccentSource Function()? createLinuxPortalSource,
+}) => systemAccentFactoryFor(
+  operatingSystem,
+  createLinuxPortalSource: createLinuxPortalSource,
+)();
 
 /// Active [SystemAccentSource].
 ///

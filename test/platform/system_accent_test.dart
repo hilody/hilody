@@ -1390,26 +1390,51 @@ void main() {
       },
     );
 
-    test(
-      'systemAccentSourceFor maps android, linux and unsupported OSes',
-      () async {
-        final android = systemAccentSourceFor('android');
-        expect(android, isA<AndroidSystemAccent>());
-        await android.dispose();
+    test('systemAccentFactoryFor and systemAccentSourceFor map OSes without opening real D-Bus', () async {
+      var clientOpens = 0;
+      final linuxFactory = systemAccentFactoryFor(
+        'linux',
+        createLinuxPortalSource: () => DBusPortalAccentSource(
+          createClient: () {
+            clientOpens++;
+            throw StateError('must not open D-Bus client during selection');
+          },
+        ),
+      );
+      await pumpEventQueue();
+      expect(clientOpens, 0);
 
-        final linux = systemAccentSourceFor('linux');
-        expect(linux, isA<LinuxSystemAccent>());
-        await linux.dispose();
+      final fakePortal = _FakePortalSource(
+        onRead: () async => PortalAccentColor(0xFF112233),
+      );
+      final linux = systemAccentSourceFor(
+        'linux',
+        createLinuxPortalSource: () => fakePortal,
+      );
+      expect(linux, isA<LinuxSystemAccent>());
+      await pumpEventQueue();
+      expect(fakePortal.readCount, 1);
+      expect(clientOpens, 0);
+      await linux.dispose();
 
-        for (final os in ['ios', 'macos', 'windows', 'fuchsia']) {
-          expect(
-            systemAccentSourceFor(os),
-            isA<UnsupportedSystemAccent>(),
-            reason: os,
-          );
-        }
-      },
-    );
+      final androidFactory = systemAccentFactoryFor('android');
+      final android = androidFactory();
+      expect(android, isA<AndroidSystemAccent>());
+      await android.dispose();
+
+      for (final os in ['ios', 'macos', 'windows', 'fuchsia']) {
+        expect(
+          systemAccentFactoryFor(os)(),
+          isA<UnsupportedSystemAccent>(),
+          reason: os,
+        );
+      }
+
+      // Invoking linuxFactory with the throwing spy is intentionally omitted
+      // above; verify the selected factory itself is non-null and lazy.
+      expect(linuxFactory, isNotNull);
+      expect(clientOpens, 0);
+    });
 
     test('systemAccentSourceProvider defaults to UnsupportedSystemAccent and systemAccentProvider mirrors source', () async {
       final defaultContainer = ProviderContainer();
