@@ -5,6 +5,7 @@
 //! `RubySpan` and `ReadingSegment` models.
 
 pub mod cancel;
+pub mod ja;
 pub mod kana;
 pub mod ko;
 pub mod utf16;

@@ -61,6 +61,13 @@ pub fn kana_token_to_romaji(input: &str, is_particle: bool) -> String {
 /// - particle tokens `は`/`へ` to render as `wa`/`e` without affecting non-
 ///   particle occurrences.
 pub fn kana_phrase_to_romaji(tokens: &[KanaToken<'_>]) -> String {
+    aligned_romaji(tokens).0
+}
+
+/// Return each token's UTF-16 end after resolving deferred ん and っ.
+/// A digraph spanning two tokens belongs to the token where it starts.
+pub(crate) fn aligned_romaji(tokens: &[KanaToken<'_>]) -> (String, Vec<u32>) {
+    let mut ends = Vec::with_capacity(tokens.len());
     // Normalize every token into canonical katakana (expanding halfwidth kana,
     // combining dakuten/handakuten, and kana iteration marks) while applying
     // particle overrides per token before joining into one stream.
@@ -76,9 +83,20 @@ pub fn kana_phrase_to_romaji(tokens: &[KanaToken<'_>]) -> String {
             }
         }
         stream.extend(norm);
+        ends.push(stream.len());
     }
 
-    convert_normalized_stream(&stream)
+    let mut offsets = Vec::with_capacity(tokens.len());
+    let mut bytes = 0;
+    let mut units = 0;
+    let text = convert_normalized_stream(&stream, |index, out| {
+        while ends.get(offsets.len()).is_some_and(|&end| end <= index) {
+            units += crate::utf16::utf16_len(&out[bytes..]);
+            bytes = out.len();
+            offsets.push(units);
+        }
+    });
+    (text, offsets)
 }
 
 /// Normalizes halfwidth katakana (with `ﾞ`/`ﾟ`), combining dakuten/handakuten,
@@ -171,7 +189,7 @@ fn normalize_kana(input: &str, prev_kana: Option<char>) -> Vec<char> {
     out
 }
 
-fn convert_normalized_stream(chars: &[char]) -> String {
+fn convert_normalized_stream(chars: &[char], mut boundary: impl FnMut(usize, &str)) -> String {
     let mut out = String::new();
     let mut pending_sokuon = false;
     let mut pending_n = false;
@@ -186,6 +204,7 @@ fn convert_normalized_stream(chars: &[char]) -> String {
                 out.push('n');
                 pending_n = false;
             }
+            boundary(i, &out);
             pending_sokuon = true;
             i += 1;
             continue;
@@ -198,6 +217,7 @@ fn convert_normalized_stream(chars: &[char]) -> String {
             }
             // A sokuon immediately before `ん` is non-standard; drop pending_sokuon.
             pending_sokuon = false;
+            boundary(i, &out);
             pending_n = true;
             i += 1;
             continue;
@@ -210,6 +230,7 @@ fn convert_normalized_stream(chars: &[char]) -> String {
                 pending_n = false;
             }
             pending_sokuon = false;
+            boundary(i, &out);
             if let Some(v) = last_ascii_vowel(&out) {
                 out.push(v);
             } else {
@@ -248,6 +269,7 @@ fn convert_normalized_stream(chars: &[char]) -> String {
                 emit_sokuon_prefix(&mut out, rom);
                 pending_sokuon = false;
             }
+            boundary(i, &out);
             out.push_str(rom);
             i += step;
         } else {
@@ -257,6 +279,7 @@ fn convert_normalized_stream(chars: &[char]) -> String {
                 pending_n = false;
             }
             pending_sokuon = false;
+            boundary(i, &out);
             out.push(ch);
             i += 1;
         }
@@ -266,7 +289,7 @@ fn convert_normalized_stream(chars: &[char]) -> String {
         out.push('n');
     }
     // Trailing `っ`/`ッ` with no following consonant is dropped (glottal stop).
-    let _ = pending_sokuon;
+    boundary(chars.len(), &out);
 
     out
 }

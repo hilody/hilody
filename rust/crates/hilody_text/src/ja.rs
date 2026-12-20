@@ -1,0 +1,211 @@
+//! Japanese readings from a versioned, immutable IPADIC directory.
+use std::borrow::Cow;
+use std::fs::{self, File};
+use std::io::{ErrorKind, Read, Seek, SeekFrom};
+use std::path::Path;
+use std::sync::RwLock;
+
+use lindera::dictionary::Dictionary;
+use lindera::mode::Mode;
+use lindera::segmenter::Segmenter;
+
+use crate::kana::{aligned_romaji, KanaToken};
+use crate::utf16::utf16_len;
+use crate::{Cancel, LineReadingOut, RubyOut, SegmentOut};
+
+pub use lindera::dictionary::core::metadata::DICTIONARY_FORMAT_VERSION;
+
+static ENGINE: RwLock<Option<Segmenter>> = RwLock::new(None);
+
+#[derive(Debug)]
+pub enum LoadError {
+    DictCrashed,
+    Io(std::io::Error),
+    Corrupt(String),
+}
+
+/// Install a dictionary atomically. Never write to mapped files in place.
+/// A process abort leaves a marker specific to this version, so another
+/// version can still load. A normal failure leaves the old engine intact.
+pub fn load_dictionary(path: &Path) -> Result<(), LoadError> {
+    let mut engine = ENGINE.write().unwrap_or_else(|e| e.into_inner());
+    let mut name = path
+        .file_name()
+        .ok_or_else(|| LoadError::Corrupt("missing directory name".into()))?
+        .to_owned();
+    name.push(".loading");
+    let marker = path.with_file_name(name);
+    File::create_new(&marker).map_err(|e| match e.kind() {
+        ErrorKind::AlreadyExists => LoadError::DictCrashed,
+        _ => LoadError::Io(e),
+    })?;
+    let result = std::panic::catch_unwind(|| open(path))
+        .unwrap_or_else(|_| Err(LoadError::Corrupt("invalid IPADIC data".into())));
+    fs::remove_file(marker).map_err(LoadError::Io)?;
+    *engine = Some(result?);
+    Ok(())
+}
+
+fn open(path: &Path) -> Result<Segmenter, LoadError> {
+    let dict = Dictionary::load_from_path_with_options(path, true)
+        .map_err(|e| LoadError::Corrupt(e.to_string()))?;
+    if dict.metadata.name != "ipadic" || !valid_tables(&dict, path) {
+        return Err(LoadError::Corrupt("invalid IPADIC tables".into()));
+    }
+    Ok(Segmenter::new(Mode::Normal, dict, None))
+}
+
+// Lindera validates trie and matrix headers but reads the headerless tables
+// lazily. Check their final records without faulting the whole mmap into RAM.
+// The installer verifies the digest before publishing the directory.
+fn valid_tables(dict: &Dictionary, path: &Path) -> bool {
+    let table = &dict.prefix_dictionary;
+    let count = table.word_count();
+    let index = table.words_idx_data();
+    let mut last = [0; 4];
+    let Ok(mut file) = File::open(path.join("dict.valsidx")) else {
+        return false;
+    };
+    if count == 0 || index.len() % 4 != 0
+        || count.checked_mul(10) != Some(table.vals_data.len()) // u32 id + three 16-bit fields
+        || file.seek(SeekFrom::End(-4)).is_err() || file.read_exact(&mut last).is_err()
+        || u32::from_le_bytes(last) as usize != count
+    {
+        return false;
+    }
+    dict.word_details(count - 1).len() >= 8
+}
+
+pub fn unload() {
+    *ENGINE.write().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+pub fn read_lines(texts: &[String], cancel: &Cancel) -> Vec<Option<LineReadingOut>> {
+    let engine = ENGINE.read().unwrap_or_else(|e| e.into_inner());
+    crate::read_lines_with(texts, cancel, |line| read_line(line, engine.as_ref()))
+}
+
+fn kanji(c: char) -> bool {
+    matches!(c as u32, 0x3005 | 0x3007 | 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xf900..=0xfaff | 0x20000..=0x323af)
+}
+
+fn japanese(c: char) -> bool {
+    kanji(c) || matches!(c, 'ぁ'..='ゖ' | 'ゝ'..='ゞ' | 'ァ'..='ヺ' | 'ー'..='ヾ' | 'ｦ'..='ﾟ')
+}
+
+fn hiragana(c: char) -> char {
+    if ('ァ'..='ヶ').contains(&c) {
+        char::from_u32(c as u32 - 0x60).unwrap_or(c)
+    } else {
+        c
+    }
+}
+
+// Anchor the kanji runs to the intervening kana, including both ends.
+// If spelling and reading disagree, omit the annotation rather than place
+// ruby over okurigana.
+fn annotate(surface: &str, reading: &str, start: u32) -> Option<Vec<RubyOut>> {
+    let spelling: String = surface.chars().map(hiragana).collect();
+    let yomi: String = reading.chars().map(hiragana).collect();
+    let mut rest = spelling.as_str();
+    let mut sound = yomi.as_str();
+    let mut offset = start;
+    let mut ruby = Vec::new();
+    while !rest.is_empty() {
+        let kana = rest.trim_start_matches(kanji);
+        let run = &rest[..rest.len() - kana.len()];
+        rest = kana.trim_start_matches(|c| !kanji(c));
+        let anchor = &kana[..kana.len() - rest.len()];
+        if !run.is_empty() {
+            let end = offset + utf16_len(run);
+            let len = if rest.is_empty() {
+                sound.strip_suffix(anchor)?.len()
+            } else {
+                sound
+                    .char_indices()
+                    .skip(1)
+                    .find(|(i, _)| sound[*i..].starts_with(anchor))?
+                    .0
+            };
+            if len == 0 {
+                return None;
+            }
+            ruby.push(RubyOut {
+                start: offset,
+                end,
+                text: sound[..len].into(),
+            });
+            offset = end;
+            sound = &sound[len..];
+        }
+        sound = sound.strip_prefix(anchor)?;
+        offset += utf16_len(anchor);
+    }
+    sound.is_empty().then_some(ruby)
+}
+
+fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
+    if !line.chars().any(japanese) {
+        return None;
+    }
+    let mut ruby = Vec::new();
+    let mut words = Vec::new();
+    let mut cursor = 0;
+    let mut offset = 0;
+    if let Some(engine) = engine {
+        for mut token in engine.segment(Cow::Borrowed(line)).ok()? {
+            // Lindera omits spaces. Keep gaps verbatim in the reading.
+            if cursor < token.byte_start {
+                let gap = line.get(cursor..token.byte_start)?;
+                words.push((gap, Cow::Borrowed(gap), false));
+                offset += utf16_len(gap);
+            }
+            let surface = line.get(token.byte_start..token.byte_end)?;
+            let particle = token.get_detail(0) == Some("助詞");
+            let mut reading = Cow::Borrowed(surface);
+            if surface.chars().any(japanese) {
+                if let Some(yomi) = token.get_detail(7).filter(|s| !s.is_empty() && *s != "*") {
+                    if surface.chars().any(kanji) {
+                        ruby.extend(annotate(surface, yomi, offset).unwrap_or_default());
+                    }
+                    reading = Cow::Owned(yomi.to_owned());
+                }
+            }
+            words.push((surface, reading, particle && matches!(surface, "は" | "へ")));
+            cursor = token.byte_end;
+            offset += utf16_len(surface);
+        }
+    }
+    if cursor < line.len() {
+        let tail = &line[cursor..];
+        words.push((tail, Cow::Borrowed(tail), false));
+    }
+    let tokens: Vec<_> = words
+        .iter()
+        .map(|(_, text, is_particle)| KanaToken {
+            text,
+            is_particle: *is_particle,
+        })
+        .collect();
+    let (text, ends) = aligned_romaji(&tokens);
+    let mut segments = Vec::new();
+    let (mut src_start, mut read_start) = (0, 0);
+    for ((surface, _, _), read_end) in words.into_iter().zip(ends) {
+        let src_end = src_start + utf16_len(surface);
+        if read_end > read_start && !surface.trim().is_empty() {
+            segments.push(SegmentOut {
+                src_start,
+                src_end,
+                read_start,
+                read_end,
+            });
+        }
+        src_start = src_end;
+        read_start = read_end;
+    }
+    Some(LineReadingOut {
+        ruby,
+        text: Some(text),
+        segments,
+    })
+}
