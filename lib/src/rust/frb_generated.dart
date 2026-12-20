@@ -945,6 +945,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double dco_decode_box_autoadd_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
+  }
+
+  @protected
   int dco_decode_box_autoadd_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
@@ -1002,6 +1008,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_plugin_stream_options(raw);
+  }
+
+  @protected
+  ReplayGainKindDto dco_decode_box_autoadd_replay_gain_kind_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_replay_gain_kind_dto(raw);
   }
 
   @protected
@@ -1127,6 +1139,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       text: dco_decode_opt_String(arr[0]),
       synced: dco_decode_list_synced_lyric_line_dto(arr[1]),
     );
+  }
+
+  @protected
+  double dco_decode_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as double;
   }
 
   @protected
@@ -1271,6 +1289,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double? dco_decode_opt_box_autoadd_f_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_f_64(raw);
+  }
+
+  @protected
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_i_32(raw);
@@ -1322,6 +1346,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return raw == null
         ? null
         : dco_decode_box_autoadd_plugin_script_problem(raw);
+  }
+
+  @protected
+  ReplayGainKindDto? dco_decode_opt_box_autoadd_replay_gain_kind_dto(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_replay_gain_kind_dto(raw);
   }
 
   @protected
@@ -1544,6 +1578,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ReplayGainKindDto dco_decode_replay_gain_kind_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ReplayGainKindDto.values[raw as int];
+  }
+
+  @protected
   SyncedLyricLineDto dco_decode_synced_lyric_line_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -1559,8 +1599,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TagFieldsDto dco_decode_tag_fields_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 28)
-      throw Exception('unexpected arr length: expect 28 but see ${arr.length}');
+    if (arr.length != 34)
+      throw Exception('unexpected arr length: expect 34 but see ${arr.length}');
     return TagFieldsDto(
       title: dco_decode_opt_String(arr[0]),
       artists: dco_decode_list_String(arr[1]),
@@ -1590,6 +1630,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       compilation: dco_decode_opt_box_autoadd_bool(arr[25]),
       releaseTypes: dco_decode_list_String(arr[26]),
       mbAlbumId: dco_decode_opt_String(arr[27]),
+      rgTrackGain: dco_decode_opt_box_autoadd_f_64(arr[28]),
+      rgTrackKind: dco_decode_opt_box_autoadd_replay_gain_kind_dto(arr[29]),
+      rgTrackPeak: dco_decode_opt_box_autoadd_f_64(arr[30]),
+      rgAlbumGain: dco_decode_opt_box_autoadd_f_64(arr[31]),
+      rgAlbumKind: dco_decode_opt_box_autoadd_replay_gain_kind_dto(arr[32]),
+      rgAlbumPeak: dco_decode_opt_box_autoadd_f_64(arr[33]),
     );
   }
 
@@ -1750,6 +1796,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double sse_decode_box_autoadd_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_f_64(deserializer));
+  }
+
+  @protected
   int sse_decode_box_autoadd_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_i_32(deserializer));
@@ -1815,6 +1867,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_plugin_stream_options(deserializer));
+  }
+
+  @protected
+  ReplayGainKindDto sse_decode_box_autoadd_replay_gain_kind_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_replay_gain_kind_dto(deserializer));
   }
 
   @protected
@@ -1933,6 +1993,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_text = sse_decode_opt_String(deserializer);
     var var_synced = sse_decode_list_synced_lyric_line_dto(deserializer);
     return EmbeddedLyricsDto(text: var_text, synced: var_synced);
+  }
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getFloat64();
   }
 
   @protected
@@ -2169,6 +2235,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  double? sse_decode_opt_box_autoadd_f_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_f_64(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -2250,6 +2327,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_plugin_script_problem(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  ReplayGainKindDto? sse_decode_opt_box_autoadd_replay_gain_kind_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_replay_gain_kind_dto(deserializer));
     } else {
       return null;
     }
@@ -2533,6 +2623,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  ReplayGainKindDto sse_decode_replay_gain_kind_dto(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return ReplayGainKindDto.values[inner];
+  }
+
+  @protected
   SyncedLyricLineDto sse_decode_synced_lyric_line_dto(
     SseDeserializer deserializer,
   ) {
@@ -2573,6 +2672,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_compilation = sse_decode_opt_box_autoadd_bool(deserializer);
     var var_releaseTypes = sse_decode_list_String(deserializer);
     var var_mbAlbumId = sse_decode_opt_String(deserializer);
+    var var_rgTrackGain = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_rgTrackKind = sse_decode_opt_box_autoadd_replay_gain_kind_dto(
+      deserializer,
+    );
+    var var_rgTrackPeak = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_rgAlbumGain = sse_decode_opt_box_autoadd_f_64(deserializer);
+    var var_rgAlbumKind = sse_decode_opt_box_autoadd_replay_gain_kind_dto(
+      deserializer,
+    );
+    var var_rgAlbumPeak = sse_decode_opt_box_autoadd_f_64(deserializer);
     return TagFieldsDto(
       title: var_title,
       artists: var_artists,
@@ -2602,6 +2711,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       compilation: var_compilation,
       releaseTypes: var_releaseTypes,
       mbAlbumId: var_mbAlbumId,
+      rgTrackGain: var_rgTrackGain,
+      rgTrackKind: var_rgTrackKind,
+      rgTrackPeak: var_rgTrackPeak,
+      rgAlbumGain: var_rgAlbumGain,
+      rgAlbumKind: var_rgAlbumKind,
+      rgAlbumPeak: var_rgAlbumPeak,
     );
   }
 
@@ -2807,6 +2922,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_f_64(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self, serializer);
@@ -2882,6 +3003,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_plugin_stream_options(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_replay_gain_kind_dto(
+    ReplayGainKindDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_replay_gain_kind_dto(self, serializer);
   }
 
   @protected
@@ -2994,6 +3124,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_opt_String(self.text, serializer);
     sse_encode_list_synced_lyric_line_dto(self.synced, serializer);
+  }
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putFloat64(self);
   }
 
   @protected
@@ -3216,6 +3352,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_opt_box_autoadd_f_64(double? self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_f_64(self, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -3300,6 +3446,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_plugin_script_problem(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_replay_gain_kind_dto(
+    ReplayGainKindDto? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_replay_gain_kind_dto(self, serializer);
     }
   }
 
@@ -3530,6 +3689,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_replay_gain_kind_dto(
+    ReplayGainKindDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
   void sse_encode_synced_lyric_line_dto(
     SyncedLyricLineDto self,
     SseSerializer serializer,
@@ -3570,6 +3738,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_opt_box_autoadd_bool(self.compilation, serializer);
     sse_encode_list_String(self.releaseTypes, serializer);
     sse_encode_opt_String(self.mbAlbumId, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.rgTrackGain, serializer);
+    sse_encode_opt_box_autoadd_replay_gain_kind_dto(
+      self.rgTrackKind,
+      serializer,
+    );
+    sse_encode_opt_box_autoadd_f_64(self.rgTrackPeak, serializer);
+    sse_encode_opt_box_autoadd_f_64(self.rgAlbumGain, serializer);
+    sse_encode_opt_box_autoadd_replay_gain_kind_dto(
+      self.rgAlbumKind,
+      serializer,
+    );
+    sse_encode_opt_box_autoadd_f_64(self.rgAlbumPeak, serializer);
   }
 
   @protected

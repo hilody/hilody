@@ -5,7 +5,13 @@ use lofty::prelude::*;
 use lofty::properties::FileProperties;
 use lofty::tag::{ItemKey, Tag};
 
-use super::TrackTags;
+use super::{ReplayGainKind, TrackTags};
+
+/// Maximum accepted absolute ReplayGain value in dB.
+const MAX_RG_GAIN_DB: f64 = 64.0;
+
+/// Maximum accepted ReplayGain peak value (must be strictly positive).
+const MAX_RG_PEAK: f64 = 10.0;
 
 /// Longest stored text value (title, artist, album, genre, composer, sort
 /// tags, language), in bytes. A hostile tag cannot make a row or a tile huge.
@@ -69,6 +75,114 @@ pub fn apply_tag(out: &mut TrackTags, tag: &Tag) {
         tag.get_string(ItemKey::MusicBrainzReleaseId),
         MAX_TEXT_BYTES,
     );
+    let (track_gain, track_kind) =
+        replay_gain_field(tag, ItemKey::ReplayGainTrackGain, ItemKey::R128TrackGain);
+    out.rg_track_gain = track_gain;
+    out.rg_track_kind = track_kind;
+    out.rg_track_peak = tag
+        .get_strings(ItemKey::ReplayGainTrackPeak)
+        .find_map(parse_rg_peak);
+    let (album_gain, album_kind) =
+        replay_gain_field(tag, ItemKey::ReplayGainAlbumGain, ItemKey::R128AlbumGain);
+    out.rg_album_gain = album_gain;
+    out.rg_album_kind = album_kind;
+    out.rg_album_peak = tag
+        .get_strings(ItemKey::ReplayGainAlbumPeak)
+        .find_map(parse_rg_peak);
+}
+
+fn round_two_decimals(value: f64) -> f64 {
+    let rounded = (value * 100.0).round() / 100.0;
+    if rounded == 0.0 {
+        0.0
+    } else {
+        rounded
+    }
+}
+
+/// Parses a `REPLAYGAIN_*_GAIN` text value (e.g. `"-7.21 dB"`, `"−7.21"`,
+/// `"+1,5 dB"`). Rejects non-finite values and `|gain| > 64`; keeps 2 decimals
+/// and normalises `-0.0` to `0.0`.
+pub fn parse_rg_gain(raw: &str) -> Option<f64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let without_unit = if trimmed.len() >= 2
+        && trimmed.is_char_boundary(trimmed.len() - 2)
+        && trimmed[trimmed.len() - 2..].eq_ignore_ascii_case("db")
+    {
+        trimmed[..trimmed.len() - 2].trim_end()
+    } else {
+        trimmed
+    };
+    if without_unit.is_empty() {
+        return None;
+    }
+    let normalized = normalize_decimal(without_unit);
+    let value: f64 = normalized.parse().ok()?;
+    if !value.is_finite() || value.abs() > MAX_RG_GAIN_DB {
+        return None;
+    }
+    Some(round_two_decimals(value))
+}
+
+/// Parses a `REPLAYGAIN_*_PEAK` text value (e.g. `"0.988542"`, `"0,98"`).
+/// Rejects non-finite values, `<= 0`, and `> 10`.
+pub fn parse_rg_peak(raw: &str) -> Option<f64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let normalized = normalize_decimal(trimmed);
+    let value: f64 = normalized.parse().ok()?;
+    if !value.is_finite() || value <= 0.0 || value > MAX_RG_PEAK {
+        return None;
+    }
+    Some(value)
+}
+
+/// Parses an Opus `R128_*_GAIN` Q7.8 integer string into dB (`value / 256.0`,
+/// relative to −23 LUFS, without adding +5 dB). Rejects non-integers and
+/// `|gain| > 64`; keeps 2 decimals and normalises `-0.0` to `0.0`.
+pub fn parse_r128_gain(raw: &str) -> Option<f64> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let normalized = match trimmed.strip_prefix('\u{2212}') {
+        Some(rest) => format!("-{rest}"),
+        None => trimmed.to_owned(),
+    };
+    let q78: i32 = normalized.parse().ok()?;
+    let db = f64::from(q78) / 256.0;
+    if !db.is_finite() || db.abs() > MAX_RG_GAIN_DB {
+        return None;
+    }
+    Some(round_two_decimals(db))
+}
+
+fn normalize_decimal(raw: &str) -> String {
+    let replaced = match raw.strip_prefix('\u{2212}') {
+        Some(rest) => format!("-{rest}"),
+        None => raw.to_owned(),
+    };
+    replaced.replace(',', ".")
+}
+
+/// Reads a gain field: valid `REPLAYGAIN_*` wins over `R128_*`.
+fn replay_gain_field(
+    tag: &Tag,
+    rg_key: ItemKey,
+    r128_key: ItemKey,
+) -> (Option<f64>, Option<ReplayGainKind>) {
+    if let Some(gain) = tag.get_strings(rg_key).find_map(parse_rg_gain) {
+        return (Some(gain), Some(ReplayGainKind::Rg));
+    }
+    if let Some(gain) = tag.get_strings(r128_key).find_map(parse_r128_gain) {
+        return (Some(gain), Some(ReplayGainKind::R128));
+    }
+    (None, None)
 }
 
 /// Parses the compilation flag (`"1"`/`"true"` → `Some(true)`,
@@ -610,5 +724,101 @@ mod tests {
         let mut fallback = Tag::new(TagType::VorbisComments);
         push(&mut fallback, ItemKey::AlbumArtist, "Solo");
         assert_eq!(mapped(&fallback).album_artists, ["Solo"]);
+    }
+
+    #[test]
+    fn parse_rg_gain_accepts_signs_commas_units_and_whitespace() {
+        assert_eq!(parse_rg_gain("\u{2212}7.21 dB"), Some(-7.21));
+        assert_eq!(parse_rg_gain("-7.21"), Some(-7.21));
+        assert_eq!(parse_rg_gain("+1,5 dB"), Some(1.5));
+        assert_eq!(parse_rg_gain("  +1.556 DB  "), Some(1.56));
+        assert_eq!(parse_rg_gain("0 dB"), Some(0.0));
+        let neg_zero = parse_rg_gain("-0.004 dB").expect("near-zero negative");
+        assert_eq!(neg_zero, 0.0);
+        assert!(!neg_zero.is_sign_negative());
+        assert_eq!(parse_rg_gain("-0.04 dB"), Some(-0.04));
+        assert_eq!(parse_rg_gain("64 dB"), Some(64.0));
+        assert_eq!(parse_rg_gain("-64"), Some(-64.0));
+    }
+
+    #[test]
+    fn parse_rg_gain_rejects_non_finite_and_out_of_range() {
+        for bad in [
+            "",
+            "   ",
+            "dB",
+            "NaN",
+            "nan dB",
+            "inf",
+            "-inf dB",
+            "infinity",
+            "64.01 dB",
+            "-64.01",
+            "100 dB",
+            "1.2.3 dB",
+            "-7.21 dB extra",
+            "abc",
+        ] {
+            assert_eq!(parse_rg_gain(bad), None, "raw={bad:?}");
+        }
+    }
+
+    #[test]
+    fn parse_rg_peak_checks_bounds_and_format() {
+        assert_eq!(parse_rg_peak("0.988542"), Some(0.988542));
+        assert_eq!(parse_rg_peak(" 0,98 "), Some(0.98));
+        assert_eq!(parse_rg_peak("10"), Some(10.0));
+        for bad in ["", " ", "0", "-0.1", "10.01", "NaN", "inf", "-inf", "abc"] {
+            assert_eq!(parse_rg_peak(bad), None, "raw={bad:?}");
+        }
+    }
+
+    #[test]
+    fn parse_r128_gain_divides_q78_without_plus_five_offset() {
+        assert_eq!(parse_r128_gain("-2560"), Some(-10.0));
+        assert_eq!(parse_r128_gain("\u{2212}2401"), Some(-9.38));
+        assert_eq!(parse_r128_gain(" +384 "), Some(1.5));
+        let zero = parse_r128_gain("0").expect("zero");
+        assert_eq!(zero, 0.0);
+        assert!(!zero.is_sign_negative());
+        let near_zero = parse_r128_gain("-1").expect("near zero");
+        assert_eq!(near_zero, 0.0);
+        assert!(!near_zero.is_sign_negative());
+        assert_eq!(parse_r128_gain("-16384"), Some(-64.0));
+        for bad in ["", " ", "-16385", "16385", "-2560.5", "-2560 dB", "NaN"] {
+            assert_eq!(parse_r128_gain(bad), None, "raw={bad:?}");
+        }
+    }
+
+    #[test]
+    fn replay_gain_prefers_valid_rg_per_field_and_falls_back_to_r128() {
+        let mut mixed = Tag::new(TagType::VorbisComments);
+        push(&mut mixed, ItemKey::ReplayGainTrackGain, "-7.21 dB");
+        push(&mut mixed, ItemKey::R128TrackGain, "-2560");
+        push(&mut mixed, ItemKey::ReplayGainAlbumGain, "not a gain");
+        push(&mut mixed, ItemKey::R128AlbumGain, "-2401");
+        let out = mapped(&mixed);
+        assert_eq!(out.rg_track_gain, Some(-7.21));
+        assert_eq!(out.rg_track_kind, Some(ReplayGainKind::Rg));
+        assert_eq!(out.rg_album_gain, Some(-9.38));
+        assert_eq!(out.rg_album_kind, Some(ReplayGainKind::R128));
+        assert_eq!(out.rg_track_peak, None);
+        assert_eq!(out.rg_album_peak, None);
+    }
+
+    #[test]
+    fn replay_gain_keeps_peak_without_gain_and_zero_gain_distinct_from_none() {
+        let mut peak_only = Tag::new(TagType::VorbisComments);
+        push(&mut peak_only, ItemKey::ReplayGainTrackPeak, "0.95");
+        let out = mapped(&peak_only);
+        assert_eq!(out.rg_track_gain, None);
+        assert_eq!(out.rg_track_kind, None);
+        assert_eq!(out.rg_track_peak, Some(0.95));
+
+        let mut zero_gain = Tag::new(TagType::VorbisComments);
+        push(&mut zero_gain, ItemKey::ReplayGainTrackGain, "0 dB");
+        let out = mapped(&zero_gain);
+        assert_eq!(out.rg_track_gain, Some(0.0));
+        assert_eq!(out.rg_track_kind, Some(ReplayGainKind::Rg));
     }
 }

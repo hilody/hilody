@@ -9,8 +9,8 @@ import 'error.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `media_error_of`, `native_error`, `opener`, `read_batch_with`, `read_file`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `eq`, `eq`, `fmt`, `fmt`
-// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `from`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
+// These functions are ignored (category: IgnoreBecauseExplicitAttribute): `from`, `from`
 
 /// Detects the language of each title, one entry per title in the same order.
 /// `None` when the detector is not sure (short or mixed titles); codes are the
@@ -24,6 +24,9 @@ Future<List<String?>> detectTitleLanguages({required List<String> titles}) =>
 /// parser is that entry's `Panic` error and the rest of the batch goes on.
 Future<List<TagReadDto>> readTagsBatch({required List<String> paths}) =>
     RustLib.instance.api.crateApiTagsReadTagsBatch(paths: paths);
+
+/// Which tag family a ReplayGain value came from.
+enum ReplayGainKindDto { rg, r128 }
 
 /// What one file says about itself. Mirrors `hilody_media::tags::TrackTags`.
 class TagFieldsDto {
@@ -59,6 +62,12 @@ class TagFieldsDto {
   final bool? compilation;
   final List<String> releaseTypes;
   final String? mbAlbumId;
+  final double? rgTrackGain;
+  final ReplayGainKindDto? rgTrackKind;
+  final double? rgTrackPeak;
+  final double? rgAlbumGain;
+  final ReplayGainKindDto? rgAlbumKind;
+  final double? rgAlbumPeak;
 
   const TagFieldsDto({
     this.title,
@@ -89,6 +98,12 @@ class TagFieldsDto {
     this.compilation,
     required this.releaseTypes,
     this.mbAlbumId,
+    this.rgTrackGain,
+    this.rgTrackKind,
+    this.rgTrackPeak,
+    this.rgAlbumGain,
+    this.rgAlbumKind,
+    this.rgAlbumPeak,
   });
 
   @override
@@ -120,7 +135,13 @@ class TagFieldsDto {
       codec.hashCode ^
       compilation.hashCode ^
       releaseTypes.hashCode ^
-      mbAlbumId.hashCode;
+      mbAlbumId.hashCode ^
+      rgTrackGain.hashCode ^
+      rgTrackKind.hashCode ^
+      rgTrackPeak.hashCode ^
+      rgAlbumGain.hashCode ^
+      rgAlbumKind.hashCode ^
+      rgAlbumPeak.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -154,7 +175,13 @@ class TagFieldsDto {
           codec == other.codec &&
           compilation == other.compilation &&
           releaseTypes == other.releaseTypes &&
-          mbAlbumId == other.mbAlbumId;
+          mbAlbumId == other.mbAlbumId &&
+          rgTrackGain == other.rgTrackGain &&
+          rgTrackKind == other.rgTrackKind &&
+          rgTrackPeak == other.rgTrackPeak &&
+          rgAlbumGain == other.rgAlbumGain &&
+          rgAlbumKind == other.rgAlbumKind &&
+          rgAlbumPeak == other.rgAlbumPeak;
 }
 
 /// Result for one path: `fields` on success, `error` otherwise (never both).

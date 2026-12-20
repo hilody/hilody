@@ -969,6 +969,13 @@ impl SseDecode for crate::api::lyrics::EmbeddedLyricsDto {
     }
 }
 
+impl SseDecode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_f64::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1224,6 +1231,17 @@ impl SseDecode for Option<crate::api::lyrics::EmbeddedLyricsDto> {
     }
 }
 
+impl SseDecode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<f64>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<i32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1303,6 +1321,19 @@ impl SseDecode for Option<crate::api::plugin_runtime::PluginScriptProblem> {
             return Some(
                 <crate::api::plugin_runtime::PluginScriptProblem>::sse_decode(deserializer),
             );
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::tags::ReplayGainKindDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::tags::ReplayGainKindDto>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -1637,6 +1668,18 @@ impl SseDecode for (String, String) {
     }
 }
 
+impl SseDecode for crate::api::tags::ReplayGainKindDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::tags::ReplayGainKindDto::Rg,
+            1 => crate::api::tags::ReplayGainKindDto::R128,
+            _ => unreachable!("Invalid variant for ReplayGainKindDto: {}", inner),
+        };
+    }
+}
+
 impl SseDecode for crate::api::lyrics::SyncedLyricLineDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1680,6 +1723,14 @@ impl SseDecode for crate::api::tags::TagFieldsDto {
         let mut var_compilation = <Option<bool>>::sse_decode(deserializer);
         let mut var_releaseTypes = <Vec<String>>::sse_decode(deserializer);
         let mut var_mbAlbumId = <Option<String>>::sse_decode(deserializer);
+        let mut var_rgTrackGain = <Option<f64>>::sse_decode(deserializer);
+        let mut var_rgTrackKind =
+            <Option<crate::api::tags::ReplayGainKindDto>>::sse_decode(deserializer);
+        let mut var_rgTrackPeak = <Option<f64>>::sse_decode(deserializer);
+        let mut var_rgAlbumGain = <Option<f64>>::sse_decode(deserializer);
+        let mut var_rgAlbumKind =
+            <Option<crate::api::tags::ReplayGainKindDto>>::sse_decode(deserializer);
+        let mut var_rgAlbumPeak = <Option<f64>>::sse_decode(deserializer);
         return crate::api::tags::TagFieldsDto {
             title: var_title,
             artists: var_artists,
@@ -1709,6 +1760,12 @@ impl SseDecode for crate::api::tags::TagFieldsDto {
             compilation: var_compilation,
             release_types: var_releaseTypes,
             mb_album_id: var_mbAlbumId,
+            rg_track_gain: var_rgTrackGain,
+            rg_track_kind: var_rgTrackKind,
+            rg_track_peak: var_rgTrackPeak,
+            rg_album_gain: var_rgAlbumGain,
+            rg_album_kind: var_rgAlbumKind,
+            rg_album_peak: var_rgAlbumPeak,
         };
     }
 }
@@ -2503,6 +2560,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::plugin_stream::PluginStreamRe
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::tags::ReplayGainKindDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Rg => 0.into_dart(),
+            Self::R128 => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::tags::ReplayGainKindDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::tags::ReplayGainKindDto>
+    for crate::api::tags::ReplayGainKindDto
+{
+    fn into_into_dart(self) -> crate::api::tags::ReplayGainKindDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::lyrics::SyncedLyricLineDto {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -2555,6 +2633,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::tags::TagFieldsDto {
             self.compilation.into_into_dart().into_dart(),
             self.release_types.into_into_dart().into_dart(),
             self.mb_album_id.into_into_dart().into_dart(),
+            self.rg_track_gain.into_into_dart().into_dart(),
+            self.rg_track_kind.into_into_dart().into_dart(),
+            self.rg_track_peak.into_into_dart().into_dart(),
+            self.rg_album_gain.into_into_dart().into_dart(),
+            self.rg_album_kind.into_into_dart().into_dart(),
+            self.rg_album_peak.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -2753,6 +2837,13 @@ impl SseEncode for crate::api::lyrics::EmbeddedLyricsDto {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <Option<String>>::sse_encode(self.text, serializer);
         <Vec<crate::api::lyrics::SyncedLyricLineDto>>::sse_encode(self.synced, serializer);
+    }
+}
+
+impl SseEncode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_f64::<NativeEndian>(self).unwrap();
     }
 }
 
@@ -2972,6 +3063,16 @@ impl SseEncode for Option<crate::api::lyrics::EmbeddedLyricsDto> {
     }
 }
 
+impl SseEncode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <f64>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<i32> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3038,6 +3139,16 @@ impl SseEncode for Option<crate::api::plugin_runtime::PluginScriptProblem> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::plugin_runtime::PluginScriptProblem>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::tags::ReplayGainKindDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::tags::ReplayGainKindDto>::sse_encode(value, serializer);
         }
     }
 }
@@ -3305,6 +3416,22 @@ impl SseEncode for (String, String) {
     }
 }
 
+impl SseEncode for crate::api::tags::ReplayGainKindDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::tags::ReplayGainKindDto::Rg => 0,
+                crate::api::tags::ReplayGainKindDto::R128 => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
 impl SseEncode for crate::api::lyrics::SyncedLyricLineDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3344,6 +3471,12 @@ impl SseEncode for crate::api::tags::TagFieldsDto {
         <Option<bool>>::sse_encode(self.compilation, serializer);
         <Vec<String>>::sse_encode(self.release_types, serializer);
         <Option<String>>::sse_encode(self.mb_album_id, serializer);
+        <Option<f64>>::sse_encode(self.rg_track_gain, serializer);
+        <Option<crate::api::tags::ReplayGainKindDto>>::sse_encode(self.rg_track_kind, serializer);
+        <Option<f64>>::sse_encode(self.rg_track_peak, serializer);
+        <Option<f64>>::sse_encode(self.rg_album_gain, serializer);
+        <Option<crate::api::tags::ReplayGainKindDto>>::sse_encode(self.rg_album_kind, serializer);
+        <Option<f64>>::sse_encode(self.rg_album_peak, serializer);
     }
 }
 

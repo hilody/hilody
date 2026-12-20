@@ -7,7 +7,7 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use hilody_media::tags::language::detect_title_language;
-use hilody_media::tags::{read_tags, TrackTags};
+use hilody_media::tags::{read_tags, ReplayGainKind, TrackTags};
 use hilody_media::{Cancel, MediaError};
 use rayon::prelude::*;
 
@@ -16,8 +16,25 @@ use crate::guard::guarded;
 use crate::pools;
 use crate::source::{open_source, Source};
 
+/// Which tag family a ReplayGain value came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReplayGainKindDto {
+    Rg,
+    R128,
+}
+
+#[flutter_rust_bridge::frb(ignore)]
+impl From<ReplayGainKind> for ReplayGainKindDto {
+    fn from(kind: ReplayGainKind) -> Self {
+        match kind {
+            ReplayGainKind::Rg => Self::Rg,
+            ReplayGainKind::R128 => Self::R128,
+        }
+    }
+}
+
 /// What one file says about itself. Mirrors `hilody_media::tags::TrackTags`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TagFieldsDto {
     pub title: Option<String>,
     pub artists: Vec<String>,
@@ -49,10 +66,16 @@ pub struct TagFieldsDto {
     pub compilation: Option<bool>,
     pub release_types: Vec<String>,
     pub mb_album_id: Option<String>,
+    pub rg_track_gain: Option<f64>,
+    pub rg_track_kind: Option<ReplayGainKindDto>,
+    pub rg_track_peak: Option<f64>,
+    pub rg_album_gain: Option<f64>,
+    pub rg_album_kind: Option<ReplayGainKindDto>,
+    pub rg_album_peak: Option<f64>,
 }
 
 /// Result for one path: `fields` on success, `error` otherwise (never both).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TagReadDto {
     pub path: String,
     pub fields: Option<TagFieldsDto>,
@@ -91,6 +114,12 @@ impl From<TrackTags> for TagFieldsDto {
             compilation: t.compilation,
             release_types: t.release_types,
             mb_album_id: t.mb_album_id,
+            rg_track_gain: t.rg_track_gain,
+            rg_track_kind: t.rg_track_kind.map(ReplayGainKindDto::from),
+            rg_track_peak: t.rg_track_peak,
+            rg_album_gain: t.rg_album_gain,
+            rg_album_kind: t.rg_album_kind.map(ReplayGainKindDto::from),
+            rg_album_peak: t.rg_album_peak,
         }
     }
 }
@@ -341,5 +370,25 @@ mod tests {
     #[test]
     fn empty_batch_gives_empty_result() {
         assert!(read_tags_batch(Vec::new()).is_empty());
+    }
+
+    #[test]
+    fn replay_gain_fields_map_into_dto() {
+        let tags = TrackTags {
+            rg_track_gain: Some(-7.21),
+            rg_track_kind: Some(ReplayGainKind::Rg),
+            rg_track_peak: Some(0.988542),
+            rg_album_gain: Some(-9.38),
+            rg_album_kind: Some(ReplayGainKind::R128),
+            rg_album_peak: None,
+            ..TrackTags::default()
+        };
+        let dto = TagFieldsDto::from(tags);
+        assert_eq!(dto.rg_track_gain, Some(-7.21));
+        assert_eq!(dto.rg_track_kind, Some(ReplayGainKindDto::Rg));
+        assert_eq!(dto.rg_track_peak, Some(0.988542));
+        assert_eq!(dto.rg_album_gain, Some(-9.38));
+        assert_eq!(dto.rg_album_kind, Some(ReplayGainKindDto::R128));
+        assert_eq!(dto.rg_album_peak, None);
     }
 }
