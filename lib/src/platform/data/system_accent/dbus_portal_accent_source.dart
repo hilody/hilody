@@ -4,154 +4,14 @@ import 'dart:io';
 import 'package:dbus/dbus.dart';
 import 'package:logging/logging.dart';
 
-import '../../domain/system_accent.dart';
+import 'dbus_session_bus.dart';
+import 'portal_accent_value.dart';
+
+export 'dbus_session_bus.dart'
+    show isValidSessionBusAddress, resolveSessionBusAddress;
+export 'portal_accent_value.dart';
 
 final _log = Logger('platform.system_accent');
-
-const portalBusName = 'org.freedesktop.portal.Desktop';
-const portalObjectPath = '/org/freedesktop/portal/desktop';
-const portalSettingsInterface = 'org.freedesktop.portal.Settings';
-const portalAppearanceNamespace = 'org.freedesktop.appearance';
-const portalAccentColorKey = 'accent-color';
-
-const _definitivePortalErrors = {
-  'org.freedesktop.portal.Error.NotFound',
-  'org.freedesktop.DBus.Error.UnknownMethod',
-  'org.freedesktop.DBus.Error.UnknownInterface',
-  'org.freedesktop.DBus.Error.UnknownObject',
-  'org.freedesktop.DBus.Error.ServiceUnknown',
-};
-
-/// Whether a D-Bus error name from `org.freedesktop.portal.Settings.ReadOne`
-/// definitively means the accent color setting is unsupported or absent.
-bool isDefinitivePortalAccentError(String errorName) =>
-    _definitivePortalErrors.contains(errorName);
-
-/// Result of reading the XDG Desktop Portal `accent-color` setting.
-sealed class PortalAccentReadResult {
-  const PortalAccentReadResult();
-}
-
-/// Parsed value of a Portal `accent-color` payload (from `ReadOne` or
-/// `SettingChanged`).
-sealed class PortalAccentValue extends PortalAccentReadResult {
-  const PortalAccentValue();
-}
-
-/// Valid RGB tuple in `[0.0, 1.0]`, normalized to opaque `0xFFRRGGBB`.
-final class PortalAccentColor extends PortalAccentValue {
-  PortalAccentColor(int argb) : argb = normalizeOpaqueArgb(argb);
-
-  final int argb;
-
-  @override
-  bool operator ==(Object other) =>
-      other is PortalAccentColor && other.argb == argb;
-
-  @override
-  int get hashCode => Object.hash(PortalAccentColor, argb);
-
-  @override
-  String toString() =>
-      'PortalAccentColor(0x${argb.toRadixString(16).padLeft(8, '0').toUpperCase()})';
-}
-
-/// The desktop explicitly reported an out-of-range RGB tuple (no accent set).
-final class PortalAccentUnset extends PortalAccentValue {
-  const PortalAccentUnset();
-
-  @override
-  bool operator ==(Object other) => other is PortalAccentUnset;
-
-  @override
-  int get hashCode => (PortalAccentUnset).hashCode;
-
-  @override
-  String toString() => 'PortalAccentUnset()';
-}
-
-/// The portal definitively reported that the setting, service, or interface
-/// does not exist (`NotFound`, `UnknownMethod`, `UnknownInterface`,
-/// `UnknownObject`, `ServiceUnknown`).
-final class PortalAccentNotFound extends PortalAccentReadResult {
-  const PortalAccentNotFound();
-
-  @override
-  bool operator ==(Object other) => other is PortalAccentNotFound;
-
-  @override
-  int get hashCode => (PortalAccentNotFound).hashCode;
-
-  @override
-  String toString() => 'PortalAccentNotFound()';
-}
-
-/// Transient bus or portal failure (timeout, missing session bus at login,
-/// socket error). Callers stay pending and retry on a later refresh.
-final class PortalAccentTransientError extends PortalAccentReadResult {
-  const PortalAccentTransientError(this.detail);
-
-  final String detail;
-
-  @override
-  bool operator ==(Object other) =>
-      other is PortalAccentTransientError && other.detail == detail;
-
-  @override
-  int get hashCode => Object.hash(PortalAccentTransientError, detail);
-
-  @override
-  String toString() => 'PortalAccentTransientError($detail)';
-}
-
-/// Converts a Portal `(r, g, b)` double tuple to [PortalAccentColor] when all
-/// three components are finite and within `[0.0, 1.0]`, to [PortalAccentUnset]
-/// when any component is outside `[0.0, 1.0]` or non-finite, or `null` when
-/// the list does not have length 3.
-PortalAccentValue? parsePortalAccentRgb(List<double> rgb) {
-  if (rgb.length != 3) return null;
-  for (final component in rgb) {
-    if (!component.isFinite || component < 0.0 || component > 1.0) {
-      return const PortalAccentUnset();
-    }
-  }
-  final r = (rgb[0] * 255).round().clamp(0, 255);
-  final g = (rgb[1] * 255).round().clamp(0, 255);
-  final b = (rgb[2] * 255).round().clamp(0, 255);
-  return PortalAccentColor((r << 16) | (g << 8) | b);
-}
-
-/// Validates and parses a Portal `DBusValue` (`DBusVariant(DBusStruct(ddd))`
-/// or `DBusStruct(ddd)`), returning `null` if any runtime type is unexpected.
-PortalAccentValue? parsePortalAccentValue(DBusValue value) {
-  final inner = value is DBusVariant ? value.value : value;
-  if (inner is! DBusStruct || inner.children.length != 3) return null;
-  final rgb = <double>[];
-  for (final child in inner.children) {
-    if (child is! DBusDouble) return null;
-    rgb.add(child.value);
-  }
-  return parsePortalAccentRgb(rgb);
-}
-
-/// Validates a `SettingChanged(s namespace, s key, v value)` signal payload
-/// without unsafe casts, returning `null` for unrelated or malformed signals.
-PortalAccentValue? parsePortalSettingChangedSignal(DBusSignal signal) {
-  if (signal.values.length != 3) return null;
-  final namespace = signal.values[0];
-  final key = signal.values[1];
-  final variant = signal.values[2];
-  if (namespace is! DBusString ||
-      key is! DBusString ||
-      variant is! DBusVariant) {
-    return null;
-  }
-  if (namespace.value != portalAppearanceNamespace ||
-      key.value != portalAccentColorKey) {
-    return null;
-  }
-  return parsePortalAccentValue(variant);
-}
 
 /// Injectable seam for the XDG Desktop Portal Settings accent source.
 abstract interface class PortalAccentSource {
@@ -167,152 +27,6 @@ abstract interface class PortalAccentSource {
 
   /// Closes the underlying D-Bus client without throwing or hanging.
   Future<void> close();
-}
-
-/// Wraps [DBusAuthClient] so closing or resetting a [DBusPortalAccentSource]
-/// before `RawSocket.connect` completes aborts the handshake and closes the
-/// newly opened socket immediately, without waiting for any method reply.
-///
-/// Relies on dbus 0.8.0's internal `DBusClient._connect` call order:
-/// `_openSocket()` -> `requests` -> `await done` -> `if (!isAuthenticated) _socket?.close()`.
-class _CancelableDBusAuthClient extends DBusAuthClient {
-  final _abortCompleter = Completer<void>();
-  bool _aborted = false;
-
-  void abort() {
-    if (_aborted) return;
-    _aborted = true;
-    if (!_abortCompleter.isCompleted) {
-      _abortCompleter.complete();
-    }
-  }
-
-  @override
-  bool get isAuthenticated => !_aborted && super.isAuthenticated;
-
-  @override
-  Future<void> get done =>
-      Future.any<void>([super.done, _abortCompleter.future]);
-
-  @override
-  Stream<String> get requests {
-    if (_aborted) return const Stream<String>.empty();
-    return super.requests;
-  }
-}
-
-int? _readLinuxUid() {
-  if (!Platform.isLinux) return null;
-  try {
-    final status = File('/proc/self/status').readAsStringSync();
-    for (final line in status.split('\n')) {
-      if (line.startsWith('Uid:')) {
-        final parts = line.substring(4).trim().split(RegExp(r'\s+'));
-        if (parts.isNotEmpty) {
-          return int.tryParse(parts.first);
-        }
-      }
-    }
-  } on FileSystemException {
-    return null;
-  }
-  return null;
-}
-
-/// Returns `false` for malformed transport parameters that would cause
-/// `RawSocket.connect` to throw [ArgumentError] instead of a socket error
-/// (such as a TCP port outside `0..65535`).
-bool isValidSessionBusAddress(DBusAddress address) {
-  if (address.transport == 'tcp') {
-    final rawPort = address.properties['port'];
-    if (rawPort != null) {
-      final port = int.tryParse(rawPort);
-      if (port == null || port < 0 || port > 65535) {
-        return false;
-      }
-    }
-  }
-  return true;
-}
-
-/// Resolves the D-Bus session bus address so every socket-opening path goes
-/// through [DBusClient] with `_CancelableDBusAuthClient` rather than
-/// `DBusClient.session()`.
-///
-/// Lookup order: `DBUS_SESSION_BUS_ADDRESS`, `XDG_RUNTIME_DIR/bus`,
-/// `XDG_USER_DIR/bus`, then `/run/user/<uid>/bus` on Linux.
-///
-/// Returns `null` when an explicit `DBUS_SESSION_BUS_ADDRESS` cannot be parsed
-/// or fails [isValidSessionBusAddress] (without falling back to another bus),
-/// or when no session bus location can be determined.
-DBusAddress? resolveSessionBusAddress({
-  Map<String, String>? environment,
-  int? Function()? readUid,
-}) {
-  final env = environment ?? Platform.environment;
-  final explicit = env['DBUS_SESSION_BUS_ADDRESS'];
-  if (explicit != null && explicit.isNotEmpty) {
-    try {
-      final address = DBusAddress(explicit);
-      return isValidSessionBusAddress(address) ? address : null;
-    } on FormatException {
-      return null;
-    }
-  }
-  final runtimeDir = env['XDG_RUNTIME_DIR'];
-  if (runtimeDir != null && runtimeDir.isNotEmpty) {
-    return DBusAddress.unix(path: '$runtimeDir/bus');
-  }
-  final userDir = env['XDG_USER_DIR'];
-  if (userDir != null && userDir.isNotEmpty) {
-    return DBusAddress.unix(path: '$userDir/bus');
-  }
-  final uid = (readUid ?? _readLinuxUid)();
-  if (uid != null) {
-    return DBusAddress.unix(path: '/run/user/$uid/bus');
-  }
-  return null;
-}
-
-bool _isDbusPackageParseTrace(StackTrace stackTrace) {
-  for (final line in stackTrace.toString().split('\n')) {
-    if (line.contains('package:hilody/')) return false;
-    if (line.contains('package:dbus/src/dbus_read_buffer.dart') ||
-        line.contains('package:dbus/src/dbus_address.dart') ||
-        line.contains('package:dbus/src/dbus_bus_name.dart') ||
-        line.contains('package:dbus/src/dbus_interface_name.dart') ||
-        line.contains('package:dbus/src/dbus_member_name.dart') ||
-        line.contains('package:dbus/src/dbus_error_name.dart') ||
-        line.contains('package:dbus/src/dbus_uuid.dart')) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/// Whether [error] is a known D-Bus/socket/address failure that should be
-/// isolated as a transient bus error rather than rethrown as a programming bug.
-///
-/// Our own code never throws plain [String]s, so any [String] error coming from
-/// `busZone` / `DBusClient` originates from `dbus 0.8.0` (wire parsing, address
-/// handling, auth, or `RemoveMatch`). [FormatException] counts as a bus error
-/// only when its stack originates from `dbus` address or wire-packet parsing.
-bool _isKnownBusError(Object error, [StackTrace? stackTrace]) {
-  if (error is DBusMethodResponseException ||
-      error is DBusClosedException ||
-      error is DBusReplySignatureException ||
-      error is DBusSignalSignatureException ||
-      error is DBusPropertySignatureException ||
-      error is SocketException ||
-      error is OSError ||
-      error is TimeoutException ||
-      error is String) {
-    return true;
-  }
-  if (error is FormatException) {
-    return stackTrace != null && _isDbusPackageParseTrace(stackTrace);
-  }
-  return false;
 }
 
 class _PendingRead {
@@ -338,7 +52,7 @@ class _PortalClientSession {
 
   final DBusClient client;
   final Zone busZone;
-  final _CancelableDBusAuthClient? authClient;
+  final CancelableDBusAuthClient? authClient;
   StreamSubscription<DBusSignal>? signalSub;
   _PendingRead? activeRead;
   Future<void>? closeFuture;
@@ -405,7 +119,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
     final busZone = ownerZone.fork(
       specification: ZoneSpecification(
         handleUncaughtError: (self, parent, zone, error, stackTrace) {
-          if (_isKnownBusError(error, stackTrace)) {
+          if (isKnownBusError(error, stackTrace)) {
             ownerZone.run(() {
               _handleAsyncBusError(session, error, stackTrace);
             });
@@ -425,7 +139,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
         },
       ),
     );
-    _CancelableDBusAuthClient? authClient;
+    CancelableDBusAuthClient? authClient;
     final DBusClient client;
     if (_createClient != null) {
       client = busZone.run(_createClient);
@@ -442,7 +156,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
           'Unable to resolve valid D-Bus session bus address',
         );
       }
-      authClient = _CancelableDBusAuthClient();
+      authClient = CancelableDBusAuthClient();
       client = busZone.run(
         () => DBusClient(resolvedAddress, authClient: authClient),
       );
@@ -500,7 +214,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
         _log.fine('portal ReadOne transient D-Bus error: ${e.errorName}');
         return PortalAccentTransientError(e.errorName);
       }
-      if (_isKnownBusError(e, st)) {
+      if (isKnownBusError(e, st)) {
         return _handleTransientBusFailure(session, e, st);
       }
       _log.severe('unexpected portal ReadOne error: ${e.runtimeType}', e, st);
@@ -591,7 +305,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
         onError: (Object error, StackTrace stackTrace) {
           ownerZone.run(() {
             if (!settle()) {
-              if (!_isKnownBusError(error, stackTrace)) {
+              if (!isKnownBusError(error, stackTrace)) {
                 _log.severe(
                   'late unexpected portal ReadOne error: ${error.runtimeType}',
                   error,
@@ -669,7 +383,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
         },
         onError: (Object error, StackTrace stackTrace) {
           ownerZone.run(() {
-            if (_isKnownBusError(error, stackTrace)) {
+            if (isKnownBusError(error, stackTrace)) {
               _handleAsyncBusError(session, error, stackTrace);
               return;
             }
@@ -749,7 +463,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
       unawaited(
         sub.cancel().catchError((Object e, StackTrace st) {
           ownerZone.run(() {
-            if (_isKnownBusError(e, st)) {
+            if (isKnownBusError(e, st)) {
               _log.fine(
                 'portal D-Bus signal cancel failed: ${e.runtimeType}',
                 e,
@@ -783,7 +497,7 @@ class DBusPortalAccentSource implements PortalAccentSource {
         },
         onError: (Object e, StackTrace st) {
           ownerZone.run(() {
-            if (_isKnownBusError(e, st)) {
+            if (isKnownBusError(e, st)) {
               _log.fine(
                 'portal D-Bus client close failed: ${e.runtimeType}',
                 e,
