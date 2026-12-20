@@ -219,4 +219,106 @@ void main() {
     expect(parsedNearCap.description, isNotNull);
     expect(parsedNearCap.description!.length, greaterThan(3900));
   });
+
+  group('updateExtraTagsReplayGain and replayGainEquals', () {
+    test('updates only ReplayGain keys while preserving description and foreign keys', () {
+      final base = jsonEncode({
+        'v': extraTagsVersion,
+        'description': 'Live in Tokyo',
+        'releaseDate': '2020-05',
+        'online': {
+          'album': {'id': 'al-1', 'name': 'Live'},
+        },
+      });
+      final added = updateExtraTagsReplayGain(
+        base,
+        rgTrackGain: -7.214,
+        rgTrackPeak: 0.98,
+        rgAlbumGain: -6.83,
+      )!;
+      expect(jsonDecode(added), {
+        'v': extraTagsVersion,
+        'description': 'Live in Tokyo',
+        'releaseDate': '2020-05',
+        'online': {
+          'album': {'id': 'al-1', 'name': 'Live'},
+        },
+        'rgTrackGain': -7.21,
+        'rgTrackKind': 'rg',
+        'rgTrackPeak': 0.98,
+        'rgAlbumGain': -6.83,
+        'rgAlbumKind': 'rg',
+      });
+      expect(
+        replayGainEquals(
+          added,
+          rgTrackGain: -7.21,
+          rgTrackPeak: 0.98,
+          rgAlbumGain: -6.83,
+        ),
+        isTrue,
+      );
+      expect(
+        replayGainEquals(added, rgTrackGain: -7.21, rgTrackPeak: 0.98),
+        isFalse,
+      );
+
+      // Clearing ReplayGain keeps all non-RG keys intact.
+      final cleared = updateExtraTagsReplayGain(added)!;
+      expect(jsonDecode(cleared), {
+        'v': extraTagsVersion,
+        'description': 'Live in Tokyo',
+        'releaseDate': '2020-05',
+        'online': {
+          'album': {'id': 'al-1', 'name': 'Live'},
+        },
+      });
+      expect(replayGainEquals(cleared), isTrue);
+    });
+
+    test('returns null when clearing ReplayGain leaves no remaining keys', () {
+      final rgOnly = updateExtraTagsReplayGain(null, rgTrackGain: -8.0)!;
+      expect(decodeExtraTags(rgOnly).rgTrackGain, -8.0);
+      expect(updateExtraTagsReplayGain(rgOnly), isNull);
+      expect(updateExtraTagsReplayGain(null), isNull);
+    });
+
+    test('re-applies the 4096-byte cap when adding ReplayGain', () {
+      // Exact 4096-byte description blob: adding RG trims description to fit.
+      final nearCap = encodeExtraTags(description: 'd' * 4072)!;
+      expect(utf8.encode(nearCap).length, 4096);
+      final withRg = updateExtraTagsReplayGain(
+        nearCap,
+        rgTrackGain: -7.21,
+        rgTrackPeak: 0.98,
+        rgAlbumGain: -6.83,
+        rgAlbumPeak: 0.99,
+      )!;
+      expect(utf8.encode(withRg).length, lessThanOrEqualTo(4096));
+      final decoded = decodeExtraTags(withRg);
+      expect(decoded.rgTrackGain, -7.21);
+      expect(decoded.rgAlbumGain, -6.83);
+      expect(decoded.description, isNotNull);
+      expect(decoded.description!.length, greaterThan(3900));
+
+      // Non-description foreign key near cap: keeps existing key within 4096.
+      final largeForeign = jsonEncode({
+        'v': extraTagsVersion,
+        'online': {'blob': 'x' * 4050},
+      });
+      expect(utf8.encode(largeForeign).length, lessThanOrEqualTo(4096));
+      final kept = updateExtraTagsReplayGain(
+        largeForeign,
+        rgTrackGain: -7.21,
+        rgAlbumGain: -6.83,
+      )!;
+      expect(utf8.encode(kept).length, lessThanOrEqualTo(4096));
+      expect((jsonDecode(kept) as Map)['online'], {'blob': 'x' * 4050});
+    });
+
+    test('leaves unknown schema versions untouched', () {
+      const future = '{"v":9,"description":"future"}';
+      expect(updateExtraTagsReplayGain(future, rgTrackGain: -5.0), future);
+    });
+  });
 }
