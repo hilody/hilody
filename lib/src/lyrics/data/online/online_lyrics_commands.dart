@@ -17,6 +17,16 @@ import 'pin_store.dart';
 import 'reject_store.dart';
 import 'store_result.dart';
 
+typedef PrepareLyricsPayload = Future<PreparedLyricsPayload?> Function({
+  required String? syncedText,
+  required String? plainText,
+  required bool instrumental,
+  required String? romanizedText,
+  required String? romanizedLanguage,
+  required String? rubyJson,
+  required IsolateRunner run,
+});
+
 /// What the user does with online lyrics. Every write is database-only (the
 /// text was fetched before; no network inside a transaction). The lookup
 /// reacts to the rows: a deleted cache row makes the playing track look the
@@ -33,6 +43,7 @@ class OnlineLyricsCommands {
     required this.onRejected,
     required this.playingOf,
     this.run = runInIsolate,
+    this.prepare = prepareLyricsPayload,
   });
 
   final AppDatabase db;
@@ -60,6 +71,7 @@ class OnlineLyricsCommands {
   /// the same turn.
   final ({SourceItem item, String name})? Function(TrackId) playingOf;
   final IsolateRunner run;
+  final PrepareLyricsPayload prepare;
 
   /// "Dùng bản này": keeps [result] (its lyrics already fetched) for [track]
   /// and drops a `file` choice, so the kept copy shows.
@@ -70,7 +82,7 @@ class OnlineLyricsCommands {
   }) async {
     final body = result.body;
     if (body == null || !body.isUsable) return StoreResult.notStored;
-    final prepared = await prepareLyricsPayload(
+    final prepared = await prepare(
       syncedText: body.syncedLrc,
       plainText: body.plain,
       instrumental: body.instrumental,
@@ -108,7 +120,7 @@ class OnlineLyricsCommands {
         initial.remoteId != shown.remoteId) {
       return StoreResult.notStored;
     }
-    final prepared = await prepareLyricsPayload(
+    final prepared = await prepare(
       syncedText: initial.syncedText,
       plainText: initial.plainText,
       instrumental: initial.instrumental,
@@ -152,7 +164,7 @@ class OnlineLyricsCommands {
     final initial = await _cacheRow(item.cacheKey, item.installId);
     final prepared =
         initial != null && initial.status == OnlineLyricsStatus.found
-        ? await prepareLyricsPayload(
+        ? await prepare(
             syncedText: initial.syncedText,
             plainText: initial.plainText,
             instrumental: initial.instrumental,
@@ -231,7 +243,7 @@ class OnlineLyricsCommands {
     // runner).
     final prepared = body == null || !body.isUsable
         ? null
-        : await prepareLyricsPayload(
+        : await prepare(
             syncedText: body.syncedLrc,
             plainText: body.plain,
             instrumental: body.instrumental,

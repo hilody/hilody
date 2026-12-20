@@ -680,7 +680,29 @@ void main() {
       OnlineLyricsRef? shown;
       ({SourceItem item, String name})? own = (item: ownItem, name: 'Own');
 
+      PreparedLyricsPayload? prepared;
       final commands = OnlineLyricsCommands(
+        prepare:
+            ({
+              required syncedText,
+              required plainText,
+              required instrumental,
+              required romanizedText,
+              required romanizedLanguage,
+              required rubyJson,
+              required run,
+            }) async {
+              prepared = await prepareLyricsPayload(
+                syncedText: syncedText,
+                plainText: plainText,
+                instrumental: instrumental,
+                romanizedText: romanizedText,
+                romanizedLanguage: romanizedLanguage,
+                rubyJson: rubyJson,
+                run: run,
+              );
+              return prepared;
+            },
         db: db,
         pins: pins,
         cache: cache,
@@ -728,6 +750,7 @@ void main() {
       events.clear();
       db.events = events;
       pins.reset();
+      prepared = null;
       final keepRes = await commands.keep(
         track,
         LyricsCandidate(
@@ -742,7 +765,8 @@ void main() {
       expect(keepRes, StoreResult.stored);
       expect(runCalls, 1);
       expect(runSawTransaction, isFalse);
-      expect(pins.lastPrepared, isNotNull);
+      expect(prepared, isNotNull);
+      expect(pins.lastPrepared, same(prepared));
       expect(pins.lastPrepared!.syncedText, bigValid);
       expect(pins.inTransactionAtPut, isTrue);
       expect(
@@ -769,10 +793,12 @@ void main() {
       events.clear();
       runCalls = 0;
       pins.reset();
+      prepared = null;
       expect(await commands.keepAuto(track), StoreResult.stored);
       expect(runCalls, 1);
       expect(runSawTransaction, isFalse);
-      expect(pins.lastPrepared, isNotNull);
+      expect(prepared, isNotNull);
+      expect(pins.lastPrepared, same(prepared));
       expect(pins.lastPrepared!.syncedText, bigValid);
       expect(pins.inTransactionAtPut, isTrue);
       expect(
@@ -793,10 +819,12 @@ void main() {
       events.clear();
       runCalls = 0;
       pins.reset();
+      prepared = null;
       expect(await commands.keepPlaying(track), StoreResult.stored);
       expect(runCalls, 1);
       expect(runSawTransaction, isFalse);
-      expect(pins.lastPrepared, isNotNull);
+      expect(prepared, isNotNull);
+      expect(pins.lastPrepared, same(prepared));
       expect(pins.lastPrepared!.syncedText, bigValid);
       expect(pins.inTransactionAtPut, isTrue);
       expect(
