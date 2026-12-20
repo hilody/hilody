@@ -134,7 +134,7 @@ void main() {
         }),
         providerId: 'p1',
       )!;
-      expect(stampedRomBody.reading!.readingForText('朝')?.text, '[00:99]asa');
+      expect(stampedRomBody.reading!.readingForText('朝')?.text, 'asa');
       await cache.putFound(
         'k-txt2',
         'p1',
@@ -150,7 +150,7 @@ void main() {
         <R>(f) async => await f(),
       );
       expect(entry2.text!.synced, isFalse);
-      expect(entry2.reading!.readingForText('朝')?.text, '[00:99]asa');
+      expect(entry2.reading!.readingForText('朝')?.text, 'asa');
     });
 
     test('DB ruby with foreign key returns null reading in entryOfRow and pickOfRow', () async {

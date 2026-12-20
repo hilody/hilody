@@ -77,8 +77,14 @@ Map<String, String> alignRomanizedLines({
       if (line.text.trim().isNotEmpty) line.text.trim(),
   ];
   final romLines = [
-    for (final line in romanizedData.split('\n'))
-      if (line.trim().isNotEmpty) line.trim(),
+    for (final line
+        in romanizedData
+            .split('\n')
+            .map(
+              (row) =>
+                  lyrics.synced ? row.trim() : stripLeadingLrcTimeTags(row),
+            ))
+      if (line.isNotEmpty) line,
   ];
   if (lyricLines.isEmpty || romLines.length != lyricLines.length) {
     return const {};

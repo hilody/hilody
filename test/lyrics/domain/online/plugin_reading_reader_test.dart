@@ -17,6 +17,17 @@ SearchRead _search(Object? data, {String providerId = 'prov-1'}) =>
     readLyricsSearchOutput(jsonEncode(data), providerId: providerId);
 
 void main() {
+  test('S6: plain lyrics align by row after stripping time tags', () {
+    final body = _read({
+      'type': 'txt',
+      'data': '朝\n夜\n空',
+      'romanized': {'data': '[00:01.00]asa\nyoru\n[00:00][00:02]sora'},
+    })!;
+    expect(body.reading!.readingForText('朝')?.text, 'asa');
+    expect(body.reading!.readingForText('夜')?.text, 'yoru');
+    expect(body.reading!.readingForText('空')?.text, 'sora');
+  });
+
   test('S3: a ruby key with RLM cannot move to a different line', () {
     final body = _read({
       'data': 'A\u200F\nA',
