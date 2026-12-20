@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../tokens/k_modal.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
+import '../k_modal_surface.dart';
+import '../k_sheet_grip.dart';
 import 'k_menu_panel.dart';
 import 'k_menu_row.dart';
 
@@ -60,6 +62,8 @@ class KMenuLayers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final bottomInset = desktop ? 0.0 : KSheetBottomInset.of(context);
+    final reduce = MediaQuery.disableAnimationsOf(context);
     Widget layer(int i) {
       final covered = i < levels.length - 1;
       final page = ExcludeSemantics(
@@ -94,20 +98,30 @@ class KMenuLayers extends StatelessWidget {
           child: page,
         );
       }
-      if (i == 0) return page;
-      final reduce = MediaQuery.disableAnimationsOf(context);
-      return TweenAnimationBuilder<double>(
-        tween: Tween(begin: 1, end: 0),
-        duration: reduce ? Duration.zero : KMotion.normal,
-        curve: KMotion.dialogCurve,
-        builder: (_, y, child) =>
-            FractionalTranslation(translation: Offset(0, y), child: child),
-        child: Material(
-          shape: KModal.sheetShape,
-          clipBehavior: Clip.antiAlias,
-          elevation: 2,
-          color: KModal.sheetSurface(scheme),
+      if (i == 0) {
+        return Padding(
+          padding: EdgeInsets.only(top: KSheetGrip.height, bottom: bottomInset),
           child: page,
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: KSheetGrip.height),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 1, end: 0),
+          duration: reduce ? Duration.zero : KMotion.normal,
+          curve: KMotion.dialogCurve,
+          builder: (_, y, child) =>
+              FractionalTranslation(translation: Offset(0, y), child: child),
+          child: Material(
+            shape: KModal.sheetShape,
+            clipBehavior: Clip.antiAlias,
+            elevation: 2,
+            color: KModal.sheetSurface(scheme),
+            child: Padding(
+              padding: EdgeInsets.only(bottom: bottomInset),
+              child: page,
+            ),
+          ),
         ),
       );
     }
@@ -133,21 +147,38 @@ class KMenuLayers extends StatelessWidget {
     }
     // All mobile panels participate in sizing. The tallest determines the
     // sheet height and smaller panels sit flush against its lower edge.
+    // The grip sits under the scrim so the 32 % dim covers the whole sheet,
+    // while the tap-to-retreat zone starts below the grip so dragging the
+    // grip still dismisses the whole menu.
     return Stack(
       alignment: Alignment.bottomCenter,
       children: [
-        for (var i = 0; i < levels.length; i++) ...[
-          if (i > 0)
-            Positioned.fill(
-              child: GestureDetector(
-                excludeFromSemantics: true,
-                behavior: HitTestBehavior.opaque,
-                onTap: back,
-                child: ColoredBox(
-                  color: KModalScrim.of(scheme, KModalScrim.light),
+        layer(0),
+        const Positioned(top: 0, left: 0, right: 0, child: KSheetGrip()),
+        for (var i = 1; i < levels.length; i++) ...[
+          Positioned.fill(
+            child: IgnorePointer(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: reduce ? Duration.zero : KMotion.normal,
+                curve: KMotion.dialogCurve,
+                builder: (_, t, _) => ColoredBox(
+                  color: scheme.scrim.withValues(alpha: KModalScrim.light * t),
                 ),
               ),
             ),
+          ),
+          Positioned(
+            top: KSheetGrip.height,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: GestureDetector(
+              excludeFromSemantics: true,
+              behavior: HitTestBehavior.opaque,
+              onTap: back,
+            ),
+          ),
           layer(i),
         ],
       ],

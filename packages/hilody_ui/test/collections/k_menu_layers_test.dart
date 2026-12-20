@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody_ui/src/widgets/collections/k_menu_panel.dart';
 import 'package:hilody_ui/src/widgets/collections/k_menu_row.dart';
+import 'package:hilody_ui/src/widgets/k_sheet_grip.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
@@ -943,4 +944,153 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'mobile scrim covers the grip and bottom while the child sits flush at sheet bottom',
+    (t) async {
+      t.view.viewPadding = const FakeViewPadding(bottom: 32);
+      addTearDown(t.view.resetViewPadding);
+      await _open(t);
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+
+      final sheet = find.byType(BottomSheet);
+      final sheetRect = t.getRect(sheet);
+      final gripRect = t.getRect(find.byType(KSheetGrip));
+      final scheme = Theme.of(t.element(sheet)).colorScheme;
+      final scrim = find.descendant(
+        of: sheet,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is ColoredBox &&
+              w.color == scheme.scrim.withValues(alpha: KModalScrim.light),
+        ),
+      );
+      expect(scrim, findsOneWidget);
+      final scrimRect = t.getRect(scrim);
+      expect(scrimRect, sheetRect);
+      expect(scrimRect.top, lessThanOrEqualTo(gripRect.top));
+      expect(scrimRect.bottom, greaterThanOrEqualTo(gripRect.bottom));
+      expect(t.widget<BottomSheet>(sheet).clipBehavior, Clip.antiAlias);
+
+      final childPanel = find.byType(KMenuPanel).last;
+      final childSurface = find
+          .ancestor(
+            of: childPanel,
+            matching: find.byWidgetPredicate(
+              (w) => w is Material && w.shape == KModal.sheetShape,
+            ),
+          )
+          .first;
+      expect(t.getRect(childSurface).bottom, sheetRect.bottom);
+      expect(t.getRect(childPanel).bottom, sheetRect.bottom - 32 - KSpace.x6);
+    },
+  );
+
+  testWidgets(
+    'mobile scrim appears immediately over the grip with reduced motion',
+    (t) async {
+      await _open(t, reduce: true);
+      await t.tap(find.text('More'));
+      await t.pump();
+
+      final sheet = find.byType(BottomSheet);
+      final scheme = Theme.of(t.element(sheet)).colorScheme;
+      final scrim = find.descendant(
+        of: sheet,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is ColoredBox &&
+              w.color == scheme.scrim.withValues(alpha: KModalScrim.light),
+        ),
+      );
+      expect(scrim, findsOneWidget);
+      expect(t.getRect(scrim), t.getRect(sheet));
+    },
+  );
+
+  testWidgets(
+    'dragging the dimmed grip down closes the whole menu while a child is open',
+    (t) async {
+      await _open(t);
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      expect(find.text('Child'), findsOneWidget);
+
+      final gripCenter = t.getCenter(find.byType(KSheetGrip));
+      // Tapping the grip itself does not trigger the dimmed-parent back zone.
+      await t.tapAt(gripCenter);
+      await t.pumpAndSettle();
+      expect(find.text('Child'), findsOneWidget);
+
+      await t.flingFrom(gripCenter, const Offset(0, 300), 1000);
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'desktop shows a visible scrollbar when parent or submenu body scrolls',
+    (t) async {
+      final longSub = KMenuPage(
+        title: 'Long',
+        groups: [
+          [for (var i = 0; i < 25; i++) KMenuRow(title: 'Sub $i')],
+        ],
+      );
+      await _open(
+        t,
+        desktop: true,
+        page: KMenuPage(
+          groups: [
+            [
+              KMenuRow(title: 'More', opens: longSub),
+              for (var i = 0; i < 20; i++) KMenuRow(title: 'Row $i'),
+            ],
+          ],
+        ),
+      );
+      final panels = find.byType(KMenuPanel);
+      final rootBar = find.descendant(
+        of: panels.first,
+        matching: find.byType(Scrollbar),
+      );
+      expect(rootBar, findsOneWidget);
+      expect(t.widget<Scrollbar>(rootBar).thumbVisibility, isTrue);
+      expect(rootBar, paints..rrect());
+
+      await t.tap(find.text('More'));
+      await t.pumpAndSettle();
+      final subBar = find.descendant(
+        of: panels.last,
+        matching: find.byType(Scrollbar),
+      );
+      expect(subBar, findsOneWidget);
+      expect(t.widget<Scrollbar>(subBar).thumbVisibility, isTrue);
+      expect(subBar, paints..rrect());
+    },
+  );
+
+  testWidgets(
+    'desktop hides scrollbar thumb when body fits and mobile omits Scrollbar',
+    (t) async {
+      await _open(t, desktop: true);
+      final bar = find.descendant(
+        of: find.byType(KMenuPanel),
+        matching: find.byType(Scrollbar),
+      );
+      expect(bar, findsOneWidget);
+      expect(bar, isNot(paints..rrect()));
+
+      t.view.physicalSize = const Size(400, 800);
+      await t.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(KMenuPanel),
+          matching: find.byType(Scrollbar),
+        ),
+        findsNothing,
+      );
+    },
+  );
 }

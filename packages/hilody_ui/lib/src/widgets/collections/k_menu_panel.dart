@@ -249,16 +249,29 @@ class KMenuPanelState extends State<KMenuPanel> {
     if (widget.openRowId != null && !openRowFound) {
       widget.onOpenRowMissing?.call();
     }
-    return ListView.builder(
-      controller: _scroll,
-      shrinkWrap: count <= _lazyFrom,
-      padding: const EdgeInsets.symmetric(
-        horizontal: KSpace.x3,
-        vertical: KSpace.x1,
+    Widget list = ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: ListView.builder(
+        controller: _scroll,
+        shrinkWrap: count <= _lazyFrom,
+        padding: const EdgeInsets.symmetric(
+          horizontal: KSpace.x3,
+          vertical: KSpace.x1,
+        ),
+        itemCount: items.length,
+        itemBuilder: (_, i) => items[i],
       ),
-      itemCount: items.length,
-      itemBuilder: (_, i) => items[i],
     );
+    if (!mobile) {
+      list = Scrollbar(
+        controller: _scroll,
+        thumbVisibility: true,
+        thickness: 4,
+        radius: const Radius.circular(2),
+        child: list,
+      );
+    }
+    return list;
   }
 
   static const _lazyFrom = 24;

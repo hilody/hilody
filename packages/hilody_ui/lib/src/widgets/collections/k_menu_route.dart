@@ -26,6 +26,7 @@ class KMenuRoute extends ModalBottomSheetRoute<void> {
             // Keep the last row above the gesture area even on phones reporting no inset.
             bottomGap: KSpace.x6,
             keyboardAware: false,
+            edgeToEdge: true,
           ),
         ),
         capturedThemes: InheritedTheme.capture(
@@ -36,6 +37,7 @@ class KMenuRoute extends ModalBottomSheetRoute<void> {
             .modalBarrierDismissLabel,
         backgroundColor: KModal.sheetSurface(Theme.of(context).colorScheme),
         shape: KModal.sheetShape,
+        clipBehavior: Clip.antiAlias,
         constraints: const BoxConstraints(maxWidth: KLayout.sheet),
         modalBarrierColor: KModalScrim.of(
           Theme.of(context).colorScheme,
