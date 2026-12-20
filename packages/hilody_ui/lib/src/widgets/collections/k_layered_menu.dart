@@ -28,13 +28,26 @@ export 'k_menu_row.dart'
 /// Otherwise no row shows a focus ring until an arrow key is pressed: Linux
 /// always reports the traditional highlight mode, so autofocus would draw a
 /// ring on a menu opened with the mouse.
+/// [onDisposed] fires once the menu widget has unmounted from the overlay (or
+/// when the route is disposed without ever mounting), so callers can keep live
+/// [ValueListenable]s valid through the exit animation while cancelling backing
+/// subscriptions as soon as the returned future settles.
 Future<void> showKLayeredMenu(
   BuildContext context, {
   required KMenuPage root,
   String? backTooltip,
   bool viaKeyboard = false,
   FocusNode? returnFocus,
+  VoidCallback? onDisposed,
 }) {
+  var bodyMounted = false;
+  var disposedCalled = false;
+  void notifyDisposed() {
+    if (disposedCalled) return;
+    disposedCalled = true;
+    onDisposed?.call();
+  }
+
   final route = KMenuRoute(
     context,
     _MenuBody(
@@ -42,12 +55,22 @@ Future<void> showKLayeredMenu(
       root: root,
       backTooltip: backTooltip,
       viaKeyboard: viaKeyboard,
+      onMounted: () => bodyMounted = true,
+      onDisposed: notifyDisposed,
     ),
+    onRouteDisposed: () {
+      if (!bodyMounted) notifyDisposed();
+    },
   );
-  return kReturnFocusAfter<void>(
-    Navigator.of(context, rootNavigator: true).push(route),
-    returnFocus,
-  );
+  try {
+    return kReturnFocusAfter<void>(
+      Navigator.of(context, rootNavigator: true).push(route),
+      returnFocus,
+    );
+  } catch (_) {
+    notifyDisposed();
+    rethrow;
+  }
 }
 
 /// Sizes of the desktop dialog.
@@ -62,11 +85,15 @@ class _MenuBody extends StatefulWidget {
     super.key,
     this.backTooltip,
     this.viaKeyboard = false,
+    this.onMounted,
+    this.onDisposed,
   });
 
   final KMenuPage root;
   final String? backTooltip;
   final bool viaKeyboard;
+  final VoidCallback? onMounted;
+  final VoidCallback? onDisposed;
 
   @override
   State<_MenuBody> createState() => _MenuBodyState();
@@ -88,6 +115,12 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
   bool _pruneScheduled = false;
 
   bool get _isDesktop => _lastDesktop ?? !kHostIsSheet(context);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onMounted?.call();
+  }
 
   @override
   void didChangeDependencies() {
@@ -465,16 +498,25 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
 
   @override
   void dispose() {
+    final onDisposed = widget.onDisposed;
+    var deferDisposed = false;
     if (_subRoutes.isNotEmpty) {
       final routes = List<KMenuSubSheetRoute>.of(_subRoutes);
       _subRoutes.clear();
       final nav = _navigator;
       if (nav != null && nav.mounted) {
+        deferDisposed = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!nav.mounted) return;
-          for (final r in routes.reversed) {
-            r.suppressed = true;
-            if (r.isActive) nav.removeRoute(r);
+          if (nav.mounted) {
+            for (final r in routes.reversed) {
+              r.suppressed = true;
+              if (r.isActive) nav.removeRoute(r);
+            }
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              onDisposed?.call();
+            });
+          } else {
+            onDisposed?.call();
           }
         });
       }
@@ -482,6 +524,7 @@ class _MenuBodyState extends State<_MenuBody> with KModalCloseOnce<_MenuBody> {
     _stackVersion.dispose();
     _wrapper.dispose();
     super.dispose();
+    if (!deferDisposed) onDisposed?.call();
   }
 
   /// Any navigation key makes the menu a keyboard one. An arrow with nothing

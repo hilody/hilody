@@ -14,7 +14,7 @@ import '../k_sheet_stack.dart';
 /// the keyed menu between sheet and dialog at the desktop breakpoint.
 // Fourth modal route next to kShowBottomSheet; merging them is a follow-up (5c-1 F6 / M3).
 class KMenuRoute extends KStackedSheetRoute<void> {
-  KMenuRoute(BuildContext context, this.menu)
+  KMenuRoute(BuildContext context, this.menu, {this.onRouteDisposed})
     : _scheme = Theme.of(context).colorScheme,
       super(
         scheme: Theme.of(context).colorScheme,
@@ -60,9 +60,19 @@ class KMenuRoute extends KStackedSheetRoute<void> {
       );
 
   final Widget menu;
+
+  /// Called when the route itself is disposed (for cleanup if [menu] never
+  /// mounted before the route was removed).
+  final VoidCallback? onRouteDisposed;
   final ColorScheme _scheme;
   FormFactor? _formFactor;
   bool _restoreScheduled = false;
+
+  @override
+  void dispose() {
+    super.dispose();
+    onRouteDisposed?.call();
+  }
 
   void _restoreInterruptedDrag() {
     if (_restoreScheduled) return;

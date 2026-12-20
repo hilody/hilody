@@ -23,10 +23,26 @@ Future<void> presentMenu(
   VoidCallback? beforeNavigate,
   TrackId? favoriteOf,
   void Function(BuildContext root, bool viaKeyboard)? onHeaderTap,
+  VoidCallback? onMenuDisposed,
 }) {
-  final l10n = AppLocalizations.of(context);
+  final AppLocalizations l10n;
+  try {
+    l10n = AppLocalizations.of(context);
+  } catch (_) {
+    onMenuDisposed?.call();
+    rethrow;
+  }
   ValueNotifier<bool>? live;
   ProviderSubscription<Object?>? watching;
+  var logicDone = false;
+  var menuDisposed = false;
+  void disposeLiveIfDone() {
+    if (logicDone && menuDisposed) {
+      live?.dispose();
+      live = null;
+    }
+  }
+
   return presentMenuPage(
     context,
     (container, root) async {
@@ -40,10 +56,12 @@ Future<void> presentMenu(
       final bar = spec.actionBar;
       if (favoriteOf != null) {
         live = ValueNotifier(container.read(isFavoriteProvider(favoriteOf)));
-        watching = container.listen<bool>(
-          isFavoriteProvider(favoriteOf),
-          (_, on) => live!.value = on,
-        );
+        watching = container.listen<bool>(isFavoriteProvider(favoriteOf), (
+          _,
+          on,
+        ) {
+          if (!logicDone) live?.value = on;
+        });
       } else if (bar != null &&
           bar.favoriteLive == null &&
           bar.favoriteDisabledReason == null &&
@@ -56,7 +74,7 @@ Future<void> presentMenu(
           favoriteTrackIdsProvider,
           (_, next) {
             final favs = next.value;
-            if (favs != null) live!.value = allOn(favs);
+            if (!logicDone && favs != null) live?.value = allOn(favs);
           },
         );
       }
@@ -72,10 +90,18 @@ Future<void> presentMenu(
       return (page, runner);
     },
     viaKeyboard: viaKeyboard,
-    // The live heart control stops following the favorites when the menu closes.
+    // Stop following favorites at logical completion, while keeping the
+    // ValueNotifier valid until the menu route actually leaves the overlay.
     cleanup: () {
+      logicDone = true;
       watching?.close();
-      live?.dispose();
+      watching = null;
+      disposeLiveIfDone();
+    },
+    onMenuDisposed: () {
+      menuDisposed = true;
+      disposeLiveIfDone();
+      onMenuDisposed?.call();
     },
   );
 }

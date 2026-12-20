@@ -31,18 +31,41 @@ typedef MenuPageBuilder =
 /// Builds a menu page with [build] and shows it on the root navigator. A
 /// failure is logged and shown as a toast (`ItemGoneException` says the item
 /// is not found, any other the menu could not load). [cleanup] runs once the
-/// menu is gone, or when it was never shown: it releases what [build] set up
-/// (a live subscription).
+/// menu is logically done, or when it was never shown: it cancels backing
+/// subscriptions (DB or provider listeners). [onMenuDisposed] runs once the
+/// menu route actually leaves the overlay (or immediately if it was never
+/// pushed), so live [ValueListenable]s stay valid through the exit animation.
 Future<void> presentMenuPage(
   BuildContext context,
   MenuPageBuilder build, {
   bool viaKeyboard = false,
   VoidCallback? cleanup,
+  VoidCallback? onMenuDisposed,
 }) async {
-  if (_loading) return;
-  final root = Navigator.of(context, rootNavigator: true).context;
-  final container = ProviderScope.containerOf(context, listen: false);
-  final l10n = AppLocalizations.of(context);
+  var menuDisposedFired = false;
+  void fireMenuDisposed() {
+    if (menuDisposedFired) return;
+    menuDisposedFired = true;
+    onMenuDisposed?.call();
+  }
+
+  if (_loading) {
+    cleanup?.call();
+    fireMenuDisposed();
+    return;
+  }
+  final BuildContext root;
+  final ProviderContainer container;
+  final AppLocalizations l10n;
+  try {
+    root = Navigator.of(context, rootNavigator: true).context;
+    container = ProviderScope.containerOf(context, listen: false);
+    l10n = AppLocalizations.of(context);
+  } catch (_) {
+    cleanup?.call();
+    fireMenuDisposed();
+    rethrow;
+  }
   _loading = true;
   final KMenuPage page;
   final MenuActionRunner runner;
@@ -52,15 +75,18 @@ Future<void> presentMenuPage(
     runner = built.$2;
     if (!root.mounted) {
       cleanup?.call();
+      fireMenuDisposed();
       return;
     }
   } on ItemGoneException catch (e) {
     cleanup?.call();
+    fireMenuDisposed();
     _log.info('menu of an item that is gone: $e');
     if (root.mounted) showAppSnackBar(root, l10n.libraryNotFoundMessage);
     return;
   } on Object catch (e, s) {
     cleanup?.call();
+    fireMenuDisposed();
     _log.warning('opening a menu failed', e, s);
     if (root.mounted) showAppSnackBar(root, l10n.libraryMenuLoadFailed);
     return;
@@ -73,6 +99,7 @@ Future<void> presentMenuPage(
       root: page,
       backTooltip: l10n.libraryMenuBack,
       viaKeyboard: viaKeyboard,
+      onDisposed: fireMenuDisposed,
     );
     // A row's action starts as the menu closes; wait for a caller's own
     // action (a dialog) to finish before the future completes.

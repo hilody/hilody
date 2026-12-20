@@ -56,8 +56,16 @@ Future<void> openSongMenu(
   Future<bool> Function(BuildContext context)? openLyrics,
 }) async {
   final liveLyrics = ValueNotifier<String>('');
-  var disposed = false;
+  var logicDone = false;
+  var routeDisposed = false;
+  var lyricsDisposed = false;
   VoidCallback? stopLyrics;
+  void disposeLyricsIfDone() {
+    if (lyricsDisposed || !logicDone || !routeDisposed) return;
+    lyricsDisposed = true;
+    liveLyrics.dispose();
+  }
+
   try {
     await presentMenu(
       context,
@@ -72,7 +80,7 @@ Future<void> openSongMenu(
           useActionBar: queueButtons,
           liveLyricsLabel: liveLyrics,
           onLyricsWatch: (stop) {
-            if (disposed) {
+            if (logicDone) {
               stop();
             } else {
               stopLyrics?.call();
@@ -92,6 +100,10 @@ Future<void> openSongMenu(
       viaKeyboard: viaKeyboard,
       beforeNavigate: beforeNavigate,
       favoriteOf: favoriteRow ? info.id : null,
+      onMenuDisposed: () {
+        routeDisposed = true;
+        disposeLyricsIfDone();
+      },
       onHeaderTap: (root, viaKeyboard) {
         if (headerCloses) {
           Navigator.of(root, rootNavigator: true).pop();
@@ -112,9 +124,10 @@ Future<void> openSongMenu(
       },
     );
   } finally {
-    disposed = true;
+    logicDone = true;
     stopLyrics?.call();
-    liveLyrics.dispose();
+    stopLyrics = null;
+    disposeLyricsIfDone();
   }
 }
 
