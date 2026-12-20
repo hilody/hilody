@@ -5659,6 +5659,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsLibraryRemovedRestoreFailed => 'Không đưa lại được bài';
 
   @override
+  String get settingsDataTitle => 'Dữ liệu';
+
+  @override
+  String get settingsDataClear => 'Xoá';
+
+  @override
+  String get settingsDataCleared => 'Đã xoá';
+
+  @override
+  String get settingsDataError => 'Không xoá được dữ liệu';
+
+  @override
+  String get settingsDataUnknown => 'Không rõ dung lượng';
+
+  @override
   String get sleepTimerHint => 'Chạm một mục là bắt đầu ngay.';
 
   @override
@@ -6961,7 +6976,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsSettingsRomanizeDesc =>
-      'Romaji, Pinyin, Furigana dưới lời tiếng Nhật, Trung, Hàn.';
+      'Romaji, Pinyin, Furigana cho lời tiếng Nhật, Trung, Hàn.';
 
   @override
   String get lyricsSettingsKeepAwake => 'Giữ màn hình sáng';
@@ -8321,6 +8336,139 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsReadingDictDownload => 'Tải';
+
+  @override
+  String lyricsReadingEnabled(String source) {
+    return 'Bật · $source';
+  }
+
+  @override
+  String get lyricsReadingOff => 'Tắt';
+
+  @override
+  String get lyricsReadingShow => 'Hiện phiên âm';
+
+  @override
+  String get lyricsReadingLanguages => 'Theo ngôn ngữ';
+
+  @override
+  String get lyricsReadingLanguagesHint =>
+      'Áp cho mọi bài. Chỉnh riêng một bài trong Dịch lời › Phiên âm.';
+
+  @override
+  String get lyricsReadingChinese => 'Tiếng Trung';
+
+  @override
+  String get lyricsReadingJapaneseHint =>
+      'Furigana: chữ kana nhỏ trên chữ Hán. Romaji: dòng chữ Latin dưới lời.';
+
+  @override
+  String get lyricsReadingBoth => 'Furigana và Romaji';
+
+  @override
+  String get lyricsReadingFurigana => 'Chỉ Furigana';
+
+  @override
+  String get lyricsReadingRomaji => 'Chỉ Romaji';
+
+  @override
+  String get lyricsReadingNone => 'Không phiên âm';
+
+  @override
+  String get lyricsReadingPinyinUnder => 'Pinyin dưới lời';
+
+  @override
+  String get lyricsReadingPinyinAbove => 'Pinyin trên chữ';
+
+  @override
+  String get lyricsReadingPinyinBoth => 'Trên chữ và dưới lời';
+
+  @override
+  String get lyricsReadingRomaja => 'Romaja dưới lời';
+
+  @override
+  String get lyricsReadingSize => 'Cỡ chữ phiên âm';
+
+  @override
+  String get lyricsReadingSizeHint =>
+      'Dòng phiên âm dưới lời và chữ nhỏ trên chữ Hán. Áp cho màn lời, tab Lời bài và thẻ lời.';
+
+  @override
+  String get lyricsReadingSourceSection => 'Nguồn';
+
+  @override
+  String get lyricsReadingSource => 'Nguồn phiên âm';
+
+  @override
+  String get lyricsReadingSourceHint =>
+      'Tạo trên máy thì lời không được gửi đi đâu.';
+
+  @override
+  String get lyricsReadingAuto => 'Tự động';
+
+  @override
+  String get lyricsReadingAutoDesc =>
+      'Dùng phiên âm đi kèm lời từ plugin, không có thì tạo trên máy';
+
+  @override
+  String get lyricsReadingLocal => 'Chỉ trên máy';
+
+  @override
+  String get lyricsReadingLocalDesc =>
+      'Luôn tạo trên máy, kể cả khi lời từ plugin đã có phiên âm';
+
+  @override
+  String get lyricsReadingAi => 'Plugin AI';
+
+  @override
+  String get lyricsReadingDicts => 'Từ điển trên máy';
+
+  @override
+  String get lyricsReadingDictHint =>
+      'Phiên âm tiếng Nhật và tiếng Trung trên máy cần từ điển để đọc chữ Hán, tải một lần. Tiếng Hàn và chữ kana không cần từ điển. Cần tải khi bạn nghe bài tiếng Nhật hoặc tiếng Trung mà lời chưa có phiên âm đi kèm. Hilody nhắc một lần ở màn lời; bỏ qua thì tải ở đây khi cần.';
+
+  @override
+  String get lyricsReadingDictJa => 'Từ điển tiếng Nhật';
+
+  @override
+  String get lyricsReadingDictZh => 'Từ điển tiếng Trung';
+
+  @override
+  String get lyricsReadingDictMissing => 'Chưa tải';
+
+  @override
+  String lyricsReadingDictEstimate(String size) {
+    return 'khoảng $size';
+  }
+
+  @override
+  String get lyricsReadingDictKana => 'chỉ phiên âm được phần kana';
+
+  @override
+  String get lyricsReadingDictChinese => 'lời tiếng Trung chưa có phiên âm';
+
+  @override
+  String get lyricsReadingDictBusy => 'Đang tải…';
+
+  @override
+  String get lyricsReadingDictReady => 'Đã tải';
+
+  @override
+  String get lyricsReadingDictError => 'Không dùng được từ điển. Hãy tải lại.';
+
+  @override
+  String get lyricsReadingClear => 'Xoá bản phiên âm đã lưu';
+
+  @override
+  String get lyricsReadingClearDesc =>
+      'Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời.';
+
+  @override
+  String get lyricsReadingClearTitle => 'Xoá bản phiên âm?';
+
+  @override
+  String get lyricsReadingClearMessage =>
+      'Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời.';
 
   @override
   String get pluginsStoreTitle => 'Kho plugin';

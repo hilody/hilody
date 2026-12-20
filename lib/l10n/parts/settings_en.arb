@@ -844,5 +844,10 @@
     }
   },
   "settingsLibraryRemovedRestoredAll": "Restored all songs",
-  "settingsLibraryRemovedRestoreFailed": "Could not restore"
+  "settingsLibraryRemovedRestoreFailed": "Could not restore",
+  "settingsDataTitle": "Data",
+  "settingsDataClear": "Clear",
+  "settingsDataCleared": "Cleared",
+  "settingsDataError": "Could not clear data",
+  "settingsDataUnknown": "Size unavailable"
 }
