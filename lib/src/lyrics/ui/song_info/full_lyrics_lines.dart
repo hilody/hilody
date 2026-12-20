@@ -52,6 +52,12 @@ class FullLyricsLines extends ConsumerWidget {
         .asData
         ?.value;
     final readingSize = ref.watch(readingSizeProvider);
+    final lyricsLocale = readingLangLocale(
+      ref.watch(lyricsDetectedLangProvider(lyrics)),
+    );
+    final lineStyle = lyricsLocale == null
+        ? style
+        : style.copyWith(locale: lyricsLocale);
     final lines = lyrics.lines;
     final hasCredit = reading != null;
     final list = ListView.builder(
@@ -81,18 +87,19 @@ class FullLyricsLines extends ConsumerWidget {
                 )
               : SizedBox(height: style.fontSize! * 0.75);
         } else if (lineReading == null) {
-          text = Text(line.text, style: style);
+          text = Text(line.text, style: lineStyle, locale: lyricsLocale);
         } else {
           final shown = lineReading.shownText(line.text);
           final mainLine = lineReading.hasRuby
               ? KRubyText(
                   shown,
                   spans: toKRubySpans(lineReading.ruby),
-                  style: style,
+                  style: lineStyle,
+                  locale: lyricsLocale,
                   readingScale: readingSize.lineScale,
                   rubyColor: scheme.onSurfaceVariant,
                 )
-              : Text(shown, style: style);
+              : Text(shown, style: lineStyle, locale: lyricsLocale);
           text = lineReading.hasText
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

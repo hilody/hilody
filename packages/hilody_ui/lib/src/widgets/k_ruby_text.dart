@@ -51,6 +51,7 @@ class KRubyText extends StatelessWidget {
     this.rubyGap = 0,
     this.textAlign,
     this.textDirection,
+    this.locale,
     this.maxLines,
     this.overflow,
     this.strutStyle,
@@ -79,17 +80,29 @@ class KRubyText extends StatelessWidget {
 
   final TextAlign? textAlign;
   final TextDirection? textDirection;
+
+  /// Explicit locale for script-specific glyph selection (e.g. `ja`, `zh`,
+  /// `ko`); applied to both base text and ruby annotations. Falls back to
+  /// `style?.locale` or the enclosing `DefaultTextStyle.style.locale`.
+  final Locale? locale;
   final int? maxLines;
   final TextOverflow? overflow;
   final StrutStyle? strutStyle;
 
   @override
   Widget build(BuildContext context) {
+    final defaultTextStyle = DefaultTextStyle.of(context);
+    final mergedBase = defaultTextStyle.style.merge(style);
+    final effectiveLocale = locale ?? mergedBase.locale;
     final valid = _sanitizeSpans(spans, text);
     if (valid.isEmpty) {
+      final plainStyle = effectiveLocale == null
+          ? style
+          : (style ?? const TextStyle()).copyWith(locale: effectiveLocale);
       return Text(
         text,
-        style: style,
+        style: plainStyle,
+        locale: effectiveLocale,
         textAlign: textAlign,
         textDirection: textDirection,
         maxLines: maxLines,
@@ -98,9 +111,14 @@ class KRubyText extends StatelessWidget {
       );
     }
 
-    final defaultTextStyle = DefaultTextStyle.of(context);
-    final baseStyle = defaultTextStyle.style.merge(style);
-    final effectiveRubyStyle = _resolveRubyStyle(context, baseStyle);
+    final baseStyle = effectiveLocale == null
+        ? mergedBase
+        : mergedBase.copyWith(locale: effectiveLocale);
+    final effectiveRubyStyle = _resolveRubyStyle(
+      context,
+      baseStyle,
+      effectiveLocale,
+    );
 
     final children = <InlineSpan>[];
     var cursor = 0;
@@ -132,6 +150,7 @@ class KRubyText extends StatelessWidget {
       excludeSemantics: true,
       child: Text.rich(
         TextSpan(style: baseStyle, children: children),
+        locale: effectiveLocale,
         textAlign: textAlign ?? defaultTextStyle.textAlign,
         textDirection: textDirection,
         maxLines: maxLines,
@@ -141,8 +160,16 @@ class KRubyText extends StatelessWidget {
     );
   }
 
-  TextStyle _resolveRubyStyle(BuildContext context, TextStyle baseStyle) {
-    if (rubyStyle != null) return rubyStyle!;
+  TextStyle _resolveRubyStyle(
+    BuildContext context,
+    TextStyle baseStyle,
+    Locale? effectiveLocale,
+  ) {
+    if (rubyStyle != null) {
+      return effectiveLocale != null && rubyStyle!.locale == null
+          ? rubyStyle!.copyWith(locale: effectiveLocale)
+          : rubyStyle!;
+    }
     final baseFontSize =
         baseStyle.fontSize ?? Theme.of(context).textTheme.bodyLarge?.fontSize;
     final rubyFontSize = baseFontSize == null
@@ -216,6 +243,7 @@ class _RubyCluster
       child: Text(
         ruby,
         style: rubyStyle,
+        locale: rubyStyle.locale,
         textAlign: TextAlign.center,
         textScaler: TextScaler.noScaling,
       ),
@@ -223,6 +251,7 @@ class _RubyCluster
     _RubySlot.base => Text(
       base,
       style: baseStyle,
+      locale: baseStyle.locale,
       textAlign: TextAlign.center,
       textScaler: TextScaler.noScaling,
     ),

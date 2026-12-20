@@ -53,6 +53,9 @@ class CardSyncedLines extends ConsumerWidget {
         .asData
         ?.value;
     final readingSize = ref.watch(readingSizeProvider);
+    final lyricsLocale = readingLangLocale(
+      ref.watch(lyricsDetectedLangProvider(lyrics)),
+    );
     final hasReadingLine =
         reading != null && reading.byText.values.any((r) => r.hasText);
     final lines = lyrics.lines;
@@ -89,6 +92,7 @@ class CardSyncedLines extends ConsumerWidget {
             reading: prevReading,
             active: false,
             style: style(false),
+            locale: lyricsLocale,
             textAlign: textAlign,
           ),
           _CardRow(
@@ -96,6 +100,7 @@ class CardSyncedLines extends ConsumerWidget {
             reading: currentReading,
             active: true,
             style: style(true),
+            locale: lyricsLocale,
             textAlign: textAlign,
           ),
           if (hasReadingLine)
@@ -119,6 +124,7 @@ class CardSyncedLines extends ConsumerWidget {
             reading: nextReading,
             active: false,
             style: style(false),
+            locale: lyricsLocale,
             textAlign: textAlign,
           ),
         ],
@@ -135,6 +141,7 @@ class _CardRow extends StatelessWidget {
     required this.reading,
     required this.active,
     required this.style,
+    required this.locale,
     required this.textAlign,
   });
 
@@ -142,6 +149,7 @@ class _CardRow extends StatelessWidget {
   final LineReading? reading;
   final bool active;
   final TextStyle style;
+  final Locale? locale;
   final TextAlign textAlign;
 
   @override
@@ -158,7 +166,12 @@ class _CardRow extends StatelessWidget {
       // The lyrics card omits ruby annotations (per mockup) so card height
       // stays constant when moving between kanji lines and kana/gap lines.
       final shown = reading?.shownText(line.text) ?? line.text;
-      return CardOneLine(text: shown, style: style, textAlign: textAlign);
+      return CardOneLine(
+        text: shown,
+        style: style,
+        locale: locale,
+        textAlign: textAlign,
+      );
     }
     return SizedBox(
       height:
@@ -184,18 +197,21 @@ class CardOneLine extends StatelessWidget {
     required this.text,
     required this.style,
     required this.textAlign,
+    this.locale,
   });
 
   final String text;
   final TextStyle style;
   final TextAlign textAlign;
+  final Locale? locale;
 
   @override
   Widget build(BuildContext context) => Text(
     text,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    style: style,
+    style: locale == null ? style : style.copyWith(locale: locale),
+    locale: locale,
     textAlign: textAlign,
   );
 }

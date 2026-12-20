@@ -12,6 +12,7 @@ import '../state/reading/lyrics_reading_provider.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
 import 'lyrics_gap_mark.dart';
+import 'reading/reading_text_styles.dart' show readingLangLocale;
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 import 'translation/translation_placeholder.dart';
@@ -56,14 +57,19 @@ class SungLineRow {
     required Color color,
     int maxLines = maxRows,
     TextDirection? direction,
+    Locale? locale,
   }) {
-    final style = styleOf(context, color);
+    final baseStyle = styleOf(context, color);
+    final style = locale == null
+        ? baseStyle
+        : baseStyle.copyWith(locale: locale);
     return Text(
       text,
       maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
       textAlign: TextAlign.center,
       textDirection: direction ?? _directionOf(text),
+      locale: locale,
       style: style,
       strutStyle: StrutStyle.fromTextStyle(style, forceStrutHeight: true),
     );
@@ -100,6 +106,9 @@ class SungLine extends ConsumerWidget {
         .watch(lyricsReadingProvider((trackId: trackId, lyrics: lyrics)))
         .asData
         ?.value;
+    final lyricsLocale = readingLangLocale(
+      ref.watch(lyricsDetectedLangProvider(lyrics)),
+    );
     final lines = lyrics.lines;
     final line = index < 0 || index >= lines.length ? null : lines[index];
     final lineReading = line == null ? null : reading?.readingFor(line);
@@ -120,6 +129,7 @@ class SungLine extends ConsumerWidget {
                         layout: layout,
                         accent: accent,
                         translationSize: translationSize,
+                        locale: lyricsLocale,
                       ),
               ),
             ),
@@ -138,6 +148,7 @@ class _SungRows extends ConsumerWidget {
     required this.layout,
     required this.accent,
     required this.translationSize,
+    required this.locale,
   });
 
   final TrackId trackId;
@@ -148,6 +159,7 @@ class _SungRows extends ConsumerWidget {
   final TranslationLayout? layout;
   final Color accent;
   final TranslationSize translationSize;
+  final Locale? locale;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -181,6 +193,7 @@ class _SungRows extends ConsumerWidget {
                 shownOriginal,
                 color: quiet,
                 maxLines: readingText != null ? 1 : SungLineRow.maxRows,
+                locale: locale,
               ),
               if (readingText != null)
                 SungLineRow.small.text(
@@ -203,6 +216,7 @@ class _SungRows extends ConsumerWidget {
                 shownOriginal,
                 color: accent,
                 maxLines: mainCap,
+                locale: locale,
               ),
               if (readingText != null)
                 SungLineRow.small.text(

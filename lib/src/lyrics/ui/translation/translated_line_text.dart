@@ -33,6 +33,7 @@ class TranslatedLineText extends StatelessWidget {
     this.readingStyle,
     this.readingSize = ReadingSize.medium,
     this.rubyColor,
+    this.locale,
     required this.textAlign,
     required this.duration,
     this.curve = KMotion.emphasized,
@@ -63,6 +64,9 @@ class TranslatedLineText extends StatelessWidget {
   /// Color of ruby annotations above the original text.
   final Color? rubyColor;
 
+  /// Song script locale (`ja`, `zh`, `ko`) applied to original text and ruby.
+  final Locale? locale;
+
   final TextAlign textAlign;
 
   /// How long a colour change takes.
@@ -72,22 +76,33 @@ class TranslatedLineText extends StatelessWidget {
   /// [KMotion.lyricStepCurve] to match synced scrolling.
   final Curve curve;
 
-  Widget _added(String text, TextStyle style, {TextDirection? direction}) =>
-      AnimatedDefaultTextStyle(
-        style: style,
-        duration: duration,
-        curve: curve,
-        textAlign: textAlign,
-        child: Text(text, textDirection: direction),
-      );
+  Widget _added(
+    String text,
+    TextStyle style, {
+    TextDirection? direction,
+    Locale? locale,
+  }) => AnimatedDefaultTextStyle(
+    style: locale == null ? style : style.copyWith(locale: locale),
+    duration: duration,
+    curve: curve,
+    textAlign: textAlign,
+    child: Text(text, textDirection: direction, locale: locale),
+  );
 
   Widget _originalRow(String shown, List<KRubySpan> rubySpans) {
-    if (rubySpans.isEmpty) return Text(shown);
+    if (rubySpans.isEmpty) {
+      return Text(
+        shown,
+        style: locale == null ? null : TextStyle(locale: locale),
+        locale: locale,
+      );
+    }
     return KRubyText(
       shown,
       spans: rubySpans,
       readingScale: readingSize.lineScale,
       rubyColor: rubyColor,
+      locale: locale,
       textAlign: textAlign,
     );
   }
@@ -113,7 +128,7 @@ class TranslatedLineText extends StatelessWidget {
     final replace = trText != null && (tr?.replace ?? false);
     final children = <Widget>[
       if (replace) ...[
-        _added(shownOriginal, originalStyle!),
+        _added(shownOriginal, originalStyle!, locale: locale),
         if (readingText != null) _added(readingText, originalStyle!),
         Text(trText, textDirection: direction),
       ] else ...[

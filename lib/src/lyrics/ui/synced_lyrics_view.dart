@@ -16,6 +16,7 @@ import '../state/translation/translation_settings.dart';
 import 'lyrics_credit_line.dart' show hasCreditItem;
 import 'lyrics_line.dart';
 import 'reading/lyrics_dict_prompt.dart';
+import 'reading/reading_text_styles.dart' show readingLangLocale;
 import 'synced_lyrics_list.dart';
 import 'synced_lyrics_playback.dart';
 import 'synced_lyrics_scroll.dart';
@@ -136,6 +137,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     TranslationLayout? layout,
     LyricsReading? reading,
     ReadingSize readingSize,
+    Locale? lyricsLocale,
   ) {
     final lyricLine = widget.lyrics.lines[i];
     final lineReading = reading?.readingFor(lyricLine);
@@ -151,6 +153,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
       translationSize: ref.read(translationSizeProvider),
       reading: lineReading,
       readingSize: readingSize,
+      locale: lyricsLocale,
     );
     return translatedLine(
       trackId: id,
@@ -187,6 +190,9 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
 
     final reading = ref.watch(lyricsReadingProvider(readingKey)).asData?.value;
     final readingSize = ref.watch(readingSizeProvider);
+    final lyricsLocale = readingLangLocale(
+      ref.watch(lyricsDetectedLangProvider(lyrics)),
+    );
     final trSize = ref.watch(translationSizeProvider);
     final scaler = MediaQuery.textScalerOf(context);
     final hasReadingRuby =
@@ -235,7 +241,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
               lineCount: lyrics.lines.length,
               builtLines: _built,
               lineBuilder: (context, i) =>
-                  _line(i, id, layout, reading, readingSize),
+                  _line(i, id, layout, reading, readingSize, lyricsLocale),
               creditBuilder: hasCreditItem(lyrics, layout, reading: reading)
                   ? (_) => lyricsCreditItem(
                       lyrics,

@@ -21,6 +21,14 @@ import 'reading_settings.dart';
 /// Identifies the lyrics and optional track whose transliteration is requested.
 typedef LyricsReadingKey = ({TrackId? trackId, Lyrics lyrics});
 
+/// Detected CJK/Hangul reading language of [lyrics], or `null` for non-CJK
+/// lyrics. Cached per [Lyrics] so lyric views can set a matching `Locale` for
+/// CJK font selection even when transliteration is off or pending.
+final lyricsDetectedLangProvider = Provider.autoDispose
+    .family<ReadingLang?, Lyrics>(
+      (ref, lyrics) => detectSongReadingLang(_uniqueTrimmedLines(lyrics)),
+    );
+
 /// Resolved phonetic readings for [key.lyrics] (applying per-track preferences
 /// when [key.trackId] is provided), filtered by the effective [ReadingPrefs].
 ///

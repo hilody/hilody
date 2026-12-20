@@ -66,6 +66,12 @@ class PlainLyricsView extends ConsumerWidget {
     final trSize = ref.watch(translationSizeProvider);
     final reading = ref.watch(lyricsReadingProvider(readingKey)).asData?.value;
     final readingSize = ref.watch(readingSizeProvider);
+    final lyricsLocale = readingLangLocale(
+      ref.watch(lyricsDetectedLangProvider(lyrics)),
+    );
+    final lineStyle = lyricsLocale == null
+        ? style
+        : style.copyWith(locale: lyricsLocale);
     return TranslationPresence(
       trackId: id,
       active: layout != null,
@@ -140,7 +146,12 @@ class PlainLyricsView extends ConsumerWidget {
                         ? SizedBox(height: style.fontSize! * 0.75)
                         : id == null || layout == null
                         ? (lineReading == null
-                              ? Text(text, style: style, textAlign: textAlign)
+                              ? Text(
+                                  text,
+                                  style: lineStyle,
+                                  locale: lyricsLocale,
+                                  textAlign: textAlign,
+                                )
                               : DefaultTextStyle(
                                   style: style,
                                   textAlign: textAlign,
@@ -154,6 +165,7 @@ class PlainLyricsView extends ConsumerWidget {
                                       readingSize,
                                     ),
                                     rubyColor: scheme.onSurfaceVariant,
+                                    locale: lyricsLocale,
                                     textAlign: textAlign,
                                     duration: Duration.zero,
                                   ),
@@ -186,6 +198,7 @@ class PlainLyricsView extends ConsumerWidget {
                                   readingSize,
                                 ),
                                 rubyColor: scheme.onSurfaceVariant,
+                                locale: lyricsLocale,
                                 textAlign: textAlign,
                                 duration: Duration.zero,
                               ),

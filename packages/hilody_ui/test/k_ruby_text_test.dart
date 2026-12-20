@@ -277,5 +277,50 @@ void main() {
       expect(find.text('a'), findsNothing);
       expect(find.text('夜空'), findsOneWidget);
     });
+
+    testWidgets('applies locale to base text, ruby text, and plain fallback', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        host(
+          const KRubyText(
+            '夜空に光る',
+            spans: [KRubySpan(start: 0, end: 2, text: 'よぞら')],
+            style: TextStyle(fontSize: 24),
+            locale: Locale('ja'),
+          ),
+        ),
+      );
+
+      final rubyWidget = tester.widget<Text>(find.text('よぞら'));
+      final baseWidget = tester.widget<Text>(find.text('夜空'));
+      final richText = tester.widget<RichText>(
+        find
+            .descendant(
+              of: find.byType(KRubyText),
+              matching: find.byType(RichText),
+            )
+            .first,
+      );
+      expect(rubyWidget.locale, const Locale('ja'));
+      expect(rubyWidget.style?.locale, const Locale('ja'));
+      expect(baseWidget.locale, const Locale('ja'));
+      expect(baseWidget.style?.locale, const Locale('ja'));
+      expect(richText.locale, const Locale('ja'));
+
+      // Plain fallback (no spans) also forwards locale.
+      await tester.pumpWidget(
+        host(
+          const KRubyText(
+            'さよなら',
+            style: TextStyle(fontSize: 24),
+            locale: Locale('ja'),
+          ),
+        ),
+      );
+      final plainWidget = tester.widget<Text>(find.text('さよなら'));
+      expect(plainWidget.locale, const Locale('ja'));
+      expect(plainWidget.style?.locale, const Locale('ja'));
+    });
   });
 }

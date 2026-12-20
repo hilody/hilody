@@ -2,6 +2,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../text/domain/romanizer.dart';
 import '../../../text/domain/ruby_span.dart';
 import '../../domain/lyrics_display_prefs.dart';
 import '../../domain/reading/lyrics_reading.dart';
@@ -15,6 +16,15 @@ List<KRubySpan> toKRubySpans(List<RubySpan> spans) => [
   for (final span in spans)
     KRubySpan(start: span.start, end: span.end, text: span.text),
 ];
+
+/// Script-appropriate [Locale] for CJK/Hangul lyric rendering (`ja`, `zh`,
+/// `ko`), or `null` when the lyrics are not CJK/Hangul.
+Locale? readingLangLocale(ReadingLang? lang) => switch (lang) {
+  ReadingLang.ja => const Locale('ja'),
+  ReadingLang.zh => const Locale('zh'),
+  ReadingLang.ko => const Locale('ko'),
+  null => null,
+};
 
 /// Color of a synced line's reading line or ruby annotation: matches the
 /// translation layer (`onSurface` at 64 % when current, dimmed otherwise).

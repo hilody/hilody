@@ -49,6 +49,7 @@ class LyricsLine extends StatefulWidget {
     this.translationSize = TranslationSize.medium,
     this.reading,
     this.readingSize = ReadingSize.medium,
+    this.locale,
   });
 
   final int index;
@@ -72,6 +73,9 @@ class LyricsLine extends StatefulWidget {
 
   /// Size scale of reading lines and ruby annotations.
   final ReadingSize readingSize;
+
+  /// Song script locale (`ja`, `zh`, `ko`) for CJK glyph selection.
+  final Locale? locale;
 
   @override
   State<LyricsLine> createState() => _LyricsLineState();
@@ -122,7 +126,13 @@ class _LyricsLineState extends State<LyricsLine> {
   ) {
     final translation = widget.translation;
     final reading = widget.reading;
-    if (translation == null && reading == null) return Text(widget.line.text);
+    if (translation == null && reading == null) {
+      return Text(
+        widget.line.text,
+        style: widget.locale == null ? null : TextStyle(locale: widget.locale),
+        locale: widget.locale,
+      );
+    }
     return TranslatedLineText(
       original: widget.line.text,
       translation: translation,
@@ -158,6 +168,7 @@ class _LyricsLineState extends State<LyricsLine> {
       rubyColor: reading == null
           ? null
           : lyricsReadingColor(context, current: isCurrent, dim: widget.dim),
+      locale: widget.locale,
       textAlign: lyricsTextAlign(widget.align),
       duration: duration,
       curve: KMotion.lyricStepCurve,

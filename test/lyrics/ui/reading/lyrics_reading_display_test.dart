@@ -504,5 +504,93 @@ void main() {
         expect(find.text('夜空（よぞら）に光る'), findsNothing);
       },
     );
+
+    testWidgets(
+      'applies detected song script locale (ja, zh, ko) to lyric text and ruby',
+      (tester) async {
+        const zhLyrics = Lyrics(
+          lines: [LyricLine(Duration.zero, _zhLine)],
+          synced: false,
+          origin: LyricsOrigin.lrc,
+        );
+        const koLyrics = Lyrics(
+          lines: [LyricLine(Duration.zero, _koLine)],
+          synced: false,
+          origin: LyricsOrigin.lrc,
+        );
+
+        // 1. Japanese synced lyrics with ruby -> ja locale on base, ruby, and
+        //    even after transliteration is turned off.
+        final host = LyricsUiHost(
+          lyrics: LyricsShown(_jaSynced()),
+          line: 0,
+          extra: [
+            romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap)),
+          ],
+        );
+        await host.pump(
+          tester,
+          const LyricsBody(surface: KLyricsSurface.screen),
+          size: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<Text>(find.text('夜空')).locale, const Locale('ja'));
+        expect(
+          tester.widget<Text>(find.text('よぞら')).locale,
+          const Locale('ja'),
+        );
+
+        await host.container.read(readingEnabledProvider.notifier).set(false);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<Text>(find.text(_jaLine1)).locale,
+          const Locale('ja'),
+        );
+
+        // 2. Chinese plain lyrics, Korean full lyrics, Japanese card & compact
+        //    sung line all carry their detected script locale.
+        await host.pump(
+          tester,
+          Column(
+            children: [
+              const Expanded(
+                child: PlainLyricsView(
+                  lyrics: zhLyrics,
+                  lineSize: 25,
+                  sidePadding: 24,
+                  align: LyricsAlign.start,
+                ),
+              ),
+              const Expanded(
+                child: FullLyricsLines(
+                  lyrics: koLyrics,
+                  stamps: false,
+                  selectable: false,
+                ),
+              ),
+              LyricsCard(onOpen: () {}),
+              NowPlayingLyricLine(onOpenLyrics: () {}),
+            ],
+          ),
+          size: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<Text>(find.text(_zhLine)).locale,
+          const Locale('zh'),
+        );
+        expect(
+          tester.widget<Text>(find.text(_koLine)).locale,
+          const Locale('ko'),
+        );
+        final jaTexts = tester.widgetList<Text>(find.text(_jaLine1)).toList();
+        expect(jaTexts.length, 2);
+        for (final t in jaTexts) {
+          expect(t.locale, const Locale('ja'));
+        }
+      },
+    );
   });
 }
