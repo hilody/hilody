@@ -411,25 +411,8 @@ class AppDatabase extends $AppDatabase {
               'lyrics_pins',
               expectedPins,
             )) {
-              await customStatement(
-                'ALTER TABLE "lyrics_pins" '
-                'RENAME TO "_migration_v5_lyrics_pins_old"',
-              );
+              await customStatement('DROP TABLE IF EXISTS "lyrics_pins"');
               await m.createTable(lyricsPins);
-              await customStatement(
-                'INSERT INTO "lyrics_pins" ('
-                'track_id, uid, provider_id, provider_name, remote_id, '
-                'synced_text, plain_text, instrumental, remote_duration_ms, '
-                'pinned_at, updated_at'
-                ') SELECT '
-                'track_id, uid, provider_id, provider_name, remote_id, '
-                'synced_text, plain_text, instrumental, remote_duration_ms, '
-                'pinned_at, updated_at '
-                'FROM "_migration_v5_lyrics_pins_old"',
-              );
-              await customStatement(
-                'DROP TABLE "_migration_v5_lyrics_pins_old"',
-              );
               await _verifySchemaObject('table', 'lyrics_pins', expectedPins);
             }
             final expectedOnline = plan.expectedObjects['table:online_lyrics']!;
@@ -438,23 +421,8 @@ class AppDatabase extends $AppDatabase {
               'online_lyrics',
               expectedOnline,
             )) {
-              await customStatement(
-                'ALTER TABLE "online_lyrics" '
-                'RENAME TO "_migration_v5_online_lyrics_old"',
-              );
+              await customStatement('DROP TABLE IF EXISTS "online_lyrics"');
               await m.createTable(onlineLyrics);
-              await customStatement(
-                'INSERT INTO "online_lyrics" ('
-                'cache_key, provider_id, status, remote_id, synced_text, '
-                'plain_text, instrumental, remote_duration_ms, fetched_at'
-                ') SELECT '
-                'cache_key, provider_id, status, remote_id, synced_text, '
-                'plain_text, instrumental, remote_duration_ms, fetched_at '
-                'FROM "_migration_v5_online_lyrics_old"',
-              );
-              await customStatement(
-                'DROP TABLE "_migration_v5_online_lyrics_old"',
-              );
               await _verifySchemaObject(
                 'table',
                 'online_lyrics',

@@ -41,6 +41,38 @@ void main() {
       }
     }
 
+    void seedTrackAndLyricsRows(sqlite.Database raw) {
+      raw
+        ..execute(
+          'INSERT INTO sources (uid, kind, name, added_at, updated_at) '
+          "VALUES ('src:1', 'local', 'Music', 1, 1)",
+        )
+        ..execute(
+          'INSERT INTO tracks (uid, source_id, locator, rel_path, title, '
+          'added_at, updated_at) '
+          "VALUES ('trk:1', 1, 'a.flac', 'a.flac', 'Song A', 10, 10)",
+        )
+        ..execute(
+          'INSERT INTO lyrics_pins (track_id, uid, provider_id, '
+          'provider_name, remote_id, synced_text, plain_text, '
+          'instrumental, remote_duration_ms, pinned_at, updated_at) '
+          "VALUES (1, 'pin:1', 'p1', 'Provider', 'rem-1', "
+          "'[00:05.00] 夜空の星', '夜空の星', 0, 180000, 100, 100)",
+        )
+        ..execute(
+          'INSERT INTO online_lyrics (cache_key, provider_id, status, '
+          'remote_id, synced_text, plain_text, instrumental, '
+          'remote_duration_ms, fetched_at) '
+          "VALUES ('k1', 'p1', 'found', 'rem-1', '[00:05.00] 夜空の星', "
+          "'夜空の星', 0, 180000, 200)",
+        )
+        ..execute(
+          'INSERT INTO online_lyrics (cache_key, provider_id, status, '
+          'fetched_at) '
+          "VALUES ('k2', 'p1', 'not_found', 201)",
+        );
+    }
+
     Future<int> userVersionOf(AppDatabase db) async =>
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
@@ -58,68 +90,27 @@ void main() {
       expect(await userVersionOf(reopened), 5);
     });
 
-    test('v4 DB with tracks, lyrics_pins and online_lyrics upgrades to v5 preserving every row', () async {
+    test('v4 DB drops and recreates lyrics_pins and online_lyrics while preserving tracks', () async {
       seedFrozenVersion(
         file,
         4,
         deleteMode: true,
-        mutate: (raw) {
-          raw
-            ..execute(
-              'INSERT INTO sources (uid, kind, name, added_at, updated_at) '
-              "VALUES ('src:1', 'local', 'Music', 1, 1)",
-            )
-            ..execute(
-              'INSERT INTO tracks (uid, source_id, locator, rel_path, title, '
-              'added_at, updated_at) '
-              "VALUES ('trk:1', 1, 'a.flac', 'a.flac', 'Song A', 10, 10)",
-            )
-            ..execute(
-              'INSERT INTO lyrics_pins (track_id, uid, provider_id, '
-              'provider_name, remote_id, synced_text, plain_text, '
-              'instrumental, remote_duration_ms, pinned_at, updated_at) '
-              "VALUES (1, 'pin:1', 'p1', 'Provider', 'rem-1', "
-              "'[00:05.00] 夜空の星', '夜空の星', 0, 180000, 100, 100)",
-            )
-            ..execute(
-              'INSERT INTO online_lyrics (cache_key, provider_id, status, '
-              'remote_id, synced_text, plain_text, instrumental, '
-              'remote_duration_ms, fetched_at) '
-              "VALUES ('k1', 'p1', 'found', 'rem-1', '[00:05.00] 夜空の星', "
-              "'夜空の星', 0, 180000, 200)",
-            )
-            ..execute(
-              'INSERT INTO online_lyrics (cache_key, provider_id, status, '
-              'fetched_at) '
-              "VALUES ('k2', 'p1', 'not_found', 201)",
-            );
-        },
+        mutate: seedTrackAndLyricsRows,
       );
 
       final upgraded = AppDatabase.file(file);
       expect(await userVersionOf(upgraded), 5);
       await upgraded.verifySchemaMatchesReference();
 
-      // Preserved lyrics_pins row with NULL new columns.
-      final pin = await upgraded.select(upgraded.lyricsPins).getSingle();
-      expect(pin.trackId, 1);
-      expect(pin.uid, 'pin:1');
-      expect(pin.syncedText, '[00:05.00] 夜空の星');
-      expect(pin.romanizedText, isNull);
-      expect(pin.romanizedLanguage, isNull);
-      expect(pin.rubyJson, isNull);
+      // Both recreated tables are empty with v5 shape.
+      expect(await upgraded.select(upgraded.lyricsPins).get(), isEmpty);
+      expect(await upgraded.select(upgraded.onlineLyrics).get(), isEmpty);
 
-      // Preserved online_lyrics rows with NULL new columns.
-      final onlineRows = await upgraded.select(upgraded.onlineLyrics).get();
-      expect(onlineRows, hasLength(2));
-      final found = onlineRows.singleWhere((r) => r.cacheKey == 'k1');
-      expect(found.status, 'found');
-      expect(found.plainText, '夜空の星');
-      expect(found.romanizedText, isNull);
-      expect(found.romanizedLanguage, isNull);
-      expect(found.rubyJson, isNull);
-      final miss = onlineRows.singleWhere((r) => r.cacheKey == 'k2');
-      expect(miss.status, 'not_found');
+      // Parent tracks row is untouched when dropping child lyrics_pins.
+      final track = await upgraded.select(upgraded.tracks).getSingle();
+      expect(track.id, 1);
+      expect(track.uid, 'trk:1');
+      expect(track.title, 'Song A');
 
       // Updated CHECK constraint rejects not_found with transliteration data.
       await expectLater(
@@ -131,7 +122,20 @@ void main() {
         throwsConstraint('CHECK'),
       );
 
-      // New tables are usable immediately after migration.
+      // Write new v5 rows across recreated and new tables.
+      await upgraded.customStatement(
+        'INSERT INTO lyrics_pins (track_id, uid, provider_id, '
+        'provider_name, remote_id, plain_text, romanized_text, '
+        'romanized_language, pinned_at, updated_at) '
+        "VALUES (1, 'pin:2', 'p1', 'Provider', 'rem-2', "
+        "'夜空', 'yozora', 'ja', 500, 500)",
+      );
+      await upgraded.customStatement(
+        'INSERT INTO online_lyrics (cache_key, provider_id, status, '
+        'remote_id, plain_text, romanized_text, romanized_language, '
+        'fetched_at) '
+        "VALUES ('k-new', 'p1', 'found', 'rem-2', '夜空', 'yozora', 'ja', 500)",
+      );
       await upgraded.customStatement(
         'INSERT INTO lyrics_readings (content_hash, source, language, '
         'lines_json, engine_version, dict_version, updated_at) '
@@ -145,10 +149,16 @@ void main() {
 
       await upgraded.close();
 
-      // Reopen at v5 passes schema guard cleanly.
+      // Reopen at v5 passes schema guard and preserves newly written rows.
       final reopened = AppDatabase.file(file);
       addTearDown(reopened.close);
       expect(await userVersionOf(reopened), 5);
+      final pin = await reopened.select(reopened.lyricsPins).getSingle();
+      expect(pin.uid, 'pin:2');
+      expect(pin.romanizedText, 'yozora');
+      final online = await reopened.select(reopened.onlineLyrics).getSingle();
+      expect(online.cacheKey, 'k-new');
+      expect(online.romanizedText, 'yozora');
       expect(
         await reopened.select(reopened.lyricsReadings).get(),
         hasLength(1),
@@ -157,9 +167,32 @@ void main() {
         await reopened.select(reopened.trackReadingPrefs).get(),
         hasLength(1),
       );
+      expect(await reopened.select(reopened.tracks).get(), hasLength(1));
     });
 
-    for (final fromVersion in [1, 2, 3]) {
+    test(
+      'v3 DB with data in lyrics_pins and online_lyrics upgrades to v5 cleanly',
+      () async {
+        seedFrozenVersion(
+          file,
+          3,
+          deleteMode: true,
+          mutate: seedTrackAndLyricsRows,
+        );
+
+        final upgraded = AppDatabase.file(file);
+        addTearDown(upgraded.close);
+        expect(await userVersionOf(upgraded), 5);
+        await upgraded.verifySchemaMatchesReference();
+        expect(await upgraded.select(upgraded.lyricsPins).get(), isEmpty);
+        expect(await upgraded.select(upgraded.onlineLyrics).get(), isEmpty);
+        final track = await upgraded.select(upgraded.tracks).getSingle();
+        expect(track.uid, 'trk:1');
+        expect(track.title, 'Song A');
+      },
+    );
+
+    for (final fromVersion in [1, 2]) {
       test(
         'frozen v$fromVersion DB upgrades directly to v5 and matches reference',
         () async {
@@ -172,12 +205,25 @@ void main() {
       );
     }
 
-    test('migration v5 is idempotent when resumed after user_version reset to 4', () async {
-      seedFrozenVersion(file, 4);
+    test('migration v5 does not drop already-v5 tables when resumed after user_version reset to 4', () async {
+      seedFrozenVersion(file, 4, mutate: seedTrackAndLyricsRows);
 
       final first = AppDatabase.file(file);
       expect(await userVersionOf(first), 5);
       await first.verifySchemaMatchesReference();
+      await first.customStatement(
+        'INSERT INTO lyrics_pins (track_id, uid, provider_id, '
+        'provider_name, remote_id, plain_text, romanized_text, '
+        'romanized_language, pinned_at, updated_at) '
+        "VALUES (1, 'pin:keep', 'p1', 'Provider', 'rem-keep', "
+        "'星', 'hoshi', 'ja', 500, 500)",
+      );
+      await first.customStatement(
+        'INSERT INTO online_lyrics (cache_key, provider_id, status, '
+        'remote_id, plain_text, romanized_text, romanized_language, '
+        'fetched_at) '
+        "VALUES ('k-keep', 'p1', 'found', 'rem-keep', '星', 'hoshi', 'ja', 500)",
+      );
       await first.close();
 
       // Simulate an interrupted upgrade where user_version was not stamped yet.
@@ -192,16 +238,22 @@ void main() {
       addTearDown(second.close);
       expect(await userVersionOf(second), 5);
       await second.verifySchemaMatchesReference();
+      final pin = await second.select(second.lyricsPins).getSingle();
+      expect(pin.uid, 'pin:keep');
+      expect(pin.romanizedText, 'hoshi');
+      final online = await second.select(second.onlineLyrics).getSingle();
+      expect(online.cacheKey, 'k-keep');
+      expect(online.romanizedText, 'hoshi');
     });
 
-    test('incompatible v4 baseline or reserved temp table collision is refused unchanged', () async {
+    test('incompatible v4 baseline is refused unchanged', () async {
       seedFrozenVersion(
         file,
         4,
         deleteMode: true,
         mutate: (raw) {
           raw
-            ..execute('CREATE TABLE _migration_v5_online_lyrics_old (id INT)')
+            ..execute('ALTER TABLE lyrics_pins ADD COLUMN stray TEXT')
             ..execute('PRAGMA user_version = 4');
         },
       );

@@ -64,10 +64,10 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   rows with `kind = 'seekbar'` plus their `plugin_data` rows and, after the DB
   commit, deletes their validated package directories best-effort via
   `seekbar_plugin_cleanup.dart`, `< 5` creates `lyrics_readings`,
-  `lyrics_readings_lookup`, and `track_reading_prefs`, and rebuilds
-  `lyrics_pins` and `online_lyrics` with nullable `romanized_text`,
-  `romanized_language`, and `ruby_json` plus the updated
-  `online_lyrics_status_columns` CHECK). A read-only
+  `lyrics_readings_lookup`, and `track_reading_prefs`, and drops and recreates
+  `lyrics_pins` and `online_lyrics` (discarding pre-v5 rows in those two tables)
+  with nullable `romanized_text`, `romanized_language`, and `ruby_json` plus
+  the updated `online_lyrics_status_columns` CHECK). A read-only
   `preflightBaseline` compares the file with the supported baseline and refuses
   case-insensitive name collisions with the objects it creates; known additive
   gaps (missing indexes) are repaired and the new tables/indexes created inside

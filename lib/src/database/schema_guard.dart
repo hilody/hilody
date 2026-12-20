@@ -37,14 +37,7 @@ const Set<String> _v5SchemaObjects = {
   'table:track_reading_prefs',
 };
 
-/// Temporary table names used inside the v5 rebuild transaction; refused if
-/// already present in `sqlite_master` before migrating from before v5.
-const Set<String> _v5TempTableNames = {
-  '_migration_v5_lyrics_pins_old',
-  '_migration_v5_online_lyrics_old',
-};
-
-/// Pre-v5 normalized table definitions for tables rebuilt in schema v5.
+/// Pre-v5 normalized table definitions for tables recreated in schema v5.
 /// When migrating from before v5, each table must match either its pre-v5
 /// baseline shape or (when resuming an interrupted upgrade) the v5 reference.
 const Map<String, SchemaObject> _v5AlteredBaselineObjects = {
@@ -253,7 +246,6 @@ Future<MigrationPlan> preflightBaseline(
     for (final idx in missingIndexes)
       idx.name.toLowerCase(): 'index:${idx.name}',
   };
-  final reservedTempNames = <String>{if (from < 5) ..._v5TempTableNames};
   final namespaceRows = await db.customSelect('''
     SELECT type, name FROM sqlite_master
     WHERE type IN ('table', 'view', 'index')
@@ -261,12 +253,7 @@ Future<MigrationPlan> preflightBaseline(
   for (final r in namespaceRows) {
     final type = r.read<String>('type');
     final name = r.read<String>('name');
-    final lowerName = name.toLowerCase();
-    if (reservedTempNames.contains(lowerName)) {
-      incompatible.add('collision $type:$name (reserved migration temp table)');
-      continue;
-    }
-    final expectedKey = createdByLowerName[lowerName];
+    final expectedKey = createdByLowerName[name.toLowerCase()];
     if (expectedKey == null) continue;
     final actualKey = '$type:$name';
     if (actualKey != expectedKey || !actual.containsKey(expectedKey)) {
