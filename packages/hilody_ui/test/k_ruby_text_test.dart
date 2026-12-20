@@ -163,6 +163,58 @@ void main() {
       },
     );
 
+    testWidgets('scales ruby clusters and adjacent kana linearly at 200%', (
+      tester,
+    ) async {
+      const line = '夜空に光';
+      const spans = [
+        KRubySpan(start: 0, end: 2, text: 'よぞら'),
+        KRubySpan(start: 3, end: 4, text: 'ひか'),
+      ];
+
+      Future<({Rect base, Rect ruby, double kanaWidth, double totalWidth})>
+      measure(double scale) async {
+        await tester.pumpWidget(
+          host(
+            const Align(
+              alignment: Alignment.topLeft,
+              child: KRubyText(
+                line,
+                spans: spans,
+                style: TextStyle(fontSize: 20, height: 1.0),
+                readingScale: 0.50,
+              ),
+            ),
+            textScale: scale,
+          ),
+        );
+        final base1 = tester.getRect(find.text('夜空'));
+        final ruby1 = tester.getRect(find.text('よぞら'));
+        final base2 = tester.getRect(find.text('光'));
+        final total = tester.getRect(find.byType(KRubyText));
+        return (
+          base: base1,
+          ruby: ruby1,
+          kanaWidth: base2.left - base1.right,
+          totalWidth: total.width,
+        );
+      }
+
+      final s1 = await measure(1.0);
+      final s2 = await measure(2.0);
+
+      // Cluster scales 2x (not 4x) at 200% text scale.
+      expect(s2.base.height, closeTo(s1.base.height * 2, 1.0));
+      expect(s2.base.width, closeTo(s1.base.width * 2, 1.5));
+      expect(s2.ruby.height, closeTo(s1.ruby.height * 2, 1.0));
+      expect(s2.ruby.width, closeTo(s1.ruby.width * 2, 1.5));
+
+      // Adjacent kana scales at the exact same 2x ratio as the ruby cluster.
+      expect(s1.kanaWidth, greaterThan(0));
+      expect(s2.kanaWidth, closeTo(s1.kanaWidth * 2, 1.5));
+      expect(s2.totalWidth, closeTo(s1.totalWidth * 2, 2.5));
+    });
+
     testWidgets('lays out cleanly at 200% text scale without overflow', (
       tester,
     ) async {

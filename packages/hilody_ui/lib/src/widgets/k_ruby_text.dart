@@ -209,10 +209,23 @@ class _RubyCluster
 
   @override
   Widget? childForSlot(_RubySlot slot) => switch (slot) {
+    // WidgetSpan already wraps its child in Flutter's auto-scaling inline box,
+    // so both inner Texts disable MediaQuery text scaling to avoid scaling
+    // twice (scale^2).
     _RubySlot.ruby => SelectionContainer.disabled(
-      child: Text(ruby, style: rubyStyle, textAlign: TextAlign.center),
+      child: Text(
+        ruby,
+        style: rubyStyle,
+        textAlign: TextAlign.center,
+        textScaler: TextScaler.noScaling,
+      ),
     ),
-    _RubySlot.base => Text(base, style: baseStyle, textAlign: TextAlign.center),
+    _RubySlot.base => Text(
+      base,
+      style: baseStyle,
+      textAlign: TextAlign.center,
+      textScaler: TextScaler.noScaling,
+    ),
   };
 
   @override
