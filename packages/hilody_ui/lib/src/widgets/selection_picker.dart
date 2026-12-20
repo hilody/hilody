@@ -175,6 +175,10 @@ Future<T?> showSelectionPicker<T>(
     footerAction == null || confirmLabel == null,
     'a footer action and confirm / cancel are two footers',
   );
+  assert(
+    presentation != SelectionPickerPresentation.sheet || onRoutePushed == null,
+    'Adaptive sheets do not support onRoutePushed',
+  );
   final busy = ValueNotifier<bool>(false);
   var disposed = false;
   void setBusy(bool value) {

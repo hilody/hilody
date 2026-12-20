@@ -70,6 +70,7 @@ Future<T?> showPickerFrame<T>(
       onRoutePushed: onRoutePushed,
     );
   }
+  assert(onRoutePushed == null, 'Anchored panels do not support onRoutePushed');
   return showKAnchoredPanel<T>(
     context,
     anchor: rect,

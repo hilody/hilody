@@ -50,6 +50,40 @@ Widget _opener(
 }
 
 void main() {
+  for (final presentation in [
+    SelectionPickerPresentation.anchored,
+    SelectionPickerPresentation.sheet,
+  ]) {
+    testWidgets('F3-8 unsupported route callback asserts for $presentation', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      final anchor = GlobalKey();
+      await tester.pumpWidget(host(Text('anchor', key: anchor)));
+      expect(
+        () {
+          unawaited(
+            showSelectionPicker<int>(
+              anchor.currentContext!,
+              anchor: anchor,
+              presentation: presentation,
+              title: const Text('Pick'),
+              options: _options,
+              selected: 1,
+              onRoutePushed: (_) {},
+            ),
+          );
+        },
+        throwsA(
+          isA<AssertionError>().having(
+            (e) => e.toString(),
+            'message',
+            contains('onRoutePushed'),
+          ),
+        ),
+      );
+    });
+  }
   for (final (name, brightness, scale) in hostVariants) {
     testWidgets('mobile sheet returns the tapped value ($name)', (
       tester,
