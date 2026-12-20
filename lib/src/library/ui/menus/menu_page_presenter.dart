@@ -40,10 +40,10 @@ Future<void> presentMenuPage(
   VoidCallback? cleanup,
 }) async {
   if (_loading) return;
-  _loading = true;
   final root = Navigator.of(context, rootNavigator: true).context;
   final container = ProviderScope.containerOf(context, listen: false);
   final l10n = AppLocalizations.of(context);
+  _loading = true;
   final KMenuPage page;
   final MenuActionRunner runner;
   try {

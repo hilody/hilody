@@ -48,7 +48,7 @@ class MenuHeaderView extends StatelessWidget {
               children: [
                 Text(
                   header.title,
-                  maxLines: 2,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
@@ -57,7 +57,7 @@ class MenuHeaderView extends StatelessWidget {
                 if (header.subtitle != null && header.subtitle!.isNotEmpty)
                   Text(
                     header.subtitle!,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
@@ -156,8 +156,17 @@ class MenuHeaderView extends StatelessWidget {
           dimension: side,
         );
       case MenuImage.tile:
+        if (art == null) {
+          final scheme = Theme.of(context).colorScheme;
+          return _IconTile(
+            side: side,
+            fill: scheme.secondaryContainer,
+            ink: scheme.onSecondaryContainer,
+            icon: header.tileIcon ?? KIcons.songs,
+          );
+        }
         final colors = KCoverPlaceholderColors.of(
-          art?.seed ?? '',
+          art.seed,
           Theme.of(context).brightness,
         );
         return _IconTile(

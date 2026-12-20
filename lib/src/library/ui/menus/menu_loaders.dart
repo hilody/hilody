@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../database/state/database_providers.dart';
+import '../../../foundation/path/posix_path.dart' show normalizeRootPath;
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../platform/state/file_manager_provider.dart';
@@ -68,10 +69,13 @@ Future<T> _first<T>(
 const _foldersWait = Duration(seconds: 2);
 
 /// The platform facts and folder paths every builder needs.
+///
+/// [trash] defaults to the platform's [FileManager.canTrash] capability so the
+/// delete/trash label follows the OS rather than window width.
 Future<MenuEnv> loadMenuEnv(
   ProviderContainer container,
   AppLocalizations l10n, {
-  required bool trash,
+  bool? trash,
 }) async {
   List<MusicFolder> folders;
   try {
@@ -86,17 +90,16 @@ Future<MenuEnv> loadMenuEnv(
     _log.warning('music folders for a menu failed: ${e.runtimeType}');
     folders = const [];
   }
+  final files = container.read(fileManagerProvider);
   return MenuEnv(
     l10n: l10n,
-    canReveal: container.read(fileManagerProvider).canReveal,
-    trash: trash,
+    canReveal: files.canReveal,
+    trash: trash ?? files.canTrash,
     askAi: container.read(askAiEntryProvider),
     pathOf: (folder) {
       for (final f in folders) {
         if (f.sourceId != folder.sourceId) continue;
-        final root = f.root.endsWith('/')
-            ? f.root.substring(0, f.root.length - 1)
-            : f.root;
+        final root = normalizeRootPath(f.root);
         return folder.folderKey.isEmpty ? root : '$root/${folder.folderKey}';
       }
       return null;
@@ -123,6 +126,7 @@ Future<MenuSpec> songMenuSpec(
   TrackInfo info,
   MenuOrigin origin, {
   Future<void> Function(BuildContext context)? openLyrics,
+  bool useActionBar = true,
 }) async {
   final db = container.read(appDatabaseProvider);
   final links = await trackLinks(db, info.id);
@@ -161,6 +165,7 @@ Future<MenuSpec> songMenuSpec(
     ),
     origin,
     env,
+    useActionBar: useActionBar,
   );
 }
 

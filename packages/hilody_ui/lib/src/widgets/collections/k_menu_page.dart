@@ -56,6 +56,7 @@ class KMenuRow {
     this.on,
     this.onTitle,
     this.onIcon,
+    this.closesOnTap,
     this.liveTitle,
     this.liveSubtitle,
   });
@@ -96,6 +97,10 @@ class KMenuRow {
   final ValueListenable<bool>? on;
   final String? onTitle;
   final IconData? onIcon;
+
+  /// When set on a live toggle row ([on] != null) and returning true at tap
+  /// time, the menu closes once before running [onTap].
+  final bool Function()? closesOnTap;
 
   /// Title that changes while the menu is open (a ticking timer): when set it
   /// is shown instead of [title] and follows the notifier. It is plain text

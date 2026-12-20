@@ -492,7 +492,7 @@ void main() {
       await t.pumpAndSettle();
       final image = pickedFile(dir, 'staged.jpg');
       picker.next = image;
-      await t.tap(find.text(l10n.coverPickMobile));
+      await t.tap(find.text(l10n.coverPickDesktop));
       await t.pump();
       await flushIo(t);
       await t.tap(find.widgetWithText(FilledButton, l10n.coverChoose));
@@ -532,7 +532,7 @@ void main() {
       await t.tap(find.text(l10n.playlistCoverChoose));
       await t.pumpAndSettle();
       picker.next = pickedFile(dir, 'staged.jpg');
-      await t.tap(find.text(l10n.coverPickMobile));
+      await t.tap(find.text(l10n.coverPickDesktop));
       await t.pump();
       await flushIo(t);
       // Pan to the far end of the long axis (the fake image is portrait).

@@ -118,12 +118,11 @@ void openQueueRowMenu(
           ),
         ),
       ),
-      beforeAdvanced: [
+      tailGroup: [
         MenuItemSpec(
           MenuItemId.removeFromQueue,
-          icon: KIcons.delete,
+          icon: KIcons.remove,
           title: l10n.playbackRemoveFromQueue,
-          danger: true,
           shortcut: host == QueueHost.panel ? 'Delete' : null,
           action: MenuAction.run(
             guarded(

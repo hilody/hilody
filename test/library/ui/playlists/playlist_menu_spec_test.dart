@@ -89,34 +89,35 @@ void main() {
   }
 
   group('playlist menu', () {
-    test('groups and rows elsewhere: go to, play block, Advanced', () async {
-      final spec = _playlist(await playlist());
-      expect(idsOf(spec.groups), [
-        [MenuItemId.link],
-        [
-          MenuItemId.play,
-          MenuItemId.shuffle,
-          MenuItemId.playlist,
-          MenuItemId.playlistFavoriteAll,
-          MenuItemId.playlistEdit,
-          MenuItemId.playlistAskAi,
-        ],
-        [MenuItemId.advanced],
-      ]);
-      expect(idsOf(spec.advanced), [
-        [MenuItemId.playlistDuplicate],
-        [MenuItemId.playlistExportM3u, MenuItemId.playlistExportM3uRelative],
-        [MenuItemId.playlistDelete],
-      ]);
-    });
+    test(
+      'groups and rows elsewhere: canonical order with action bar and Advanced',
+      () async {
+        final spec = _playlist(await playlist());
+        expect(idsOf(spec.groups), [
+          [MenuItemId.play, MenuItemId.shuffle],
+          [MenuItemId.goTo, MenuItemId.copy],
+          [MenuItemId.advanced],
+        ]);
+        expect(idsOf(spec.advanced), [
+          [
+            MenuItemId.playlistEdit,
+            MenuItemId.playlistDuplicate,
+            MenuItemId.playlistExportM3u,
+            MenuItemId.playlistExportM3uRelative,
+            MenuItemId.playlistAskAi,
+          ],
+          [MenuItemId.playlistDelete],
+        ]);
+        expect(spec.actionBar?.kind, MenuBarKind.collection);
+        expect(spec.actionBar?.playlistAction, isA<RunAction>());
+      },
+    );
 
     test('on its own page: no go to, Play or Shuffle', () async {
       final spec = _playlist(await playlist(), own: true);
-      expect(idsOf(spec.groups).first, [
-        MenuItemId.playlist,
-        MenuItemId.playlistFavoriteAll,
-        MenuItemId.playlistEdit,
-        MenuItemId.playlistAskAi,
+      expect(idsOf(spec.groups), [
+        [MenuItemId.copy],
+        [MenuItemId.advanced],
       ]);
     });
 
@@ -163,9 +164,6 @@ void main() {
 
     test('explanations are the rows hint, never the subtitle', () async {
       final spec = _playlist(await playlist(songs: 2));
-      final copy = rowOf(spec, MenuItemId.playlist);
-      expect(copy.hint, enL10n.playlistMenuCopyToHint(2));
-      expect(copy.subtitle, isNull);
       final edit = rowOf(spec, MenuItemId.playlistEdit);
       expect(edit.hint, enL10n.playlistMenuEditHint);
       expect(edit.subtitle, isNull);
@@ -336,27 +334,38 @@ void main() {
       return _load(fx, PlaylistUids.favorites);
     }
 
-    test('rows: no Edit, Delete, cover button, Ask AI or Add all', () async {
-      final spec = _favorites(await favorites());
-      expect(idsOf(spec.groups), [
-        [MenuItemId.link],
-        [MenuItemId.play, MenuItemId.shuffle, MenuItemId.playlist],
-        [MenuItemId.advanced],
-      ]);
-      expect(idsOf(spec.advanced), [
-        [MenuItemId.playlistSaveAs, MenuItemId.playlistExportM3u],
-        [MenuItemId.playlistClearFavorites],
-      ]);
-      expect(spec.header.action, isNull);
-      expect(spec.header.title, enL10n.playlistFavoritesName);
-      expect(spec.header.itemKey, PlaylistUids.favorites);
-      expect(hasRow(spec, MenuItemId.playlistExportM3uRelative), isFalse);
-      expect(hasRow(spec, MenuItemId.playlistDelete), isFalse);
-    });
+    test(
+      'rows: no Edit, Delete, cover button, Ask AI; Thích hết dimmed on bar',
+      () async {
+        final spec = _favorites(await favorites());
+        expect(idsOf(spec.groups), [
+          [MenuItemId.play, MenuItemId.shuffle],
+          [MenuItemId.goTo, MenuItemId.copy],
+          [MenuItemId.advanced],
+        ]);
+        expect(idsOf(spec.advanced), [
+          [MenuItemId.playlistSaveAs, MenuItemId.playlistExportM3u],
+          [MenuItemId.playlistClearFavorites],
+        ]);
+        expect(spec.actionBar?.kind, MenuBarKind.collection);
+        expect(
+          spec.actionBar?.favoriteDisabledReason,
+          enL10n.libraryMenuBarAlreadyFavorites,
+        );
+        expect(spec.header.action, isNull);
+        expect(spec.header.title, enL10n.playlistFavoritesName);
+        expect(spec.header.itemKey, PlaylistUids.favorites);
+        expect(hasRow(spec, MenuItemId.playlistExportM3uRelative), isFalse);
+        expect(hasRow(spec, MenuItemId.playlistDelete), isFalse);
+      },
+    );
 
     test('on its own page the go to and play rows are left out', () async {
       final spec = _favorites(await favorites(), own: true);
-      expect(idsOf(spec.groups).first, [MenuItemId.playlist]);
+      expect(idsOf(spec.groups), [
+        [MenuItemId.copy],
+        [MenuItemId.advanced],
+      ]);
     });
 
     test('Save as names the copy "Favorites (date)"', () async {

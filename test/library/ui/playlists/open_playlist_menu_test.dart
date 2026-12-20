@@ -86,11 +86,14 @@ void main() {
       l10n.playlistMenuGoTo,
       l10n.libraryPlay,
       l10n.libraryShuffle,
-      l10n.playlistMenuCopyTo,
-      l10n.libraryMenuFavoriteAll,
-      l10n.playlistMenuEdit,
+      l10n.libraryMenuCopyItem(
+        l10n.libraryMenuCopyFieldPlaylistName.toLowerCase(),
+      ),
       l10n.libraryMenuAdvanced,
-      l10n.libraryMenuPlayNext,
+      l10n.libraryMenuBarNext,
+      l10n.libraryMenuBarQueueEnd,
+      l10n.libraryMenuBarFavoriteAll,
+      l10n.libraryMenuBarPlaylist,
     ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
@@ -211,10 +214,18 @@ void main() {
       final uid = await _seed(t, h);
       final sub = h.container.listen(playlistPageProvider(uid), (_, _) {});
       await _open(t, h, uid, own: true);
-      expect(find.text(l10n.playlistMenuEdit), findsOneWidget);
+      expect(find.text(l10n.libraryMenuAdvanced), findsOneWidget);
       expect(find.text(l10n.playlistMenuGoTo), findsNothing);
       expect(find.text(l10n.libraryPlay), findsNothing);
       expect(find.text(l10n.libraryShuffle), findsNothing);
+      await t.tap(find.text(l10n.libraryMenuAdvanced));
+      await settleIo(
+        t,
+        rounds: 4,
+        step: const Duration(milliseconds: 100),
+        andSettle: true,
+      );
+      expect(find.text(l10n.playlistMenuEdit), findsOneWidget);
       sub.close();
       await t.pump(const Duration(seconds: 2));
     });

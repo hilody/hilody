@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
@@ -26,9 +25,8 @@ Future<void> presentMenu(
   void Function(BuildContext root, bool viaKeyboard)? onHeaderTap,
 }) {
   final l10n = AppLocalizations.of(context);
-  final desktop = FormFactor.of(context) == FormFactor.desktop;
   ValueNotifier<bool>? live;
-  ProviderSubscription<bool>? watching;
+  ProviderSubscription<Object?>? watching;
   return presentMenuPage(
     context,
     (container, root) async {
@@ -37,22 +35,31 @@ Future<void> presentMenu(
         root,
         beforeNavigate: beforeNavigate,
       );
-      final env = await loadMenuEnv(
-        container,
-        l10n,
-        trash: desktop,
-      ).timeout(menuLoadLimit);
+      final env = await loadMenuEnv(container, l10n).timeout(menuLoadLimit);
       final spec = await build(container, env).timeout(menuLoadLimit);
-      final liveFavorite = favoriteOf != null && !spec.favoriteClosesMenu;
-      live = !liveFavorite
-          ? null
-          : ValueNotifier(container.read(isFavoriteProvider(favoriteOf)));
-      watching = !liveFavorite
-          ? null
-          : container.listen<bool>(
-              isFavoriteProvider(favoriteOf),
-              (_, on) => live!.value = on,
-            );
+      final bar = spec.actionBar;
+      if (favoriteOf != null) {
+        live = ValueNotifier(container.read(isFavoriteProvider(favoriteOf)));
+        watching = container.listen<bool>(
+          isFavoriteProvider(favoriteOf),
+          (_, on) => live!.value = on,
+        );
+      } else if (bar != null &&
+          bar.favoriteLive == null &&
+          bar.favoriteDisabledReason == null &&
+          bar.favoriteIds.isNotEmpty) {
+        final ids = bar.favoriteIds;
+        bool allOn(Set<TrackId> favs) => ids.every(favs.contains);
+        final initial = container.read(favoriteTrackIdsProvider).value;
+        live = ValueNotifier(initial == null ? bar.favoriteOn : allOn(initial));
+        watching = container.listen<AsyncValue<Set<TrackId>>>(
+          favoriteTrackIdsProvider,
+          (_, next) {
+            final favs = next.value;
+            if (favs != null) live!.value = allOn(favs);
+          },
+        );
+      }
       final page = renderMenu(
         spec,
         l10n,
@@ -65,7 +72,7 @@ Future<void> presentMenu(
       return (page, runner);
     },
     viaKeyboard: viaKeyboard,
-    // The live heart row stops following the favorites when the menu is gone.
+    // The live heart control stops following the favorites when the menu closes.
     cleanup: () {
       watching?.close();
       live?.dispose();

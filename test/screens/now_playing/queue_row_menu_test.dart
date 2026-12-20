@@ -31,6 +31,7 @@ final _routes = <RouteBase>[
 ];
 
 const _playThis = 'Play this track';
+const _moveUpNext = 'Move up next';
 
 /// A panel on [host] with track T1 tagged (album, one artist).
 Future<UiHost> _pump(
@@ -95,40 +96,42 @@ String _location(UiHost host) =>
     host.router!.routerDelegate.currentConfiguration.last.matchedLocation;
 
 void main() {
-  testWidgets('right click opens the song menu: groups in order, no footer, '
+  testWidgets('right click opens the song menu: canonical order, no footer, '
       'no Now Playing rows', (tester) async {
     await _pump(tester);
     await _openMenu(tester, 'T1');
     final ys = [
       for (final l in [
         _playThis,
-        'Play next',
-        'Go to album',
-        'Go to artist',
-        'Lyrics source',
-        'Add to playlist…',
+        _moveUpNext,
         'Add to favorites',
+        'Add to playlist…',
         'Select',
-        'Remove from queue',
+        'Go to',
+        'Copy',
         'Advanced',
+        'Remove from queue',
       ])
         _y(tester, l),
     ];
     expect(ys, [...ys]..sort());
-    // First group = [Play this, Play next] alone, above Go to.
-    expect(_y(tester, 'Play next'), lessThan(_y(tester, 'Go to album')));
+    expect(_y(tester, _moveUpNext), lessThan(_y(tester, 'Add to favorites')));
+    expect(_y(tester, 'Advanced'), lessThan(_y(tester, 'Remove from queue')));
     expect(find.text('Sleep timer'), findsNothing);
     expect(find.text('Translate lyrics…'), findsNothing);
     expect(find.text('Visual effects'), findsNothing);
-    // The queue already holds the song: no footer.
+    // The queue already holds the song: no footer / action bar.
     expect(find.text('Add to queue'), findsNothing);
-    expect(find.text('Play next'), findsOneWidget);
-    // The header is the song's; Remove is the danger row with its key hint.
+    expect(find.text('Next'), findsNothing);
+    expect(find.text(_moveUpNext), findsOneWidget);
+    // The header is the song's; Remove has its key hint on desktop panel.
     expect(find.text('Art One · Alb'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
   });
 
-  testWidgets('Remove from queue is the error-coloured row', (tester) async {
+  testWidgets('Remove from queue uses normal icon colour (not error)', (
+    tester,
+  ) async {
     await _pump(tester);
     await _openMenu(tester, 'T1');
     final scheme = Theme.of(tester.element(find.text(_playThis))).colorScheme;
@@ -143,7 +146,7 @@ void main() {
           )
           .first,
     );
-    expect(icon.color, scheme.error);
+    expect(icon.color, scheme.onSurfaceVariant);
   });
 
   testWidgets('no key hint on the mobile sheet', (tester) async {
@@ -162,13 +165,13 @@ void main() {
     expect(host.h.c.queueState.currentItem!.entryId, target);
   });
 
-  testWidgets('Play next queues a copy right after the current entry', (
+  testWidgets('Move up next queues a copy right after the current entry', (
     tester,
   ) async {
     final host = await _pump(tester);
     final ids = [for (final i in host.h.c.queueState.items) i.entryId];
     await _openMenu(tester, 'T4');
-    await host.tap(tester, find.text('Play next'));
+    await host.tap(tester, find.text(_moveUpNext));
     final q = host.h.c.queueState;
     expect(q.length, 7);
     expect(q.items[q.current! + 1].trackId, host.h.tracks[4]);
@@ -201,7 +204,7 @@ void main() {
     expect(find.text('Removed “T3”'), findsOneWidget);
   });
 
-  for (final label in [_playThis, 'Play next', 'Select', 'Remove from queue']) {
+  for (final label in [_playThis, _moveUpNext, 'Select', 'Remove from queue']) {
     testWidgets(
       'an entry that left the queue raises the stale notice ($label)',
       (tester) async {
@@ -245,7 +248,10 @@ void main() {
   testWidgets('Go to album opens the album location', (tester) async {
     final host = await _pump(tester);
     await _openMenu(tester, 'T1');
-    await host.tap(tester, find.text('Go to album'));
+    await tester.tap(find.text('Go to'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await host.tap(tester, find.text('Alb').last);
     for (var i = 0; i < 4; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -285,10 +291,10 @@ void main() {
   );
 
   for (final (name, host, size) in [
-    ('mobile', QueueHost.sheet, const Size(400, 800)),
-    ('desktop', QueueHost.panel, const Size(1280, 800)),
+    ('mobile', QueueHost.sheet, const Size(400, 500)),
+    ('desktop', QueueHost.panel, const Size(1280, 500)),
   ]) {
-    testWidgets('$name 800 high: scrolls to Remove from queue and taps it', (
+    testWidgets('$name 500 high: scrolls to Remove from queue and taps it', (
       tester,
     ) async {
       final h = await _pump(tester, host: host, size: size);
@@ -316,7 +322,7 @@ void main() {
     await tester.tap(_more(1));
     await menuLoads(tester, until: find.text(_playThis));
     expect(find.text(_playThis), findsOneWidget);
-    expect(find.text('Go to artist'), findsOneWidget);
+    expect(find.text('Go to'), findsOneWidget);
     expect(find.text('Add to queue'), findsNothing);
     expect(find.byType(PopupMenuItem<void>), findsNothing);
   });

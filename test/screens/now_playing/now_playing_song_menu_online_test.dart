@@ -109,8 +109,8 @@ void main() {
           ),
         ),
       );
-      await menuLoads(tester, until: find.text('Go to artist: The Weeknd'));
-      await tester.tap(find.text('Go to artist: The Weeknd'));
+      await menuLoads(tester, until: find.text('Go to artist'));
+      await tester.tap(find.text('Go to artist'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));
       // Now Playing was closed while the old page was still the top one.

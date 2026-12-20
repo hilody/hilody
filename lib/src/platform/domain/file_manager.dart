@@ -17,6 +17,10 @@ abstract interface class FileManager {
   /// False when [reveal] can never work here; UI shows the row dimmed.
   bool get canReveal;
 
+  /// True when the platform supports moving deleted files to a Trash bin
+  /// instead of permanently deleting them from the device.
+  bool get canTrash;
+
   /// Opens the file manager with the file at [absolutePath] selected; a
   /// directory path opens that directory itself.
   Future<Result<void, FileManagerError>> reveal(String absolutePath);

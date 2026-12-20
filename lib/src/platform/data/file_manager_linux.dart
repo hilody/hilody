@@ -76,6 +76,9 @@ class LinuxFileManager implements FileManager {
   @override
   bool get canReveal => true;
 
+  @override
+  bool get canTrash => true;
+
   /// A failure of the xdg-open fallback is not seen: it is started detached,
   /// so a non-zero exit of the opener still gives `Ok`.
   ///

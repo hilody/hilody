@@ -41,6 +41,9 @@ class FakeFileManager implements FileManager {
   bool get canReveal => true;
 
   @override
+  bool get canTrash => true;
+
+  @override
   Future<Result<void, FileManagerError>> reveal(String absolutePath) async {
     revealed.add(absolutePath);
     return fails ? const Err(FileManagerError.failed) : const Ok(null);

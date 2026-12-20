@@ -485,7 +485,7 @@
   },
   "playbackUndo": "Hoàn tác",
   "playbackRowPlay": "Phát bài này",
-  "playbackRowPlayNext": "Phát tiếp theo",
+  "playbackRowPlayNext": "Đưa lên tiếp theo",
   "playbackAskAi": "Hỏi AI",
   "playbackRemoveFromQueue": "Bỏ khỏi hàng đợi",
   "playbackQueueStale": "Bài này không còn trong hàng đợi",
@@ -1255,12 +1255,31 @@
   "libraryShowMore": "Xem thêm",
   "libraryShowLess": "Thu gọn",
   "libraryLanguageUnknownNote": "Các bài này không có tag ngôn ngữ và Hilody không nhận diện được (thường là nhạc không lời). Thêm tag ngôn ngữ trong Sửa thông tin bài, hoặc đổi cách nhận diện trong Cài đặt › Thư viện.",
+  "libraryMenuGoTo": "Đi tới",
   "libraryMenuGoAlbum": "Đi tới album",
   "libraryMenuGoArtist": "Đi tới nghệ sĩ",
   "libraryMenuGoAlbumArtist": "Đi tới nghệ sĩ album",
   "libraryMenuGoGenre": "Đi tới thể loại",
   "libraryMenuGoLanguage": "Đi tới ngôn ngữ",
   "libraryMenuGoFolder": "Đi tới thư mục",
+  "libraryMenuKindAlbum": "Album",
+  "libraryMenuKindArtist": "Nghệ sĩ",
+  "libraryMenuKindAlbumArtist": "Nghệ sĩ album",
+  "libraryMenuKindFolder": "Thư mục",
+  "libraryMenuKindGenre": "Thể loại",
+  "libraryMenuKindLanguage": "Ngôn ngữ",
+  "libraryMenuKindComposer": "Nhạc sĩ",
+  "libraryMenuKindPlaylist": "Playlist",
+  "libraryMenuAlbumArtistCount": "{count, plural, other{{count} nghệ sĩ album}}",
+  "@libraryMenuAlbumArtistCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "libraryMenuArtistAlbums": "Album của nghệ sĩ",
   "libraryMenuReveal": "Mở trong trình quản lý tệp",
   "libraryMenuNoAlbum": "Không có album",
   "libraryMenuNoArtist": "Không có nghệ sĩ",
@@ -1272,59 +1291,55 @@
       }
     }
   },
-  "libraryMenuSongsInFolders": "{songs} bài trong {folders} thư mục",
-  "@libraryMenuSongsInFolders": {
+  "libraryMenuCopy": "Sao chép",
+  "libraryMenuCopyItem": "Sao chép {what}",
+  "@libraryMenuCopyItem": {
     "placeholders": {
-      "songs": {
-        "type": "int",
-        "format": "decimalPattern"
-      },
-      "folders": {
-        "type": "int",
-        "format": "decimalPattern"
-      }
-    }
-  },
-  "libraryMenuFoldersOf": "Thư mục · {name}",
-  "@libraryMenuFoldersOf": {
-    "placeholders": {
-      "name": {
+      "what": {
         "type": "String"
       }
     }
   },
-  "libraryMenuFoldersIntroAlbum": "Các bài của album này được lưu trong {count} thư mục. Chọn một thư mục để mở trong mục Thư mục.",
-  "@libraryMenuFoldersIntroAlbum": {
+  "libraryMenuCopyFieldArtistTitle": "Nghệ sĩ – Tên bài",
+  "libraryMenuCopyFieldTitle": "Tên bài",
+  "libraryMenuCopyFieldArtist": "Nghệ sĩ",
+  "libraryMenuCopyFieldAlbum": "Album",
+  "libraryMenuCopyFieldFilePath": "Đường dẫn tệp",
+  "libraryMenuCopyFieldFolderPath": "Đường dẫn thư mục",
+  "libraryMenuCopyFieldPath": "Đường dẫn",
+  "libraryMenuCopyFieldLink": "Link",
+  "libraryMenuCopyFieldLinkSource": "Link {source}",
+  "@libraryMenuCopyFieldLinkSource": {
     "placeholders": {
-      "count": {
-        "type": "int"
+      "source": {
+        "type": "String"
       }
     }
   },
-  "libraryMenuFoldersIntroArtist": "Các bài của nghệ sĩ này được lưu trong {count} thư mục. Chọn một thư mục để mở trong mục Thư mục.",
-  "@libraryMenuFoldersIntroArtist": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "libraryMenuFoldersIntroGenre": "Các bài hát thuộc thể loại này được lưu trong {count} thư mục. Chọn một thư mục để mở trong mục Thư mục.",
-  "@libraryMenuFoldersIntroGenre": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "libraryMenuFoldersIntroLanguage": "Các bài của ngôn ngữ này được lưu trong {count} thư mục. Chọn một thư mục để mở trong mục Thư mục.",
-  "@libraryMenuFoldersIntroLanguage": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "libraryMenuCopyFieldAlbumName": "Tên album",
+  "libraryMenuCopyFieldArtistAlbum": "Nghệ sĩ – Album",
+  "libraryMenuCopyFieldArtistName": "Tên nghệ sĩ",
+  "libraryMenuCopyFieldPlaylistName": "Tên playlist",
+  "libraryMenuCopyFieldFolderName": "Tên thư mục",
+  "libraryMenuCopyFieldGenreName": "Tên thể loại",
+  "libraryMenuCopyFieldLanguageName": "Tên ngôn ngữ",
+  "libraryMenuCopyFieldComposerName": "Tên nhạc sĩ",
+  "libraryMenuCopied": "Đã chép",
+  "libraryMenuBarNext": "Tiếp theo",
+  "libraryMenuBarQueueEnd": "Cuối hàng",
+  "libraryMenuAddToQueueEnd": "Thêm vào cuối hàng đợi",
+  "libraryMenuBarFavorite": "Yêu thích",
+  "libraryMenuBarFavorited": "Đã thích",
+  "libraryMenuBarFavoriteAll": "Thích hết",
+  "libraryMenuBarUnfavoriteAll": "Bỏ thích tất cả",
+  "libraryMenuBarPlaylist": "Playlist",
+  "libraryMenuBarSelect": "Chọn",
+  "libraryMenuBarDeselect": "Bỏ chọn",
+  "libraryMenuBarNoSelect": "Không chọn được ở đây",
+  "libraryMenuBarNoFavoriteFolder": "Chưa có cho thư mục",
+  "libraryMenuBarInSelectionBar": "Có ở thanh chọn",
+  "libraryMenuBarAlreadyFavorites": "Đã ở Yêu thích",
+  "libraryMenuBarStatusUnknown": "Chưa đọc được trạng thái",
   "libraryMenuAddToPlaylist": "Thêm vào playlist…",
   "libraryMenuFavoriteAll": "Thêm tất cả vào Yêu thích",
   "libraryMenuEditSong": "Sửa thông tin bài",
@@ -1396,7 +1411,6 @@
   "libraryMenuUndo": "Hoàn tác",
   "libraryMenuExcludeFailed": "Không loại trừ được thư mục",
   "libraryMenuUndoFailed": "Không hoàn tác được",
-  "libraryMenuPathCopied": "Đã chép đường dẫn",
   "libraryMenuRevealFailed": "Không mở được trình quản lý tệp",
   "libraryMenuLoadFailed": "Không mở được menu",
   "libraryMenuSongInfo": "Thông tin bài",
@@ -2990,13 +3004,9 @@
       }
     }
   },
-  "coverPickMobile": "Chọn ảnh…",
-  "@coverPickMobile": {
-    "description": "Action row that opens the photo picker (mobile)."
-  },
   "coverPickDesktop": "Chọn ảnh từ máy…",
   "@coverPickDesktop": {
-    "description": "Action row that opens the file dialog (desktop)."
+    "description": "Action button that opens the image chooser."
   },
   "coverPickedReading": "Đang đọc ảnh…",
   "@coverPickedReading": {
@@ -10150,22 +10160,6 @@
       "count": {
         "type": "int",
         "format": "compact"
-      }
-    }
-  },
-  "onlineGoToArtist": "Đi tới nghệ sĩ: {name}",
-  "@onlineGoToArtist": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "onlineGoToAlbum": "Đi tới album: {name}",
-  "@onlineGoToAlbum": {
-    "placeholders": {
-      "name": {
-        "type": "String"
       }
     }
   },

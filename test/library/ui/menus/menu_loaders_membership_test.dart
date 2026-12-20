@@ -52,6 +52,9 @@ class _StubFileManager implements FileManager {
   bool get canReveal => false;
 
   @override
+  bool get canTrash => false;
+
+  @override
   Future<Result<void, FileManagerError>> reveal(String path) async =>
       const Ok(null);
 }
@@ -196,11 +199,11 @@ void main() {
         expect(rowOf(outSpec, MenuItemId.library).title, 'Add to library');
         expect(rowOf(outSpec, MenuItemId.library).icon, KIcons.addToLibrary);
         expect(
-          rowOf(outSpec, MenuItemId.goAlbum).action,
+          outSpec.pages[goToPageKey]!.groups.single.first.action,
           const MenuAction.go('/online/al/9', extra: 'After Hours'),
         );
 
-        // Add to Library: Library pages + Remove from library.
+        // Add to Library: Library pages + Remove from library in Advanced.
         await spy.addRemote([id], 2000);
         final inSpec = await songMenuSpec(
           container,
@@ -214,14 +217,15 @@ void main() {
           rowOf(inSpec, MenuItemId.library).icon,
           KIcons.removeFromLibrary,
         );
+        final inGo = inSpec.pages[goToPageKey]!.groups.single;
         expect(
-          rowOf(inSpec, MenuItemId.goAlbum).action,
+          inGo[0].action,
           MenuAction.go(
             LibraryLocations.album(albumKeyOf('After Hours', 'The Weeknd')),
           ),
         );
         expect(
-          rowOf(inSpec, MenuItemId.goArtist).action,
+          inGo[1].action,
           MenuAction.go(
             LibraryLocations.artist(ArtistKey(groupKey('The Weeknd'))),
           ),
@@ -253,16 +257,14 @@ void main() {
         cloudSourceKind: SourceKind.subsonic,
       );
 
-      // Not in Library: no go-to, no copy/open, Add to library.
+      // Not in Library: no go-to, no copy link/open, Add to library.
       final outSpec = await songMenuSpec(
         container,
         env(),
         info,
         const MenuOrigin.list(),
       );
-      expect(hasRow(outSpec, MenuItemId.goAlbum), isFalse);
-      expect(hasRow(outSpec, MenuItemId.goArtist), isFalse);
-      expect(hasRow(outSpec, MenuItemId.copyLink), isFalse);
+      expect(hasRow(outSpec, MenuItemId.goTo), isFalse);
       expect(hasRow(outSpec, MenuItemId.openOnSource), isFalse);
       expect(rowOf(outSpec, MenuItemId.library).title, 'Add to library');
 
@@ -274,8 +276,9 @@ void main() {
         info,
         const MenuOrigin.list(),
       );
+      final inGo = inSpec.pages[goToPageKey]!.groups.single;
       expect(
-        rowOf(inSpec, MenuItemId.goAlbum).action,
+        inGo[0].action,
         MenuAction.go(
           LibraryLocations.album(
             albumKeyOf('dont smile at me', 'Billie Eilish'),
@@ -283,12 +286,11 @@ void main() {
         ),
       );
       expect(
-        rowOf(inSpec, MenuItemId.goArtist).action,
+        inGo[1].action,
         MenuAction.go(
           LibraryLocations.artist(ArtistKey(groupKey('Billie Eilish'))),
         ),
       );
-      expect(hasRow(inSpec, MenuItemId.copyLink), isFalse);
       expect(hasRow(inSpec, MenuItemId.openOnSource), isFalse);
       expect(rowOf(inSpec, MenuItemId.library).title, 'Remove from library');
     });
@@ -348,8 +350,9 @@ void main() {
       container.read(librarySelectionProvider.notifier).selectAll([cloudOutId]);
 
       final spec = await selectionMenuSpec(container, env());
-      expect(spec.advanced, isEmpty);
-      expect(hasRow(spec, MenuItemId.advanced), isFalse);
+      expect(hasRow(spec, MenuItemId.hide), isFalse);
+      expect(hasRow(spec, MenuItemId.delete), isFalse);
+      expect(hasRow(spec, MenuItemId.library), isFalse);
       expect(hasRow(spec, MenuItemId.hide), isFalse);
       expect(hasRow(spec, MenuItemId.delete), isFalse);
       expect(hasRow(spec, MenuItemId.library), isFalse);

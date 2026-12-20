@@ -5,10 +5,13 @@ import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/menu_targets.dart';
+import '../../domain/playlists/playlist_models.dart';
 import '../browse/group_play.dart';
 import '../browse/library_labels.dart';
 import '../library_locations.dart';
+import 'copy_menu.dart';
 import 'favorite_all.dart';
+import 'go_to_menu.dart';
 import 'link_rows.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
@@ -42,72 +45,58 @@ class GroupMenuData {
   final int durationMs;
 }
 
-/// Menu of a genre or a language: the same rows, apart from the kind's own
-/// link and its last row (genre: split or merge; language: how languages are
-/// detected).
+/// Menu of a genre or a language in the fixed group order.
+///
+/// Coming-soon rows (split genres / language detection) sit inside Advanced so
+/// root stays free of coming-soon rows.
 MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
   final l10n = env.l10n;
   final genre = data.kind == GroupMenuKind.genre;
   final own = origin is OwnOrigin;
-  final pages = <String, MenuPageSpec>{};
 
-  final albumTargets = [
+  final albumDestinations = <GoDestination>[
     for (final a in data.albums)
       if (AlbumKey.decode(a.key) case final key?)
-        LinkTarget(
-          a.title,
-          LibraryLocations.album(key),
+        GoDestination(
+          kind: GoDestKind.album,
+          name: a.title,
+          action: MenuAction.go(LibraryLocations.album(key)),
           cover: MenuCover(a.key, a.coverKey),
-          subtitle: [
-            if (a.isVa)
-              l10n.libraryVariousArtists
-            else if (a.artist != null && a.artist!.isNotEmpty)
-              a.artist!,
-            if (a.year != null) '${a.year}',
-          ].join(' · '),
         ),
   ];
-  final albumLink = linkRow(
-    id: MenuItemId.goAlbum,
-    icon: KIcons.album,
-    manyIcon: KIcons.albums,
-    title: l10n.libraryMenuGoAlbum,
-    targets: albumTargets,
-    manyText: l10n.libraryAlbumCount(albumTargets.length),
-    noneText: l10n.libraryMenuNoAlbum,
-    pageKey: 'albums',
-    pageTitle: l10n.libraryAlbumsOf(data.name),
-    targetIcon: KIcons.album,
-  );
-  if (albumLink.page != null) pages['albums'] = albumLink.page!;
 
-  final folderLink = folderLinks(
-    env,
-    data.folders,
-    intro: genre
-        ? l10n.libraryMenuFoldersIntroGenre(data.folders.length)
-        : l10n.libraryMenuFoldersIntroLanguage(data.folders.length),
-    pageTitle: l10n.libraryMenuFoldersOf(data.name),
-  );
-  if (folderLink?.page != null) pages['folders'] = folderLink!.page!;
+  final goDestinations = <GoDestination>[
+    if (!own)
+      GoDestination(
+        kind: genre ? GoDestKind.genre : GoDestKind.language,
+        name: data.name,
+        action: MenuAction.go(
+          genre
+              ? LibraryLocations.genre(data.key!)
+              : LibraryLocations.language(data.key),
+        ),
+      ),
+    ...albumDestinations,
+    for (final f in data.folders) folderDestination(env, f),
+  ];
+  final goResult = buildGoToRow(l10n, goDestinations);
+  final copyResult = buildCopyRow(l10n, [
+    CopyField(
+      kind: genre ? CopyFieldKind.genreName : CopyFieldKind.languageName,
+      value: data.name,
+    ),
+  ]);
+  final pages = <String, MenuPageSpec>{
+    if (goResult.page != null) goToPageKey: goResult.page!,
+    if (copyResult.page != null) copyPageKey: copyResult.page!,
+  };
 
   final context = genre
       ? genrePlayContext(data.key!, data.name)
       : languagePlayContext(data.key, data.name);
-  final goOwn = MenuItemSpec(
-    genre ? MenuItemId.goGenre : MenuItemId.goLanguage,
-    icon: genre ? KIcons.genres : KIcons.languages,
-    title: genre ? l10n.libraryMenuGoGenre : l10n.libraryMenuGoLanguage,
-    subtitle: data.name,
-    action: MenuAction.go(
-      genre
-          ? LibraryLocations.genre(data.key!)
-          : LibraryLocations.language(data.key),
-    ),
-  );
   final subtitle = genre
       ? [
-          l10n.libraryAlbumCount(albumTargets.length),
+          l10n.libraryAlbumCount(albumDestinations.length),
           l10n.librarySongCount(data.ids.length),
           formatTotalDuration(l10n, data.durationMs),
         ].join(' · ')
@@ -116,6 +105,56 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
           l10n.librarySongCount(data.ids.length),
           formatTotalDuration(l10n, data.durationMs),
         ].join(' · ');
+
+  // Coming-soon settings / split rows live in Advanced (never on root).
+  final advanced = <List<MenuItemSpec>>[
+    [
+      if (genre)
+        soonRow(
+          MenuItemId.split,
+          KIcons.genres,
+          l10n.libraryMenuSplitGenres,
+          subtitle: l10n.libraryMenuSplitGenresNote,
+        )
+      else
+        soonRow(
+          MenuItemId.languageSettings,
+          KIcons.settings,
+          l10n.libraryMenuLanguageDetection,
+          subtitle: l10n.libraryMenuLanguageDetectionNote,
+        ),
+    ],
+  ];
+
+  final playlistAction = MenuAction.addToPlaylist(
+    AddToPlaylistRequest(
+      tracks: data.ids,
+      sourceLabel: l10n.playlistPickerFrom(data.name),
+    ),
+  );
+  final bar = collectionActionBar(
+    ids: data.ids,
+    favoriteAddAction: MenuAction.run(
+      (ctx) => addAllToFavoritesAndSay(
+        ctx,
+        (c, _) => addTracksToFavorites(c, data.ids),
+      ),
+    ),
+    playlistAction: playlistAction,
+  );
+  final contextGroup = playRows(l10n, data.ids, context, own: own);
+  final saveGroup = bar != null
+      ? const <MenuItemSpec>[]
+      : [
+          favoriteAllRow(
+            l10n,
+            enabled: data.ids.isNotEmpty,
+            add: (c, _) => addTracksToFavorites(c, data.ids),
+          ),
+          addToPlaylistRow(l10n, data.ids, l10n.playlistPickerFrom(data.name)),
+        ];
+  final goCopyGroup = <MenuItemSpec>[?goResult.row, ?copyResult.row];
+
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.tile,
@@ -126,35 +165,14 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
           ? KIcons.genres
           : (data.key == null ? KIcons.help : KIcons.languages),
     ),
-    groups: [
-      [if (!own) goOwn, albumLink.item, ?folderLink?.item],
-      [
-        ...playRows(l10n, data.ids, context, own: own),
-        addToPlaylistRow(l10n, data.ids, l10n.playlistPickerFrom(data.name)),
-        favoriteAllRow(
-          l10n,
-          enabled: data.ids.isNotEmpty,
-          add: (c, _) => addTracksToFavorites(c, data.ids),
-        ),
-        if (genre)
-          soonRow(
-            MenuItemId.split,
-            KIcons.genres,
-            l10n.libraryMenuSplitGenres,
-            subtitle: l10n.libraryMenuSplitGenresNote,
-          ),
-      ],
-      if (!genre)
-        [
-          soonRow(
-            MenuItemId.languageSettings,
-            KIcons.settings,
-            l10n.libraryMenuLanguageDetection,
-            subtitle: l10n.libraryMenuLanguageDetectionNote,
-          ),
-        ],
-    ],
+    groups: withAdvanced(
+      [contextGroup, saveGroup, goCopyGroup],
+      advanced,
+      l10n.libraryMenuAdvanced,
+    ),
+    advanced: advanced,
     pages: pages,
     queueIds: data.ids,
+    actionBar: bar,
   );
 }

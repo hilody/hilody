@@ -99,13 +99,15 @@ MenuItemSpec askAiRow(
   );
 }
 
-/// Adds the "Advanced" row (a group of its own, last) to [groups] when the
-/// sub-page has anything in it.
+/// Adds the "Advanced" row (a group of its own) to [groups] when the sub-page
+/// has anything in it, followed by optional Group 5 [tail] rows ("Bỏ khỏi chỗ
+/// này", always last on root).
 List<List<MenuItemSpec>> withAdvanced(
   List<List<MenuItemSpec>> groups,
   List<List<MenuItemSpec>> advanced,
-  String title,
-) => [
+  String title, {
+  List<MenuItemSpec> tail = const [],
+}) => [
   for (final g in groups)
     if (g.isNotEmpty) g,
   if (advanced.any((g) => g.isNotEmpty))
@@ -117,7 +119,35 @@ List<List<MenuItemSpec>> withAdvanced(
         page: advancedPageKey,
       ),
     ],
+  if (tail.isNotEmpty) tail,
 ];
+
+/// Builds a 4-slot sticky collection action bar when [ids] is non-empty, or
+/// null when the collection has no playable tracks.
+MenuActionBarSpec? collectionActionBar({
+  required List<TrackId> ids,
+  bool favoriteOn = false,
+  bool favoriteClosesWhenOn = false,
+  MenuAction? favoriteAddAction,
+  String? favoriteDisabledReason,
+  MenuAction? playlistAction,
+  String? playlistDisabledReason,
+}) {
+  if (ids.isEmpty) return null;
+  return MenuActionBarSpec(
+    kind: MenuBarKind.collection,
+    queueIds: ids,
+    favoriteIds: ids,
+    favoriteOn: favoriteOn,
+    favoriteClosesWhenOn: favoriteClosesWhenOn,
+    favoriteToggle: favoriteAddAction == null
+        ? null
+        : (on) => on ? MenuAction.favorite(ids, on: false) : favoriteAddAction,
+    favoriteDisabledReason: favoriteDisabledReason,
+    playlistAction: playlistAction,
+    playlistDisabledReason: playlistDisabledReason,
+  );
+}
 
 /// "Play" and "Shuffle" of a set of tracks; none on the item's own page,
 /// where the page has the buttons.

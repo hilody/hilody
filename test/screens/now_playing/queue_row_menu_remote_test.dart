@@ -14,6 +14,7 @@ import '../../playback/support/ui_host.dart';
 import 'support/song_menu_pump.dart';
 
 const _playThis = 'Play this track';
+const _moveUpNext = 'Move up next';
 
 /// The queue menu of the first row, an online song of install `inst-1`
 /// ([sources] says whether its plugin is live), opened by a right click.
@@ -59,7 +60,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await _open(tester, _live());
     expect(_enabled(tester, _playThis), isTrue);
-    expect(_enabled(tester, 'Play next'), isTrue);
+    expect(_enabled(tester, _moveUpNext), isTrue);
     semantics.dispose();
   });
 
@@ -73,7 +74,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       await _open(tester, sources);
       expect(_enabled(tester, _playThis), isFalse);
-      expect(_enabled(tester, 'Play next'), isFalse);
+      expect(_enabled(tester, _moveUpNext), isFalse);
       // The rest of the menu still works.
       expect(_enabled(tester, 'Remove from queue'), isTrue);
       semantics.dispose();

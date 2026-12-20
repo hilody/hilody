@@ -48,10 +48,12 @@ MenuHeader songMenuHeader(
     final clock = formatClock(duration);
     note = source == null ? clock : '$source · $clock';
   }
+  final artistLabel = artistText ?? l10n.libraryInfoUnknownArtist;
+  final albumText = album == null || album.isEmpty ? null : album;
   return MenuHeader(
     image: MenuImage.track,
     title: title,
-    subtitle: artistText ?? l10n.libraryInfoUnknownArtist,
+    subtitle: albumText == null ? artistLabel : '$artistLabel · $albumText',
     note: note,
     art: art,
     leadingBuilder: leadingBuilder,

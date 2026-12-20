@@ -24,7 +24,7 @@ void main() {
     expect(h.subtitle, 'Miles');
   });
 
-  test('a remote song shows artist and "source · m:ss"', () {
+  test('a remote song shows "artist · album" and "source · m:ss"', () {
     final h = songMenuHeader(
       l10n,
       title: 'Blinding Lights',
@@ -35,7 +35,7 @@ void main() {
       sourceName: 'Audius',
       duration: const Duration(minutes: 3, seconds: 20),
     );
-    expect(h.subtitle, 'The Weeknd');
+    expect(h.subtitle, 'The Weeknd · After Hours');
     expect(h.note, 'Audius · 3:20');
   });
 

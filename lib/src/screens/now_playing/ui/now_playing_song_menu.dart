@@ -123,48 +123,45 @@ Future<void> _open(
       openLyrics: container.read(songLyricsEntryProvider) == null
           ? null
           : (ctx) => _openLyricsOfPlaying(ctx, container),
-      aroundLyrics: (
-        before: [
-          MenuItemSpec(
-            MenuItemId.sleepTimer,
-            icon: KIcons.sleepTimer,
-            title: l10n.playbackSleepTimer,
-            liveTitle: sleepLabel,
-            action: MenuAction.run(
-              (ctx) => showSleepTimer(ctx, returnFocus: returnFocus),
-            ),
+      // Context group: Sleep timer · [Show lyrics] · Translate · Visual effects.
+      leadingGroup: [
+        MenuItemSpec(
+          MenuItemId.sleepTimer,
+          icon: KIcons.sleepTimer,
+          title: l10n.playbackSleepTimer,
+          liveTitle: sleepLabel,
+          action: MenuAction.run(
+            (ctx) => showSleepTimer(ctx, returnFocus: returnFocus),
           ),
-        ],
-        after: [
-          if (!keyHints && container.read(lyricsBlockHiddenProvider))
-            showLyricsRow(
-              l10n,
-              container.read(lyricsHiddenProvider.notifier).show,
-            ),
-          MenuItemSpec(
-            MenuItemId.translate,
-            icon: KIcons.language,
-            title: l10n.playbackTranslateLyrics,
-            subtitle: translateSubtitle.value,
-            liveSubtitle: translateSubtitle,
-            // Desktop only: the `T` key toggles translation there.
-            shortcut: keyHints ? 'T' : null,
-            // Dimmed while the playing song has no lyrics.
-            enabled: container.read(translateMenuAvailableProvider),
-            action: MenuAction.run(
-              (ctx) => _openTranslateOfPlaying(ctx, container),
-            ),
+        ),
+        if (!keyHints && container.read(lyricsBlockHiddenProvider))
+          showLyricsRow(
+            l10n,
+            container.read(lyricsHiddenProvider.notifier).show,
           ),
-          MenuItemSpec(
-            MenuItemId.visualEffects,
-            icon: KIcons.image,
-            title: l10n.playbackVisualEffects,
-            // Dimmed with the Pro pill, no "Coming soon" (spec 02-now-playing).
-            enabled: false,
-            pro: true,
+        MenuItemSpec(
+          MenuItemId.translate,
+          icon: KIcons.language,
+          title: l10n.playbackTranslateLyrics,
+          subtitle: translateSubtitle.value,
+          liveSubtitle: translateSubtitle,
+          // Desktop only: the `T` key toggles translation there.
+          shortcut: keyHints ? 'T' : null,
+          // Dimmed while the playing song has no lyrics.
+          enabled: container.read(translateMenuAvailableProvider),
+          action: MenuAction.run(
+            (ctx) => _openTranslateOfPlaying(ctx, container),
           ),
-        ],
-      ),
+        ),
+        MenuItemSpec(
+          MenuItemId.visualEffects,
+          icon: KIcons.image,
+          title: l10n.playbackVisualEffects,
+          // Dimmed with the Pro pill, no "Coming soon" (spec 02-now-playing).
+          enabled: false,
+          pro: true,
+        ),
+      ],
     );
   } finally {
     sleepLabel.close();

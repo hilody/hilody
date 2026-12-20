@@ -79,36 +79,39 @@ void main() {
   test('add to playlist takes the album ids and says where they come from', () {
     final spec = _menu();
     expect(
-      rowOf(spec, MenuItemId.playlist).action,
+      spec.actionBar!.playlistAction,
       MenuAction.addToPlaylist(
         AddToPlaylistRequest(tracks: trackIds(3), sourceLabel: 'from Blue'),
       ),
     );
-    expect(rowOf(spec, MenuItemId.playlist).soon, isFalse);
-    expect(rowOf(spec, MenuItemId.playlist).active, isTrue);
+    expect(spec.actionBar!.playlistDisabledReason, isNull);
   });
 
   test('add to playlist is disabled for an album without tracks', () {
-    final row = rowOf(_menu(tracks: 0), MenuItemId.playlist);
+    final spec = _menu(tracks: 0);
+    expect(spec.actionBar, isNull);
+    final row = rowOf(spec, MenuItemId.playlist);
     expect(row.soon, isFalse);
     expect(row.active, isFalse);
   });
 
-  test('rows of an album menu and its queue ids', () {
+  test('rows of an album menu and its action bar', () {
     final spec = _menu();
     expect(rowIds(spec.groups), [
-      MenuItemId.goAlbum,
-      MenuItemId.goArtist,
-      MenuItemId.goFolder,
       MenuItemId.play,
       MenuItemId.shuffle,
-      MenuItemId.playlist,
-      MenuItemId.favorite,
-      MenuItemId.edit,
-      MenuItemId.ai,
+      MenuItemId.goTo,
+      MenuItemId.copy,
       MenuItemId.advanced,
     ]);
-    expect(rowIds(spec.advanced), [MenuItemId.hide, MenuItemId.delete]);
+    expect(rowIds(spec.advanced), [
+      MenuItemId.edit,
+      MenuItemId.ai,
+      MenuItemId.hide,
+      MenuItemId.delete,
+    ]);
+    expect(spec.actionBar?.kind, MenuBarKind.collection);
+    expect(spec.actionBar?.queueIds, trackIds(3));
     expect(spec.queueIds, trackIds(3));
     expect(spec.header.subtitle, 'Miles · 2000 · 3 songs · 10 min');
     expect(rowOf(spec, MenuItemId.delete).subtitle, '3 files');
@@ -130,8 +133,8 @@ void main() {
       rowOf(spec, MenuItemId.shuffle).action,
       MenuAction.play(trackIds(3), shuffle: true, context: context),
     );
-    expect(rowOf(spec, MenuItemId.favorite).action, isA<RunAction>());
-    expect(rowOf(spec, MenuItemId.favorite).enabled, isTrue);
+    expect(spec.actionBar!.favoriteToggle?.call(false), isA<RunAction>());
+    expect(spec.actionBar!.favoriteDisabledReason, isNull);
     expect(rowOf(_menu(tracks: 0), MenuItemId.favorite).enabled, isFalse);
   });
 
@@ -158,7 +161,12 @@ void main() {
         const MenuOrigin.list(),
         env(),
       );
-      expect(rowIds(mixed.advanced), [MenuItemId.hide, MenuItemId.delete]);
+      expect(rowIds(mixed.advanced), [
+        MenuItemId.edit,
+        MenuItemId.ai,
+        MenuItemId.hide,
+        MenuItemId.delete,
+      ]);
       expect(rowOf(mixed, MenuItemId.hide).active, isTrue);
       expect(
         rowOf(mixed, MenuItemId.hide).subtitle,
@@ -179,7 +187,7 @@ void main() {
         const MenuOrigin.list(),
         env(),
       );
-      expect(rowIds(onlineOnly.advanced), [MenuItemId.library]);
+      expect(rowIds(onlineOnly.advanced), [MenuItemId.ai, MenuItemId.library]);
       final remove = rowOf(onlineOnly, MenuItemId.library);
       expect(remove.title, 'Remove from library');
       expect(remove.subtitle, '8 online songs');
@@ -235,7 +243,12 @@ void main() {
       albumKeyOf('dont smile at me', 'Billie Eilish'),
       const MenuOrigin.list(),
     );
-    expect(rowIds(spec.advanced), [MenuItemId.hide, MenuItemId.delete]);
+    expect(rowIds(spec.advanced), [
+      MenuItemId.edit,
+      MenuItemId.ai,
+      MenuItemId.hide,
+      MenuItemId.delete,
+    ]);
     expect(rowOf(spec, MenuItemId.hide).active, isTrue);
     expect(rowOf(spec, MenuItemId.hide).subtitle, l10n.libraryMenuHideNote);
     expect(rowOf(spec, MenuItemId.delete).subtitle, '2 files');
@@ -246,80 +259,108 @@ void main() {
   });
 
   test('own page: no "Go to album", no play, no shuffle', () {
-    final spec = _menu(origin: const MenuOrigin.own());
-    expect(hasRow(spec, MenuItemId.goAlbum), isFalse);
+    final spec = _menu(
+      origin: const MenuOrigin.own(),
+      owners: [ArtistRef(ArtistKey('miles'), 'Miles')],
+    );
     expect(hasRow(spec, MenuItemId.play), isFalse);
     expect(hasRow(spec, MenuItemId.shuffle), isFalse);
-    expect(hasRow(spec, MenuItemId.goArtist), isTrue);
     expect(
       goLocations(spec),
       isNot(contains(LibraryLocations.album(albumKeyOf('Blue', 'Miles')))),
     );
+    expect(
+      goLocations(spec),
+      contains(LibraryLocations.artist(ArtistKey('miles'))),
+    );
   });
 
-  test('folders: none, one with reveal button, several as a page', () {
-    expect(hasRow(_menu(folders: []), MenuItemId.goFolder), isFalse);
-    final one = rowOf(_menu(), MenuItemId.goFolder);
-    expect(one.trailing, isNotNull);
-    final many = _menu(folders: [2, 1]);
-    expect(rowOf(many, MenuItemId.goFolder).subtitle, '3 songs in 2 folders');
-    expect(many.pages['folders']!.title, 'Folders · Blue');
-    expect(many.pages['folders']!.note, contains('2 folders'));
+  test('folders: none, one with reveal button, several in Go to sub-page', () {
+    final noFolders = _menu(folders: []);
+    expect(rowOf(noFolders, MenuItemId.goTo).page, isNull);
+    expect(
+      rowOf(noFolders, MenuItemId.goTo).action,
+      MenuAction.go(LibraryLocations.album(albumKeyOf('Blue', 'Miles'))),
+    );
+
+    final one = _menu(origin: const MenuOrigin.own(), folders: [3]);
+    expect(rowOf(one, MenuItemId.goTo).trailing, isNotNull);
+
+    final many = _menu(origin: const MenuOrigin.own(), folders: [2, 1]);
+    expect(rowOf(many, MenuItemId.goTo).page, goToPageKey);
+    final goRows = many.pages[goToPageKey]!.groups.expand((g) => g).toList();
+    expect(goRows, hasLength(2));
+    expect(goRows.every((r) => r.trailing != null), isTrue);
   });
 
   test('without a file manager the one-folder row has no reveal button', () {
     expect(
-      rowOf(_menu(canReveal: false), MenuItemId.goFolder).trailing,
+      rowOf(
+        _menu(origin: const MenuOrigin.own(), canReveal: false),
+        MenuItemId.goTo,
+      ).trailing,
       isNull,
     );
   });
 
+  test('VA album shows "Various Artists" in header and dimmed Go to when sole target', () {
+    final spec = _menu(
+      origin: const MenuOrigin.own(),
+      folders: const [],
+      isVa: true,
+    );
+    expect(spec.header.subtitle, startsWith('Various Artists · 2000'));
+    final row = rowOf(spec, MenuItemId.goTo);
+    expect(row.enabled, isFalse);
+    expect(row.subtitle, 'Various Artists');
+  });
+
   test(
-    'VA album shows "Various Artists" in header and disabled artist row',
+    'owners: 1 direct link on own page, 2+ in Go to sub-page (no chips)',
     () {
-      final spec = _menu(isVa: true);
-      expect(spec.header.subtitle, startsWith('Various Artists · 2000'));
-      final row = rowOf(spec, MenuItemId.goArtist);
-      expect(row.enabled, isFalse);
-      expect(row.subtitle, 'Various Artists');
-    },
-  );
+      final one = rowOf(
+        _menu(
+          origin: const MenuOrigin.own(),
+          folders: const [],
+          owners: [ArtistRef(ArtistKey('miles'), 'Miles')],
+        ),
+        MenuItemId.goTo,
+      );
+      expect(one.subtitle, 'Miles');
+      expect(
+        (one.action! as GoAction).location,
+        LibraryLocations.artist(ArtistKey('miles')),
+      );
 
-  test('owners: 1 direct link, 2-3 open chips, 4+ sub-page', () {
-    final one = rowOf(
-      _menu(owners: [ArtistRef(ArtistKey('miles'), 'Miles')]),
-      MenuItemId.goArtist,
-    );
-    expect(one.subtitle, 'Miles');
-    expect(
-      (one.action! as GoAction).location,
-      LibraryLocations.artist(ArtistKey('miles')),
-    );
-
-    final two = rowOf(
-      _menu(
+      final two = _menu(
+        origin: const MenuOrigin.own(),
+        folders: const [],
         owners: [
           ArtistRef(ArtistKey('a'), 'Alice'),
           ArtistRef(ArtistKey('b'), 'Bob'),
         ],
-      ),
-      MenuItemId.goArtist,
-    );
-    expect(two.chipsOpen, isTrue);
-    expect(two.chips.map((c) => c.label), ['Alice', 'Bob']);
+      );
+      expect(rowOf(two, MenuItemId.goTo).page, goToPageKey);
+      expect(rowOf(two, MenuItemId.goTo).chips, isEmpty);
+      expect(two.pages[goToPageKey]!.groups.single.map((r) => r.title), [
+        'Alice',
+        'Bob',
+      ]);
 
-    final four = _menu(
-      owners: [
-        ArtistRef(ArtistKey('a'), 'A'),
-        ArtistRef(ArtistKey('b'), 'B'),
-        ArtistRef(ArtistKey('c'), 'C'),
-        ArtistRef(ArtistKey('d'), 'D'),
-      ],
-    );
-    expect(rowOf(four, MenuItemId.goArtist).page, 'artists');
-    expect(four.pages['artists']?.title, 'Artists · Blue');
-    expect(four.pages['artists']?.groups.single.length, 4);
-  });
+      final four = _menu(
+        origin: const MenuOrigin.own(),
+        folders: const [],
+        owners: [
+          ArtistRef(ArtistKey('a'), 'A'),
+          ArtistRef(ArtistKey('b'), 'B'),
+          ArtistRef(ArtistKey('c'), 'C'),
+          ArtistRef(ArtistKey('d'), 'D'),
+        ],
+      );
+      expect(rowOf(four, MenuItemId.goTo).page, goToPageKey);
+      expect(four.pages[goToPageKey]!.groups.single, hasLength(4));
+    },
+  );
 
   group('real openAlbumMenu removal flows', () {
     Future<BuildContext> pumpHost(

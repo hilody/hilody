@@ -249,7 +249,7 @@ void main() {
     await rig.runner.run(const MenuAction.copy('/home/u/Music'));
     await tester.pump();
     expect(copied, '/home/u/Music');
-    expect(find.text('Path copied'), findsOneWidget);
+    expect(find.text('Copied'), findsOneWidget);
   });
 
   testWidgets('reveal asks the file manager; an error is a toast', (

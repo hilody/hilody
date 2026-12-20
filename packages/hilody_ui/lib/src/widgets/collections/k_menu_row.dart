@@ -146,7 +146,7 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
         ? () => widget.onOpen?.call()
         : foldable
         ? () => _stay(() => setState(() => _expanded = !_expanded))
-        : on != null
+        : on != null && !(row.closesOnTap?.call() ?? false)
         ? () => _stay(row.onTap ?? () {})
         : () => widget.onActivate(row.onTap ?? () {});
     final trailing = row.trailing;

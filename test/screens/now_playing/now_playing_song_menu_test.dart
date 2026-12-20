@@ -133,25 +133,26 @@ double _y(WidgetTester tester, String label) =>
     tester.getTopLeft(find.text(label)).dy;
 
 void main() {
-  testWidgets('Show lyrics immediately follows Lyrics source while hidden', (
-    tester,
-  ) async {
-    await _pump(tester, open: false, off: true);
-    await tester.tap(find.text('Hide'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('Turn on'), findsNothing);
-    await _openMenu(tester);
-    expect(_y(tester, 'Show lyrics'), greaterThan(_y(tester, 'Lyrics source')));
-    expect(
-      _y(tester, 'Show lyrics'),
-      lessThan(_y(tester, 'Translate lyrics…')),
-    );
-    await tester.tap(find.text('Show lyrics'));
-    await tester.pumpAndSettle();
-    expect(find.text('Turn on'), findsOneWidget);
-    await _finish(tester);
-  });
+  testWidgets(
+    'Show lyrics sits between Sleep timer and Translate while hidden',
+    (tester) async {
+      await _pump(tester, open: false, off: true);
+      await tester.tap(find.text('Hide'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Turn on'), findsNothing);
+      await _openMenu(tester);
+      expect(_y(tester, 'Show lyrics'), greaterThan(_y(tester, 'Sleep timer')));
+      expect(
+        _y(tester, 'Show lyrics'),
+        lessThan(_y(tester, 'Translate lyrics…')),
+      );
+      await tester.tap(find.text('Show lyrics'));
+      await tester.pumpAndSettle();
+      expect(find.text('Turn on'), findsOneWidget);
+      await _finish(tester);
+    },
+  );
 
   testWidgets('More opens the song menu after scrolling back to the top', (
     tester,
@@ -174,30 +175,34 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('groups follow the song menu: go to | sleep, lyrics, translate, '
-      'effects | the rest; no Select, no queue footer', (tester) async {
-    await _pump(tester);
-    final ys = [
-      for (final l in [
-        'Go to album',
-        'Go to artist',
-        'Sleep timer',
-        'Lyrics source',
-        'Translate lyrics…',
-        'Visual effects',
-        'Add to playlist…',
-        'Add to favorites',
-      ])
-        _y(tester, l),
-    ];
-    expect(ys, [...ys]..sort());
-    expect(find.text('Select'), findsNothing);
-    expect(find.text('Play next'), findsNothing);
-    expect(find.text('Add to queue'), findsNothing);
-    // The header is the playing song's.
-    expect(find.text('T0'), findsWidgets);
-    expect(find.text('Art One · Alb'), findsOneWidget);
-  });
+  testWidgets(
+    'groups follow canonical order: context | save | item | go to & copy; '
+    'no Select, no action bar',
+    (tester) async {
+      await _pump(tester);
+      final ys = [
+        for (final l in [
+          'Sleep timer',
+          'Translate lyrics…',
+          'Visual effects',
+          'Add to favorites',
+          'Add to playlist…',
+          'Lyrics source',
+          'Go to',
+          'Copy',
+        ])
+          _y(tester, l),
+      ];
+      expect(ys, [...ys]..sort());
+      expect(find.text('Select'), findsNothing);
+      expect(find.text('Play next'), findsNothing);
+      expect(find.text('Add to queue'), findsNothing);
+      expect(find.text('Next'), findsNothing);
+      // The header is the playing song's.
+      expect(find.text('T0'), findsWidgets);
+      expect(find.text('Art One · Alb'), findsOneWidget);
+    },
+  );
 
   testWidgets('sleep timer is live; translate is live, effects are Pro', (
     tester,
@@ -291,7 +296,9 @@ void main() {
     tester,
   ) async {
     final host = await _pump(tester);
-    await tester.tap(find.text('Go to album'));
+    await tester.tap(find.text('Go to'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alb').last);
     await tester.pump();
     await settlePanel(tester);
     await tester.pump(const Duration(milliseconds: 600));
@@ -321,7 +328,9 @@ void main() {
 
   testWidgets('Go to artist opens the artist page', (tester) async {
     final host = await _pump(tester);
-    await tester.tap(find.text('Go to artist'));
+    await tester.tap(find.text('Go to'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Art One').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(
@@ -331,17 +340,15 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('a song without an album has a dimmed, inert Go to album', (
-    tester,
-  ) async {
-    await _pump(tester, tagged: false);
-    final handle = tester.ensureSemantics();
-    expect(_enabled(tester, 'Go to album'), isFalse);
-    handle.dispose();
-    await tester.tap(find.text('Go to album'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(MobileNowPlaying), findsOneWidget);
-  });
+  testWidgets(
+    'a song without album or artist omits missing destinations when folder exists',
+    (tester) async {
+      await _pump(tester, tagged: false);
+      expect(find.text('Go to album'), findsNothing);
+      expect(find.text('Go to artist'), findsNothing);
+      expect(find.text('Go to folder'), findsOneWidget);
+    },
+  );
 
   testWidgets('a song that is not in the library shows the toast, no menu', (
     tester,
@@ -476,7 +483,9 @@ void main() {
         ),
       );
       await menuLoads(tester);
-      await tester.tap(find.text('Go to album'));
+      await tester.tap(find.text('Go to'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Alb').last);
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(closed, 1);
@@ -563,8 +572,10 @@ void main() {
           matching: byIconButton('More options'),
         ),
       );
-      await menuLoads(tester, until: find.text('Go to album'));
-      await tester.tap(find.text('Go to album'));
+      await menuLoads(tester, until: find.text('Go to'));
+      await tester.tap(find.text('Go to'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Alb').last);
       await tester.pump();
       await settlePanel(tester);
       await tester.pump(const Duration(milliseconds: 600));

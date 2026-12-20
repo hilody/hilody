@@ -22,6 +22,7 @@ class KMenuAction {
     this.onIcon,
     this.onLabel,
     this.onTooltip,
+    this.closesOnTap,
   });
 
   final IconData icon;
@@ -35,6 +36,11 @@ class KMenuAction {
   final IconData? onIcon;
   final String? onLabel;
   final String? onTooltip;
+
+  /// When set on a toggle action ([on] != null) and returning true at tap time,
+  /// the menu closes once before running [onPressed] (e.g. un-favoriting an
+  /// online song opens a confirmation dialog).
+  final bool Function()? closesOnTap;
 }
 
 /// Fixed slots. The menu owns [onActivate] so all non-toggle controls share
@@ -68,9 +74,10 @@ class KMenuActionBar extends StatelessWidget {
           : action.tooltip;
       final reason = action.disabledReason;
       final name = reason == null ? tooltip : '$tooltip, $reason';
+      final closes = selected == null || (action.closesOnTap?.call() ?? false);
       final VoidCallback? tap = reason != null
           ? null
-          : selected == null
+          : closes
           ? () => onActivate(action.onPressed)
           : onToggle == null
           ? action.onPressed

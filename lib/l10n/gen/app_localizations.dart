@@ -1409,7 +1409,7 @@ abstract class AppLocalizations {
   /// No description provided for @playbackRowPlayNext.
   ///
   /// In en, this message translates to:
-  /// **'Play next'**
+  /// **'Move up next'**
   String get playbackRowPlayNext;
 
   /// No description provided for @playbackAskAi.
@@ -2644,6 +2644,12 @@ abstract class AppLocalizations {
   /// **'These songs have no language tag and Hilody could not detect one (often instrumentals). Add a language tag in Edit info, or change how languages are detected in Settings › Library.'**
   String get libraryLanguageUnknownNote;
 
+  /// No description provided for @libraryMenuGoTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Go to'**
+  String get libraryMenuGoTo;
+
   /// No description provided for @libraryMenuGoAlbum.
   ///
   /// In en, this message translates to:
@@ -2680,6 +2686,66 @@ abstract class AppLocalizations {
   /// **'Go to folder'**
   String get libraryMenuGoFolder;
 
+  /// No description provided for @libraryMenuKindAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get libraryMenuKindAlbum;
+
+  /// No description provided for @libraryMenuKindArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get libraryMenuKindArtist;
+
+  /// No description provided for @libraryMenuKindAlbumArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Album artist'**
+  String get libraryMenuKindAlbumArtist;
+
+  /// No description provided for @libraryMenuKindFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get libraryMenuKindFolder;
+
+  /// No description provided for @libraryMenuKindGenre.
+  ///
+  /// In en, this message translates to:
+  /// **'Genre'**
+  String get libraryMenuKindGenre;
+
+  /// No description provided for @libraryMenuKindLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get libraryMenuKindLanguage;
+
+  /// No description provided for @libraryMenuKindComposer.
+  ///
+  /// In en, this message translates to:
+  /// **'Composer'**
+  String get libraryMenuKindComposer;
+
+  /// No description provided for @libraryMenuKindPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get libraryMenuKindPlaylist;
+
+  /// No description provided for @libraryMenuAlbumArtistCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 album artist} other{{count} album artists}}'**
+  String libraryMenuAlbumArtistCount(int count);
+
+  /// No description provided for @libraryMenuArtistAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'Albums by artist'**
+  String get libraryMenuArtistAlbums;
+
   /// No description provided for @libraryMenuReveal.
   ///
   /// In en, this message translates to:
@@ -2704,41 +2770,215 @@ abstract class AppLocalizations {
   /// **'appears on {count}'**
   String libraryMenuAppearsCount(int count);
 
-  /// No description provided for @libraryMenuSongsInFolders.
+  /// No description provided for @libraryMenuCopy.
   ///
   /// In en, this message translates to:
-  /// **'{songs, plural, =1{1 song} other{{songs} songs}} in {folders, plural, =1{1 folder} other{{folders} folders}}'**
-  String libraryMenuSongsInFolders(int songs, int folders);
+  /// **'Copy'**
+  String get libraryMenuCopy;
 
-  /// No description provided for @libraryMenuFoldersOf.
+  /// No description provided for @libraryMenuCopyItem.
   ///
   /// In en, this message translates to:
-  /// **'Folders · {name}'**
-  String libraryMenuFoldersOf(String name);
+  /// **'Copy {what}'**
+  String libraryMenuCopyItem(String what);
 
-  /// No description provided for @libraryMenuFoldersIntroAlbum.
+  /// No description provided for @libraryMenuCopyFieldArtistTitle.
   ///
   /// In en, this message translates to:
-  /// **'This album\'s songs are stored in {count} folders. Pick one to open it in Folders.'**
-  String libraryMenuFoldersIntroAlbum(int count);
+  /// **'Artist – Title'**
+  String get libraryMenuCopyFieldArtistTitle;
 
-  /// No description provided for @libraryMenuFoldersIntroArtist.
+  /// No description provided for @libraryMenuCopyFieldTitle.
   ///
   /// In en, this message translates to:
-  /// **'This artist\'s songs are stored in {count} folders. Pick one to open it in Folders.'**
-  String libraryMenuFoldersIntroArtist(int count);
+  /// **'Title'**
+  String get libraryMenuCopyFieldTitle;
 
-  /// No description provided for @libraryMenuFoldersIntroGenre.
+  /// No description provided for @libraryMenuCopyFieldArtist.
   ///
   /// In en, this message translates to:
-  /// **'The songs of this genre are stored in {count} folders. Pick one to open it in Folders.'**
-  String libraryMenuFoldersIntroGenre(int count);
+  /// **'Artist'**
+  String get libraryMenuCopyFieldArtist;
 
-  /// No description provided for @libraryMenuFoldersIntroLanguage.
+  /// No description provided for @libraryMenuCopyFieldAlbum.
   ///
   /// In en, this message translates to:
-  /// **'The songs of this language are stored in {count} folders. Pick one to open it in Folders.'**
-  String libraryMenuFoldersIntroLanguage(int count);
+  /// **'Album'**
+  String get libraryMenuCopyFieldAlbum;
+
+  /// No description provided for @libraryMenuCopyFieldFilePath.
+  ///
+  /// In en, this message translates to:
+  /// **'File path'**
+  String get libraryMenuCopyFieldFilePath;
+
+  /// No description provided for @libraryMenuCopyFieldFolderPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder path'**
+  String get libraryMenuCopyFieldFolderPath;
+
+  /// No description provided for @libraryMenuCopyFieldPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Path'**
+  String get libraryMenuCopyFieldPath;
+
+  /// No description provided for @libraryMenuCopyFieldLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get libraryMenuCopyFieldLink;
+
+  /// No description provided for @libraryMenuCopyFieldLinkSource.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} link'**
+  String libraryMenuCopyFieldLinkSource(String source);
+
+  /// No description provided for @libraryMenuCopyFieldAlbumName.
+  ///
+  /// In en, this message translates to:
+  /// **'Album name'**
+  String get libraryMenuCopyFieldAlbumName;
+
+  /// No description provided for @libraryMenuCopyFieldArtistAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist – Album'**
+  String get libraryMenuCopyFieldArtistAlbum;
+
+  /// No description provided for @libraryMenuCopyFieldArtistName.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist name'**
+  String get libraryMenuCopyFieldArtistName;
+
+  /// No description provided for @libraryMenuCopyFieldPlaylistName.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist name'**
+  String get libraryMenuCopyFieldPlaylistName;
+
+  /// No description provided for @libraryMenuCopyFieldFolderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name'**
+  String get libraryMenuCopyFieldFolderName;
+
+  /// No description provided for @libraryMenuCopyFieldGenreName.
+  ///
+  /// In en, this message translates to:
+  /// **'Genre name'**
+  String get libraryMenuCopyFieldGenreName;
+
+  /// No description provided for @libraryMenuCopyFieldLanguageName.
+  ///
+  /// In en, this message translates to:
+  /// **'Language name'**
+  String get libraryMenuCopyFieldLanguageName;
+
+  /// No description provided for @libraryMenuCopyFieldComposerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Composer name'**
+  String get libraryMenuCopyFieldComposerName;
+
+  /// No description provided for @libraryMenuCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get libraryMenuCopied;
+
+  /// No description provided for @libraryMenuBarNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get libraryMenuBarNext;
+
+  /// No description provided for @libraryMenuBarQueueEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue'**
+  String get libraryMenuBarQueueEnd;
+
+  /// No description provided for @libraryMenuAddToQueueEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to end of queue'**
+  String get libraryMenuAddToQueueEnd;
+
+  /// No description provided for @libraryMenuBarFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite'**
+  String get libraryMenuBarFavorite;
+
+  /// No description provided for @libraryMenuBarFavorited.
+  ///
+  /// In en, this message translates to:
+  /// **'Liked'**
+  String get libraryMenuBarFavorited;
+
+  /// No description provided for @libraryMenuBarFavoriteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Like all'**
+  String get libraryMenuBarFavoriteAll;
+
+  /// No description provided for @libraryMenuBarUnfavoriteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all from favorites'**
+  String get libraryMenuBarUnfavoriteAll;
+
+  /// No description provided for @libraryMenuBarPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get libraryMenuBarPlaylist;
+
+  /// No description provided for @libraryMenuBarSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get libraryMenuBarSelect;
+
+  /// No description provided for @libraryMenuBarDeselect.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect'**
+  String get libraryMenuBarDeselect;
+
+  /// No description provided for @libraryMenuBarNoSelect.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection unavailable here'**
+  String get libraryMenuBarNoSelect;
+
+  /// No description provided for @libraryMenuBarNoFavoriteFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available for folders'**
+  String get libraryMenuBarNoFavoriteFolder;
+
+  /// No description provided for @libraryMenuBarInSelectionBar.
+  ///
+  /// In en, this message translates to:
+  /// **'In the selection bar'**
+  String get libraryMenuBarInSelectionBar;
+
+  /// No description provided for @libraryMenuBarAlreadyFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in Favorites'**
+  String get libraryMenuBarAlreadyFavorites;
+
+  /// No description provided for @libraryMenuBarStatusUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Status unavailable'**
+  String get libraryMenuBarStatusUnknown;
 
   /// No description provided for @libraryMenuAddToPlaylist.
   ///
@@ -2979,12 +3219,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not undo'**
   String get libraryMenuUndoFailed;
-
-  /// No description provided for @libraryMenuPathCopied.
-  ///
-  /// In en, this message translates to:
-  /// **'Path copied'**
-  String get libraryMenuPathCopied;
 
   /// No description provided for @libraryMenuRevealFailed.
   ///
@@ -5244,13 +5478,7 @@ abstract class AppLocalizations {
   /// **'Album cover · {year}'**
   String coverAlbumSubtitleYear(int year);
 
-  /// Action row that opens the photo picker (mobile).
-  ///
-  /// In en, this message translates to:
-  /// **'Choose image…'**
-  String get coverPickMobile;
-
-  /// Action row that opens the file dialog (desktop).
+  /// Action button that opens the image chooser.
   ///
   /// In en, this message translates to:
   /// **'Choose image from device…'**
@@ -18279,18 +18507,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 play} other{{count} plays}}'**
   String onlinePlaysCount(int count);
-
-  /// No description provided for @onlineGoToArtist.
-  ///
-  /// In en, this message translates to:
-  /// **'Go to artist: {name}'**
-  String onlineGoToArtist(String name);
-
-  /// No description provided for @onlineGoToAlbum.
-  ///
-  /// In en, this message translates to:
-  /// **'Go to album: {name}'**
-  String onlineGoToAlbum(String name);
 
   /// No description provided for @onlineStartRadio.
   ///

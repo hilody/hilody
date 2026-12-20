@@ -65,13 +65,9 @@
       }
     }
   },
-  "coverPickMobile": "Choose image…",
-  "@coverPickMobile": {
-    "description": "Action row that opens the photo picker (mobile)."
-  },
   "coverPickDesktop": "Choose image from device…",
   "@coverPickDesktop": {
-    "description": "Action row that opens the file dialog (desktop)."
+    "description": "Action button that opens the image chooser."
   },
   "coverPickedReading": "Reading image…",
   "@coverPickedReading": {

@@ -75,25 +75,31 @@ void main() {
       expect(identical(withSongPageRows(spec), spec), isTrue);
     });
 
-    test('the page group sits right after the "Go to" group', () {
+    test('playlist removal sits last (Group 5) after Advanced; move rows sit first', () {
       final spec = _song();
-      final extra = [_row(MenuItemId.playlistRemove)];
+      final extra = [
+        _row(MenuItemId.playlistMoveUp),
+        _row(MenuItemId.playlistRemove),
+      ];
       final out = withSongPageRows(spec, playlistGroup: extra);
-      expect(out.groups.length, spec.groups.length + 1);
-      expect(out.groups[0], spec.groups[0]);
-      expect(out.groups[1], extra);
-      expect(out.groups.sublist(2), spec.groups.sublist(1));
+      expect(out.groups.first, [extra.first]);
+      expect(out.groups.last, [extra.last]);
       expect(out.queueIds, spec.queueIds);
     });
 
-    test('favoriteRow false drops the heart row only', () {
-      final spec = _song();
+    test('favoriteRow false drops the body heart row when no action bar', () {
+      final spec = withSongPageRows(_song(), queueButtons: false, l10n: l10n);
       final ids = [
         for (final g in spec.groups)
           for (final i in g) i.id,
       ];
       expect(ids, contains(MenuItemId.favorite));
-      final out = withSongPageRows(spec, favoriteRow: false);
+      final out = withSongPageRows(
+        _song(),
+        queueButtons: false,
+        favoriteRow: false,
+        l10n: l10n,
+      );
       final left = [
         for (final g in out.groups)
           for (final i in g) i.id,
