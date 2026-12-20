@@ -21,25 +21,31 @@ const double _dialogWidth = 780;
 /// the sources that are on at once; the ones that are off are asked only when
 /// the user taps Tìm.
 ///
-/// [onBack] runs after ← (also Back, Esc and Huỷ) closed the picker: it opens
-/// "Lời cho bài này" again; without it they only close. ✕ closes for good.
+/// [onBack] runs when the user taps ← (and also on Back / Esc when not
+/// [stacked]): it opens "Lời cho bài này" again; without it they only close.
+/// When [stacked] is true (opened as a child of a song menu), ← invokes
+/// [onBack] directly to replace this sheet in place without un-receding the
+/// menu, while Back, Esc, ✕ and tapping outside return to the menu.
 /// [use] is what "Dùng lời này" does with the chosen result; the default
 /// keeps it as the song's own copy. With [followsPlaying], a track change or
 /// playback stop closes the picker once. While any route covers it (including
 /// the sources page), it waits until uncovered. A choice returned from the
 /// preview still applies to the original [trackId] even after a track change.
-Future<void> showLyricsPicker(
+Future<PickedLyrics?> showLyricsPicker(
   BuildContext context,
   TrackId trackId, {
   VoidCallback? onBack,
   PickerUse? use,
   bool followsPlaying = false,
+  bool stacked = false,
+  bool replace = false,
 }) {
   Widget content(BuildContext _) => LyricsPickerHost(
     trackId: trackId,
     onBack: onBack,
     use: use,
     followsPlaying: followsPlaying,
+    stacked: stacked,
   );
   return showKSheet<PickedLyrics>(
     context,
@@ -47,6 +53,8 @@ Future<void> showLyricsPicker(
     maxHeightFraction: 1,
     useRootNavigator: true,
     fixedHeight: true,
+    stacked: stacked,
+    replace: replace,
     builder: content,
   );
 }
@@ -60,12 +68,14 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
     this.onBack,
     this.use,
     this.followsPlaying = false,
+    this.stacked = false,
   });
 
   final TrackId trackId;
   final VoidCallback? onBack;
   final PickerUse? use;
   final bool followsPlaying;
+  final bool stacked;
 
   @override
   ConsumerState<LyricsPickerHost> createState() => _LyricsPickerHostState();
@@ -74,6 +84,7 @@ class LyricsPickerHost extends ConsumerStatefulWidget {
 class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
     with KModalCloseOnce<LyricsPickerHost> {
   bool _trackChanged = false;
+  bool _replacing = false;
 
   @override
   void initState() {
@@ -91,6 +102,12 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
 
   void _back() {
     final onBack = widget.onBack;
+    if (widget.stacked) {
+      if (closing || _replacing || onBack == null) return;
+      _replacing = true;
+      onBack();
+      return;
+    }
     if (!requestModalClose()) return;
     if (onBack == null) return;
     // After the pop has started: the next modal opens over the same
@@ -123,10 +140,11 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
       back: _back,
       pick: _pick,
     );
-    // Back and Esc do what ← does (the way back to "Lời cho bài này"); ✕ and
-    // "Dùng lời này" close it for good. Without a way back they just close.
+    // When stacked over a menu, Back / Esc / scrim pop the picker back to the
+    // menu while ← replaces it with "Lời cho bài này". Standalone Back / Esc
+    // mirror ← when [onBack] is given.
     return PopScope(
-      canPop: widget.onBack == null || closing,
+      canPop: widget.stacked || widget.onBack == null || closing,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },

@@ -53,11 +53,11 @@ sealed class MenuAction {
     Future<void> Function(BuildContext context) run,
   ) = RunAction;
 
-  /// Like [run], but for a dialog that opens OVER the menu: the menu stays
-  /// open underneath, and [run] reports whether it finished its job
-  /// (true = the menu closes too; false = back to the menu). Only a header
-  /// action ([MenuHeader.action]) honours it; elsewhere it behaves as [run]
-  /// after the menu has closed.
+  /// Like [run], but for a modal that opens OVER the menu: the menu stays
+  /// open underneath (receding on mobile when the modal opens stacked), and
+  /// [run] reports whether it finished its job (true = the menu closes too;
+  /// false = back to the menu). Supported on both header actions
+  /// ([MenuHeader.action]) and menu rows.
   const factory MenuAction.runOver(
     Future<bool> Function(BuildContext context) run,
   ) = RunOverAction;

@@ -1,0 +1,266 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/library/ui/menus/menu_header.dart';
+import 'package:hilody/src/library/ui/menus/menu_origin.dart';
+import 'package:hilody/src/library/ui/menus/open_menu.dart';
+import 'package:hilody/src/library/ui/menus/song_menu.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/state/lyrics_choice_commands.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_for_track_modal.dart';
+import 'package:hilody/src/lyrics/ui/picker/lyrics_picker.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/file_manager_provider.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/k_sheet_stack.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../lyrics/ui/online/modal_harness.dart'
+    show RecordingChoiceCommands, RecordingOnlineCommands;
+import '../../../lyrics/ui/online/online_ui_overrides.dart'
+    show lyricsSource, onlineUiOverrides;
+import '../../../lyrics/ui/picker/picker_harness.dart'
+    show SearchScript, candidate, pickerOverrides, results, settle;
+import '../../../support/memory_settings_store.dart';
+import 'menu_fakes.dart';
+import 'menu_fixtures.dart';
+import 'menu_pump.dart';
+
+Future<({BuildContext context, RecordingOnlineCommands online})> _pumpHost(
+  WidgetTester tester, {
+  Size size = const Size(400, 800),
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+
+  final online = RecordingOnlineCommands();
+  final choices = RecordingChoiceCommands();
+  final script = SearchScript()
+    ..enabled = ['lrclib']
+    ..answers['*'] = {
+      'lrclib': results([candidate('lrclib', 'r1', title: 'Found Song')]),
+    };
+
+  late BuildContext hostContext;
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, _) {
+          hostContext = context;
+          return const Scaffold(body: Center(child: Text('library screen')));
+        },
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        musicFoldersProvider.overrideWith((ref) => Stream.value(const [])),
+        fileManagerProvider.overrideWithValue(FakeFileManager()),
+        trackLyricsProvider.overrideWith((ref, id) => const LyricsNone()),
+        playingLyricsProvider.overrideWith((ref) => PlayingLyrics.none),
+        lyricsChoiceCommandsProvider.overrideWithValue(choices),
+        ...onlineUiOverrides(sources: [lyricsSource('lrclib', name: 'LRCLIB')]),
+        ...pickerOverrides(script: script, online: online),
+      ],
+      child: MaterialApp.router(
+        theme: buildHilodyTheme(brightness: Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  return (context: hostContext, online: online);
+}
+
+Future<void> _openSongMenu(BuildContext context) => openMenu(
+  context,
+  (_, e) async => buildSongMenu(
+    SongMenuData(
+      info: trackInfo(),
+      links: trackLinks(),
+      favorite: false,
+      selected: false,
+      openLyrics: (ctx) => showLyricsForTrack(
+        ctx,
+        const TrackId(1),
+        followsPlaying: false,
+        stacked: true,
+      ),
+    ),
+    const MenuOrigin.list(),
+    e,
+  ),
+);
+
+void main() {
+  testWidgets(
+    '14: song menu Lyrics source stacks modal over receding menu and closes back to menu',
+    (tester) async {
+      final host = await _pumpHost(tester);
+      unawaited(_openSongMenu(host.context));
+      await pumpMenu(tester);
+
+      final sheets = find.byType(BottomSheet);
+      expect(sheets, findsOneWidget);
+      final menuBefore = tester.getRect(sheets.first);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+
+      // Lyrics modal opens stacked over the song menu; menu recedes to 0.9.
+      expect(sheets, findsNWidgets(2));
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      final receded = tester.getRect(sheets.first);
+      final childRect = tester.getRect(sheets.last);
+      expect(
+        receded.width,
+        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+      );
+      expect(receded.top, closeTo(childRect.top - KModal.sheetPeekHeight, 1.0));
+
+      // Closing lyrics modal returns to menu at scale 1.0.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(sheets, findsOneWidget);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      final restored = tester.getRect(sheets.first);
+      expect(restored.width, closeTo(menuBefore.width, 0.5));
+      expect(restored.top, closeTo(menuBefore.top, 0.5));
+    },
+  );
+
+  testWidgets(
+    '15: lyrics modal from menu -> Find lyrics online keeps menu receded; <- returns to modal, Back returns to menu, Use closes both',
+    (tester) async {
+      final host = await _pumpHost(tester);
+      unawaited(_openSongMenu(host.context));
+      await pumpMenu(tester);
+
+      final sheets = find.byType(BottomSheet);
+      final menuBefore = tester.getRect(sheets.first);
+
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      expect(sheets, findsNWidgets(2));
+      final menuRoute =
+          ModalRoute.of(tester.element(find.byType(MenuHeaderView)))!
+              as KStackedSheetRoute;
+      expect(menuRoute.recedeProgress, 1.0);
+
+      // Tap "Find lyrics online…": picker replaces lyrics modal in place,
+      // menu stays continuously receded without flickering back to 0.
+      await tester.tap(find.text('Find lyrics online…'));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(menuRoute.recedeProgress, 1.0);
+        expect(menuRoute.recedeOpacity, 1.0);
+      }
+      await settle(tester);
+
+      expect(sheets, findsNWidgets(2));
+      expect(find.byType(LyricsPickerHost), findsOneWidget);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+      );
+
+      // Tapping ← in picker replaces picker back with "Lyrics for this song"
+      // without un-receding the menu.
+      await tester.tap(find.byIcon(KIcons.back));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(menuRoute.recedeProgress, 1.0);
+        expect(menuRoute.recedeOpacity, 1.0);
+      }
+      await tester.pumpAndSettle();
+
+      expect(sheets, findsNWidgets(2));
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      expect(find.byType(LyricsPickerHost), findsNothing);
+
+      // Open picker again, then press system Back -> returns to menu!
+      await tester.tap(find.text('Find lyrics online…'));
+      await settle(tester);
+      expect(find.byType(LyricsPickerHost), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(sheets, findsOneWidget);
+      expect(find.byType(LyricsPickerHost), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsNothing);
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuBefore.width, 0.5),
+      );
+
+      // Open picker once more and pick "Use these lyrics" -> saves & closes
+      // both picker and menu (same outcome relative to library screen).
+      await tester.tap(find.text('Lyrics source'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find lyrics online…'));
+      await settle(tester);
+      await tester.tap(find.text('Found Song'));
+      await settle(tester);
+      await tester.tap(find.text('Use these lyrics'));
+      await tester.pumpAndSettle();
+
+      expect(host.online.calls, ['keep:1:lrclib:r1:LRCLIB']);
+      expect(sheets, findsNothing);
+      expect(find.byType(MenuHeaderView), findsNothing);
+      expect(find.text('library screen'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    '16: standalone showLyricsForTrack (not from menu) opens with light scrim and no menu route',
+    (tester) async {
+      final host = await _pumpHost(tester);
+      unawaited(
+        showLyricsForTrack(
+          host.context,
+          const TrackId(1),
+          followsPlaying: true,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.byType(MenuHeaderView), findsNothing);
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      final barrier = tester
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .last;
+      expect(barrier.color?.a ?? 0, closeTo(KModalScrim.light, 0.01));
+
+      // Standalone picker Back still returns to "Lyrics for this song".
+      await tester.tap(find.text('Find lyrics online…'));
+      await settle(tester);
+      expect(find.byType(LyricsPickerHost), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(LyricsForTrackBody), findsOneWidget);
+      expect(find.byType(MenuHeaderView), findsNothing);
+    },
+  );
+}

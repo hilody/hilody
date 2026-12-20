@@ -127,7 +127,7 @@ Future<MenuSpec> songMenuSpec(
   MenuEnv env,
   TrackInfo info,
   MenuOrigin origin, {
-  Future<void> Function(BuildContext context)? openLyrics,
+  Future<bool> Function(BuildContext context)? openLyrics,
   bool useActionBar = true,
 }) async {
   final db = container.read(appDatabaseProvider);

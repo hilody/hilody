@@ -101,7 +101,10 @@ class _Entry implements SongLyricsEntry {
   }
 
   @override
-  Future<void> open(BuildContext context, id) async => opened.add(id.value);
+  Future<bool> open(BuildContext context, id) async {
+    opened.add(id.value);
+    return false;
+  }
 }
 
 void main() {
@@ -273,7 +276,8 @@ void main() {
     expect(find.text('Coming soon'), findsWidgets);
     await tester.tap(find.text('Edit song info'));
     await pumpMenu(tester);
-    expect(_sheet(), findsOneWidget);
+    // Root sheet + stacked Advanced sub-sheet stay open when tapping a soon row.
+    expect(_sheet(), findsNWidgets(2));
     expect(playback.calls, isEmpty);
     await unmountApp(tester);
   });
@@ -404,7 +408,8 @@ void main() {
     await tester.tap(find.text('Lyrics source'));
     await pumpMenu(tester);
     expect(entry.opened, hasLength(1));
-    expect(_sheet(), findsNothing);
+    // Lyrics source runs over the menu: returning false leaves the menu open.
+    expect(_sheet(), findsOneWidget);
     await unmountApp(tester);
   });
 

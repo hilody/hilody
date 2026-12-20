@@ -177,7 +177,7 @@ Future<void> _open(
   }
 }
 
-Future<void> _openLyricsOfPlaying(
+Future<bool> _openLyricsOfPlaying(
   BuildContext context,
   ProviderContainer container,
 ) async {
@@ -187,9 +187,9 @@ Future<void> _openLyricsOfPlaying(
       context,
       AppLocalizations.of(context).libraryNotFoundMessage,
     );
-    return;
+    return false;
   }
-  await showLyricsForTrack(context, id, followsPlaying: true);
+  return showLyricsForTrack(context, id, followsPlaying: true, stacked: true);
 }
 
 Future<void> _openTranslateOfPlaying(

@@ -15,31 +15,122 @@ import 'picker/lyrics_picker.dart';
 /// With [followsPlaying] it closes, once, when the playing track changes or
 /// playback stops (the Now Playing entry points). Without it the modal stays
 /// on [id] (a song menu). Esc, Back, the close button and the scrim close it.
-Future<void> showLyricsForTrack(
+///
+/// When [stacked] is true (opened from a song menu), the sheet opens stacked
+/// over the menu (the menu recedes behind it on mobile), "Tìm lời trực tuyến…"
+/// replaces the modal in place with the lyrics picker so the menu stays receded
+/// without flickering, `←` replaces back to this modal, and Back/Close returns
+/// to the menu. Resolves to `true` when the caller should also close the menu
+/// underneath (the user picked online lyrics with "Dùng" or opened Lyrics
+/// settings), and `false` otherwise.
+Future<bool> showLyricsForTrack(
   BuildContext context,
   TrackId id, {
   bool followsPlaying = false,
+  bool stacked = false,
 }) {
-  Widget content(BuildContext _) =>
-      _LyricsForTrackModal(trackId: id, followsPlaying: followsPlaying);
-  return showKSheet<void>(
+  if (!stacked) {
+    return showKSheet<void>(
+      context,
+      maxWidth: KLayout.dialog,
+      // Only the sheet has an 85% cap. The desktop card fits its content.
+      desktopMaxHeight: double.infinity,
+      useRootNavigator: true,
+      builder: (_) =>
+          _LyricsForTrackModal(trackId: id, followsPlaying: followsPlaying),
+    ).then((_) => false);
+  }
+  return _showStackedLyricsForTrack(
     context,
-    maxWidth: KLayout.dialog,
-    // Only the sheet has an 85% cap. The desktop card fits its content.
-    desktopMaxHeight: double.infinity,
-    useRootNavigator: true,
-    builder: content,
+    id,
+    followsPlaying: followsPlaying,
   );
+}
+
+enum _StackedModalExit { openSettings }
+
+Future<bool> _showStackedLyricsForTrack(
+  BuildContext context,
+  TrackId id, {
+  required bool followsPlaying,
+}) {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  final done = Completer<bool>();
+
+  void finish(bool closeMenu) {
+    if (!done.isCompleted) done.complete(closeMenu);
+  }
+
+  late void Function({required bool replace}) openModal;
+  late void Function({required bool replace}) openPicker;
+
+  openModal = ({required bool replace}) {
+    if (!navigator.mounted) {
+      finish(false);
+      return;
+    }
+    var replaced = false;
+    unawaited(
+      showKSheet<_StackedModalExit>(
+        navigator.context,
+        maxWidth: KLayout.dialog,
+        desktopMaxHeight: double.infinity,
+        useRootNavigator: true,
+        stacked: true,
+        replace: replace,
+        builder: (_) => _LyricsForTrackModal(
+          trackId: id,
+          followsPlaying: followsPlaying,
+          onFindOnlineStacked: () {
+            replaced = true;
+            openPicker(replace: true);
+          },
+        ),
+      ).then((exit) {
+        if (replaced) return;
+        finish(exit == _StackedModalExit.openSettings);
+      }),
+    );
+  };
+
+  openPicker = ({required bool replace}) {
+    if (!navigator.mounted) {
+      finish(false);
+      return;
+    }
+    var replaced = false;
+    unawaited(
+      showLyricsPicker(
+        navigator.context,
+        id,
+        followsPlaying: followsPlaying,
+        stacked: true,
+        replace: replace,
+        onBack: () {
+          replaced = true;
+          openModal(replace: true);
+        },
+      ).then((picked) {
+        if (replaced) return;
+        finish(picked != null);
+      }),
+    );
+  };
+
+  openModal(replace: false);
+  return done.future;
 }
 
 class _LyricsForTrackModal extends ConsumerStatefulWidget {
   const _LyricsForTrackModal({
     required this.trackId,
     required this.followsPlaying,
+    this.onFindOnlineStacked,
   });
 
   final TrackId trackId;
   final bool followsPlaying;
+  final VoidCallback? onFindOnlineStacked;
 
   @override
   ConsumerState<_LyricsForTrackModal> createState() =>
@@ -48,6 +139,8 @@ class _LyricsForTrackModal extends ConsumerStatefulWidget {
 
 class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
     with KModalCloseOnce<_LyricsForTrackModal> {
+  bool _openingPicker = false;
+
   @override
   void initState() {
     super.initState();
@@ -61,10 +154,18 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
     }
   }
 
-  /// "Tìm lời trực tuyến…": the modal closes and the picker opens in its
-  /// place; ← of the picker opens this modal again. The navigator's context
-  /// is kept because this one is gone once the modal pops.
+  /// "Tìm lời trực tuyến…": in stacked mode replaces this sheet in place with
+  /// the picker so the parent menu stays receded; standalone closes and opens
+  /// the picker in its place with ← reopening this modal.
   void _openPicker() {
+    if (closing) return;
+    final stackedOpen = widget.onFindOnlineStacked;
+    if (stackedOpen != null) {
+      if (_openingPicker) return;
+      _openingPicker = true;
+      stackedOpen();
+      return;
+    }
     final navigator = Navigator.of(context);
     final id = widget.trackId;
     final follows = widget.followsPlaying;
@@ -99,6 +200,9 @@ class _LyricsForTrackModalState extends ConsumerState<_LyricsForTrackModal>
       trackId: widget.trackId,
       close: requestModalClose,
       onFindOnline: _openPicker,
+      onOpenSettings: widget.onFindOnlineStacked == null
+          ? null
+          : () => requestModalClose(_StackedModalExit.openSettings),
     ),
   );
 }

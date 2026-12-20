@@ -72,7 +72,7 @@ MenuSpec buildOnlineSongMenuSpec({
   required MenuEnv env,
   bool inLibrary = false,
   String? lyricsLabel,
-  Future<void> Function(BuildContext context)? openLyrics,
+  Future<bool> Function(BuildContext context)? openLyrics,
   bool useActionBar = true,
 }) {
   final l10n = env.l10n;

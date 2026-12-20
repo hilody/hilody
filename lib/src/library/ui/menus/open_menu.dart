@@ -53,7 +53,7 @@ Future<void> openSongMenu(
   List<MenuItemSpec> leadingGroup = const [],
   MenuItemSpec? selectReplacement,
   List<MenuItemSpec> tailGroup = const [],
-  Future<void> Function(BuildContext context)? openLyrics,
+  Future<bool> Function(BuildContext context)? openLyrics,
 }) => presentMenu(
   context,
   (container, env) async => withSongPageRows(

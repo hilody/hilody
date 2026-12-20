@@ -31,7 +31,7 @@ MenuSpec _menu({
   bool canReveal = true,
   bool trash = false,
   String? lyricsLabel,
-  Future<void> Function(BuildContext)? openLyrics,
+  Future<bool> Function(BuildContext)? openLyrics,
   bool useActionBar = true,
 }) => buildSongMenu(
   SongMenuData(
@@ -114,7 +114,7 @@ void main() {
   test(
     'rows of a song in a list follow canonical order with sticky action bar',
     () {
-      final spec = _menu(openLyrics: (_) async {});
+      final spec = _menu(openLyrics: (_) async => false);
       expect(rowIds(spec.groups), [
         MenuItemId.lyrics,
         MenuItemId.goTo,
@@ -139,7 +139,7 @@ void main() {
   );
 
   test('without action bar (Queue/NP), Save and Select stay in body', () {
-    final spec = _menu(openLyrics: (_) async {}, useActionBar: false);
+    final spec = _menu(openLyrics: (_) async => false, useActionBar: false);
     expect(rowIds(spec.groups), [
       MenuItemId.favorite,
       MenuItemId.playlist,
@@ -166,7 +166,7 @@ void main() {
         links: trackLinks(artists: const [], album: null, folder: ''),
         favorite: true,
         selected: false,
-        openLyrics: (_) async {},
+        openLyrics: (_) async => false,
       ),
       const MenuOrigin.list(),
       env(),
@@ -312,7 +312,7 @@ void main() {
           favorite: false,
           selected: false,
           inLibrary: true,
-          openLyrics: (_) async {},
+          openLyrics: (_) async => false,
         ),
         const MenuOrigin.list(),
         env(),
@@ -387,12 +387,13 @@ void main() {
   });
 
   test('the lyrics source row lives in Group 3 when active', () {
-    Future<void> open(BuildContext _) async {}
+    Future<bool> open(BuildContext _) async => false;
     final spec = _menu(lyricsLabel: 'Lyrics in tag · Synced', openLyrics: open);
     expect(spec.groups.first.map((i) => i.id), [MenuItemId.lyrics]);
     final row = rowOf(spec, MenuItemId.lyrics);
     expect(row.title, 'Lyrics source');
     expect(row.subtitle, 'Lyrics in tag · Synced');
+    expect(row.action, isA<RunOverAction>());
     expect(row.soon, isFalse);
     expect(row.active, isTrue);
   });
@@ -406,7 +407,7 @@ void main() {
 
   test('on a playlist page the removal sits last (Group 5) after Advanced', () {
     final spec = withSongPageRows(
-      _menu(openLyrics: (_) async {}),
+      _menu(openLyrics: (_) async => false),
       l10n: l10n,
       playlistGroup: [
         const MenuItemSpec(

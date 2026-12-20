@@ -47,9 +47,10 @@ class SongMenuData {
   /// Subtitle of the "Lyrics source" row; null when not known.
   final String? lyricsLabel;
 
-  /// Opens the lyrics modal of the song; null without a lyrics module (the
-  /// row is then a soon row inside Advanced).
-  final Future<void> Function(BuildContext context)? openLyrics;
+  /// Opens the lyrics modal of the song over the open menu; null without a
+  /// lyrics module (the row is then a soon row inside Advanced). Returns true
+  /// when the menu underneath should close too.
+  final Future<bool> Function(BuildContext context)? openLyrics;
 
   /// What the source of an online song says (state, pages, web link); null
   /// for a local song and before the app supplied it.

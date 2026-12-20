@@ -279,12 +279,6 @@ KMenuRow _row(
           runner.run(MenuAction.favorite(action.ids, on: !favorite.value)),
     );
   }
-  // Over-the-menu actions are header-only until KLayeredMenu rows support
-  // them; on a row the menu would close first, the opposite of the intent.
-  assert(
-    action is! RunOverAction,
-    'MenuAction.runOver is only supported on the menu header',
-  );
   final trailing = item.trailing;
   final cover = item.cover;
   return KMenuRow(
@@ -300,7 +294,10 @@ KMenuRow _row(
             dimension: 40,
             radius: BorderRadius.circular(8),
           ),
-    onTap: action == null ? null : () => runner.run(action),
+    onTap: action == null || action is RunOverAction
+        ? null
+        : () => runner.run(action),
+    onRunOver: action is RunOverAction ? () => runner.runOver(action) : null,
     opens: pageOf(item.page),
     chips: [
       for (final chip in item.chips)
