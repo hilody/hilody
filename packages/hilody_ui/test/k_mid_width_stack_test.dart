@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody_ui/src/widgets/info/k_overlay_page_frames.dart';
+import 'package:hilody_ui/src/widgets/k_sheet_stack.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _midWidth = Size(800, 900);
@@ -197,6 +198,58 @@ void main() {
       );
     }
   }
+
+  testWidgets('F5-3 standalone stacked sheet lends one scrim to dialog', (
+    t,
+  ) async {
+    final ctx = await _pumpMidHost(t);
+    unawaited(
+      showKSheet<void>(
+        ctx,
+        stacked: true,
+        builder: (_) => const SizedBox(height: 300),
+      ),
+    );
+    await t.pumpAndSettle();
+    unawaited(
+      showKDialog<void>(
+        ctx,
+        builder: (_) => const AlertDialog(title: Text('New')),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(find.text('New'), findsOneWidget);
+    expect(_darkScrimCount(t), 1);
+  });
+
+  testWidgets('F5-4 leaving sheet does not lend scrim', (t) async {
+    final ctx = await _pumpMidHost(t);
+    final controller = AnimationController(
+      vsync: t,
+      duration: const Duration(milliseconds: 240),
+      reverseDuration: const Duration(milliseconds: 240),
+    );
+    final route = KStackedSheetRoute<void>(
+      scheme: Theme.of(ctx).colorScheme,
+      transitionAnimationController: controller,
+      builder: (_) => const SizedBox(height: 300),
+    );
+    Navigator.of(ctx).push(route);
+    await t.pumpAndSettle();
+    unawaited(
+      showKDialog<void>(
+        ctx,
+        builder: (_) => const AlertDialog(title: Text('New')),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(_darkScrimCount(t), 1);
+    route.transitionAnimationController!.reverse();
+    await t.pump(const Duration(milliseconds: 16));
+    expect(_darkScrimCount(t), 2);
+    controller.stop();
+    controller.dispose();
+  });
 
   testWidgets('F4-1 box, menu, picker, dialog share one scrim across resize', (
     t,
