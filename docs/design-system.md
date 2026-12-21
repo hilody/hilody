@@ -109,9 +109,9 @@ from `package:hilody/`. General Dart rules live in
   - **Mobile bottom sheets** (`showKSheet`, picker frames, menus and
     `showKAdaptiveSheet`) measure the grip, body and bottom padding together.
     Let a short body shrink-wrap. Pin the header and footer around a flexible,
-    scrollable list. The sheet fits content through 85% of the window height.
-    Longer sheets open at 60% and can expand to 32 dp below the status bar,
-    subject to the stacked child cap above. If 60% cannot fit the 24 dp grip
+    scrollable list. The sheet fits content through 60% of the window height.
+    Longer sheets open at 60% and can expand to their content, at most to
+    32 dp below the status bar, subject to the stacked child cap above. If 60% cannot fit the 24 dp grip
     plus 304 scaled dp for the header, three rows and footer, or would reach
     the cap, only the full stop is available. A busy or non-draggable long
     sheet uses full height while the list remains scrollable.
@@ -125,8 +125,8 @@ from `package:hilody/`. General Dart rules live in
       Scrolling the list first rules out dismissal by speed alone.
       Inertia, wheel input and focus changes leave the stop alone.
       The grip exposes expand or collapse alongside dismiss.
-    - Window changes preserve the selected stop. Keyboard-aware sheets use
-      the full cap while the keyboard is visible and restore the stop on
+    - Window changes preserve the selected stop. Keyboard-aware sheets rise
+      by the keyboard height, up to the full cap, and return to the stop on
       close. Late content waits for the finger to lift before entering
       two-stop mode and chooses a stop at least as high as the current sheet.
       Set `keepHeight: true` only for in-place navigation such as folder

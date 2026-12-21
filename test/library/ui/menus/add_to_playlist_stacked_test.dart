@@ -19,6 +19,7 @@ import 'package:hilody/src/library/ui/saved_queues/saved_queue_menu.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/k_sheet_grip.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,19 +68,24 @@ List<ModalBarrier> _dimBarriers(WidgetTester tester) => tester
 void main() {
   setUpAll(() => initializeDateFormatting('en'));
 
-  testWidgets('M3 song menu fits the content and caps it after rotation', (
-    tester,
-  ) async {
-    await _pump(tester, width: 360, height: 640);
-    await tester.tap(_firstMore());
-    await pumpMenu(tester);
-    final sheet = find.byType(BottomSheet);
-    expect(tester.getSize(sheet).height, 408);
-    tester.view.physicalSize = const Size(873, 393);
-    await tester.pumpAndSettle();
-    expect(tester.getSize(sheet).height, 361);
-    expect(find.text('Playlist').hitTestable(), findsOneWidget);
-  });
+  testWidgets(
+    'M3 song menu opens at 60 %, grows to its content, caps after rotation',
+    (tester) async {
+      await _pump(tester, width: 360, height: 640);
+      await tester.tap(_firstMore());
+      await pumpMenu(tester);
+      final sheet = find.byType(BottomSheet);
+      // Its content needs 408: opens at 60 %, a pull shows all of it.
+      expect(tester.getSize(sheet).height, 384);
+      await tester.fling(find.byType(KSheetGrip), const Offset(0, -60), 1500);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(sheet).height, 408);
+      tester.view.physicalSize = const Size(873, 393);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(sheet).height, 361);
+      expect(find.text('Playlist').hitTestable(), findsOneWidget);
+    },
+  );
 
   testWidgets(
     '1c mobile: Playlist action bar opens stacked over menu, New playlist stacks over picker, Back returns to menu, Add closes all',
@@ -338,6 +344,8 @@ void main() {
       await pumpMenu(tester);
       expect(find.byType(BottomSheet), findsOneWidget);
 
+      await tester.ensureVisible(find.text('Advanced'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Advanced'));
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsNWidgets(2));

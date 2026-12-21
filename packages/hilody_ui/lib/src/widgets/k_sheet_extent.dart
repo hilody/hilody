@@ -238,12 +238,13 @@ class _RenderSheetExtent extends RenderProxyBox {
     // The route SafeArea already removed the status bar from constraints.
     final full = math.max(0.0, math.min(g.ceiling, constraints.maxHeight - 32));
     final low = g.window.height * .60;
-    final fit = math.min(full, g.window.height * .85);
+    // Content up to the low stop is shown whole; longer opens at the low stop.
+    final fit = math.min(full, low);
     final single = low < g.minimum || low >= full;
     final typing = _keyboard > 0;
     c._deferred = null;
     if (!_long && !typing) {
-      // Probe just past the inclusive 85% boundary.
+      // Probe just past the inclusive 60% boundary.
       final measured = _measure(math.min(full, fit + precisionErrorTolerance));
       if (measured > fit || measured == full) {
         if (c._held && _previous != null) {

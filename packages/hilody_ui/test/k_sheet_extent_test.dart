@@ -377,11 +377,11 @@ void main() {
       variant: _both,
     );
   }
-  testWidgets('2.1 exactly 85 percent still fits', (t) async {
-    await _open(t, SizedBox(height: 873 * .85 - 32));
-    expect(_height(t), closeTo(873 * .85, .01));
+  testWidgets('2.1 exactly 60 percent still fits', (t) async {
+    await _open(t, SizedBox(height: 873 * .6 - 32));
+    expect(_height(t), closeTo(873 * .6, .01));
   });
-  for (final initial in [300.0, 600.0]) {
+  for (final initial in [300.0, 480.0]) {
     testWidgets('2.7 arriving while held at $initial waits then grows', (
       t,
     ) async {
@@ -401,7 +401,7 @@ void main() {
       await t.pumpAndSettle();
       expect(_top(t), closeTo(held, .01));
       await _release(t, g);
-      expect(_height(t), closeTo(initial < 500 ? 873 * .6 : 817, .01));
+      expect(_height(t), closeTo(873 * .6, .01));
     }, variant: _both);
   }
   testWidgets('2.3 another list ending cannot release a held list', (t) async {
@@ -530,7 +530,7 @@ void main() {
         builder: (_, n, _) => _body(count: n),
       ),
     );
-    for (final (n, height) in [(3, 256.0), (11, 640.0), (60, 817.0)]) {
+    for (final (n, height) in [(3, 256.0), (8, 496.0), (60, 873 * .6)]) {
       count.value = n;
       await t.pumpAndSettle();
       expect(_height(t), closeTo(height, .01));
@@ -657,9 +657,9 @@ void main() {
       );
       c.jumpTo(300);
       await t.pump();
-      count.value = 11;
+      count.value = 8;
       await t.pumpAndSettle();
-      expect(_height(t), closeTo(640, .01));
+      expect(_height(t), closeTo(496, .01));
       expect(c.position.maxScrollExtent, 0);
       count.value = 40;
       await t.pumpAndSettle();
@@ -670,9 +670,9 @@ void main() {
     });
 
     testWidgets('medium content fits again after turning the phone', (t) async {
-      await _open(t, _body(count: 7), size: _small);
+      await _open(t, _body(count: 5), size: _small);
       final height = _height(t);
-      expect(height, 448);
+      expect(height, 352);
       for (final size in [_wide, _small]) {
         t.view.physicalSize = size;
         await t.pumpAndSettle();
@@ -702,7 +702,7 @@ void main() {
     ) async {
       final count = ValueNotifier(60);
       addTearDown(count.dispose);
-      for (final (list, rows) in [(true, 3), (false, 3), (true, 11)]) {
+      for (final (list, rows) in [(true, 3), (false, 3), (true, 8)]) {
         count.value = 60;
         await _open(
           t,
@@ -737,12 +737,12 @@ void main() {
         ),
       );
       final g = await t.startGesture(t.getCenter(_grip));
-      count.value = 11;
+      count.value = 8;
       await t.pumpAndSettle();
       expect(_height(t), closeTo(873 * .6, .01));
       await g.up();
       await t.pumpAndSettle();
-      expect(_height(t), 640);
+      expect(_height(t), 496);
     });
 
     testWidgets('a screen reader scroll with a finger resting on the grip', (

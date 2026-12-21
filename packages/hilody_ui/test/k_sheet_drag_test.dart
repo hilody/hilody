@@ -183,7 +183,7 @@ void main() {
         await _open(
           tester,
           SizedBox(
-            height: 600,
+            height: 440,
             child: _rows(controller: controller, physics: physics),
           ),
         );
@@ -247,7 +247,7 @@ void main() {
       addTearDown(controller.dispose);
       await _open(
         tester,
-        SizedBox(height: 600, child: _rows(controller: controller)),
+        SizedBox(height: 440, child: _rows(controller: controller)),
       );
       final gesture = await _grab(tester, find.text('row 8'));
       await _move(tester, gesture, 30);
@@ -494,7 +494,7 @@ void main() {
       addTearDown(controller.dispose);
       await _open(
         tester,
-        SizedBox(height: 600, child: _rows(controller: controller)),
+        SizedBox(height: 440, child: _rows(controller: controller)),
       );
       final top = _top(tester);
       final mouse = TestPointer(1, PointerDeviceKind.mouse);
@@ -503,11 +503,11 @@ void main() {
       await tester.pump();
       expect(controller.offset, 0);
       expect(_top(tester), closeTo(top, .01));
-      await Scrollable.ensureVisible(
+      Scrollable.ensureVisible(
         tester.element(find.text('row 9')),
         duration: const Duration(milliseconds: 100),
         alignment: 1,
-      ).timeout(Duration.zero, onTimeout: () {});
+      ).ignore();
       await tester.pumpAndSettle();
       expect(_top(tester), closeTo(top, .01));
     });
@@ -734,7 +734,7 @@ void main() {
                 itemBuilder: (_, i) => Text('chip $i'),
               ),
             ),
-            SizedBox(height: 420, child: _rows()),
+            SizedBox(height: 360, child: _rows()),
           ],
         ),
       );
