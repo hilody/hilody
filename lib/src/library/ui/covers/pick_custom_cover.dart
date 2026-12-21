@@ -69,7 +69,6 @@ Future<Object?> _open(
     itemKey: itemKey,
     messenger: messenger,
     texts: texts,
-    fixedHeight: kHostIsSheet(context),
     formMode: formMode,
     draft: draft,
   );
@@ -77,8 +76,8 @@ Future<Object?> _open(
     context,
     maxWidth: KLayout.dialogWide,
     desktopMaxHeight: 760,
-    fixedHeight: true,
-    maxHeightFraction: 0.94,
+    // The footer stays put when the preview or the suggestions change.
+    keepHeight: true,
     useRootNavigator: true,
     stacked: stacked,
     builder: (_) => Builder(builder: dialog),

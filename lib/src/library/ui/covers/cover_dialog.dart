@@ -20,7 +20,6 @@ import 'cover_small_image_card.dart';
 /// outlives this route and reports on [messenger]. Form mode: Chọn pops a
 /// [CoverDraft] and writes nothing. [messenger] and [texts] are taken from the
 /// root before the route opens, so they stay valid after it closes.
-/// [fixedHeight] fills the sheet's height instead of fitting the content.
 class CoverDialog extends ConsumerStatefulWidget {
   const CoverDialog({
     super.key,
@@ -28,7 +27,6 @@ class CoverDialog extends ConsumerStatefulWidget {
     required this.itemKey,
     required this.messenger,
     required this.texts,
-    required this.fixedHeight,
     this.formMode = false,
     this.draft,
   });
@@ -37,7 +35,6 @@ class CoverDialog extends ConsumerStatefulWidget {
   final String itemKey;
   final ScaffoldMessengerState messenger;
   final CoverTexts texts;
-  final bool fixedHeight;
   final bool formMode;
   final CoverDraft? draft;
 
@@ -124,12 +121,12 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
     });
     final ctl = _ctl;
     final picked = s.chosenPicked?.preview;
-    // Slivers: the album rows are built lazily. The desktop dialog fits its
-    // content (shrink-wrapped) until the list is expanded, then it fills the
-    // room it has and scrolls.
+    // Slivers: the album rows are built lazily. The body fits its content
+    // (shrink-wrapped) until the list is expanded, then it fills the room it
+    // has and scrolls.
     final body = CustomScrollView(
       controller: _scroll,
-      shrinkWrap: !widget.fixedHeight && !_suggestionsExpanded,
+      shrinkWrap: !_suggestionsExpanded,
       slivers: [
         SliverToBoxAdapter(
           child: Column(
@@ -175,20 +172,29 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
         const SliverToBoxAdapter(child: KGap(KSpace.x2)),
       ],
     );
+    // The sheet keeps its height when the content gets shorter: the spare room
+    // goes above the footer.
     final column = Column(
       mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CoverDialogHead(
-          itemName: s.options.value?.itemName ?? '',
-          onPick: s.saving
-              ? null
-              : () => ctl.pick(dialogLabel: widget.texts.linuxDialogLabel),
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CoverDialogHead(
+                itemName: s.options.value?.itemName ?? '',
+                onPick: s.saving
+                    ? null
+                    : () =>
+                          ctl.pick(dialogLabel: widget.texts.linuxDialogLabel),
+              ),
+              Flexible(child: body),
+            ],
+          ),
         ),
-        if (widget.fixedHeight)
-          Expanded(child: body)
-        else
-          Flexible(child: body),
         CoverDialogFooter(
           kind: widget.kind,
           formMode: widget.formMode,
