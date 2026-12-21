@@ -11,7 +11,6 @@ import 'package:hilody/src/library/domain/membership/library_membership.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
-import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/library/ui/menus/selection_menu.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
