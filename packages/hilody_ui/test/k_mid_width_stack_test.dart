@@ -33,10 +33,10 @@ Future<BuildContext> _pumpMidHost(WidgetTester tester) async {
 
 /// Counts visible dark scrims across both [ModalBarrier] routes and
 /// [KOverlayBoxFrame]'s scrim [ColoredBox].
-int _darkScrimCount(WidgetTester tester) {
+int _darkScrimCount(WidgetTester tester, {double threshold = .01}) {
   final barriers = tester
       .widgetList<ModalBarrier>(find.byType(ModalBarrier))
-      .where((b) => (b.color?.a ?? 0) > 0.01)
+      .where((b) => (b.color?.a ?? 0) > threshold)
       .length;
   final overlayScrims = tester
       .widgetList<ColoredBox>(
@@ -45,7 +45,7 @@ int _darkScrimCount(WidgetTester tester) {
           matching: find.byType(ColoredBox),
         ),
       )
-      .where((b) => b.color.a > 0.01)
+      .where((b) => b.color.a > threshold)
       .length;
   return barriers + overlayScrims;
 }
@@ -66,46 +66,85 @@ double _overlayBoxScale(WidgetTester tester) {
   return transform.transform.storage[0];
 }
 
+Future<void> _openMenuStack(WidgetTester t, BuildContext ctx) async {
+  unawaited(
+    showKOverlayPage<void>(
+      ctx,
+      title: 'Info',
+      builder: (_) => const Text('Body'),
+    ),
+  );
+  await t.pumpAndSettle();
+  unawaited(
+    showKLayeredMenu(
+      ctx,
+      root: KMenuPage(
+        header: const Text('Song'),
+        groups: [
+          [KMenuRow(title: 'Playlist', onTap: () {})],
+        ],
+      ),
+    ),
+  );
+  await t.pumpAndSettle();
+  unawaited(
+    showKSheet<void>(
+      ctx,
+      stacked: true,
+      builder: (_) => const SizedBox(height: 300),
+    ),
+  );
+  await t.pumpAndSettle();
+  expect(_darkScrimCount(t), 1);
+  unawaited(
+    showKDialog<void>(
+      ctx,
+      builder: (_) => const AlertDialog(title: Text('New')),
+    ),
+  );
+}
+
 void main() {
+  const narrow = Size(599, 900);
+  const tick = Duration(milliseconds: 16);
+  for (final (from, to) in [(narrow, _midWidth), (_midWidth, narrow)]) {
+    testWidgets('F5-1 resizing ${from.width} to ${to.width} during menu exit', (
+      t,
+    ) async {
+      final ctx = await _pumpMidHost(t);
+      t.view.physicalSize = from;
+      await t.pumpAndSettle();
+      await _openMenuStack(t, ctx);
+      await t.pumpAndSettle();
+      final menu = ModalRoute.of(t.element(find.text("Song")))!;
+      Navigator.of(ctx)
+        ..pop()
+        ..pop()
+        ..pop();
+      await t.pump();
+      await t.pump(tick);
+      expect(_darkScrimCount(t), 1);
+      t.view.physicalSize = to;
+      for (var i = 0; i < 15; i++) {
+        await t.pump(tick);
+        // The final 16 ms sample can be below .01 while still fading.
+        final closing = (menu.animation?.value ?? 0) > 0;
+        if (i == 0) expect(closing, isTrue);
+        expect(
+          _darkScrimCount(t, threshold: 0),
+          closing || to == _midWidth ? 1 : 0,
+          reason: 'exit frame $i',
+        );
+      }
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+  }
+
   testWidgets('F4-1 box, menu, picker, dialog share one scrim across resize', (
     t,
   ) async {
     final ctx = await _pumpMidHost(t);
-    unawaited(
-      showKOverlayPage<void>(
-        ctx,
-        title: 'Info',
-        builder: (_) => const Text('Body'),
-      ),
-    );
-    await t.pumpAndSettle();
-    unawaited(
-      showKLayeredMenu(
-        ctx,
-        root: KMenuPage(
-          header: const Text('Song'),
-          groups: [
-            [KMenuRow(title: 'Playlist', onTap: () {})],
-          ],
-        ),
-      ),
-    );
-    await t.pumpAndSettle();
-    unawaited(
-      showKSheet<void>(
-        ctx,
-        stacked: true,
-        builder: (_) => const SizedBox(height: 300),
-      ),
-    );
-    await t.pumpAndSettle();
-    expect(_darkScrimCount(t), 1);
-    unawaited(
-      showKDialog<void>(
-        ctx,
-        builder: (_) => const AlertDialog(title: Text('New')),
-      ),
-    );
+    await _openMenuStack(t, ctx);
     Future<void> frames() async {
       for (var i = 0; i < 15; i++) {
         await t.pump(const Duration(milliseconds: 16));

@@ -249,14 +249,15 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         status == AnimationStatus.dismissed;
   }
 
-  bool get _liveHasDialogBoxBelow {
+  bool? get _liveHasDialogBoxBelow {
     final prev = _prevDialogBox;
-    if (prev == null || !prev.isDesktopDialogSurface || !prev.isActive) {
-      return false;
-    }
+    if (prev == null || !prev.isActive) return null;
     final status = prev.animation?.status;
-    return status != AnimationStatus.reverse &&
-        status != AnimationStatus.dismissed;
+    if (status == AnimationStatus.reverse ||
+        status == AnimationStatus.dismissed) {
+      return null;
+    }
+    return prev.isDesktopDialogSurface;
   }
 
   /// True when an active, non-popping centred overlay box (such as
@@ -264,8 +265,11 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   /// sheet shares that box's scrim instead of drawing a second dark barrier.
   bool get _hasDialogBoxBelow {
     if (stacked) return false;
-    if (_isSelfSheetLeaving) return _lastLiveHasDialogBoxBelow;
-    _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow;
+    // A surviving page can still switch between full screen and a box
+    // during reverse. Freeze only when its route is leaving too.
+    final live = _liveHasDialogBoxBelow;
+    if (live == null && _isSelfSheetLeaving) return _lastLiveHasDialogBoxBelow;
+    _lastLiveHasDialogBoxBelow = live ?? false;
     return _lastLiveHasDialogBoxBelow;
   }
 
@@ -307,7 +311,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   bool get _canLendScrim =>
       !_isSelfSheetLeaving &&
       (stacked
-          ? (_previousStacked?._canLendScrim ?? false)
+          ? (_previousStacked?._canLendScrim ?? !_hasDialogBoxBelow)
           : !_hasDialogBoxBelow);
 
   double get _dialogTint {
@@ -367,7 +371,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         ? previousRoute
         : null;
     if (!_isSelfSheetLeaving) {
-      _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow;
+      _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow ?? false;
     }
     _syncPrevDialogBoxListeners();
     _visualChange.ping();
