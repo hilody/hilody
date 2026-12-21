@@ -13,6 +13,8 @@ enum NetPolicy {
   /// A plugin zip a catalog points to.
   package(maxBytes: maxPackageBytes, fromCatalog: true),
 
+  dictionary(maxBytes: 64 * 1024 * 1024, fromCatalog: true),
+
   /// An icon a catalog points to.
   icon(maxBytes: maxIconBytes, fromCatalog: true),
 

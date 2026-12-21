@@ -40,6 +40,7 @@ void main() {
 
   HttpFetcher fetcher({
     Duration connect = const Duration(seconds: 5),
+    Duration idle = const Duration(seconds: 30),
     Duration total = const Duration(seconds: 10),
     SocketDialer? dial,
     HostResolver? resolve,
@@ -49,6 +50,7 @@ void main() {
     dialer: dial ?? dialer.call,
     context: trustingTestCert(),
     connectLimit: connect,
+    idleLimit: idle,
     totalLimit: total,
     userAgent: userAgent,
   );
@@ -77,6 +79,75 @@ void main() {
   Uri local(String path) => Uri.parse('http://127.0.0.1:${plain.port}$path');
   Uri pub(String path) =>
       Uri.parse('https://repo.example.test:${tls.port}$path');
+
+  group('dictionary', () {
+    late File file;
+    setUp(() async {
+      file = File('${(await Directory.systemTemp.createTemp()).path}/zip');
+    });
+    tearDown(() => file.parent.delete(recursive: true));
+    test(
+      'idle resets on bytes, streams to disk beyond total timeout',
+      () async {
+        expect(NetPolicy.dictionary.maxBytes, 64 * 1024 * 1024);
+        expect(NetPolicy.dictionary.fromCatalog, isTrue);
+        tls.handler = (r) async {
+          r.response.bufferOutput = false;
+          for (var i = 0; i < 6; i++) {
+            r.response.add([i]);
+            await r.response.flush();
+            // reuse-ok: test-real-sleep: clock-under-test: each chunk arrives before the idle deadline, but the whole response outlasts it.
+            await Future<void>.delayed(const Duration(milliseconds: 80));
+          }
+          await r.response.close();
+        };
+        var seen = 0;
+        final r = success(
+          await fetcher(
+            total: const Duration(milliseconds: 30),
+            idle: const Duration(milliseconds: 350),
+          ).getToFile(
+            pub('/zip'),
+            file,
+            onProgress: (n, _) {
+              seen = n;
+              expect(file.lengthSync(), n);
+            },
+          ),
+        );
+        expect(r.bytes, isEmpty);
+        expect(seen, 6);
+        expect(await file.readAsBytes(), [0, 1, 2, 3, 4, 5]);
+      },
+    );
+    for (final reason in [
+      FetchFailureKind.cancelled,
+      FetchFailureKind.timeout,
+      FetchFailureKind.tooLarge,
+    ]) {
+      test('stalled body: $reason', () async {
+        tls.handler = (r) async {
+          r.response.bufferOutput = false;
+          r.response.write('abc');
+          await r.response.flush();
+        };
+        final token = CancelToken();
+        final r = await fetcher(idle: const Duration(milliseconds: 300))
+            .getToFile(
+              pub('/zip'),
+              file,
+              cancel: token,
+              maxBytes: reason == FetchFailureKind.tooLarge ? 2 : null,
+              onProgress: (_, _) {
+                if (reason == FetchFailureKind.cancelled) token.cancel();
+              },
+            )
+            .timeout(const Duration(seconds: 3));
+        expect(failure(r).kind, reason);
+        expect(file.lengthSync(), reason == FetchFailureKind.tooLarge ? 0 : 3);
+      });
+    }
+  });
 
   group('addresses', () {
     test(

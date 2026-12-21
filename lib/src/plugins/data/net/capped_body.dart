@@ -19,6 +19,7 @@ Future<Uint8List> readCappedBody(
   HttpClientResponse response,
   int maxBytes, {
   required void Function() ensureActive,
+  Future<void> Function(List<int>)? write,
   int? total,
   void Function(int received, int? total)? onProgress,
 }) async {
@@ -29,14 +30,20 @@ Future<Uint8List> readCappedBody(
   }
   final knownTotal = total ?? (declared >= 0 ? declared : null);
   final out = BytesBuilder(copy: false);
+  var received = 0;
   // Leaving the loop cancels the subscription and closes the connection.
   await for (final chunk in response) {
     ensureActive();
-    out.add(chunk);
-    if (out.length > maxBytes) {
+    received += chunk.length;
+    if (received > maxBytes) {
       throw const FetchFailure(FetchFailureKind.tooLarge);
     }
-    onProgress?.call(out.length, knownTotal);
+    if (write == null) {
+      out.add(chunk);
+    } else {
+      await write(chunk);
+    }
+    onProgress?.call(received, knownTotal);
   }
   return out.takeBytes();
 }
