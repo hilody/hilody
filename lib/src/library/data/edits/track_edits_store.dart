@@ -159,34 +159,29 @@ Future<Map<String, String>> readLiveTrackUidsByLocators(
 /// Updates only `source` and `updated_at` of an existing `track_edits` row
 /// inside the caller's transaction, never rewriting `edits`.
 ///
-/// Returns `true` when the row was updated, or `false` when encoding exceeded
-/// the size cap or the row no longer existed.
-Future<bool> updateTrackEditSource(
+/// Clear an oversized source so a later rename cannot replay stale tags.
+Future<void> updateTrackEditSource(
   DatabaseConnectionUser db, {
   required String trackUid,
   required TrackSource source,
   required int now,
 }) async {
-  final encoded = encodeTrackSource(source);
-  switch (encoded) {
+  String? json;
+  switch (encodeTrackSource(source)) {
     case Err(:final error):
-      _log.warning('track_edits $trackUid source not updated: $error');
-      return false;
+      _log.warning('track_edits $trackUid clearing oversized source: $error');
     case Ok(:final value):
-      final changed = await db.customUpdate(
-        'UPDATE track_edits SET source = ?, updated_at = ? '
-        'WHERE track_uid = ?',
-        variables: [
-          Variable.withString(value),
-          Variable.withInt(now),
-          Variable.withString(trackUid),
-        ],
-      );
-      if (changed > 0) {
-        db.notifyUpdates({const TableUpdate('track_edits')});
-      }
-      return changed > 0;
+      json = value;
   }
+  final changed = await db.customUpdate(
+    'UPDATE track_edits SET source = ?, updated_at = ? WHERE track_uid = ?',
+    variables: [
+      Variable<String>(json),
+      Variable.withInt(now),
+      Variable.withString(trackUid),
+    ],
+  );
+  if (changed > 0) db.notifyUpdates({const TableUpdate('track_edits')});
 }
 
 /// Inserts or updates a `track_edits` row inside the caller's transaction.

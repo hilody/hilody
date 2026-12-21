@@ -216,6 +216,35 @@ void main() {
       );
     });
 
+    test('oversized source clears stale tags before rename', () async {
+      final db = AppDatabase.file(dbFile);
+      addTearDown(db.close);
+      final src = await _seedWebDavSource(db, uid: 'src:large');
+      await listSong(db, src.sourceUid, 'a');
+      final original = await db.select(db.tracks).getSingle();
+      await upsertTrackEdit(
+        db,
+        trackUid: original.uid,
+        edits: TrackEdits({TrackEditField.comment: 'Note'}),
+        source: TrackSource.fromTagFields(const TagFields(title: 'Old')),
+        sourceKind: TrackEditSourceKind.file,
+        now: 2,
+      );
+      final fields = TagFields(
+        title: 'New',
+        artists: List.generate(17, (i) => '$i${'a' * 1022}'),
+      );
+      await EnrichRunner(
+        db,
+        (track, _) async => TagRead(path: track.locator, fields: fields),
+      ).run(src.sourceUid, CancelToken(), workers: 1);
+      expect((await db.select(db.tracks).getSingle()).title, 'New');
+      expect((await db.select(db.trackEdits).getSingle()).source, isNull);
+      await listSong(db, src.sourceUid, 'b');
+      final moved = await db.select(db.tracks).getSingle();
+      expect((moved.title, moved.tagsVersion), ('New', 0));
+    });
+
     test('save and revert raced with WebDAV listing preserve state across reopen without touching source', () async {
       final db = AppDatabase.file(dbFile);
       final src = await _seedWebDavSource(db, uid: 'src:dav-race-list');
