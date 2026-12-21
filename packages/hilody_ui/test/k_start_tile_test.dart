@@ -249,19 +249,21 @@ void main() {
     expect((shape as RoundedRectangleBorder).borderRadius, KRadius.sm);
   });
 
-  testWidgets('opensMore: outlined, no icon on either shell', (tester) async {
-    useWindow(tester, _touch);
-    await tester.pumpWidget(
-      host(_tile(title: 'Tuỳ chỉnh…', onPressed: () {}, opensMore: true)),
+  for (final size in [_touch, _desk]) {
+    testWidgets(
+      'opensMore shares the preset fill and adds a chevron at $size',
+      (tester) async {
+        useWindow(tester, size);
+        await tester.pumpWidget(host(_tile(onPressed: () {})));
+        final preset = _fill(tester);
+        await tester.pumpWidget(
+          host(_tile(title: 'Tuỳ chỉnh', onPressed: () {}, opensMore: true)),
+        );
+        expect(_fill(tester), preset);
+        expect(find.byIcon(KIcons.chevronRight), findsOneWidget);
+      },
     );
-    expect(find.byType(Icon), findsNothing);
-    expect(_fill(tester), isNull);
-    useWindow(tester, _desk);
-    await tester.pumpWidget(
-      host(_tile(title: 'Tuỳ chỉnh…', onPressed: () {}, opensMore: true)),
-    );
-    expect(find.byType(Icon), findsNothing);
-  });
+  }
 
   group('grid', () {
     Widget grid(int n) => KStartTileGrid(

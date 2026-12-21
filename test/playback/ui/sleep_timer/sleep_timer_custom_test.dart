@@ -28,7 +28,7 @@ bool _disabled(WidgetTester tester, Finder step) =>
 
 Future<void> _openCustom(
   WidgetTester tester, [
-  String entry = 'Tuỳ chỉnh…',
+  String entry = 'Tuỳ chỉnh',
 ]) async {
   await openSleepModal(tester);
   await tapVisible(tester, find.text(entry));
@@ -45,7 +45,7 @@ void main() {
           find.byIcon(KIcons.close),
           size == _desktop ? findsOneWidget : findsNothing,
         );
-        await tapVisible(tester, find.text('Tuỳ chỉnh…'));
+        await tapVisible(tester, find.text('Tuỳ chỉnh'));
         final header = find.byType(KSheetBackHeader);
         expect(
           find.descendant(of: header, matching: find.byIcon(KIcons.back)),
@@ -65,7 +65,7 @@ void main() {
   ) async {
     await pumpSleepModal(tester);
     await _openCustom(tester);
-    expect(find.text('Tuỳ chỉnh'), findsOneWidget);
+    expect(holding(KSheetBackHeader, 'Tuỳ chỉnh'), findsOneWidget);
     expect(_fieldText, '45');
     expect(find.text('phút'), findsOneWidget);
     expect(find.textContaining('Dừng lúc'), findsOneWidget);
@@ -131,7 +131,7 @@ void main() {
     tester,
   ) async {
     final host = await pumpSleepModal(tester);
-    await _openCustom(tester, 'Sau số bài…');
+    await _openCustom(tester, 'Sau số bài');
     expect(_fieldText, '3');
     expect(find.text('bài'), findsOneWidget);
     expect(find.text('Tạm dừng sau 3 bài, tính cả bài này'), findsOneWidget);
@@ -265,9 +265,9 @@ void main() {
     await _openCustom(tester);
     await tapVisible(tester, backButton);
     expect(find.text('Chạm một mục là bắt đầu ngay.'), findsOneWidget);
-    await tapVisible(tester, find.text('Tuỳ chỉnh…'));
+    await tapVisible(tester, find.text('Tuỳ chỉnh'));
     await tapVisible(tester, find.text('Huỷ'));
-    expect(find.text('Tuỳ chỉnh'), findsNothing);
+    expect(holding(KSheetBackHeader, 'Tuỳ chỉnh'), findsNothing);
     expect(find.text('Chạm một mục là bắt đầu ngay.'), findsOneWidget);
     expect(host.timer.calls, isEmpty);
   });
@@ -280,8 +280,8 @@ void main() {
     await tester.enterText(find.byType(TextField), '90');
     await tester.pump();
     await tapVisible(tester, find.text('Huỷ'));
-    expect(find.text('Tuỳ chỉnh'), findsNothing);
-    await tapVisible(tester, find.text('Tuỳ chỉnh…'));
+    expect(holding(KSheetBackHeader, 'Tuỳ chỉnh'), findsNothing);
+    await tapVisible(tester, find.text('Tuỳ chỉnh'));
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
       '45',
@@ -296,7 +296,7 @@ void main() {
     await openSleepModal(tester);
     await tapVisible(tester, find.text('Đổi…'));
     // Đổi… of minutes: custom, filled with the minutes left rounded up.
-    expect(find.text('Tuỳ chỉnh'), findsOneWidget);
+    expect(holding(KSheetBackHeader, 'Tuỳ chỉnh'), findsOneWidget);
     expect(_fieldText, '24');
     expect(find.text('Đang chạy · 23:41'), findsOneWidget);
     await tapVisible(tester, find.text('Đang chạy · 23:41'));
@@ -316,7 +316,7 @@ void main() {
     );
     await openSleepModal(tester);
     await tapVisible(tester, find.text('Đổi…'));
-    await tapVisible(tester, find.text('Tuỳ chỉnh…'));
+    await tapVisible(tester, find.text('Tuỳ chỉnh'));
     expect(find.text('Đang chạy · 7 bài'), findsOneWidget);
   });
 
@@ -339,13 +339,10 @@ void main() {
         await _openCustom(tester);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
-        expect(find.text('Tuỳ chỉnh'), findsNothing);
+        expect(holding(KSheetBackHeader, 'Tuỳ chỉnh'), findsNothing);
         expect(modalOpen, findsOneWidget);
         expect(host.shellEscapes, 0);
-        expect(
-          focusedWithin(tester, holding(KStartTile, 'Tuỳ chỉnh…')),
-          isTrue,
-        );
+        expect(focusedWithin(tester, holding(KStartTile, 'Tuỳ chỉnh')), isTrue);
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(modalOpen, findsNothing);

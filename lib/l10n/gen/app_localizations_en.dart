@@ -6311,6 +6311,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepTimerAfterTracks => 'After a number of tracks…';
 
   @override
+  String get sleepTimerAfterTracksTitle => 'After a number of tracks';
+
+  @override
   String sleepTimerAfterTracksRange(int min, int max) {
     return '$min–$max tracks, this one included';
   }

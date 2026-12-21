@@ -6,7 +6,7 @@ import '../tokens/k_space.dart';
 
 /// Inside of a `SelectionActionRow`: the icon, the title with its detail
 /// (under it on touch shells, on the same line to the right on desktop) and
-/// the `›` of a running card. [color] tints the icon and `›` on a card.
+/// a trailing `›` for navigation. [color] tints the icon and `›` on a card.
 class ActionRowContent extends StatelessWidget {
   const ActionRowContent({
     super.key,
@@ -15,6 +15,7 @@ class ActionRowContent extends StatelessWidget {
     required this.detail,
     required this.desktop,
     required this.running,
+    required this.opensMore,
     required this.color,
   });
 
@@ -23,6 +24,7 @@ class ActionRowContent extends StatelessWidget {
   final Widget? detail;
   final bool desktop;
   final bool running;
+  final bool opensMore;
   final Color? color;
 
   @override
@@ -57,9 +59,13 @@ class ActionRowContent extends StatelessWidget {
                   children: [title, ?detail],
                 ),
         ),
-        if (running) ...[
+        if (running || opensMore) ...[
           const SizedBox(width: KSpace.x2),
-          Icon(KIcons.chevronRight, size: KIconSize.md, color: color),
+          Icon(
+            KIcons.chevronRight,
+            size: running ? KIconSize.md : KIconSize.sm,
+            color: color ?? scheme.onSurfaceVariant,
+          ),
         ],
       ],
     );

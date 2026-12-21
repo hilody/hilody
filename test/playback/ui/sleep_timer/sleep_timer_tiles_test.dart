@@ -57,6 +57,107 @@ void main() {
     });
   }
   for (final size in const [Size(390, 844), Size(1300, 800)]) {
+    testWidgets('tonal custom tile and full-width track rows at $size', (
+      tester,
+    ) async {
+      await pumpSleepModal(tester, size: size);
+      await openSleepModal(tester);
+      final card = find.ancestor(
+        of: find.byType(SelectionRow).first,
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Material &&
+              w.borderRadius == KRadius.md &&
+              w.clipBehavior == Clip.antiAlias,
+        ),
+      );
+      expect(
+        card,
+        findsOneWidget,
+        reason: 'one rounded card for all track actions',
+      );
+      final bounds = tester.getRect(card);
+      final area = tester.getRect(find.byType(KStartArea));
+      expect(bounds.left - area.left, KSpace.x4);
+      expect(area.right - bounds.right, KSpace.x4);
+      final rows = find.descendant(of: card, matching: find.byType(InkWell));
+      expect(rows, findsNWidgets(4));
+      for (final row in rows.evaluate()) {
+        expect(tester.getSize(find.byWidget(row.widget)).width, bounds.width);
+      }
+      for (final title in ['15 phút', 'Tuỳ chỉnh']) {
+        final tile = holding(KStartTile, title);
+        final box = tester.widget<Container>(
+          find.descendant(of: tile, matching: find.byType(Container)),
+        );
+        final decoration = box.decoration! as ShapeDecoration;
+        expect(decoration.color, tester.widget<Material>(card).color);
+        expect(
+          (decoration.shape as RoundedRectangleBorder).side,
+          BorderSide.none,
+        );
+      }
+      final after = holding(SelectionRow, 'Sau số bài');
+      expect(
+        find.descendant(of: after, matching: find.byIcon(KIcons.count)),
+        findsOneWidget,
+      );
+      for (final target in [holding(KStartTile, 'Tuỳ chỉnh'), after]) {
+        expect(
+          find.descendant(
+            of: target,
+            matching: find.byIcon(KIcons.chevronRight),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(
+        tester.getSemantics(holding(KStartTile, 'Tuỳ chỉnh')).label,
+        'Tuỳ chỉnh…',
+      );
+      await tester.ensureVisible(after);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(after).getSemanticsData().label,
+        'Sau số bài…\n1–20 bài, tính cả bài này',
+      );
+    });
+
+    for (final noAlbum in [true, false]) {
+      testWidgets('200% track order at $size, noAlbum=$noAlbum', (
+        tester,
+      ) async {
+        await pumpSleepModal(
+          tester,
+          size: size,
+          textScale: 2,
+          noAlbum: noAlbum,
+        );
+        await openSleepModal(tester);
+        expect(
+          find.text(noAlbum ? 'Bài này không có album' : 'còn 4 bài'),
+          findsOneWidget,
+        );
+        final custom = holding(KStartTile, 'Tuỳ chỉnh');
+        tester.widget<KStartTile>(custom).focusNode!.requestFocus();
+        await tester.pumpAndSettle();
+        for (final title in [
+          'Hết bài này',
+          if (!noAlbum) 'Hết album này',
+          'Hết hàng đợi',
+          'Sau số bài',
+        ]) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+          await tester.pumpAndSettle();
+          expect(
+            focusedWithin(tester, holding(SelectionRow, title)),
+            isTrue,
+            reason: title,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
     testWidgets('modal title style at $size', (tester) async {
       await pumpSleepModal(tester, size: size);
       await openSleepModal(tester);
@@ -88,11 +189,11 @@ void main() {
       expect(find.text(t), findsOneWidget);
     }
     expect(find.textContaining('đến '), findsNWidgets(5));
-    expect(find.text('Tuỳ chỉnh…'), findsOneWidget);
+    expect(find.text('Tuỳ chỉnh'), findsOneWidget);
     expect(find.text('còn 2:48'), findsOneWidget);
     expect(find.text('còn 4 bài'), findsOneWidget);
     expect(find.text('còn 7 bài · 29 phút'), findsOneWidget);
-    expect(find.text('Sau số bài…'), findsOneWidget);
+    expect(find.text('Sau số bài'), findsOneWidget);
     expect(find.textContaining('Đang chạy'), findsNothing);
     expect(find.text('Huỷ'), findsNothing);
     expect(find.bySemanticsLabel('Huỷ'), findsNothing);
@@ -181,7 +282,7 @@ void main() {
           .length;
     }
 
-    testWidgets('phone: 3 columns, two rows, no icon on "Tuỳ chỉnh…"', (
+    testWidgets('phone: 3 columns, two rows, one chevron on "Tuỳ chỉnh"', (
       tester,
     ) async {
       await pumpSleepModal(tester);
@@ -191,9 +292,9 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(KStartTile),
-          matching: find.byType(Icon),
+          matching: find.byIcon(KIcons.chevronRight),
         ),
-        findsNothing,
+        findsOneWidget,
       );
     });
 
@@ -313,7 +414,7 @@ void main() {
     // Opens at 60 %: pull it up to see the last row.
     await tester.fling(find.text('30 phút'), const Offset(0, -60), 1500);
     await tester.pumpAndSettle();
-    final last = tester.getRect(find.text('Sau số bài…'));
+    final last = tester.getRect(find.text('Sau số bài'));
     final sheet = tester.getRect(find.byType(KStartArea));
     expect(find.byType(KModalButton), findsNothing);
     // Row text sits above the content's bottom edge; nothing is cut.
@@ -324,17 +425,17 @@ void main() {
     );
   });
 
-  testWidgets('Tuỳ chỉnh… and Sau số bài… open the custom screen', (
+  testWidgets('Tuỳ chỉnh and Sau số bài open the custom screen', (
     tester,
   ) async {
     await pumpSleepModal(tester);
     await openSleepModal(tester);
-    await tapVisible(tester, find.text('Tuỳ chỉnh…'));
-    expect(find.text('Tuỳ chỉnh'), findsOneWidget);
+    await tapVisible(tester, find.text('Tuỳ chỉnh'));
+    expect(holding(KSheetBackHeader, 'Tuỳ chỉnh'), findsOneWidget);
     expect(find.text('Dừng lúc', skipOffstage: false), findsNothing);
     await tapVisible(tester, backButton);
-    await tapVisible(tester, find.text('Sau số bài…'));
-    expect(find.text('Tuỳ chỉnh'), findsOneWidget);
+    await tapVisible(tester, find.text('Sau số bài'));
+    expect(holding(KSheetBackHeader, 'Tuỳ chỉnh'), findsOneWidget);
     expect(find.textContaining('Tạm dừng sau 3 bài'), findsOneWidget);
   });
 

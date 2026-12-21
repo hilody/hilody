@@ -1,25 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../icons/k_icons.dart';
 import '../layout/form_factor.dart';
+import '../tokens/k_icon_size.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_press_surface.dart';
+import 'k_row_edges.dart';
 import 'k_start_arrows.dart';
 
 /// Touch tile sizes: title 18, "opens more" title 15, padding 12 x 6.
 const double _touchTitle = 18;
 const double _touchCustomTitle = 15;
-const double _touchPadX = KSpace.x3;
+const double _padX = KSpace.x3;
 const double _touchPadY = KSpace.x1 + 2;
 
 /// A start button: a title with a detail line under it ("45 phút" / "đến
 /// 23:40"). Tapping it does the thing at once. Not a choice: no check mark,
 /// no selected state. Lay tiles out in a [KStartTileGrid].
 ///
-/// [opensMore] marks the tile that opens a further screen ("Tuỳ chỉnh…"): it
-/// is drawn outlined and centred, without an icon (a third-width touch tile has
-/// no room for one). Hover 8 %,
+/// [opensMore] adds a trailing chevron for a further screen. Hover 8 %,
 /// press 10 % (touch shells also scale to 97 %), keyboard focus draws the
 /// 2 dp `primary` ring inside. [onPressed] null = disabled. Enter / Space
 /// activate it; arrow keys move between tiles inside a [KStartArea].
@@ -62,11 +63,7 @@ class KStartTile extends StatelessWidget {
             fontSize: opensMore ? _touchCustomTitle : _touchTitle,
             height: opensMore ? 22 / _touchCustomTitle : 24 / _touchTitle,
           );
-    final fill = opensMore
-        ? null
-        : (desktop
-              ? scheme.surfaceContainerHighest
-              : scheme.surfaceContainerHigh);
+    final padY = desktop ? KSpace.x2 : _touchPadY;
     return KStartMarker(
       child: KPressSurface(
         onPressed: onPressed,
@@ -82,59 +79,55 @@ class KStartTile extends StatelessWidget {
             duration: animate ? KMotion.fast : Duration.zero,
             child: Container(
               constraints: BoxConstraints(minHeight: 56),
-              padding: EdgeInsets.symmetric(
-                horizontal: desktop ? KSpace.x3 : _touchPadX,
-                vertical: desktop ? KSpace.x2 : _touchPadY,
+              padding: EdgeInsetsDirectional.fromSTEB(
+                _padX,
+                padY,
+                opensMore ? KSpace.x1 + 2 : _padX,
+                padY,
               ),
               decoration: ShapeDecoration(
-                color: fill == null
-                    ? null
-                    : Color.alphaBlend(
-                        scheme.onSurface.withValues(alpha: overlay),
-                        fill,
-                      ),
-                shape: opensMore
-                    ? RoundedRectangleBorder(
-                        borderRadius: radius,
-                        side: BorderSide(color: scheme.outlineVariant),
-                      )
-                    : KShape.of(radius),
+                color: Color.alphaBlend(
+                  scheme.onSurface.withValues(alpha: overlay),
+                  _startFill(context),
+                ),
+                shape: KShape.of(radius),
               ),
-              foregroundDecoration: opensMore && overlay > 0
-                  ? ShapeDecoration(
-                      shape: KShape.of(radius),
-                      color: scheme.onSurface.withValues(alpha: overlay),
-                    )
-                  : null,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: opensMore
-                    ? CrossAxisAlignment.center
-                    : CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
                           title,
                           style: titleStyle?.copyWith(
                             fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  if (detail != null)
-                    Text(
-                      detail!,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                        if (detail != null)
+                          Text(
+                            detail!,
+                            style: text.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
+                  ),
+                  if (opensMore) ...[
+                    const SizedBox(width: KSpace.x1 / 2),
+                    Icon(
+                      KIcons.chevronRight,
+                      size: KIconSize.xs,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -143,4 +136,32 @@ class KStartTile extends StatelessWidget {
       ),
     );
   }
+}
+
+Color _startFill(BuildContext context) {
+  final scheme = Theme.of(context).colorScheme;
+  return FormFactor.of(context) == FormFactor.desktop
+      ? scheme.surfaceContainerHighest
+      : scheme.surfaceContainerHigh;
+}
+
+/// A group of full-width start actions sharing the fill of [KStartTile].
+class KStartRowGroup extends StatelessWidget {
+  const KStartRowGroup({super.key, required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: _startFill(context),
+    borderRadius: KRadius.md,
+    clipBehavior: Clip.antiAlias,
+    child: KRowEdgesScope(
+      edges: KRowEdges.fullBleed,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
 }

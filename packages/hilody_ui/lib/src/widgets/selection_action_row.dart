@@ -23,10 +23,7 @@ import 'selection_action_row_content.dart';
 /// the same line, right. With [dense] true, that 40 / 36 dropdown geometry
 /// (detail on the same line to the right, `bodyMedium`, `onSurfaceVariant`
 /// icon, `KRadius.md` shape, no outer gutter) applies on every form factor.
-/// `opensMore` (a button that opens a further screen instead of starting
-/// something) is an outlined button on both shells: inset from the edges (16
-/// touch, 8 desktop), radius 12, `outlineVariant` outline, bold `onSurface`
-/// title, 56 / 48 dp high.
+/// [opensMore] adds a chevron without changing the row geometry.
 /// Built only by `SelectionRow`.
 class SelectionActionRow extends StatefulWidget {
   const SelectionActionRow({
@@ -72,28 +69,21 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
     final reason = widget.disabledReason;
     final active = widget.enabled && reason == null && widget.onTap != null;
     final edges = KRowEdgesScope.maybeOf(context);
-    final outlined = widget.opensMore;
-    final radius = outlined
-        ? KRadius.sm
-        : widget.dense
+    final bleed = !widget.running && edges == KRowEdges.fullBleed;
+    final radius = widget.dense
         ? edges.corners(KRadius.md)
         : desktop
-        ? KRadius.xs
+        ? edges.corners(KRadius.xs)
         : (widget.running ? KRadius.sm : edges.corners(KRadius.sm));
-    final bleed =
-        !desktop &&
-        !widget.running &&
-        !outlined &&
-        edges == KRowEdges.fullBleed;
     // Dense geometry of KLayout: 40 hit area, 36 visible shape, centred.
-    final band = compact && !outlined
+    final band = compact
         ? (KLayout.dropdownRowHeight - KLayout.dropdownRowVisible) / 2
         : 0.0;
     final brightness = Theme.of(context).brightness;
     final onCard = widget.running ? scheme.onPrimaryContainer : null;
     final fill = widget.running ? scheme.primaryContainer : null;
     final titleStyle = (compact ? text.bodyMedium : text.titleMedium)?.copyWith(
-      fontWeight: widget.opensMore || widget.running
+      fontWeight: widget.running
           ? FontWeight.w700
           : (widget.dense ? null : FontWeight.w500),
       color: active ? onCard : KRowColors.disabledTitle(scheme, brightness),
@@ -118,7 +108,7 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
             child: detail,
           );
     final minHeight = compact
-        ? (widget.running || outlined ? 48.0 : KLayout.dropdownRowHeight)
+        ? (widget.running ? 48.0 : KLayout.dropdownRowHeight)
         : 56.0;
     return MergeSemantics(
       child: Semantics(
@@ -128,19 +118,10 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
         focusable: active,
         focused: active ? _focused : null,
         hint: widget.hint,
-        // A row in a bottom sheet spans the whole sheet width, so the call
-        // site leaves it out of its side padding; dense dropdown rows sit
-        // inside a menu that supplies its own padding; everywhere else the
-        // row keeps the 16 dp gutter itself.
+        // Sheets, groups and dense menus supply their own gutter.
         child: Padding(
-          padding: EdgeInsets.only(
-            left: bleed || widget.dense
-                ? 0
-                : (outlined && desktop ? KSpace.x2 : KSpace.x4),
-            right: bleed || widget.dense
-                ? 0
-                : (outlined && desktop ? KSpace.x2 : KSpace.x4),
-            top: outlined ? (compact ? KSpace.x1 + 2 : KSpace.x2) : 0,
+          padding: EdgeInsets.symmetric(
+            horizontal: bleed || widget.dense ? 0 : KSpace.x4,
           ),
           child: Stack(
             children: [
@@ -150,16 +131,7 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
                 child: DecoratedBox(
                   decoration: ShapeDecoration(
                     color: fill,
-                    shape: outlined
-                        ? RoundedRectangleBorder(
-                            borderRadius: radius,
-                            side: BorderSide(
-                              color: scheme.outlineVariant.withValues(
-                                alpha: active ? 1 : 0.5,
-                              ),
-                            ),
-                          )
-                        : KShape.of(radius),
+                    shape: KShape.of(radius),
                   ),
                 ),
               ),
@@ -215,6 +187,7 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
                             detail: widget.dense ? null : detailWidget,
                             desktop: compact,
                             running: widget.running,
+                            opensMore: widget.opensMore,
                             color: !active
                                 ? KRowColors.disabledIcon(scheme, brightness)
                                 : onCard ??
