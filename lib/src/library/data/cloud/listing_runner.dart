@@ -558,10 +558,6 @@ class ListingRunner {
       final baseFields =
           storedEdit.source?.toTagFields(audioFrom: audioFields) ?? audioFields;
       final effectiveFields = applyTrackEdits(baseFields, storedEdit.edits);
-      final touchesDetails =
-          storedEdit.edits.contains(TrackEditField.comment) ||
-          storedEdit.edits.contains(TrackEditField.description) ||
-          storedEdit.edits.contains(TrackEditField.releaseDate);
       final built = buildSnapshotRow(
         sourceId: source.id,
         sourceUid: source.uid,
@@ -582,7 +578,7 @@ class ListingRunner {
         readRules: rules,
         overrideFields: effectiveFields,
         preserveLrcOnDetails: true,
-        forceWriteDetails: touchesDetails,
+        forceWriteDetails: storedEdit.touchesDetails,
       );
       await upsertTrackSnapshot(
         db,

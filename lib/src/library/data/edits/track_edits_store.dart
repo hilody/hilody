@@ -30,6 +30,12 @@ final class UsableTrackEdit extends StoredTrackEdit {
   });
 
   final TrackEdits edits;
+
+  bool get touchesDetails =>
+      edits.contains(TrackEditField.comment) ||
+      edits.contains(TrackEditField.description) ||
+      edits.contains(TrackEditField.releaseDate);
+
   final TrackSource? source;
   final String sourceKind;
   final int version;

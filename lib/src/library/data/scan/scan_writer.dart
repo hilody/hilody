@@ -10,7 +10,6 @@ import '../../domain/scan/scan_diff.dart';
 import '../../domain/scan/scan_folder.dart';
 import '../../domain/scan/scan_versions.dart';
 import '../../domain/scan/tag_read.dart';
-import '../../domain/tags/track_edits.dart';
 import '../edits/track_edits_store.dart';
 import 'track_row_builder.dart';
 
@@ -163,11 +162,6 @@ Future<void> _writeDetails(AppDatabase db, int trackId, DetailsPatch patch) =>
       ),
     );
 
-bool _editsTouchDetails(UsableTrackEdit edit) =>
-    edit.edits.contains(TrackEditField.comment) ||
-    edit.edits.contains(TrackEditField.description) ||
-    edit.edits.contains(TrackEditField.releaseDate);
-
 /// Writes [items] (at most [writeBatchRows]) in one transaction through the
 /// frozen helpers. The source is checked live first, in the same
 /// transaction, so rows of a source removed meanwhile are never inserted.
@@ -236,7 +230,7 @@ Future<WriteOutcome> writeBatch(
           final forceDetails =
               merged.applied &&
               storedEdit is UsableTrackEdit &&
-              _editsTouchDetails(storedEdit);
+              storedEdit.touchesDetails;
           var built = buildSnapshotRow(
             sourceId: input.sourceId,
             sourceUid: input.sourceUid,
