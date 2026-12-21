@@ -561,6 +561,7 @@ class ListingRunner {
         overrideFields: effectiveFields,
         preserveLrcOnDetails: true,
         forceWriteDetails: storedEdit.touchesDetails,
+        editedDescription: storedEdit.editsDescription,
       );
       await upsertTrackSnapshot(
         db,

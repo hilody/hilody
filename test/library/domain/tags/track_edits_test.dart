@@ -8,6 +8,54 @@ import 'package:hilody/src/library/domain/tags/track_edits.dart';
 
 void main() {
   group('TrackEdits codec', () {
+    test('description budget counts retained dates and online refs', () {
+      final existing = jsonEncode({'v': 1, 'releaseDate': '2025-01-01'});
+      final edits = TrackEdits({TrackEditField.description: 'x' * 3500});
+      const rejected = Err<String, TrackEditsEncodeError>(
+        TrackEditsEncodeError.descriptionTooLong,
+      );
+      expect(encodeTrackEdits(edits, existingExtraTags: existing), rejected);
+      expect(
+        encodeTrackEdits(
+          TrackEdits({...edits.fields, TrackEditField.releaseDate: null}),
+          existingExtraTags: existing,
+        ),
+        isA<Ok<String, TrackEditsEncodeError>>(),
+      );
+      final refs = jsonEncode({
+        'v': 1,
+        'online': {
+          'album': {'id': '1', 'name': 'Album'},
+        },
+      });
+      expect(encodeTrackEdits(edits, existingExtraTags: refs), rejected);
+    });
+
+    test('description budget reserves future ReplayGain and release date', () {
+      expect(
+        encodeTrackEdits(TrackEdits({TrackEditField.description: 'a' * 4060})),
+        const Err<String, TrackEditsEncodeError>(
+          TrackEditsEncodeError.descriptionTooLong,
+        ),
+      );
+      final description = '原' * 1170;
+      expect(
+        encodeTrackEdits(TrackEdits({TrackEditField.description: description})),
+        isA<Ok<String, TrackEditsEncodeError>>(),
+      );
+      final blob = mergeExtraTags(
+        null,
+        description: description,
+        releaseDate: '2025-01-01',
+        rgTrackGain: -5.5,
+        rgAlbumGain: -4.5,
+        rgTrackPeak: 0.95,
+        rgAlbumPeak: 0.97,
+      );
+      expect(decodeExtraTags(blob).description, description);
+      expect(utf8.encode(blob!).length, lessThanOrEqualTo(extraTagsMaxBytes));
+    });
+
     test('round-trips edited fields including explicit null clears', () {
       final edits = TrackEdits({
         TrackEditField.title: 'New Title',

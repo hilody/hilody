@@ -282,6 +282,66 @@ void main() {
       final row = await db.select(db.tracks).getSingle();
       expect((row.uid, row.title), (uid, 'Saved'));
     });
+    test(
+      'enrichment retains the full edited description with new gain and date',
+      () async {
+        final db = AppDatabase.file(dbFile);
+        addTearDown(db.close);
+        final src = await _seedWebDavSource(db, uid: 'src:desc');
+        await listSong(db, src.sourceUid, 'a');
+        final row = await db.select(db.tracks).getSingle();
+        final description = 'x' * 3510;
+        await upsertTrackEdit(
+          db,
+          trackUid: row.uid,
+          edits: TrackEdits({TrackEditField.description: description}),
+          sourceKind: TrackEditSourceKind.file,
+          now: 1,
+        );
+        await EnrichRunner(
+          db,
+          (t, _) async => TagRead(
+            path: t.locator,
+            fields: const TagFields(
+              title: 'Title',
+              releaseDate: '2025-01-01',
+              rgTrackGain: -5.5,
+            ),
+          ),
+        ).run(src.sourceUid, CancelToken(), workers: 1);
+        final extra = decodeExtraTags(
+          (await db.select(db.trackDetails).getSingle()).extraTags,
+        );
+        expect(
+          (extra.description, extra.rgTrackGain, extra.releaseDate),
+          (description, -5.5, '2025-01-01'),
+        );
+
+        // Rows saved before the description reserve can occupy almost 4 KiB.
+        final legacy = 'd' * 4060;
+        await db.customStatement(
+          "UPDATE track_edits SET edits=json_set(edits,'\$.description',?)",
+          [legacy],
+        );
+        await listSong(db, src.sourceUid, 'a', etag: 'e2');
+        await EnrichRunner(
+          db,
+          (t, _) async => TagRead(
+            path: t.locator,
+            fields: const TagFields(
+              title: 'New',
+              releaseDate: '2025-01-01',
+              rgTrackGain: -6.5,
+            ),
+          ),
+        ).run(src.sourceUid, CancelToken(), workers: 1);
+        final legacyBlob =
+            (await db.select(db.trackDetails).getSingle()).extraTags;
+        expect(decodeExtraTags(legacyBlob).description, legacy);
+        expect(legacyBlob!.length, lessThanOrEqualTo(extraTagsMaxBytes));
+      },
+    );
+
     test('save and revert raced with WebDAV listing preserve state across reopen without touching source', () async {
       final db = AppDatabase.file(dbFile);
       final src = await _seedWebDavSource(db, uid: 'src:dav-race-list');

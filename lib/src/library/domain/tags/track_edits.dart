@@ -364,6 +364,7 @@ Result<String, TrackEditsEncodeError> encodeTrackEdits(
       if (!extraTagsDescriptionFits(
         desc,
         releaseDate: effectiveReleaseDate,
+        releaseDateEdited: edits.contains(TrackEditField.releaseDate),
         rgTrackGain: source?.rgTrackGain,
         rgTrackKind: source?.rgTrackKind,
         rgTrackPeak: source?.rgTrackPeak,

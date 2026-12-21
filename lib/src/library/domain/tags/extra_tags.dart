@@ -187,9 +187,10 @@ String _json({
 
 /// Encodes optional tag fields for `extra_tags`. Null when every field is
 /// empty. The blob always carries `"v"`, skips null keys and never exceeds
-/// 4 KB: a longer description is cut on a Unicode scalar boundary to the
+/// 4 KB: a longer source description is cut on a Unicode scalar boundary to the
 /// longest prefix that fits.
 String? encodeExtraTags({
+  bool editedDescription = false,
   String? releaseDate,
   String? description,
   double? rgTrackGain,
@@ -233,6 +234,12 @@ String? encodeExtraTags({
   );
 
   if (text == null) return encodeWith(null);
+  if (editedDescription) {
+    final full = encodeWith(text);
+    if (utf8.encode(full).length <= extraTagsMaxBytes) return full;
+    // Legacy edits may predate the reserve. Keep the edit ahead of new tags.
+    return _json(description: text);
+  }
   return _fitDescription(text, hasOther: hasOther, encodeWith: encodeWith);
 }
 
@@ -272,6 +279,7 @@ bool replayGainEquals(
 /// returned unchanged.
 String? updateExtraTagsReplayGain(
   String? existing, {
+  bool preserveDescription = false,
   double? rgTrackGain,
   ReplayGainKind? rgTrackKind,
   double? rgTrackPeak,
@@ -329,7 +337,7 @@ String? updateExtraTagsReplayGain(
     if (utf8.encode(full).length <= extraTagsMaxBytes) return full;
 
     final rawDesc = others['description'];
-    if (rawDesc is String) {
+    if (rawDesc is String && !preserveDescription) {
       final text = _clean(rawDesc);
       final withoutDesc = {
         for (final e in others.entries)
@@ -370,12 +378,16 @@ String? updateExtraTagsReplayGain(
   return kind == null ? (null, null) : (gain, kind);
 }
 
+// Six RG entries (two -63.99 gains, r128 kinds and 23-byte peaks) plus a JSON-escaped 64-byte date.
+const _futureTagBytes = 160 + 17 + 6 * _maxReleaseDateBytes;
+
 /// Returns `true` when [description] fits without truncation inside the
 /// remaining UTF-8 byte budget of `extra_tags` alongside [releaseDate],
 /// ReplayGain fields, and any preserved keys from [existingExtraTags].
 bool extraTagsDescriptionFits(
   String? description, {
   String? releaseDate,
+  bool releaseDateEdited = false,
   double? rgTrackGain,
   ReplayGainKind? rgTrackKind,
   double? rgTrackPeak,
@@ -398,7 +410,8 @@ bool extraTagsDescriptionFits(
       for (final entry in parsed.entries) {
         if (entry.key != 'v' &&
             entry.key != 'description' &&
-            entry.key != 'releaseDate' &&
+            (entry.key != 'releaseDate' ||
+                (!releaseDateEdited && releaseDate == null)) &&
             !_rgKeys.contains(entry.key)) {
           map[entry.key] = entry.value;
         }
@@ -438,13 +451,16 @@ bool extraTagsDescriptionFits(
   if (rg.albumPeak != null) map['rgAlbumPeak'] = rg.albumPeak;
   map['description'] = text;
   try {
-    return utf8.encode(jsonEncode(map)).length <= extraTagsMaxBytes;
+    // Count existing online refs in full. fitCardRefs caps new refs at the
+    // remaining bytes after every other key, including the description.
+    return utf8.encode(jsonEncode(map)).length + _futureTagBytes <=
+        extraTagsMaxBytes;
   } catch (_) {
     return false;
   }
 }
 
-/// Updates `releaseDate`, `description`, and ReplayGain keys on [existing]
+/// Updates edited `releaseDate`, `description`, and ReplayGain keys on [existing]
 /// while preserving any other keys (such as online refs), enforcing the 4 KB
 /// cap, and returning `null` when no keys remain.
 String? mergeExtraTags(
@@ -483,6 +499,7 @@ String? mergeExtraTags(
   }
   if (others.isEmpty) {
     return encodeExtraTags(
+      editedDescription: true,
       releaseDate: releaseDate,
       description: description,
       rgTrackGain: rgTrackGain,
@@ -525,8 +542,16 @@ String? mergeExtraTags(
       final out = encodeWith(null);
       return utf8.encode(out).length <= extraTagsMaxBytes ? out : existing;
     }
-    return _fitDescription(text, hasOther: true, encodeWith: encodeWith) ??
-        existing;
+    final full = encodeWith(text);
+    if (utf8.encode(full).length <= extraTagsMaxBytes) return full;
+    final preserved = jsonEncode({
+      'v': extraTagsVersion,
+      ...others,
+      'description': text,
+    });
+    return utf8.encode(preserved).length <= extraTagsMaxBytes
+        ? preserved
+        : existing;
   } catch (_) {
     return existing;
   }

@@ -84,6 +84,7 @@ BuiltTrack buildSubsonicTrackRow({
   readRules: readRules,
   stored: stored,
   overrideFields: overrideFields,
+  editedDescription: overrideFields?.description != null,
   tagsVersion: cloudTagsVersion,
   read: TagRead(
     path: '',

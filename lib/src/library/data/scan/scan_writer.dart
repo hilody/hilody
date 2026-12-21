@@ -303,6 +303,8 @@ Future<WriteOutcome> writeBatch(
             overrideFields: merged.overrideFields,
             preserveLrcOnDetails: input.preserveLrcOnDetails,
             forceWriteDetails: forceDetails,
+            editedDescription:
+                storedEdit is UsableTrackEdit && storedEdit.editsDescription,
           );
           if (input.clearCoverKey ||
               (input.omitDetailsWhenUnedited && !merged.applied)) {

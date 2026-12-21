@@ -122,6 +122,7 @@ BuiltTrack buildSnapshotRow({
   TagFields? overrideFields,
   bool preserveLrcOnDetails = false,
   bool forceWriteDetails = false,
+  bool editedDescription = false,
 }) {
   final rules = readRules ?? LibraryReadRules.defaults;
   final splitRules = rules.artistSplit;
@@ -250,6 +251,7 @@ BuiltTrack buildSnapshotRow({
 
   final comment = _blank(f?.comment);
   final extraTags = encodeExtraTags(
+    editedDescription: editedDescription,
     releaseDate: f?.releaseDate,
     description: f?.description,
     rgTrackGain: f?.rgTrackGain,
