@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:collection/collection.dart';
 
+import '../../../foundation/text/unsafe_text.dart' show hasUnpairedSurrogate;
 import '../../../library/domain/tags/extra_tags.dart' show extraTagsVersion;
 import '../../domain/contract/contract_limits.dart';
-import '../../domain/contract/item_ref.dart' show hasUnpairedSurrogate;
 import '../../domain/contract/online_card.dart';
 import '../contract/card_reader.dart' show idProblem;
 

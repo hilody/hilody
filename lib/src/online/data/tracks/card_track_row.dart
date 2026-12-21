@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 
 import '../../../database/row_uids.dart';
 import '../../../database/tables.dart';
+import '../../../foundation/text/unsafe_text.dart' show hasUnpairedSurrogate;
 import '../../../library/domain/scan/album_grouping.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../domain/contract/item_ref.dart';
