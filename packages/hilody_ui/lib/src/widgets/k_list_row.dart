@@ -8,6 +8,7 @@ import '../theme/k_row_colors.dart';
 import 'k_gap.dart';
 import 'k_inset_shape.dart';
 import 'k_row_edges.dart';
+import 'k_row_fade.dart';
 
 /// Floating tonal row (settings items, menu entries). At least 48 dp tall;
 /// dimmed and inert when [enabled] is false (items marked "coming soon").
@@ -91,9 +92,7 @@ class KListRow extends StatelessWidget {
                                   Theme.of(context).brightness,
                                 ),
                         ),
-                        child: enabled || leading is Icon
-                            ? leading!
-                            : Opacity(opacity: .5, child: leading!),
+                        child: KRowFade(off: !enabled, child: leading!),
                       ),
                       const KGap(KSpace.x4),
                     ],
@@ -122,9 +121,7 @@ class KListRow extends StatelessWidget {
                     ),
                     if (trailing != null) ...[
                       const KGap(KSpace.x3),
-                      enabled
-                          ? trailing!
-                          : Opacity(opacity: .5, child: trailing!),
+                      Opacity(opacity: enabled ? 1 : .5, child: trailing!),
                     ],
                   ],
                 ),
@@ -198,9 +195,7 @@ class KListRow extends StatelessWidget {
                       child: Row(
                         children: [
                           if (leading != null) ...[
-                            enabled || leading is Icon
-                                ? leading!
-                                : Opacity(opacity: .5, child: leading!),
+                            KRowFade(off: !enabled, child: leading!),
                             const KGap(KSpace.x3),
                           ],
                           Expanded(
@@ -236,9 +231,7 @@ class KListRow extends StatelessWidget {
                           ),
                           if (trailing != null) ...[
                             const KGap(KSpace.x3),
-                            enabled
-                                ? trailing!
-                                : Opacity(opacity: .5, child: trailing!),
+                            KRowFade(off: !enabled, child: trailing!),
                           ],
                         ],
                       ),

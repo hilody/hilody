@@ -128,7 +128,13 @@ void main() {
         Theme.of(tester.element(find.text('Add folder'))).brightness,
       ),
     );
-    expect(find.byType(Opacity), findsNothing);
+    expect(
+      find.ancestor(
+        of: find.text('Add folder'),
+        matching: find.byType(Opacity),
+      ),
+      findsNothing,
+    );
   });
 }
 
@@ -262,7 +268,10 @@ void valueRowTests() {
     expect(find.text('Off'), findsOneWidget);
     await tester.tap(find.text('Crossfade'), warnIfMissed: false);
     expect(taps, 0);
-    expect(find.byType(Opacity), findsNothing);
+    expect(
+      find.ancestor(of: find.text('Crossfade'), matching: find.byType(Opacity)),
+      findsNothing,
+    );
     expect(
       tester.getSemantics(find.text('Crossfade')),
       matchesSemantics(

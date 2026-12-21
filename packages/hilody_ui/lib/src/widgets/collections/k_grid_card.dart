@@ -85,8 +85,8 @@ class KGridCard extends StatelessWidget {
   /// A multi-select is active: unselected covers show the ring.
   final bool selecting;
 
-  /// Unavailable item (an online song whose source cannot play now): the whole
-  /// card is dimmed, still tappable.
+  /// Unavailable item (an online song whose source cannot play now): the
+  /// cover fades and the text takes the disabled ink, still tappable.
   final bool dimmed;
 
   /// The item cannot play and will not until the user acts (its plugin was

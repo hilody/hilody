@@ -64,7 +64,12 @@ class _HilodySkinSuggestionRowState
             title: Text(
               l10n.skinsSuggestHilodyTitle,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: scheme.primary,
+                color: _adding
+                    ? KRowColors.disabledTitle(
+                        scheme,
+                        Theme.of(context).brightness,
+                      )
+                    : scheme.primary,
                 fontWeight: FontWeight.w600,
               ),
             ),

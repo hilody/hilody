@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
+import '../theme/k_row_colors.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
@@ -11,10 +12,10 @@ import 'k_gap.dart';
 import 'k_icon_button_scope.dart';
 import 'k_inset_shape.dart';
 import 'k_row_edges.dart';
+import 'k_row_fade.dart';
 import 'pro_badge.dart';
 import 'selection_action_row.dart';
 import 'selection_row_trailing.dart';
-import '../theme/k_row_colors.dart';
 
 /// A small action at the end of a [SelectionRow] (a ✕ that removes the
 /// option). It sits inside the row, so the row's tint covers it; tapping it
@@ -294,6 +295,10 @@ class SelectionRow extends StatelessWidget {
           announceSelected: !multi,
           filled: false,
           dimmed: !enabled,
+          // Full-width sheet rows: the cover starts where the sheet's title does.
+          startInset: edges == KRowEdges.fullBleed
+              ? KSpace.x6 - KMediaCard.sidePadding
+              : 0,
           style: switch (edges) {
             KRowEdges.fullBleed => KMediaCardStyle.flat,
             KRowEdges.inset => KMediaCardStyle.card,
@@ -365,11 +370,7 @@ class SelectionRow extends StatelessWidget {
         : KCheckState.off;
     final allActions = [?trailingAction, ...actions];
     final locked = proLabel != null;
-    final disabledTitle = KRowColors.disabledTitle(
-      scheme,
-      brightness,
-      danger: problem,
-    );
+    final disabledTitle = KRowColors.disabledTitle(scheme, brightness);
     final disabledSubtitle = KRowColors.disabledSubtitle(
       scheme,
       brightness,
@@ -438,26 +439,24 @@ class SelectionRow extends StatelessWidget {
                       (maxWidth) => Row(
                         children: [
                           if (!iconLayout) ...[
-                            Opacity(
-                              opacity: enabled ? 1 : .5,
+                            KRowFade(
+                              off: !enabled,
                               child: KCheckMark(size: _checkSlot, state: state),
                             ),
                             const KGap(KSpace.x3),
                           ] else if (leading != null) ...[
                             dimLocked(
-                              enabled || leading is Icon
-                                  ? IconTheme.merge(
-                                      data: IconThemeData(
-                                        color: enabled
-                                            ? scheme.onSurfaceVariant
-                                            : KRowColors.disabledIcon(
-                                                scheme,
-                                                brightness,
-                                              ),
-                                      ),
-                                      child: leading!,
-                                    )
-                                  : Opacity(opacity: .5, child: leading!),
+                              IconTheme.merge(
+                                data: IconThemeData(
+                                  color: enabled
+                                      ? scheme.onSurfaceVariant
+                                      : KRowColors.disabledIcon(
+                                          scheme,
+                                          brightness,
+                                        ),
+                                ),
+                                child: KRowFade(off: !enabled, child: leading!),
+                              ),
                             ),
                             KGap(gap),
                           ],
@@ -493,18 +492,16 @@ class SelectionRow extends StatelessWidget {
                           ),
                           if (proLabel case final label?) ...[
                             const KGap(KSpace.x2),
-                            enabled
-                                ? ProBadge(label: label)
-                                : Opacity(
-                                    opacity: .5,
-                                    child: ProBadge(label: label),
-                                  ),
+                            KRowFade(
+                              off: !enabled,
+                              child: ProBadge(label: label),
+                            ),
                           ],
                           if (iconLayout &&
                               (multi || (alikeOptions && leading != null))) ...[
                             const KGap(KSpace.x3),
-                            Opacity(
-                              opacity: enabled ? 1 : .5,
+                            KRowFade(
+                              off: !enabled,
                               child: KCheckMark(
                                 size: _checkSlot,
                                 state: state,

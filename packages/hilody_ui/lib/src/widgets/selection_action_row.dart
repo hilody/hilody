@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
+import '../theme/k_row_colors.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_focus_ring.dart';
 import 'k_inset_shape.dart';
 import 'k_row_edges.dart';
+import 'k_row_fade.dart';
 import 'k_start_arrows.dart';
 import 'selection_action_row_content.dart';
 
@@ -87,17 +89,20 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
     final band = compact && !outlined
         ? (KLayout.dropdownRowHeight - KLayout.dropdownRowVisible) / 2
         : 0.0;
+    final brightness = Theme.of(context).brightness;
     final onCard = widget.running ? scheme.onPrimaryContainer : null;
     final fill = widget.running ? scheme.primaryContainer : null;
     final titleStyle = (compact ? text.bodyMedium : text.titleMedium)?.copyWith(
       fontWeight: widget.opensMore || widget.running
           ? FontWeight.w700
           : (widget.dense ? null : FontWeight.w500),
-      color: onCard,
+      color: active ? onCard : KRowColors.disabledTitle(scheme, brightness),
     );
     final detailStyle = (widget.dense ? text.bodyMedium : text.bodySmall)
         ?.copyWith(
-          color: onCard ?? scheme.onSurfaceVariant,
+          color: active
+              ? onCard ?? scheme.onSurfaceVariant
+              : KRowColors.disabledSubtitle(scheme, brightness),
           fontFeatures: const [FontFeature.tabularFigures()],
         );
     final Widget? detail = reason != null ? Text(reason) : widget.subtitle;
@@ -137,88 +142,93 @@ class _SelectionActionRowState extends State<SelectionActionRow> {
                 : (outlined && desktop ? KSpace.x2 : KSpace.x4),
             top: outlined ? (compact ? KSpace.x1 + 2 : KSpace.x2) : 0,
           ),
-          child: Opacity(
-            opacity: active ? 1 : 0.38,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  top: band,
-                  bottom: band,
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: fill,
-                      shape: outlined
-                          ? RoundedRectangleBorder(
-                              borderRadius: radius,
-                              side: BorderSide(color: scheme.outlineVariant),
-                            )
-                          : KShape.of(radius),
-                    ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                top: band,
+                bottom: band,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: fill,
+                    shape: outlined
+                        ? RoundedRectangleBorder(
+                            borderRadius: radius,
+                            side: BorderSide(
+                              color: scheme.outlineVariant.withValues(
+                                alpha: active ? 1 : 0.5,
+                              ),
+                            ),
+                          )
+                        : KShape.of(radius),
                   ),
                 ),
-                Positioned.fill(
-                  top: band,
-                  bottom: band,
-                  child: IgnorePointer(
-                    child: KFocusRing(
-                      focused: _focused,
-                      radius: radius,
-                      child: const SizedBox.expand(),
-                    ),
+              ),
+              Positioned.fill(
+                top: band,
+                bottom: band,
+                child: IgnorePointer(
+                  child: KFocusRing(
+                    focused: _focused,
+                    radius: radius,
+                    child: const SizedBox.expand(),
                   ),
                 ),
-                KStartMarker(
-                  child: Shortcuts(
-                    shortcuts: kStartArrowShortcuts(Directionality.of(context)),
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: InkWell(
-                        customBorder: KInsetShape(KShape.of(radius), band),
-                        hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-                        // Keyboard focus is the ring around the visible shape.
-                        focusColor: const Color(0x00000000),
-                        highlightColor: scheme.onSurface.withValues(
-                          alpha: 0.10,
-                        ),
-                        autofocus: widget.autofocus,
-                        canRequestFocus: active,
-                        onFocusChange: (v) => setState(() => _focused = v),
-                        onTap: active ? widget.onTap : null,
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(minHeight: minHeight),
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: compact ? KSpace.x3 : KSpace.x4,
-                              vertical: compact ? KSpace.x2 : KSpace.x1 + 2,
-                            ),
-                            child: ActionRowContent(
-                              leading: widget.leading,
-                              title: widget.dense && detailWidget != null
-                                  ? Row(
-                                      children: [
-                                        Expanded(child: titleWidget),
-                                        const SizedBox(width: KSpace.x3),
-                                        detailWidget,
-                                      ],
-                                    )
-                                  : titleWidget,
-                              detail: widget.dense ? null : detailWidget,
-                              desktop: compact,
-                              running: widget.running,
-                              color:
-                                  onCard ??
-                                  (widget.dense
-                                      ? scheme.onSurfaceVariant
-                                      : null),
-                            ),
+              ),
+              KStartMarker(
+                child: Shortcuts(
+                  shortcuts: kStartArrowShortcuts(Directionality.of(context)),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      customBorder: KInsetShape(KShape.of(radius), band),
+                      hoverColor: scheme.onSurface.withValues(alpha: 0.08),
+                      // Keyboard focus is the ring around the visible shape.
+                      focusColor: const Color(0x00000000),
+                      highlightColor: scheme.onSurface.withValues(alpha: 0.10),
+                      autofocus: widget.autofocus,
+                      canRequestFocus: active,
+                      onFocusChange: (v) => setState(() => _focused = v),
+                      onTap: active ? widget.onTap : null,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: minHeight),
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? KSpace.x3 : KSpace.x4,
+                            vertical: compact ? KSpace.x2 : KSpace.x1 + 2,
+                          ),
+                          child: ActionRowContent(
+                            leading: widget.leading == null
+                                ? null
+                                : KRowFade(
+                                    off: !active,
+                                    child: widget.leading!,
+                                  ),
+                            title: widget.dense && detailWidget != null
+                                ? Row(
+                                    children: [
+                                      Expanded(child: titleWidget),
+                                      const SizedBox(width: KSpace.x3),
+                                      detailWidget,
+                                    ],
+                                  )
+                                : titleWidget,
+                            detail: widget.dense ? null : detailWidget,
+                            desktop: compact,
+                            running: widget.running,
+                            color: !active
+                                ? KRowColors.disabledIcon(scheme, brightness)
+                                : onCard ??
+                                      (widget.dense
+                                          ? scheme.onSurfaceVariant
+                                          : null),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

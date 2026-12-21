@@ -36,7 +36,11 @@ void main() {
     )));
     await tester.tap(find.text('Soon'));
     expect(taps, 0);
-    expect(tester.widget<Opacity>(find.byType(Opacity).first).opacity, lessThan(1));
+    final theme = Theme.of(tester.element(find.text('Soon')));
+    expect(
+      DefaultTextStyle.of(tester.element(find.text('Soon'))).style.color,
+      KRowColors.disabledTitle(theme.colorScheme, theme.brightness),
+    );
   });
 
   testWidgets('KChip taps', (tester) async {

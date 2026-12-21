@@ -132,6 +132,14 @@ class FlowEnv {
         find.text(_l10n(locale).playlistPickerTitle),
       );
       await tester.pumpAndSettle();
+      // The sheet opens at 60 % of the window: pull it up so every row shows.
+      if (find.byType(BottomSheet).evaluate().isNotEmpty) {
+        await tester.drag(
+          find.text(_l10n(locale).playlistPickerTitle),
+          const Offset(0, -700),
+        );
+        await tester.pumpAndSettle();
+      }
     }
   }
 

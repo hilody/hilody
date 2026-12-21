@@ -403,6 +403,8 @@ void main() {
     expect(selected(l10n.coverCurrentTitle), isFalse);
 
     // The stored cover again: Chọn un-stages the automatic cover.
+    await t.ensureVisible(row(l10n.coverCurrentTitle));
+    await t.pumpAndSettle();
     await t.tap(row(l10n.coverCurrentTitle));
     await t.pump();
     await t.tap(find.widgetWithText(FilledButton, l10n.coverChoose));

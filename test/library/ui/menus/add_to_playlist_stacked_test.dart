@@ -114,7 +114,8 @@ void main() {
 
       // "New playlist…" stays a centred input dialog over the picker:
       // picker recedes Mochy-style (0.9) with a single dim barrier across the stack.
-      expect(tester.getSize(sheets.at(1)).height, closeTo(844 * .85, .01));
+      // Few playlists: the sheet is as tall as its content.
+      expect(tester.getSize(sheets.at(1)).height, lessThan(844 * .6));
       final pickerWidthBefore = tester.getRect(sheets.at(1)).width;
       await tester.tap(find.text('New playlist…'));
       await tester.pumpAndSettle();

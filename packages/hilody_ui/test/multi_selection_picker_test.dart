@@ -697,6 +697,7 @@ void main() {
       await _show(
         tester,
         options: [playlist('Rock')],
+        initial: {'Rock'},
         leadingAction: _action([]),
       );
       final left = tester.getRect(find.text('Add to playlist')).left;
@@ -716,6 +717,9 @@ void main() {
 
       expect(tile, left);
       expect(cover, left);
+      // The tint and the tap area still run from edge to edge.
+      final row = tester.getRect(find.byType(KMediaCard));
+      expect((row.left, row.right), (0, tester.view.physicalSize.width));
     });
 
     testWidgets('mobile: filtering holds height and footer above keyboard', (

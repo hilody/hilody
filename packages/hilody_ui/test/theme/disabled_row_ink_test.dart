@@ -58,6 +58,21 @@ final _rows = <String, Widget Function(bool on)>{
     enabled: on,
     onTap: () {},
   ),
+  'SetupRowFrame coming soon': (on) => SetupRowFrame(
+    title: const Text('T'),
+    subtitle: const Text('S'),
+    leading: const Icon(KIcons.play),
+    comingSoon: !on,
+    soonLabel: 'Soon',
+    onTap: () {},
+  ),
+  'SelectionRow.action': (on) => SelectionRow.action(
+    title: const Text('T'),
+    subtitle: const Text('S'),
+    disabledReason: on ? null : 'S',
+    leading: const Icon(KIcons.play),
+    onTap: () {},
+  ),
   for (final selected in [false, true])
     'KMediaCard selected $selected': (on) => KMediaCard(
       title: 'T',
@@ -193,4 +208,117 @@ void main() {
       }
     });
   }
+
+  testWidgets('pictures, badges, marks and controls fade once and keep their '
+      'state when the row turns off', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    double fadeOf(Finder f) {
+      var o = 1.0;
+      for (final e
+          in find.ancestor(of: f, matching: find.byType(Opacity)).evaluate()) {
+        o *= (e.widget as Opacity).opacity;
+      }
+      for (final e
+          in find
+              .ancestor(of: f, matching: find.byType(AnimatedOpacity))
+              .evaluate()) {
+        o *= (e.widget as AnimatedOpacity).opacity;
+      }
+      return o;
+    }
+
+    const picture = _Probe(key: Key('picture'));
+    const end = _Probe(key: Key('end'));
+    final rows = <String, (Widget Function(bool on), List<Finder>)>{
+      'SelectionRow': (
+        (on) => SelectionRow(
+          title: const Text('T'),
+          leading: picture,
+          selected: true,
+          multi: true,
+          enabled: on,
+          proLabel: 'Pro',
+          onTap: () {},
+        ),
+        [find.byWidget(picture), find.text('Pro'), find.byType(KCheckMark)],
+      ),
+      for (final dense in [false, true])
+        'KListRow dense $dense': (
+          (on) => KListRow(
+            title: const Text('T'),
+            leading: picture,
+            trailing: end,
+            dense: dense,
+            enabled: on,
+            onTap: () {},
+          ),
+          [find.byWidget(picture), find.byWidget(end)],
+        ),
+      'KMenuRow': (
+        (on) => KMenuRowTile(
+          row: KMenuRow(
+            title: 'T',
+            leading: picture,
+            proLabel: 'Pro',
+            enabled: on,
+            onTap: () {},
+          ),
+          onActivate: (_) {},
+        ),
+        [find.byWidget(picture), find.text('Pro')],
+      ),
+      'SetupRowFrame': (
+        (on) => SetupRowFrame(
+          title: const Text('T'),
+          leading: picture,
+          trailing: end,
+          enabled: on,
+        ),
+        [find.byWidget(picture), find.byWidget(end)],
+      ),
+      'KMediaCard': (
+        (on) => KMediaCard(
+          title: 'T',
+          leading: picture,
+          trailing: end,
+          dimmed: !on,
+        ),
+        [find.byWidget(picture), find.byWidget(end)],
+      ),
+    };
+    for (final MapEntry(key: name, value: (build, parts)) in rows.entries) {
+      List<double>? on;
+      State? state;
+      for (final enabled in [true, false]) {
+        await tester.pumpWidget(host(ListView(children: [build(enabled)])));
+        await tester.pumpAndSettle();
+        final seen = [for (final p in parts) fadeOf(p)];
+        final now = tester.state(find.byWidget(picture));
+        if (enabled) {
+          on = seen;
+          state = now;
+        } else {
+          // SelectionRow with a Pro lock already halves its picture when on.
+          expect(seen, everyElement(0.5), reason: '$name $on');
+          if (name != 'SelectionRow') expect(on, everyElement(1), reason: name);
+          // An active setup row sits in a Material of its own, so it remounts.
+          if (name != 'SetupRowFrame') {
+            expect(now, same(state), reason: '$name restarted its picture');
+          }
+        }
+      }
+    }
+  });
+}
+
+class _Probe extends StatefulWidget {
+  const _Probe({super.key});
+
+  @override
+  State<_Probe> createState() => _ProbeState();
+}
+
+class _ProbeState extends State<_Probe> {
+  @override
+  Widget build(BuildContext context) => const SizedBox.square(dimension: 24);
 }

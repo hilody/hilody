@@ -82,7 +82,7 @@ class _SelectionRowRevealState extends State<SelectionRowReveal> {
 }
 
 /// Opacity of a toggled action while it is off.
-const double _toggledOffOpacity = 0.5;
+const double _offOpacity = 0.5;
 
 /// The action buttons of a row, in order. A quiet action keeps its slot while
 /// hidden and is skipped by focus traversal until [revealed].
@@ -125,8 +125,8 @@ List<Widget> selectionRowActionButtons(
           selectedIcon: a.selectedIcon,
           onPressed: a.onPressed,
         );
-        if (a.toggled == false) {
-          button = Opacity(opacity: _toggledOffOpacity, child: button);
+        if (a.toggled == false || !rowEnabled) {
+          button = Opacity(opacity: _offOpacity, child: button);
         }
         if (a.quiet) {
           button = ExcludeFocus(

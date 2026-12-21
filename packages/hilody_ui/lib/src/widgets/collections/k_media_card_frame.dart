@@ -6,7 +6,7 @@ import '../../tokens/k_shape.dart';
 import '../k_check_mark.dart';
 import '../k_icon_button_colors.dart';
 
-/// Frame of a `KMediaCard`: dim fade, hover and focus tracking, background
+/// Frame of a `KMediaCard`: hover and focus tracking, background
 /// material, gradient, text and icon colours, the focus ring and the tap ink.
 /// Package-private: not exported from the library.
 ///
@@ -24,7 +24,6 @@ class KMediaCardFrame extends StatefulWidget {
     required this.ink,
     required this.soft,
     required this.radius,
-    required this.dimmed,
     required this.onTap,
     required this.onLongPress,
     required this.builder,
@@ -38,7 +37,6 @@ class KMediaCardFrame extends StatefulWidget {
   final Color ink;
   final Color soft;
   final BorderRadius radius;
-  final bool dimmed;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final Widget Function(BuildContext context, bool engaged) builder;

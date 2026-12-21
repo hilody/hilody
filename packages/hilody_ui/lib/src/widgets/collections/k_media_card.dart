@@ -6,8 +6,8 @@ import '../../icons/k_icons.dart';
 import '../../layout/form_factor.dart';
 import '../../theme/k_row_colors.dart';
 import '../../tokens/k_icon_size.dart';
-import '../../tokens/k_space.dart';
 import '../../tokens/k_motion.dart';
+import '../../tokens/k_space.dart';
 import '../k_cover.dart';
 import '../k_gap.dart';
 import '../k_icon_button.dart';
@@ -92,6 +92,7 @@ class KMediaCard extends StatefulWidget {
     this.loading = false,
     this.style = KMediaCardStyle.auto,
     this.filled = true,
+    this.startInset = 0,
   }) : assert(
          onAction == null || actionLabel != null,
          'the play button needs a label for its tooltip and screen reader',
@@ -219,6 +220,9 @@ class KMediaCard extends StatefulWidget {
 
   /// See [KMediaCardStyle].
   final KMediaCardStyle style;
+
+  /// Extra room before the content, inside the fill and the tap area.
+  final double startInset;
 
   /// Draws the neutral row fill (`KRowColors.fill`) in both styles. False for
   /// rows that sit on a surface of their own (the selection panel): flat
@@ -356,12 +360,19 @@ class _KMediaCardState extends State<KMediaCard> {
         widget.selected &&
         (leading != null || column);
 
+    Widget fade(Widget child) => AnimatedOpacity(
+      opacity: _dim ? .5 : 1,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : KMotion.fast,
+      child: child,
+    );
     final side = KMediaCard.sidePadding;
     Widget content(bool engaged) => Padding(
       // With a trailing button the end padding belongs to that button (see
       // KEndHitExtension), so a tap right of it is not a tap on the row.
       padding: EdgeInsetsDirectional.fromSTEB(
-        side,
+        side + widget.startInset,
         KMediaCard._padV,
         widget.trailing != null ? 0 : side,
         KMediaCard._padV,
@@ -369,9 +380,8 @@ class _KMediaCardState extends State<KMediaCard> {
       child: Row(
         children: [
           if (column) ...[
-            Opacity(
-              opacity: _dim ? .5 : 1,
-              child: KMediaCardNumberColumn(
+            fade(
+              KMediaCardNumberColumn(
                 key: KMediaCard.numberColumnKey,
                 position: widget.position!,
                 width: numberWidth,
@@ -389,37 +399,33 @@ class _KMediaCardState extends State<KMediaCard> {
             const KGap(KSpace.x2),
           ],
           if (leading != null) ...[
-            Stack(
-              children: [
-                SizedBox(
-                  width: KMediaCard.coverSize,
-                  height: KMediaCard.coverSize,
-                  child: AnimatedOpacity(
-                    opacity: _dim ? .5 : 1,
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : KMotion.fast,
+            fade(
+              Stack(
+                children: [
+                  SizedBox(
+                    width: KMediaCard.coverSize,
+                    height: KMediaCard.coverSize,
                     child: Center(child: leading),
                   ),
-                ),
-                // A dimmed card draws its mark outside the dim, below.
-                if (widget.coverMark &&
-                    _everActive &&
-                    !(_dim && widget.selected))
-                  Positioned.fill(
-                    child: KMediaCardCoverCheck(
-                      circle: widget.circleLeading,
-                      selected: widget.selected,
-                      selecting: widget.selecting,
+                  // A dimmed card draws its mark outside the dim, below.
+                  if (widget.coverMark &&
+                      _everActive &&
+                      !(_dim && widget.selected))
+                    Positioned.fill(
+                      child: KMediaCardCoverCheck(
+                        circle: widget.circleLeading,
+                        selected: widget.selected,
+                        selecting: widget.selecting,
+                      ),
                     ),
-                  ),
-                if (showBadge)
-                  KMediaCardCoverBadge(
-                    key: KMediaCard.numberBadgeKey,
-                    number: widget.position!,
-                    ranked: widget.ranked,
-                  ),
-              ],
+                  if (showBadge)
+                    KMediaCardCoverBadge(
+                      key: KMediaCard.numberBadgeKey,
+                      number: widget.position!,
+                      ranked: widget.ranked,
+                    ),
+                ],
+              ),
             ),
             const KGap(KSpace.x3),
           ],
@@ -452,7 +458,7 @@ class _KMediaCardState extends State<KMediaCard> {
                         child: widget.top!,
                       ),
                     ),
-              bottom: widget.bottom,
+              bottom: widget.bottom == null ? null : fade(widget.bottom!),
             ),
           ],
           if (widget.onAction != null) ...[
@@ -468,15 +474,11 @@ class _KMediaCardState extends State<KMediaCard> {
               ),
             ),
           ],
-          if (widget.accessory != null)
-            Opacity(opacity: _dim ? .5 : 1, child: widget.accessory!),
+          if (widget.accessory != null) fade(widget.accessory!),
           if (widget.trailing != null) ...[
             if (widget.accessory != null)
               _TapAbsorber(width: KSpace.x1, height: rowHeight),
-            Opacity(
-              opacity: _dim ? .5 : 1,
-              child: KEndHitExtension(extent: side, child: widget.trailing!),
-            ),
+            fade(KEndHitExtension(extent: side, child: widget.trailing!)),
           ],
         ],
       ),
@@ -490,7 +492,7 @@ class _KMediaCardState extends State<KMediaCard> {
         // slot when the mark comes and goes.
         if (markOutsideDim)
           PositionedDirectional(
-            start: KMediaCard.sidePadding,
+            start: KMediaCard.sidePadding + widget.startInset,
             // The cover (or column) is centred in the row, which is as high
             // as the taller of the cover and the text block.
             top: KMediaCard._padV,
@@ -532,7 +534,6 @@ class _KMediaCardState extends State<KMediaCard> {
               ink: ink,
               soft: soft,
               radius: flat ? BorderRadius.zero : KMediaCard._radius,
-              dimmed: _dim,
               missing: widget.missing,
               focusable: widget.editing,
               onTap: widget.onTap,

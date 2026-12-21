@@ -1185,6 +1185,19 @@ void main() {
       }
     });
 
+    test('the reasons of the play slots survive every page choice', () {
+      for (final (favorite, select) in [(false, true), (true, false)]) {
+        final bar = withSongPageRows(
+          _menu(_facts(TrackSourceState.removed, _full)),
+          l10n: l10n,
+          favoriteRow: favorite,
+          selectRow: select,
+        ).actionBar!;
+        expect(bar.playNextDisabledReason, isNotNull);
+        expect(bar.enqueueDisabledReason, isNotNull);
+      }
+    });
+
     test('the Now Playing choices leave Select and the footer/bar out', () {
       for (final state in TrackSourceState.values) {
         final spec = withSongPageRows(

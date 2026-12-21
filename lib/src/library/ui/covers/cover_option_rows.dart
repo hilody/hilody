@@ -20,9 +20,6 @@ const double _thumb = KMediaCard.coverSize;
 /// Album suggestion rows shown before "Xem thêm".
 const int coverCollapsedSuggestionRows = 4;
 
-/// Skeleton rows shown while the options are read.
-const int coverLoadingRows = 3;
-
 /// The choices of the cover dialog as one sliver: Automatic, the current
 /// custom image, the picked image, the album suggestions and the
 /// pick-from-device action. Rows are `SelectionRow`s of pictures that look
@@ -68,13 +65,10 @@ class CoverOptionRows extends StatelessWidget {
           ),
         );
       }
-      return SliverToBoxAdapter(
-        child: Column(
-          children: [
-            for (var i = 0; i < coverLoadingRows; i++)
-              const KMediaCard(title: '', loading: true, filled: false),
-          ],
-        ),
+      return const SliverToBoxAdapter(
+        // One row: every item has "Automatic", and the sheet keeps the height
+        // of its tallest state.
+        child: KMediaCard(title: '', loading: true, filled: false),
       );
     }
     final picked = state.picked;

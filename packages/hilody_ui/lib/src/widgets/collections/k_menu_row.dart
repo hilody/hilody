@@ -12,6 +12,7 @@ import '../k_gap.dart';
 import '../k_focus_ring.dart';
 import '../k_icon_button.dart';
 import '../k_row_edges.dart';
+import '../k_row_fade.dart';
 import '../pro_badge.dart';
 import '../../theme/k_row_colors.dart';
 import 'k_menu_page.dart';
@@ -213,9 +214,7 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                       child: Row(
                         children: [
                           if (row.leading != null) ...[
-                            row.active
-                                ? row.leading!
-                                : Opacity(opacity: .5, child: row.leading!),
+                            KRowFade(off: !row.active, child: row.leading!),
                             const KGap(KSpace.x4),
                           ] else if (icon != null) ...[
                             Icon(icon, size: KIconSize.md, color: soft),
@@ -242,12 +241,10 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                           ),
                           if (row.proLabel != null) ...[
                             const KGap(KSpace.x2),
-                            row.active
-                                ? ProBadge(label: row.proLabel!)
-                                : Opacity(
-                                    opacity: .5,
-                                    child: ProBadge(label: row.proLabel!),
-                                  ),
+                            KRowFade(
+                              off: !row.active,
+                              child: ProBadge(label: row.proLabel!),
+                            ),
                           ],
                           if (row.shortcutLabel != null) ...[
                             const KGap(KSpace.x2),

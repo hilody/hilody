@@ -40,7 +40,10 @@ void main() {
     );
     await tester.tap(find.text('Row'));
     expect(taps, 1);
-    expect(find.byType(Opacity), findsNothing);
+    expect(
+      find.ancestor(of: find.text('Row'), matching: find.byType(Opacity)),
+      findsNothing,
+    );
   });
 
   testWidgets('a disabled frame is dimmed and reports disabled', (
@@ -53,7 +56,10 @@ void main() {
         SetupRowFrame(title: const Text('Row'), enabled: false, onTap: () {}),
       ),
     );
-    expect(find.byType(Opacity), findsNothing);
+    expect(
+      find.ancestor(of: find.text('Row'), matching: find.byType(Opacity)),
+      findsNothing,
+    );
     expect(
       tester.getSemantics(find.text('Row')),
       matchesSemantics(label: 'Row', hasEnabledState: true, isEnabled: false),

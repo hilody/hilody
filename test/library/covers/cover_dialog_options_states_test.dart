@@ -71,12 +71,12 @@ void main() {
   bool saveOn(WidgetTester t) =>
       t.widget<FilledButton>(save()).onPressed != null;
 
-  testWidgets('loading: skeleton rows, no choices, Lưu off', (tester) async {
+  testWidgets('loading: one skeleton row, no choices, Lưu off', (tester) async {
     final never = Completer<CoverDialogOptions>();
     await open(tester, () => never.future);
     expect(
       find.byWidgetPredicate((w) => w is KMediaCard && w.loading),
-      findsNWidgets(3),
+      findsOneWidget,
     );
     expect(find.byType(SelectionRow), findsNothing);
     expect(find.text('Tự động'), findsNothing);
