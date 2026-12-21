@@ -10,6 +10,7 @@ import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
@@ -23,6 +24,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
+import '../../lyrics/ui/translation/translation_ui_host.dart'
+    show translationOverrides;
 import '../../playback/support/ui_host.dart';
 import '../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../library/ui/info/song_info_harness.dart' show link;
@@ -39,6 +42,11 @@ final _routes = <RouteBase>[
   GoRoute(
     path: '/library/artists/:id',
     builder: (context, state) => const Scaffold(body: Text('artist page')),
+  ),
+  GoRoute(
+    path: lyricsSettingsLocation,
+    builder: (context, state) =>
+        const Scaffold(body: Text('lyrics settings page')),
   ),
 ];
 
@@ -61,6 +69,7 @@ Future<UiHost> _pump(
     overrides: [
       sleepTimerProvider.overrideWith(FakeSleepTimer.new),
       ...sleepEstimates(),
+      ...translationOverrides(),
       songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
       if (!inLibrary)
         trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
@@ -258,19 +267,95 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('sleep timer closes the menu, opens its modal on the root and '
-      'leaves Now Playing in place', (tester) async {
-    await _pump(tester);
-    await tester.tap(find.text('Sleep timer'));
-    await tester.pumpAndSettle();
-    expect(find.text('Turn off timer'), findsNothing);
-    expect(find.text('Tap an item to start right away.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(find.text('Tap an item to start right away.'), findsNothing);
-    expect(find.byType(MobileNowPlaying), findsOneWidget);
-  });
+  testWidgets(
+    '1b: sleep timer opens stacked over menu (receding parent, 1 scrim), Back returns to menu, picking a preset starts once and closes both',
+    (tester) async {
+      final host = await _pump(tester);
+      final sheets = find.byType(BottomSheet);
+      final menuBefore = tester.getRect(sheets.first);
+
+      await tester.tap(find.text('Sleep timer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Turn off timer'), findsNothing);
+      expect(find.text('Tap an item to start right away.'), findsOneWidget);
+      expect(sheets, findsNWidgets(2));
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+      );
+      final dimBarriers = tester
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .where((b) => (b.color?.a ?? 0) > 0.01)
+          .toList();
+      expect(dimBarriers, hasLength(1));
+      expect(tester.takeException(), isNull);
+
+      // Back returns to the menu (un-receding it).
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Tap an item to start right away.'), findsNothing);
+      expect(sheets, findsOneWidget);
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuBefore.width, 0.5),
+      );
+
+      // Reopen Sleep timer and pick the first preset (15 min): timer starts
+      // once and BOTH sheets close.
+      await tester.tap(find.text('Sleep timer'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(KStartTile).first);
+      await tester.pumpAndSettle();
+      expect(_timer(host).calls, ['startMinutes:15']);
+      expect(sheets, findsNothing);
+      expect(find.byType(MenuHeaderView), findsNothing);
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      await _finish(tester);
+    },
+  );
+
+  testWidgets(
+    '1b: Translate lyrics opens stacked over menu (receding parent, 1 scrim), Back returns to menu, track change closes both',
+    (tester) async {
+      final host = await _pump(tester);
+      final sheets = find.byType(BottomSheet);
+      final menuBefore = tester.getRect(sheets.first);
+
+      await tester.tap(find.text('Translate lyrics…'));
+      await tester.pumpAndSettle();
+      expect(sheets, findsNWidgets(2));
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuBefore.width * KModal.sheetRecedeScale, 0.5),
+      );
+      final dimBarriers = tester
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .where((b) => (b.color?.a ?? 0) > 0.01)
+          .toList();
+      expect(dimBarriers, hasLength(1));
+      expect(tester.takeException(), isNull);
+
+      // Back closes only the translate sheet and returns to the menu.
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(sheets, findsOneWidget);
+      expect(
+        tester.getRect(sheets.first).width,
+        closeTo(menuBefore.width, 0.5),
+      );
+
+      // Reopen Translate lyrics, then change track: BOTH close to Now Playing.
+      await tester.tap(find.text('Translate lyrics…'));
+      await tester.pumpAndSettle();
+      expect(sheets, findsNWidgets(2));
+      await host.run(tester, host.h.c.next);
+      await tester.pumpAndSettle();
+      expect(sheets, findsNothing);
+      expect(find.byType(MenuHeaderView), findsNothing);
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
+      await _finish(tester);
+    },
+  );
 
   testWidgets('the lyrics row opens "Lyrics for this song" stacked over the '
       'menu (which recedes) and closes both when the song changes', (
@@ -455,19 +540,26 @@ void main() {
   });
 
   group('returnFocus', () {
-    Future<(UiHost, FocusNode)> pumpFocus(WidgetTester tester) async {
+    Future<(UiHost, FocusNode)> pumpFocus(
+      WidgetTester tester, {
+      Size size = const Size(390, 900),
+    }) async {
       final node = FocusNode(debugLabel: 'more');
       addTearDown(node.dispose);
       final host = await pumpPlayerPanel(
         tester,
         shellBody: Focus(focusNode: node, child: const Text('home')),
         shellRoutes: _routes,
-        size: const Size(390, 900),
+        size: size,
         play: false,
         overrides: [
           sleepTimerProvider.overrideWith(FakeSleepTimer.new),
           ...sleepEstimates(),
+          ...translationOverrides(),
           songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+          trackLyricsProvider.overrideWith(
+            (ref, id) => LyricsShown(syncedLyrics(2)),
+          ),
         ],
       );
       await host.run(tester, () async {
@@ -531,6 +623,43 @@ void main() {
       expect(node.hasFocus, isFalse);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'M4 desktop: opening Settings from Translate over Now Playing ⋮ menu closes Translate, menu, and Now Playing without returning focus to ⋮',
+      (tester) async {
+        final (host, node) = await pumpFocus(
+          tester,
+          size: const Size(1400, 900),
+        );
+        var closed = 0;
+        unawaited(
+          openNowPlayingSongMenu(
+            tester.element(find.text('home', skipOffstage: false)),
+            returnFocus: node,
+            closeNowPlaying: () => closed++,
+          ),
+        );
+        await menuLoads(tester);
+
+        await tester.tap(find.text('Translate lyrics…'));
+        await tester.pumpAndSettle();
+        expect(find.text('Translate lyrics'), findsOneWidget);
+
+        await tester.tap(find.byIcon(KIcons.settings));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Translate lyrics'), findsNothing);
+        expect(find.text('Sleep timer'), findsNothing);
+        expect(find.text('lyrics settings page'), findsOneWidget);
+        expect(
+          host.router!.routerDelegate.currentConfiguration.uri.toString(),
+          lyricsTranslationSettingsLocation,
+        );
+        expect(closed, 1);
+        expect(node.hasFocus, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
   group('from the format line', () {
     Future<UiHost> pumpWithFormat(WidgetTester tester) async {

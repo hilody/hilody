@@ -1,3 +1,4 @@
+import '../../../media/domain/track_id.dart';
 import '../../domain/lyrics.dart';
 
 /// What the full-lyrics modal shows, fixed when it opens: the lyrics, the
@@ -8,6 +9,7 @@ class FullLyricsData {
     required this.songTitle,
     required this.song,
     required this.source,
+    this.trackId,
   });
 
   final Lyrics lyrics;
@@ -20,4 +22,7 @@ class FullLyricsData {
 
   /// The short source of the strip (see `lyricsInfoStripSource`).
   final String source;
+
+  /// Optional track id so per-track transliteration preferences apply.
+  final TrackId? trackId;
 }

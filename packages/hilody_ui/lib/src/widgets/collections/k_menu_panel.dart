@@ -113,6 +113,7 @@ class KMenuPanelState extends State<KMenuPanel> {
         if (page.actions.isNotEmpty)
           KMenuActionBar(
             onToggle: widget.onStay,
+            onRunOver: widget.onRunOver,
             actions: page.actions,
             onActivate: widget.onActivate,
           )

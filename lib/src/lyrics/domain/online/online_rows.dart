@@ -1,3 +1,4 @@
+import '../reading/lyrics_reading.dart';
 import 'online_text.dart';
 
 /// A kept online copy of a track's lyrics, text already parsed.
@@ -17,6 +18,9 @@ class OnlinePick {
   final OnlineText? text;
   final bool instrumental;
   final int? remoteDurationMs;
+
+  /// Optional plugin-provided reading for this kept copy.
+  LyricsReading? get reading => text?.reading;
 
   bool get usable => text != null || instrumental;
 }
@@ -43,6 +47,9 @@ class OnlineCacheEntry {
   final OnlineText? text;
   final bool instrumental;
   final int? remoteDurationMs;
+
+  /// Optional plugin-provided reading for this cached row.
+  LyricsReading? get reading => text?.reading;
 
   /// A result that carries lyrics or the instrumental flag.
   bool get hasResult => found && (text != null || instrumental);

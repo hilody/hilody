@@ -2,14 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_id.dart';
+import '../../text/domain/line_reading.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
 import '../state/playing_lyrics_providers.dart';
+import '../state/reading/lyrics_reading_provider.dart';
+import '../state/reading/reading_settings.dart';
 import '../state/translation/translation_layout_provider.dart';
-import '../state/translation/translation_settings.dart';
 import '../state/translation/translation_providers.dart';
+import '../state/translation/translation_settings.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart';
+import 'reading/reading_text_styles.dart';
 import 'translation/line_translation.dart';
 import 'translation/shown_translation.dart';
 import 'translation/translation_placeholder.dart';
@@ -30,7 +34,8 @@ class CardSyncedLines extends ConsumerWidget {
     this.trackId,
   });
 
-  /// The track whose translation shows under the sung line; null shows none.
+  /// The track whose translation and reading overrides apply; null shows no
+  /// translation and uses global reading settings.
   final TrackId? trackId;
   final Lyrics lyrics;
   final double size;
@@ -43,6 +48,16 @@ class CardSyncedLines extends ConsumerWidget {
     final id = trackId;
     final layout = id == null ? null : ref.watch(translationLayoutProvider(id));
     final trSize = ref.watch(translationSizeProvider);
+    final reading = ref
+        .watch(lyricsReadingProvider((trackId: id, lyrics: lyrics)))
+        .asData
+        ?.value;
+    final readingSize = ref.watch(readingSizeProvider);
+    final lyricsLocale = readingLangLocale(
+      ref.watch(lyricsDetectedLangProvider(lyrics)),
+    );
+    final hasReadingLine =
+        reading != null && reading.byText.values.any((r) => r.hasText);
     final lines = lyrics.lines;
     // A gap line is the three-note mark; the slots outside the list are empty.
     LyricLine? lineAt(int i) => i < 0 || i >= lines.length ? null : lines[i];
@@ -53,6 +68,7 @@ class CardSyncedLines extends ConsumerWidget {
       dim: dim,
     ).copyWith(height: 26 / 18);
     // Before the first line the current row is the mark, the first line next.
+    final prev = index < 0 ? null : lineAt(index - 1);
     final current = index < 0
         ? const LyricLine(Duration.zero, '')
         : lineAt(index);
@@ -60,6 +76,11 @@ class CardSyncedLines extends ConsumerWidget {
     final next = index < 0 && (lineAt(0)?.isGap ?? false)
         ? null
         : lineAt(index + 1);
+    final prevReading = prev == null ? null : reading?.readingFor(prev);
+    final currentReading = current == null
+        ? null
+        : reading?.readingFor(current);
+    final nextReading = next == null ? null : reading?.readingFor(next);
     return TranslationPresence(
       trackId: id,
       active: layout != null,
@@ -67,17 +88,27 @@ class CardSyncedLines extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _CardRow(
-            line: index < 0 ? null : lineAt(index - 1),
+            line: prev,
+            reading: prevReading,
             active: false,
             style: style(false),
+            locale: lyricsLocale,
             textAlign: textAlign,
           ),
           _CardRow(
             line: current,
+            reading: currentReading,
             active: true,
             style: style(true),
+            locale: lyricsLocale,
             textAlign: textAlign,
           ),
+          if (hasReadingLine)
+            CardOneLine(
+              text: currentReading?.text ?? cardBlankLine,
+              style: cardReadingLineStyle(context, style(true), readingSize),
+              textAlign: textAlign,
+            ),
           // With translation on the row is always there, so the card keeps its
           // height from line to line.
           if (id != null && layout != null)
@@ -90,8 +121,10 @@ class CardSyncedLines extends ConsumerWidget {
             ),
           _CardRow(
             line: next,
+            reading: nextReading,
             active: false,
             style: style(false),
+            locale: lyricsLocale,
             textAlign: textAlign,
           ),
         ],
@@ -105,14 +138,18 @@ class CardSyncedLines extends ConsumerWidget {
 class _CardRow extends StatelessWidget {
   const _CardRow({
     required this.line,
+    required this.reading,
     required this.active,
     required this.style,
+    required this.locale,
     required this.textAlign,
   });
 
   final LyricLine? line;
+  final LineReading? reading;
   final bool active;
   final TextStyle style;
+  final Locale? locale;
   final TextAlign textAlign;
 
   @override
@@ -126,7 +163,15 @@ class _CardRow extends StatelessWidget {
       );
     }
     if (!line.isGap) {
-      return CardOneLine(text: line.text, style: style, textAlign: textAlign);
+      // The lyrics card omits ruby annotations (per mockup) so card height
+      // stays constant when moving between kanji lines and kana/gap lines.
+      final shown = reading?.shownText(line.text) ?? line.text;
+      return CardOneLine(
+        text: shown,
+        style: style,
+        locale: locale,
+        textAlign: textAlign,
+      );
     }
     return SizedBox(
       height:
@@ -152,18 +197,21 @@ class CardOneLine extends StatelessWidget {
     required this.text,
     required this.style,
     required this.textAlign,
+    this.locale,
   });
 
   final String text;
   final TextStyle style;
   final TextAlign textAlign;
+  final Locale? locale;
 
   @override
   Widget build(BuildContext context) => Text(
     text,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    style: style,
+    style: locale == null ? style : style.copyWith(locale: locale),
+    locale: locale,
     textAlign: textAlign,
   );
 }

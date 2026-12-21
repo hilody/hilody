@@ -65,6 +65,9 @@ class LyricsPins extends Table {
   TextColumn get plainText => text().nullable()();
   BoolColumn get instrumental => boolean().withDefault(const Constant(false))();
   IntColumn get remoteDurationMs => integer().nullable()();
+  TextColumn get romanizedText => text().nullable()();
+  TextColumn get romanizedLanguage => text().nullable()();
+  TextColumn get rubyJson => text().nullable()();
   IntColumn get pinnedAt => integer()();
   IntColumn get updatedAt => integer()();
 
@@ -116,6 +119,9 @@ class OnlineLyrics extends Table {
   TextColumn get plainText => text().nullable()();
   BoolColumn get instrumental => boolean().withDefault(const Constant(false))();
   IntColumn get remoteDurationMs => integer().nullable()();
+  TextColumn get romanizedText => text().nullable()();
+  TextColumn get romanizedLanguage => text().nullable()();
+  TextColumn get rubyJson => text().nullable()();
   IntColumn get fetchedAt => integer()();
 
   @override
@@ -124,11 +130,13 @@ class OnlineLyrics extends Table {
   @override
   List<String> get customConstraints => [
     // A result names itself and carries lyrics or the instrumental flag; a
-    // miss carries nothing.
+    // miss carries nothing (including no transliteration).
     'CONSTRAINT online_lyrics_status_columns CHECK ('
         "(status = 'found' AND remote_id IS NOT NULL AND (synced_text IS NOT NULL "
         'OR plain_text IS NOT NULL OR instrumental = 1)) '
         "OR (status = 'not_found' AND remote_id IS NULL AND synced_text IS NULL "
-        'AND plain_text IS NULL AND instrumental = 0))',
+        'AND plain_text IS NULL AND instrumental = 0 '
+        'AND romanized_text IS NULL AND romanized_language IS NULL '
+        'AND ruby_json IS NULL))',
   ];
 }

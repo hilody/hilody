@@ -80,24 +80,31 @@ Future<void> appendSavedQueue(BuildContext context, String uid) => _guarded(
 );
 
 /// Opens the "add to playlist" picker with the songs of saved queue [uid];
-/// [sourceLabel] names the queue in it.
-Future<void> saveSavedQueueAsPlaylist(
+/// [sourceLabel] names the queue in it. Resolves to `true` when the user
+/// confirmed adding to at least one playlist.
+Future<bool> saveSavedQueueAsPlaylist(
   BuildContext context,
   String uid,
-  String sourceLabel,
-) => _guarded(
-  context,
-  'saving saved queue $uid as a playlist',
-  (l10n) => l10n.playlistAddFailed,
-  (root, l10n, container) async {
-    final ids = await _playableOrSay(root, l10n, container, uid);
-    if (ids == null || !root.mounted) return;
-    await showAddToPlaylist(
-      root,
-      AddToPlaylistRequest(tracks: ids, sourceLabel: sourceLabel),
-    );
-  },
-);
+  String sourceLabel, {
+  bool stacked = false,
+}) async {
+  var added = false;
+  await _guarded(
+    context,
+    'saving saved queue $uid as a playlist',
+    (l10n) => l10n.playlistAddFailed,
+    (root, l10n, container) async {
+      final ids = await _playableOrSay(root, l10n, container, uid);
+      if (ids == null || !root.mounted) return;
+      added = await showAddToPlaylist(
+        root,
+        AddToPlaylistRequest(tracks: ids, sourceLabel: sourceLabel),
+        stacked: stacked,
+      );
+    },
+  );
+  return added;
+}
 
 /// Adds the songs of saved queue [uid] to Favorites for
 /// `addAllToFavoritesAndSay`; null after saying why on [root] when the queue

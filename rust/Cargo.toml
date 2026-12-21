@@ -1,9 +1,11 @@
-# Hilody native code: one Cargo workspace, three crates.
+# Hilody native code: one Cargo workspace, four crates.
 #
 # - hilody_media: tags, covers, waveform (lofty, symphonia, image). No FFI.
 # - hilody_plugin_runtime: untrusted plugin JS (QuickJS). No FFI.
+# - hilody_text: lyrics transliteration (kana, Korean RR, and future Japanese/
+#   Chinese dictionary engines). No FFI, no unsafe.
 # - hilody_bridge: the only cdylib / staticlib and the only crate that knows
-#   flutter_rust_bridge. It depends on both crates above; they never depend on
+#   flutter_rust_bridge. It depends on the crates above; they never depend on
 #   each other.
 #
 # cargokit (rust_builder/) builds crates/hilody_bridge; Cargo finds this
@@ -57,6 +59,11 @@ material-colors = { version = "=0.4.2", default-features = false, features = ["l
 symphonia = { version = "=0.6.1", default-features = false, features = ["mp3", "flac", "ogg", "vorbis", "aac", "alac", "isomp4", "pcm", "wav", "id3v2"] }
 # Title language detection. 0.18.0 declares no rust-version and compiles on 1.89.
 whatlang = "=0.18.0"
+# Ed25519 signature verification for the remote dictionary catalog (`dicts.json.sig`).
+# 3.0.0 pulls `curve25519-dalek 5.1.0` (fixes RUSTSEC-2026-0620 in 4.x);
+# `default-features = false` omits precomputed signing tables (`fast`) and `zeroize`
+# to keep the mobile binary small; catalog verification runs once per catalog fetch.
+ed25519-dalek = { version = "=3.0.0", default-features = false }
 # Worker pools in the bridge. Exact pin: matches the lockfile, bumped on purpose.
 rayon = "=1.12.0"
 # Thread priority (setpriority) in the bridge's os.rs. Exact pin: matches the lockfile, bumped on purpose.
@@ -106,6 +113,7 @@ proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 
 hilody_media = { path = "crates/hilody_media" }
 hilody_plugin_runtime = { path = "crates/hilody_plugin_runtime" }
+hilody_text = { path = "crates/hilody_text" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

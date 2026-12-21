@@ -131,6 +131,7 @@ void main() {
         'xy',
       );
       expect(sanitizeFontLabel('\u2066p\u2067q\u2068r\u2069'), 'pqr');
+      expect(sanitizeFontLabel('a\u061Cb'), 'ab');
     });
 
     test('collapses whitespace and trims', () {

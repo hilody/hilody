@@ -147,6 +147,11 @@ void main() {
       [id],
     );
     await db.customStatement(
+      "INSERT INTO track_reading_prefs (track_id, enabled, style, source, updated_at) "
+      "VALUES (?, 1, 'romajiOnly', 'auto', 1)",
+      [id],
+    );
+    await db.customStatement(
       "INSERT INTO track_composers (track_id, composer_key, composer_name, position) VALUES (?, 'c', 'C', 0)",
       [id],
     );
@@ -169,6 +174,7 @@ void main() {
       'lyrics_pins',
       'lyrics_rejects',
       'track_translation_prefs',
+      'track_reading_prefs',
       'tracks',
     ]) {
       expect(

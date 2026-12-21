@@ -3,6 +3,23 @@ import 'chat_spec.dart';
 import 'plugin_kind.dart';
 import 'translate_spec.dart';
 
+/// Optional `lyrics` capability block of a `lyrics` plugin (or a `streaming`
+/// plugin that declares a `script.lyrics` entry). Advisory only for listing:
+/// the host still accepts romanized/ruby output when a plugin omits it.
+class LyricsSpec {
+  const LyricsSpec({this.romanized = false});
+
+  /// Whether the plugin advertises romanized or ruby output alongside lyrics.
+  final bool romanized;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LyricsSpec && other.romanized == romanized;
+
+  @override
+  int get hashCode => romanized.hashCode;
+}
+
 /// A checked `plugin.json`. Built by `parseManifest`; it is a read-only view:
 /// what gets stored is the original text, so fields this model does not know
 /// survive for later readers.
@@ -18,6 +35,7 @@ class PluginManifest {
     this.description = '',
     this.languages = const [],
     this.regexp,
+    this.lyrics,
     this.translate,
     this.chat,
     this.config = const [],
@@ -50,6 +68,10 @@ class PluginManifest {
   /// the UI isolate without a bound: use QuickJS with the run interrupt, or a
   /// short-lived isolate with a timeout, and cap the input length.
   final String? regexp;
+
+  /// Optional `lyrics` block; only allowed on `lyrics` plugins and `streaming`
+  /// plugins that declare `script.lyrics`.
+  final LyricsSpec? lyrics;
 
   /// The `translate` block; set exactly for a translate-family plugin.
   final TranslateSpec? translate;

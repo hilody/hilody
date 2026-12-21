@@ -98,7 +98,7 @@ Built on CI only as an unsigned IPA for sideloading
 | `lib/l10n/` | Localization parts (`lib/l10n/parts/`), merged ARB files, generated `AppLocalizations` |
 | `packages/hilody_ui/` | Design system (tokens, theme, widgets); imports nothing from the app |
 | `packages/hilody_extensions/` | Bundled extension list (empty in the public repository) |
-| `rust/` | Cargo workspace: `hilody_media`, `hilody_plugin_runtime`, `hilody_bridge` |
+| `rust/` | Cargo workspace: `hilody_media`, `hilody_plugin_runtime`, `hilody_text`, `hilody_bridge` |
 | `rust_builder/` | Vendored cargokit glue building `hilody_bridge` ([rust_builder/README.md](rust_builder/README.md)) |
 | `integration_test/` | Real-app tests and fixtures ([docs/integration-tests.md](docs/integration-tests.md)) |
 | `tool/` | Gate scripts, architecture linter, ARB merger, APK and integration-test wrappers |

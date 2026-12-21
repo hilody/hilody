@@ -8,6 +8,7 @@ import 'package:hilody/src/lyrics/state/online/online_commands_provider.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/online/open_online_targets.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_header.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -23,6 +24,7 @@ Future<void> _open(
   WidgetTester tester, {
   required bool loaded,
   required List<String> sources,
+  Size size = const Size(400, 800),
 }) async {
   final container = ProviderContainer(
     overrides: [
@@ -46,7 +48,7 @@ Future<void> _open(
   );
   addTearDown(container.dispose);
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = const Size(400, 800);
+  tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final router = GoRouter(
     routes: [
@@ -79,9 +81,13 @@ Future<void> _open(
   await tester.pump(const Duration(seconds: 1));
 }
 
-final _back = find.byWidgetPredicate(
-  (w) => w is KIconButton && w.tooltip == 'Back to Lyrics for this song',
-  description: 'the picker back button',
+final _back = find.descendant(
+  of: find.byType(PickerHeader),
+  matching: find.byIcon(KIcons.back),
+);
+final _close = find.descendant(
+  of: find.byType(PickerHeader),
+  matching: find.byIcon(KIcons.close),
 );
 
 void main() {
@@ -93,15 +99,50 @@ void main() {
     expect(_back, findsNothing);
   });
 
-  testWidgets('with a lyrics plugin: the search picker opens', (tester) async {
-    await _open(tester, loaded: true, sources: ['lrclib']);
-    expect(_back, findsOneWidget);
-  });
+  testWidgets(
+    'with a lyrics plugin: standalone picker opens with ✕ only (no ←), Back returns to lyrics area',
+    (tester) async {
+      await _open(tester, loaded: true, sources: ['lrclib']);
+      expect(find.text('Choose lyrics'), findsOneWidget);
+      expect(_back, findsNothing);
+      expect(_close, findsOneWidget);
 
-  testWidgets('plugins not read yet: not "none", the picker opens', (
-    tester,
-  ) async {
-    await _open(tester, loaded: false, sources: const []);
-    expect(_back, findsOneWidget);
-  });
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Choose lyrics'), findsNothing);
+      expect(find.text('Lyrics for this song'), findsNothing);
+      expect(find.text('find'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'plugins not read yet: not "none", standalone picker opens with ✕ only',
+    (tester) async {
+      await _open(tester, loaded: false, sources: const []);
+      expect(find.text('Choose lyrics'), findsOneWidget);
+      expect(_back, findsNothing);
+      expect(_close, findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'desktop: standalone picker opens with ✕ only (no ←), ✕ returns to lyrics area',
+    (tester) async {
+      await _open(
+        tester,
+        loaded: true,
+        sources: ['lrclib'],
+        size: const Size(1300, 800),
+      );
+      expect(find.text('Choose lyrics'), findsOneWidget);
+      expect(_back, findsNothing);
+      expect(_close, findsOneWidget);
+
+      await tester.tap(_close);
+      await tester.pumpAndSettle();
+      expect(find.text('Choose lyrics'), findsNothing);
+      expect(find.text('Lyrics for this song'), findsNothing);
+      expect(find.text('find'), findsOneWidget);
+    },
+  );
 }

@@ -76,6 +76,7 @@ class _TranslateAiTunePageState extends ConsumerState<TranslateAiTunePage> {
       title: title,
       field: field,
       selected: selected,
+      control: widget.control,
       onPick: (value) => _write(
         key,
         () => key == 'model'

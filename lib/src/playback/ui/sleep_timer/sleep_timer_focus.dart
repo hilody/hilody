@@ -8,6 +8,17 @@ class SleepTimerFocus {
   /// The "45 phút" tile of the first screen.
   final tile45 = FocusNode(debugLabel: 'sleep tile 45');
 
+  /// The "Tuỳ chỉnh…" tile of the first screen.
+  final customTile = FocusNode(debugLabel: 'sleep custom tile');
+
+  /// Wraps the "Sau số bài…" row of the first screen; [focusAfterTracks] gives
+  /// focus to the button inside it.
+  final afterTracks = FocusNode(
+    debugLabel: 'sleep after tracks',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
   /// Wraps the "Đang chạy" card of the first screen; [focusRunningCard] gives
   /// focus to the button inside it.
   final runningCard = FocusNode(
@@ -30,8 +41,13 @@ class SleepTimerFocus {
   final change = FocusNode(debugLabel: 'sleep change');
 
   /// Gives focus to the button inside the "Đang chạy" card, if it is built.
-  bool focusRunningCard() {
-    for (final node in runningCard.traversalDescendants) {
+  bool focusRunningCard() => _focusFirstDescendant(runningCard);
+
+  /// Gives focus to the button inside the "Sau số bài…" row, if it is built.
+  bool focusAfterTracks() => _focusFirstDescendant(afterTracks);
+
+  static bool _focusFirstDescendant(FocusNode scope) {
+    for (final node in scope.traversalDescendants) {
       if (node.canRequestFocus) {
         node.requestFocus();
         return true;
@@ -43,6 +59,8 @@ class SleepTimerFocus {
   void dispose() {
     for (final node in [
       tile45,
+      customTile,
+      afterTracks,
       runningCard,
       number,
       customMinus,

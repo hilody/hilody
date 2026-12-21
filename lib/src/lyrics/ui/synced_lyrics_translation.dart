@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../media/domain/track_id.dart';
 import '../domain/lyrics.dart';
+import '../domain/reading/lyrics_reading.dart';
 import '../domain/translation/translation_status.dart';
 import '../state/translation/translation_layout_provider.dart';
 import '../state/translation/translation_providers.dart';
@@ -52,11 +53,13 @@ Widget lyricsCreditItem(
   Lyrics lyrics, {
   required TrackId? translatedTrack,
   required bool centered,
+  ReadingSource? readingSource,
 }) => Padding(
   padding: const EdgeInsets.symmetric(horizontal: lyricsLineInset),
   child: LyricsCreditLine(
     sourceName: lyrics.online?.providerName,
     translatedTrack: translatedTrack,
+    readingSource: readingSource,
     centered: centered,
   ),
 );

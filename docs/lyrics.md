@@ -243,11 +243,17 @@ Online keys (`lyrics.auto_search`, `lyrics.online_sources`) live in
     `?section=sources`, `?section=translation`, and `/settings/plugins?kind=lyrics`.
     `LyricsSettingsPage` waits for `lyricsSourcesLoadedProvider` (`revealReady`)
     before scrolling to a deep-linked section.
-  - Sections in order: `LyricsDisplaySection` (4 live pickers + `SoonRow`
-    romanization and mobile keep-awake), `LyricsFindSection` (`lyrics.auto_search`
+  - Sections in order: `LyricsDisplaySection` (4 live pickers, a link to
+    transliteration settings, and a mobile keep-awake `SoonRow`), `LyricsFindSection` (`lyrics.auto_search`
     switch, `lyrics.local_first` picker, `SoonRow` auto-save),
     `LyricsSourcesSection` (reorderable toggle list with pinned `playing-source`
     row + lyrics plugins, and add-source link), `lyricsWhereSection` (`SoonRow`
     desktop floating / mobile lock screen), `LyricsTranslationSection` (see
     [lyrics-translation.md](lyrics-translation.md)), `lyricsSpeechSection`
     (`SoonRow` speech-to-lyrics).
+  - `ReadingSettingsPage` at `/settings/lyrics/reading` controls transliteration
+    by language, text size, source and on-device dictionaries. Its data row
+    uses the `StoredData` interface to measure and clear `ReadingCache`.
+    Clearing removes generated readings and plugin readings from cached online
+    lyrics in one transaction. Kept lyrics retain their own copies. On-device
+    readings regenerate on opening lyrics. Plugin readings require a new search.

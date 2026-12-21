@@ -233,7 +233,7 @@ unused ARB keys.
 ## Rust
 
 - **`unsafe` allowlist:** `rust/Cargo.toml` sets `unsafe_code = "forbid"` in
-  `[workspace.lints]`; `hilody_media` uses the workspace lints.
+  `[workspace.lints]`; `hilody_media` and `hilody_text` use the workspace lints.
   `hilody_plugin_runtime` sets its own `unsafe_code = "deny"` and
   `clippy::undocumented_unsafe_blocks`, with `#![allow(unsafe_code)]` only in
   `src/memory.rs` (QuickJS allocator) and `src/compile_check.rs` (raw engine
@@ -247,10 +247,11 @@ unused ARB keys.
   (single-threaded + release-mode HTML tests for `hilody_plugin_runtime`), and
   `cargo clippy --all-targets -- -D warnings`. Library code forbids `.unwrap()`
   (`unwrap_used = "deny"`); tests may use it.
-- **Crate boundaries and pinning:** `hilody_media` and `hilody_plugin_runtime`
-  have no FFI and never depend on each other; only `hilody_bridge` uses
-  `flutter_rust_bridge` with explicit DTOs (no `#[frb(mirror)]`). Pin every
-  third-party crate version in `rust/Cargo.toml` with a comment explaining why.
+- **Crate boundaries and pinning:** `hilody_media`, `hilody_plugin_runtime`,
+  and `hilody_text` have no FFI and never depend on each other; only
+  `hilody_bridge` uses `flutter_rust_bridge` with explicit DTOs (no
+  `#[frb(mirror)]`). Pin every third-party crate version in `rust/Cargo.toml`
+  with a comment explaining why.
 - **Panics and threads:** parse every file under `guarded` so panics become
   permanent `NativeError` values; never set `panic = "abort"`. Run work on the
   bridge pools (`rust/crates/hilody_bridge/src/pools.rs`) rather than ad-hoc

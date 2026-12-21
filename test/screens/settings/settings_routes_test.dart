@@ -39,6 +39,7 @@ void main() {
         'seek-bar',
         'playback',
         'lyrics',
+        'reading',
         'about',
         'plugins',
         'repositories',

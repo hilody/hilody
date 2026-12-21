@@ -30,6 +30,9 @@ void main() {
     String provider, {
     String? synced,
     String? plain,
+    String? romanized,
+    String? romanizedLanguage,
+    String? rubyJson,
     bool found = true,
   }) => h.db
       .into(h.db.onlineLyrics)
@@ -42,6 +45,9 @@ void main() {
                 remoteId: const Value('r'),
                 syncedText: Value(synced),
                 plainText: Value(plain),
+                romanizedText: Value(romanized),
+                romanizedLanguage: Value(romanizedLanguage),
+                rubyJson: Value(rubyJson),
                 fetchedAt: 1,
               )
             : OnlineLyricsCompanion.insert(
@@ -104,6 +110,25 @@ void main() {
         expect(stats.bytes, 4 + 2 + 2);
         expect(stats.misses, 1, reason: 'the saved "no lyrics" answer');
         expect(stats.hasAny, isTrue);
+      },
+    );
+
+    test(
+      'counts romanized and ruby UTF-8 bytes in saved lyrics stats',
+      () async {
+        await addLyrics(
+          'r',
+          id,
+          plain: 'ab', // 2 bytes
+          romanized: 'éé', // 4 bytes UTF-8
+          romanizedLanguage: 'ja-Latn', // 7 bytes
+          rubyJson: '{"a":{"ruby":[]}}', // 17 bytes
+        );
+        final stats = await h.container.read(
+          savedLyricsStatsProvider(id).future,
+        );
+        expect(stats.count, 1);
+        expect(stats.bytes, 2 + 4 + 7 + 17);
       },
     );
 

@@ -3,20 +3,149 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
+import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_modal.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_space.dart';
 import 'k_busy_modal_scope.dart';
+import 'k_dialog_stack.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_row_edges.dart';
 import 'k_sheet_grip.dart';
 import 'k_sheet_stack.dart';
 
-/// Shared centred-dialog route of hilody_ui: dim scrim ([KModalScrim.dim]),
-/// captured inherited themes, safe area, [KModalEscScope], and fade + scale
-/// 96 -> 100 % over [KMotion.dialogIn] (instant with no scale when reduced
-/// motion is active). [returnFocus] gets focus after the route closes.
+/// Centred-dialog route that participates in Type B desktop dialog stacking via
+/// [KDesktopDialogStackMixin]. Internal to hilody_ui.
+class KStackedDialogRoute<T> extends RawDialogRoute<T>
+    with KDesktopDialogStackMixin<T> {
+  KStackedDialogRoute({
+    required ColorScheme scheme,
+    required bool initialDesktop,
+    required bool reduceMotion,
+    required CapturedThemes capturedThemes,
+    required WidgetBuilder builder,
+    required String barrierLabel,
+    ValueListenable<bool>? busy,
+  }) : _scheme = scheme,
+       _desktopSurface = initialDesktop,
+       super(
+         barrierDismissible: true,
+         barrierLabel: barrierLabel,
+         barrierColor: KModalScrim.of(scheme, KModalScrim.dim),
+         transitionDuration: reduceMotion ? Duration.zero : KMotion.dialogIn,
+         transitionBuilder: (context, animation, _, child) {
+           return reduceMotion ? child : kDialogTransition(animation, child);
+         },
+         pageBuilder: (context, _, _) {
+           final route = ModalRoute.of(context)! as KStackedDialogRoute<T>;
+           return Builder(
+             builder: (context) {
+               route._syncDesktop(FormFactor.of(context) == FormFactor.desktop);
+               Widget body = KModalEscScope(child: Builder(builder: builder));
+               if (busy != null) {
+                 body = KBusyModalScope(busy: busy, child: body);
+               }
+               return KDesktopDialogRecedeHost(
+                 route: route,
+                 child: SafeArea(child: capturedThemes.wrap(body)),
+               );
+             },
+           );
+         },
+       );
+
+  final ColorScheme _scheme;
+  bool _desktopSurface;
+  KStackedSheetRoute<dynamic>? _prevMobileSheet;
+
+  void _syncDesktop(bool value) {
+    if (_desktopSurface == value) return;
+    _desktopSurface = value;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      notifyDesktopDialogSurfaceChanged();
+    });
+  }
+
+  @override
+  bool get isDesktopDialogSurface => _desktopSurface;
+
+  bool get _ownsSheetScrim =>
+      !_desktopSurface && (_prevMobileSheet?.lendsScrimTo(this) ?? false);
+
+  @override
+  Color get barrierColor {
+    if (_ownsSheetScrim) return KModalScrim.of(_scheme, KModalScrim.light);
+    return KModalScrim.of(
+      _scheme,
+      hasDesktopDialogBelow ? KModalScrim.none : KModalScrim.dim,
+    );
+  }
+
+  @override
+  void didChangePrevious(Route<dynamic>? previousRoute) {
+    super.didChangePrevious(previousRoute);
+    _prevMobileSheet = previousRoute is KStackedSheetRoute<dynamic>
+        ? previousRoute
+        : null;
+    handleDialogDidChangePrevious(previousRoute);
+  }
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    handleDialogDidChangeNext(nextRoute);
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    handleDialogDidPopNext(nextRoute);
+  }
+
+  @override
+  void dispose() {
+    _prevMobileSheet = null;
+    handleDialogDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget buildModalBarrier() => ListenableBuilder(
+    listenable: Listenable.merge([
+      dialogVisualChange,
+      _prevMobileSheet?.sheetVisualChange,
+    ]),
+    builder: (context, _) {
+      final color = barrierColor;
+      if (!_ownsSheetScrim && color.a != 0 && !offstage) {
+        return AnimatedModalBarrier(
+          color: animation!.drive(
+            ColorTween(
+              begin: color.withValues(alpha: 0),
+              end: color,
+            ).chain(CurveTween(curve: barrierCurve)),
+          ),
+          dismissible: barrierDismissible,
+          semanticsLabel: barrierLabel,
+          barrierSemanticsDismissible: semanticsDismissible,
+        );
+      }
+      return ModalBarrier(
+        color: color,
+        dismissible: barrierDismissible,
+        semanticsLabel: barrierLabel,
+        barrierSemanticsDismissible: semanticsDismissible,
+      );
+    },
+  );
+}
+
+/// Shared centred-dialog route of hilody_ui: dim scrim ([KModalScrim.dim], or
+/// [KModalScrim.none] when stacked over an active desktop dialog), captured
+/// inherited themes, safe area, [KModalEscScope], and fade + scale 96 -> 100 %
+/// over [KMotion.dialogIn] (instant with no scale when reduced motion is
+/// active). [returnFocus] gets focus after the route closes.
 /// Internal to hilody_ui (not exported).
 Future<T?> kShowDialogRoute<T>(
   BuildContext context, {
@@ -24,37 +153,24 @@ Future<T?> kShowDialogRoute<T>(
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
-  Route<dynamic>? replace,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
+  final desktop = FormFactor.of(context) == FormFactor.desktop;
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
-  if (replace != null &&
-      (!replace.isActive ||
-          !replace.isCurrent ||
-          !identical(replace.navigator, navigator))) {
-    return Future<T?>.value(null);
-  }
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
-  final route = RawDialogRoute<T>(
-    barrierDismissible: true,
+  final route = KStackedDialogRoute<T>(
+    scheme: scheme,
+    initialDesktop: desktop,
+    reduceMotion: reduce,
+    capturedThemes: themes,
+    builder: builder,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: KModalScrim.of(scheme, KModalScrim.dim),
-    transitionDuration: reduce ? Duration.zero : KMotion.dialogIn,
-    transitionBuilder: (context, animation, _, child) {
-      return reduce ? child : kDialogTransition(animation, child);
-    },
-    pageBuilder: (context, _, _) {
-      Widget body = KModalEscScope(child: Builder(builder: builder));
-      if (busy != null) {
-        body = KBusyModalScope(busy: busy, child: body);
-      }
-      return SafeArea(child: themes.wrap(body));
-    },
+    busy: busy,
   );
-  final Future<T?> result = replace != null
-      ? navigator.pushReplacement<T, Object?>(route)
-      : navigator.push<T>(route);
+  final result = navigator.push<T>(route);
+  onRoutePushed?.call(route);
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 
@@ -91,7 +207,7 @@ Future<T?> kShowDialogCard<T>(
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
-  Route<dynamic>? replace,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   assert(
     maxHeight == null || maxHeightFraction == null,
@@ -102,7 +218,7 @@ Future<T?> kShowDialogCard<T>(
     useRootNavigator: useRootNavigator,
     returnFocus: returnFocus,
     busy: busy,
-    replace: replace,
+    onRoutePushed: onRoutePushed,
     builder: (context) {
       final height = maxHeightFraction == null
           ? maxHeight
@@ -114,9 +230,22 @@ Future<T?> kShowDialogCard<T>(
       final effectiveMin = fixedHeight && height != null
           ? height
           : math.min(minHeight, effectiveMax);
+      final recedeT = KDialogRecedeScope.progressOf(context);
+      final contentOpacity = KDialogRecedeScope.contentOpacityOf(context);
+      final baseSurface =
+          DialogTheme.of(context).backgroundColor ??
+          Theme.of(context).colorScheme.surfaceContainerHigh;
+      final surface = recedeT <= 0
+          ? null
+          : Color.lerp(
+              baseSurface,
+              KModal.dialogRecedeSurface(Theme.of(context).colorScheme),
+              recedeT,
+            );
       return KRowEdgesScope(
         edges: KRowEdges.inset,
         child: Dialog(
+          backgroundColor: surface,
           shape: KModal.dialogShape,
           clipBehavior: Clip.antiAlias,
           // Loose maxWidth unlike showKDialog's tight width: sheet and picker
@@ -127,7 +256,7 @@ Future<T?> kShowDialogCard<T>(
               maxHeight: effectiveMax,
               minHeight: effectiveMin,
             ),
-            child: builder(context),
+            child: Opacity(opacity: contentOpacity, child: builder(context)),
           ),
         ),
       );
@@ -161,21 +290,14 @@ Future<T?> kShowBottomSheet<T>(
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
   bool stacked = false,
-  Route<dynamic>? replace,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   final scheme = Theme.of(context).colorScheme;
   final localizations = MaterialLocalizations.of(context);
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
-  if (replace != null &&
-      (!replace.isActive ||
-          !replace.isCurrent ||
-          !identical(replace.navigator, navigator))) {
-    return Future<T?>.value(null);
-  }
   final route = KStackedSheetRoute<T>(
     scheme: scheme,
     stacked: stacked,
-    isReplacement: replace != null,
     capturedThemes: InheritedTheme.capture(
       from: context,
       to: navigator.context,
@@ -207,9 +329,8 @@ Future<T?> kShowBottomSheet<T>(
       return KBusyModalScope(busy: busy, blockDrag: true, child: scoped);
     },
   );
-  final Future<T?> result = replace != null
-      ? navigator.pushReplacement<T, Object?>(route)
-      : navigator.push<T>(route);
+  final result = navigator.push<T>(route);
+  onRoutePushed?.call(route);
   return kReturnFocusAfter<T>(result, returnFocus);
 }
 

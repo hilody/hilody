@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 
-/// Header of a page of the modal: bold title, an optional ⚙ and the ✕.
+/// Header of a page of the modal: the root page shows a bold title, an optional
+/// ⚙ and ✕; sub-pages show [KSheetBackHeader] (`‹ Title`) with an optional ⓘ.
 /// [onClose] closes this page only (the modal's own page closes the modal).
 class TranslatePageHeader extends StatelessWidget {
   const TranslatePageHeader({
@@ -17,11 +18,11 @@ class TranslatePageHeader extends StatelessWidget {
 
   final String title;
 
-  /// A note about the whole page, behind an ⓘ right after the title.
+  /// A note about the whole page, behind an ⓘ in the header.
   final String? hint;
   final VoidCallback onClose;
 
-  /// The modal's own page (a little more air under it than a sub-page).
+  /// The modal's own page (uses title + ✕; sub-pages use [KSheetBackHeader]).
   final bool root;
 
   /// The ⚙ that opens Cài đặt › Lời bài; null leaves it out.
@@ -30,13 +31,32 @@ class TranslatePageHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    if (!root) {
+      final desktop = FormFactor.of(context) == FormFactor.desktop;
+      return Padding(
+        padding: EdgeInsets.only(top: desktop ? KSpace.x2 : 0),
+        child: KSheetBackHeader(
+          title: title,
+          onBack: onClose,
+          actions: [
+            if (hint != null)
+              KHelpIcon(
+                message: hint!,
+                tooltip: l10n.settingsSectionHintTooltip(title),
+                title: title,
+                closeLabel: l10n.lyricsModalClose,
+              ),
+          ],
+        ),
+      );
+    }
     return Padding(
-      // 40 dp buttons (icon + 8 padding): 12 above, 6 / 4 below the row.
-      padding: EdgeInsets.fromLTRB(
+      // 40 dp buttons (icon + 8 padding): 12 above, 6 below the row.
+      padding: const EdgeInsets.fromLTRB(
         KSpace.x6,
         KSpace.x3,
-        root ? KSpace.x3 : KSpace.x2,
-        root ? KSpace.x1 + 2 : KSpace.x1,
+        KSpace.x3,
+        KSpace.x1 + 2,
       ),
       child: Row(
         children: [

@@ -272,12 +272,13 @@ never mix two database objects in one transaction. Full schema and table rules:
 
 ## Rust crates and thread pools
 
-One Cargo workspace (`rust/Cargo.toml`) with three crates:
+One Cargo workspace (`rust/Cargo.toml`) with four crates:
 
 - `rust/crates/hilody_media`: pure Rust tags, covers, and waveform decoding (no FFI).
 - `rust/crates/hilody_plugin_runtime`: QuickJS sandbox for untrusted plugin scripts (no FFI).
+- `rust/crates/hilody_text`: pure Rust lyrics transliteration (kana Hepburn, Korean Revised Romanization; no FFI, no `unsafe`).
 - `rust/crates/hilody_bridge`: the sole `cdylib`/`staticlib` and the only crate
-  using `flutter_rust_bridge`; depends on both crates above (they never depend
+  using `flutter_rust_bridge`; depends on the crates above (they never depend
   on each other), owns the panic guard, error DTO (`NativeError`), and pools.
 
 Bridge worker pools (`rust/crates/hilody_bridge/src/pools.rs`) and per-call
@@ -286,7 +287,7 @@ threads (all use an 8 MiB stack `STACK_BYTES` to handle deep container parsing):
 | Thread name | Count | Priority | Role |
 |---|---|---|---|
 | `hilody-background-N` | Desktop: `max(1, cores - 1)`; Android/iOS: `clamp(cores / 2, 1, 4)` | Low (`nice 10` on Linux/Android, `QOS_CLASS_UTILITY` on iOS) | Library scans (tags, covers) |
-| `hilody-interactive-N` | 2 (`INTERACTIVE_THREADS`) | Normal | User-waited work (single cover or track tags) |
+| `hilody-interactive-N` | 2 (`INTERACTIVE_THREADS`) | Normal | User-waited work (single cover, track tags, lyrics transliteration) |
 | `hilody-waveform-N` | 1 (`WAVEFORM_THREADS`) | Normal | Whole-track waveform decoding |
 | `hilody-lyrics` | 1 thread per call (`rust/crates/hilody_bridge/src/api/lyrics.rs`) | Normal | Embedded lyrics read (10 s timeout; fails fast with transient `Timeout` while 2 threads are stuck on dead mounts) |
 

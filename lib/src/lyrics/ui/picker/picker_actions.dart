@@ -62,6 +62,7 @@ class PickerActions {
     required this.close,
     this.closeForNavigation,
     required this.back,
+    this.showBack = true,
     required this.pick,
   });
 
@@ -75,6 +76,10 @@ class PickerActions {
   /// ← , Back, Esc and Huỷ: back to "Lời cho bài này" (or just closes
   /// without a way back).
   final VoidCallback back;
+
+  /// Whether the header shows the ← back button (true when stacked over a
+  /// parent modal or given an explicit back handler; false when standalone).
+  final bool showBack;
 
   /// "Dùng lời này".
   final void Function(PickedLyrics picked) pick;

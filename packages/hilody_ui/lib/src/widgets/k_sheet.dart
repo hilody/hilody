@@ -4,6 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import 'k_modal_surface.dart';
+import 'k_sheet_stack.dart';
+
+/// Whether [context] sits inside an open mobile bottom-sheet route
+/// ([KStackedSheetRoute] on [FormFactor.mobile]). Callers opening another
+/// sheet or menu from inside a sheet (such as the chat queue sheet) can use
+/// this to stack over the parent sheet automatically.
+bool kRouteIsSheet(BuildContext context) =>
+    FormFactor.of(context) == FormFactor.mobile &&
+    ModalRoute.of(context) is KStackedSheetRoute<dynamic>;
 
 /// Modal container: bottom sheet on [FormFactor.mobile], centred dialog card on
 /// [FormFactor.desktop].
@@ -28,11 +37,7 @@ import 'k_modal_surface.dart';
 /// When [stacked] is true on [FormFactor.mobile], this sheet opens as a stacked
 /// child over an open parent sheet: its barrier is transparent (still
 /// dismissible), its height leaves room for the parent's peek strip, and the
-/// parent recedes behind it. When [replace] is given, this modal animates in
-/// via `Navigator.pushReplacement` (instant under reduced motion) to replace
-/// that exact route without un-receding the parent; if [replace] is no longer
-/// active and current on the target navigator, this is a no-op returning
-/// `Future.value(null)` (indistinguishable from a user dismissal).
+/// parent recedes behind it.
 Future<T?> showKSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -45,7 +50,7 @@ Future<T?> showKSheet<T>(
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
   bool stacked = false,
-  Route<dynamic>? replace,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   if (FormFactor.of(context) == FormFactor.desktop) {
     return kShowDialogCard<T>(
@@ -57,7 +62,7 @@ Future<T?> showKSheet<T>(
       maxHeightFraction: desktopMaxHeight == null ? maxHeightFraction : null,
       returnFocus: returnFocus,
       busy: busy,
-      replace: replace,
+      onRoutePushed: onRoutePushed,
     );
   }
   return kShowBottomSheet<T>(
@@ -70,6 +75,6 @@ Future<T?> showKSheet<T>(
     returnFocus: returnFocus,
     busy: busy,
     stacked: stacked,
-    replace: replace,
+    onRoutePushed: onRoutePushed,
   );
 }

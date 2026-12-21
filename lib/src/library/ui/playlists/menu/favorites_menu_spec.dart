@@ -1,7 +1,6 @@
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../domain/playlists/playlist_models.dart';
-import '../../add_to_playlist/add_to_playlist.dart';
 import '../../library_locations.dart';
 import '../../menus/copy_menu.dart';
 import '../../menus/go_to_menu.dart';
@@ -79,9 +78,7 @@ MenuSpec buildFavoritesMenu(
   final bar = collectionActionBar(
     ids: playable,
     favoriteDisabledReason: l10n.libraryMenuBarAlreadyFavorites,
-    playlistAction: MenuAction.run(
-      (ctx) => showAddToPlaylist(ctx, copyRequest),
-    ),
+    playlistAction: MenuAction.addToPlaylist(copyRequest),
   );
   final contextGroup = playRows(
     l10n,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/custom_covers_store.dart';
 import 'package:hilody/src/library/domain/covers/cover_choice.dart';
@@ -455,22 +456,25 @@ void main() {
     });
     tearDown(() => dir.deleteSync(recursive: true));
 
-    Future<PlaylistUiHarness> pumpHarness(WidgetTester t) =>
-        PlaylistUiHarness.pump(
-          t,
-          overrides: [
-            coverDialogOptionsProvider.overrideWith(
-              (ref, i) async => const CoverDialogOptions(
-                itemName: 'Mix',
-                automaticCovers: [],
-                current: null,
-                suggestions: [],
-              ),
-            ),
-            customCoverControllerProvider.overrideWithValue(covers),
-            imageFilePickerProvider.overrideWithValue(picker),
-          ],
-        );
+    Future<PlaylistUiHarness> pumpHarness(
+      WidgetTester t, {
+      double width = 400,
+    }) => PlaylistUiHarness.pump(
+      t,
+      width: width,
+      overrides: [
+        coverDialogOptionsProvider.overrideWith(
+          (ref, i) async => const CoverDialogOptions(
+            itemName: 'Mix',
+            automaticCovers: [],
+            current: null,
+            suggestions: [],
+          ),
+        ),
+        customCoverControllerProvider.overrideWithValue(covers),
+        imageFilePickerProvider.overrideWithValue(picker),
+      ],
+    );
 
     /// Lets the real file work of the dialog finish: it ignores the fake clock.
     // reuse-ok: test-settle-def: real file I/O with no state to poll: each step finishes in real time, then needs a frame
@@ -523,6 +527,36 @@ void main() {
       expect(choice.image.path, image.file.path);
       expect(covers.change.releases, 1);
     });
+
+    uiTest(
+      'C1 desktop 1280 dp: staging an image keeps form model alive without dispose error',
+      (t) async {
+        final h = await pumpHarness(t, width: 1280);
+        final l10n = h.l10n(t);
+        final src = await seedPlaylist(t, h);
+        await _open(t, h, src);
+        await t.enterText(_name(), 'draft');
+        await t.pump();
+        final image = await stageImage(t, h);
+        expect(t.widget<TextField>(_name()).controller!.text, 'draft');
+        // Staged only: nothing is written before Save.
+        expect(covers.changes, isEmpty);
+        await _tapSave(t, h);
+        await pumpLiveUntil(
+          t,
+          () => find.text(l10n.playlistSaved).evaluate().isNotEmpty,
+          what: 'saved toast',
+        );
+        final change = covers.changes.single;
+        expect(change.kind, CustomCoverKind.playlist);
+        expect(change.key, src.uid);
+        final choice = change.choice as FileCover;
+        expect(choice.crop, isNotNull);
+        expect(choice.image.path, image.file.path);
+        expect(covers.change.releases, 1);
+        expect((await _stored(t, h, src.uid)).name, 'draft');
+      },
+    );
 
     uiTest('the form previews the pan the dialog chose, as saved', (t) async {
       final h = await pumpHarness(t);
@@ -694,4 +728,84 @@ void main() {
       throwsAssertionError,
     );
   });
+
+  uiTest(
+    'P2 desktop: Edit playlist (showKDialog parent) dims interior to 55% while retaining surface color when Change cover opens',
+    (t) async {
+      final h = await PlaylistUiHarness.pump(t, width: 1280);
+      final l10n = h.l10n(t);
+      final src = await seedPlaylist(t, h);
+      await _open(t, h, src);
+
+      final alert = find.byType(AlertDialog);
+      expect(alert, findsOneWidget);
+      await t.enterText(_name(), 'draft');
+      await t.pump();
+      final scheme = Theme.of(t.element(alert)).colorScheme;
+      final baseBg =
+          DialogTheme.of(t.element(alert)).backgroundColor ??
+          scheme.surfaceContainerHigh;
+      final restFilter = ColorFilter.mode(
+        baseBg.withValues(alpha: 0.0),
+        BlendMode.srcATop,
+      );
+      final editDimFilter = find.ancestor(
+        of: alert,
+        matching: find.byType(ColorFiltered),
+      );
+      expect(editDimFilter, findsOneWidget);
+      expect(t.widget<ColorFiltered>(editDimFilter).colorFilter, restFilter);
+
+      await t.tap(find.text(l10n.playlistCoverChoose));
+      await t.pumpAndSettle();
+
+      final dimBarriers = t
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .where((b) => (b.color?.a ?? 0) > 0.01)
+          .toList();
+      expect(dimBarriers, hasLength(1));
+
+      expect(
+        DialogTheme.of(t.element(alert)).backgroundColor,
+        equals(KModal.dialogRecedeSurface(scheme)),
+      );
+      final scale = t
+          .widget<Transform>(
+            find.ancestor(of: alert, matching: find.byType(Transform)).first,
+          )
+          .transform
+          .storage[0];
+      expect(scale, closeTo(KModal.dialogRecedeScale, 0.001));
+
+      expect(editDimFilter, findsOneWidget);
+      expect(
+        t.widget<ColorFiltered>(editDimFilter).colorFilter,
+        equals(
+          ColorFilter.mode(
+            KModal.dialogRecedeSurface(scheme)
+                .withValues(alpha: 1.0 - KModal.dialogRecedeOpacity),
+            BlendMode.srcATop,
+          ),
+        ),
+      );
+
+      // Esc closes Change cover only and restores Edit playlist to full opacity
+      // without losing pending form input.
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(_name()).controller!.text, 'draft');
+      expect(editDimFilter, findsOneWidget);
+      expect(t.widget<ColorFiltered>(editDimFilter).colorFilter, restFilter);
+      final restoredScale = t
+          .widget<Transform>(
+            find.ancestor(of: alert, matching: find.byType(Transform)).first,
+          )
+          .transform
+          .storage[0];
+      expect(restoredScale, closeTo(1.0, 0.001));
+
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+    },
+  );
 }

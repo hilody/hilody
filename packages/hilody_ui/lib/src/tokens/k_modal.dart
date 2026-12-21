@@ -53,6 +53,19 @@ abstract final class KModal {
   static ShapeBorder get dialogShape =>
       KShape.of(dialogRadius, continuous: true);
 
+  /// Scale of a centred desktop dialog receded behind a stacked child dialog
+  /// (anchored at its centre).
+  static const double dialogRecedeScale = 0.95;
+
+  /// Content opacity of a centred desktop dialog receded behind a stacked
+  /// child dialog.
+  static const double dialogRecedeOpacity = 0.55;
+
+  /// Fill of a centred desktop dialog once it has receded behind a stacked
+  /// child dialog.
+  static Color dialogRecedeSurface(ColorScheme scheme) =>
+      scheme.surfaceContainerHighest;
+
   /// Corners of an anchored panel or sort popover.
   static const BorderRadius panelRadius = KRadius.lg;
 

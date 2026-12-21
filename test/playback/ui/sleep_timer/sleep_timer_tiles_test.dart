@@ -289,15 +289,13 @@ void main() {
         'Đang chạy · Tạm dừng khi hết album này',
       ),
     ]) {
-      host.timer.set(state);
+      host.timer.set(runningEndOf(SleepTimerMode.endOfAlbum));
       await openSleepModal(tester);
-      // Opens on the running screen; the card is on the tiles.
+      // Opens on the running screen; Đổi… on an end-of mode stacks the tiles.
       expect(find.text('Tắt hẹn giờ'), findsOneWidget);
       await tapVisible(tester, find.text('Đổi…'));
-      if (state.mode == SleepTimerMode.minutes ||
-          state.mode == SleepTimerMode.tracks) {
-        await tapVisible(tester, backButton);
-      }
+      host.timer.set(state);
+      await tester.pumpAndSettle();
       expect(find.text(text), findsOneWidget, reason: text);
       await tapVisible(tester, find.text(text));
       expect(find.text('Tắt hẹn giờ'), findsOneWidget, reason: text);

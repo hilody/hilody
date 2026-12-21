@@ -10,6 +10,7 @@ import 'api/native_info.dart';
 import 'api/plugin_runtime.dart';
 import 'api/plugin_stream.dart';
 import 'api/tags.dart';
+import 'api/text.dart';
 import 'api/waveform.dart';
 
 import 'dart:async';
@@ -29,6 +30,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   });
 
   CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_RomanizeJobPtr => wire
+      ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJobPtr;
+
+  CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_WaveformJobPtr => wire
       ._rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWaveformJobPtr;
 
@@ -36,8 +41,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException dco_decode_AnyhowException(dynamic raw);
 
   @protected
+  RomanizeJob
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    dynamic raw,
+  );
+
+  @protected
   WaveformJob
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWaveformJob(
+    dynamic raw,
+  );
+
+  @protected
+  RomanizeJob
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
     dynamic raw,
   );
 
@@ -61,6 +78,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Object dco_decode_DartOpaque(dynamic raw);
+
+  @protected
+  RomanizeJob
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    dynamic raw,
+  );
 
   @protected
   WaveformJob
@@ -97,6 +120,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 dco_decode_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  LineReadingDto dco_decode_box_autoadd_line_reading_dto(dynamic raw);
 
   @protected
   NativeError dco_decode_box_autoadd_native_error(dynamic raw);
@@ -168,6 +194,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_isize(dynamic raw);
 
   @protected
+  LineReadingDto dco_decode_line_reading_dto(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -185,16 +214,30 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String?> dco_decode_list_opt_String(dynamic raw);
 
   @protected
+  List<LineReadingDto?> dco_decode_list_opt_box_autoadd_line_reading_dto(
+    dynamic raw,
+  );
+
+  @protected
   List<PluginSourceFile> dco_decode_list_plugin_source_file(dynamic raw);
 
   @protected
   Int64List dco_decode_list_prim_i_64_strict(dynamic raw);
 
   @protected
+  List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
+
+  @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<ReadingSegmentDto> dco_decode_list_reading_segment_dto(dynamic raw);
+
+  @protected
   List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
+
+  @protected
+  List<RubySpanDto> dco_decode_list_ruby_span_dto(dynamic raw);
 
   @protected
   List<SyncedLyricLineDto> dco_decode_list_synced_lyric_line_dto(dynamic raw);
@@ -233,6 +276,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64? dco_decode_opt_box_autoadd_i_64(dynamic raw);
+
+  @protected
+  LineReadingDto? dco_decode_opt_box_autoadd_line_reading_dto(dynamic raw);
 
   @protected
   NativeError? dco_decode_opt_box_autoadd_native_error(dynamic raw);
@@ -315,10 +361,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PluginStreamReply dco_decode_plugin_stream_reply(dynamic raw);
 
   @protected
+  ReadingSegmentDto dco_decode_reading_segment_dto(dynamic raw);
+
+  @protected
   (String, String) dco_decode_record_string_string(dynamic raw);
 
   @protected
   ReplayGainKindDto dco_decode_replay_gain_kind_dto(dynamic raw);
+
+  @protected
+  RubySpanDto dco_decode_ruby_span_dto(dynamic raw);
 
   @protected
   SyncedLyricLineDto dco_decode_synced_lyric_line_dto(dynamic raw);
@@ -328,6 +380,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TagReadDto dco_decode_tag_read_dto(dynamic raw);
+
+  @protected
+  TextLangDto dco_decode_text_lang_dto(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -351,8 +406,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
+  RomanizeJob
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   WaveformJob
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWaveformJob(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RomanizeJob
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
     SseDeserializer deserializer,
   );
 
@@ -364,6 +431,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Object sse_decode_DartOpaque(SseDeserializer deserializer);
+
+  @protected
+  RomanizeJob
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    SseDeserializer deserializer,
+  );
 
   @protected
   WaveformJob
@@ -408,6 +481,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64 sse_decode_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  LineReadingDto sse_decode_box_autoadd_line_reading_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   NativeError sse_decode_box_autoadd_native_error(SseDeserializer deserializer);
@@ -499,6 +577,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_isize(SseDeserializer deserializer);
 
   @protected
+  LineReadingDto sse_decode_line_reading_dto(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
@@ -520,6 +601,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String?> sse_decode_list_opt_String(SseDeserializer deserializer);
 
   @protected
+  List<LineReadingDto?> sse_decode_list_opt_box_autoadd_line_reading_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<PluginSourceFile> sse_decode_list_plugin_source_file(
     SseDeserializer deserializer,
   );
@@ -528,12 +614,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Int64List sse_decode_list_prim_i_64_strict(SseDeserializer deserializer);
 
   @protected
+  List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
+
+  @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
+
+  @protected
+  List<ReadingSegmentDto> sse_decode_list_reading_segment_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<(String, String)> sse_decode_list_record_string_string(
     SseDeserializer deserializer,
   );
+
+  @protected
+  List<RubySpanDto> sse_decode_list_ruby_span_dto(SseDeserializer deserializer);
 
   @protected
   List<SyncedLyricLineDto> sse_decode_list_synced_lyric_line_dto(
@@ -578,6 +675,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   PlatformInt64? sse_decode_opt_box_autoadd_i_64(SseDeserializer deserializer);
+
+  @protected
+  LineReadingDto? sse_decode_opt_box_autoadd_line_reading_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   NativeError? sse_decode_opt_box_autoadd_native_error(
@@ -688,6 +790,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ReadingSegmentDto sse_decode_reading_segment_dto(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   (String, String) sse_decode_record_string_string(
     SseDeserializer deserializer,
   );
@@ -696,6 +803,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ReplayGainKindDto sse_decode_replay_gain_kind_dto(
     SseDeserializer deserializer,
   );
+
+  @protected
+  RubySpanDto sse_decode_ruby_span_dto(SseDeserializer deserializer);
 
   @protected
   SyncedLyricLineDto sse_decode_synced_lyric_line_dto(
@@ -707,6 +817,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   TagReadDto sse_decode_tag_read_dto(SseDeserializer deserializer);
+
+  @protected
+  TextLangDto sse_decode_text_lang_dto(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -734,8 +847,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    RomanizeJob self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWaveformJob(
     WaveformJob self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    RomanizeJob self,
     SseSerializer serializer,
   );
 
@@ -762,6 +889,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_DartOpaque(Object self, SseSerializer serializer);
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    RomanizeJob self,
+    SseSerializer serializer,
+  );
 
   @protected
   void
@@ -812,6 +946,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_i_64(
     PlatformInt64 self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_line_reading_dto(
+    LineReadingDto self,
     SseSerializer serializer,
   );
 
@@ -936,6 +1076,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_isize(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_line_reading_dto(
+    LineReadingDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
@@ -960,6 +1106,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_opt_String(List<String?> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_opt_box_autoadd_line_reading_dto(
+    List<LineReadingDto?> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_plugin_source_file(
     List<PluginSourceFile> self,
     SseSerializer serializer,
@@ -972,14 +1124,29 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_prim_u_8_strict(
     Uint8List self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_list_reading_segment_dto(
+    List<ReadingSegmentDto> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_record_string_string(
     List<(String, String)> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_ruby_span_dto(
+    List<RubySpanDto> self,
     SseSerializer serializer,
   );
 
@@ -1037,6 +1204,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_i_64(
     PlatformInt64? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_line_reading_dto(
+    LineReadingDto? self,
     SseSerializer serializer,
   );
 
@@ -1179,6 +1352,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_reading_segment_dto(
+    ReadingSegmentDto self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_record_string_string(
     (String, String) self,
     SseSerializer serializer,
@@ -1191,6 +1370,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_ruby_span_dto(RubySpanDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_synced_lyric_line_dto(
     SyncedLyricLineDto self,
     SseSerializer serializer,
@@ -1201,6 +1383,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_tag_read_dto(TagReadDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_text_lang_dto(TextLangDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
@@ -1234,6 +1419,40 @@ class RustLibWire implements BaseWire {
   /// The symbols are looked up in [dynamicLibrary].
   RustLibWire(ffi.DynamicLibrary dynamicLibrary)
     : _lookup = dynamicLibrary.lookup;
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJobPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_hilody_rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob',
+      );
+  late final _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob =
+      _rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJobPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+    ffi.Pointer<ffi.Void> ptr,
+  ) {
+    return _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob(
+      ptr,
+    );
+  }
+
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJobPtr =
+      _lookup<ffi.NativeFunction<ffi.Void Function(ffi.Pointer<ffi.Void>)>>(
+        'frbgen_hilody_rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob',
+      );
+  late final _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJob =
+      _rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerRomanizeJobPtr
+          .asFunction<void Function(ffi.Pointer<ffi.Void>)>();
 
   void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerWaveformJob(

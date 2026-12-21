@@ -1,3 +1,4 @@
+import '../../../foundation/text/unsafe_text.dart';
 import 'lyrics_candidate.dart';
 import 'lyrics_output_reader.dart';
 import 'plugin_output.dart';
@@ -110,14 +111,25 @@ SearchRead readLyricsSearchOutput(String json, {required String providerId}) {
           : album,
       duration: duration,
       // Inline lyrics make the result complete: no second fetch.
-      body: lyrics is String ? lyricsBodyOf(lyrics, null) : null,
+      body: lyrics is String
+          ? lyricsBodyOf(
+              lyrics,
+              null,
+              providerId: providerId,
+              rawRomanized: item['romanized'],
+              rawRuby: item['ruby'],
+            )
+          : null,
     ),
     problem: null,
   );
 }
 
 String? _label(Object? raw) => raw is String
-    ? raw.replaceAll(unsafeTextChars, '').replaceAll(_spaces, ' ').trim()
+    ? raw
+          .replaceAll(unsafeLyricsControlAndBidi, '')
+          .replaceAll(_spaces, ' ')
+          .trim()
     : null;
 
 int? _positiveInt(Object value) {

@@ -705,11 +705,25 @@ void main() {
         addTearDown(rawDb.close);
         final actual = await dumpSchema(rawDb);
 
-        final expectedWithoutV3 = {
-          for (final e in expected.entries)
-            if (!_v3Objects.contains(e.key)) e.key: e.value,
+        const v5NewObjects = {
+          'table:lyrics_readings',
+          'index:lyrics_readings_lookup',
+          'table:track_reading_prefs',
         };
-        expect(actual, expectedWithoutV3);
+        const v5AlteredObjects = {'table:lyrics_pins', 'table:online_lyrics'};
+        final expectedWithoutLater = {
+          for (final e in expected.entries)
+            if (!_v3Objects.contains(e.key) &&
+                !v5NewObjects.contains(e.key) &&
+                !v5AlteredObjects.contains(e.key))
+              e.key: e.value,
+        };
+        final actualWithoutAltered = {
+          for (final e in actual.entries)
+            if (!v5AlteredObjects.contains(e.key)) e.key: e.value,
+        };
+        expect(actualWithoutAltered, expectedWithoutLater);
+        expect(actual.keys, containsAll(v5AlteredObjects));
       },
     );
 

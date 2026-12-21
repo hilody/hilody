@@ -1,0 +1,478 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/lyrics/data/reading/reading_cache.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
+import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
+import 'package:hilody/src/lyrics/state/reading/reading_prefs_provider.dart';
+import 'package:hilody/src/lyrics/state/reading/reading_settings.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/text/domain/dict_status.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/romanizer.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
+import 'package:hilody/src/text/state/text_providers.dart';
+
+import '../../../database/support/test_db.dart';
+import '../../../support/memory_settings_store.dart';
+
+class _StubRomanizer implements Romanizer {
+  _StubRomanizer(this.map);
+
+  final Map<String, LineReading> map;
+  int calls = 0;
+
+  @override
+  Future<Map<String, LineReading>> read(
+    List<String> texts,
+    ReadingLang lang, {
+    CancelToken? cancel,
+  }) async {
+    calls++;
+    return {
+      for (final t in texts)
+        if (map.containsKey(t)) t: map[t]!,
+    };
+  }
+}
+
+class _StubDictCatalog implements DictCatalog {
+  _StubDictCatalog(this.statuses);
+
+  final Map<ReadingLang, DictStatus> statuses;
+
+  @override
+  DictStatus statusOf(ReadingLang lang) =>
+      statuses[lang] ?? const DictNotDownloaded();
+
+  @override
+  Stream<DictStatus> watch(ReadingLang lang) => Stream.value(statusOf(lang));
+
+  @override
+  Future<void> download(ReadingLang lang) async {}
+
+  @override
+  Future<void> cancel(ReadingLang lang) async {}
+
+  @override
+  Future<void> remove(ReadingLang lang) async {}
+}
+
+Lyrics _lyricsOf(List<String> lines) => Lyrics(
+  lines: [
+    for (var i = 0; i < lines.length; i++)
+      LyricLine(Duration(seconds: i * 4), lines[i]),
+  ],
+  synced: true,
+  origin: LyricsOrigin.lrc,
+);
+
+Future<LyricsReading?> _readEventually(
+  ProviderContainer container,
+  LyricsReadingKey key,
+) async {
+  final sub = container.listen(lyricsReadingProvider(key), (_, _) {});
+  addTearDown(sub.close);
+  for (var i = 0; i < 10; i++) {
+    final v = sub.read();
+    if (v is AsyncData<LyricsReading?>) return v.value;
+    await pumpEventQueue();
+  }
+  return sub.read().asData?.value;
+}
+
+void main() {
+  test(
+    'failed online update rolls back all readings without notifying',
+    () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      await db.customStatement('''
+      INSERT INTO lyrics_readings (content_hash, source, language, lines_json, updated_at)
+      VALUES ('a','engine','ja','[]',1), ('b','engine','zh','[]',1)
+    ''');
+      await db.customStatement('''
+      INSERT INTO online_lyrics (cache_key, provider_id, status, remote_id, plain_text, romanized_text, fetched_at)
+      VALUES ('k','p','found','r','夜','yoru',1)
+    ''');
+      await db.customStatement('''
+      CREATE TRIGGER fail_update BEFORE UPDATE ON online_lyrics
+      BEGIN SELECT RAISE(ABORT, 'update blocked'); END
+    ''');
+      var notified = false;
+      final cache = ReadingCache(db, onCleared: () => notified = true);
+      await expectLater(
+        cache.clear(),
+        throwsA(
+          predicate<Object>((e) => e.toString().contains('update blocked')),
+        ),
+      );
+      expect(await db.select(db.lyricsReadings).get(), hasLength(2));
+      expect(notified, isFalse);
+    },
+  );
+
+  test(
+    'clearing readings refreshes open lyrics and preserves pinned readings',
+    () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final track = await addTrack(
+        db,
+        await addSource(db),
+        locator: 'song.flac',
+      );
+      await db.customStatement(
+        "INSERT INTO lyrics_readings (content_hash, source, language, lines_json, updated_at) VALUES ('h','engine','ja','夜',1)",
+      );
+      await db.customStatement(
+        "INSERT INTO online_lyrics (cache_key, provider_id, status, remote_id, plain_text, romanized_text, romanized_language, ruby_json, fetched_at) VALUES ('k','p','found','r','夜','yoru','ja','{}',1)",
+      );
+      await db.customStatement(
+        "INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, remote_id, plain_text, romanized_text, romanized_language, ruby_json, pinned_at, updated_at) VALUES (?, 'u','p','P','r','夜','yoru','ja','{}',1,1)",
+        [track],
+      );
+      final pin = await db.select(db.lyricsPins).getSingle();
+      final romanizer = _StubRomanizer({'よる': const LineReading(text: 'yoru')});
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          romanizerProvider.overrideWithValue(romanizer),
+        ],
+      );
+      addTearDown(container.dispose);
+      final key = (trackId: null, lyrics: _lyricsOf(['よる']));
+      expect(await _readEventually(container, key), isNotNull);
+      expect(romanizer.calls, 1);
+      final cache = container.read(readingCacheProvider);
+      expect(await cache.sizeBytes(), 3 + 4 + 2 + 2);
+      await cache.clear();
+      await container.pump();
+      expect(await _readEventually(container, key), isNotNull);
+      expect(romanizer.calls, 2);
+      expect(await cache.sizeBytes(), 0);
+      expect(await db.select(db.lyricsReadings).get(), isEmpty);
+      final online = await db.select(db.onlineLyrics).getSingle();
+      expect(online.plainText, '夜');
+      expect(online.romanizedText, isNull);
+      expect(online.romanizedLanguage, isNull);
+      expect(online.rubyJson, isNull);
+      expect(await db.select(db.lyricsPins).getSingle(), pin);
+    },
+  );
+
+  group('lyricsReadingProvider', () {
+    test('returns null for non-CJK lyrics without calling romanizer', () async {
+      final romanizer = _StubRomanizer(const {});
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          romanizerProvider.overrideWithValue(romanizer),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final lyrics = _lyricsOf(['Hello world', 'Good night']);
+      final result = await _readEventually(container, (
+        trackId: null,
+        lyrics: lyrics,
+      ));
+      expect(result, isNull);
+      expect(romanizer.calls, 0);
+    });
+
+    test(
+      'extracts inline bracketed readings and merges romanizer text',
+      () async {
+        const line = '夜空（よぞら）に光る';
+        final romanizer = _StubRomanizer({
+          '夜空に光る': const LineReading(text: 'yozora ni hikaru'),
+        });
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            romanizerProvider.overrideWithValue(romanizer),
+            trackReadingOverrideProvider.overrideWith(
+              (ref, id) => Stream.value(TrackReadingOverride.empty),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final lyrics = _lyricsOf([line]);
+        final reading = await _readEventually(container, (
+          trackId: const TrackId(1),
+          lyrics: lyrics,
+        ));
+
+        expect(reading, isNotNull);
+        expect(reading!.language, 'ja');
+        final lr = reading.readingForText(line);
+        expect(lr, isNotNull);
+        expect(lr!.displayText, '夜空に光る');
+        expect(lr.ruby, const [RubySpan(start: 0, end: 2, text: 'よぞら')]);
+        expect(lr.text, 'yozora ni hikaru');
+      },
+    );
+
+    test('applies global toggle and per-language styles without re-running romanizer', () async {
+      const jaLine = '夜空に光る星';
+      final romanizer = _StubRomanizer({
+        jaLine: const LineReading(
+          ruby: [
+            RubySpan(start: 0, end: 2, text: 'よぞら'),
+            RubySpan(start: 3, end: 4, text: 'ひか'),
+            RubySpan(start: 5, end: 6, text: 'ほし'),
+          ],
+          text: 'yozora ni hikaru hoshi',
+        ),
+      });
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          romanizerProvider.overrideWithValue(romanizer),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final key = (trackId: null, lyrics: _lyricsOf([jaLine]));
+      final both = await _readEventually(container, key);
+      expect(both!.readingForText(jaLine)!.hasRuby, isTrue);
+      expect(both.readingForText(jaLine)!.hasText, isTrue);
+      expect(romanizer.calls, 1);
+
+      // Furigana only drops the romanized line while keeping ruby.
+      await container
+          .read(readingJaStyleProvider.notifier)
+          .set(JaReadingStyle.furiganaOnly);
+      final furiOnly = container.read(lyricsReadingProvider(key)).asData?.value;
+      expect(furiOnly!.readingForText(jaLine)!.hasRuby, isTrue);
+      expect(furiOnly.readingForText(jaLine)!.hasText, isFalse);
+      expect(romanizer.calls, 1);
+
+      // Romaji only drops ruby while keeping the romanized line.
+      await container
+          .read(readingJaStyleProvider.notifier)
+          .set(JaReadingStyle.romajiOnly);
+      final romajiOnly = container
+          .read(lyricsReadingProvider(key))
+          .asData
+          ?.value;
+      expect(romajiOnly!.readingForText(jaLine)!.hasRuby, isFalse);
+      expect(romajiOnly.readingForText(jaLine)!.text, 'yozora ni hikaru hoshi');
+      expect(romanizer.calls, 1);
+
+      // Global off returns null.
+      await container.read(readingEnabledProvider.notifier).set(false);
+      expect(container.read(lyricsReadingProvider(key)).asData?.value, isNull);
+    });
+
+    test(
+      'applies per-language styles independently for ja, zh, and ko',
+      () async {
+        const zhLine = '月亮照亮小路';
+        const koLine = '별이 빛나는 밤';
+        final romanizer = _StubRomanizer({
+          zhLine: const LineReading(
+            ruby: [RubySpan(start: 0, end: 1, text: 'yuè')],
+            text: 'yuèliang zhàoliàng xiǎo lù',
+          ),
+          koLine: const LineReading(text: 'byeori binnaneun bam'),
+        });
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            romanizerProvider.overrideWithValue(romanizer),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        // Default zh style is pinyinUnder (no ruby, text only).
+        final zhKey = (trackId: null, lyrics: _lyricsOf([zhLine]));
+        final zhDefault = await _readEventually(container, zhKey);
+        expect(zhDefault!.readingForText(zhLine)!.hasRuby, isFalse);
+        expect(zhDefault.readingForText(zhLine)!.hasText, isTrue);
+
+        // Switch zh to pinyinAbove (ruby only, no line).
+        await container
+            .read(readingZhStyleProvider.notifier)
+            .set(ZhReadingStyle.pinyinAbove);
+        final zhAbove = container
+            .read(lyricsReadingProvider(zhKey))
+            .asData
+            ?.value;
+        expect(zhAbove!.readingForText(zhLine)!.hasRuby, isTrue);
+        expect(zhAbove.readingForText(zhLine)!.hasText, isFalse);
+
+        // Korean stays active independently of zh style.
+        final koKey = (trackId: null, lyrics: _lyricsOf([koLine]));
+        final koReading = await _readEventually(container, koKey);
+        expect(koReading!.readingForText(koLine)!.text, 'byeori binnaneun bam');
+
+        // Disabling Korean does not affect Chinese.
+        await container
+            .read(readingKoStyleProvider.notifier)
+            .set(KoReadingStyle.off);
+        expect(
+          container.read(lyricsReadingProvider(koKey)).asData?.value,
+          isNull,
+        );
+        expect(
+          container.read(lyricsReadingProvider(zhKey)).asData?.value,
+          isNotNull,
+        );
+      },
+    );
+
+    test(
+      'playingLyricsReadingProvider follows playingLyricsProvider',
+      () async {
+        const jaLine = '夜空（よぞら）に光る';
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            trackReadingOverrideProvider.overrideWith(
+              (ref, id) => Stream.value(TrackReadingOverride.empty),
+            ),
+            playingLyricsProvider.overrideWithValue(
+              PlayingLyrics(
+                entryId: 1,
+                trackId: const TrackId(7),
+                lyrics: LyricsShown(_lyricsOf([jaLine])),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final sub = container.listen(playingLyricsReadingProvider, (_, _) {});
+        addTearDown(sub.close);
+        for (var i = 0; i < 10; i++) {
+          if (sub.read() is AsyncData<LyricsReading?>) break;
+          await pumpEventQueue();
+        }
+        final reading = sub.read().asData?.value;
+        expect(reading, isNotNull);
+        expect(reading!.source, const InlineReadingSource());
+        expect(reading.readingForText(jaLine)!.displayText, '夜空に光る');
+      },
+    );
+  });
+
+  group('lyricsDictPromptProvider', () {
+    test(
+      'prompts once for ja/zh with Han when dictionary not downloaded',
+      () async {
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            dictCatalogProvider.overrideWithValue(_StubDictCatalog(const {})),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        final jaKanjiKey = (trackId: null, lyrics: _lyricsOf(['夜空に光る星']));
+        final sub = container.listen(
+          lyricsDictPromptProvider(jaKanjiKey),
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        await pumpEventQueue();
+        expect(sub.read(), ReadingLang.ja);
+
+        // Dismissing hides the prompt permanently.
+        await container
+            .read(readingJaDictPromptDismissedProvider.notifier)
+            .set(true);
+        expect(sub.read(), isNull);
+
+        // Kana-only Japanese and Korean never prompt.
+        final kanaKey = (trackId: null, lyrics: _lyricsOf(['さよなら また あした']));
+        final koKey = (trackId: null, lyrics: _lyricsOf(['별이 빛나는 밤']));
+        expect(container.read(lyricsDictPromptProvider(kanaKey)), isNull);
+        expect(container.read(lyricsDictPromptProvider(koKey)), isNull);
+      },
+    );
+
+    test('hides prompt once dictionary is downloaded', () async {
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          dictCatalogProvider.overrideWithValue(
+            _StubDictCatalog({
+              ReadingLang.ja: const DictDownloaded(sizeBytes: 1024),
+            }),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final jaKey = (trackId: null, lyrics: _lyricsOf(['夜空に光る星']));
+      final sub = container.listen(lyricsDictPromptProvider(jaKey), (_, _) {});
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      expect(sub.read(), isNull);
+    });
+
+    test(
+      'hides prompt when all Han characters already have ruby readings',
+      () async {
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            dictCatalogProvider.overrideWithValue(_StubDictCatalog(const {})),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        // Every kanji has an inline bracketed ruby reading -> no prompt.
+        final fullyAnnotatedKey = (
+          trackId: null,
+          lyrics: _lyricsOf(['夜空（よぞら）に光（ひか）る星（ほし）', 'さよなら また あした']),
+        );
+        final fullSub = container.listen(
+          lyricsDictPromptProvider(fullyAnnotatedKey),
+          (_, _) {},
+        );
+        addTearDown(fullSub.close);
+        await pumpEventQueue();
+        expect(fullSub.read(), isNull);
+
+        // Partially annotated line still has uncovered kanji (光, 星) -> prompt.
+        final partialKey = (trackId: null, lyrics: _lyricsOf(['夜空（よぞら）に光る星']));
+        final partialSub = container.listen(
+          lyricsDictPromptProvider(partialKey),
+          (_, _) {},
+        );
+        addTearDown(partialSub.close);
+        await pumpEventQueue();
+        expect(partialSub.read(), ReadingLang.ja);
+      },
+    );
+
+    test('hides prompt while dictionary catalog is FakeDictCatalog', () async {
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final jaKanjiKey = (trackId: null, lyrics: _lyricsOf(['夜空に光る星']));
+      final sub = container.listen(
+        lyricsDictPromptProvider(jaKanjiKey),
+        (_, _) {},
+      );
+      addTearDown(sub.close);
+      await pumpEventQueue();
+      expect(sub.read(), isNull);
+    });
+  });
+}

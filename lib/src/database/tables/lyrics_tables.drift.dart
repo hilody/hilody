@@ -320,6 +320,9 @@ typedef $$LyricsPinsTableCreateCompanionBuilder =
       i0.Value<String?> plainText,
       i0.Value<bool> instrumental,
       i0.Value<int?> remoteDurationMs,
+      i0.Value<String?> romanizedText,
+      i0.Value<String?> romanizedLanguage,
+      i0.Value<String?> rubyJson,
       required int pinnedAt,
       required int updatedAt,
     });
@@ -334,6 +337,9 @@ typedef $$LyricsPinsTableUpdateCompanionBuilder =
       i0.Value<String?> plainText,
       i0.Value<bool> instrumental,
       i0.Value<int?> remoteDurationMs,
+      i0.Value<String?> romanizedText,
+      i0.Value<String?> romanizedLanguage,
+      i0.Value<String?> rubyJson,
       i0.Value<int> pinnedAt,
       i0.Value<int> updatedAt,
     });
@@ -415,6 +421,21 @@ class $$LyricsPinsTableFilterComposer
 
   i0.ColumnFilters<int> get remoteDurationMs => $composableBuilder(
     column: $table.remoteDurationMs,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get romanizedText => $composableBuilder(
+    column: $table.romanizedText,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get romanizedLanguage => $composableBuilder(
+    column: $table.romanizedLanguage,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get rubyJson => $composableBuilder(
+    column: $table.rubyJson,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -503,6 +524,21 @@ class $$LyricsPinsTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
+  i0.ColumnOrderings<String> get romanizedText => $composableBuilder(
+    column: $table.romanizedText,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get romanizedLanguage => $composableBuilder(
+    column: $table.romanizedLanguage,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get rubyJson => $composableBuilder(
+    column: $table.rubyJson,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
   i0.ColumnOrderings<int> get pinnedAt => $composableBuilder(
     column: $table.pinnedAt,
     builder: (column) => i0.ColumnOrderings(column),
@@ -582,6 +618,19 @@ class $$LyricsPinsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  i0.GeneratedColumn<String> get romanizedText => $composableBuilder(
+    column: $table.romanizedText,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get romanizedLanguage => $composableBuilder(
+    column: $table.romanizedLanguage,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get rubyJson =>
+      $composableBuilder(column: $table.rubyJson, builder: (column) => column);
+
   i0.GeneratedColumn<int> get pinnedAt =>
       $composableBuilder(column: $table.pinnedAt, builder: (column) => column);
 
@@ -653,6 +702,9 @@ class $$LyricsPinsTableTableManager
                 i0.Value<String?> plainText = const i0.Value.absent(),
                 i0.Value<bool> instrumental = const i0.Value.absent(),
                 i0.Value<int?> remoteDurationMs = const i0.Value.absent(),
+                i0.Value<String?> romanizedText = const i0.Value.absent(),
+                i0.Value<String?> romanizedLanguage = const i0.Value.absent(),
+                i0.Value<String?> rubyJson = const i0.Value.absent(),
                 i0.Value<int> pinnedAt = const i0.Value.absent(),
                 i0.Value<int> updatedAt = const i0.Value.absent(),
               }) => i1.LyricsPinsCompanion(
@@ -665,6 +717,9 @@ class $$LyricsPinsTableTableManager
                 plainText: plainText,
                 instrumental: instrumental,
                 remoteDurationMs: remoteDurationMs,
+                romanizedText: romanizedText,
+                romanizedLanguage: romanizedLanguage,
+                rubyJson: rubyJson,
                 pinnedAt: pinnedAt,
                 updatedAt: updatedAt,
               ),
@@ -679,6 +734,9 @@ class $$LyricsPinsTableTableManager
                 i0.Value<String?> plainText = const i0.Value.absent(),
                 i0.Value<bool> instrumental = const i0.Value.absent(),
                 i0.Value<int?> remoteDurationMs = const i0.Value.absent(),
+                i0.Value<String?> romanizedText = const i0.Value.absent(),
+                i0.Value<String?> romanizedLanguage = const i0.Value.absent(),
+                i0.Value<String?> rubyJson = const i0.Value.absent(),
                 required int pinnedAt,
                 required int updatedAt,
               }) => i1.LyricsPinsCompanion.insert(
@@ -691,6 +749,9 @@ class $$LyricsPinsTableTableManager
                 plainText: plainText,
                 instrumental: instrumental,
                 remoteDurationMs: remoteDurationMs,
+                romanizedText: romanizedText,
+                romanizedLanguage: romanizedLanguage,
+                rubyJson: rubyJson,
                 pinnedAt: pinnedAt,
                 updatedAt: updatedAt,
               ),
@@ -1113,6 +1174,9 @@ typedef $$OnlineLyricsTableCreateCompanionBuilder =
       i0.Value<String?> plainText,
       i0.Value<bool> instrumental,
       i0.Value<int?> remoteDurationMs,
+      i0.Value<String?> romanizedText,
+      i0.Value<String?> romanizedLanguage,
+      i0.Value<String?> rubyJson,
       required int fetchedAt,
       i0.Value<int> rowid,
     });
@@ -1126,6 +1190,9 @@ typedef $$OnlineLyricsTableUpdateCompanionBuilder =
       i0.Value<String?> plainText,
       i0.Value<bool> instrumental,
       i0.Value<int?> remoteDurationMs,
+      i0.Value<String?> romanizedText,
+      i0.Value<String?> romanizedLanguage,
+      i0.Value<String?> rubyJson,
       i0.Value<int> fetchedAt,
       i0.Value<int> rowid,
     });
@@ -1176,6 +1243,21 @@ class $$OnlineLyricsTableFilterComposer
 
   i0.ColumnFilters<int> get remoteDurationMs => $composableBuilder(
     column: $table.remoteDurationMs,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get romanizedText => $composableBuilder(
+    column: $table.romanizedText,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get romanizedLanguage => $composableBuilder(
+    column: $table.romanizedLanguage,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get rubyJson => $composableBuilder(
+    column: $table.rubyJson,
     builder: (column) => i0.ColumnFilters(column),
   );
 
@@ -1234,6 +1316,21 @@ class $$OnlineLyricsTableOrderingComposer
     builder: (column) => i0.ColumnOrderings(column),
   );
 
+  i0.ColumnOrderings<String> get romanizedText => $composableBuilder(
+    column: $table.romanizedText,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get romanizedLanguage => $composableBuilder(
+    column: $table.romanizedLanguage,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get rubyJson => $composableBuilder(
+    column: $table.rubyJson,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
   i0.ColumnOrderings<int> get fetchedAt => $composableBuilder(
     column: $table.fetchedAt,
     builder: (column) => i0.ColumnOrderings(column),
@@ -1280,6 +1377,19 @@ class $$OnlineLyricsTableAnnotationComposer
     column: $table.remoteDurationMs,
     builder: (column) => column,
   );
+
+  i0.GeneratedColumn<String> get romanizedText => $composableBuilder(
+    column: $table.romanizedText,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get romanizedLanguage => $composableBuilder(
+    column: $table.romanizedLanguage,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get rubyJson =>
+      $composableBuilder(column: $table.rubyJson, builder: (column) => column);
 
   i0.GeneratedColumn<int> get fetchedAt =>
       $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
@@ -1330,6 +1440,9 @@ class $$OnlineLyricsTableTableManager
                 i0.Value<String?> plainText = const i0.Value.absent(),
                 i0.Value<bool> instrumental = const i0.Value.absent(),
                 i0.Value<int?> remoteDurationMs = const i0.Value.absent(),
+                i0.Value<String?> romanizedText = const i0.Value.absent(),
+                i0.Value<String?> romanizedLanguage = const i0.Value.absent(),
+                i0.Value<String?> rubyJson = const i0.Value.absent(),
                 i0.Value<int> fetchedAt = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.OnlineLyricsCompanion(
@@ -1341,6 +1454,9 @@ class $$OnlineLyricsTableTableManager
                 plainText: plainText,
                 instrumental: instrumental,
                 remoteDurationMs: remoteDurationMs,
+                romanizedText: romanizedText,
+                romanizedLanguage: romanizedLanguage,
+                rubyJson: rubyJson,
                 fetchedAt: fetchedAt,
                 rowid: rowid,
               ),
@@ -1354,6 +1470,9 @@ class $$OnlineLyricsTableTableManager
                 i0.Value<String?> plainText = const i0.Value.absent(),
                 i0.Value<bool> instrumental = const i0.Value.absent(),
                 i0.Value<int?> remoteDurationMs = const i0.Value.absent(),
+                i0.Value<String?> romanizedText = const i0.Value.absent(),
+                i0.Value<String?> romanizedLanguage = const i0.Value.absent(),
+                i0.Value<String?> rubyJson = const i0.Value.absent(),
                 required int fetchedAt,
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.OnlineLyricsCompanion.insert(
@@ -1365,6 +1484,9 @@ class $$OnlineLyricsTableTableManager
                 plainText: plainText,
                 instrumental: instrumental,
                 remoteDurationMs: remoteDurationMs,
+                romanizedText: romanizedText,
+                romanizedLanguage: romanizedLanguage,
+                rubyJson: rubyJson,
                 fetchedAt: fetchedAt,
                 rowid: rowid,
               ),
@@ -1776,6 +1898,39 @@ class $LyricsPinsTable extends i2.LyricsPins
     type: i0.DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const i0.VerificationMeta _romanizedTextMeta =
+      const i0.VerificationMeta('romanizedText');
+  @override
+  late final i0.GeneratedColumn<String> romanizedText =
+      i0.GeneratedColumn<String>(
+        'romanized_text',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const i0.VerificationMeta _romanizedLanguageMeta =
+      const i0.VerificationMeta('romanizedLanguage');
+  @override
+  late final i0.GeneratedColumn<String> romanizedLanguage =
+      i0.GeneratedColumn<String>(
+        'romanized_language',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const i0.VerificationMeta _rubyJsonMeta = const i0.VerificationMeta(
+    'rubyJson',
+  );
+  @override
+  late final i0.GeneratedColumn<String> rubyJson = i0.GeneratedColumn<String>(
+    'ruby_json',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const i0.VerificationMeta _pinnedAtMeta = const i0.VerificationMeta(
     'pinnedAt',
   );
@@ -1809,6 +1964,9 @@ class $LyricsPinsTable extends i2.LyricsPins
     plainText,
     instrumental,
     remoteDurationMs,
+    romanizedText,
+    romanizedLanguage,
+    rubyJson,
     pinnedAt,
     updatedAt,
   ];
@@ -1895,6 +2053,30 @@ class $LyricsPinsTable extends i2.LyricsPins
         ),
       );
     }
+    if (data.containsKey('romanized_text')) {
+      context.handle(
+        _romanizedTextMeta,
+        romanizedText.isAcceptableOrUnknown(
+          data['romanized_text']!,
+          _romanizedTextMeta,
+        ),
+      );
+    }
+    if (data.containsKey('romanized_language')) {
+      context.handle(
+        _romanizedLanguageMeta,
+        romanizedLanguage.isAcceptableOrUnknown(
+          data['romanized_language']!,
+          _romanizedLanguageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ruby_json')) {
+      context.handle(
+        _rubyJsonMeta,
+        rubyJson.isAcceptableOrUnknown(data['ruby_json']!, _rubyJsonMeta),
+      );
+    }
     if (data.containsKey('pinned_at')) {
       context.handle(
         _pinnedAtMeta,
@@ -1956,6 +2138,18 @@ class $LyricsPinsTable extends i2.LyricsPins
         i0.DriftSqlType.int,
         data['${effectivePrefix}remote_duration_ms'],
       ),
+      romanizedText: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}romanized_text'],
+      ),
+      romanizedLanguage: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}romanized_language'],
+      ),
+      rubyJson: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}ruby_json'],
+      ),
       pinnedAt: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.int,
         data['${effectivePrefix}pinned_at'],
@@ -1991,6 +2185,9 @@ class LyricsPinRow extends i0.DataClass
   final String? plainText;
   final bool instrumental;
   final int? remoteDurationMs;
+  final String? romanizedText;
+  final String? romanizedLanguage;
+  final String? rubyJson;
   final int pinnedAt;
   final int updatedAt;
   const LyricsPinRow({
@@ -2003,6 +2200,9 @@ class LyricsPinRow extends i0.DataClass
     this.plainText,
     required this.instrumental,
     this.remoteDurationMs,
+    this.romanizedText,
+    this.romanizedLanguage,
+    this.rubyJson,
     required this.pinnedAt,
     required this.updatedAt,
   });
@@ -2023,6 +2223,15 @@ class LyricsPinRow extends i0.DataClass
     map['instrumental'] = i0.Variable<bool>(instrumental);
     if (!nullToAbsent || remoteDurationMs != null) {
       map['remote_duration_ms'] = i0.Variable<int>(remoteDurationMs);
+    }
+    if (!nullToAbsent || romanizedText != null) {
+      map['romanized_text'] = i0.Variable<String>(romanizedText);
+    }
+    if (!nullToAbsent || romanizedLanguage != null) {
+      map['romanized_language'] = i0.Variable<String>(romanizedLanguage);
+    }
+    if (!nullToAbsent || rubyJson != null) {
+      map['ruby_json'] = i0.Variable<String>(rubyJson);
     }
     map['pinned_at'] = i0.Variable<int>(pinnedAt);
     map['updated_at'] = i0.Variable<int>(updatedAt);
@@ -2046,6 +2255,15 @@ class LyricsPinRow extends i0.DataClass
       remoteDurationMs: remoteDurationMs == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(remoteDurationMs),
+      romanizedText: romanizedText == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(romanizedText),
+      romanizedLanguage: romanizedLanguage == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(romanizedLanguage),
+      rubyJson: rubyJson == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(rubyJson),
       pinnedAt: i0.Value(pinnedAt),
       updatedAt: i0.Value(updatedAt),
     );
@@ -2066,6 +2284,11 @@ class LyricsPinRow extends i0.DataClass
       plainText: serializer.fromJson<String?>(json['plainText']),
       instrumental: serializer.fromJson<bool>(json['instrumental']),
       remoteDurationMs: serializer.fromJson<int?>(json['remoteDurationMs']),
+      romanizedText: serializer.fromJson<String?>(json['romanizedText']),
+      romanizedLanguage: serializer.fromJson<String?>(
+        json['romanizedLanguage'],
+      ),
+      rubyJson: serializer.fromJson<String?>(json['rubyJson']),
       pinnedAt: serializer.fromJson<int>(json['pinnedAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
@@ -2083,6 +2306,9 @@ class LyricsPinRow extends i0.DataClass
       'plainText': serializer.toJson<String?>(plainText),
       'instrumental': serializer.toJson<bool>(instrumental),
       'remoteDurationMs': serializer.toJson<int?>(remoteDurationMs),
+      'romanizedText': serializer.toJson<String?>(romanizedText),
+      'romanizedLanguage': serializer.toJson<String?>(romanizedLanguage),
+      'rubyJson': serializer.toJson<String?>(rubyJson),
       'pinnedAt': serializer.toJson<int>(pinnedAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
@@ -2098,6 +2324,9 @@ class LyricsPinRow extends i0.DataClass
     i0.Value<String?> plainText = const i0.Value.absent(),
     bool? instrumental,
     i0.Value<int?> remoteDurationMs = const i0.Value.absent(),
+    i0.Value<String?> romanizedText = const i0.Value.absent(),
+    i0.Value<String?> romanizedLanguage = const i0.Value.absent(),
+    i0.Value<String?> rubyJson = const i0.Value.absent(),
     int? pinnedAt,
     int? updatedAt,
   }) => i1.LyricsPinRow(
@@ -2112,6 +2341,13 @@ class LyricsPinRow extends i0.DataClass
     remoteDurationMs: remoteDurationMs.present
         ? remoteDurationMs.value
         : this.remoteDurationMs,
+    romanizedText: romanizedText.present
+        ? romanizedText.value
+        : this.romanizedText,
+    romanizedLanguage: romanizedLanguage.present
+        ? romanizedLanguage.value
+        : this.romanizedLanguage,
+    rubyJson: rubyJson.present ? rubyJson.value : this.rubyJson,
     pinnedAt: pinnedAt ?? this.pinnedAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -2136,6 +2372,13 @@ class LyricsPinRow extends i0.DataClass
       remoteDurationMs: data.remoteDurationMs.present
           ? data.remoteDurationMs.value
           : this.remoteDurationMs,
+      romanizedText: data.romanizedText.present
+          ? data.romanizedText.value
+          : this.romanizedText,
+      romanizedLanguage: data.romanizedLanguage.present
+          ? data.romanizedLanguage.value
+          : this.romanizedLanguage,
+      rubyJson: data.rubyJson.present ? data.rubyJson.value : this.rubyJson,
       pinnedAt: data.pinnedAt.present ? data.pinnedAt.value : this.pinnedAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -2153,6 +2396,9 @@ class LyricsPinRow extends i0.DataClass
           ..write('plainText: $plainText, ')
           ..write('instrumental: $instrumental, ')
           ..write('remoteDurationMs: $remoteDurationMs, ')
+          ..write('romanizedText: $romanizedText, ')
+          ..write('romanizedLanguage: $romanizedLanguage, ')
+          ..write('rubyJson: $rubyJson, ')
           ..write('pinnedAt: $pinnedAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -2170,6 +2416,9 @@ class LyricsPinRow extends i0.DataClass
     plainText,
     instrumental,
     remoteDurationMs,
+    romanizedText,
+    romanizedLanguage,
+    rubyJson,
     pinnedAt,
     updatedAt,
   );
@@ -2186,6 +2435,9 @@ class LyricsPinRow extends i0.DataClass
           other.plainText == this.plainText &&
           other.instrumental == this.instrumental &&
           other.remoteDurationMs == this.remoteDurationMs &&
+          other.romanizedText == this.romanizedText &&
+          other.romanizedLanguage == this.romanizedLanguage &&
+          other.rubyJson == this.rubyJson &&
           other.pinnedAt == this.pinnedAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -2200,6 +2452,9 @@ class LyricsPinsCompanion extends i0.UpdateCompanion<i1.LyricsPinRow> {
   final i0.Value<String?> plainText;
   final i0.Value<bool> instrumental;
   final i0.Value<int?> remoteDurationMs;
+  final i0.Value<String?> romanizedText;
+  final i0.Value<String?> romanizedLanguage;
+  final i0.Value<String?> rubyJson;
   final i0.Value<int> pinnedAt;
   final i0.Value<int> updatedAt;
   const LyricsPinsCompanion({
@@ -2212,6 +2467,9 @@ class LyricsPinsCompanion extends i0.UpdateCompanion<i1.LyricsPinRow> {
     this.plainText = const i0.Value.absent(),
     this.instrumental = const i0.Value.absent(),
     this.remoteDurationMs = const i0.Value.absent(),
+    this.romanizedText = const i0.Value.absent(),
+    this.romanizedLanguage = const i0.Value.absent(),
+    this.rubyJson = const i0.Value.absent(),
     this.pinnedAt = const i0.Value.absent(),
     this.updatedAt = const i0.Value.absent(),
   });
@@ -2225,6 +2483,9 @@ class LyricsPinsCompanion extends i0.UpdateCompanion<i1.LyricsPinRow> {
     this.plainText = const i0.Value.absent(),
     this.instrumental = const i0.Value.absent(),
     this.remoteDurationMs = const i0.Value.absent(),
+    this.romanizedText = const i0.Value.absent(),
+    this.romanizedLanguage = const i0.Value.absent(),
+    this.rubyJson = const i0.Value.absent(),
     required int pinnedAt,
     required int updatedAt,
   }) : uid = i0.Value(uid),
@@ -2243,6 +2504,9 @@ class LyricsPinsCompanion extends i0.UpdateCompanion<i1.LyricsPinRow> {
     i0.Expression<String>? plainText,
     i0.Expression<bool>? instrumental,
     i0.Expression<int>? remoteDurationMs,
+    i0.Expression<String>? romanizedText,
+    i0.Expression<String>? romanizedLanguage,
+    i0.Expression<String>? rubyJson,
     i0.Expression<int>? pinnedAt,
     i0.Expression<int>? updatedAt,
   }) {
@@ -2256,6 +2520,9 @@ class LyricsPinsCompanion extends i0.UpdateCompanion<i1.LyricsPinRow> {
       if (plainText != null) 'plain_text': plainText,
       if (instrumental != null) 'instrumental': instrumental,
       if (remoteDurationMs != null) 'remote_duration_ms': remoteDurationMs,
+      if (romanizedText != null) 'romanized_text': romanizedText,
+      if (romanizedLanguage != null) 'romanized_language': romanizedLanguage,
+      if (rubyJson != null) 'ruby_json': rubyJson,
       if (pinnedAt != null) 'pinned_at': pinnedAt,
       if (updatedAt != null) 'updated_at': updatedAt,
     });
@@ -2271,6 +2538,9 @@ class LyricsPinsCompanion extends i0.UpdateCompanion<i1.LyricsPinRow> {
     i0.Value<String?>? plainText,
     i0.Value<bool>? instrumental,
     i0.Value<int?>? remoteDurationMs,
+    i0.Value<String?>? romanizedText,
+    i0.Value<String?>? romanizedLanguage,
+    i0.Value<String?>? rubyJson,
     i0.Value<int>? pinnedAt,
     i0.Value<int>? updatedAt,
   }) {
@@ -2284,6 +2554,9 @@ class LyricsPinsCompanion extends i0.UpdateCompanion<i1.LyricsPinRow> {
       plainText: plainText ?? this.plainText,
       instrumental: instrumental ?? this.instrumental,
       remoteDurationMs: remoteDurationMs ?? this.remoteDurationMs,
+      romanizedText: romanizedText ?? this.romanizedText,
+      romanizedLanguage: romanizedLanguage ?? this.romanizedLanguage,
+      rubyJson: rubyJson ?? this.rubyJson,
       pinnedAt: pinnedAt ?? this.pinnedAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -2319,6 +2592,15 @@ class LyricsPinsCompanion extends i0.UpdateCompanion<i1.LyricsPinRow> {
     if (remoteDurationMs.present) {
       map['remote_duration_ms'] = i0.Variable<int>(remoteDurationMs.value);
     }
+    if (romanizedText.present) {
+      map['romanized_text'] = i0.Variable<String>(romanizedText.value);
+    }
+    if (romanizedLanguage.present) {
+      map['romanized_language'] = i0.Variable<String>(romanizedLanguage.value);
+    }
+    if (rubyJson.present) {
+      map['ruby_json'] = i0.Variable<String>(rubyJson.value);
+    }
     if (pinnedAt.present) {
       map['pinned_at'] = i0.Variable<int>(pinnedAt.value);
     }
@@ -2340,6 +2622,9 @@ class LyricsPinsCompanion extends i0.UpdateCompanion<i1.LyricsPinRow> {
           ..write('plainText: $plainText, ')
           ..write('instrumental: $instrumental, ')
           ..write('remoteDurationMs: $remoteDurationMs, ')
+          ..write('romanizedText: $romanizedText, ')
+          ..write('romanizedLanguage: $romanizedLanguage, ')
+          ..write('rubyJson: $rubyJson, ')
           ..write('pinnedAt: $pinnedAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -2830,6 +3115,39 @@ class $OnlineLyricsTable extends i2.OnlineLyrics
     type: i0.DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const i0.VerificationMeta _romanizedTextMeta =
+      const i0.VerificationMeta('romanizedText');
+  @override
+  late final i0.GeneratedColumn<String> romanizedText =
+      i0.GeneratedColumn<String>(
+        'romanized_text',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const i0.VerificationMeta _romanizedLanguageMeta =
+      const i0.VerificationMeta('romanizedLanguage');
+  @override
+  late final i0.GeneratedColumn<String> romanizedLanguage =
+      i0.GeneratedColumn<String>(
+        'romanized_language',
+        aliasedName,
+        true,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const i0.VerificationMeta _rubyJsonMeta = const i0.VerificationMeta(
+    'rubyJson',
+  );
+  @override
+  late final i0.GeneratedColumn<String> rubyJson = i0.GeneratedColumn<String>(
+    'ruby_json',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const i0.VerificationMeta _fetchedAtMeta = const i0.VerificationMeta(
     'fetchedAt',
   );
@@ -2851,6 +3169,9 @@ class $OnlineLyricsTable extends i2.OnlineLyrics
     plainText,
     instrumental,
     remoteDurationMs,
+    romanizedText,
+    romanizedLanguage,
+    rubyJson,
     fetchedAt,
   ];
   @override
@@ -2925,6 +3246,30 @@ class $OnlineLyricsTable extends i2.OnlineLyrics
         ),
       );
     }
+    if (data.containsKey('romanized_text')) {
+      context.handle(
+        _romanizedTextMeta,
+        romanizedText.isAcceptableOrUnknown(
+          data['romanized_text']!,
+          _romanizedTextMeta,
+        ),
+      );
+    }
+    if (data.containsKey('romanized_language')) {
+      context.handle(
+        _romanizedLanguageMeta,
+        romanizedLanguage.isAcceptableOrUnknown(
+          data['romanized_language']!,
+          _romanizedLanguageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('ruby_json')) {
+      context.handle(
+        _rubyJsonMeta,
+        rubyJson.isAcceptableOrUnknown(data['ruby_json']!, _rubyJsonMeta),
+      );
+    }
     if (data.containsKey('fetched_at')) {
       context.handle(
         _fetchedAtMeta,
@@ -2974,6 +3319,18 @@ class $OnlineLyricsTable extends i2.OnlineLyrics
         i0.DriftSqlType.int,
         data['${effectivePrefix}remote_duration_ms'],
       ),
+      romanizedText: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}romanized_text'],
+      ),
+      romanizedLanguage: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}romanized_language'],
+      ),
+      rubyJson: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}ruby_json'],
+      ),
       fetchedAt: attachedDatabase.typeMapping.read(
         i0.DriftSqlType.int,
         data['${effectivePrefix}fetched_at'],
@@ -2999,6 +3356,9 @@ class OnlineLyricsRow extends i0.DataClass
   final String? plainText;
   final bool instrumental;
   final int? remoteDurationMs;
+  final String? romanizedText;
+  final String? romanizedLanguage;
+  final String? rubyJson;
   final int fetchedAt;
   const OnlineLyricsRow({
     required this.cacheKey,
@@ -3009,6 +3369,9 @@ class OnlineLyricsRow extends i0.DataClass
     this.plainText,
     required this.instrumental,
     this.remoteDurationMs,
+    this.romanizedText,
+    this.romanizedLanguage,
+    this.rubyJson,
     required this.fetchedAt,
   });
   @override
@@ -3029,6 +3392,15 @@ class OnlineLyricsRow extends i0.DataClass
     map['instrumental'] = i0.Variable<bool>(instrumental);
     if (!nullToAbsent || remoteDurationMs != null) {
       map['remote_duration_ms'] = i0.Variable<int>(remoteDurationMs);
+    }
+    if (!nullToAbsent || romanizedText != null) {
+      map['romanized_text'] = i0.Variable<String>(romanizedText);
+    }
+    if (!nullToAbsent || romanizedLanguage != null) {
+      map['romanized_language'] = i0.Variable<String>(romanizedLanguage);
+    }
+    if (!nullToAbsent || rubyJson != null) {
+      map['ruby_json'] = i0.Variable<String>(rubyJson);
     }
     map['fetched_at'] = i0.Variable<int>(fetchedAt);
     return map;
@@ -3052,6 +3424,15 @@ class OnlineLyricsRow extends i0.DataClass
       remoteDurationMs: remoteDurationMs == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(remoteDurationMs),
+      romanizedText: romanizedText == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(romanizedText),
+      romanizedLanguage: romanizedLanguage == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(romanizedLanguage),
+      rubyJson: rubyJson == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(rubyJson),
       fetchedAt: i0.Value(fetchedAt),
     );
   }
@@ -3070,6 +3451,11 @@ class OnlineLyricsRow extends i0.DataClass
       plainText: serializer.fromJson<String?>(json['plainText']),
       instrumental: serializer.fromJson<bool>(json['instrumental']),
       remoteDurationMs: serializer.fromJson<int?>(json['remoteDurationMs']),
+      romanizedText: serializer.fromJson<String?>(json['romanizedText']),
+      romanizedLanguage: serializer.fromJson<String?>(
+        json['romanizedLanguage'],
+      ),
+      rubyJson: serializer.fromJson<String?>(json['rubyJson']),
       fetchedAt: serializer.fromJson<int>(json['fetchedAt']),
     );
   }
@@ -3085,6 +3471,9 @@ class OnlineLyricsRow extends i0.DataClass
       'plainText': serializer.toJson<String?>(plainText),
       'instrumental': serializer.toJson<bool>(instrumental),
       'remoteDurationMs': serializer.toJson<int?>(remoteDurationMs),
+      'romanizedText': serializer.toJson<String?>(romanizedText),
+      'romanizedLanguage': serializer.toJson<String?>(romanizedLanguage),
+      'rubyJson': serializer.toJson<String?>(rubyJson),
       'fetchedAt': serializer.toJson<int>(fetchedAt),
     };
   }
@@ -3098,6 +3487,9 @@ class OnlineLyricsRow extends i0.DataClass
     i0.Value<String?> plainText = const i0.Value.absent(),
     bool? instrumental,
     i0.Value<int?> remoteDurationMs = const i0.Value.absent(),
+    i0.Value<String?> romanizedText = const i0.Value.absent(),
+    i0.Value<String?> romanizedLanguage = const i0.Value.absent(),
+    i0.Value<String?> rubyJson = const i0.Value.absent(),
     int? fetchedAt,
   }) => i1.OnlineLyricsRow(
     cacheKey: cacheKey ?? this.cacheKey,
@@ -3110,6 +3502,13 @@ class OnlineLyricsRow extends i0.DataClass
     remoteDurationMs: remoteDurationMs.present
         ? remoteDurationMs.value
         : this.remoteDurationMs,
+    romanizedText: romanizedText.present
+        ? romanizedText.value
+        : this.romanizedText,
+    romanizedLanguage: romanizedLanguage.present
+        ? romanizedLanguage.value
+        : this.romanizedLanguage,
+    rubyJson: rubyJson.present ? rubyJson.value : this.rubyJson,
     fetchedAt: fetchedAt ?? this.fetchedAt,
   );
   OnlineLyricsRow copyWithCompanion(i1.OnlineLyricsCompanion data) {
@@ -3130,6 +3529,13 @@ class OnlineLyricsRow extends i0.DataClass
       remoteDurationMs: data.remoteDurationMs.present
           ? data.remoteDurationMs.value
           : this.remoteDurationMs,
+      romanizedText: data.romanizedText.present
+          ? data.romanizedText.value
+          : this.romanizedText,
+      romanizedLanguage: data.romanizedLanguage.present
+          ? data.romanizedLanguage.value
+          : this.romanizedLanguage,
+      rubyJson: data.rubyJson.present ? data.rubyJson.value : this.rubyJson,
       fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
     );
   }
@@ -3145,6 +3551,9 @@ class OnlineLyricsRow extends i0.DataClass
           ..write('plainText: $plainText, ')
           ..write('instrumental: $instrumental, ')
           ..write('remoteDurationMs: $remoteDurationMs, ')
+          ..write('romanizedText: $romanizedText, ')
+          ..write('romanizedLanguage: $romanizedLanguage, ')
+          ..write('rubyJson: $rubyJson, ')
           ..write('fetchedAt: $fetchedAt')
           ..write(')'))
         .toString();
@@ -3160,6 +3569,9 @@ class OnlineLyricsRow extends i0.DataClass
     plainText,
     instrumental,
     remoteDurationMs,
+    romanizedText,
+    romanizedLanguage,
+    rubyJson,
     fetchedAt,
   );
   @override
@@ -3174,6 +3586,9 @@ class OnlineLyricsRow extends i0.DataClass
           other.plainText == this.plainText &&
           other.instrumental == this.instrumental &&
           other.remoteDurationMs == this.remoteDurationMs &&
+          other.romanizedText == this.romanizedText &&
+          other.romanizedLanguage == this.romanizedLanguage &&
+          other.rubyJson == this.rubyJson &&
           other.fetchedAt == this.fetchedAt);
 }
 
@@ -3186,6 +3601,9 @@ class OnlineLyricsCompanion extends i0.UpdateCompanion<i1.OnlineLyricsRow> {
   final i0.Value<String?> plainText;
   final i0.Value<bool> instrumental;
   final i0.Value<int?> remoteDurationMs;
+  final i0.Value<String?> romanizedText;
+  final i0.Value<String?> romanizedLanguage;
+  final i0.Value<String?> rubyJson;
   final i0.Value<int> fetchedAt;
   final i0.Value<int> rowid;
   const OnlineLyricsCompanion({
@@ -3197,6 +3615,9 @@ class OnlineLyricsCompanion extends i0.UpdateCompanion<i1.OnlineLyricsRow> {
     this.plainText = const i0.Value.absent(),
     this.instrumental = const i0.Value.absent(),
     this.remoteDurationMs = const i0.Value.absent(),
+    this.romanizedText = const i0.Value.absent(),
+    this.romanizedLanguage = const i0.Value.absent(),
+    this.rubyJson = const i0.Value.absent(),
     this.fetchedAt = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
@@ -3209,6 +3630,9 @@ class OnlineLyricsCompanion extends i0.UpdateCompanion<i1.OnlineLyricsRow> {
     this.plainText = const i0.Value.absent(),
     this.instrumental = const i0.Value.absent(),
     this.remoteDurationMs = const i0.Value.absent(),
+    this.romanizedText = const i0.Value.absent(),
+    this.romanizedLanguage = const i0.Value.absent(),
+    this.rubyJson = const i0.Value.absent(),
     required int fetchedAt,
     this.rowid = const i0.Value.absent(),
   }) : cacheKey = i0.Value(cacheKey),
@@ -3224,6 +3648,9 @@ class OnlineLyricsCompanion extends i0.UpdateCompanion<i1.OnlineLyricsRow> {
     i0.Expression<String>? plainText,
     i0.Expression<bool>? instrumental,
     i0.Expression<int>? remoteDurationMs,
+    i0.Expression<String>? romanizedText,
+    i0.Expression<String>? romanizedLanguage,
+    i0.Expression<String>? rubyJson,
     i0.Expression<int>? fetchedAt,
     i0.Expression<int>? rowid,
   }) {
@@ -3236,6 +3663,9 @@ class OnlineLyricsCompanion extends i0.UpdateCompanion<i1.OnlineLyricsRow> {
       if (plainText != null) 'plain_text': plainText,
       if (instrumental != null) 'instrumental': instrumental,
       if (remoteDurationMs != null) 'remote_duration_ms': remoteDurationMs,
+      if (romanizedText != null) 'romanized_text': romanizedText,
+      if (romanizedLanguage != null) 'romanized_language': romanizedLanguage,
+      if (rubyJson != null) 'ruby_json': rubyJson,
       if (fetchedAt != null) 'fetched_at': fetchedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -3250,6 +3680,9 @@ class OnlineLyricsCompanion extends i0.UpdateCompanion<i1.OnlineLyricsRow> {
     i0.Value<String?>? plainText,
     i0.Value<bool>? instrumental,
     i0.Value<int?>? remoteDurationMs,
+    i0.Value<String?>? romanizedText,
+    i0.Value<String?>? romanizedLanguage,
+    i0.Value<String?>? rubyJson,
     i0.Value<int>? fetchedAt,
     i0.Value<int>? rowid,
   }) {
@@ -3262,6 +3695,9 @@ class OnlineLyricsCompanion extends i0.UpdateCompanion<i1.OnlineLyricsRow> {
       plainText: plainText ?? this.plainText,
       instrumental: instrumental ?? this.instrumental,
       remoteDurationMs: remoteDurationMs ?? this.remoteDurationMs,
+      romanizedText: romanizedText ?? this.romanizedText,
+      romanizedLanguage: romanizedLanguage ?? this.romanizedLanguage,
+      rubyJson: rubyJson ?? this.rubyJson,
       fetchedAt: fetchedAt ?? this.fetchedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -3294,6 +3730,15 @@ class OnlineLyricsCompanion extends i0.UpdateCompanion<i1.OnlineLyricsRow> {
     if (remoteDurationMs.present) {
       map['remote_duration_ms'] = i0.Variable<int>(remoteDurationMs.value);
     }
+    if (romanizedText.present) {
+      map['romanized_text'] = i0.Variable<String>(romanizedText.value);
+    }
+    if (romanizedLanguage.present) {
+      map['romanized_language'] = i0.Variable<String>(romanizedLanguage.value);
+    }
+    if (rubyJson.present) {
+      map['ruby_json'] = i0.Variable<String>(rubyJson.value);
+    }
     if (fetchedAt.present) {
       map['fetched_at'] = i0.Variable<int>(fetchedAt.value);
     }
@@ -3314,6 +3759,9 @@ class OnlineLyricsCompanion extends i0.UpdateCompanion<i1.OnlineLyricsRow> {
           ..write('plainText: $plainText, ')
           ..write('instrumental: $instrumental, ')
           ..write('remoteDurationMs: $remoteDurationMs, ')
+          ..write('romanizedText: $romanizedText, ')
+          ..write('romanizedLanguage: $romanizedLanguage, ')
+          ..write('rubyJson: $rubyJson, ')
           ..write('fetchedAt: $fetchedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))

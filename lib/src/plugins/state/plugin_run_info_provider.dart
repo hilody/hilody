@@ -49,7 +49,10 @@ final savedLyricsStatsProvider = FutureProvider.autoDispose
             "COALESCE(SUM(status = 'not_found'), 0) AS misses, "
             "COALESCE(SUM(CASE WHEN status = 'found' THEN "
             'COALESCE(LENGTH(CAST(synced_text AS BLOB)), 0) '
-            '+ COALESCE(LENGTH(CAST(plain_text AS BLOB)), 0) ELSE 0 END), 0) '
+            '+ COALESCE(LENGTH(CAST(plain_text AS BLOB)), 0) '
+            '+ COALESCE(LENGTH(CAST(romanized_text AS BLOB)), 0) '
+            '+ COALESCE(LENGTH(CAST(romanized_language AS BLOB)), 0) '
+            '+ COALESCE(LENGTH(CAST(ruby_json AS BLOB)), 0) ELSE 0 END), 0) '
             'AS bytes '
             'FROM online_lyrics WHERE provider_id = ?1',
             variables: [Variable<String>(providerId)],

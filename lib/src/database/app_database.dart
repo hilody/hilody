@@ -85,6 +85,8 @@ void configureConnection(CommonDatabase db) {
     LyricsPins,
     LyricsRejects,
     OnlineLyrics,
+    LyricsReadings,
+    TrackReadingPrefs,
     LyricsTranslations,
     TrackTranslationPrefs,
     QueueEntries,
@@ -116,7 +118,7 @@ class AppDatabase extends $AppDatabase {
   /// Current schema version supported by this build; shared with
   /// [configureConnection] so newer databases are refused before persistent
   /// pragmas run.
-  static const int currentSchemaVersion = 4;
+  static const int currentSchemaVersion = 5;
 
   final bool _isReferenceDatabase;
 
@@ -238,9 +240,9 @@ class AppDatabase extends $AppDatabase {
     return false;
   }
 
-  /// Verifies that `sqlite_master` holds the expected [type] + [name] object
-  /// with both matching owner table (`tbl_name`) and normalized SQL.
-  Future<void> _verifySchemaObject(
+  /// Returns true when `sqlite_master` already holds [type] + [name] matching
+  /// [expected] (owner table and normalized SQL).
+  Future<bool> _matchesSchemaObject(
     String type,
     String name,
     SchemaObject expected,
@@ -254,7 +256,17 @@ class AppDatabase extends $AppDatabase {
         ?.read<String?>('sql')
         ?.replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-    if (actualTable != expected.table || actualSql != expected.sql) {
+    return actualTable == expected.table && actualSql == expected.sql;
+  }
+
+  /// Verifies that `sqlite_master` holds the expected [type] + [name] object
+  /// with both matching owner table (`tbl_name`) and normalized SQL.
+  Future<void> _verifySchemaObject(
+    String type,
+    String name,
+    SchemaObject expected,
+  ) async {
+    if (!await _matchesSchemaObject(type, name, expected)) {
       throw StateError(
         '$incompatibleMigrationBaselineMessage: '
         '$type $name does not match expected shape',
@@ -373,6 +385,48 @@ class AppDatabase extends $AppDatabase {
               );
               await customStatement(
                 "DELETE FROM plugins WHERE kind = 'seekbar'",
+              );
+            }
+          }
+          if (from < 5) {
+            await m.createTable(lyricsReadings);
+            await _verifySchemaObject(
+              'table',
+              'lyrics_readings',
+              plan.expectedObjects['table:lyrics_readings']!,
+            );
+            await _ensureIndex(
+              lyricsReadingsLookup.entityName,
+              plan.expectedObjects['index:lyrics_readings_lookup']!,
+            );
+            await m.createTable(trackReadingPrefs);
+            await _verifySchemaObject(
+              'table',
+              'track_reading_prefs',
+              plan.expectedObjects['table:track_reading_prefs']!,
+            );
+            final expectedPins = plan.expectedObjects['table:lyrics_pins']!;
+            if (!await _matchesSchemaObject(
+              'table',
+              'lyrics_pins',
+              expectedPins,
+            )) {
+              await customStatement('DROP TABLE IF EXISTS "lyrics_pins"');
+              await m.createTable(lyricsPins);
+              await _verifySchemaObject('table', 'lyrics_pins', expectedPins);
+            }
+            final expectedOnline = plan.expectedObjects['table:online_lyrics']!;
+            if (!await _matchesSchemaObject(
+              'table',
+              'online_lyrics',
+              expectedOnline,
+            )) {
+              await customStatement('DROP TABLE IF EXISTS "online_lyrics"');
+              await m.createTable(onlineLyrics);
+              await _verifySchemaObject(
+                'table',
+                'online_lyrics',
+                expectedOnline,
               );
             }
           }

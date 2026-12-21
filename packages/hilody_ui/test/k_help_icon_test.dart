@@ -537,4 +537,62 @@ void main() {
       expect(semantics.label, 'Giải thích');
     },
   );
+
+  testWidgets(
+    'mobile: long help (> 140 chars) inside an open sheet stacks with 1 dim barrier and parent Mochy recede',
+    (tester) async {
+      useWindow(tester, const Size(400, 800));
+      expect(_long.length, greaterThan(KHelpIcon.longMessageLength));
+
+      await tester.pumpWidget(
+        host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showKSheet<void>(
+                context,
+                builder: (_) => Padding(
+                  padding: const EdgeInsets.all(KSpace.x4),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('Parent Sheet'),
+                      _icon(_long, title: 'Chi tiết'),
+                    ],
+                  ),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      final sheets = find.byType(BottomSheet);
+      expect(sheets, findsOneWidget);
+      final parentWidth = tester.getRect(sheets.first).width;
+
+      await tester.tap(byIconButton('Giải thích'));
+      await tester.pumpAndSettle();
+
+      expect(sheets, findsNWidgets(2));
+      expect(find.text('Chi tiết'), findsOneWidget);
+      final dimBarriers = tester
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .where((b) => (b.color?.a ?? 0) > 0.01)
+          .toList();
+      expect(dimBarriers, hasLength(1));
+      expect(
+        tester.getRect(sheets.at(0)).width,
+        closeTo(parentWidth * KModal.sheetRecedeScale, 0.5),
+      );
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(sheets, findsOneWidget);
+      expect(tester.getRect(sheets.at(0)).width, closeTo(parentWidth, 0.5));
+    },
+  );
 }

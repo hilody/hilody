@@ -455,12 +455,13 @@ void main() {
           useWindow(tester, Size(width, 900));
           await openAll(tester);
           expectLayers(tester, 3);
-          expect(_barrier(), findsNWidgets(3));
+          // Desktop Type B stacking shares a single dim scrim across the stack.
+          expect(_barrier(), findsOneWidget);
           await close(tester);
           await tester.pumpAndSettle();
           expect(find.text('Layer 3'), findsNothing);
           expect(find.text('Layer 2'), findsWidgets);
-          expect(_barrier(), findsNWidgets(2));
+          expect(_barrier(), findsOneWidget);
           expectLayers(tester, 2);
           await close(tester);
           await tester.pumpAndSettle();

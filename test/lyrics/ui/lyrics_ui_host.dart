@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/reading/reading_prefs_provider.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/playback/state/player_controller.dart';
@@ -86,6 +88,9 @@ class LyricsUiHost {
         playerControllerProvider.overrideWithValue(player),
         playingLyricsLineProvider.overrideWith((ref) => ref.watch(_line)),
         playingLyricsProvider.overrideWith((ref) => ref.watch(_playing)),
+        trackReadingOverrideProvider.overrideWith(
+          (ref, id) => Stream.value(TrackReadingOverride.empty),
+        ),
         ...extra,
       ],
     );

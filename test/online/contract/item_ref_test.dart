@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/text/unsafe_text.dart'
+    show hasUnpairedSurrogate;
 import 'package:hilody/src/online/domain/contract/item_ref.dart';
 
 void main() {

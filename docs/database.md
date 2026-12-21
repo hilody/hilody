@@ -11,7 +11,7 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 ## Connection, WAL, and schema guard
 
 - **Single file and bundled SQLite:** `AppDatabase` (`lib/src/database/app_database.dart`)
-  owns `hilody.db` and `schemaVersion` (currently `4`; every schema change
+  owns `hilody.db` and `schemaVersion` (currently `5`; every schema change
   bumps `schemaVersion` and adds an `onUpgrade` migration step). The app relies
   on the bundled `sqlite3` package (>= 3.44 required for aggregate `ORDER BY`
   such as `json_group_array(... ORDER BY ...)` in playlist and saved-queue SQL;
@@ -63,7 +63,11 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   `saved_item_tracks` and `saved_item_tracks_track`, `< 4` deletes `plugins`
   rows with `kind = 'seekbar'` plus their `plugin_data` rows and, after the DB
   commit, deletes their validated package directories best-effort via
-  `seekbar_plugin_cleanup.dart`). A read-only
+  `seekbar_plugin_cleanup.dart`, `< 5` creates `lyrics_readings`,
+  `lyrics_readings_lookup`, and `track_reading_prefs`, and drops and recreates
+  `lyrics_pins` and `online_lyrics` (discarding pre-v5 rows in those two tables)
+  with nullable `romanized_text`, `romanized_language`, and `ruby_json` plus
+  the updated `online_lyrics_status_columns` CHECK). A read-only
   `preflightBaseline` compares the file with the supported baseline and refuses
   case-insensitive name collisions with the objects it creates; known additive
   gaps (missing indexes) are repaired and the new tables/indexes created inside
@@ -108,8 +112,9 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 - SQL `CHECK` constraints apply only to closed sets (`tracks.status`,
   `tracks` `rating` / `missing_since`, `song_speeds.speed_pct`,
   `custom_covers.kind`, `track_lyrics_choices.mode`, `lyrics_pins` body,
-  `online_lyrics.status`, `lyrics_translations` / `track_translation_prefs`
-  language shape & size cap, `plugins.origin`, `skins.origin`,
+  `online_lyrics.status`, `lyrics_translations` / `track_translation_prefs` /
+  `lyrics_readings` language shape & size cap, `track_reading_prefs.source`
+  (`ReadingSourceModeValues`), `plugins.origin`, `skins.origin`,
   `plugin_repos.address_class`, `play_stats_ctl`). Open-ended kinds (`sources.kind`, `playlists.kind`,
   `saved_items.kind`, `plugins.kind`, `ai_conversations.permission`,
   `ai_messages.role`, `ai_messages.state`) are validated by Dart constants so
@@ -179,11 +184,11 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 - Every `*track_id` column has a foreign key into `tracks`
   (`schema_shape_test.dart`), and every FK column must be the primary key or the
   first column of an index.
-- `trackOwnedChildTables` (`lib/src/database/track_gc.dart`) lists the 10
+- `trackOwnedChildTables` (`lib/src/database/track_gc.dart`) lists the 11
   one-to-one/one-to-many owned child tables deleted together with a collected
   track: `track_details`, `play_stats`, `track_artists`, `track_composers`,
   `track_album_artists`, `track_genres`, `track_lyrics_choices`, `lyrics_pins`,
-  `lyrics_rejects`, `track_translation_prefs`.
+  `lyrics_rejects`, `track_translation_prefs`, `track_reading_prefs`.
   - `song_speeds` is intentionally **excluded**: a user-chosen song speed pins
     an online track like a rating.
   - Nothing may reference an owned child table (`collectOrphanTracks` throws).
@@ -453,16 +458,18 @@ Owner: `library` (see [playlists.md](playlists.md)).
 | `saved_items` | synced | Saved remote albums, artists, or remote playlists (`SavedItemKind`) | Unique `uid`; FK `source_id -> sources.id` RESTRICT; `saved_items_lookup`. `snapshot_json` key `_unsave` holds the local un-save undo action id: sync must ignore it and must not rewrite a tombstoned row inside the undo window. |
 | `saved_item_tracks` | per device (not synced) | Tracks held in the Library by a saved remote album or playlist (`position`, `kept` CHECK 0/1, `added_at`, `deleted_at`) | PK `(saved_item_id, track_id)`; FK `saved_item_id -> saved_items.id` CASCADE, `track_id -> tracks.id` RESTRICT (not in `trackOwnedChildTables`, pins tracks from GC); index `saved_item_tracks_track`; no `uid` or `updated_at`. |
 
-### Lyrics and translation (`lyrics_tables.dart`, `lyrics_translation_tables.dart`)
+### Lyrics, transliteration, and translation (`lyrics_tables.dart`, `lyrics_reading_tables.dart`, `lyrics_translation_tables.dart`)
 
 Owner: `lyrics` (see [lyrics.md](lyrics.md), [lyrics-online.md](lyrics-online.md), [lyrics-translation.md](lyrics-translation.md)).
 
 | Table | Sync | Purpose | Indexes / triggers / notes |
 |---|---|---|---|
 | `track_lyrics_choices` | per device | Per-track user mode (`off` or `file`, `LyricsChoiceMode` CHECK) | PK `track_id`; owned child of `tracks` (RESTRICT). |
-| `lyrics_pins` | synced (planned) | User-kept online lyrics copy per track | PK `track_id`; unique `uid` (`pin:`); CHECK `lyrics_pins_body`; no FK to `plugins`; owned child of `tracks` (RESTRICT). |
+| `lyrics_pins` | synced (planned) | User-kept online lyrics copy per track (plus nullable `romanized_text`, `romanized_language`, `ruby_json`) | PK `track_id`; unique `uid` (`pin:`); CHECK `lyrics_pins_body`; no FK to `plugins`; owned child of `tracks` (RESTRICT). |
 | `lyrics_rejects` | per device | User-rejected online results (`content_hash` blocks duplicates) | PK `(track_id, provider_id, remote_id)`; owned child of `tracks` (RESTRICT). |
-| `online_lyrics` | cache | Online lookup cache (`found` or `not_found` CHECK) | PK `(cache_key, provider_id)`; CHECK `online_lyrics_status_columns`; no FK; `cache_key` hashes folded artist, title, album, and rounded seconds (not `tracks.song_key`). |
+| `online_lyrics` | cache | Online lookup cache (`found` or `not_found` CHECK, plus nullable `romanized_text`, `romanized_language`, `ruby_json`) | PK `(cache_key, provider_id)`; CHECK `online_lyrics_status_columns` (`not_found` requires all reading columns NULL); no FK; `cache_key` hashes folded artist, title, album, and rounded seconds (not `tracks.song_key`). |
+| `lyrics_readings` | cache | Cached line-map transliterations (on-device engine or plugin; `engine_version`, `dict_version`, `plugin_version`) | PK `(content_hash, source, language)`; `lyrics_readings_lookup`; CHECK `language` length 2..7 and `lines_json` <= `ReadingLimits.maxLinesJsonLength` (2 097 152 chars); no FK. |
+| `track_reading_prefs` | per device | Per-track transliteration overrides (`enabled`, `style`, `source`; NULL = global) | PK `track_id`; CHECK `source` (`ReadingSourceModeValues`); owned child of `tracks` (RESTRICT). |
 | `lyrics_translations` | cache | Cached line-map translations (`complete = 1` reused) | PK `(content_hash, install_id, target_lang)`; `lyrics_translations_lookup`; CHECK `target_lang` length 2..7 and `lines_json` <= `TranslationLimits.maxLinesJsonLength` (2 097 152 chars); no FK. |
 | `track_translation_prefs` | per device | Per-track target language override | PK `track_id`; CHECK `target_lang` length 2..7; owned child of `tracks` (RESTRICT). |
 
@@ -501,7 +508,7 @@ Three planned groups remain uncoded (all lyrics/translation tables above are cod
   `track_duplicates.dart`, and `watchCustomCoverKey`
   (`custom_covers_store.dart`), which take `AppDatabase`.
 - **Barrel (`lib/src/database/database.dart`):** Exports `app_database.dart`,
-  all 34 coded Drift tables (`tables.dart`), and the core stores/helpers
+  all 36 coded Drift tables (`tables.dart`), and the core stores/helpers
   (including `saved_queue_store.dart`, `writeTrackNames` /
   `writeTrackNamesBatch` in `track_names_write.dart`, `runPlayStatsBulk` only
   from `play_stats_bulk.dart`, and `CustomCoverKinds` — the typed

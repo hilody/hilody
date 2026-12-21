@@ -342,6 +342,8 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
-/// The ← of the custom screen.
-Finder get backButton =>
-    find.byWidgetPredicate((w) => w is KIconButton && w.icon == KIcons.back);
+/// The ‹ back button of a stacked child screen ([KSheetBackHeader]).
+Finder get backButton => find.descendant(
+  of: find.byType(KSheetBackHeader),
+  matching: find.byIcon(KIcons.back),
+);

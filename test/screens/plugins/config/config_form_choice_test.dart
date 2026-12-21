@@ -228,6 +228,20 @@ void main() {
           expect(find.text('The model the server runs'), findsOneWidget);
           await tester.tap(find.text('Add model…'));
           await tester.pumpAndSettle();
+          if (size == phoneSize) {
+            final sheets = find.byType(BottomSheet);
+            expect(sheets, findsOneWidget);
+            expect(find.byType(Dialog), findsOneWidget);
+            final dimBarriers = tester
+                .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+                .where((b) => (b.color?.a ?? 0) > 0.01)
+                .toList();
+            expect(dimBarriers, hasLength(1));
+            expect(
+              tester.getRect(sheets.first).width,
+              closeTo(phoneSize.width * KModal.sheetRecedeScale, 0.5),
+            );
+          }
           final add = find.widgetWithText(FilledButton, 'Add and choose');
           expect(tester.widget<FilledButton>(add).onPressed, isNull);
           await tester.enterText(

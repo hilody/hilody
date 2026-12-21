@@ -4,6 +4,7 @@ import '../../icons/k_icons.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_modal.dart';
 import '../../tokens/k_space.dart';
+import '../k_dialog_stack.dart';
 import '../k_icon_button.dart';
 import '../pull/k_pull_area.dart';
 import '../pull/k_pull_page_route.dart';
@@ -135,33 +136,30 @@ class KOverlayBoxFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: ExcludeSemantics(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onClose,
-              child: ColoredBox(
-                color: KModalScrim.of(theme.colorScheme, KModalScrim.dim),
-              ),
-            ),
-          ),
-        ),
-        Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: maxWidth,
-              maxHeight: maxHeight,
-            ),
-            // Swallows taps so they never reach the barrier.
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () {},
-              child: Material(
-                color: theme.colorScheme.surfaceContainerHigh,
-                shape: KModal.dialogShape,
-                clipBehavior: Clip.antiAlias,
+    final route = ModalRoute.of(context);
+    final stackRoute = route is KDesktopDialogStackMixin<dynamic>
+        ? route
+        : null;
+
+    Widget buildCard(BuildContext context) {
+      final surface = KDialogRecedeScope.surfaceColorOf(
+        context,
+        base: theme.colorScheme.surfaceContainerHigh,
+      );
+      final contentOpacity = KDialogRecedeScope.contentOpacityOf(context);
+      return Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth, maxHeight: maxHeight),
+          // Swallows taps so they never reach the barrier.
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () {},
+            child: Material(
+              color: surface,
+              shape: KModal.dialogShape,
+              clipBehavior: Clip.antiAlias,
+              child: Opacity(
+                opacity: contentOpacity,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,6 +197,39 @@ class KOverlayBoxFrame extends StatelessWidget {
             ),
           ),
         ),
+      );
+    }
+
+    Widget scrim(bool stacked) => ExcludeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onClose,
+        child: ColoredBox(
+          color: KModalScrim.of(
+            theme.colorScheme,
+            stacked ? KModalScrim.none : KModalScrim.dim,
+          ),
+        ),
+      ),
+    );
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: stackRoute == null
+              ? scrim(false)
+              : ListenableBuilder(
+                  listenable: stackRoute.dialogVisualChange,
+                  builder: (_, _) => scrim(stackRoute.hasDesktopDialogBelow),
+                ),
+        ),
+        if (stackRoute == null)
+          buildCard(context)
+        else
+          KDesktopDialogRecedeHost(
+            route: stackRoute,
+            child: Builder(builder: buildCard),
+          ),
       ],
     );
   }

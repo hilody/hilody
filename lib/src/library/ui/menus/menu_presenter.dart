@@ -23,25 +23,19 @@ Future<void> presentMenu(
   VoidCallback? beforeNavigate,
   TrackId? favoriteOf,
   void Function(BuildContext root, bool viaKeyboard)? onHeaderTap,
+  VoidCallback? cleanup,
   VoidCallback? onMenuDisposed,
 }) {
   final AppLocalizations l10n;
   try {
     l10n = AppLocalizations.of(context);
   } catch (_) {
+    cleanup?.call();
     onMenuDisposed?.call();
     rethrow;
   }
   ValueNotifier<bool>? live;
   ProviderSubscription<Object?>? watching;
-  var logicDone = false;
-  var menuDisposed = false;
-  void disposeLiveIfDone() {
-    if (logicDone && menuDisposed) {
-      live?.dispose();
-      live = null;
-    }
-  }
 
   return presentMenuPage(
     context,
@@ -60,7 +54,7 @@ Future<void> presentMenu(
           _,
           on,
         ) {
-          if (!logicDone) live?.value = on;
+          live?.value = on;
         });
       } else if (bar != null &&
           bar.favoriteLive == null &&
@@ -74,7 +68,7 @@ Future<void> presentMenu(
           favoriteTrackIdsProvider,
           (_, next) {
             final favs = next.value;
-            if (!logicDone && favs != null) live?.value = allOn(favs);
+            if (favs != null) live?.value = allOn(favs);
           },
         );
       }
@@ -90,17 +84,16 @@ Future<void> presentMenu(
       return (page, runner);
     },
     viaKeyboard: viaKeyboard,
-    // Stop following favorites at logical completion, while keeping the
-    // ValueNotifier valid until the menu route actually leaves the overlay.
+    // Stop following favorites at logical completion; presentMenuPage defers
+    // onMenuDisposed until both logical completion and route unmount.
     cleanup: () {
-      logicDone = true;
       watching?.close();
       watching = null;
-      disposeLiveIfDone();
+      cleanup?.call();
     },
     onMenuDisposed: () {
-      menuDisposed = true;
-      disposeLiveIfDone();
+      live?.dispose();
+      live = null;
       onMenuDisposed?.call();
     },
   );

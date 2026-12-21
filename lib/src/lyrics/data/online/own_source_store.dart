@@ -1,5 +1,7 @@
 import '../../domain/online/lyrics_candidate.dart';
 import '../../domain/online/source_item.dart';
+import '../lyrics_parse_jobs.dart';
+import '../reading/ruby_json_codec.dart';
 import 'online_cache_store.dart';
 import 'store_result.dart';
 
@@ -13,7 +15,19 @@ Future<bool> storeOwnFound(
   SourceItem item,
   LyricsBody? body, {
   required int now,
+  IsolateRunner run = runInIsolate,
+  PreparedLyricsPayload? prepared,
 }) async {
+  if (prepared != null) {
+    final stored = await cache.putFound(
+      item.cacheKey,
+      item.installId,
+      remoteId: item.itemId,
+      now: now,
+      prepared: prepared,
+    );
+    return stored == StoreResult.stored;
+  }
   if (body == null || !body.isUsable) return false;
   final stored = await cache.putFound(
     item.cacheKey,
@@ -22,7 +36,11 @@ Future<bool> storeOwnFound(
     syncedText: body.syncedLrc,
     plainText: body.plain,
     instrumental: body.instrumental,
+    romanizedText: body.romanizedText,
+    romanizedLanguage: body.romanizedLanguage,
+    rubyJson: encodeReadingRubyJson(body.reading),
     now: now,
+    run: run,
   );
   return stored == StoreResult.stored;
 }

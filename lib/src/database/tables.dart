@@ -16,6 +16,8 @@ export 'tables/playback_tables.dart';
 export 'tables/playback_tables.drift.dart';
 export 'tables/lyrics_tables.dart';
 export 'tables/lyrics_tables.drift.dart';
+export 'tables/lyrics_reading_tables.dart';
+export 'tables/lyrics_reading_tables.drift.dart';
 export 'tables/lyrics_translation_tables.dart';
 export 'tables/lyrics_translation_tables.drift.dart';
 export 'tables/plugin_tables.dart';

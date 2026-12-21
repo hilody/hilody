@@ -64,6 +64,7 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
   ValueChanged<Set<T>>? onChanged,
   GlobalKey? anchor,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
+  bool stacked = false,
 }) {
   final busy = ValueNotifier<bool>(false);
   var disposed = false;
@@ -75,6 +76,7 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
     context,
     anchor: anchor,
     anchorAlign: anchorAlign,
+    stacked: stacked,
     dialogMaxWidth: KLayout.dialog,
     dialogMaxHeight: _dialogMaxHeight,
     sheetFixedHeight: onChanged == null,
