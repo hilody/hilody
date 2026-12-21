@@ -28,6 +28,7 @@ pub enum LoadError {
 /// A process abort leaves a marker specific to this version, so another
 /// version can still load. A normal failure leaves the old engine intact.
 pub fn load_dictionary(path: &Path) -> Result<(), LoadError> {
+    // Phase 3 verifies the signature and SHA-256. Avoid a full table scan and catch panics per line.
     let mut engine = ENGINE.write().unwrap_or_else(|e| e.into_inner());
     let mut name = path
         .file_name()
@@ -47,9 +48,11 @@ pub fn load_dictionary(path: &Path) -> Result<(), LoadError> {
 }
 
 fn open(path: &Path) -> Result<Segmenter, LoadError> {
-    let dict = Dictionary::load_from_path_with_options(path, true)
-        .map_err(|e| LoadError::Corrupt(e.to_string()))?;
-    if dict.metadata.name != "ipadic" || !valid_tables(&dict, path) {
+    let dict = Dictionary::load_from_path_with_options(path, true).map_err(|e| match e.kind() {
+        lindera::error::LinderaErrorKind::Io => LoadError::Io(std::io::Error::other(e)),
+        _ => LoadError::Corrupt(e.to_string()),
+    })?;
+    if dict.metadata.name != "ipadic" || !valid_tables(&dict, path).map_err(LoadError::Io)? {
         return Err(LoadError::Corrupt("invalid IPADIC tables".into()));
     }
     // Compile the small, bundled CSV once per load. This keeps corrections
@@ -64,22 +67,21 @@ fn open(path: &Path) -> Result<Segmenter, LoadError> {
 // Lindera validates trie and matrix headers but reads the headerless tables
 // lazily. Check their final records without faulting the whole mmap into RAM.
 // The installer verifies the digest before publishing the directory.
-fn valid_tables(dict: &Dictionary, path: &Path) -> bool {
+fn valid_tables(dict: &Dictionary, path: &Path) -> std::io::Result<bool> {
     let table = &dict.prefix_dictionary;
     let count = table.word_count();
     let index = table.words_idx_data();
     let mut last = [0; 4];
-    let Ok(mut file) = File::open(path.join("dict.valsidx")) else {
-        return false;
-    };
+    let mut file = File::open(path.join("dict.valsidx"))?;
     if count == 0 || !index.len().is_multiple_of(4)
         || count.checked_mul(10) != Some(table.vals_data.len()) // u32 id + three 16-bit fields
-        || file.seek(SeekFrom::End(-4)).is_err() || file.read_exact(&mut last).is_err()
-        || u32::from_le_bytes(last) as usize != count
+        || file.metadata()?.len() < 4
     {
-        return false;
+        return Ok(false);
     }
-    dict.word_details(count - 1).len() >= 8
+    file.seek(SeekFrom::End(-4))?;
+    file.read_exact(&mut last)?;
+    Ok(u32::from_le_bytes(last) as usize == count && dict.word_details(count - 1).len() >= 8)
 }
 
 pub fn unload() {
@@ -118,6 +120,9 @@ fn hiragana(c: char) -> char {
 // If spelling and reading disagree, omit the annotation rather than place
 // ruby over okurigana.
 fn annotate(surface: &str, reading: &str, start: u32) -> Option<Vec<RubyOut>> {
+    if reading.chars().any(kanji) {
+        return None;
+    }
     let spelling: String = surface.chars().map(hiragana).collect();
     let yomi: String = reading.chars().map(hiragana).collect();
     let mut rest = spelling.as_str();

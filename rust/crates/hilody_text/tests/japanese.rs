@@ -187,3 +187,11 @@ fn corrupt_or_truncated_tables_fail_without_leaving_a_marker() {
         Err(LoadError::Corrupt(_))
     ));
 }
+
+#[test]
+fn missing_directory_is_io_and_clears_marker() {
+    let fixture = Fixture::new("missing");
+    let missing = fixture.0.join("absent");
+    assert!(matches!(load_dictionary(&missing), Err(LoadError::Io(_))));
+    assert!(!fixture.0.join("absent.loading").exists());
+}
