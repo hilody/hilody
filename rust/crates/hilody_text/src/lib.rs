@@ -94,8 +94,17 @@ where
             .ok()
             .flatten();
         out.push(reading);
+        #[cfg(test)]
+        if let Some(hook) = AFTER_LINE.take() {
+            hook();
+        }
     }
     out
+}
+
+#[cfg(test)]
+thread_local! {
+    static AFTER_LINE: std::cell::Cell<Option<Box<dyn FnOnce()>>> = const { std::cell::Cell::new(None) };
 }
 
 #[cfg(test)]

@@ -23,6 +23,9 @@ rayon.workspace = true
 libc.workspace = true
 log.workspace = true
 
+[dev-dependencies]
+lindera.workspace = true
+
 # Not the workspace lints: generated FFI code needs `unsafe`. `unsafe` written
 # by hand belongs only in src/os.rs.
 [lints.rust]

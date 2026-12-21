@@ -229,6 +229,10 @@ fn run_on_interactive<T: Send>(
 }
 
 #[cfg(test)]
+#[path = "../../../hilody_text/tests/support/mod.rs"]
+mod support;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey, Verifier};
@@ -290,7 +294,21 @@ mod tests {
     }
 
     #[test]
-    fn japanese_without_dictionary_keeps_kanji_and_reads_kana() {
+    fn japanese_dictionary_lifecycle_and_kana_fallback() {
+        let fixture = support::Fixture::new("bridge");
+        load_ja_dictionary(fixture.path().to_string_lossy().into_owned()).expect("install");
+        let loaded = romanize_lines(
+            vec!["夜空の星".into()],
+            TextLangDto::Ja,
+            &RomanizeJob::new(),
+        )
+        .expect("IPADIC");
+        assert!(loaded.used_dictionary);
+        assert_eq!(
+            loaded.lines[0].as_ref().and_then(|r| r.text.as_deref()),
+            Some("yozoranohoshi")
+        );
+        unload_text(TextLangDto::Ja).expect("unload");
         let ja = romanize_lines(
             vec!["夜空の星".into()],
             TextLangDto::Ja,

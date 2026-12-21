@@ -962,6 +962,7 @@ dependencies = [
  "hilody_plugin_runtime",
  "hilody_text",
  "libc",
+ "lindera",
  "log",
  "rayon",
 ]

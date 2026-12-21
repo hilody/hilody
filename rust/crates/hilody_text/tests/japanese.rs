@@ -1,37 +1,10 @@
 //! Small local IPADIC fixture. The builder is re-exported by lindera.
 use std::fs;
-use std::path::{Path, PathBuf};
 
 use hilody_text::ja::{load_dictionary, unload, LoadError};
 use hilody_text::{read_lines, Cancel, Lang, LineReadingOut, RubyOut, SegmentOut};
-use lindera::dictionary::{DictionaryBuilder, Metadata};
-
-struct Fixture(PathBuf);
-
-impl Fixture {
-    fn new(test: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("hilody-ja-{}-{test}", std::process::id()));
-        fs::create_dir(&dir).expect("fresh fixture");
-        let fixture = Self(dir);
-        let input = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ipadic");
-        DictionaryBuilder::new(Metadata {
-            name: "ipadic".into(),
-            ..Metadata::default()
-        })
-        .build_dictionary(&input, &fixture.path())
-        .expect("local IPADIC");
-        fixture
-    }
-    fn path(&self) -> PathBuf {
-        self.0.join("v1")
-    }
-}
-
-impl Drop for Fixture {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
+mod support;
+use support::Fixture;
 
 fn read(line: &str) -> LineReadingOut {
     read_lines(&[line.into()], Lang::Ja, &Cancel::new())
@@ -47,6 +20,8 @@ fn japanese_song_and_unloaded_fallback() {
     let fixture = Fixture::new("song");
     load_dictionary(&fixture.path()).expect("load IPADIC");
 
+    assert!(!fixture.0.join("v1.loading").exists());
+    load_dictionary(&fixture.path()).expect("reload IPADIC");
     assert!(read_lines(&["君".into()], Lang::Ja, &Cancel::new()).used_dictionary);
     let mut failures = Vec::new();
     for case in include_str!("fixtures/japanese.tsv").lines() {
@@ -129,6 +104,7 @@ fn japanese_song_and_unloaded_fallback() {
         ]
     );
     unload();
+    assert!(!read_lines(&["君".into()], Lang::Ja, &Cancel::new()).used_dictionary);
     let fallback = read("君はカフェへ");
     assert_eq!(fallback.text.as_deref(), Some("君hakafehe"));
     assert!(fallback.ruby.is_empty());

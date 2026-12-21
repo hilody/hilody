@@ -248,8 +248,9 @@ mod tests {
     fn unload_waits_between_lines_of_one_batch() {
         let (started, start) = channel();
         let (finished, finish) = channel();
-        let worker = with_engine(|engine| {
-            assert!(read_line("あ", engine).is_some());
+        let (handle, join) = channel();
+        crate::AFTER_LINE.set(Some(Box::new(move || {
+            assert!(ENGINE.try_write().is_err(), "lock dropped between lines");
             let worker = std::thread::spawn(move || {
                 started.send(()).expect("started");
                 unload();
@@ -260,9 +261,12 @@ mod tests {
                 finish.recv_timeout(Duration::from_millis(100)),
                 Err(RecvTimeoutError::Timeout)
             );
-            assert!(read_line("い", engine).is_some());
-            worker
-        });
+            handle.send(worker).expect("thread handle");
+        })));
+        let batch = read_lines(&["あ".into(), "い".into()], &Cancel::new());
+        assert_eq!(batch.lines.len(), 2);
+        assert!(batch.lines.iter().all(Option::is_some));
+        let worker = join.recv().expect("hook ran");
         finish
             .recv_timeout(Duration::from_secs(5))
             .expect("unlocked");
