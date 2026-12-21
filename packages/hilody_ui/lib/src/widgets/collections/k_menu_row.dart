@@ -231,10 +231,7 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                                   _line(
                                     row.liveSubtitle,
                                     row.subtitle ?? '',
-                                    (mobile
-                                            ? textTheme.bodyMedium
-                                            : textTheme.bodySmall)
-                                        ?.copyWith(color: soft),
+                                    textTheme.bodySmall?.copyWith(color: soft),
                                   ),
                               ],
                             ),
