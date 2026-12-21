@@ -92,7 +92,14 @@ class _QueueStageState extends ConsumerState<QueueStage> {
                     ),
                     child: child,
                   ),
-                  child: _sheet,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: KLayout.sheet,
+                      ),
+                      child: _sheet,
+                    ),
+                  ),
                 ),
               ),
               if (widget.flight case final source?)

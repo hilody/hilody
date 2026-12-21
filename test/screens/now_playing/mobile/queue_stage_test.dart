@@ -75,6 +75,14 @@ Future<UiHost> _openFromNowPlaying(
 Finder get _sheet => find.byType(QueueStage);
 
 void main() {
+  for (final size in const [Size(844, 390), Size(900, 720)]) {
+    testWidgets('queue sheet is capped and centred at $size', (tester) async {
+      await _openFromNowPlaying(tester, size: size);
+      final rect = tester.getRect(find.byType(QueuePanel));
+      expect(rect.width, KLayout.sheet);
+      expect(rect.center.dx, size.width / 2);
+    });
+  }
   for (final reduced in [true, false]) {
     testWidgets(
       'portrait queue head menu stays over sheet (reduced: $reduced)',
