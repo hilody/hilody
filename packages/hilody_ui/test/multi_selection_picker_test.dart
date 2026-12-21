@@ -62,6 +62,7 @@ Widget _opener(
   Widget title = const Text('Add to playlist'),
   String? note,
   String? confirmText,
+  Future<bool> Function(BuildContext)? askDiscard,
 }) => Builder(
   builder: (context) => TextButton(
     onPressed: () => run.result = showMultiSelectionPicker<String>(
@@ -82,6 +83,7 @@ Widget _opener(
       confirm: confirm,
       confirmTimeout: confirmTimeout,
       canConfirm: canConfirm,
+      askDiscard: askDiscard,
     ),
     child: const Text('open'),
   ),
@@ -106,6 +108,7 @@ Future<_Run> _show(
   double textScale = 1,
   String? note,
   String? confirmText,
+  Future<bool> Function(BuildContext)? askDiscard,
 }) async {
   useWindow(tester, size);
   final run = _Run();
@@ -125,6 +128,7 @@ Future<_Run> _show(
         title: title,
         note: note,
         confirmText: confirmText,
+        askDiscard: askDiscard,
       ),
       textScale: textScale,
     ),
@@ -962,6 +966,34 @@ void main() {
       final line = box.text.style!.fontSize! * (box.text.style!.height ?? 1.5);
       expect(box.size.height, lessThan(line * 1.5));
     });
+  });
+
+  testWidgets('a created row asks before a drag drops it, ticked or not', (
+    tester,
+  ) async {
+    var asks = 0;
+    await _show(
+      tester,
+      options: [_opt('Rock', 'Rock')],
+      leadingAction: _action([]),
+      askDiscard: (_) async {
+        asks++;
+        return false;
+      },
+    );
+    await tester.tap(find.text('New playlist'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New0'));
+    await tester.pumpAndSettle();
+    expect(_checked(tester, 'New0'), isFalse);
+    await tester.fling(
+      find.text('Add to playlist'),
+      const Offset(0, 200),
+      1500,
+    );
+    await tester.pumpAndSettle();
+    expect(asks, 1);
+    expect(find.text('Add to playlist'), findsOneWidget);
   });
 
   group('live and anchored', () {

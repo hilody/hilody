@@ -220,6 +220,34 @@ void main() {
         }
       });
 
+      testWidgets('a yes while saving or under another route pops nothing', (
+        tester,
+      ) async {
+        final busy = ValueNotifier(false);
+        addTearDown(busy.dispose);
+        await _open(tester, guard(needed: true), busy: busy);
+        await tester.fling(body, const Offset(0, 120), 1500);
+        await tester.pumpAndSettle();
+        busy.value = true;
+        asked.last.complete(true);
+        await tester.pumpAndSettle();
+        expect(_pops, 0);
+
+        busy.value = false;
+        await tester.pumpAndSettle();
+        await tester.fling(body, const Offset(0, 120), 1500);
+        await tester.pumpAndSettle();
+        showDialog<void>(
+          context: _host,
+          builder: (_) => const AlertDialog(title: Text('cover')),
+        ).ignore();
+        await tester.pumpAndSettle();
+        asked.last.complete(true);
+        await tester.pumpAndSettle();
+        expect(_pops, 0);
+        expect(find.text('cover'), findsOneWidget);
+      });
+
       testWidgets('the sheet leaving under the question pops nothing more', (
         tester,
       ) async {

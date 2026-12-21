@@ -83,7 +83,11 @@ class PickerController extends Notifier<PickerState> {
   final TrackId trackId;
 
   @override
-  PickerState build() => const PickerState();
+  PickerState build() {
+    // Keeps the facts alive while [boot] waits for them.
+    ref.listen(lyricsFactsProvider(trackId), (_, _) {});
+    return const PickerState();
+  }
 
   OnlineSearchNotifier get _search =>
       ref.read(onlineSearchProvider(trackId).notifier);
@@ -103,7 +107,12 @@ class PickerController extends Notifier<PickerState> {
     }
     if (!ref.mounted || state.booted) return state.text;
     final text = defaultQueryText(facts);
-    state = state.copyWith(booted: true, text: text, defaultText: text);
+    state = state.copyWith(
+      booted: true,
+      // The user may have typed while the facts were loading.
+      text: state.text.isEmpty ? text : state.text,
+      defaultText: text,
+    );
     unawaited(_search.search(text));
     return text;
   }
