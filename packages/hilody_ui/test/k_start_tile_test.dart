@@ -42,6 +42,23 @@ Color? _fill(WidgetTester tester) {
 }
 
 void main() {
+  // A dialog opened with the mouse runs in touch highlight mode.
+  testWidgets('hover shows while focus highlights are off', (tester) async {
+    final old = FocusManager.instance.highlightStrategy;
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTouch;
+    addTearDown(() => FocusManager.instance.highlightStrategy = old);
+    useWindow(tester, _desk);
+    await tester.pumpWidget(host(_tile(onPressed: () {})));
+    final rest = _fill(tester);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(KStartTile)));
+    await tester.pump();
+    expect(_fill(tester), isNot(rest));
+  });
+
   for (final (name, brightness, scale) in hostVariants) {
     testWidgets('lays out without overflow ($name)', (tester) async {
       useWindow(tester, const Size(320, 700));

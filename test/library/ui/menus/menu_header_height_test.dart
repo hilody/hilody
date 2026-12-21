@@ -29,8 +29,11 @@ void main() {
                               image: image,
                               title:
                                   'A very long title that is safely ellipsized',
-                              subtitle: 'subtitle',
-                              note: 'note',
+                              // Blank lines keep their place.
+                              subtitle: image == MenuImage.artist
+                                  ? ''
+                                  : 'subtitle',
+                              note: image == MenuImage.album ? '' : 'note',
                               noteNames: image == MenuImage.tile
                                   ? (
                                       titles: const [

@@ -324,6 +324,9 @@ Use `KHelpIcon` (`packages/hilody_ui/lib/src/widgets/k_help_icon.dart`, renders
 messages (up to `KHelpIcon.longMessageLength`, 140 chars) open an anchored
 popover; longer messages open a bottom sheet on mobile or an anchored panel on
 desktop. Desktop opens on hover, click, or focus + Enter; mobile opens on tap.
+
+> **Hover state of a custom widget:** use a `MouseRegion`, not `onShowHoverHighlight` of `FocusableActionDetector`. A dialog opened with the mouse hides focus highlights (`ModalFocusPolicy`), and that callback then stays silent.
+
 Esc, Back, or tapping outside closes it. No setting hides help icons, and screen
 readers expose the hint as the section's accessible description.
 
