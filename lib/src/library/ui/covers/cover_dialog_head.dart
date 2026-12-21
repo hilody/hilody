@@ -33,20 +33,31 @@ class CoverDialogHead extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Expanded(child: _titles(context, theme)),
-          const KGap(KSpace.x3),
-          Flexible(
-            child: FilledButton.tonalIcon(
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: KSpace.x6),
-              ),
-              onPressed: onPick,
-              icon: const Icon(KIcons.imageAdd, size: KIconSize.sm),
-              label: Text(
-                l10n.coverPick,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
+          // Titles at the left, the button at the right edge; when the row is
+          // narrow they share it and only the button label ellipsizes.
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(child: _titles(context, theme)),
+                const KGap(KSpace.x3),
+                Flexible(
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KSpace.x6,
+                      ),
+                    ),
+                    onPressed: onPick,
+                    icon: const Icon(KIcons.imageAdd, size: KIconSize.sm),
+                    label: Text(
+                      l10n.coverPick,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           if (!sheet) kModalCloseButton(context, busy: onPick == null),

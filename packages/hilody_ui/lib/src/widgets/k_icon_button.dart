@@ -180,7 +180,6 @@ class _KIconButtonState extends State<KIconButton>
     super.didUpdateWidget(oldWidget);
     if (!_enabled) {
       _pulse.reset();
-      _hovered = false;
     }
   }
 
@@ -223,7 +222,7 @@ class _KIconButtonState extends State<KIconButton>
       color: widget.color,
       selectedColor: widget.selectedColor,
       selected: widget.selected == true,
-      hovered: _hovered,
+      hovered: _hovered && _enabled,
       enabled: _enabled,
       pressed: _pulse.value,
       focused: _ring,
@@ -252,38 +251,46 @@ class _KIconButtonState extends State<KIconButton>
           ),
         },
         onShowFocusHighlight: _setRing,
-        onShowHoverHighlight: _setHover,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: _enabled ? (_) => _pulse.press() : null,
-          onTapUp: _enabled ? (_) => _release() : null,
-          onTapCancel: _enabled ? _release : null,
-          onTap: _enabled ? _tap : null,
-          onLongPress: _enabled ? _longPress : null,
-          child: _TargetRing(
-            color: widget.ringOnTarget && _ring ? scheme.primary : null,
-            enabled: widget.ringOnTarget,
-            child: Padding(
-              padding: widget.shape == KIconButtonShape.circle
-                  ? EdgeInsets.zero
-                  : widget.padding,
-              child: _withBadge(
-                scheme,
-                KIconButtonFace(
-                  circle: widget.shape == KIconButtonShape.circle,
-                  fill: scheme.onSurface.withValues(alpha: 0.10 * _pulse.value),
-                  key: KIconButton.ringKey,
-                  icon: widget.selected == true
-                      ? widget.selectedIcon ?? widget.icon
-                      : widget.icon,
-                  size: widget.size,
-                  color: color,
-                  ring: _ring && !widget.ringOnTarget
-                      ? (widget.busy ? scheme.onSurface : scheme.primary)
-                      : null,
-                  busy: widget.busy,
-                  busyShape: busyShapeDiameter(widget.size, widget.padding),
-                  child: widget.child,
+
+        // Not onShowHoverHighlight: it stays silent in a dialog opened with the
+        // mouse, where ModalFocusPolicy hides the focus highlight.
+        child: MouseRegion(
+          onEnter: (_) => _setHover(true),
+          onExit: (_) => _setHover(false),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: _enabled ? (_) => _pulse.press() : null,
+            onTapUp: _enabled ? (_) => _release() : null,
+            onTapCancel: _enabled ? _release : null,
+            onTap: _enabled ? _tap : null,
+            onLongPress: _enabled ? _longPress : null,
+            child: _TargetRing(
+              color: widget.ringOnTarget && _ring ? scheme.primary : null,
+              enabled: widget.ringOnTarget,
+              child: Padding(
+                padding: widget.shape == KIconButtonShape.circle
+                    ? EdgeInsets.zero
+                    : widget.padding,
+                child: _withBadge(
+                  scheme,
+                  KIconButtonFace(
+                    circle: widget.shape == KIconButtonShape.circle,
+                    fill: scheme.onSurface.withValues(
+                      alpha: 0.10 * _pulse.value,
+                    ),
+                    key: KIconButton.ringKey,
+                    icon: widget.selected == true
+                        ? widget.selectedIcon ?? widget.icon
+                        : widget.icon,
+                    size: widget.size,
+                    color: color,
+                    ring: _ring && !widget.ringOnTarget
+                        ? (widget.busy ? scheme.onSurface : scheme.primary)
+                        : null,
+                    busy: widget.busy,
+                    busyShape: busyShapeDiameter(widget.size, widget.padding),
+                    child: widget.child,
+                  ),
                 ),
               ),
             ),
