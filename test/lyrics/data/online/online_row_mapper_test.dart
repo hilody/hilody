@@ -13,6 +13,40 @@ import 'package:hilody/src/media/domain/track_id.dart';
 import '../../../database/support/test_db.dart';
 
 void main() {
+  test('T2: plain lyrics hide word times on receipt and DB reload', () async {
+    final db = openTestDb();
+    addTearDown(db.close);
+    final cache = OnlineCacheStore(db);
+    final body = readLyricsOutput(
+      jsonEncode({
+        'type': 'txt',
+        'data': '朝',
+        'romanized': {'data': '[00:01.00]<00:01.00>asa'},
+      }),
+      providerId: 'p1',
+    )!;
+    await cache.putFound(
+      'k-word',
+      'p1',
+      remoteId: 'r1',
+      plainText: body.plain,
+      romanizedText: body.romanizedText,
+      now: 1000,
+      run: <R>(f) async => await f(),
+    );
+    final entry = await entryOfRow(
+      (await cache.readFresh('k-word', now: 2000)).single,
+      <R>(f) async => await f(),
+    );
+    expect(
+      [
+        body.reading?.readingForText('朝')?.text,
+        entry.reading?.readingForText('朝')?.text,
+      ],
+      ['asa', 'asa'],
+    );
+  });
+
   test('stored rows resolve to online lyrics, kept before cached', () async {
     final db = openTestDb();
     addTearDown(db.close);

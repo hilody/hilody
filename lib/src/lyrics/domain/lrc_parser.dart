@@ -13,16 +13,18 @@ const maxTimeTagsPerRow = 100;
 /// A line that would pass it, and every later one, is dropped.
 const maxLyricsTextChars = 1 << 20;
 
-/// Removes leading timestamps without reordering rows or repeating lines.
+/// Removes leading timestamps and word tags on timed rows without reordering.
 /// Used for timed readings aligned by position to unsynced lyrics.
 String stripLeadingLrcTimeTags(String row) {
   var pos = _skipSpace(row, 0);
+  final start = pos;
   for (var i = 0; i < maxTimeTagsPerRow; i++) {
     final match = _timeTag.matchAsPrefix(row, pos);
     if (match == null) break;
     pos = _skipSpace(row, match.end);
   }
-  return row.substring(pos).trim();
+  final rest = row.substring(pos);
+  return (pos == start ? rest : stripWordTags(rest)).trim();
 }
 
 /// A time tag: `[mm:ss]`, `[mm:ss.f]` up to `[mm:ss.fff]`, or `[mm:ss:ff]`.
