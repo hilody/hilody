@@ -507,6 +507,21 @@ void main() {
       }
     });
 
+    testWidgets('in a sheet the pick button ends at the right edge', (
+      tester,
+    ) async {
+      // The test font is wide: at full size the button alone fills its half.
+      await open(tester, size: const Size(800, 1280), textScale: 0.5);
+      final pick = find.ancestor(
+        of: find.text('Chọn ảnh từ máy…'),
+        matching: find.byWidgetPredicate((w) => w is FilledButton),
+      );
+      expect(
+        tester.getRect(pick).right,
+        closeTo(tester.getRect(find.byType(CoverDialog)).right - KSpace.x6, 1),
+      );
+    });
+
     testWidgets('header: tonal pick button right of the titles, centred on '
         'them; the 36 dp Xem thêm is a text button', (tester) async {
       final many = [for (var i = 0; i < 8; i++) suggestion('Album $i')];

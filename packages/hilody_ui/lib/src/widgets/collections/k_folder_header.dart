@@ -104,10 +104,7 @@ class _KFolderHeaderState extends State<KFolderHeader>
   @override
   void didUpdateWidget(KFolderHeader old) {
     super.didUpdateWidget(old);
-    if (!_canUp) {
-      _pulse.reset();
-      _hovered = false;
-    }
+    if (!_canUp) _pulse.reset();
   }
 
   @override

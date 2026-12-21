@@ -178,9 +178,7 @@ class _KIconButtonState extends State<KIconButton>
   @override
   void didUpdateWidget(KIconButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_enabled) {
-      _pulse.reset();
-    }
+    if (!_enabled) _pulse.reset();
   }
 
   @override

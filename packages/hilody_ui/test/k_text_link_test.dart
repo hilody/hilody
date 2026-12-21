@@ -96,6 +96,16 @@ void main() {
     expect(_line(tester).thickness, 1);
   });
 
+  testWidgets('hover shows while focus highlights are off', (tester) async {
+    final old = FocusManager.instance.highlightStrategy;
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTouch;
+    addTearDown(() => FocusManager.instance.highlightStrategy = old);
+    await tester.pumpWidget(host(_column()));
+    await _mouse(tester, tester.getCenter(find.text('Artist')));
+    expect(_line(tester).thickness, 2);
+  });
+
   testWidgets('pressed: text fades to 50 % and comes back on release', (
     tester,
   ) async {
