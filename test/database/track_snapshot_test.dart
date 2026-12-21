@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/track_relocate.dart';
+import 'package:hilody/src/database/track_snapshot_batch.dart';
 
 import 'support/pro_like_database.dart';
 import 'support/pro_like_database.drift.dart';
@@ -55,6 +58,119 @@ void main() {
       );
     }
     expect(ids, hasLength(3));
+  });
+
+  group('file database isolate UID fallback', () {
+    late Directory dir;
+    late File dbFile;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('hilody_uid_fallback_');
+      dbFile = File('${dir.path}/hilody.db');
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test(
+      'single upsert salts derived UID collisions across moves on file DB',
+      () async {
+        final fileDb = AppDatabase.file(dbFile);
+        final sourceId = await addSource(fileDb, uid: 'src:file-single');
+        final derived = trackUid('src:file-single', 'a.flac');
+        final row = _row(sourceId, 'a.flac', uid: derived);
+
+        final firstId = await upsertTrackSnapshot(fileDb, fileDb.tracks, row);
+        expect(
+          await relocateTrack(fileDb, sourceId, firstId, 'b.flac', 'b.flac', 2),
+          isA<Relocated>(),
+        );
+        final secondId = await upsertTrackSnapshot(fileDb, fileDb.tracks, row);
+        expect(secondId, isNot(firstId));
+
+        final moved = await (fileDb.select(
+          fileDb.tracks,
+        )..where((t) => t.id.equals(firstId))).getSingle();
+        final reused = await (fileDb.select(
+          fileDb.tracks,
+        )..where((t) => t.id.equals(secondId))).getSingle();
+        expect(moved.uid, derived);
+        expect(moved.locator, 'b.flac');
+        expect(reused.uid, isNot(derived));
+        expect(reused.uid, startsWith('trk:'));
+        expect(reused.locator, 'a.flac');
+        await fileDb.close();
+
+        final reopened = AppDatabase.file(dbFile);
+        addTearDown(reopened.close);
+        final rows = await (reopened.select(reopened.tracks)).get();
+        expect(rows, hasLength(2));
+        expect(rows.map((r) => (r.locator, r.uid)).toSet(), {
+          ('b.flac', derived),
+          ('a.flac', reused.uid),
+        });
+      },
+    );
+
+    test(
+      'batch upsert salts derived UID collisions after relocate on file DB',
+      () async {
+        final fileDb = AppDatabase.file(dbFile);
+        addTearDown(fileDb.close);
+        final sourceId = await addSource(fileDb, uid: 'src:file-batch');
+        final derivedA = trackUid('src:file-batch', 'a.flac');
+        final derivedC = trackUid('src:file-batch', 'c.flac');
+
+        final firstIds = await upsertTrackSnapshots(fileDb, fileDb.tracks, [
+          _row(sourceId, 'a.flac', uid: derivedA),
+        ]);
+        expect(
+          await relocateTrack(
+            fileDb,
+            sourceId,
+            firstIds.single,
+            'b.flac',
+            'b.flac',
+            2,
+          ),
+          isA<Relocated>(),
+        );
+
+        final nextIds = await upsertTrackSnapshots(fileDb, fileDb.tracks, [
+          _row(sourceId, 'a.flac', uid: derivedA),
+          _row(sourceId, 'c.flac', uid: derivedC),
+        ]);
+        expect(nextIds, hasLength(2));
+        expect(nextIds.first, isNot(firstIds.single));
+
+        final all = await fileDb.select(fileDb.tracks).get();
+        final byLocator = {for (final r in all) r.locator: r.uid};
+        expect(byLocator['b.flac'], derivedA);
+        expect(byLocator['a.flac'], isNot(derivedA));
+        expect(byLocator['a.flac'], startsWith('trk:'));
+        expect(byLocator['c.flac'], derivedC);
+      },
+    );
+
+    test(
+      'explicit non-derived UID collision still rethrows on file DB',
+      () async {
+        final fileDb = AppDatabase.file(dbFile);
+        addTearDown(fileDb.close);
+        final sourceId = await addSource(fileDb, uid: 'src:file-explicit');
+        await upsertTrackSnapshot(
+          fileDb,
+          fileDb.tracks,
+          _row(sourceId, 'a.flac', uid: 'trk:explicit-fixed'),
+        );
+        await expectLater(
+          upsertTrackSnapshot(
+            fileDb,
+            fileDb.tracks,
+            _row(sourceId, 'b.flac', uid: 'trk:explicit-fixed'),
+          ),
+          throwsConstraint('UNIQUE'),
+        );
+      },
+    );
   });
 
   test('classification covers every column exactly once', () {

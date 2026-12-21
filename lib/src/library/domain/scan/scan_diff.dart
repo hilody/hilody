@@ -20,6 +20,7 @@ class StoredTrackRow {
   });
 
   final int id;
+
   final String locator;
 
   /// `present` or `missing` (hidden and remote rows are not read).

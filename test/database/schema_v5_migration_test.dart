@@ -78,17 +78,20 @@ void main() {
           'user_version',
         );
 
-    test('fresh database opens at v5 and matches reference schema', () async {
-      expect(AppDatabase.currentSchemaVersion, 5);
-      final fresh = AppDatabase.file(file);
-      expect(await userVersionOf(fresh), 5);
-      await fresh.verifySchemaMatchesReference();
-      await fresh.close();
+    test(
+      'fresh database opens at current version and matches reference schema',
+      () async {
+        expect(AppDatabase.currentSchemaVersion, greaterThanOrEqualTo(5));
+        final fresh = AppDatabase.file(file);
+        expect(await userVersionOf(fresh), AppDatabase.currentSchemaVersion);
+        await fresh.verifySchemaMatchesReference();
+        await fresh.close();
 
-      final reopened = AppDatabase.file(file);
-      addTearDown(reopened.close);
-      expect(await userVersionOf(reopened), 5);
-    });
+        final reopened = AppDatabase.file(file);
+        addTearDown(reopened.close);
+        expect(await userVersionOf(reopened), AppDatabase.currentSchemaVersion);
+      },
+    );
 
     test('v4 DB drops and recreates lyrics_pins and online_lyrics while preserving tracks', () async {
       seedFrozenVersion(
@@ -99,7 +102,7 @@ void main() {
       );
 
       final upgraded = AppDatabase.file(file);
-      expect(await userVersionOf(upgraded), 5);
+      expect(await userVersionOf(upgraded), AppDatabase.currentSchemaVersion);
       await upgraded.verifySchemaMatchesReference();
 
       // Both recreated tables are empty with v5 shape.
@@ -149,10 +152,10 @@ void main() {
 
       await upgraded.close();
 
-      // Reopen at v5 passes schema guard and preserves newly written rows.
+      // Reopen at current version passes schema guard and preserves newly written rows.
       final reopened = AppDatabase.file(file);
       addTearDown(reopened.close);
-      expect(await userVersionOf(reopened), 5);
+      expect(await userVersionOf(reopened), AppDatabase.currentSchemaVersion);
       final pin = await reopened.select(reopened.lyricsPins).getSingle();
       expect(pin.uid, 'pin:2');
       expect(pin.romanizedText, 'yozora');
@@ -170,36 +173,36 @@ void main() {
       expect(await reopened.select(reopened.tracks).get(), hasLength(1));
     });
 
-    test(
-      'v3 DB with data in lyrics_pins and online_lyrics upgrades to v5 cleanly',
-      () async {
-        seedFrozenVersion(
-          file,
-          3,
-          deleteMode: true,
-          mutate: seedTrackAndLyricsRows,
-        );
+    test('v3 DB with data in lyrics_pins and online_lyrics upgrades to current version cleanly', () async {
+      seedFrozenVersion(
+        file,
+        3,
+        deleteMode: true,
+        mutate: seedTrackAndLyricsRows,
+      );
 
-        final upgraded = AppDatabase.file(file);
-        addTearDown(upgraded.close);
-        expect(await userVersionOf(upgraded), 5);
-        await upgraded.verifySchemaMatchesReference();
-        expect(await upgraded.select(upgraded.lyricsPins).get(), isEmpty);
-        expect(await upgraded.select(upgraded.onlineLyrics).get(), isEmpty);
-        final track = await upgraded.select(upgraded.tracks).getSingle();
-        expect(track.uid, 'trk:1');
-        expect(track.title, 'Song A');
-      },
-    );
+      final upgraded = AppDatabase.file(file);
+      addTearDown(upgraded.close);
+      expect(await userVersionOf(upgraded), AppDatabase.currentSchemaVersion);
+      await upgraded.verifySchemaMatchesReference();
+      expect(await upgraded.select(upgraded.lyricsPins).get(), isEmpty);
+      expect(await upgraded.select(upgraded.onlineLyrics).get(), isEmpty);
+      final track = await upgraded.select(upgraded.tracks).getSingle();
+      expect(track.uid, 'trk:1');
+      expect(track.title, 'Song A');
+    });
 
     for (final fromVersion in [1, 2]) {
       test(
-        'frozen v$fromVersion DB upgrades directly to v5 and matches reference',
+        'frozen v$fromVersion DB upgrades directly to current version and matches reference',
         () async {
           seedFrozenVersion(file, fromVersion);
           final upgraded = AppDatabase.file(file);
           addTearDown(upgraded.close);
-          expect(await userVersionOf(upgraded), 5);
+          expect(
+            await userVersionOf(upgraded),
+            AppDatabase.currentSchemaVersion,
+          );
           await upgraded.verifySchemaMatchesReference();
         },
       );
@@ -209,7 +212,7 @@ void main() {
       seedFrozenVersion(file, 4, mutate: seedTrackAndLyricsRows);
 
       final first = AppDatabase.file(file);
-      expect(await userVersionOf(first), 5);
+      expect(await userVersionOf(first), AppDatabase.currentSchemaVersion);
       await first.verifySchemaMatchesReference();
       await first.customStatement(
         'INSERT INTO lyrics_pins (track_id, uid, provider_id, '
@@ -236,7 +239,7 @@ void main() {
 
       final second = AppDatabase.file(file);
       addTearDown(second.close);
-      expect(await userVersionOf(second), 5);
+      expect(await userVersionOf(second), AppDatabase.currentSchemaVersion);
       await second.verifySchemaMatchesReference();
       final pin = await second.select(second.lyricsPins).getSingle();
       expect(pin.uid, 'pin:keep');
@@ -269,8 +272,10 @@ void main() {
               'isIncompatibleMigrationError',
             ),
             predicate(
-              (Object e) => e.toString().contains('(v4 -> v5)'),
-              'mentions (v4 -> v5)',
+              (Object e) => e.toString().contains(
+                '(v4 -> v${AppDatabase.currentSchemaVersion})',
+              ),
+              'mentions (v4 -> v${AppDatabase.currentSchemaVersion})',
             ),
           ),
         ),

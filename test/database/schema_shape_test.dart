@@ -35,6 +35,7 @@ void main() {
         'excluded_folders',
         'tracks',
         'track_details',
+        'track_edits',
         'play_log',
         'play_stats',
         'play_stats_ctl',
@@ -196,6 +197,7 @@ void main() {
     expect(fks.where((r) => r['tbl'] == 'plugins'), isEmpty);
     expect(fks.where((r) => r['tbl'] == 'plugin_repos'), isEmpty);
     expect(fks.where((r) => r['tbl'] == 'skins'), isEmpty);
+    expect(fks.where((r) => r['tbl'] == 'track_edits'), isEmpty);
   });
 
   test('every foreign key into tracks is RESTRICT', () async {

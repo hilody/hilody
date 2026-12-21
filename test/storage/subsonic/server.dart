@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,7 +14,7 @@ class Server {
   late SubsonicClient client;
   final requests = <HttpRequest>[];
   final params = <Map<String, String>>[];
-  Future<void> start(void Function(HttpRequest request) reply) async {
+  Future<void> start(FutureOr<void> Function(HttpRequest request) reply) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() async {
       http.close();
@@ -32,7 +33,7 @@ class Server {
             ? Uri.splitQueryString(await utf8.decoder.bind(r).join())
             : r.uri.queryParameters,
       );
-      reply(r);
+      await reply(r);
       await r.response.close();
     });
   }

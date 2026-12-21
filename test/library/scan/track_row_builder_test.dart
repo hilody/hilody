@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/library/data/scan/track_row_builder.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/lrc_match.dart';
@@ -13,6 +13,7 @@ import 'package:hilody/src/library/domain/scan/scan_folder.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/storage/domain/local_folder_listing.dart';
 
@@ -792,6 +793,136 @@ void main() {
       );
       expect(diff.toRead, hasLength(1));
       expect(diff.toRead.single.file.locator, _file.locator);
+    });
+  });
+
+  group('buildTrackRow with applied TrackEdits', () {
+    test('editing artist splits by read rules and updates albumKey, songKey, search, and names', () {
+      const source = TagFields(
+        title: 'Sunset',
+        artists: ['Old Artist'],
+        album: 'Horizon',
+      );
+      final customRules = LibraryReadRules(
+        separators: const [';', '&'],
+        keepWhole: const [],
+      );
+      final before = _build(_ok(source), readRules: customRules);
+      final merged = applyTrackEdits(
+        source,
+        TrackEdits({TrackEditField.artist: 'Alice & Bob'}),
+      );
+      final after = buildTrackRow(
+        folder: _folder,
+        file: _file,
+        read: _ok(source),
+        now: 9000,
+        readRules: customRules,
+        overrideFields: merged,
+      );
+
+      expect(
+        after.names.lists[TrackNameTable.artists]!.map((n) => n.name).toList(),
+        ['Alice', 'Bob'],
+      );
+      expect(_v(after.row.artist), 'Alice & Bob');
+      expect(_v(after.row.artistSearch), searchForm('Alice Bob'));
+      expect(_v(after.row.songKey), isNot(_v(before.row.songKey)));
+      expect(
+        _v(after.row.songKey),
+        songKey(title: 'Sunset', artists: const ['Alice', 'Bob']),
+      );
+      expect(
+        _v(after.row.albumArtistKey),
+        isNot(_v(before.row.albumArtistKey)),
+      );
+      expect(_v(after.row.albumBaseArtistKey), _v(after.row.albumArtistKey));
+      expect(
+        after.names.lists[TrackNameTable.albumArtists]!
+            .map((n) => n.name)
+            .toList(),
+        ['Alice'],
+      );
+    });
+
+    test('editing title derives title_sort from the new title even when source had titleSort', () {
+      const source = TagFields(
+        title: 'The Beginning',
+        titleSort: 'Beginning, The',
+      );
+      final merged = applyTrackEdits(
+        source,
+        TrackEdits({TrackEditField.title: 'Zebra Song'}),
+      );
+      final built = buildTrackRow(
+        folder: _folder,
+        file: _file,
+        read: _ok(source),
+        now: 9000,
+        overrideFields: merged,
+      );
+      expect(_v(built.row.title), 'Zebra Song');
+      expect(_v(built.row.titleSort), sortForm('Zebra Song'));
+      expect(_v(built.row.titleSearch), searchForm('Zebra Song'));
+    });
+
+    test('editing comment only preserves exact Vorbis multi-value artists and titleSort', () {
+      const source = TagFields(
+        title: 'The Song',
+        titleSort: 'Song, The',
+        artists: ['Simon & Garfunkel', 'Guest'],
+        comment: 'Old note',
+      );
+      final rules = LibraryReadRules(
+        separators: const [';'],
+        keepWhole: const [],
+      );
+      final merged = applyTrackEdits(
+        source,
+        TrackEdits({TrackEditField.comment: 'My note'}),
+      );
+      final built = buildTrackRow(
+        folder: _folder,
+        file: _file,
+        read: _ok(source),
+        now: 9000,
+        readRules: rules,
+        overrideFields: merged,
+      );
+      expect(
+        built.names.lists[TrackNameTable.artists]!.map((n) => n.name).toList(),
+        ['Simon & Garfunkel', 'Guest'],
+      );
+      expect(_v(built.row.titleSort), sortForm('Song, The'));
+      expect(_v(built.details!.comment), 'My note');
+    });
+
+    test('editing language marks language_detected as 0 and editing releaseDate updates year', () {
+      const source = TagFields(
+        title: 'Track',
+        detectedLanguage: 'ja',
+        year: 2010,
+        releaseDate: '2010-01-01',
+      );
+      final merged = applyTrackEdits(
+        source,
+        TrackEdits({
+          TrackEditField.language: 'vi',
+          TrackEditField.releaseDate: '2024-09-12',
+        }),
+      );
+      final built = buildTrackRow(
+        folder: _folder,
+        file: _file,
+        read: _ok(source),
+        now: 9000,
+        overrideFields: merged,
+      );
+      expect(_v(built.row.language), languageKey('vi'));
+      expect(_v(built.row.languageDetected), 0);
+      expect(_v(built.row.year), 2024);
+      final extra = decodeExtraTags(_v(built.details!.extraTags));
+      expect(extra.releaseDate, '2024-09-12');
     });
   });
 }

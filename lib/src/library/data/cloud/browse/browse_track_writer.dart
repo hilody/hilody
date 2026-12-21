@@ -4,7 +4,7 @@ import 'dart:convert' show jsonEncode;
 import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
 import 'package:logging/logging.dart';
 
-import '../../../../database/database.dart' hide SavedItems;
+import '../../../../database/database.dart' hide SavedItems, TrackEdits;
 import '../../../../database/playlist_entry_sql.dart';
 import '../../../../database/remote_library_folders.dart';
 import '../../../../database/track_relocate.dart';
@@ -20,7 +20,8 @@ import '../../../domain/membership/saved_items.dart';
 import '../../../domain/scan/read_rules.dart';
 import '../../../domain/scan/tag_read.dart';
 import '../../../domain/tags/extra_tags.dart'
-    show replayGainEquals, updateExtraTagsReplayGain;
+    show mergeExtraTags, replayGainEquals, updateExtraTagsReplayGain;
+import '../../edits/track_edits_store.dart';
 import '../../membership/membership_writes.dart';
 import '../../membership/saved_item_writes.dart';
 import '../../playlists/playlist_repository.dart';
@@ -46,6 +47,7 @@ final _log = Logger('library.cloud.browse_track_writer');
 
 typedef _ExistingRow = ({
   int id,
+  String uid,
   String status,
   String? revision,
   String? scanError,
@@ -59,6 +61,7 @@ typedef _ExistingRow = ({
 
 typedef _GoneCandidate = ({
   int id,
+  String uid,
   String locator,
   String title,
   String? artist,
@@ -695,7 +698,7 @@ class BrowseTrackWriter {
       final part = locators.sublist(from, end);
       final rows = await _db
           .customSelect(
-            'SELECT t.id, t.locator, t.status, t.revision, t.scan_error, '
+            'SELECT t.id, t.uid, t.locator, t.status, t.revision, t.scan_error, '
             't.album_base_title_key, t.cover_key, td.cover_src, '
             'td.lrc_locator, td.lrc_revision, td.extra_tags '
             'FROM tracks t '
@@ -712,6 +715,7 @@ class BrowseTrackWriter {
       for (final r in rows) {
         out[r.read<String>('locator')] = (
           id: r.read<int>('id'),
+          uid: r.read<String>('uid'),
           status: r.read<String>('status'),
           revision: r.readNullable<String>('revision'),
           scanError: r.readNullable<String>('scan_error'),
@@ -760,30 +764,42 @@ class BrowseTrackWriter {
 
     final titleList = candidateTitles.toList();
     final goneByKey = <_RelinkKey, List<_GoneCandidate>>{};
-    for (var from = 0; from < titleList.length; from += _sqlChunk) {
-      final end = from + _sqlChunk > titleList.length
-          ? titleList.length
-          : from + _sqlChunk;
-      final part = titleList.sublist(from, end);
+    final editsByUid = <String, UsableTrackEdit>{};
+    // Edited display titles cannot narrow the search. Fetch those rows once.
+    for (final part in <List<String>>[
+      const [],
+      for (var from = 0; from < titleList.length; from += _sqlChunk)
+        titleList.skip(from).take(_sqlChunk).toList(),
+    ]) {
+      final filter = part.isEmpty
+          ? 'te.track_uid IS NOT NULL'
+          : "te.track_uid IS NULL AND t.title IN (${List.filled(part.length, '?').join(', ')})";
       final goneRows = await _db
           .customSelect(
-            'SELECT t.id, t.locator, t.title, t.artist, t.album, t.duration_ms, '
-            't.album_base_title_key, t.cover_key, td.cover_src, td.extra_tags '
+            'SELECT t.id, t.uid, t.locator, t.title, t.artist, t.album, t.duration_ms, '
+            't.album_base_title_key, t.cover_key, td.cover_src, td.extra_tags, '
+            'te.track_uid AS edit_uid, te.edits AS edit_edits, te.source AS edit_source, '
+            'te.source_kind AS edit_source_kind, te.version AS edit_version, '
+            'te.updated_at AS edit_updated_at '
             'FROM tracks t '
             'LEFT JOIN track_details td ON td.track_id = t.id '
+            'LEFT JOIN track_edits te ON te.track_uid = t.uid '
             "WHERE t.source_id = ? AND t.scan_error = 'cloud_gone' "
             "AND t.status = '${TrackStatus.remote}' "
-            'AND t.title IN (${List.filled(part.length, '?').join(', ')})',
+            'AND $filter',
             variables: [
               Variable<int>(source.id),
               for (final title in part) Variable<String>(title),
             ],
-            readsFrom: {_db.tracks, _db.trackDetails},
+            readsFrom: {_db.tracks, _db.trackDetails, _db.trackEdits},
           )
           .get();
       for (final r in goneRows) {
+        final candidateId = r.read<int>('id');
+        final candidateUid = r.read<String>('uid');
         final candidate = (
-          id: r.read<int>('id'),
+          id: candidateId,
+          uid: candidateUid,
           locator: r.read<String>('locator'),
           title: r.read<String>('title'),
           artist: r.readNullable<String>('artist'),
@@ -794,12 +810,37 @@ class BrowseTrackWriter {
           coverSrc: r.readNullable<String>('cover_src'),
           extraTags: r.readNullable<String>('extra_tags'),
         );
-        final key = _relinkKey(
-          title: candidate.title,
-          artist: candidate.artist,
-          album: candidate.album,
-          durationMs: candidate.durationMs,
-        );
+        final _RelinkKey? key;
+        if (r.readNullable<String>('edit_uid') != null) {
+          // Match edited tracks strictly against their stored raw source values;
+          // if source is absent or corrupt, treat the signal as too weak to relink.
+          final decoded = decodeTrackEditRow(
+            trackUid: candidateUid,
+            editsJson: r.read<String>('edit_edits'),
+            sourceJson: r.readNullable<String>('edit_source'),
+            sourceKind: r.read<String>('edit_source_kind'),
+            version: r.read<int>('edit_version'),
+            updatedAt: r.read<int>('edit_updated_at'),
+          );
+          if (decoded is! UsableTrackEdit || decoded.source == null) {
+            continue;
+          }
+          editsByUid[candidateUid] = decoded;
+          final src = decoded.source!;
+          key = _relinkKey(
+            title: src.title,
+            artist: src.artists.isEmpty ? null : src.artists.join('; '),
+            album: src.album,
+            durationMs: candidate.durationMs,
+          );
+        } else {
+          key = _relinkKey(
+            title: candidate.title,
+            artist: candidate.artist,
+            album: candidate.album,
+            durationMs: candidate.durationMs,
+          );
+        }
         if (key != null) {
           (goneByKey[key] ??= []).add(candidate);
         }
@@ -833,8 +874,25 @@ class BrowseTrackWriter {
         remaining.add(item);
         continue;
       }
-      final built = builtByItem[item]!;
-      final rawCoverRef = item.serverTags?.coverRef?.trim();
+      final storedEdit = editsByUid[candidate.uid];
+      final tags = item.serverTags;
+      final rawFields = _browseFields(item);
+      final merged = await mergeTrackEditInTx(
+        _db,
+        storedEdit: storedEdit,
+        read: TagRead(path: '', fields: rawFields),
+        now: now,
+      );
+      final built = merged.applied
+          ? _buildSubsonicBrowseRow(
+              item,
+              source,
+              now,
+              rules,
+              overrideFields: merged.overrideFields,
+            )
+          : builtByItem[item]!;
+      final rawCoverRef = tags?.coverRef?.trim();
       final nextCoverRef = rawCoverRef != null && rawCoverRef.isNotEmpty
           ? rawCoverRef
           : null;
@@ -870,24 +928,49 @@ class BrowseTrackWriter {
       } else if (candidate.coverKey != null) {
         skipCoverLocators.add(item.locator);
       }
-      final tags = item.serverTags;
-      final rgChanged = !replayGainEquals(
-        candidate.extraTags,
-        rgTrackGain: tags?.rgTrackGain,
-        rgTrackPeak: tags?.rgTrackPeak,
-        rgAlbumGain: tags?.rgAlbumGain,
-        rgAlbumPeak: tags?.rgAlbumPeak,
-      );
-      if (rgChanged) {
-        final nextExtra = updateExtraTagsReplayGain(
+      if (merged.applied) {
+        final effective = merged.overrideFields!;
+        final nextExtra = mergeExtraTags(
+          candidate.extraTags,
+          releaseDate: effective.releaseDate,
+          description: effective.description,
+          rgTrackGain: effective.rgTrackGain,
+          rgTrackKind: effective.rgTrackKind,
+          rgTrackPeak: effective.rgTrackPeak,
+          rgAlbumGain: effective.rgAlbumGain,
+          rgAlbumKind: effective.rgAlbumKind,
+          rgAlbumPeak: effective.rgAlbumPeak,
+        );
+        await upsertTrackDetails(
+          _db,
+          TrackDetailsCompanion(
+            trackId: Value(candidate.id),
+            comment: Value(effective.comment),
+            extraTags: Value(nextExtra),
+          ),
+        );
+      } else {
+        final rgChanged = !replayGainEquals(
           candidate.extraTags,
           rgTrackGain: tags?.rgTrackGain,
           rgTrackPeak: tags?.rgTrackPeak,
           rgAlbumGain: tags?.rgAlbumGain,
           rgAlbumPeak: tags?.rgAlbumPeak,
         );
-        if (nextExtra != candidate.extraTags) {
-          relinkedExtraTags.add((trackId: candidate.id, extraTags: nextExtra));
+        if (rgChanged) {
+          final nextExtra = updateExtraTagsReplayGain(
+            candidate.extraTags,
+            rgTrackGain: tags?.rgTrackGain,
+            rgTrackPeak: tags?.rgTrackPeak,
+            rgAlbumGain: tags?.rgAlbumGain,
+            rgAlbumPeak: tags?.rgAlbumPeak,
+          );
+          if (nextExtra != candidate.extraTags) {
+            relinkedExtraTags.add((
+              trackId: candidate.id,
+              extraTags: nextExtra,
+            ));
+          }
         }
       }
     }
@@ -943,6 +1026,30 @@ class BrowseTrackWriter {
     }
   }
 
+  TagFields? _browseFields(CloudSongItem item) {
+    final tags = item.serverTags;
+    return tags == null
+        ? null
+        : subsonicTagFields(
+            title: tags.title,
+            artists: tags.artists,
+            album: tags.album,
+            albumArtists: tags.albumArtists,
+            genres: tags.genres,
+            composers: tags.composers,
+            year: tags.year,
+            trackNo: tags.trackNo,
+            discNo: tags.discNo,
+            durationMs: tags.durationMs,
+            bitrate: tags.bitrate,
+            codec: tags.codec,
+            rgTrackGain: tags.rgTrackGain,
+            rgTrackPeak: tags.rgTrackPeak,
+            rgAlbumGain: tags.rgAlbumGain,
+            rgAlbumPeak: tags.rgAlbumPeak,
+          );
+  }
+
   Future<void> _insertNew({
     required Source source,
     required bool isWebDav,
@@ -955,19 +1062,60 @@ class BrowseTrackWriter {
     required Set<String> affectedAlbumBaseTitles,
   }) async {
     if (items.isEmpty) return;
-    final builtTracks = [
-      for (final item in items)
+    final uids = await allocateTrackUids(
+      _db,
+      source.uid,
+      items.map((item) => item.locator),
+      local: false,
+    );
+    final edits = await readTrackEditsByUids(_db, uids.values);
+    final builtTracks = <BuiltTrack>[];
+    final edited = <String>{};
+    for (final item in items) {
+      final uid = uids[item.locator]!;
+      final edit = edits[uid];
+      TagFields? fields;
+      if (edit is UsableTrackEdit) {
+        final merged = await mergeTrackEditInTx(
+          _db,
+          storedEdit: edit,
+          read: TagRead(
+            path: item.locator,
+            fields: isWebDav ? null : _browseFields(item),
+          ),
+          now: now,
+        );
+        fields = merged.overrideFields;
+        edited.add(item.locator);
+      }
+      builtTracks.add(
         isWebDav
-            ? _buildWebDavRow(item, source, now, rules)
-            : _buildSubsonicBrowseRow(item, source, now, rules),
-    ];
+            ? _buildWebDavRow(
+                item,
+                source,
+                now,
+                rules,
+                overrideFields: fields,
+                editedDescription:
+                    edit is UsableTrackEdit && edit.editsDescription,
+              )
+            : _buildSubsonicBrowseRow(
+                item,
+                source,
+                now,
+                rules,
+                overrideFields: fields,
+              ),
+      );
+    }
     for (final built in builtTracks) {
       if (built.row.albumBaseTitleKey.value case final key?) {
         affectedAlbumBaseTitles.add(key);
       }
     }
     final ids = await upsertTrackSnapshots(_db, _db.tracks, [
-      for (final built in builtTracks) built.row,
+      for (final built in builtTracks)
+        built.row.copyWith(uid: Value(uids[built.row.locator.value]!)),
     ], statusPolicy: statusPolicy);
 
     final coverRefs = <({int trackId, String? coverSrc})>[];
@@ -978,13 +1126,25 @@ class BrowseTrackWriter {
       final id = ids[i];
       idByLocator[item.locator] = id;
       nameEntries.add((trackId: id, names: builtTracks[i].names, fresh: true));
+      final details = builtTracks[i].details;
+      final hasEdit = edited.contains(item.locator);
+      if (hasEdit && details != null) {
+        await upsertTrackDetails(
+          _db,
+          TrackDetailsCompanion(
+            trackId: Value(id),
+            comment: details.comment,
+            extraTags: details.extraTags,
+          ),
+        );
+      }
       if (!isWebDav) {
         final coverRef = item.serverTags?.coverRef?.trim();
         if (coverRef != null && coverRef.isNotEmpty) {
           coverRefs.add((trackId: id, coverSrc: coverRef));
         }
         final tags = item.serverTags;
-        final extra = tags == null
+        final extra = hasEdit || tags == null
             ? null
             : updateExtraTagsReplayGain(
                 null,
@@ -1141,9 +1301,13 @@ class BrowseTrackWriter {
     CloudSongItem item,
     Source source,
     int now,
-    LibraryReadRules? rules,
-  ) {
-    final built = buildSnapshotRow(
+    LibraryReadRules? rules, {
+    TagFields? overrideFields,
+    required bool editedDescription,
+  }) {
+    return buildSnapshotRow(
+      overrideFields: overrideFields,
+      editedDescription: editedDescription,
       sourceId: source.id,
       sourceUid: source.uid,
       locator: item.locator,
@@ -1156,15 +1320,15 @@ class BrowseTrackWriter {
       readRules: rules,
       tagsVersion: 0,
     );
-    return BuiltTrack(row: built.row, names: built.names);
   }
 
   BuiltTrack _buildSubsonicBrowseRow(
     CloudSongItem item,
     Source source,
     int now,
-    LibraryReadRules? rules,
-  ) {
+    LibraryReadRules? rules, {
+    TagFields? overrideFields,
+  }) {
     final tags = item.serverTags;
     return buildSubsonicTrackRow(
       sourceId: source.id,
@@ -1174,6 +1338,7 @@ class BrowseTrackWriter {
       revision: item.revision,
       now: now,
       readRules: rules,
+      overrideFields: overrideFields,
       title: tags?.title,
       artists: tags?.artists ?? const [],
       album: tags?.album,

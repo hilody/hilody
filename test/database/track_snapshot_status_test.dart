@@ -11,6 +11,7 @@ import 'support/test_db.dart';
 void main() {
   late AppDatabase db;
   late int source;
+  late PendingTrackSnapshot input;
   late BuiltTrack built;
   setUp(() async {
     db = openTestDb();
@@ -19,7 +20,7 @@ void main() {
       'INSERT INTO source_mounts(source_id,added_at) VALUES(?,1)',
       [source],
     );
-    built = buildSnapshotRow(
+    input = PendingTrackSnapshot(
       sourceId: source,
       sourceUid: 'dav',
       locator: 'file',
@@ -33,6 +34,18 @@ void main() {
       ),
       now: 1,
       tagsVersion: cloudTagsVersion,
+    );
+    built = buildSnapshotRow(
+      sourceId: source,
+      sourceUid: input.sourceUid,
+      locator: input.locator,
+      relPath: input.relPath,
+      mtimeMs: input.mtimeMs,
+      sizeBytes: input.sizeBytes,
+      revision: input.revision,
+      read: input.read,
+      now: input.now,
+      tagsVersion: input.tagsVersion,
     );
   });
   tearDown(() => db.close());
@@ -55,7 +68,7 @@ void main() {
         "UPDATE tracks SET excluded_at=20,status='hidden'",
       );
       final out = await writeBatch(db, source, [
-        SnapshotWrite(built),
+        PendingSnapshotWrite(input),
       ], statusPolicy: SnapshotStatusPolicy.scanInScope);
       expect(out.snapshotIds, [id]);
       final t = await db.select(db.tracks).getSingle();
@@ -135,7 +148,7 @@ void main() {
       writeBatch(
         db,
         source,
-        [SnapshotWrite(built)],
+        [PendingSnapshotWrite(input)],
         statusPolicy: SnapshotStatusPolicy.remoteRef,
         afterWrite: () async {
           final track = await db.select(db.tracks).getSingle();

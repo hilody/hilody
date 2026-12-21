@@ -5,8 +5,8 @@ import '../../../media/domain/replay_gain.dart';
 /// Version written into every `track_details.extra_tags` blob.
 const extraTagsVersion = 1;
 
-/// Largest encoded blob, in UTF-8 bytes. The description is cut to fit.
-const _maxBytes = 4096;
+/// Largest encoded blob, in UTF-8 bytes.
+const extraTagsMaxBytes = 4096;
 
 /// Raw release date strings are short; anything longer is dropped.
 const _maxReleaseDateBytes = 64;
@@ -139,12 +139,12 @@ String? _fitDescription(
   required String Function(String? desc) encodeWith,
 }) {
   final full = encodeWith(text);
-  if (utf8.encode(full).length <= _maxBytes) return full;
+  if (utf8.encode(full).length <= extraTagsMaxBytes) return full;
 
   final runes = text.runes.toList();
-  // Binary search for the longest prefix whose encoded JSON fits in _maxBytes.
+  // Binary search for the longest prefix whose encoded JSON fits in extraTagsMaxBytes.
   var lo = 0;
-  var hi = runes.length > _maxBytes ? _maxBytes : runes.length;
+  var hi = runes.length > extraTagsMaxBytes ? extraTagsMaxBytes : runes.length;
   String? best;
   while (lo <= hi) {
     final mid = (lo + hi) >> 1;
@@ -152,7 +152,7 @@ String? _fitDescription(
         ? null
         : _clean(String.fromCharCodes(runes, 0, mid));
     final candidate = encodeWith(cutText);
-    if (utf8.encode(candidate).length <= _maxBytes) {
+    if (utf8.encode(candidate).length <= extraTagsMaxBytes) {
       best = cutText == null && !hasOther ? null : candidate;
       lo = mid + 1;
     } else {
@@ -187,9 +187,10 @@ String _json({
 
 /// Encodes optional tag fields for `extra_tags`. Null when every field is
 /// empty. The blob always carries `"v"`, skips null keys and never exceeds
-/// 4 KB: a longer description is cut on a Unicode scalar boundary to the
+/// 4 KB: a longer source description is cut on a Unicode scalar boundary to the
 /// longest prefix that fits.
 String? encodeExtraTags({
+  bool editedDescription = false,
   String? releaseDate,
   String? description,
   double? rgTrackGain,
@@ -233,6 +234,13 @@ String? encodeExtraTags({
   );
 
   if (text == null) return encodeWith(null);
+  if (editedDescription) {
+    final full = encodeWith(text);
+    if (utf8.encode(full).length <= extraTagsMaxBytes) return full;
+    // Legacy edits may predate the reserve. Keep the edit ahead of new tags.
+    final alone = _json(description: text);
+    return utf8.encode(alone).length <= extraTagsMaxBytes ? alone : null;
+  }
   return _fitDescription(text, hasOther: hasOther, encodeWith: encodeWith);
 }
 
@@ -326,29 +334,11 @@ String? updateExtraTagsReplayGain(
 
   try {
     final full = encodeMap({...others, ...rgEntries});
-    if (utf8.encode(full).length <= _maxBytes) return full;
-
-    final rawDesc = others['description'];
-    if (rawDesc is String) {
-      final text = _clean(rawDesc);
-      final withoutDesc = {
-        for (final e in others.entries)
-          if (e.key != 'description') e.key: e.value,
-      };
-      if (text != null) {
-        final fitted = _fitDescription(
-          text,
-          hasOther: withoutDesc.isNotEmpty || rgEntries.isNotEmpty,
-          encodeWith: (desc) =>
-              encodeMap({...withoutDesc, 'description': ?desc, ...rgEntries}),
-        );
-        if (fitted != null) return fitted;
-      }
-    }
+    if (utf8.encode(full).length <= extraTagsMaxBytes) return full;
 
     if (others.isNotEmpty) {
       final withoutRg = encodeMap(others);
-      if (utf8.encode(withoutRg).length <= _maxBytes) return withoutRg;
+      if (utf8.encode(withoutRg).length <= extraTagsMaxBytes) return withoutRg;
     }
     return existing;
   } catch (_) {
@@ -368,6 +358,185 @@ String? updateExtraTagsReplayGain(
     _ => null,
   };
   return kind == null ? (null, null) : (gain, kind);
+}
+
+// Six RG entries (two -63.99 gains, r128 kinds and 23-byte peaks) plus a JSON-escaped 64-byte date.
+const _futureTagBytes = 160 + 17 + 6 * _maxReleaseDateBytes;
+
+/// Returns `true` when [description] fits without truncation inside the
+/// remaining UTF-8 byte budget of `extra_tags` alongside [releaseDate],
+/// ReplayGain fields, and any preserved keys from [existingExtraTags].
+bool extraTagsDescriptionFits(
+  String? description, {
+  String? releaseDate,
+  bool releaseDateEdited = false,
+  double? rgTrackGain,
+  ReplayGainKind? rgTrackKind,
+  double? rgTrackPeak,
+  double? rgAlbumGain,
+  ReplayGainKind? rgAlbumKind,
+  double? rgAlbumPeak,
+  String? existingExtraTags,
+}) {
+  final text = _clean(description);
+  if (text == null) return true;
+  final map = <String, Object?>{'v': extraTagsVersion};
+  if (existingExtraTags != null && existingExtraTags.isNotEmpty) {
+    Object? parsed;
+    try {
+      parsed = jsonDecode(existingExtraTags);
+    } on FormatException {
+      parsed = null;
+    }
+    if (parsed is Map<String, Object?>) {
+      for (final entry in parsed.entries) {
+        if (entry.key != 'v' &&
+            entry.key != 'description' &&
+            (entry.key != 'releaseDate' ||
+                (!releaseDateEdited && releaseDate == null)) &&
+            !_rgKeys.contains(entry.key)) {
+          map[entry.key] = entry.value;
+        }
+      }
+      if (rgTrackGain == null &&
+          rgTrackPeak == null &&
+          rgAlbumGain == null &&
+          rgAlbumPeak == null) {
+        for (final key in _rgKeys) {
+          if (parsed.containsKey(key)) map[key] = parsed[key];
+        }
+      }
+    }
+  }
+  var date = _clean(releaseDate);
+  if (date != null && utf8.encode(date).length > _maxReleaseDateBytes) {
+    date = null;
+  }
+  if (date != null) map['releaseDate'] = date;
+  final rg = _normalizeRg(
+    rgTrackGain: rgTrackGain,
+    rgTrackKind: rgTrackKind,
+    rgTrackPeak: rgTrackPeak,
+    rgAlbumGain: rgAlbumGain,
+    rgAlbumKind: rgAlbumKind,
+    rgAlbumPeak: rgAlbumPeak,
+  );
+  if (rg.trackGain != null) {
+    map['rgTrackGain'] = rg.trackGain;
+    if (rg.trackKind != null) map['rgTrackKind'] = rg.trackKind!.name;
+  }
+  if (rg.trackPeak != null) map['rgTrackPeak'] = rg.trackPeak;
+  if (rg.albumGain != null) {
+    map['rgAlbumGain'] = rg.albumGain;
+    if (rg.albumKind != null) map['rgAlbumKind'] = rg.albumKind!.name;
+  }
+  if (rg.albumPeak != null) map['rgAlbumPeak'] = rg.albumPeak;
+  map['description'] = text;
+  try {
+    // Count existing online refs in full. fitCardRefs caps new refs at the
+    // remaining bytes after every other key, including the description.
+    return utf8.encode(jsonEncode(map)).length + _futureTagBytes <=
+        extraTagsMaxBytes;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Updates edited `releaseDate`, `description`, and ReplayGain keys on [existing]
+/// while preserving any other keys (such as online refs), enforcing the 4 KB
+/// cap, and returning `null` when no keys remain.
+String? mergeExtraTags(
+  String? existing, {
+  String? releaseDate,
+  String? description,
+  double? rgTrackGain,
+  ReplayGainKind? rgTrackKind,
+  double? rgTrackPeak,
+  double? rgAlbumGain,
+  ReplayGainKind? rgAlbumKind,
+  double? rgAlbumPeak,
+}) {
+  final others = <String, Object?>{};
+  if (existing != null && existing.isNotEmpty) {
+    Object? parsed;
+    try {
+      parsed = jsonDecode(existing);
+    } on FormatException {
+      parsed = null;
+    }
+    if (parsed is Map<String, Object?>) {
+      final version = parsed['v'];
+      if (version != null && version != extraTagsVersion) {
+        return existing;
+      }
+      for (final entry in parsed.entries) {
+        if (entry.key != 'v' &&
+            entry.key != 'releaseDate' &&
+            entry.key != 'description' &&
+            !_rgKeys.contains(entry.key)) {
+          others[entry.key] = entry.value;
+        }
+      }
+    }
+  }
+  if (others.isEmpty) {
+    return encodeExtraTags(
+      editedDescription: true,
+      releaseDate: releaseDate,
+      description: description,
+      rgTrackGain: rgTrackGain,
+      rgTrackKind: rgTrackKind,
+      rgTrackPeak: rgTrackPeak,
+      rgAlbumGain: rgAlbumGain,
+      rgAlbumKind: rgAlbumKind,
+      rgAlbumPeak: rgAlbumPeak,
+    );
+  }
+  var date = _clean(releaseDate);
+  if (date != null && utf8.encode(date).length > _maxReleaseDateBytes) {
+    date = null;
+  }
+  final text = _clean(description);
+  final rg = _normalizeRg(
+    rgTrackGain: rgTrackGain,
+    rgTrackKind: rgTrackKind,
+    rgTrackPeak: rgTrackPeak,
+    rgAlbumGain: rgAlbumGain,
+    rgAlbumKind: rgAlbumKind,
+    rgAlbumPeak: rgAlbumPeak,
+  );
+  final entries = <String, Object?>{
+    ...others,
+    'releaseDate': ?date,
+    'rgTrackGain': ?rg.trackGain,
+    if (rg.trackGain != null && rg.trackKind != null)
+      'rgTrackKind': rg.trackKind!.name,
+    'rgTrackPeak': ?rg.trackPeak,
+    'rgAlbumGain': ?rg.albumGain,
+    if (rg.albumGain != null && rg.albumKind != null)
+      'rgAlbumKind': rg.albumKind!.name,
+    'rgAlbumPeak': ?rg.albumPeak,
+  };
+  String encodeWith(String? desc) =>
+      jsonEncode({'v': extraTagsVersion, ...entries, 'description': ?desc});
+  try {
+    if (text == null) {
+      final out = encodeWith(null);
+      return utf8.encode(out).length <= extraTagsMaxBytes ? out : existing;
+    }
+    final full = encodeWith(text);
+    if (utf8.encode(full).length <= extraTagsMaxBytes) return full;
+    final preserved = jsonEncode({
+      'v': extraTagsVersion,
+      ...others,
+      'description': text,
+    });
+    return utf8.encode(preserved).length <= extraTagsMaxBytes
+        ? preserved
+        : existing;
+  } catch (_) {
+    return existing;
+  }
 }
 
 /// Reads an `extra_tags` blob. Null, broken JSON, a non-object, unknown keys

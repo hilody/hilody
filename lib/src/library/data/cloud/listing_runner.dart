@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:logging/logging.dart';
 
-import '../../../database/database.dart';
+import '../../../database/database.dart' hide TrackEdits;
 import '../../../database/remote_library_folders.dart';
 import '../../../database/track_relocate.dart';
 import '../../../foundation/async/cancel_token.dart';
@@ -25,7 +25,11 @@ import '../../domain/cloud/move_match.dart';
 import '../../domain/cloud/paged_listing.dart';
 import '../../domain/cloud/remote_revision.dart';
 import '../../domain/cloud/revision_diff.dart';
+import '../../domain/scan/read_rules.dart';
+import '../../domain/scan/scan_diff.dart';
 import '../../domain/scan/tag_read.dart';
+import '../../domain/tags/track_edits.dart';
+import '../edits/track_edits_store.dart';
 import '../scan/scan_writer.dart';
 import '../scan/track_row_builder.dart';
 import 'cloud_accounts_query.dart';
@@ -35,6 +39,7 @@ final _log = Logger('library.cloud.listing_runner');
 
 typedef _Stored = ({
   int id,
+  String uid,
   String? revision,
   String status,
   String key,
@@ -46,11 +51,13 @@ class ListingRunner {
   ListingRunner(
     this.db,
     this.provider, {
+    this.readRules,
     this.maxEntries = 250000,
     this.maxNodes = 100000,
   });
   final AppDatabase db;
   final RemoteScanProvider provider;
+  final LibraryReadRules Function()? readRules;
   final int maxEntries, maxNodes;
 
   Future<int> run(
@@ -60,6 +67,7 @@ class ListingRunner {
     Set<String>? keys,
     ListingProgress? progress,
   }) async {
+    final rules = readRules?.call();
     final account = await CloudAccountsQuery(db).live(uid);
     final source = account.source;
     if (source.kind != SourceKind.webdav) {
@@ -195,13 +203,14 @@ class ListingRunner {
       final scope = libraryFolderTracks(id, key);
       final rows = await db
           .customSelect(
-            'SELECT id,locator,revision,status FROM tracks WHERE ${scope.sql}$filter',
+            'SELECT id,uid,locator,revision,status FROM tracks WHERE ${scope.sql}$filter',
             variables: [for (final arg in scope.args) Variable(arg)],
           )
           .get();
       for (final r in rows) {
         final old = (
           id: r.read<int>('id'),
+          uid: r.read<String>('uid'),
           locator: r.read<String>('locator'),
           revision: r.readNullable<String>('revision'),
           status: r.read<String>('status'),
@@ -284,7 +293,7 @@ class ListingRunner {
         heldNodes.add(node);
       }
       await db.transaction(() async {
-        await _write(source, ready, previous, check);
+        await _write(source, ready, previous, check, rules);
         // A possible move cannot be claimed until both sides are unique.
         // Hold its checkpoint and every following one until reconciliation.
         if (deferred.isEmpty) {
@@ -358,7 +367,7 @@ class ListingRunner {
           seen.add(old.locator);
         }
       }
-      await _write(source, ready, previous, check);
+      await _write(source, ready, previous, check, rules);
       written += ready.length;
       final policyExcludedIds = <int>[];
       final missingIds = <int>[];
@@ -417,6 +426,7 @@ class ListingRunner {
     List<RemoteEntry> entries,
     Map<String, _Stored> previous,
     void Function() check,
+    LibraryReadRules? rules,
   ) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final items = <WriteItem>[];
@@ -433,6 +443,13 @@ class ListingRunner {
       items.clear();
     }
 
+    final edits = await readTrackEditsByUids(db, [
+      for (final e in entries)
+        if (previous[e.locator] case final old?)
+          if (old.revision == remoteRevision(e) &&
+              fileStemOf(old.locator) != fileStemOf(e.locator))
+            old.uid,
+    ]);
     for (final e in entries) {
       final path = e.locator;
       final old = previous[path];
@@ -450,7 +467,10 @@ class ListingRunner {
         final newStem = fileStemOf(path);
         if (oldStem != newStem) {
           await _rebuildMovedNameFields(
+            source,
             old.id,
+            rules: rules,
+            storedEdit: edits[old.uid],
             oldStem: oldStem,
             newStem: newStem,
             now: now,
@@ -458,23 +478,31 @@ class ListingRunner {
         }
         continue;
       }
-      final built = buildSnapshotRow(
-        sourceId: source.id,
-        sourceUid: source.uid,
-        locator: path,
-        relPath: path,
-        mtimeMs: e.modifiedAt?.millisecondsSinceEpoch,
-        sizeBytes: e.size,
-        revision: revision,
-        read: TagRead(path: path),
-        now: now,
-        tagsVersion: 0,
-      );
       items.add(
-        SnapshotWrite(
-          BuiltTrack(
-            row: built.row.copyWith(coverKey: const Value(null)),
-            names: built.names,
+        PendingSnapshotWrite(
+          PendingTrackSnapshot(
+            sourceId: source.id,
+            sourceUid: source.uid,
+            locator: path,
+            relPath: path,
+            mtimeMs: e.modifiedAt?.millisecondsSinceEpoch,
+            sizeBytes: e.size,
+            revision: revision,
+            read: TagRead(path: path),
+            now: now,
+            tagsVersion: 0,
+            stored: old == null
+                ? null
+                : StoredTrackRow(
+                    id: old.id,
+                    locator: old.locator,
+                    status: old.status,
+                    revision: old.revision,
+                  ),
+            readRules: rules,
+            clearCoverKey: true,
+            omitDetailsWhenUnedited: true,
+            preserveLrcOnDetails: true,
           ),
         ),
       );
@@ -484,27 +512,101 @@ class ListingRunner {
   }
 
   Future<void> _rebuildMovedNameFields(
+    Source source,
     int trackId, {
+    required LibraryReadRules? rules,
+    required StoredTrackEdit? storedEdit,
     required String oldStem,
     required String newStem,
     required int now,
   }) async {
-    final row = await db
-        .customSelect(
-          'SELECT title, tags_version, scan_error FROM tracks WHERE id=?',
-          variables: [Variable(trackId)],
-        )
-        .getSingleOrNull();
-    if (row == null) return;
-    final title = row.read<String>('title');
-    final tagsVersion = row.read<int>('tags_version');
-    final scanError = row.readNullable<String>('scan_error');
+    final snapshot = (await readSnapshotTags(
+      db,
+      db.tracks.id.equals(trackId),
+    )).singleOrNull;
+    if (snapshot == null) return;
+    final track = snapshot.track;
+    final needsSource =
+        storedEdit is UsableTrackEdit &&
+        storedEdit.source == null &&
+        snapshot.hasTags;
+    if (storedEdit is UsableTrackEdit && !needsSource) {
+      final audioFields = TagFields(
+        durationMs: track.durationMs,
+        bitrate: track.bitrate,
+        sampleRate: track.sampleRate,
+        bitDepth: track.bitDepth,
+        channels: track.channels,
+        codec: track.codec,
+      );
+      final baseFields =
+          storedEdit.source?.toTagFields(audioFrom: audioFields) ?? audioFields;
+      final effectiveFields = applyTrackEdits(baseFields, storedEdit.edits);
+      final built = buildSnapshotRow(
+        sourceId: source.id,
+        sourceUid: source.uid,
+        locator: track.locator,
+        relPath: track.relPath,
+        mtimeMs: track.mtimeMs,
+        sizeBytes: track.sizeBytes,
+        revision: track.revision,
+        read: TagRead(path: track.locator),
+        now: now,
+        tagsVersion: track.tagsVersion,
+        stored: StoredTrackRow(
+          id: track.id,
+          locator: track.locator,
+          status: track.status,
+          revision: track.revision,
+        ),
+        readRules: rules,
+        overrideFields: effectiveFields,
+        preserveLrcOnDetails: true,
+        forceWriteDetails: storedEdit.touchesDetails,
+        editedDescription: storedEdit.editsDescription,
+      );
+      await upsertTrackSnapshot(
+        db,
+        db.tracks,
+        built.row.copyWith(scanError: Value(track.scanError)),
+        statusPolicy: SnapshotStatusPolicy.remoteRef,
+      );
+      await writeTrackNames(db, track.id, built.names, fresh: false);
+      db.notifyUpdates({
+        for (final t in TrackNameTable.values) TableUpdate(t.table),
+      });
+      final details = built.details;
+      if (details != null) {
+        await upsertTrackDetails(
+          db,
+          TrackDetailsCompanion(
+            trackId: Value(track.id),
+            comment: details.comment,
+            extraTags: details.extraTags,
+          ),
+        );
+      }
+      return;
+    }
+
+    final title = track.title;
+    final tagsVersion = track.tagsVersion;
+    final scanError = track.scanError;
     final newNameKey = groupKey(newStem);
-    final rebuildTitle = tagsVersion == 0 || title == oldStem;
+    final rebuildTitle =
+        (tagsVersion == 0 && !needsSource) ||
+        (title == oldStem &&
+            !(storedEdit is UsableTrackEdit &&
+                storedEdit.edits.contains(TrackEditField.title)));
     if (!rebuildTitle) {
       await db.customUpdate(
-        'UPDATE tracks SET name_key=?, updated_at=? WHERE id=?',
-        variables: [Variable(newNameKey), Variable(now), Variable(trackId)],
+        'UPDATE tracks SET name_key=?, tags_version=?, updated_at=? WHERE id=?',
+        variables: [
+          Variable(newNameKey),
+          Variable(needsSource && scanError == null ? 0 : tagsVersion),
+          Variable(now),
+          Variable(trackId),
+        ],
         updates: {db.tracks},
       );
       return;

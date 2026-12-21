@@ -8,6 +8,24 @@ Related: [platform.md](platform.md), [library-scan.md](library-scan.md),
 [library.md](library.md), [stream-proxy.md](stream-proxy.md), [lyrics.md](lyrics.md),
 [online-sources.md](online-sources.md).
 
+## Track edits across sync and moves
+
+Cloud writers resolve the UID and merge `track_edits` inside the snapshot
+transaction. A returning cloud UID reclaims saved edits on insert.
+New local files and M3U placeholders skip UIDs reserved by orphan edits.
+
+Only real tag or server metadata reads refresh `source`. When the new source
+exceeds 16 KiB the writer logs a warning and stores SQL NULL alongside the
+new snapshot. Listings and errors leave the raw source alone. WebDAV renames
+use the same read rules as enrichment. If enriched tags have no saved source,
+listing keeps those columns and schedules another read for healthy tracks.
+
+Subsonic relinking matches edited candidates against the original title,
+artists and album in `source` and the stored duration. Missing or corrupt
+sources are insufficient evidence. A successful move keeps its UID and
+reuses the edits loaded in that transaction. A changed source can trigger a
+full detail refresh even when the server fingerprint stays the same.
+
 ## User-source network
 
 User-added servers use `lib/src/storage/data/net/` exclusively (plugins keep
