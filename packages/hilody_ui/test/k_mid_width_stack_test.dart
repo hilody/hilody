@@ -66,15 +66,21 @@ double _overlayBoxScale(WidgetTester tester) {
   return transform.transform.storage[0];
 }
 
-Future<void> _openMenuStack(WidgetTester t, BuildContext ctx) async {
-  unawaited(
-    showKOverlayPage<void>(
-      ctx,
-      title: 'Info',
-      builder: (_) => const Text('Body'),
-    ),
-  );
-  await t.pumpAndSettle();
+Future<void> _openMenu(
+  WidgetTester t,
+  BuildContext ctx, {
+  bool info = true,
+}) async {
+  if (info) {
+    unawaited(
+      showKOverlayPage<void>(
+        ctx,
+        title: 'Info',
+        builder: (_) => const Text('Body'),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
   unawaited(
     showKLayeredMenu(
       ctx,
@@ -87,6 +93,10 @@ Future<void> _openMenuStack(WidgetTester t, BuildContext ctx) async {
     ),
   );
   await t.pumpAndSettle();
+}
+
+Future<void> _openMenuStack(WidgetTester t, BuildContext ctx) async {
+  await _openMenu(t, ctx);
   unawaited(
     showKSheet<void>(
       ctx,
@@ -138,6 +148,54 @@ void main() {
       }
       expect(find.byType(BottomSheet), findsNothing);
     });
+  }
+
+  const desktop = Size(1280, 900);
+  for (final (from, to) in [(desktop, _midWidth), (_midWidth, desktop)]) {
+    for (final info in [false, true]) {
+      testWidgets(
+        'F5-2 picker at ${from.width} with info $info shares the scrim across desktop resize',
+        (t) async {
+          final ctx = await _pumpMidHost(t);
+          t.view.physicalSize = from;
+          await t.pumpAndSettle();
+          await _openMenu(t, ctx, info: info);
+          unawaited(
+            showMultiSelectionPicker<int>(
+              ctx,
+              stacked: true,
+              title: const Text('Pick'),
+              options: const [],
+              cancelLabel: 'Cancel',
+              confirmLabel: (_) => 'OK',
+              leadingAction: MultiSelectionAction<int>(
+                title: const Text('Create'),
+                onPressed: (context) async {
+                  await showKDialog<void>(
+                    context,
+                    builder: (_) => const AlertDialog(title: Text('New')),
+                  );
+                  return null;
+                },
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+          await t.tap(find.text('Create'));
+          await t.pumpAndSettle();
+          expect(find.text('New'), findsOneWidget);
+          expect(_darkScrimCount(t), 1);
+          for (final size in [to, from]) {
+            t.view.physicalSize = size;
+            for (var i = 0; i < 15; i++) {
+              await t.pump(tick);
+              expect(_darkScrimCount(t), 1, reason: 'frame $i at $size');
+            }
+            expect(find.text('New'), findsOneWidget);
+          }
+        },
+      );
+    }
   }
 
   testWidgets('F4-1 box, menu, picker, dialog share one scrim across resize', (

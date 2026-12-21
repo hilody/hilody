@@ -54,7 +54,9 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   bool get _liveHasDesktopDialogBelow {
     final prev = _prevBackdrop;
     if (prev == null || !prev.isActive) return false;
+    // A picker opened as a dialog keeps its card when the window narrows.
     final hasSurface =
+        prev is RawDialogRoute<dynamic> ||
         (prev is KDesktopDialogStackMixin<dynamic> &&
             prev.isDesktopDialogSurface) ||
         prev is KModalSheetSurface;
@@ -458,4 +460,13 @@ class _KDesktopDialogRecedeHostState extends State<KDesktopDialogRecedeHost>
       ),
     );
   }
+}
+
+// TransitionRoute and WidgetsBindingObserver have incompatible back gestures.
+class KModalMetricsObserver with WidgetsBindingObserver {
+  KModalMetricsObserver(this.onChange);
+  final VoidCallback onChange;
+
+  @override
+  void didChangeMetrics() => onChange();
 }
