@@ -1286,5 +1286,5 @@
   "lyricsReadingClear": "Xoá bản phiên âm đã lưu",
   "lyricsReadingClearDesc": "Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời.",
   "lyricsReadingClearTitle": "Xoá bản phiên âm?",
-  "lyricsReadingClearMessage": "Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời."
+  "lyricsReadingClearMessage": "Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời."
 }

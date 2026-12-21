@@ -12326,7 +12326,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsReadingClearMessage.
   ///
   /// In en, this message translates to:
-  /// **'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics.'**
+  /// **'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.'**
   String get lyricsReadingClearMessage;
 
   /// No description provided for @pluginsStoreTitle.

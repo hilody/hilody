@@ -56,6 +56,20 @@ Future<SettingsHarness> _open(
 );
 
 void main() {
+  testWidgets('clear dialog explains when plugin readings return', (
+    tester,
+  ) async {
+    await _open(tester);
+    await tester.tap(find.text('Clear').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(
+        'Plugin transliterations only return when you search for lyrics again.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('cancelled dictionary returns to the missing state', (
     tester,
   ) async {

@@ -9151,7 +9151,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsReadingClearMessage =>
-      'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics.';
+      'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.';
 
   @override
   String get pluginsStoreTitle => 'Plugin store';

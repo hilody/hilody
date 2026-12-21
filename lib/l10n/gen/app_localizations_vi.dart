@@ -8468,7 +8468,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsReadingClearMessage =>
-      'Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời.';
+      'Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời.';
 
   @override
   String get pluginsStoreTitle => 'Kho plugin';
