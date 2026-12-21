@@ -36,7 +36,12 @@ OnlineText? _parse({
     rubyByText: rubyByText,
   );
   if (reading == null) return base;
-  return OnlineText(base.lines, synced: base.synced, reading: reading);
+  return OnlineText(
+    base.lines,
+    synced: base.synced,
+    timedPlainText: base.timedPlainText,
+    reading: reading,
+  );
 }
 
 /// Parses the text and optional reading columns of a row; payloads above

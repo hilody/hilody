@@ -76,16 +76,19 @@ Map<String, String> alignRomanizedLines({
     for (final line in lyrics.lines)
       if (line.text.trim().isNotEmpty) line.text.trim(),
   ];
-  final romLines = [
-    for (final line
-        in romanizedData
+  // A forced txt display can still have sorted, expanded LRC rows.
+  final timedTxt = lyrics.timedPlainText
+      ? parseLyricsText(romanizedData, LyricsOrigin.lrc)
+      : null;
+  final rows = timedTxt != null
+      ? timedTxt.lines.map((line) => line.text.trim())
+      : romanizedData
             .split('\n')
             .map(
               (row) =>
                   lyrics.synced ? row.trim() : stripLeadingLrcTimeTags(row),
-            ))
-      if (line.isNotEmpty) line,
-  ];
+            );
+  final romLines = rows.where((line) => line.isNotEmpty).toList();
   if (lyricLines.isEmpty || romLines.length != lyricLines.length) {
     return const {};
   }

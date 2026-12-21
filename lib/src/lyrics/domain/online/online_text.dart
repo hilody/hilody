@@ -7,10 +7,18 @@ import 'lyrics_candidate.dart';
 /// The lines of one stored or fetched online lyrics text, plus any optional
 /// transliteration bundled by its plugin.
 class OnlineText {
-  const OnlineText(this.lines, {required this.synced, this.reading});
+  const OnlineText(
+    this.lines, {
+    required this.synced,
+    this.timedPlainText = false,
+    this.reading,
+  });
 
   final List<LyricLine> lines;
   final bool synced;
+
+  /// The txt parser sorted timed rows even though playback is unsynced.
+  final bool timedPlainText;
 
   /// Optional plugin-provided reading aligned to [lines]. Null when none.
   final LyricsReading? reading;
@@ -27,7 +35,13 @@ OnlineText? parseOnlineText({String? synced, String? plain}) {
   }
   if (plain != null && plain.trim().isNotEmpty) {
     final lyrics = parseLyricsText(plain, LyricsOrigin.lrc);
-    if (lyrics != null) return OnlineText(lyrics.lines, synced: false);
+    if (lyrics != null) {
+      return OnlineText(
+        lyrics.lines,
+        synced: false,
+        timedPlainText: lyrics.synced,
+      );
+    }
   }
   return null;
 }

@@ -75,6 +75,16 @@ void main() {
     expect(body.reading?.readingForText('A'), isNull);
   });
 
+  test('T3: timestamped txt and readings share chronological order', () {
+    final body = _read({
+      'type': 'txt',
+      'data': '[00:05.00]夜\n[00:01.00]朝',
+      'romanized': {'data': '[00:05.00]yoru\n[00:01.00]asa'},
+    })!;
+    expect(body.reading?.readingForText('朝')?.text, 'asa');
+    expect(body.reading?.readingForText('夜')?.text, 'yoru');
+  });
+
   test('S6: plain lyrics align by row after stripping time tags', () {
     final body = _read({
       'type': 'txt',
