@@ -142,8 +142,8 @@ void main() {
     ) async {
       useWindow(tester, const Size(400, 800));
       await tester.pumpWidget(host(_card(dimmed: true)));
-      final opacity = find.ancestor(
-        of: _inCard.first,
+      final opacity = find.descendant(
+        of: find.byType(KMediaCard),
         matching: find.byWidgetPredicate(
           (w) => w is AnimatedOpacity && w.opacity == 0.5,
         ),

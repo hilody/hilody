@@ -351,7 +351,7 @@ void main() {
     expect(onCheck, findsOneWidget);
     expect(minOpacityAbove(tester, onCheck), 1);
     expect(minOpacityAbove(tester, find.byKey(const Key('cover'))), 0.5);
-    expect(minOpacityAbove(tester, find.text('Title')), 0.5);
+    expect(minOpacityAbove(tester, find.text('Title')), 1);
   });
 
   for (final rtl in [false, true]) {

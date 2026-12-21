@@ -343,12 +343,12 @@ void main() {
       inLibrary: true,
     );
     expect(_ids(spec), [
-      [MenuItemId.favorite, MenuItemId.playlist],
-      [MenuItemId.select],
       [MenuItemId.goTo, MenuItemId.copy],
       [MenuItemId.advanced],
     ]);
-    expect(spec.actionBar, isNull);
+    expect(spec.actionBar, isNotNull);
+    expect(spec.actionBar!.playNextDisabledReason, isNotNull);
+    expect(spec.actionBar!.enqueueDisabledReason, isNotNull);
     expect(
       spec.pages[copyPageKey]!.groups.single.map((r) => r.action),
       contains(const MenuAction.copy(_web)),
@@ -437,9 +437,12 @@ void main() {
     () {
       final spec = _menu(_facts(TrackSourceState.locked, _full));
       expect(spec.queueIds, isEmpty);
-      expect(spec.actionBar, isNull);
+      expect(spec.actionBar, isNotNull);
+      expect(spec.actionBar!.queueIds, [TrackId(1)]);
+      expect(spec.actionBar!.playNextDisabledReason, isNotNull);
+      expect(spec.actionBar!.enqueueDisabledReason, isNotNull);
       expect(spec.header.note, '3:20 · Audius');
-      expect(hasRow(spec, MenuItemId.select), isTrue);
+      expect(hasRow(spec, MenuItemId.select), isFalse);
     },
   );
 
