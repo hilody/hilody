@@ -58,6 +58,20 @@ Future<ImportedPlaylist> createImportedPlaylistWrite(
     }
   }
   final known = await _existingTrackIds(db, missing.values);
+  final freshPaths = <int, List<String>>{};
+  for (final entry in missing.entries) {
+    if (!known.containsKey(entry.key))
+      (freshPaths[entry.value.sourceId] ??= []).add(entry.value.locator);
+  }
+  final allocated = {
+    for (final e in freshPaths.entries)
+      e.key: await allocateTrackUids(
+        db,
+        sourceUids[e.key]!,
+        e.value,
+        local: true,
+      ),
+  };
   final fresh = <int>[];
   for (final entry in missing.entries) {
     if (known.containsKey(entry.key)) continue;
@@ -68,7 +82,7 @@ Future<ImportedPlaylist> createImportedPlaylistWrite(
       TracksCompanion(
         sourceId: Value(e.sourceId),
         locator: Value(e.locator),
-        uid: Value(trackUid(sourceUids[e.sourceId]!, e.locator)),
+        uid: Value(allocated[e.sourceId]![e.locator]!),
         title: Value(e.title),
         titleSearch: Value(searchForm(e.title)),
         titleSort: Value(sortForm(e.title)),

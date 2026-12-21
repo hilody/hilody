@@ -372,19 +372,31 @@ void main() {
       addTearDown(db.close);
       final folder = await addScanFolder(db, uid: 'src:orphan-guard');
 
-      // Seed orphaned track_edits matching derived UIDs for tracks not in `tracks`.
-      final freshUid = trackUid(folder.sourceUid, 'fresh.flac');
-      final missingUid = trackUid(folder.sourceUid, 'missing.flac');
-      for (final uid in [freshUid, missingUid]) {
+      final paths = ['fresh.flac', 'missing.flac'];
+      await runTagPass(
+        folder,
+        SourceListing(
+          files: [for (final path in paths) listed(path, mtime: 1)],
+        ),
+        passDeps(
+          db,
+          FakeTagReader()
+            ..byName.addAll({for (final path in paths) path: tagged('Old')}),
+        ),
+      );
+      for (final track in await db.select(db.tracks).get()) {
         await upsertTrackEdit(
           db,
-          trackUid: uid,
+          trackUid: track.uid,
           edits: TrackEdits({TrackEditField.title: 'Orphan Override'}),
-          source: null,
+          source: TrackSource.fromTagFields(const TagFields(title: 'Old')),
           sourceKind: TrackEditSourceKind.file,
           now: 100,
         );
       }
+      final before = await db.select(db.trackEdits).get();
+      expect(before, hasLength(2));
+      await db.delete(db.tracks).go();
 
       // 1) New file scan: brand-new track row must ignore orphaned edit.
       final reader = FakeTagReader();
@@ -416,6 +428,32 @@ void main() {
       final placeholder = await trackAt(db, folder.sourceId, 'missing.flac');
       expect(placeholder.title, 'M3U Placeholder Title');
       expect(placeholder.status, TrackStatus.missing);
+      expect([
+        freshTrack.uid,
+        placeholder.uid,
+      ], isNot(anyElement(isIn(before.map((e) => e.trackUid)))));
+      reader.byName['missing.flac'] = tagged(
+        'New file',
+        fields: const TagFields(title: 'New file'),
+      );
+      for (final mtime in [25, 35]) {
+        await runTagPass(
+          folder,
+          SourceListing(
+            files: [for (final path in paths) listed(path, mtime: mtime)],
+          ),
+          passDeps(db, reader),
+        );
+        for (final path in paths) {
+          final row = await trackAt(db, folder.sourceId, path);
+          expect(row.uid, isNot(trackUid(folder.sourceUid, path)));
+          expect(
+            row.title,
+            path == 'fresh.flac' ? 'Real File Title' : 'New file',
+          );
+        }
+        expect(await db.select(db.trackEdits).get(), unorderedEquals(before));
+      }
     });
   });
 }

@@ -245,6 +245,22 @@ void main() {
       expect((moved.title, moved.tagsVersion), ('New', 0));
     });
 
+    test('WebDAV reclaims edits on first insertion', () async {
+      final db = AppDatabase.file(dbFile);
+      addTearDown(db.close);
+      final src = await _seedWebDavSource(db, uid: 'src:readd');
+      final uid = trackUid(src.sourceUid, 'music/a.flac');
+      await upsertTrackEdit(
+        db,
+        trackUid: uid,
+        edits: TrackEdits({TrackEditField.title: 'Saved'}),
+        sourceKind: TrackEditSourceKind.file,
+        now: 1,
+      );
+      await listSong(db, src.sourceUid, 'a');
+      final row = await db.select(db.tracks).getSingle();
+      expect((row.uid, row.title), (uid, 'Saved'));
+    });
     test('save and revert raced with WebDAV listing preserve state across reopen without touching source', () async {
       final db = AppDatabase.file(dbFile);
       final src = await _seedWebDavSource(db, uid: 'src:dav-race-list');
@@ -750,6 +766,34 @@ void main() {
       ),
     );
 
+    test('Subsonic reclaims edits on first insertion', () async {
+      final uid = trackUid(accountUid, 'again');
+      await upsertTrackEdit(
+        db,
+        trackUid: uid,
+        edits: TrackEdits({
+          TrackEditField.title: 'Saved',
+          TrackEditField.comment: 'Note',
+        }),
+        sourceKind: TrackEditSourceKind.subsonic,
+        now: 1,
+      );
+      await BrowseTrackWriter(db).addToLibrary(accountUid, [
+        subsonicItem(
+          id: 'again',
+          title: 'Original',
+          artist: 'Artist',
+          album: 'Album',
+        ),
+      ]);
+      final row = await db.select(db.tracks).getSingle();
+      expect((row.uid, row.title), (uid, 'Saved'));
+      expect((await db.select(db.trackDetails).getSingle()).comment, 'Note');
+      expect(
+        (await db.select(db.trackEdits).getSingle()).source,
+        contains('Original'),
+      );
+    });
     test('Subsonic relink matches raw source values (not edited columns), skips weak signal, and preserves edits', () async {
       final writer = BrowseTrackWriter(db, now: () => 5000);
 

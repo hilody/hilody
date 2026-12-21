@@ -875,26 +875,7 @@ class BrowseTrackWriter {
         candidate.uid,
       ]))[candidate.uid];
       final tags = item.serverTags;
-      final rawFields = tags == null
-          ? null
-          : subsonicTagFields(
-              title: tags.title,
-              artists: tags.artists,
-              album: tags.album,
-              albumArtists: tags.albumArtists,
-              genres: tags.genres,
-              composers: tags.composers,
-              year: tags.year,
-              trackNo: tags.trackNo,
-              discNo: tags.discNo,
-              durationMs: tags.durationMs,
-              bitrate: tags.bitrate,
-              codec: tags.codec,
-              rgTrackGain: tags.rgTrackGain,
-              rgTrackPeak: tags.rgTrackPeak,
-              rgAlbumGain: tags.rgAlbumGain,
-              rgAlbumPeak: tags.rgAlbumPeak,
-            );
+      final rawFields = _browseFields(item);
       final merged = await mergeTrackEditInTx(
         _db,
         storedEdit: storedEdit,
@@ -1044,6 +1025,30 @@ class BrowseTrackWriter {
     }
   }
 
+  TagFields? _browseFields(CloudSongItem item) {
+    final tags = item.serverTags;
+    return tags == null
+        ? null
+        : subsonicTagFields(
+            title: tags.title,
+            artists: tags.artists,
+            album: tags.album,
+            albumArtists: tags.albumArtists,
+            genres: tags.genres,
+            composers: tags.composers,
+            year: tags.year,
+            trackNo: tags.trackNo,
+            discNo: tags.discNo,
+            durationMs: tags.durationMs,
+            bitrate: tags.bitrate,
+            codec: tags.codec,
+            rgTrackGain: tags.rgTrackGain,
+            rgTrackPeak: tags.rgTrackPeak,
+            rgAlbumGain: tags.rgAlbumGain,
+            rgAlbumPeak: tags.rgAlbumPeak,
+          );
+  }
+
   Future<void> _insertNew({
     required Source source,
     required bool isWebDav,
@@ -1056,19 +1061,52 @@ class BrowseTrackWriter {
     required Set<String> affectedAlbumBaseTitles,
   }) async {
     if (items.isEmpty) return;
-    final builtTracks = [
-      for (final item in items)
+    final uids = await allocateTrackUids(
+      _db,
+      source.uid,
+      items.map((item) => item.locator),
+      local: false,
+    );
+    final edits = await readTrackEditsByUids(_db, uids.values);
+    final builtTracks = <BuiltTrack>[];
+    final edited = <String>{};
+    for (final item in items) {
+      final uid = uids[item.locator]!;
+      final edit = edits[uid];
+      TagFields? fields;
+      if (edit is UsableTrackEdit) {
+        final merged = await mergeTrackEditInTx(
+          _db,
+          storedEdit: edit,
+          read: TagRead(
+            path: item.locator,
+            fields: isWebDav ? null : _browseFields(item),
+          ),
+          now: now,
+        );
+        fields = merged.overrideFields;
+        edited.add(item.locator);
+      }
+      builtTracks.add(
         isWebDav
-            ? _buildWebDavRow(item, source, now, rules)
-            : _buildSubsonicBrowseRow(item, source, now, rules),
-    ];
+            ? _buildWebDavRow(item, source, now, rules, overrideFields: fields)
+            : _buildSubsonicBrowseRow(
+                item,
+                source,
+                now,
+                rules,
+                overrideFields: fields,
+              ),
+      );
+    }
     for (final built in builtTracks) {
       if (built.row.albumBaseTitleKey.value case final key?) {
         affectedAlbumBaseTitles.add(key);
       }
     }
     final ids = await upsertTrackSnapshots(_db, _db.tracks, [
-      for (final built in builtTracks) built.row,
+      for (final built in builtTracks)
+        built.row.copyWith(uid: Value(uids[built.row.locator.value]!)),
     ], statusPolicy: statusPolicy);
 
     final coverRefs = <({int trackId, String? coverSrc})>[];
@@ -1079,13 +1117,25 @@ class BrowseTrackWriter {
       final id = ids[i];
       idByLocator[item.locator] = id;
       nameEntries.add((trackId: id, names: builtTracks[i].names, fresh: true));
+      final details = builtTracks[i].details;
+      final hasEdit = edited.contains(item.locator);
+      if (hasEdit && details != null) {
+        await upsertTrackDetails(
+          _db,
+          TrackDetailsCompanion(
+            trackId: Value(id),
+            comment: details.comment,
+            extraTags: details.extraTags,
+          ),
+        );
+      }
       if (!isWebDav) {
         final coverRef = item.serverTags?.coverRef?.trim();
         if (coverRef != null && coverRef.isNotEmpty) {
           coverRefs.add((trackId: id, coverSrc: coverRef));
         }
         final tags = item.serverTags;
-        final extra = tags == null
+        final extra = hasEdit || tags == null
             ? null
             : updateExtraTagsReplayGain(
                 null,
@@ -1242,9 +1292,11 @@ class BrowseTrackWriter {
     CloudSongItem item,
     Source source,
     int now,
-    LibraryReadRules? rules,
-  ) {
-    final built = buildSnapshotRow(
+    LibraryReadRules? rules, {
+    TagFields? overrideFields,
+  }) {
+    return buildSnapshotRow(
+      overrideFields: overrideFields,
       sourceId: source.id,
       sourceUid: source.uid,
       locator: item.locator,
@@ -1257,7 +1309,6 @@ class BrowseTrackWriter {
       readRules: rules,
       tagsVersion: 0,
     );
-    return BuiltTrack(row: built.row, names: built.names);
   }
 
   BuiltTrack _buildSubsonicBrowseRow(

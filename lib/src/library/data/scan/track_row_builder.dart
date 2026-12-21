@@ -105,6 +105,7 @@ BuiltTrack buildTrackRow({
 }
 
 BuiltTrack buildSnapshotRow({
+  String? uid,
   required int sourceId,
   required String sourceUid,
   required String locator,
@@ -187,7 +188,7 @@ BuiltTrack buildSnapshotRow({
   final resetCovers = stored == null || stored.revision != revision;
 
   final row = TracksCompanion(
-    uid: Value(trackUid(sourceUid, locator)),
+    uid: Value(uid ?? trackUid(sourceUid, locator)),
     sourceId: Value(sourceId),
     locator: Value(locator),
     relPath: Value(relPath),

@@ -176,6 +176,52 @@ enum SnapshotStatusPolicy {
   };
 }
 
+/// Resolve fresh identities in the writer transaction. Remote identities can
+/// reclaim orphan edits, but a local path can now belong to a different file.
+Future<Map<String, String>> allocateTrackUids(
+  DatabaseConnectionUser db,
+  String sourceUid,
+  Iterable<String> locators, {
+  required bool local,
+}) async {
+  final result = <String, String>{};
+  var pending = locators.toSet().toList();
+  for (var salt = 0; pending.isNotEmpty; salt++) {
+    final retry = <String>[];
+    for (var start = 0; start < pending.length; start += 450) {
+      final candidates = {
+        for (final path in pending.skip(start).take(450))
+          path: salt == 0
+              ? trackUid(sourceUid, path)
+              : stableUid('trk', [sourceUid, path, '$salt']),
+      };
+      final marks = List.filled(candidates.length, '?').join(',');
+      final args = candidates.values.map(Variable.withString).toList();
+      final edits = local
+          ? ' UNION ALL SELECT track_uid FROM track_edits WHERE track_uid IN ($marks)'
+          : '';
+      final used =
+          (await db
+                  .customSelect(
+                    'SELECT uid FROM tracks WHERE uid IN ($marks)$edits',
+                    variables: [...args, if (local) ...args],
+                  )
+                  .map((r) => r.read<String>('uid'))
+                  .get())
+              .toSet();
+      for (final e in candidates.entries) {
+        if (used.contains(e.value)) {
+          retry.add(e.key);
+        } else {
+          result[e.key] = e.value;
+        }
+      }
+    }
+    pending = retry;
+  }
+  return result;
+}
+
 /// A relocated track keeps the uid derived from its original path. Retry
 /// only collisions on derived identities, leaving explicit uid errors intact.
 Future<T> writeWithTrackUidFallback<T>(
@@ -189,31 +235,28 @@ Future<T> writeWithTrackUidFallback<T>(
     if (!isSqliteUniqueConstraintError(error)) rethrow;
     final source = await db
         .customSelect(
-          'SELECT uid FROM sources WHERE id=?',
+          'SELECT uid,kind FROM sources WHERE id=?',
           variables: [rows.first['source_id']! as Variable],
         )
         .getSingle();
     final sourceUid = source.read<String>('uid');
-    var changed = false;
+    final derived = <String, Map<String, Expression<Object>>>{};
     for (final row in rows) {
       final path = (row['locator']! as Variable).value as String;
-      final base = trackUid(sourceUid, path);
-      if ((row['uid'] as Variable?)?.value != base) continue;
-      var candidate = base;
-      for (var salt = 1; ; salt++) {
-        final owner = await db
-            .customSelect(
-              'SELECT locator FROM tracks WHERE uid=?',
-              variables: [Variable(candidate)],
-            )
-            .getSingleOrNull();
-        if (owner == null || owner.read<String>('locator') == path) break;
-        candidate = stableUid('trk', [sourceUid, path, '$salt']);
-      }
-      if (candidate != base) {
-        row['uid'] = Variable(candidate);
-        changed = true;
-      }
+      if ((row['uid'] as Variable?)?.value == trackUid(sourceUid, path))
+        derived[path] = row;
+    }
+    final fresh = await allocateTrackUids(
+      db,
+      sourceUid,
+      derived.keys,
+      local: source.read<String>('kind') == SourceKind.local,
+    );
+    var changed = false;
+    for (final e in fresh.entries) {
+      if (e.value == trackUid(sourceUid, e.key)) continue;
+      derived[e.key]!['uid'] = Variable(e.value);
+      changed = true;
     }
     if (!changed) rethrow;
     return write();

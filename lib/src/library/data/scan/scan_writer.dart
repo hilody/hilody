@@ -127,16 +127,27 @@ class WriteOutcome {
 final _log = Logger('library.scan.writer');
 
 /// Whether the source is live and its mount enabled.
-Future<bool> isSourceLive(AppDatabase db, int sourceId) async {
+Future<bool> isSourceLive(AppDatabase db, int sourceId) async =>
+    await _liveSource(db, sourceId) != null;
+
+Future<({String uid, String kind})?> _liveSource(
+  AppDatabase db,
+  int sourceId,
+) async {
   final rows = await db
       .customSelect(
-        'SELECT 1 FROM sources s JOIN source_mounts m ON m.source_id = s.id '
+        'SELECT s.uid,s.kind FROM sources s JOIN source_mounts m ON m.source_id = s.id '
         'WHERE s.id = ? AND s.deleted_at IS NULL AND m.enabled = 1',
         variables: [Variable.withInt(sourceId)],
         readsFrom: {db.sources, db.sourceMounts},
       )
       .get();
-  return rows.isNotEmpty;
+  return rows.isEmpty
+      ? null
+      : (
+          uid: rows.single.read<String>('uid'),
+          kind: rows.single.read<String>('kind'),
+        );
 }
 
 Future<int> _maxTrackId(AppDatabase db) async {
@@ -177,7 +188,8 @@ Future<WriteOutcome> writeBatch(
     throw ArgumentError.value(items.length, 'items', 'over $writeBatchRows');
   }
   return db.transaction(() async {
-    if (!await isSourceLive(db, sourceId)) {
+    final source = await _liveSource(db, sourceId);
+    if (source == null) {
       return const WriteOutcome(sourceGone: true);
     }
     final ids = <int>[];
@@ -207,9 +219,17 @@ Future<WriteOutcome> writeBatch(
     final liveUids = pendingLocators.isEmpty
         ? const <String, String>{}
         : await readLiveTrackUidsByLocators(db, sourceId, pendingLocators);
-    final editsByUid = liveUids.isEmpty
-        ? const <String, StoredTrackEdit>{}
-        : await readTrackEditsByUids(db, liveUids.values);
+    final local = source.kind == SourceKind.local;
+    final freshUids = await allocateTrackUids(
+      db,
+      source.uid,
+      pendingLocators.where((l) => !liveUids.containsKey(l)),
+      local: local,
+    );
+    final editsByUid = await readTrackEditsByUids(db, [
+      ...liveUids.values,
+      if (!local) ...freshUids.values,
+    ]);
 
     final resolvedSnapshots = <BuiltTrack>[];
     final rows = <TracksCompanion>[];
@@ -219,8 +239,8 @@ Future<WriteOutcome> writeBatch(
           resolvedSnapshots.add(built);
           rows.add(built.row);
         case PendingSnapshotWrite(:final input):
-          final liveUid = liveUids[input.locator];
-          final storedEdit = liveUid == null ? null : editsByUid[liveUid];
+          final uid = liveUids[input.locator] ?? freshUids[input.locator]!;
+          final storedEdit = editsByUid[uid];
           final merged = await mergeTrackEditInTx(
             db,
             storedEdit: storedEdit,
@@ -232,6 +252,7 @@ Future<WriteOutcome> writeBatch(
               storedEdit is UsableTrackEdit &&
               storedEdit.touchesDetails;
           var built = buildSnapshotRow(
+            uid: uid,
             sourceId: input.sourceId,
             sourceUid: input.sourceUid,
             locator: input.locator,
