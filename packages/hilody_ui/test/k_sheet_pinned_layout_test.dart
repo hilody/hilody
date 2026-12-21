@@ -32,6 +32,56 @@ class _StatefulSearchHeaderState extends State<_StatefulSearchHeader> {
 
 void main() {
   testWidgets(
+    'F4-4 a large resize keeps the last mixed-height row at the bottom',
+    (t) async {
+      Future<void> resize(double height) async {
+        await t.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                height: height,
+                child: KSheetPinnedLayout(
+                  dataVersion: 1,
+                  header: const SizedBox(height: 80),
+                  pinnedBuilder: (_, controller) => ListView.builder(
+                    controller: controller,
+                    itemCount: 40,
+                    itemBuilder: (_, i) => SizedBox(
+                      height: i == 37 || i == 38 ? 140 : 48,
+                      child: Text('row $i'),
+                    ),
+                  ),
+                  unpinnedSliversBuilder: (_) => const [],
+                ),
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+      }
+
+      await resize(560);
+      await t.scrollUntilVisible(find.text('row 39'), 300);
+      final position = t
+          .state<ScrollableState>(find.byType(Scrollable))
+          .position;
+      position.jumpTo(position.maxScrollExtent);
+      await t.pumpAndSettle();
+      expect(find.text('row 39').hitTestable(), findsOneWidget);
+      for (final height in [240.0, 560.0]) {
+        await resize(height);
+        expect(
+          find.text('row 39').hitTestable(),
+          findsOneWidget,
+          reason: 'height $height',
+        );
+        expect(position.extentAfter, closeTo(0, .1));
+        expect(t.getBottomLeft(find.text('row 39')).dy, closeTo(height, .1));
+      }
+    },
+  );
+
+  testWidgets(
     'F4-3 replacing equal-length data clears anchor across pin changes until scrolling',
     (t) async {
       Widget build(int version, double height) => MaterialApp(

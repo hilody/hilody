@@ -321,28 +321,26 @@ class _AnchoredScrollPosition extends ScrollPositionWithSingleContext {
 
   @override
   bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
-    // A shorter viewport increases maxScrollExtent even with identical data.
-    // Compare the whole scrollable extent to separate a resize from new rows.
-    final extent = maxScrollExtent - minScrollExtent + viewportDimension;
+    final resized = _viewportChanged;
+    _viewportChanged = false;
     final previous = _contentExtent;
+    if (resized && previous != null && isAnchoredAtBottom()) {
+      // A large shrink may move the last row outside the cache. In that
+      // pass maxScrollExtent is only an estimate. Lay out the known end
+      // first, then accept the extent measured with the last row present.
+      final target =
+          minScrollExtent + math.max(0.0, previous - viewportDimension);
+      if ((pixels - target).abs() > 0.5) {
+        correctPixels(target);
+        return false;
+      }
+    }
+    final extent = maxScrollExtent - minScrollExtent + viewportDimension;
     _contentExtent = extent;
     if (previous != null && (extent - previous).abs() > 0.5) {
       onDataChanged?.call();
     }
-    final anchored = _viewportChanged;
-    _viewportChanged = false;
-    final accepted = super.applyContentDimensions(
-      minScrollExtent,
-      maxScrollExtent,
-    );
-    if (anchored &&
-        isAnchoredAtBottom() &&
-        maxScrollExtent > 0 &&
-        (pixels - maxScrollExtent).abs() > 0.5) {
-      correctPixels(maxScrollExtent);
-      return false;
-    }
-    return accepted;
+    return super.applyContentDimensions(minScrollExtent, maxScrollExtent);
   }
 }
 
