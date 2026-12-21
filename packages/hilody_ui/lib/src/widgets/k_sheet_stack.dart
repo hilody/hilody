@@ -87,13 +87,15 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
 
   set _nextDialogOverlay(KDesktopDialogStackMixin<dynamic>? route) {
     if (identical(route, _dialogCandidate)) return;
+    _dialogReturn?.dispose();
+    _dialogReturn = null;
     _dialogCandidate?.dialogVisualChange.removeListener(_onDialogOverlayTick);
     _dialogCandidate = route;
     route?.dialogVisualChange.addListener(_onDialogOverlayTick);
   }
 
   double _dialogBase = 0;
-  double? _dialogReverseScale;
+  AnimationController? _dialogReturn;
   KDesktopDialogStackMixin<dynamic>? _prevDialogBox;
   Listenable? _listenedPrevDialogBox;
   Animation<double>? _listenedPrevDialogBoxAnim;
@@ -142,8 +144,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     final dialog = _nextDialogOverlay;
     if (dialog != null) {
       final progress = dialog.animation?.value ?? 0;
-      final reverse = _dialogReverseScale;
-      if (reverse != null) return (reverse * progress).clamp(0.0, 1.0);
+      final returning = _dialogReturn;
+      if (returning != null) return returning.value;
       return _dialogBase + (1 - _dialogBase) * progress;
     }
     if (_nextStacked == null && _replacingNext == null) return 0;
@@ -594,7 +596,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       if (!identical(_dialogCandidate, nextRoute)) {
         // A new dialog can interrupt the previous one's reverse animation.
         _dialogBase = _nextDialogOverlay == null ? 0 : recedeProgress;
-        _dialogReverseScale = null;
         _nextDialogOverlay = nextRoute;
       }
     } else {
@@ -610,9 +611,17 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   void didPopNext(Route<dynamic> nextRoute) {
     super.didPopNext(nextRoute);
     if (_disposed) return;
-    if (identical(_nextDialogOverlay, nextRoute)) {
-      final progress = _nextDialogOverlay!.animation?.value ?? 0;
-      _dialogReverseScale = progress > 0 ? recedeProgress / progress : 0;
+    final dialog = _nextDialogOverlay;
+    if (dialog != null && identical(dialog, nextRoute) && _dialogBase > 0) {
+      // An interrupted handoff can leave more depth than the new dialog has
+      // time left to reverse. Return at one full depth per dialog duration,
+      // even if the new route disappears after a single tick.
+      _dialogReturn = AnimationController(
+        vsync: navigator!,
+        duration: dialog.reverseTransitionDuration,
+        value: recedeProgress,
+      )..addListener(_onDialogOverlayTick);
+      _dialogReturn!.reverse();
     }
     if (identical(_replacingNext, nextRoute)) {
       final capturedHeight = _currentEffectiveChildHeight();

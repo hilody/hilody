@@ -268,42 +268,54 @@ void main() {
     },
   );
 
-  testWidgets('F3-3 dialog handoff preserves sheet width frame by frame', (
-    t,
-  ) async {
-    final ctx = await _pumpHost(t);
-    showKSheet<void>(ctx, builder: (_) => const SizedBox(height: 300));
-    await t.pumpAndSettle();
-    void open() {
-      showKDialog<void>(
-        ctx,
-        builder: (_) => const AlertDialog(title: Text('Ask')),
-      );
-    }
+  for (final cancel in [false, true]) {
+    testWidgets(
+      'F3-3 F4-2 dialog handoff preserves sheet width (cancel $cancel)',
+      (t) async {
+        final ctx = await _pumpHost(t);
+        showKSheet<void>(ctx, builder: (_) => const SizedBox(height: 300));
+        await t.pumpAndSettle();
+        void open() {
+          showKDialog<void>(
+            ctx,
+            builder: (_) => const AlertDialog(title: Text('Ask')),
+          );
+        }
 
-    double width() => t.getRect(find.byType(BottomSheet)).width;
-    open();
-    await t.pumpAndSettle();
-    expect(width(), closeTo(360, .5));
-    Navigator.of(ctx).pop();
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 40));
-    var last = width();
-    expect(last, inExclusiveRange(360, 400));
-    open();
-    await t.pump();
-    expect(width(), closeTo(last, .1));
-    for (var i = 0; i < 15; ++i) {
-      await t.pump(const Duration(milliseconds: 16));
-      expect(width(), inInclusiveRange(last - 2, last + .1));
-      last = width();
-    }
-    expect(last, closeTo(360, .5));
-    Navigator.of(ctx).pop();
-    await t.pumpAndSettle();
-    expect(width(), closeTo(400, .5));
-  });
-
+        double width() => t.getRect(find.byType(BottomSheet)).width;
+        open();
+        await t.pumpAndSettle();
+        expect(width(), closeTo(360, .5));
+        Navigator.of(ctx).pop();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 40));
+        var last = width();
+        expect(last, inExclusiveRange(360, 400));
+        open();
+        await t.pump();
+        expect(width(), closeTo(last, .1));
+        for (var i = 0; i < (cancel ? 1 : 15); ++i) {
+          await t.pump(const Duration(milliseconds: 16));
+          expect(width(), inInclusiveRange(last - 2, last + .1));
+          last = width();
+        }
+        if (!cancel) expect(last, closeTo(360, .5));
+        Navigator.of(ctx).pop();
+        await t.pump();
+        for (var i = 0; i < 15; ++i) {
+          await t.pump(tick);
+          expect(
+            width(),
+            inInclusiveRange(last - .1, last + 4.1),
+            reason: 'frame $i',
+          );
+          last = width();
+        }
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(width(), closeTo(400, .5));
+      },
+    );
+  }
   testWidgets(
     'stacked child recedes parent to 0.9 scale, 24 dp peek, and surfaceContainerHigh',
     (t) async {
