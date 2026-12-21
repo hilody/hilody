@@ -1,4 +1,5 @@
-import 'package:drift/drift.dart' show TableUpdate, Value, Variable;
+import 'package:drift/drift.dart'
+    show Expression, TableUpdate, Value, Variable, existsQuery;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart' hide TrackEdits;
@@ -17,6 +18,43 @@ import 'track_row_builder.dart';
 
 /// Most rows in one write transaction.
 const int writeBatchRows = 64;
+
+/// A pending reread resets the version, but the old tags can still be the
+/// only surviving base for edits. Compare titles before applying a rename.
+Future<List<({Track track, bool hasTags})>> readSnapshotTags(
+  AppDatabase db,
+  Expression<bool> filter, {
+  String? oldStem,
+}) {
+  final hasArtists = existsQuery(
+    db.select(db.trackArtists)..where((a) => a.trackId.equalsExp(db.tracks.id)),
+  );
+  final query = db.select(db.tracks).join([])
+    ..addColumns([hasArtists])
+    ..where(filter);
+  return query.map((row) {
+    final track = row.readTable(db.tracks);
+    final hasTags =
+        track.tagsVersion > 0 ||
+        track.title != (oldStem ?? fileStemOf(track.locator)) ||
+        track.artist != null ||
+        track.album != null ||
+        track.albumArtist != null ||
+        track.composer != null ||
+        track.year != null ||
+        track.genre != null ||
+        track.language != null ||
+        track.trackNo != null ||
+        track.trackTotal != null ||
+        track.discNo != null ||
+        track.discTotal != null ||
+        track.compilation != null ||
+        track.releaseType != null ||
+        track.mbAlbumId != null ||
+        row.read(hasArtists) == true;
+    return (track: track, hasTags: hasTags);
+  }).get();
+}
 
 /// Raw tag-read input queued for [writeBatch] so `track_edits` lookup, source
 /// refresh, edit merging, and row construction all happen inside the write
@@ -234,10 +272,11 @@ Future<WriteOutcome> writeBatch(
     };
     final keep = <String, Track>{
       if (checkUids.isNotEmpty)
-        for (final track in await (db.select(
-          db.tracks,
-        )..where((t) => t.uid.isIn(checkUids))).get())
-          if (track.tagsVersion > 0) track.uid: track,
+        for (final (:track, :hasTags) in await readSnapshotTags(
+          db,
+          db.tracks.uid.isIn(checkUids),
+        ))
+          if (hasTags) track.uid: track,
     };
     final resolvedSnapshots = <BuiltTrack?>[];
     final rows = <TracksCompanion>[];

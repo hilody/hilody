@@ -520,14 +520,17 @@ class ListingRunner {
     required String newStem,
     required int now,
   }) async {
-    final track = await (db.select(
-      db.tracks,
-    )..where((t) => t.id.equals(trackId))).getSingleOrNull();
-    if (track == null) return;
+    final snapshot = (await readSnapshotTags(
+      db,
+      db.tracks.id.equals(trackId),
+      oldStem: oldStem,
+    )).singleOrNull;
+    if (snapshot == null) return;
+    final track = snapshot.track;
     final needsSource =
         storedEdit is UsableTrackEdit &&
         storedEdit.source == null &&
-        track.tagsVersion > 0;
+        snapshot.hasTags;
     if (storedEdit is UsableTrackEdit && !needsSource) {
       final audioFields = TagFields(
         durationMs: track.durationMs,
@@ -592,7 +595,7 @@ class ListingRunner {
     final scanError = track.scanError;
     final newNameKey = groupKey(newStem);
     final rebuildTitle =
-        tagsVersion == 0 ||
+        (tagsVersion == 0 && !needsSource) ||
         (title == oldStem &&
             !(storedEdit is UsableTrackEdit &&
                 storedEdit.edits.contains(TrackEditField.title)));

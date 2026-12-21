@@ -16,6 +16,7 @@ import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dar
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
+import 'package:hilody/src/library/domain/scan/native_failure.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
@@ -138,6 +139,70 @@ void main() {
           probes: {'music': const ScanProbe(caps: caps)},
         ),
       ).run(uid, CancelToken(), full: true);
+    }
+
+    for (final scenario in ['second rename', 'failed enrich', 'title only']) {
+      test(
+        'WebDAV preserves tags without source after rename and $scenario',
+        () async {
+          final db = AppDatabase.file(dbFile);
+          addTearDown(db.close);
+          final src = await _seedWebDavSource(db, uid: 'src:no-base');
+          await listSong(db, src.sourceUid, 'a');
+          final runner = EnrichRunner(
+            db,
+            (track, _) async => TagRead(
+              path: track.locator,
+              fields: scenario == 'title only'
+                  ? const TagFields(title: 'Song')
+                  : const TagFields(
+                      title: 'Song',
+                      artists: ['Real'],
+                      album: 'Album',
+                    ),
+            ),
+          );
+          await runner.run(src.sourceUid, CancelToken(), workers: 1);
+          final original = await db.select(db.tracks).getSingle();
+          await upsertTrackEdit(
+            db,
+            trackUid: original.uid,
+            edits: TrackEdits({TrackEditField.comment: 'Note'}),
+            sourceKind: TrackEditSourceKind.file,
+            now: 2,
+          );
+          await listSong(db, src.sourceUid, 'b');
+          if (scenario == 'failed enrich') {
+            await EnrichRunner(
+              db,
+              (track, _) async => TagRead(
+                path: track.locator,
+                error: const NativeFailure(kind: 'corrupt', transient: false),
+              ),
+            ).run(src.sourceUid, CancelToken(), workers: 1);
+          } else {
+            await listSong(db, src.sourceUid, 'c');
+          }
+          final moved = await db.select(db.tracks).getSingle();
+          expect(moved.id, original.id);
+          expect(
+            moved.locator,
+            scenario == 'failed enrich' ? 'music/b.flac' : 'music/c.flac',
+          );
+          expect(
+            moved.scanError,
+            scenario == 'failed enrich' ? 'corrupt' : null,
+          );
+          expect(moved.title, 'Song');
+          if (scenario != 'title only') {
+            expect((moved.artist, moved.album), ('Real', 'Album'));
+            expect(
+              (await db.select(db.trackArtists).getSingle()).artistName,
+              'Real',
+            );
+          }
+        },
+      );
     }
 
     test(
