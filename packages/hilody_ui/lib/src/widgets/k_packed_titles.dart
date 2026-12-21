@@ -69,7 +69,10 @@ class KPackedTitles extends StatelessWidget {
         textScaler: MediaQuery.textScalerOf(context),
         maxLines: 1,
       );
-      final merged = DefaultTextStyle.of(context).style.merge(style);
+      var merged = DefaultTextStyle.of(context).style.merge(style);
+      if (MediaQuery.boldTextOf(context)) {
+        merged = merged.copyWith(fontWeight: FontWeight.bold);
+      }
       final text = packTitles(titles, total, (value) {
         painter
           ..text = TextSpan(text: value, style: merged)
