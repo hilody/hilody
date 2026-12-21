@@ -6230,6 +6230,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsLibraryRemovedRestoreFailed => 'Could not restore';
 
   @override
+  String get settingsDataTitle => 'Data';
+
+  @override
+  String get settingsDataClear => 'Clear';
+
+  @override
+  String get settingsDataCleared => 'Cleared';
+
+  @override
+  String get settingsDataError => 'Could not clear data';
+
+  @override
+  String get settingsDataUnknown => 'Size unavailable';
+
+  @override
   String get sleepTimerHint => 'Tap an item to start right away.';
 
   @override
@@ -7613,7 +7628,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsSettingsRomanizeDesc =>
-      'Romaji, Pinyin, Furigana under Japanese, Chinese and Korean lyrics.';
+      'Romaji, Pinyin, Furigana for Japanese, Chinese and Korean lyrics.';
 
   @override
   String get lyricsSettingsKeepAwake => 'Keep the screen on';
@@ -9002,6 +9017,141 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsReadingDictDownload => 'Download';
+
+  @override
+  String lyricsReadingEnabled(String source) {
+    return 'On · $source';
+  }
+
+  @override
+  String get lyricsReadingOff => 'Off';
+
+  @override
+  String get lyricsReadingShow => 'Show transliteration';
+
+  @override
+  String get lyricsReadingLanguages => 'By language';
+
+  @override
+  String get lyricsReadingLanguagesHint =>
+      'Applies to all songs. Change one song in Translate lyrics › Transliteration.';
+
+  @override
+  String get lyricsReadingChinese => 'Chinese';
+
+  @override
+  String get lyricsReadingJapaneseHint =>
+      'Furigana is small kana above kanji. Romaji is a line in Latin letters below the lyrics.';
+
+  @override
+  String get lyricsReadingBoth => 'Furigana and Romaji';
+
+  @override
+  String get lyricsReadingFurigana => 'Furigana only';
+
+  @override
+  String get lyricsReadingRomaji => 'Romaji only';
+
+  @override
+  String get lyricsReadingNone => 'No transliteration';
+
+  @override
+  String get lyricsReadingPinyinUnder => 'Pinyin below lyrics';
+
+  @override
+  String get lyricsReadingPinyinAbove => 'Pinyin above characters';
+
+  @override
+  String get lyricsReadingPinyinBoth => 'Above characters and below lyrics';
+
+  @override
+  String get lyricsReadingRomaja => 'Romaja below lyrics';
+
+  @override
+  String get lyricsReadingSize => 'Transliteration text size';
+
+  @override
+  String get lyricsReadingSizeHint =>
+      'Sizes the line below the lyrics and the small text above characters on the lyrics screen, Lyrics tab and lyrics card.';
+
+  @override
+  String get lyricsReadingSourceSection => 'Source';
+
+  @override
+  String get lyricsReadingSource => 'Transliteration source';
+
+  @override
+  String get lyricsReadingSourceHint =>
+      'When generated on device, lyrics stay on your device.';
+
+  @override
+  String get lyricsReadingAuto => 'Automatic';
+
+  @override
+  String get lyricsReadingAutoDesc =>
+      'Use transliteration supplied with plugin lyrics, or generate it on device when missing';
+
+  @override
+  String get lyricsReadingLocal => 'On device only';
+
+  @override
+  String get lyricsReadingLocalDesc =>
+      'Always generate on device, even when plugin lyrics include transliteration';
+
+  @override
+  String get lyricsReadingAi => 'AI plugin';
+
+  @override
+  String get lyricsReadingDicts => 'On-device dictionaries';
+
+  @override
+  String get lyricsReadingDictHint =>
+      'Japanese and Chinese characters need a one-time dictionary download for on-device transliteration. Korean and kana need no dictionary. Download one when Japanese or Chinese lyrics lack transliteration. Hilody prompts you once on the lyrics screen. If you dismiss it, download here when needed.';
+
+  @override
+  String get lyricsReadingDictJa => 'Japanese dictionary';
+
+  @override
+  String get lyricsReadingDictZh => 'Chinese dictionary';
+
+  @override
+  String get lyricsReadingDictMissing => 'Not downloaded';
+
+  @override
+  String lyricsReadingDictEstimate(String size) {
+    return 'about $size';
+  }
+
+  @override
+  String get lyricsReadingDictKana => 'only kana can be transliterated';
+
+  @override
+  String get lyricsReadingDictChinese =>
+      'Chinese lyrics have no transliteration';
+
+  @override
+  String get lyricsReadingDictBusy => 'Downloading…';
+
+  @override
+  String get lyricsReadingDictReady => 'Downloaded';
+
+  @override
+  String get lyricsReadingDictError =>
+      'Dictionary unavailable. Try downloading again.';
+
+  @override
+  String get lyricsReadingClear => 'Clear saved transliterations';
+
+  @override
+  String get lyricsReadingClearDesc =>
+      'On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.';
+
+  @override
+  String get lyricsReadingClearTitle => 'Clear transliterations?';
+
+  @override
+  String get lyricsReadingClearMessage =>
+      'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.';
 
   @override
   String get pluginsStoreTitle => 'Plugin store';

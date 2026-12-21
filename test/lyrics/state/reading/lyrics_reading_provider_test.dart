@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/lyrics/data/reading/reading_cache.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
@@ -17,6 +19,7 @@ import 'package:hilody/src/text/domain/romanizer.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
 import 'package:hilody/src/text/state/text_providers.dart';
 
+import '../../../database/support/test_db.dart';
 import '../../../support/memory_settings_store.dart';
 
 class _StubRomanizer implements Romanizer {
@@ -85,6 +88,86 @@ Future<LyricsReading?> _readEventually(
 }
 
 void main() {
+  test(
+    'failed online update rolls back all readings without notifying',
+    () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      await db.customStatement('''
+      INSERT INTO lyrics_readings (content_hash, source, language, lines_json, updated_at)
+      VALUES ('a','engine','ja','[]',1), ('b','engine','zh','[]',1)
+    ''');
+      await db.customStatement('''
+      INSERT INTO online_lyrics (cache_key, provider_id, status, remote_id, plain_text, romanized_text, fetched_at)
+      VALUES ('k','p','found','r','夜','yoru',1)
+    ''');
+      await db.customStatement('''
+      CREATE TRIGGER fail_update BEFORE UPDATE ON online_lyrics
+      BEGIN SELECT RAISE(ABORT, 'update blocked'); END
+    ''');
+      var notified = false;
+      final cache = ReadingCache(db, onCleared: () => notified = true);
+      await expectLater(
+        cache.clear(),
+        throwsA(
+          predicate<Object>((e) => e.toString().contains('update blocked')),
+        ),
+      );
+      expect(await db.select(db.lyricsReadings).get(), hasLength(2));
+      expect(notified, isFalse);
+    },
+  );
+
+  test(
+    'clearing readings refreshes open lyrics and preserves pinned readings',
+    () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final track = await addTrack(
+        db,
+        await addSource(db),
+        locator: 'song.flac',
+      );
+      await db.customStatement(
+        "INSERT INTO lyrics_readings (content_hash, source, language, lines_json, updated_at) VALUES ('h','engine','ja','夜',1)",
+      );
+      await db.customStatement(
+        "INSERT INTO online_lyrics (cache_key, provider_id, status, remote_id, plain_text, romanized_text, romanized_language, ruby_json, fetched_at) VALUES ('k','p','found','r','夜','yoru','ja','{}',1)",
+      );
+      await db.customStatement(
+        "INSERT INTO lyrics_pins (track_id, uid, provider_id, provider_name, remote_id, plain_text, romanized_text, romanized_language, ruby_json, pinned_at, updated_at) VALUES (?, 'u','p','P','r','夜','yoru','ja','{}',1,1)",
+        [track],
+      );
+      final pin = await db.select(db.lyricsPins).getSingle();
+      final romanizer = _StubRomanizer({'よる': const LineReading(text: 'yoru')});
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          romanizerProvider.overrideWithValue(romanizer),
+        ],
+      );
+      addTearDown(container.dispose);
+      final key = (trackId: null, lyrics: _lyricsOf(['よる']));
+      expect(await _readEventually(container, key), isNotNull);
+      expect(romanizer.calls, 1);
+      final cache = container.read(readingCacheProvider);
+      expect(await cache.sizeBytes(), 3 + 4 + 2 + 2);
+      await cache.clear();
+      await container.pump();
+      expect(await _readEventually(container, key), isNotNull);
+      expect(romanizer.calls, 2);
+      expect(await cache.sizeBytes(), 0);
+      expect(await db.select(db.lyricsReadings).get(), isEmpty);
+      final online = await db.select(db.onlineLyrics).getSingle();
+      expect(online.plainText, '夜');
+      expect(online.romanizedText, isNull);
+      expect(online.romanizedLanguage, isNull);
+      expect(online.rubyJson, isNull);
+      expect(await db.select(db.lyricsPins).getSingle(), pin);
+    },
+  );
+
   group('lyricsReadingProvider', () {
     test('returns null for non-CJK lyrics without calling romanizer', () async {
       final romanizer = _StubRomanizer(const {});

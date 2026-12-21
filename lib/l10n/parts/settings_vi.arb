@@ -844,5 +844,10 @@
     }
   },
   "settingsLibraryRemovedRestoredAll": "Đã đưa lại mọi bài",
-  "settingsLibraryRemovedRestoreFailed": "Không đưa lại được bài"
+  "settingsLibraryRemovedRestoreFailed": "Không đưa lại được bài",
+  "settingsDataTitle": "Dữ liệu",
+  "settingsDataClear": "Xoá",
+  "settingsDataCleared": "Đã xoá",
+  "settingsDataError": "Không xoá được dữ liệu",
+  "settingsDataUnknown": "Không rõ dung lượng"
 }

@@ -96,6 +96,10 @@ final class DictError extends DictStatus {
 }
 
 /// Contract for querying and managing on-device dictionaries per language.
+///
+/// [download] and [remove] never throw or complete with an error. They report
+/// failures through [DictError] on [watch]. While either operation is running
+/// for a language, further calls to either for that language do nothing.
 abstract interface class DictCatalog {
   /// Current status of [lang]'s dictionary.
   DictStatus statusOf(ReadingLang lang);
