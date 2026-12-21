@@ -21,6 +21,7 @@ class KSheetBackHeader extends StatelessWidget {
     this.backTooltip,
     this.actions = const [],
     this.hasDraft = false,
+    this.compact = false,
   });
 
   final String title;
@@ -28,6 +29,10 @@ class KSheetBackHeader extends StatelessWidget {
   final String? backTooltip;
   final List<Widget> actions;
   final bool hasDraft;
+
+  /// The header of a submenu beside its menu: the small title on desktop, and
+  /// the back button is its only button.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -80,7 +85,10 @@ class KSheetBackHeader extends StatelessWidget {
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: pickerTitleStyle(text),
+                              style: pickerTitleStyle(
+                                text,
+                                compact: compact && desktop,
+                              ),
                             ),
                           ),
                         ],
@@ -92,7 +100,8 @@ class KSheetBackHeader extends StatelessWidget {
             ),
           ),
           ...actions,
-          if (desktop || hasDraft) kModalCloseButton(context, onClose: onBack),
+          if ((desktop && !compact) || hasDraft)
+            kModalCloseButton(context, onClose: onBack),
         ],
       ),
     );

@@ -142,6 +142,11 @@ void main() {
     await t.sendKeyEvent(LogicalKeyboardKey.arrowRight);
     await _key(t, LogicalKeyboardKey.enter);
     expect(find.text('Child'), findsOneWidget);
+    expect(
+      find.byIcon(KIcons.close),
+      findsNothing,
+      reason: 'a submenu has the back button only',
+    );
     await _key(t, LogicalKeyboardKey.escape);
     expect(find.text('Child'), findsNothing);
     expect(_ring(t, 'More'), isTrue);
