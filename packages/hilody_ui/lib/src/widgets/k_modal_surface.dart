@@ -14,6 +14,7 @@ import 'k_dialog_stack.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_row_edges.dart';
 import 'k_sheet_drag.dart';
+import 'k_sheet_extent.dart';
 import 'k_sheet_grip.dart';
 import 'k_sheet_stack.dart';
 
@@ -279,19 +280,13 @@ Future<T?> kShowDialogCard<T>(
 /// bleed ([KRowEdges.fullBleed]), light scrim ([KModalScrim.light]), capped
 /// horizontally at [KLayout.sheet] and centred on wider screens.
 ///
-/// The sheet may use at most [maxHeightFraction] of the live window height,
-/// less while the keyboard is up (the box shrinks with the keyboard; with no
-/// text field it changes nothing), and fills that height when [fixedHeight].
-/// [bottomGap] sits under the content, above the keyboard and the system bottom
-/// inset (the keyboard covers that inset, so the two never add up).
-/// [keyboardAware] false leaves the sheet as it is while the keyboard is up (no
-/// shrinking); it still caps height at [maxHeightFraction] and pads the bottom
-/// by the largest system bottom inset plus [bottomGap].
-/// Internal to hilody_ui (not exported).
+/// Only a fixed sheet fills [maxHeightFraction]. Other sheets fit their
+/// content or open at a stop chosen by [KSheetExtent].
+/// [bottomGap] clears system insets and, if [keyboardAware], the keyboard.
 Future<T?> kShowBottomSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
-  required double maxHeightFraction,
+  double maxHeightFraction = .85,
   bool fixedHeight = false,
   bool draggable = true,
   double bottomGap = KSpace.x2,
@@ -346,7 +341,7 @@ Future<T?> kShowBottomSheet<T>(
 Widget kBuildBottomSheetContent(
   BuildContext context, {
   required WidgetBuilder builder,
-  required double maxHeightFraction,
+  double maxHeightFraction = .85,
   required bool fixedHeight,
   required bool draggable,
   required double bottomGap,
@@ -358,75 +353,46 @@ Widget kBuildBottomSheetContent(
   final maxHeight = stackedCap == null
       ? fractionCap
       : math.min(fractionCap, stackedCap);
-  final Widget content;
-  if (!keyboardAware) {
-    // The route's safe area leaves the bottom alone: the last row must
-    // clear the system navigation area. Gesture navigation reports it
-    // differently per phone (padding, view padding or gesture insets,
-    // and MIUI full-screen gestures report none at all), so take the
-    // largest and keep [bottomGap] as the floor.
-    final media = MediaQuery.of(context);
-    final system = math.max(
-      media.padding.bottom,
-      math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
-    );
-    final bottom = system + bottomGap;
-    content = KRowEdgesScope(
-      edges: KRowEdges.fullBleed,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Padding(
-          padding: EdgeInsets.only(bottom: bottom),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              KSheetGrip(dismissible: draggable),
-              Flexible(child: _withoutBottomInset(context, builder)),
-            ],
-          ),
+  final media = MediaQuery.of(context);
+  final keyboard = keyboardAware ? media.viewInsets.bottom : 0.0;
+  // Gesture navigation may report a larger inset than the system padding.
+  final system = keyboardAware
+      ? media.padding.bottom
+      : math.max(
+          media.padding.bottom,
+          math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
+        );
+  final content = Padding(
+    padding: EdgeInsets.only(bottom: keyboard + system + bottomGap),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        KSheetGrip(dismissible: draggable),
+        Flexible(
+          fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
+          child: _withoutBottomInset(context, builder),
         ),
-      ),
-    );
-  } else {
-    // The keyboard shrinks the room the content may use.
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    // The route's safe area leaves the bottom alone, so the content clears
-    // the system navigation area here. Zero while the keyboard covers it.
-    final system = MediaQuery.paddingOf(context).bottom;
-    final paddingBottom = keyboard + system + bottomGap;
-    final available = math.max(
-      0.0,
-      math.min(maxHeight, windowHeight) - paddingBottom,
-    );
-    content = KRowEdgesScope(
+      ],
+    ),
+  );
+  return KSheetDrag(
+    enabled: draggable,
+    child: KRowEdgesScope(
       edges: KRowEdges.fullBleed,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Padding(
-          padding: EdgeInsets.only(bottom: paddingBottom),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: available,
-              minHeight: fixedHeight ? available : 0,
+      child: fixedHeight
+          ? ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: content,
+            )
+          : KSheetExtent(
+              ceiling: stackedCap,
+              keyboard: keyboard > 0,
+              draggable: draggable,
+              child: content,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                KSheetGrip(dismissible: draggable),
-                Flexible(
-                  fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
-                  child: _withoutBottomInset(context, builder),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-  return KSheetDrag(enabled: draggable, child: content);
+    ),
+  );
 }
 
 /// The sheet has cleared the system bottom inset itself, so its content must

@@ -32,6 +32,7 @@ import 'menu_pump.dart';
 Future<LibraryHarness> _pump(
   WidgetTester tester, {
   double width = 390,
+  double height = 844,
   FakePlaybackCommands? playback,
   List<Override> overrides = const [],
 }) async {
@@ -39,7 +40,7 @@ Future<LibraryHarness> _pump(
     tester,
     initial: '/library/songs',
     width: width,
-    height: width > 1000 ? 900 : 844,
+    height: width > 1000 ? 900 : height,
     playback: playback,
     overrides: overrides,
   );
@@ -65,6 +66,20 @@ List<ModalBarrier> _dimBarriers(WidgetTester tester) => tester
 
 void main() {
   setUpAll(() => initializeDateFormatting('en'));
+
+  testWidgets('M3 song menu fits the content and caps it after rotation', (
+    tester,
+  ) async {
+    await _pump(tester, width: 360, height: 640);
+    await tester.tap(_firstMore());
+    await pumpMenu(tester);
+    final sheet = find.byType(BottomSheet);
+    expect(tester.getSize(sheet).height, 408);
+    tester.view.physicalSize = const Size(873, 393);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(sheet).height, 361);
+    expect(find.text('Playlist').hitTestable(), findsOneWidget);
+  });
 
   testWidgets(
     '1c mobile: Playlist action bar opens stacked over menu, New playlist stacks over picker, Back returns to menu, Add closes all',
@@ -93,6 +108,7 @@ void main() {
 
       // "New playlist…" stays a centred input dialog over the picker:
       // picker recedes Mochy-style (0.9) with a single dim barrier across the stack.
+      expect(tester.getSize(sheets.at(1)).height, closeTo(844 * .85, .01));
       final pickerWidthBefore = tester.getRect(sheets.at(1)).width;
       await tester.tap(find.text('New playlist…'));
       await tester.pumpAndSettle();

@@ -136,7 +136,7 @@ String _formatReplacement(Object? value) => switch (value) {
 /// Single-line warning trigger under the description in Xem thử:
 /// `⚠ N giá trị sai trong skin.json · Xem`.
 ///
-/// Opens a bottom sheet (max 82 %) on mobile or an anchored panel right under
+/// Opens a bottom sheet on mobile or an anchored panel right under
 /// the line on desktop. Esc, Back, or tapping outside closes it and returns
 /// focus to this row.
 class SkinWarningsRow extends StatefulWidget {
@@ -186,7 +186,6 @@ class _SkinWarningsRowState extends State<SkinWarningsRow> {
     }
     await showKSheet<void>(
       context,
-      maxHeightFraction: 0.82,
       maxWidth: _desktopPanelMaxWidth,
       desktopMaxHeight: KLayout.dropdownMaxHeight,
       returnFocus: _focusNode,

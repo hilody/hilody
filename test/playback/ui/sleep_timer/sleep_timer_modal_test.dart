@@ -33,6 +33,12 @@ void main() {
       expect(host.timer.state.active, isTrue);
     });
 
+    testWidgets('M3 timer uses full height at 200 percent', (tester) async {
+      await pumpSleepModal(tester, size: const Size(360, 640), textScale: 2);
+      await openSleepModal(tester);
+      expect(tester.getSize(find.byType(BottomSheet)).height, 608);
+    });
+
     testWidgets('a phone gets a bottom sheet', (tester) async {
       await pumpSleepModal(tester);
       await openSleepModal(tester);

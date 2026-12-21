@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_motion.dart';
 import 'k_busy_modal_scope.dart';
+import 'k_sheet_extent.dart';
 
 /// Drags the enclosing [BottomSheet] from anywhere in its body.
 ///
@@ -29,7 +30,17 @@ class KSheetDrag extends StatefulWidget {
   State<KSheetDrag> createState() => _KSheetDragState();
 }
 
-class _KSheetDragState extends State<KSheetDrag> {
+class _KSheetDragState extends State<KSheetDrag>
+    with SingleTickerProviderStateMixin {
+  late final _extent = KSheetExtentController(this);
+  bool _startedAboveLow = false;
+
+  @override
+  void dispose() {
+    _extent.dispose();
+    super.dispose();
+  }
+
   // One instance for the whole life: a new one on each build would make every
   // list inside replace its scroll position.
   late final ScrollPhysics _physics = _SheetScrollPhysics(
@@ -72,19 +83,25 @@ class _KSheetDragState extends State<KSheetDrag> {
   bool get _listHoldsSheet =>
       _dragging &&
       _list != null &&
-      (_sheet?.animationController?.value ?? 1) < 1;
+      ((_sheet?.animationController?.value ?? 1) < 1 || _extent.between);
 
   /// Moves the sheet by a finger delta (down is positive) and returns the part
-  /// it used. Going up only takes back what the sheet has moved down.
+  /// it used. Restore any route displacement before growing the sheet.
   double _drag(double down, {BuildContext? list}) {
     if (down == 0 || !_canDrag) return 0;
     final sheet = _sheet!;
     final controller = sheet.animationController!;
-    final used = down < 0
+    if (_dragging && !identical(list, _list)) return 0;
+    final aboveLow = _extent.aboveLow;
+    final restore = down < 0
         ? math.max(down, -(1 - controller.value) * _height)
-        : down;
+        : 0.0;
+    final resized = _extent.drag(down - restore);
+    final shift = down < 0 ? restore : down - resized;
+    final used = shift + resized;
     if (used == 0) return 0;
     if (!_dragging) {
+      _startedAboveLow = aboveLow;
       _dragging = true;
       _list = list;
       _settle++;
@@ -93,7 +110,11 @@ class _KSheetDragState extends State<KSheetDrag> {
       // Unbinds the sheet from its entry curve: it follows the finger 1:1.
       sheet.onDragStart?.call(DragStartDetails());
     }
-    controller.value -= used / _height;
+    // A single downward delta may reach low and move the route. Its
+    // translation will be painted with the new height, before the next tick.
+    if (restore != 0) controller.value -= restore / _height;
+    _height -= resized;
+    if (shift > 0) controller.value -= shift / _height;
     return used;
   }
 
@@ -104,6 +125,12 @@ class _KSheetDragState extends State<KSheetDrag> {
     if (!_canDrag) return _springBack(0);
     final sheet = _sheet!;
     final shift = (1 - sheet.animationController!.value) * _height;
+    _extent.release(
+      context,
+      shift > 0 ? 0 : velocity,
+      KSheetDrag.flingVelocity,
+    );
+    if (_startedAboveLow) return _springBack(velocity);
     final close =
         (shift > _height / 2 && velocity > -KSheetDrag.flingVelocity) ||
         (shift >= KSheetDrag.flingMinDistance &&
@@ -120,6 +147,10 @@ class _KSheetDragState extends State<KSheetDrag> {
     final controller = _sheet?.animationController;
     // A route popped under the finger is already leaving: leave it alone.
     if (controller == null || ModalRoute.of(context)?.isActive != true) return;
+    if (controller.value == 1) {
+      _sheet?.onDragEnd?.call(DragEndDetails(), isClosing: false);
+      return;
+    }
     final settle = ++_settle;
     _settling = true;
     KSpring.animateTo(
@@ -146,7 +177,10 @@ class _KSheetDragState extends State<KSheetDrag> {
   }
 
   void _pointerDown(PointerEvent _) {
-    if (_pointers++ == 0) _scrolledFirst = false;
+    if (_pointers++ == 0) {
+      _scrolledFirst = false;
+      _extent.hold();
+    }
   }
 
   void _pointerGone(PointerEvent _) {
@@ -155,7 +189,10 @@ class _KSheetDragState extends State<KSheetDrag> {
     // A list replaced under the finger (loading finished) never reports its
     // end. Runs after the recognizers, which bring the real velocity.
     scheduleMicrotask(() {
-      if (mounted && _pointers == 0) _release(0);
+      if (mounted && _pointers == 0) {
+        _release(0);
+        _extent.unhold();
+      }
     });
   }
 
@@ -207,7 +244,7 @@ class _KSheetDragState extends State<KSheetDrag> {
           child: ScrollConfiguration(
             behavior: ScrollConfiguration.of(context)
                 .copyWith(overscroll: false, physics: _physics),
-            child: widget.child,
+            child: KSheetExtentScope(controller: _extent, child: widget.child),
           ),
         ),
       ),

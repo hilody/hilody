@@ -180,7 +180,13 @@ void main() {
       ) async {
         final controller = ScrollController();
         addTearDown(controller.dispose);
-        await _open(tester, _rows(controller: controller, physics: physics));
+        await _open(
+          tester,
+          SizedBox(
+            height: 600,
+            child: _rows(controller: controller, physics: physics),
+          ),
+        );
         final top = _top(tester);
         final gap = tester.getTopLeft(find.text('row 0')).dy - top;
         final gesture = await _grab(tester, find.text('row 5'));
@@ -239,7 +245,10 @@ void main() {
     ) async {
       final controller = ScrollController();
       addTearDown(controller.dispose);
-      await _open(tester, _rows(controller: controller));
+      await _open(
+        tester,
+        SizedBox(height: 600, child: _rows(controller: controller)),
+      );
       final gesture = await _grab(tester, find.text('row 8'));
       await _move(tester, gesture, 30);
       var time = const Duration(milliseconds: 100);
@@ -483,7 +492,10 @@ void main() {
     testWidgets('on the mouse wheel and a jump to a row', (tester) async {
       final controller = ScrollController(initialScrollOffset: 30);
       addTearDown(controller.dispose);
-      await _open(tester, _rows(controller: controller));
+      await _open(
+        tester,
+        SizedBox(height: 600, child: _rows(controller: controller)),
+      );
       final top = _top(tester);
       final mouse = TestPointer(1, PointerDeviceKind.mouse);
       mouse.hover(tester.getCenter(find.text('row 5')));

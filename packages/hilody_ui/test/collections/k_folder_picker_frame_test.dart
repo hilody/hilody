@@ -67,7 +67,7 @@ void main() {
       expect(await result, isNull);
     });
 
-    testWidgets('a long level stops at 85 % of the window', (t) async {
+    testWidgets('a long level opens at 60 % of the window', (t) async {
       final long = KFolderLevel(
         id: 'long',
         title: 'Long',
@@ -75,8 +75,8 @@ void main() {
       );
       final result = await openSheet(t, FnSource((_) => long));
       // The sheet also holds the grip and the bottom gap.
-      expect(t.getSize(_body).height, lessThanOrEqualTo(800 * 0.85));
-      expect(t.getSize(_body).height, greaterThan(800 * 0.6));
+      expect(t.getSize(find.byType(BottomSheet)).height, 800 * 0.6);
+      expect(t.getSize(_body).height, 800 * 0.6 - 24 - 8);
       await t.tap(find.text('Cancel'));
       await t.pumpAndSettle();
       expect(await result, isNull);
