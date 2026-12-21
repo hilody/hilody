@@ -3,6 +3,8 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart' hide TrackEdits;
 import '../../../database/track_snapshot_batch.dart';
+import '../../../foundation/path/posix_path.dart';
+import '../../../media/domain/library_keys.dart';
 import '../../../storage/domain/local_folder_listing.dart';
 import '../../domain/scan/lrc_match.dart';
 import '../../domain/scan/read_rules.dart';
@@ -221,13 +223,58 @@ Future<WriteOutcome> writeBatch(
       if (!local) ...freshUids.values,
     ]);
 
-    final resolvedSnapshots = <BuiltTrack>[];
+    // A placeholder or failed read has no authoritative base. Keep existing
+    // tags and child rows when a previous successful read has no cached source.
+    final checkUids = <String>{
+      for (final item in items)
+        if (item is PendingSnapshotWrite &&
+            (item.input.read.fields == null || item.input.read.error != null))
+          if (liveUids[item.input.locator] case final uid?)
+            if (editsByUid[uid] case UsableTrackEdit(source: null)) uid,
+    };
+    final keep = <String, Track>{
+      if (checkUids.isNotEmpty)
+        for (final track in await (db.select(
+          db.tracks,
+        )..where((t) => t.uid.isIn(checkUids))).get())
+          if (track.tagsVersion > 0) track.uid: track,
+    };
+    final resolvedSnapshots = <BuiltTrack?>[];
     final rows = <TracksCompanion>[];
     for (final item in items) {
       switch (item) {
         case PendingSnapshotWrite(:final input):
           final uid = liveUids[input.locator] ?? freshUids[input.locator]!;
           final storedEdit = editsByUid[uid];
+          final previous = keep[uid];
+          if (previous != null &&
+              (input.read.fields == null || input.read.error != null)) {
+            rows.add(
+              TracksCompanion(
+                uid: Value(uid),
+                sourceId: Value(sourceId),
+                locator: Value(input.locator),
+                relPath: Value(input.relPath),
+                mtimeMs: Value(input.mtimeMs),
+                sizeBytes: Value(input.sizeBytes),
+                revision: Value(input.revision),
+                nameKey: Value(groupKey(fileStemOf(input.locator))),
+                title: Value(previous.title),
+                titleSearch: Value(previous.titleSearch),
+                tagsVersion: const Value(0),
+                scanError: Value(input.read.error?.kind),
+                coverKey: input.clearCoverKey
+                    ? const Value(null)
+                    : const Value.absent(),
+                coverScanVersion: const Value(0),
+                coverError: const Value(null),
+                addedAt: Value(previous.addedAt),
+                updatedAt: Value(input.now),
+              ),
+            );
+            resolvedSnapshots.add(null);
+            continue;
+          }
           final merged = await mergeTrackEditInTx(
             db,
             storedEdit: storedEdit,
@@ -287,7 +334,13 @@ Future<WriteOutcome> writeBatch(
       switch (item) {
         case PendingSnapshotWrite():
           final built = resolvedSnapshots[snapIdx];
+          final row = rows[snapIdx];
           final id = written[snapIdx++];
+          if (built == null) {
+            ids.add(id);
+            albumBaseTitleKeys.add(keep[row.uid.value]!.albumBaseTitleKey);
+            continue;
+          }
           // A locator listed twice in one batch upserts the same id again:
           // its rows exist by then.
           final fresh = id > maxBefore && !ids.contains(id);

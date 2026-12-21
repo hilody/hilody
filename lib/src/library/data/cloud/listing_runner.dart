@@ -446,7 +446,7 @@ class ListingRunner {
     final edits = await readTrackEditsByUids(db, [
       for (final e in entries)
         if (previous[e.locator] case final old?)
-          if (old.revision != remoteRevision(e) ||
+          if (old.revision == remoteRevision(e) &&
               fileStemOf(old.locator) != fileStemOf(e.locator))
             old.uid,
     ]);
@@ -477,27 +477,6 @@ class ListingRunner {
           );
         }
         continue;
-      }
-      final edit = edits[old?.uid];
-      if (old != null && edit is UsableTrackEdit && edit.source == null) {
-        // Keep enriched columns until the new revision has been read.
-        final kept = await db.customUpdate(
-          "UPDATE tracks SET revision=?,mtime_ms=?,size_bytes=?,name_key=?,"
-          "tags_version=0,scan_error=NULL,cover_key=NULL,cover_scan_version=0,"
-          "cover_error=NULL,status='present',missing_since=NULL,"
-          "lib=(excluded_at IS NULL AND dup_hidden=0),updated_at=? "
-          "WHERE id=? AND tags_version>0",
-          variables: [
-            Variable(revision),
-            Variable<int>(e.modifiedAt?.millisecondsSinceEpoch),
-            Variable<int>(e.size),
-            Variable(groupKey(fileStemOf(path))),
-            Variable(now),
-            Variable(old.id),
-          ],
-          updates: {db.tracks},
-        );
-        if (kept > 0) continue;
       }
       items.add(
         PendingSnapshotWrite(

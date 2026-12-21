@@ -282,6 +282,55 @@ void main() {
     });
   });
 
+  test(
+    'failed read without cached source keeps previous artist and album',
+    () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final folder = await addScanFolder(db);
+      final reader = FakeTagReader()
+        ..byName['keep.flac'] = tagged(
+          'Original',
+          fields: const TagFields(
+            title: 'Original',
+            artists: ['Band'],
+            album: 'Record',
+          ),
+        );
+      await runTagPass(
+        folder,
+        SourceListing(files: [listed('keep.flac', mtime: 1)]),
+        passDeps(db, reader),
+      );
+      final before = await trackAt(db, folder.sourceId, 'keep.flac');
+      await upsertTrackEdit(
+        db,
+        trackUid: before.uid,
+        edits: TrackEdits({TrackEditField.comment: 'Saved'}),
+        sourceKind: TrackEditSourceKind.file,
+        now: 1,
+      );
+      reader.byName['keep.flac'] = failed('corrupt', transient: false);
+      await runTagPass(
+        folder,
+        SourceListing(files: [listed('keep.flac', mtime: 2)]),
+        passDeps(db, reader),
+      );
+      final after = await trackAt(db, folder.sourceId, 'keep.flac');
+      expect(
+        (
+          after.title,
+          after.artist,
+          after.album,
+          after.tagsVersion,
+          after.scanError,
+        ),
+        ('Original', 'Band', 'Record', 0, 'corrupt'),
+      );
+      expect((await db.select(db.trackArtists).getSingle()).artistName, 'Band');
+    },
+  );
+
   group('retry, identity, and playlist import boundaries', () {
     test(
       'writeBatchSafely per-item retry merges edits and updates source',
