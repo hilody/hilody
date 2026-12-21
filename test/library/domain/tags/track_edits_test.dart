@@ -8,6 +8,16 @@ import 'package:hilody/src/library/domain/tags/track_edits.dart';
 
 void main() {
   group('TrackEdits codec', () {
+    test('rejects corrupt descriptions beyond the absolute cap but reads old edits', () {
+      String raw(int count) => jsonEncode({'v': 1, 'description': 'x' * count});
+      expect(decodeTrackEdits(raw(4060)), isA<TrackEditsDecoded>());
+      expect(decodeTrackEdits(raw(4096)), isA<TrackEditsUnusable>());
+      expect(
+        encodeExtraTags(description: 'x' * 4096, editedDescription: true),
+        isNull,
+      );
+    });
+
     test('description budget counts retained dates and online refs', () {
       final existing = jsonEncode({'v': 1, 'releaseDate': '2025-01-01'});
       final edits = TrackEdits({TrackEditField.description: 'x' * 3500});

@@ -1092,7 +1092,15 @@ class BrowseTrackWriter {
       }
       builtTracks.add(
         isWebDav
-            ? _buildWebDavRow(item, source, now, rules, overrideFields: fields)
+            ? _buildWebDavRow(
+                item,
+                source,
+                now,
+                rules,
+                overrideFields: fields,
+                editedDescription:
+                    edit is UsableTrackEdit && edit.editsDescription,
+              )
             : _buildSubsonicBrowseRow(
                 item,
                 source,
@@ -1297,10 +1305,11 @@ class BrowseTrackWriter {
     int now,
     LibraryReadRules? rules, {
     TagFields? overrideFields,
+    required bool editedDescription,
   }) {
     return buildSnapshotRow(
       overrideFields: overrideFields,
-      editedDescription: overrideFields?.description != null,
+      editedDescription: editedDescription,
       sourceId: source.id,
       sourceUid: source.uid,
       locator: item.locator,

@@ -420,6 +420,13 @@ TrackEditsDecodeResult decodeTrackEdits(String raw) {
     }
     fields[field] = value as String?;
   }
+  // A legacy override may predate the reserve but must fit on its own.
+  final description = _cleanText(fields[TrackEditField.description]);
+  if (description != null &&
+      encodeExtraTags(description: description, editedDescription: true) ==
+          null) {
+    return const TrackEditsUnusable('description exceeds extra_tags size cap');
+  }
   return TrackEditsDecoded(TrackEdits(fields));
 }
 

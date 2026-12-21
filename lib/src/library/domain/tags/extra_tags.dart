@@ -238,7 +238,8 @@ String? encodeExtraTags({
     final full = encodeWith(text);
     if (utf8.encode(full).length <= extraTagsMaxBytes) return full;
     // Legacy edits may predate the reserve. Keep the edit ahead of new tags.
-    return _json(description: text);
+    final alone = _json(description: text);
+    return utf8.encode(alone).length <= extraTagsMaxBytes ? alone : null;
   }
   return _fitDescription(text, hasOther: hasOther, encodeWith: encodeWith);
 }
