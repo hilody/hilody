@@ -94,17 +94,15 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
   final context = genre
       ? genrePlayContext(data.key!, data.name)
       : languagePlayContext(data.key, data.name);
-  final artistCount = data.albums
-      .map((a) => a.artist)
-      .whereType<String>()
-      .where((a) => a.isNotEmpty)
-      .toSet()
-      .length;
+  // A Various Artists album names no artist: then the count is unknown, and
+  // the line leaves it out.
+  final artists = {for (final a in data.albums) a.artist ?? ''};
   final subtitle = genre
       ? data.albums.isEmpty
             ? l10n.libraryMenuNoAlbum
             : [
-                l10n.libraryArtistCount(artistCount),
+                if (!artists.contains(''))
+                  l10n.libraryArtistCount(artists.length),
                 l10n.libraryAlbumCount(albumDestinations.length),
               ].join(' · ')
       : (data.key == null ? l10n.libraryLanguageNoTag : '');
