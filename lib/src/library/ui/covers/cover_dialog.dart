@@ -207,22 +207,32 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
     );
     // The Scaffold is only a host for the snack bars: it sits over the
     // content, takes no pointer input and paints nothing.
-    return ScaffoldMessenger(
-      key: _inner,
-      child: Stack(
-        // The column needs the sheet's kept (minimum) height.
-        fit: StackFit.passthrough,
-        children: [
-          column,
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: Scaffold(
-                backgroundColor: Colors.transparent,
-                body: SizedBox.shrink(),
+    return KSheetDiscardGuard(
+      needed: s.changed && !s.saving,
+      ask: () => confirmAction(
+        context,
+        title: widget.texts.discardTitle,
+        confirmLabel: widget.texts.discardConfirm,
+        cancelLabel: widget.texts.discardKeep,
+        destructive: true,
+      ),
+      child: ScaffoldMessenger(
+        key: _inner,
+        child: Stack(
+          // The column needs the sheet's kept (minimum) height.
+          fit: StackFit.passthrough,
+          children: [
+            column,
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: Scaffold(
+                  backgroundColor: Colors.transparent,
+                  body: SizedBox.shrink(),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

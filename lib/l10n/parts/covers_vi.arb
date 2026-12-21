@@ -180,5 +180,8 @@
   "coverLinuxDialogLabel": "Ảnh",
   "@coverLinuxDialogLabel": {
     "description": "Filter label of the Linux file dialog."
-  }
+  },
+  "coverDiscardTitle": "Bỏ thay đổi?",
+  "coverDiscardKeep": "Chọn tiếp",
+  "coverDiscardConfirm": "Bỏ"
 }
