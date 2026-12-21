@@ -32,6 +32,59 @@ class _StatefulSearchHeaderState extends State<_StatefulSearchHeader> {
 
 void main() {
   testWidgets(
+    'F4-3 replacing equal-length data clears anchor across pin changes until scrolling',
+    (t) async {
+      Widget build(int version, double height) => MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            height: height,
+            child: KSheetPinnedLayout(
+              dataVersion: version,
+              header: const SizedBox(height: 80),
+              pinnedBuilder: (_, controller) => ListView.builder(
+                controller: controller,
+                itemExtent: 48,
+                itemCount: 30,
+                itemBuilder: (_, i) => Text('row $version $i'),
+              ),
+              unpinnedSliversBuilder: (_) => [
+                SliverFixedExtentList.builder(
+                  itemExtent: 48,
+                  itemCount: 30,
+                  itemBuilder: (_, i) => Text('row $version $i'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      ScrollPosition position() =>
+          t.state<ScrollableState>(find.byType(Scrollable)).position;
+      Future<void> pump(int version, double height) async {
+        await t.pumpWidget(build(version, height));
+        await t.pumpAndSettle();
+      }
+
+      await pump(1, 500);
+      position().jumpTo(position().maxScrollExtent);
+      await t.pumpAndSettle();
+      await pump(2, 500);
+      expect(position().pixels, closeTo(1020, .1));
+      await pump(2, 150);
+      expect(find.byType(CustomScrollView), findsOneWidget);
+      // Keep the same centre row, accounting for the newly scrolling header.
+      expect(position().pixels, closeTo(1020 + (420 - 150) / 2 + 80, .1));
+      expect(find.text('row 2 29').hitTestable(), findsNothing);
+      position().jumpTo(position().maxScrollExtent);
+      await t.pumpAndSettle();
+      await pump(2, 500);
+      await pump(2, 150);
+      expect(position().pixels, closeTo(1370, .1));
+      expect(find.text('row 2 29').hitTestable(), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'F3-11 replacing same-size data releases the bottom anchor without a remount',
     (tester) async {
       Widget build(int generation, double height) => MaterialApp(

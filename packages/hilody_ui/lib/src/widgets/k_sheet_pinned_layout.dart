@@ -146,11 +146,10 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
     final pos = from.position;
     if (!pos.hasContentDimensions || !pos.hasViewportDimension) return 0;
     final oldOffset = pos.pixels;
-    final atBottom =
-        _anchoredAtBottom ||
-        (pos.maxScrollExtent > 0 && oldOffset >= pos.maxScrollExtent - 1.0);
+    // Equal-length replacement data can leave the old pixels exactly at
+    // the end. Only a scroll may restore the anchor after a version change.
     if (toPinned) {
-      if (atBottom) {
+      if (_anchoredAtBottom) {
         return math.max(
           0.0,
           pos.maxScrollExtent + pos.viewportDimension - newViewportHeight,
@@ -162,7 +161,7 @@ class _KSheetPinnedLayoutState extends State<KSheetPinnedLayout> {
       final delta = pos.viewportDimension - newListViewport;
       return math.max(0.0, listOffset + delta * 0.5);
     }
-    if (atBottom) {
+    if (_anchoredAtBottom) {
       return math.max(
         0.0,
         pos.maxScrollExtent +
