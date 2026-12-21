@@ -31,6 +31,34 @@ class KSheetDrag extends StatefulWidget {
   State<KSheetDrag> createState() => _KSheetDragState();
 }
 
+/// Internal bridge used by [KSheetDiscardGuard] to intercept a drag dismissal.
+class KSheetDiscardScope extends InheritedWidget {
+  const KSheetDiscardScope({
+    super.key,
+    required this.register,
+    required super.child,
+  });
+
+  final VoidCallback Function({
+    required bool Function() needed,
+    required Future<bool> Function() ask,
+  })
+  register;
+
+  static KSheetDiscardScope? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<KSheetDiscardScope>();
+
+  @override
+  bool updateShouldNotify(KSheetDiscardScope oldWidget) => false;
+}
+
+class _DiscardEntry {
+  _DiscardEntry({required this.needed, required this.ask});
+  final bool Function() needed;
+  final Future<bool> Function() ask;
+  bool asking = false;
+}
+
 class _KSheetDragState extends State<KSheetDrag>
     with SingleTickerProviderStateMixin {
   late final _extent = KSheetExtentController(this);
@@ -68,6 +96,7 @@ class _KSheetDragState extends State<KSheetDrag>
   /// Outdates the callback of a spring the finger caught or a newer one.
   int _settle = 0;
   bool _settling = false;
+  _DiscardEntry? _discard;
 
   BottomSheet? get _sheet =>
       context.findAncestorWidgetOfExactType<BottomSheet>();
@@ -80,6 +109,7 @@ class _KSheetDragState extends State<KSheetDrag>
         controller.status != AnimationStatus.reverse &&
         // Still opening: grabbing it would stop it halfway.
         (_dragging || _settling || !controller.isAnimating) &&
+        !(_discard?.asking ?? false) &&
         !KBusyModalScope.isBusyNow(context) &&
         (ModalRoute.of(context)?.isCurrent ?? false);
   }
@@ -144,10 +174,29 @@ class _KSheetDragState extends State<KSheetDrag>
             velocity > KSheetDrag.flingVelocity &&
             !(_list != null && _scrolledFirst));
     if (!close) return _springBack(velocity);
+    final discard = _discard;
+    if (discard != null && discard.needed() && !discard.asking) {
+      discard.asking = true;
+      _springBack(velocity);
+      unawaited(_askDiscard(discard));
+      return;
+    }
     sheet.onDragEnd?.call(DragEndDetails(), isClosing: true);
     // Not maybePop: a body with its own Back levels (folder picker) would go
     // one level up instead of closing.
     Navigator.of(context).pop();
+  }
+
+  Future<void> _askDiscard(_DiscardEntry discard) async {
+    final answer = await discard.ask();
+    discard.asking = false;
+    if (!mounted || _discard != discard || !discard.needed()) return;
+    final route = ModalRoute.of(context);
+    if (answer &&
+        route?.isCurrent == true &&
+        !KBusyModalScope.isBusyNow(context)) {
+      Navigator.of(context).pop();
+    }
   }
 
   /// Nothing may be dragged any more: to the nearest stop, never closing.
@@ -259,34 +308,43 @@ class _KSheetDragState extends State<KSheetDrag>
         onNotification: _onScroll,
         child: _SheetHeight(
           onHeight: (height) => _height = height,
-          child: RawGestureDetector(
-            behavior: HitTestBehavior.translucent,
-            excludeFromSemantics: true,
-            gestures: {
-              if (widget.enabled)
-                VerticalDragGestureRecognizer:
-                    GestureRecognizerFactoryWithHandlers<
-                      VerticalDragGestureRecognizer
-                    >(
-                      () => VerticalDragGestureRecognizer(debugOwner: this),
-                      (recognizer) => recognizer
-                        ..onlyAcceptDragOnThreshold = true
-                        ..onUpdate = (details) {
-                          _drag(details.primaryDelta ?? 0);
-                        }
-                        ..onEnd = (details) {
-                          if (_list == null) {
-                            _release(details.primaryVelocity ?? 0);
-                          }
-                        },
-                    ),
+          child: KSheetDiscardScope(
+            register: ({required needed, required ask}) {
+              final entry = _DiscardEntry(needed: needed, ask: ask);
+              _discard = entry;
+              return () {
+                if (identical(_discard, entry)) _discard = null;
+              };
             },
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context)
-                  .copyWith(overscroll: false, physics: _physics),
-              child: KSheetExtentScope(
-                controller: _extent,
-                child: widget.child,
+            child: RawGestureDetector(
+              behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              gestures: {
+                if (widget.enabled)
+                  VerticalDragGestureRecognizer:
+                      GestureRecognizerFactoryWithHandlers<
+                        VerticalDragGestureRecognizer
+                      >(
+                        () => VerticalDragGestureRecognizer(debugOwner: this),
+                        (recognizer) => recognizer
+                          ..onlyAcceptDragOnThreshold = true
+                          ..onUpdate = (details) {
+                            _drag(details.primaryDelta ?? 0);
+                          }
+                          ..onEnd = (details) {
+                            if (_list == null) {
+                              _release(details.primaryVelocity ?? 0);
+                            }
+                          },
+                      ),
+              },
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context)
+                    .copyWith(overscroll: false, physics: _physics),
+                child: KSheetExtentScope(
+                  controller: _extent,
+                  child: widget.child,
+                ),
               ),
             ),
           ),

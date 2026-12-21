@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart';
@@ -113,6 +115,41 @@ Future<void> _restAndUp(WidgetTester tester, TestGesture gesture) async {
 
 void main() {
   group('plain body', () {
+    testWidgets('guard springs back and asks once before closing', (
+      tester,
+    ) async {
+      final answer = Completer<bool>();
+      var asks = 0;
+      await _open(
+        tester,
+        KSheetDiscardGuard(
+          needed: true,
+          ask: () {
+            asks++;
+            return answer.future;
+          },
+          child: const SizedBox(height: 360, child: Text('guarded body')),
+        ),
+      );
+      final top = _top(tester);
+      final gesture = await _grab(tester, find.text('guarded body'));
+      await _move(tester, gesture, 300);
+      await _restAndUp(tester, gesture);
+      await tester.pump();
+      expect(asks, 1);
+      expect(_pops, 0);
+      await tester.pumpAndSettle();
+      expect(_top(tester), closeTo(top, .5));
+      final second = await _grab(tester, find.text('guarded body'));
+      await _move(tester, second, 300);
+      await _restAndUp(tester, second);
+      await tester.pump();
+      expect(asks, 1);
+      answer.complete(true);
+      await tester.pumpAndSettle();
+      expect(_pops, 1);
+    }, variant: _both);
+
     testWidgets('follows the finger 1:1 both ways and springs back', (
       tester,
     ) async {
