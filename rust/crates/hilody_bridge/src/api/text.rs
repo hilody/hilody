@@ -161,6 +161,13 @@ pub fn dictionary_format_version() -> u32 {
     ja::DICTIONARY_FORMAT_VERSION
 }
 
+/// Dictionary availability is sampled under the same read lock as the lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadingBatchDto {
+    pub lines: Vec<Option<LineReadingDto>>,
+    pub used_dictionary: bool,
+}
+
 /// Transliterates `texts` in `lang` on the `interactive` worker pool.
 ///
 /// Returns one entry per input line in the same order (`None` when a line has
@@ -170,7 +177,7 @@ pub fn romanize_lines(
     texts: Vec<String>,
     lang: TextLangDto,
     job: &RomanizeJob,
-) -> Result<Vec<Option<LineReadingDto>>, NativeError> {
+) -> Result<ReadingBatchDto, NativeError> {
     let cancel = job.cancel.clone();
     run_on_interactive(move || {
         if cancel.is_cancelled() {
@@ -188,10 +195,14 @@ pub fn romanize_lines(
                 true,
             ));
         }
-        Ok(readings
-            .into_iter()
-            .map(|opt| opt.map(Into::into))
-            .collect())
+        Ok(ReadingBatchDto {
+            used_dictionary: readings.used_dictionary,
+            lines: readings
+                .lines
+                .into_iter()
+                .map(|opt| opt.map(Into::into))
+                .collect(),
+        })
     })
 }
 
@@ -238,6 +249,8 @@ mod tests {
             "🎵 보고 싶다".to_string(),
         ];
         let out = romanize_lines(texts, TextLangDto::Ko, &RomanizeJob::new()).expect("romanize ko");
+        assert!(!out.used_dictionary);
+        let out = out.lines;
         assert_eq!(out.len(), 3);
 
         let first = out[0].as_ref().expect("korean reading");
@@ -285,7 +298,7 @@ mod tests {
         )
         .expect("kana fallback");
         assert_eq!(
-            ja[0].as_ref().and_then(|r| r.text.as_deref()),
+            ja.lines[0].as_ref().and_then(|r| r.text.as_deref()),
             Some("夜空no星")
         );
 
@@ -295,7 +308,8 @@ mod tests {
             &RomanizeJob::new(),
         )
         .expect("zh stub");
-        assert_eq!(zh, vec![None]);
+        assert!(!ja.used_dictionary);
+        assert_eq!(zh.lines, vec![None]);
     }
 
     #[test]

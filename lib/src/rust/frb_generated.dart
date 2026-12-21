@@ -152,7 +152,7 @@ abstract class RustLibApi extends BaseApi {
 
   void crateApiPluginRuntimeResetPluginRuntime();
 
-  Future<List<LineReadingDto?>> crateApiTextRomanizeLines({
+  Future<ReadingBatchDto> crateApiTextRomanizeLines({
     required List<String> texts,
     required TextLangDto lang,
     required RomanizeJob job,
@@ -776,7 +776,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "reset_plugin_runtime", argNames: []);
 
   @override
-  Future<List<LineReadingDto?>> crateApiTextRomanizeLines({
+  Future<ReadingBatchDto> crateApiTextRomanizeLines({
     required List<String> texts,
     required TextLangDto lang,
     required RomanizeJob job,
@@ -799,7 +799,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_list_opt_box_autoadd_line_reading_dto,
+          decodeSuccessData: sse_decode_reading_batch_dto,
           decodeErrorData: sse_decode_native_error,
         ),
         constMeta: kCrateApiTextRomanizeLinesConstMeta,
@@ -1848,6 +1848,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       chunk: dco_decode_list_prim_u_8_strict(arr[5]),
       done: dco_decode_bool(arr[6]),
       sends: dco_decode_u_32(arr[7]),
+    );
+  }
+
+  @protected
+  ReadingBatchDto dco_decode_reading_batch_dto(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return ReadingBatchDto(
+      lines: dco_decode_list_opt_box_autoadd_line_reading_dto(arr[0]),
+      usedDictionary: dco_decode_bool(arr[1]),
     );
   }
 
@@ -2989,6 +3001,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       chunk: var_chunk,
       done: var_done,
       sends: var_sends,
+    );
+  }
+
+  @protected
+  ReadingBatchDto sse_decode_reading_batch_dto(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_lines = sse_decode_list_opt_box_autoadd_line_reading_dto(
+      deserializer,
+    );
+    var var_usedDictionary = sse_decode_bool(deserializer);
+    return ReadingBatchDto(
+      lines: var_lines,
+      usedDictionary: var_usedDictionary,
     );
   }
 
@@ -4140,6 +4165,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_list_prim_u_8_strict(self.chunk, serializer);
     sse_encode_bool(self.done, serializer);
     sse_encode_u_32(self.sends, serializer);
+  }
+
+  @protected
+  void sse_encode_reading_batch_dto(
+    ReadingBatchDto self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_opt_box_autoadd_line_reading_dto(self.lines, serializer);
+    sse_encode_bool(self.usedDictionary, serializer);
   }
 
   @protected

@@ -17,11 +17,22 @@ enum ReadingLang {
   bool get needsDictionary => this == ReadingLang.ja || this == ReadingLang.zh;
 }
 
+/// All readings share the same dictionary snapshot. Korean and kana-only
+/// fallback batches have [usedDictionary] set to false.
+class ReadingBatch {
+  const ReadingBatch({required this.lines, required this.usedDictionary});
+
+  static const empty = ReadingBatch(lines: {}, usedDictionary: false);
+
+  final Map<String, LineReading> lines;
+  final bool usedDictionary;
+}
+
 /// On-device romanizer / furigana / pinyin engine contract.
 abstract interface class Romanizer {
   /// Produces readings for [texts] in [lang], keyed by the exact input string.
   /// Lines without a reading are omitted from the returned map.
-  Future<Map<String, LineReading>> read(
+  Future<ReadingBatch> read(
     List<String> texts,
     ReadingLang lang, {
     CancelToken? cancel,

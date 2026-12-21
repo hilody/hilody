@@ -17,13 +17,20 @@ void main() {
         romanizeLinesFn: (texts, lang, {cancel}) async {
           calls++;
           expect(lang, TextLangDto.ja);
-          return const [LineReadingDto(ruby: [], text: '夜空no星', segments: [])];
+          return const ReadingBatchDto(
+            usedDictionary: true,
+            lines: [LineReadingDto(ruby: [], text: 'yozorano星', segments: [])],
+          );
         },
       );
 
       final ja = await romanizer.read(const ['夜空の星'], ReadingLang.ja);
-      expect(ja['夜空の星']?.text, '夜空no星');
-      expect(await romanizer.read(const ['你好世界'], ReadingLang.zh), isEmpty);
+      expect(ja.usedDictionary, isTrue);
+      expect(ja.lines['夜空の星']?.text, 'yozorano星');
+      expect(
+        (await romanizer.read(const ['你好世界'], ReadingLang.zh)).lines,
+        isEmpty,
+      );
       expect(calls, 1);
     });
 
@@ -37,22 +44,25 @@ void main() {
           romanizeLinesFn: (texts, lang, {cancel}) async {
             sentTexts = texts;
             sentLang = lang;
-            return const [
-              LineReadingDto(
-                ruby: [],
-                text: 'saranghae',
-                segments: [
-                  ReadingSegmentDto(
-                    srcStart: 0,
-                    srcEnd: 3,
-                    readStart: 0,
-                    readEnd: 9,
-                  ),
-                ],
-              ),
-              null,
-              LineReadingDto(ruby: [], text: '   ', segments: []),
-            ];
+            return const ReadingBatchDto(
+              usedDictionary: false,
+              lines: [
+                LineReadingDto(
+                  ruby: [],
+                  text: 'saranghae',
+                  segments: [
+                    ReadingSegmentDto(
+                      srcStart: 0,
+                      srcEnd: 3,
+                      readStart: 0,
+                      readEnd: 9,
+                    ),
+                  ],
+                ),
+                null,
+                LineReadingDto(ruby: [], text: '   ', segments: []),
+              ],
+            );
           },
         );
 
@@ -65,7 +75,8 @@ void main() {
 
         expect(sentLang, TextLangDto.ko);
         expect(sentTexts, const ['사랑해', 'English only', 'blank']);
-        expect(result, {
+        expect(result.usedDictionary, isFalse);
+        expect(result.lines, {
           '사랑해': const LineReading(
             text: 'saranghae',
             segments: [
@@ -80,25 +91,29 @@ void main() {
       'sanitizes out-of-bounds segments from bridge without throwing',
       () async {
         final romanizer = RomanizerNative(
-          romanizeLinesFn: (texts, lang, {cancel}) async => const [
-            LineReadingDto(
-              ruby: [],
-              text: 'bogo',
-              segments: [
-                ReadingSegmentDto(
-                  srcStart: 0,
-                  srcEnd: 99,
-                  readStart: 0,
-                  readEnd: 4,
-                ),
-              ],
-            ),
-          ],
+          romanizeLinesFn: (texts, lang, {cancel}) async =>
+              const ReadingBatchDto(
+                usedDictionary: false,
+                lines: [
+                  LineReadingDto(
+                    ruby: [],
+                    text: 'bogo',
+                    segments: [
+                      ReadingSegmentDto(
+                        srcStart: 0,
+                        srcEnd: 99,
+                        readStart: 0,
+                        readEnd: 4,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
         );
 
         final result = await romanizer.read(const ['보고'], ReadingLang.ko);
-        expect(result['보고']?.text, 'bogo');
-        expect(result['보고']?.segments, isEmpty);
+        expect(result.lines['보고']?.text, 'bogo');
+        expect(result.lines['보고']?.segments, isEmpty);
       },
     );
 
@@ -107,7 +122,7 @@ void main() {
       final romanizer = RomanizerNative(
         romanizeLinesFn: (texts, lang, {cancel}) async {
           calls++;
-          return const [];
+          return const ReadingBatchDto(lines: [], usedDictionary: false);
         },
       );
 
@@ -118,7 +133,7 @@ void main() {
         cancel: cancel,
       );
 
-      expect(result, isEmpty);
+      expect(result, ReadingBatch.empty);
       expect(calls, 0);
     });
 
@@ -136,12 +151,12 @@ void main() {
         );
 
         final result = await romanizer.read(const ['사랑해'], ReadingLang.ko);
-        expect(result, isEmpty);
+        expect(result, ReadingBatch.empty);
       },
     );
 
     test('drops results if cancelled while bridge call is in flight', () async {
-      final completer = Completer<List<LineReadingDto?>>();
+      final completer = Completer<ReadingBatchDto>();
       final cancel = CancelToken();
 
       final romanizer = RomanizerNative(
@@ -154,11 +169,14 @@ void main() {
         cancel: cancel,
       );
       cancel.cancel();
-      completer.complete(const [
-        LineReadingDto(ruby: [], text: 'saranghae', segments: []),
-      ]);
+      completer.complete(
+        const ReadingBatchDto(
+          usedDictionary: true,
+          lines: [LineReadingDto(ruby: [], text: 'saranghae', segments: [])],
+        ),
+      );
 
-      expect(await future, isEmpty);
+      expect(await future, ReadingBatch.empty);
     });
 
     test('rethrows non-cancelled NativeError', () async {

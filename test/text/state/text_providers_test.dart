@@ -23,7 +23,8 @@ void main() {
           '夜空の星',
           '바람이 불어',
         ], ReadingLang.ja);
-        expect(readings, isEmpty);
+        expect(readings.lines, isEmpty);
+        expect(readings.usedDictionary, isFalse);
       },
     );
 

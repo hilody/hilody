@@ -35,6 +35,7 @@ impl Drop for Fixture {
 
 fn read(line: &str) -> LineReadingOut {
     read_lines(&[line.into()], Lang::Ja, &Cancel::new())
+        .lines
         .remove(0)
         .expect("Japanese reading")
 }
@@ -46,6 +47,7 @@ fn japanese_song_and_unloaded_fallback() {
     let fixture = Fixture::new("song");
     load_dictionary(&fixture.path()).expect("load IPADIC");
 
+    assert!(read_lines(&["君".into()], Lang::Ja, &Cancel::new()).used_dictionary);
     let mut failures = Vec::new();
     for case in include_str!("fixtures/japanese.tsv").lines() {
         let fields: Vec<_> = case.split('\t').collect();

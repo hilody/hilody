@@ -9,7 +9,7 @@ import 'error.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `run_on_interactive`, `verify_with_key`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `default`, `from`, `from`, `from`, `from`
 
 /// Load an immutable, unpacked IPADIC directory on the interactive pool.
@@ -29,7 +29,7 @@ int dictionaryFormatVersion() =>
 /// Returns one entry per input line in the same order (`None` when a line has
 /// no reading or fails). Returns a transient `Cancelled` error when `job` is
 /// cancelled before or during the batch.
-Future<List<LineReadingDto?>> romanizeLines({
+Future<ReadingBatchDto> romanizeLines({
   required List<String> texts,
   required TextLangDto lang,
   required RomanizeJob job,
@@ -72,6 +72,25 @@ class LineReadingDto {
           ruby == other.ruby &&
           text == other.text &&
           segments == other.segments;
+}
+
+/// Dictionary availability is sampled under the same read lock as the lines.
+class ReadingBatchDto {
+  final List<LineReadingDto?> lines;
+  final bool usedDictionary;
+
+  const ReadingBatchDto({required this.lines, required this.usedDictionary});
+
+  @override
+  int get hashCode => lines.hashCode ^ usedDictionary.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ReadingBatchDto &&
+          runtimeType == other.runtimeType &&
+          lines == other.lines &&
+          usedDictionary == other.usedDictionary;
 }
 
 /// Alignment between `[src_start, src_end)` of the input line and

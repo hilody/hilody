@@ -52,16 +52,27 @@ pub struct LineReadingOut {
     pub segments: Vec<SegmentOut>,
 }
 
+/// Snapshot of one batch. Only a loaded Japanese engine uses a dictionary.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ReadingBatch {
+    pub lines: Vec<Option<LineReadingOut>>,
+    pub used_dictionary: bool,
+}
+
 /// Produces transliteration readings for each line in `texts` for `lang`.
 ///
 /// Checks `cancel` between lines; once cancelled, remaining lines are left as
 /// `None` without processing them. A failure or unexpected panic while reading
 /// a single line yields `None` for that line rather than aborting the batch.
-pub fn read_lines(texts: &[String], lang: Lang, cancel: &Cancel) -> Vec<Option<LineReadingOut>> {
-    match lang {
-        Lang::Ja => ja::read_lines(texts, cancel),
+pub fn read_lines(texts: &[String], lang: Lang, cancel: &Cancel) -> ReadingBatch {
+    let lines = match lang {
+        Lang::Ja => return ja::read_lines(texts, cancel),
         Lang::Ko => read_lines_with(texts, cancel, ko::romanize_line),
         Lang::Zh => read_lines_with(texts, cancel, |_| None),
+    };
+    ReadingBatch {
+        lines,
+        used_dictionary: false,
     }
 }
 
@@ -94,7 +105,7 @@ mod tests {
     #[test]
     fn read_lines_preserves_batch_length() {
         let texts = vec!["hello".to_string(), "".to_string(), "사랑해".to_string()];
-        let out = read_lines(&texts, Lang::Ja, &Cancel::new());
+        let out = read_lines(&texts, Lang::Ja, &Cancel::new()).lines;
         assert_eq!(out.len(), 3);
         assert!(out.iter().all(Option::is_none));
     }

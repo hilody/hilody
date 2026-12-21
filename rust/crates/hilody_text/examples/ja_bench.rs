@@ -20,7 +20,7 @@ fn main() -> Result<(), String> {
     }
     let load = start.elapsed();
     let start = Instant::now();
-    let out = read_lines(&lines, Lang::Ja, &Cancel::new());
+    let out = read_lines(&lines, Lang::Ja, &Cancel::new()).lines;
     let elapsed = start.elapsed();
     let mut stdout = io::stdout().lock();
     for (source, reading) in lines.iter().zip(out) {

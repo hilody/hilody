@@ -21,7 +21,9 @@ fn bridge_romanize_lines_ko_and_cancel() {
         "괜찮아".to_string(),
         "Just English".to_string(),
     ];
-    let out = romanize_lines(lines, TextLangDto::Ko, &job).expect("ko romanize");
+    let out = romanize_lines(lines, TextLangDto::Ko, &job)
+        .expect("ko romanize")
+        .lines;
     assert_eq!(out.len(), 4);
     assert_eq!(
         out[0].as_ref().and_then(|r| r.text.as_deref()),

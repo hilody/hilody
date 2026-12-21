@@ -86,8 +86,11 @@ pub fn unload() {
     *ENGINE.write().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
-pub fn read_lines(texts: &[String], cancel: &Cancel) -> Vec<Option<LineReadingOut>> {
-    with_engine(|engine| crate::read_lines_with(texts, cancel, |line| read_line(line, engine)))
+pub fn read_lines(texts: &[String], cancel: &Cancel) -> crate::ReadingBatch {
+    with_engine(|engine| crate::ReadingBatch {
+        used_dictionary: engine.is_some(),
+        lines: crate::read_lines_with(texts, cancel, |line| read_line(line, engine)),
+    })
 }
 
 fn with_engine<T>(batch: impl FnOnce(Option<&Segmenter>) -> T) -> T {

@@ -1977,6 +1977,19 @@ impl SseDecode for crate::api::plugin_stream::PluginStreamReply {
     }
 }
 
+impl SseDecode for crate::api::text::ReadingBatchDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_lines =
+            <Vec<Option<crate::api::text::LineReadingDto>>>::sse_decode(deserializer);
+        let mut var_usedDictionary = <bool>::sse_decode(deserializer);
+        return crate::api::text::ReadingBatchDto {
+            lines: var_lines,
+            used_dictionary: var_usedDictionary,
+        };
+    }
+}
+
 impl SseDecode for crate::api::text::ReadingSegmentDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2942,6 +2955,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::plugin_stream::PluginStreamRe
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::text::ReadingBatchDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.lines.into_into_dart().into_dart(),
+            self.used_dictionary.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::text::ReadingBatchDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::text::ReadingBatchDto>
+    for crate::api::text::ReadingBatchDto
+{
+    fn into_into_dart(self) -> crate::api::text::ReadingBatchDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::text::ReadingSegmentDto {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3862,6 +3896,14 @@ impl SseEncode for crate::api::plugin_stream::PluginStreamReply {
         <Vec<u8>>::sse_encode(self.chunk, serializer);
         <bool>::sse_encode(self.done, serializer);
         <u32>::sse_encode(self.sends, serializer);
+    }
+}
+
+impl SseEncode for crate::api::text::ReadingBatchDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<Option<crate::api::text::LineReadingDto>>>::sse_encode(self.lines, serializer);
+        <bool>::sse_encode(self.used_dictionary, serializer);
     }
 }
 

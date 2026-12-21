@@ -9,7 +9,7 @@ import '../domain/romanizer.dart';
 import '../domain/ruby_span.dart';
 
 /// Native bridge call behind [RomanizerNative], injectable for unit tests.
-typedef RomanizeLinesFn = Future<List<LineReadingDto?>> Function(
+typedef RomanizeLinesFn = Future<ReadingBatchDto> Function(
   List<String> texts,
   TextLangDto lang, {
   CancelToken? cancel,
@@ -23,17 +23,17 @@ class RomanizerNative implements Romanizer {
   final RomanizeLinesFn _romanize;
 
   @override
-  Future<Map<String, LineReading>> read(
+  Future<ReadingBatch> read(
     List<String> texts,
     ReadingLang lang, {
     CancelToken? cancel,
   }) async {
     if (texts.isEmpty || (cancel?.isCancelled ?? false)) {
-      return const {};
+      return ReadingBatch.empty;
     }
 
     if (lang == ReadingLang.zh) {
-      return const {};
+      return ReadingBatch.empty;
     }
     final nativeLang = lang == ReadingLang.ja ? TextLangDto.ja : TextLangDto.ko;
 
@@ -41,20 +41,21 @@ class RomanizerNative implements Romanizer {
     // romanized once.
     final unique = LinkedHashSet<String>.of(texts).toList(growable: false);
 
-    final List<LineReadingDto?> dtos;
+    final ReadingBatchDto batch;
     try {
-      dtos = await _romanize(unique, nativeLang, cancel: cancel);
+      batch = await _romanize(unique, nativeLang, cancel: cancel);
     } on NativeError catch (e) {
       if (e.kind == NativeErrorKind.cancelled) {
-        return const {};
+        return ReadingBatch.empty;
       }
       rethrow;
     }
 
     if (cancel?.isCancelled ?? false) {
-      return const {};
+      return ReadingBatch.empty;
     }
 
+    final dtos = batch.lines;
     final result = <String, LineReading>{};
     final count = dtos.length < unique.length ? dtos.length : unique.length;
     for (var i = 0; i < count; i++) {
@@ -66,10 +67,13 @@ class RomanizerNative implements Romanizer {
         result[sourceText] = reading;
       }
     }
-    return Map<String, LineReading>.unmodifiable(result);
+    return ReadingBatch(
+      lines: Map<String, LineReading>.unmodifiable(result),
+      usedDictionary: batch.usedDictionary,
+    );
   }
 
-  static Future<List<LineReadingDto?>> _callBridge(
+  static Future<ReadingBatchDto> _callBridge(
     List<String> texts,
     TextLangDto lang, {
     CancelToken? cancel,
