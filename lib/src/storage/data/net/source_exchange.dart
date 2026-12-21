@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../platform/data/limited_http_body.dart';
 import '../../domain/net/source_net_error.dart';
 import 'source_call.dart';
 
@@ -50,10 +51,7 @@ Map<String, String> flatHeaders(HttpHeaders headers) {
 }
 
 /// Closes the connection without reading the body.
-Future<void> discard(HttpClientResponse response) async {
-  final sub = response.listen((_) {}, onError: (_) {});
-  await sub.cancel();
-}
+Future<void> discard(HttpClientResponse response) => discardBody(response);
 
 /// Reads the whole body, at most [maxBytes]. A call stopped meanwhile
 /// cancels the read. Over the limit (declared or counted) throws a
@@ -64,21 +62,12 @@ Future<Uint8List> readLimited(
   int maxBytes = sourceMaxApiBytes,
 }) async {
   const tooLarge = SourceNetError(SourceNetErrorKind.protocol);
-  if (response.contentLength > maxBytes) {
-    await discard(response);
-    throw tooLarge;
-  }
+  final body = limitedHttpBody(response, maxBytes, tooLarge);
   final out = BytesBuilder(copy: false);
   final done = Completer<Uint8List>();
   late final StreamSubscription<List<int>> sub;
-  sub = response.listen(
-    (chunk) {
-      out.add(chunk);
-      if (out.length > maxBytes && !done.isCompleted) {
-        done.completeError(tooLarge);
-        sub.cancel();
-      }
-    },
+  sub = body.listen(
+    out.add,
     onError: (Object e) {
       if (!done.isCompleted) done.completeError(e);
     },
