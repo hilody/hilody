@@ -55,7 +55,11 @@ Future<String?> showKFolderPickerFrame(
           maxHeightFraction: _dialogMaxHeight,
           builder: body,
         )
-      : await kShowBottomSheet<String>(context, builder: body);
+      : await kShowBottomSheet<String>(
+          context,
+          keepHeight: true,
+          builder: body,
+        );
   final written = await pending.write;
   final error = pending.error;
   if (error != null) Error.throwWithStackTrace(error.$1, error.$2);

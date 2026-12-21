@@ -288,6 +288,7 @@ Future<T?> kShowBottomSheet<T>(
   required WidgetBuilder builder,
   double maxHeightFraction = .85,
   bool fixedHeight = false,
+  bool keepHeight = false,
   bool draggable = true,
   double bottomGap = KSpace.x2,
   bool useRootNavigator = true,
@@ -324,6 +325,7 @@ Future<T?> kShowBottomSheet<T>(
           builder: builder,
           maxHeightFraction: maxHeightFraction,
           fixedHeight: fixedHeight,
+          keepHeight: keepHeight,
           draggable: draggable,
           bottomGap: bottomGap,
           keyboardAware: keyboardAware,
@@ -343,6 +345,7 @@ Widget kBuildBottomSheetContent(
   required WidgetBuilder builder,
   double maxHeightFraction = .85,
   required bool fixedHeight,
+  bool keepHeight = false,
   required bool draggable,
   required double bottomGap,
   required bool keyboardAware,
@@ -362,19 +365,34 @@ Widget kBuildBottomSheetContent(
           media.padding.bottom,
           math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
         );
+  final grip = KSheetGrip(dismissible: draggable);
+  final body = _withoutBottomInset(context, builder);
   final content = Padding(
     padding: EdgeInsets.only(bottom: keyboard + system + bottomGap),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        KSheetGrip(dismissible: draggable),
-        Flexible(
-          fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
-          child: _withoutBottomInset(context, builder),
-        ),
-      ],
-    ),
+    // A loose Flexible discards the minimum height. Pass the floor
+    // through to the body so pages can keep the footer at the bottom.
+    child: keepHeight && !fixedHeight
+        ? Stack(
+            fit: StackFit.passthrough,
+            children: [
+              Positioned(top: 0, left: 0, right: 0, child: grip),
+              Padding(
+                padding: const EdgeInsets.only(top: KSheetGrip.height),
+                child: SizedBox(width: double.infinity, child: body),
+              ),
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              grip,
+              Flexible(
+                fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
+                child: body,
+              ),
+            ],
+          ),
   );
   return KSheetDrag(
     enabled: draggable,
@@ -387,6 +405,7 @@ Widget kBuildBottomSheetContent(
             )
           : KSheetExtent(
               ceiling: stackedCap,
+              keepHeight: keepHeight,
               keyboard: keyboard > 0,
               draggable: draggable,
               child: content,

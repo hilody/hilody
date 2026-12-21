@@ -104,6 +104,7 @@ typedef _Geometry = ({
   double minimum,
   bool locked,
   bool keyboard,
+  bool keepHeight,
 });
 
 /// Measures natural content and, when necessary, lays it out again at its
@@ -112,17 +113,20 @@ class KSheetExtent extends SingleChildRenderObjectWidget {
   const KSheetExtent({
     super.key,
     required this.ceiling,
+    required this.keepHeight,
     required this.draggable,
     required this.keyboard,
     required super.child,
   });
 
   final double? ceiling;
+  final bool keepHeight;
   final bool draggable;
   final bool keyboard;
 
   _Geometry _geometry(BuildContext context) => (
     window: MediaQuery.sizeOf(context),
+    keepHeight: keepHeight,
     ceiling: ceiling ?? double.infinity,
     minimum: 24 + MediaQuery.textScalerOf(context).scale(304),
     locked: !draggable || KBusyModalScope.of(context),
@@ -147,10 +151,16 @@ class _RenderSheetExtent extends RenderProxyBox {
   bool _long = false;
   bool _reset = true;
   double? _previous;
+  double _floor = 0;
   bool _pending = false;
 
   set geometry(_Geometry value) {
     if (_geometry == value) return;
+    if (_geometry.window != value.window ||
+        _geometry.keepHeight != value.keepHeight) {
+      _floor = 0;
+      _previous = null;
+    }
     _geometry = value;
     _reset = true;
     markNeedsLayout();
@@ -170,7 +180,10 @@ class _RenderSheetExtent extends RenderProxyBox {
   }
 
   double _measure(double cap) {
-    child!.layout(constraints.copyWith(maxHeight: cap), parentUsesSize: true);
+    child!.layout(
+      constraints.copyWith(minHeight: math.min(cap, _floor), maxHeight: cap),
+      parentUsesSize: true,
+    );
     return child!.size.height;
   }
 
@@ -209,7 +222,12 @@ class _RenderSheetExtent extends RenderProxyBox {
     if (_long || g.keyboard) _measure(c._value);
     size = child!.size;
     c._visible = size.height;
-    if (!g.keyboard) _previous = size.height;
+    if (!g.keyboard) {
+      _previous = size.height;
+      if (g.keepHeight && c._deferred == null) {
+        _floor = math.max(_floor, size.height);
+      }
+    }
     c._active = _long && !single && size.height >= low;
     final expanded = c._active ? c._atFull : null;
     if (!_pending && c.expanded.value != expanded) {

@@ -52,6 +52,7 @@ Future<void> _open(
   Size size = _phone,
   double scale = 1,
   bool fixed = false,
+  bool keepHeight = false,
   bool reduce = false,
   bool draggable = true,
   ValueNotifier<bool>? busy,
@@ -67,6 +68,7 @@ Future<void> _open(
     t.element(find.byType(Scaffold)),
     builder: (_) => child,
     fixedHeight: fixed,
+    keepHeight: keepHeight,
     maxHeightFraction: fixed ? .8 : .5,
     draggable: draggable,
     busy: busy,
@@ -513,4 +515,45 @@ void main() {
       isFalse,
     );
   });
+
+  for (final keep in [true, false]) {
+    testWidgets('3 shorter then taller pages, resize, keepHeight=$keep', (
+      t,
+    ) async {
+      final page = ValueNotifier(400.0);
+      addTearDown(page.dispose);
+      await _open(
+        t,
+        ValueListenableBuilder(
+          valueListenable: page,
+          builder: (_, height, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              SizedBox(key: _header, height: height),
+              const SizedBox(key: _footer, height: 40),
+            ],
+          ),
+        ),
+        keepHeight: keep,
+      );
+      Future<void> check(double height, double expected) async {
+        page.value = height;
+        await t.pumpAndSettle();
+        expect(_height(t), expected + 72);
+        expect(t.getTopLeft(find.byKey(_header)).dy, _top(t) + 24);
+        expect(
+          t.getBottomLeft(find.byKey(_footer)).dy,
+          t.view.physicalSize.height - 8,
+        );
+      }
+
+      await check(400, 400);
+      await check(120, keep ? 400 : 120);
+      await check(450, 450);
+      await check(100, keep ? 450 : 100);
+      t.view.physicalSize = _small;
+      await check(100, 100);
+    });
+  }
 }
