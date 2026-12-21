@@ -22,9 +22,12 @@ class CoverHintLine extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final auto = state.selectedId == CoverRowIds.automatic;
     final hasCustom = state.options.value?.current != null;
-    // Automatic with no custom cover to drop needs no sentence.
+    // Automatic with no custom cover to drop needs no sentence, nor does a
+    // dialog still reading its options.
     final String? text = state.panPossible
         ? l10n.coverPanHint
+        : state.selectedId == null
+        ? null
         : auto
         ? switch ((kind, hasCustom)) {
             (_, false) => null,

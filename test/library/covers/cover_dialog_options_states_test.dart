@@ -80,6 +80,7 @@ void main() {
     );
     expect(find.byType(SelectionRow), findsNothing);
     expect(find.text('Tự động'), findsNothing);
+    expect(find.textContaining('được chép vào'), findsNothing);
     expect(saveOn(tester), isFalse);
   });
 
