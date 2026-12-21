@@ -450,7 +450,6 @@ void main() {
       final header = tester
           .widget<MenuHeaderView>(find.byType(MenuHeaderView))
           .header;
-      expect(header.fixedThreeLines, isTrue);
       expect(header.subtitle, 'Miles');
       expect(header.note, l10n.historyMenuMissing);
       expect(find.text(l10n.historyMenuTrackHistory), findsOneWidget);

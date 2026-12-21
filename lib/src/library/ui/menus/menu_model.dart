@@ -223,7 +223,6 @@ class MenuHeader {
     this.autoCovers = const [],
     this.note,
     this.noteDanger = false,
-    this.fixedThreeLines = false,
     this.action,
   });
 
@@ -256,10 +255,6 @@ class MenuHeader {
   /// Colours [note] with `colorScheme.error` (e.g. removed plugin line on a
   /// song menu header), without strikethrough.
   final bool noteDanger;
-
-  /// True for song headers: always reserves exactly 3 single-line slots
-  /// (title / subtitle / note), each ellipsized, even when a line is empty.
-  final bool fixedThreeLines;
 
   /// Icon button at the header's end, centred on the image; null = none.
   final MenuTrailingSpec? action;

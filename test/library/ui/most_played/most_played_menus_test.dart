@@ -84,7 +84,8 @@ void main() {
         ],
       );
       expect(spec.header.title, 'Most played');
-      expect(spec.header.subtitle, '30 days · 22/10 – 20/11/2026');
+      expect(spec.header.subtitle, '30 days');
+      expect(spec.header.note, '22/10 – 20/11/2026');
       expect(rowOf(spec, MenuItemId.play).title, 'Play (by rank)');
       expect(rowOf(spec, MenuItemId.shuffle).title, 'Shuffle');
       expect(rowOf(spec, MenuItemId.favorite).title, 'Add all to favorites');
@@ -281,7 +282,6 @@ void main() {
       final header = tester
           .widget<MenuHeaderView>(find.byType(MenuHeaderView))
           .header;
-      expect(header.fixedThreeLines, isTrue);
       expect(header.subtitle, 'Miles');
       expect(header.note, mostPlayedL10n(tester).historyMenuMissing);
       expect(find.text('Lịch sử bài này'), findsOneWidget);

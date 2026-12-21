@@ -84,7 +84,14 @@ MenuSpec buildMostPlayedMenu(
       tileIcon: KIcons.mostPlayed,
       art: TrackArt.local(coverKey: null, seed: 'most-played'),
       title: l10n.libraryNavMostPlayed,
-      subtitle: mostPlayedRangeLine(l10n, range, today),
+      subtitle: mostPlayedRangeLine(l10n, range, today).split(' · ').first,
+      note: mostPlayedRangeLine(l10n, range, today).contains(' · ')
+          ? mostPlayedRangeLine(
+              l10n,
+              range,
+              today,
+            ).split(' · ').skip(1).join(' · ')
+          : '',
     ),
     groups: [
       [
