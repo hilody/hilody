@@ -67,6 +67,66 @@ double _overlayBoxScale(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets('F4-1 box, menu, picker, dialog share one scrim across resize', (
+    t,
+  ) async {
+    final ctx = await _pumpMidHost(t);
+    unawaited(
+      showKOverlayPage<void>(
+        ctx,
+        title: 'Info',
+        builder: (_) => const Text('Body'),
+      ),
+    );
+    await t.pumpAndSettle();
+    unawaited(
+      showKLayeredMenu(
+        ctx,
+        root: KMenuPage(
+          header: const Text('Song'),
+          groups: [
+            [KMenuRow(title: 'Playlist', onTap: () {})],
+          ],
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    unawaited(
+      showKSheet<void>(
+        ctx,
+        stacked: true,
+        builder: (_) => const SizedBox(height: 300),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(_darkScrimCount(t), 1);
+    unawaited(
+      showKDialog<void>(
+        ctx,
+        builder: (_) => const AlertDialog(title: Text('New')),
+      ),
+    );
+    Future<void> frames() async {
+      for (var i = 0; i < 15; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+        expect(
+          _darkScrimCount(t),
+          1,
+          reason: 'frame $i at ${t.view.physicalSize}',
+        );
+      }
+    }
+
+    await frames();
+    t.view.physicalSize = const Size(599, 900);
+    await frames();
+    t.view.physicalSize = _midWidth;
+    await frames();
+    Navigator.of(ctx).pop();
+    await frames();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
   testWidgets('F3-4 Song Info becomes a box above a receded menu on resize', (
     tester,
   ) async {

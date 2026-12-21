@@ -429,12 +429,18 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
 
   void _onPrevDialogBoxChanged() {
     if (_disposed) return;
-    _visualChange.ping();
+    // A box may become a full page (or vice versa) beneath several sheets.
+    for (
+      KStackedSheetRoute<dynamic>? sheet = this;
+      sheet != null;
+      sheet = sheet._nextStacked
+    ) {
+      sheet._visualChange.ping();
+    }
   }
 
   void _onPrevDialogBoxStatus(AnimationStatus status) {
-    if (_disposed) return;
-    _visualChange.ping();
+    _onPrevDialogBoxChanged();
   }
 
   void _syncPrevDialogBoxListeners() {
@@ -453,22 +459,34 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     }
   }
 
-  /// Move the sheet stack's one scrim to the active mobile dialog barrier.
-  /// Keep it there during reverse, until the dialog has actually disappeared.
-  bool lendsScrimTo(ModalRoute<dynamic> dialog) =>
-      identical(_nextDialogOverlay, dialog) && _lendsScrim;
+  // During motion the root keeps the background dim, and only the clipped
+  // sheet surface fades. Once fully dimmed the dialog can paint both with
+  // one barrier. A box below the chain already paints the background.
+  bool get _canLendScrim =>
+      !_isSelfSheetLeaving &&
+      (stacked
+          ? (_previousStacked?._canLendScrim ?? false)
+          : !_hasDialogBoxBelow);
 
-  Listenable get sheetVisualChange => _visualChange;
-
-  bool get _lendsScrim {
+  double get _dialogTint {
     final dialog = _dialogCandidate;
     if (dialog == null ||
         dialog is! RawDialogRoute<dynamic> ||
         dialog.isDesktopDialogSurface) {
-      return false;
+      return 0;
     }
-    return dialog.animation?.status != AnimationStatus.dismissed;
+    return recedeProgress;
   }
+
+  bool get _lendsScrim =>
+      _dialogTint == 1 &&
+      _dialogCandidate?.animation?.status == AnimationStatus.completed &&
+      _canLendScrim;
+
+  bool lendsScrimTo(ModalRoute<dynamic> dialog) =>
+      identical(_dialogCandidate, dialog) && _lendsScrim;
+
+  Listenable get sheetVisualChange => _visualChange;
 
   bool get _transparentBarrier =>
       _hasDialogBoxBelow ||
@@ -807,7 +825,19 @@ class _StackedSheetSurface extends StatelessWidget {
               t,
             )!;
           }
-          return ColoredBox(color: color, child: child);
+          final tint = route._lendsScrim ? 0.0 : route._dialogTint;
+          return DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              color: tint == 0
+                  ? null
+                  : KModalScrim.of(
+                      route._sheetScheme,
+                      KModalScrim.light * tint,
+                    ),
+            ),
+            child: ColoredBox(color: color, child: child),
+          );
         },
         child: content,
       ),

@@ -69,6 +69,108 @@ Future<void> _replaceCurrent(
 }
 
 void main() {
+  const tick = Duration(milliseconds: 16);
+  for (final (delay, picker) in [(0, false), (3, false), (0, true)]) {
+    testWidgets(
+      'F4-1 pop sheet $delay ticks after dialog fades continuously (picker $picker)',
+      (t) async {
+        final ctx = await _pumpHost(t);
+        showKSheet<void>(ctx, builder: (_) => const SizedBox(height: 300));
+        await t.pumpAndSettle();
+        if (picker) {
+          showKSheet<void>(
+            ctx,
+            stacked: true,
+            builder: (_) => const SizedBox(height: 400),
+          );
+          await t.pumpAndSettle();
+        }
+        showKDialog<void>(
+          ctx,
+          builder: (_) => const AlertDialog(title: Text('Ask')),
+        );
+        await t.pumpAndSettle();
+        Navigator.of(ctx).pop();
+        await t.pump();
+        var last = .32;
+        for (var i = 0; i < 22; i++) {
+          if (i == delay) {
+            if (picker) Navigator.of(ctx).pop();
+            Navigator.of(ctx).pop();
+            await t.pump();
+          }
+          final alphas = t.allWidgets
+              .whereType<ModalBarrier>()
+              .map((b) => b.color?.a ?? 0.0)
+              .where((a) => a > 0);
+          expect(alphas.length, lessThanOrEqualTo(1));
+          final alpha = alphas.firstOrNull ?? 0;
+          expect(
+            alpha,
+            inInclusiveRange(last - .07, last + .001),
+            reason: 'frame $i',
+          );
+          if (i < delay + 9) expect(alpha, greaterThan(0));
+          last = alpha;
+          await t.pump(tick);
+        }
+        expect(last, 0);
+      },
+    );
+  }
+
+  testWidgets('F4-1 dialog fades on sheet with one constant outer scrim', (
+    t,
+  ) async {
+    final ctx = await _pumpHost(t);
+    showKSheet<void>(ctx, builder: (_) => const SizedBox(height: 300));
+    await t.pumpAndSettle();
+    var last = 0.0;
+    for (final opening in [true, false]) {
+      if (opening) {
+        showKDialog<void>(
+          ctx,
+          builder: (_) => const AlertDialog(title: Text('Ask')),
+        );
+      } else {
+        Navigator.of(ctx).pop();
+      }
+      await t.pump();
+      for (var i = 0; i < 14; i++) {
+        final layers = t.allWidgets
+            .where(
+              (w) =>
+                  w is BottomSheet ||
+                  (w is ModalBarrier && (w.color?.a ?? 0) > 0),
+            )
+            .toList();
+        expect(
+          layers.whereType<ModalBarrier>().single.color!.a,
+          closeTo(.32, .001),
+        );
+        final tint = t
+            .widgetList<DecoratedBox>(
+              find.descendant(
+                of: find.byType(BottomSheet),
+                matching: find.byType(DecoratedBox),
+              ),
+            )
+            .where((box) => box.position == DecorationPosition.foreground)
+            .map((box) => (box.decoration as BoxDecoration).color?.a ?? 0.0)
+            .fold(0.0, (a, b) => a + b);
+        final alpha = tint + (layers.last is ModalBarrier ? .32 : 0);
+        expect(
+          alpha,
+          inInclusiveRange(last - .04, last + .04),
+          reason: 'frame $i',
+        );
+        last = alpha;
+        await t.pump(tick);
+      }
+      expect(last, closeTo(opening ? .32 : 0, .001));
+    }
+  });
+
   testWidgets(
     'F3-6 single light barrier paints above picker and below dialog',
     (t) async {
@@ -112,7 +214,16 @@ void main() {
       Navigator.of(ctx).pop();
       await t.pump();
       await t.pump(const Duration(milliseconds: 40));
-      checkOrder();
+      // Mid-reverse the sheet itself carries the fading tint.
+      expect(
+        t.allWidgets
+            .whereType<ModalBarrier>()
+            .where((b) => (b.color?.a ?? 0) > .01)
+            .single
+            .color!
+            .a,
+        closeTo(.32, .01),
+      );
       open();
       await t.pumpAndSettle();
       checkOrder();
