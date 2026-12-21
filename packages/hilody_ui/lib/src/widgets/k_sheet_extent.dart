@@ -34,7 +34,15 @@ class KSheetExtentController {
   final AnimationController _pixels;
   final expanded = ValueNotifier<bool?>(null);
   bool _atFull = false;
+
+  /// Two stops exist; [_active] while the keyboard is down too.
+  bool _two = false;
   bool _active = false;
+  double _fit = 0;
+
+  /// Set to measure the content again; the scroll range that found it long.
+  VoidCallback? _remeasure;
+  double? _longRange;
   double _low = 0;
   double _full = 0;
   bool _held = false;
@@ -44,6 +52,15 @@ class KSheetExtentController {
   double get _value => _pixels.value.clamp(_low, _full);
   bool get aboveLow => _active && _value > _low;
   bool get between => aboveLow && _value < _full;
+
+  /// A list reports how far it scrolls: when all of it would fit, the content
+  /// has become shorter (or the window taller) and is measured again.
+  void scrollable(double range) {
+    if (!_two || _held || range == _longRange) return;
+    if (_visible + range > _fit) return;
+    _longRange = range;
+    _remeasure?.call();
+  }
 
   void hold() => _held = true;
 
@@ -67,7 +84,7 @@ class KSheetExtentController {
   }
 
   void release(BuildContext context, double velocity, double threshold) {
-    if (!_active) return;
+    if (!_two) return;
     final up = velocity.abs() > threshold
         ? velocity < 0
         : _value > (_low + _full) / 2;
@@ -75,7 +92,7 @@ class KSheetExtentController {
   }
 
   void snap(BuildContext context, bool up, {double velocity = 0}) {
-    if (!_active) return;
+    if (!_two) return;
     _atFull = up;
     expanded.value = up;
     final target = up ? _full : _low;
@@ -177,6 +194,7 @@ class _RenderSheetExtent extends RenderProxyBox {
         _geometry.keepHeight != value.keepHeight) {
       _floor = 0;
       _previous = null;
+      controller._longRange = null;
     }
     _geometry = value;
     _reset = true;
@@ -187,11 +205,16 @@ class _RenderSheetExtent extends RenderProxyBox {
   void attach(PipelineOwner owner) {
     super.attach(owner);
     controller._pixels.addListener(markNeedsLayout);
+    controller._remeasure = () {
+      _long = false;
+      markNeedsLayout();
+    };
   }
 
   @override
   void detach() {
     controller._deferred = null;
+    controller._remeasure = null;
     controller._pixels.removeListener(markNeedsLayout);
     super.detach();
   }
@@ -224,7 +247,8 @@ class _RenderSheetExtent extends RenderProxyBox {
           _measure(math.min(full, _previous!));
         } else {
           _long = true;
-          c._atFull = locked || (_previous ?? 0) > low;
+          c._atFull =
+              locked || (_previous == null ? c._atFull : _previous! > low);
           _reset = true;
         }
       }
@@ -244,7 +268,16 @@ class _RenderSheetExtent extends RenderProxyBox {
       _measure(c._value);
     }
     size = child!.size;
+    // Content that shrinks under the finger waits for the release.
+    final held = _previous;
+    if (c._held && !typing && held != null && size.height < held) {
+      size = constraints.constrain(
+        Size(size.width, _long ? math.min(held, c._value) : held),
+      );
+      c._deferred = markNeedsLayout;
+    }
     c._visible = size.height;
+    c._fit = fit;
     if (!typing) {
       // Short again: the next growth is measured from scratch.
       if (size.height < c._low) _long = false;
@@ -253,7 +286,8 @@ class _RenderSheetExtent extends RenderProxyBox {
         _floor = math.max(_floor, size.height);
       }
     }
-    c._active = _long && !single && !typing;
+    c._two = _long && !single;
+    c._active = c._two && !typing;
     final expanded = c._active ? c._atFull : null;
     if (!_pending && c.expanded.value != expanded) {
       _pending = true;

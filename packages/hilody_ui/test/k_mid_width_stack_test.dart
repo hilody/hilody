@@ -171,12 +171,11 @@ void main() {
       );
       await t.pumpAndSettle();
       await _openMenu(t, ctx, info: false);
-      expect(_darkScrimCount(t), 1);
+      var last = painted(t).single;
       final navigator = Navigator.of(ctx)..pop();
       navigator.removeRoute(info);
       await t.pump();
-      var last = painted(t).single;
-      expect(last, greaterThan(.25));
+      expect(painted(t).single, closeTo(last, .02));
       var frames = 0;
       while (find.text('Playlist').evaluate().isNotEmpty) {
         await t.pump(tick);

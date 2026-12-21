@@ -167,7 +167,7 @@ void main() {
     'track',
     desktop: const Size(440, 393),
     portraitHeight: 489,
-    landscapeHeight: 333.2,
+    landscapeHeight: 392 - 32,
     open: (tester, size) async {
       await _open(tester, LyricsShown(syncedLyrics(2)), size: size);
     },

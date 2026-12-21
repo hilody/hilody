@@ -96,6 +96,9 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   Listenable? _listenedPrevDialogBox;
   Animation<double>? _listenedPrevDialogBoxAnim;
   bool _lastLiveHasDialogBoxBelow = false;
+
+  /// Fades out the darker scrim of a box that vanished below, not its own.
+  bool _tookDim = false;
   double? _measuredHeight;
   bool _disposed = false;
 
@@ -340,6 +343,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   @override
   Color get barrierColor => _transparentBarrier
       ? KModalScrim.of(_sheetScheme, KModalScrim.none)
+      : _tookDim
+      ? KModalScrim.of(_sheetScheme, KModalScrim.dim)
       : super.barrierColor;
 
   @override
@@ -374,6 +379,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     } else if (leaver != null && leaver.vanished) {
       // What it borrowed its own scrim from may still be there.
       _lastLiveHasDialogBoxBelow = leaver.hasDesktopDialogBelow;
+      _tookDim = !_lastLiveHasDialogBoxBelow;
     }
     _syncPrevDialogBoxListeners();
     _visualChange.ping();

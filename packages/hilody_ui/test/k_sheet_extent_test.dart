@@ -592,6 +592,175 @@ void main() {
     );
   });
 
+  group('review 5c-3', () {
+    testWidgets('busy in the frame of the release: stays', (t) async {
+      final busy = ValueNotifier(false);
+      addTearDown(busy.dispose);
+      await _open(t, _body(), busy: busy);
+      final top = _top(t);
+      final g = await _grab(t, find.text('row 1'), dy: 20);
+      await _move(t, g, 300);
+      busy.value = true;
+      await g.up();
+      await t.pumpAndSettle();
+      expect(_sheet, findsOneWidget);
+      expect(_top(t), closeTo(top, .01));
+    }, variant: _both);
+
+    testWidgets('a list that stops scrolling at its natural edge still turns '
+        'back', (t) async {
+      final c = ScrollController();
+      addTearDown(c.dispose);
+      await _open(t, _body(count: 14, controller: c));
+      final g = await _grab(t, find.text('row 5'));
+      final start = _height(t);
+      await _move(t, g, start - 784);
+      expect(_height(t), closeTo(784, .01));
+      await _move(t, g, -30);
+      await _move(t, g, 90);
+      expect(_height(t), closeTo(694, .01));
+      await _move(t, g, 110);
+      expect(_height(t), closeTo(584, .01));
+      await _release(t, g);
+      expect(_height(t), closeTo(873 * .6, .01));
+    }, variant: _both);
+
+    for (final distance in [80.0, 100.0, 120.0]) {
+      testWidgets(
+        'full: a flick down $distance collapses from the upper half',
+        (t) async {
+          await _open(t, _body());
+          for (final on in [find.text('row 1'), _grip]) {
+            await t.fling(on, const Offset(0, -80), 1500);
+            await t.pumpAndSettle();
+            expect(_height(t), closeTo(817, .01));
+            await t.fling(on, Offset(0, distance), 1500);
+            await t.pumpAndSettle();
+            expect(_height(t), closeTo(873 * .6, .01));
+          }
+        },
+        variant: _both,
+      );
+    }
+
+    testWidgets('long to medium content fits, also when scrolled', (t) async {
+      final count = ValueNotifier(40);
+      final c = ScrollController();
+      addTearDown(count.dispose);
+      addTearDown(c.dispose);
+      await _open(
+        t,
+        ValueListenableBuilder(
+          valueListenable: count,
+          builder: (_, n, _) => _body(count: n, controller: c),
+        ),
+      );
+      c.jumpTo(300);
+      await t.pump();
+      count.value = 11;
+      await t.pumpAndSettle();
+      expect(_height(t), closeTo(640, .01));
+      expect(c.position.maxScrollExtent, 0);
+      count.value = 40;
+      await t.pumpAndSettle();
+      c.jumpTo(700);
+      count.value = 39;
+      await t.pumpAndSettle();
+      expect(c.offset, 700);
+    });
+
+    testWidgets('medium content fits again after turning the phone', (t) async {
+      await _open(t, _body(count: 7), size: _small);
+      final height = _height(t);
+      expect(height, 448);
+      for (final size in [_wide, _small]) {
+        t.view.physicalSize = size;
+        await t.pumpAndSettle();
+      }
+      expect(_height(t), height);
+    });
+
+    testWidgets('keyboard during a pull: no third stop afterwards', (t) async {
+      for (final on in [find.text('row 1'), _grip]) {
+        await _open(t, _body(input: true));
+        final g = await _grab(t, on);
+        await _move(t, g, -100);
+        await t.showKeyboard(find.byType(TextField));
+        t.view.viewInsets = const FakeViewPadding(bottom: 310);
+        await t.pumpAndSettle();
+        await _release(t, g);
+        t.view.resetViewInsets();
+        await t.pumpAndSettle();
+        expect(_height(t), closeTo(873 * .6, .01));
+        Navigator.of(t.element(_grip)).pop();
+        await t.pumpAndSettle();
+      }
+    });
+
+    testWidgets('content shrinking under the finger waits for the release', (
+      t,
+    ) async {
+      final count = ValueNotifier(60);
+      addTearDown(count.dispose);
+      for (final list in [true, false]) {
+        count.value = 60;
+        await _open(
+          t,
+          ValueListenableBuilder(
+            valueListenable: count,
+            builder: (_, n, _) => _body(count: n),
+          ),
+        );
+        final g = await _grab(t, list ? find.text('row 1') : _grip);
+        await _move(t, g, -100);
+        final held = _top(t);
+        count.value = 3;
+        await t.pumpAndSettle();
+        expect(_top(t), closeTo(held, .01));
+        await _release(t, g);
+        expect(_height(t), 256);
+        Navigator.of(t.element(_grip)).pop();
+        await t.pumpAndSettle();
+      }
+    }, variant: _both);
+
+    testWidgets('a screen reader scroll with a finger resting on the grip', (
+      t,
+    ) async {
+      for (final down in [true, false]) {
+        final c = ScrollController(initialScrollOffset: down ? 30 : 0);
+        addTearDown(c.dispose);
+        await _open(t, _body(controller: c));
+        final top = _top(t);
+        final g = await t.startGesture(t.getCenter(_grip));
+        down ? t.semantics.scrollDown() : t.semantics.scrollUp();
+        await t.pumpAndSettle();
+        expect(_sheet, findsOneWidget);
+        expect(_top(t), closeTo(top, .01));
+        expect(c.offset, down ? 0 : greaterThan(200));
+        await g.up();
+        await t.pumpAndSettle();
+        Navigator.of(t.element(_grip)).pop();
+        await t.pumpAndSettle();
+      }
+    }, variant: _both);
+
+    testWidgets('a cancelled pointer never closes', (t) async {
+      for (final on in [find.text('row 1'), _grip]) {
+        await _open(t, _body());
+        final top = _top(t);
+        final g = await _grab(t, on, dy: 20);
+        await _move(t, g, 290);
+        await g.cancel();
+        await t.pumpAndSettle();
+        expect(_sheet, findsOneWidget);
+        expect(_top(t), closeTo(top, .01));
+        Navigator.of(t.element(_grip)).pop();
+        await t.pumpAndSettle();
+      }
+    }, variant: _both);
+  });
+
   for (final keep in [true, false]) {
     testWidgets('3 shorter then taller pages, resize, keepHeight=$keep', (
       t,
