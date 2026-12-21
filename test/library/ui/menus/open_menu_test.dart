@@ -542,6 +542,16 @@ void main() {
       await pumpMenu(tester);
       expect(find.text('Lyrics source'), findsOneWidget);
       expect(find.text('LRCLIB · Synced'), findsOneWidget);
+      final liveLabel =
+          tester
+                  .widgetList<ValueListenableBuilder<String>>(
+                    find.byType(ValueListenableBuilder<String>),
+                  )
+                  .firstWhere(
+                    (w) => w.valueListenable.value == 'LRCLIB · Synced',
+                  )
+                  .valueListenable
+              as ValueNotifier<String>;
       expect(spy.watchCalls, 1);
       expect(spy.cancelCalls, 0);
 
@@ -563,6 +573,8 @@ void main() {
 
       expect(_sheet(), findsNothing);
       expect(_dialog(), findsNothing);
+      // Verify the live label notifier is actually disposed (no leak).
+      expect(() => liveLabel.addListener(() {}), throwsFlutterError);
       await unmountApp(tester);
     },
   );
@@ -597,6 +609,16 @@ void main() {
       await tester.tap(_firstMore());
       await pumpMenu(tester);
       expect(find.text('LRCLIB · Synced'), findsOneWidget);
+      final liveLabel =
+          tester
+                  .widgetList<ValueListenableBuilder<String>>(
+                    find.byType(ValueListenableBuilder<String>),
+                  )
+                  .firstWhere(
+                    (w) => w.valueListenable.value == 'LRCLIB · Synced',
+                  )
+                  .valueListenable
+              as ValueNotifier<String>;
 
       await tester.tap(find.text('Lyrics source'));
       await tester.pumpAndSettle();
@@ -617,6 +639,8 @@ void main() {
 
       expect(_sheet(), findsNothing);
       expect(_dialog(), findsNothing);
+      // Verify the live label notifier is actually disposed (no leak).
+      expect(() => liveLabel.addListener(() {}), throwsFlutterError);
       await unmountApp(tester);
     },
   );

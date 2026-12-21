@@ -3,6 +3,7 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -106,6 +107,36 @@ void main() {
       await pressAddAndWaitForQuestion(tester);
       expect(env.ended, isFalse);
     });
+
+    testWidgets(
+      'mobile: Already in playlist opens centered over picker sheet with 1 dark barrier and Mochy parent recede',
+      (tester) async {
+        final (env, _) = await open(tester);
+        final sheets = find.byType(BottomSheet);
+        expect(sheets, findsOneWidget);
+        final pickerWidth = tester.getRect(sheets.first).width;
+
+        await pressAddAndWaitForQuestion(tester);
+        expect(find.byType(Dialog), findsOneWidget);
+        expect(sheets, findsOneWidget);
+        final dimBarriers = tester
+            .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+            .where((b) => (b.color?.a ?? 0) > 0.01)
+            .toList();
+        expect(dimBarriers, hasLength(1));
+        expect(
+          tester.getRect(sheets.first).width,
+          closeTo(pickerWidth * KModal.sheetRecedeScale, 0.5),
+        );
+
+        await tester.tap(find.text(en.playlistCancel).last);
+        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
+        expect(sheets, findsOneWidget);
+        expect(tester.getRect(sheets.first).width, closeTo(pickerWidth, 0.5));
+        expect(env.ended, isFalse);
+      },
+    );
 
     testWidgets('only add new songs', (tester) async {
       final (env, chill) = await open(tester);

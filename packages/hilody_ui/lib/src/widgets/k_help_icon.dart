@@ -176,6 +176,7 @@ class _KHelpIconState extends State<KHelpIcon> with WidgetsBindingObserver {
     if (_mobile && _long) {
       showKSheet<void>(
         context,
+        stacked: kRouteIsSheet(context),
         builder: (_) => KHelpSheetBody(
           message: widget.message,
           title: widget.title,

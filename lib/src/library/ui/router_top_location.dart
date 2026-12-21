@@ -39,3 +39,13 @@ Uri? routerTopLocation(BuildContext context) {
       ? (location: below.matches.uri.toString(), extra: below.matches.extra)
       : (location: config.uri.toString(), extra: config.extra);
 }
+
+/// Returning true on the first route inspects the navigator without popping.
+Route<dynamic>? topRouteOf(NavigatorState navigator) {
+  Route<dynamic>? top;
+  navigator.popUntil((route) {
+    top = route;
+    return true;
+  });
+  return top;
+}

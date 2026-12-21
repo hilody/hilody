@@ -163,7 +163,9 @@ Future<T?> showSelectionPicker<T>(
   KAnchorAlign anchorAlign = KAnchorAlign.start,
   double? panelWidth,
   String? closeTooltip,
+  bool stacked = false,
   FocusNode? returnFocus,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   assert(
     (confirmLabel == null) == (cancelLabel == null),
@@ -172,6 +174,10 @@ Future<T?> showSelectionPicker<T>(
   assert(
     footerAction == null || confirmLabel == null,
     'a footer action and confirm / cancel are two footers',
+  );
+  assert(
+    presentation != SelectionPickerPresentation.sheet || onRoutePushed == null,
+    'Adaptive sheets do not support onRoutePushed',
   );
   final busy = ValueNotifier<bool>(false);
   var disposed = false;
@@ -214,9 +220,11 @@ Future<T?> showSelectionPicker<T>(
       anchorAlign: anchorAlign,
       centred: presentation == SelectionPickerPresentation.dialog,
       dropdown: presentation == SelectionPickerPresentation.anchored,
+      stacked: stacked,
       panelIntrinsicWidth: panelWidth == null,
       returnFocus: returnFocus,
       busy: busy,
+      onRoutePushed: onRoutePushed,
       panelConstraints: panelWidth == null
           ? const BoxConstraints(
               minWidth: KLayout.anchoredPickerMinWidth,

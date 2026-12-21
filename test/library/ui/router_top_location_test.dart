@@ -25,6 +25,25 @@ Uri? _top(WidgetTester tester) =>
     routerTopLocation(tester.element(find.byType(Text).last));
 
 void main() {
+  testWidgets('F3-9 reading the top route leaves the popup mounted', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final context = tester.element(find.text('/a'));
+    final navigator = Navigator.of(context);
+    final page = ModalRoute.of(context);
+    expect(topRouteOf(navigator), same(page));
+    final popup = RawDialogRoute<void>(
+      pageBuilder: (_, _, _) => const Text('popup'),
+    );
+    navigator.push(popup);
+    expect(topRouteOf(navigator), same(popup));
+    await tester.pumpAndSettle();
+    expect(find.text('popup'), findsOneWidget);
+    navigator.pop();
+    expect(topRouteOf(navigator), same(page));
+    await tester.pumpAndSettle();
+  });
   testWidgets('a go location is the top', (tester) async {
     final router = await _pump(tester);
     expect(_top(tester), Uri.parse('/a'));

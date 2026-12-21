@@ -40,8 +40,10 @@ Future<T?> showPickerFrame<T>(
   KAnchorAlign anchorAlign = KAnchorAlign.start,
   bool centred = false,
   bool dropdown = false,
+  bool stacked = false,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   final rect = centred ? null : AnchoredPanelLayout.rectOf(anchor);
   final panel = dropdown && rect != null;
@@ -51,8 +53,10 @@ Future<T?> showPickerFrame<T>(
       builder: body,
       fixedHeight: sheetFixedHeight,
       maxHeightFraction: sheetMaxHeightFraction,
+      stacked: stacked,
       returnFocus: returnFocus,
       busy: busy,
+      onRoutePushed: onRoutePushed,
     );
   }
   if (rect == null) {
@@ -63,8 +67,10 @@ Future<T?> showPickerFrame<T>(
       maxHeight: dialogMaxHeight,
       returnFocus: returnFocus,
       busy: busy,
+      onRoutePushed: onRoutePushed,
     );
   }
+  assert(onRoutePushed == null, 'Anchored panels do not support onRoutePushed');
   return showKAnchoredPanel<T>(
     context,
     anchor: rect,

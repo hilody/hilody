@@ -11,29 +11,55 @@ class TranslateModalControl {
     required this.trackId,
     required this.followsPlaying,
     required this.navigator,
+    this.beforeNavigate,
   });
 
   final TrackId trackId;
   final bool followsPlaying;
   final NavigatorState navigator;
 
+  /// Runs before navigating out to settings / plugins so any enclosing overlay
+  /// (such as Now Playing) closes first.
+  final VoidCallback? beforeNavigate;
+
   final List<ModalRoute<Object?>> _routes = [];
   bool _closing = false;
+  bool _closeParent = false;
 
-  void _register(ModalRoute<Object?> route) {
-    if (!_routes.contains(route)) _routes.add(route);
+  /// True when the modal is closing or already closed.
+  bool get isClosing => _closing;
+
+  /// True when the modal ended due to navigation or a playing-track change and
+  /// an enclosing menu underneath should also close.
+  bool get closeParent => _closeParent;
+
+  /// Registers [route] synchronously at push time so [closeAll] can close it
+  /// even before its first build. If [closeAll] already ran, closes [route]
+  /// immediately instead of leaving an orphan.
+  void registerRoute(ModalRoute<Object?> route) {
+    if (_closing) {
+      _closeRoute(route);
+      return;
+    }
+    if (!_routes.contains(route)) {
+      _routes.add(route);
+      route.popped.whenComplete(() => _routes.remove(route));
+    }
   }
 
-  void _unregister(ModalRoute<Object?> route) => _routes.remove(route);
+  void _closeRoute(ModalRoute<Object?> route) {
+    if (!navigator.mounted || !route.isActive) return;
+    route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+  }
 
   /// Closes the sub-pages and the modal, the topmost first. False when it is
   /// already closing, so a caller never acts twice.
-  bool closeAll() {
+  bool closeAll({bool closeParent = false}) {
     if (_closing || !navigator.mounted) return false;
     _closing = true;
+    if (closeParent) _closeParent = true;
     for (final route in _routes.reversed.toList()) {
-      if (!route.isActive) continue;
-      route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
+      _closeRoute(route);
     }
     return true;
   }
@@ -42,59 +68,27 @@ class TranslateModalControl {
 /// Shows [content] as one page of the modal: a bottom sheet on the mobile
 /// shell, a dialog of [KLayout.dialog] on the desktop shell, over every
 /// navigator. The first page is the modal, later ones stack over it (the
-/// parent stays dimmed below); Esc and Back close the topmost.
+/// parent recedes behind it); Esc and Back close the topmost.
 Future<void> showTranslateFrame(
   BuildContext context,
   TranslateModalControl control,
-  WidgetBuilder content,
-) {
-  Widget framed(BuildContext context) =>
-      _FrameScope(control: control, child: content(context));
+  WidgetBuilder content, {
+  bool stacked = false,
+}) {
+  if (control.isClosing) return Future<void>.value();
+  Widget framed(BuildContext context) => Semantics(
+    scopesRoute: true,
+    explicitChildNodes: true,
+    child: content(context),
+  );
   return showKSheet<void>(
     context,
     maxWidth: KLayout.dialog,
     // Only the sheet has an 85% cap. The desktop card fits its content.
     desktopMaxHeight: double.infinity,
     useRootNavigator: true,
+    stacked: stacked,
+    onRoutePushed: control.registerRoute,
     builder: framed,
-  );
-}
-
-/// Names the page for screen readers and tells the control about its route.
-class _FrameScope extends StatefulWidget {
-  const _FrameScope({required this.control, required this.child});
-
-  final TranslateModalControl control;
-  final Widget child;
-
-  @override
-  State<_FrameScope> createState() => _FrameScopeState();
-}
-
-class _FrameScopeState extends State<_FrameScope> {
-  ModalRoute<Object?>? _route;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final route = ModalRoute.of(context);
-    if (route != null && route != _route) {
-      _route = route;
-      widget.control._register(route);
-    }
-  }
-
-  @override
-  void dispose() {
-    final route = _route;
-    if (route != null) widget.control._unregister(route);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    scopesRoute: true,
-    explicitChildNodes: true,
-    child: widget.child,
   );
 }

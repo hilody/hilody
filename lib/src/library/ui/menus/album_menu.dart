@@ -193,8 +193,12 @@ MenuSpec buildAlbumMenu(AlbumMenuData data, MenuOrigin origin, MenuEnv env) {
         icon: KIcons.imageEdit,
         tooltip: l10n.coverEditAlbumTooltip,
         action: MenuAction.runOver(
-          (ctx) =>
-              pickCustomCover(ctx, CustomCoverKind.album, data.key.encode()),
+          (ctx) => pickCustomCover(
+            ctx,
+            CustomCoverKind.album,
+            data.key.encode(),
+            stacked: true,
+          ),
         ),
       ),
     ),

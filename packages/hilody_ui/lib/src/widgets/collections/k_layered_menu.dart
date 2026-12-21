@@ -37,6 +37,7 @@ Future<void> showKLayeredMenu(
   required KMenuPage root,
   String? backTooltip,
   bool viaKeyboard = false,
+  bool stacked = false,
   FocusNode? returnFocus,
   VoidCallback? onDisposed,
 }) {
@@ -58,6 +59,7 @@ Future<void> showKLayeredMenu(
       onMounted: () => bodyMounted = true,
       onDisposed: notifyDisposed,
     ),
+    stacked: stacked,
     onRouteDisposed: () {
       if (!bodyMounted) notifyDisposed();
     },

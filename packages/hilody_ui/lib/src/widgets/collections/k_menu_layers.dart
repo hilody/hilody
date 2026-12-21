@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_modal.dart';
 import '../../tokens/k_space.dart';
+import '../k_dialog_stack.dart';
 import 'k_menu_panel.dart';
 import 'k_menu_row.dart';
 
@@ -59,15 +60,23 @@ class KMenuLayers extends StatelessWidget {
     if (!desktop) return panel(context, 0);
 
     final scheme = Theme.of(context).colorScheme;
+    final surface = KDialogRecedeScope.surfaceColorOf(
+      context,
+      base: scheme.surfaceContainerHigh,
+    );
+    final contentOpacity = KDialogRecedeScope.contentOpacityOf(context);
     Widget layer(int i) {
       final covered = i < levels.length - 1;
       final page = ExcludeSemantics(
         excluding: covered,
-        child: ExcludeFocus(excluding: covered, child: panel(context, i)),
+        child: ExcludeFocus(
+          excluding: covered,
+          child: Opacity(opacity: contentOpacity, child: panel(context, i)),
+        ),
       );
       if (i == 0) {
         return Dialog(
-          backgroundColor: scheme.surfaceContainerHigh,
+          backgroundColor: surface,
           shape: KModal.dialogShape,
           insetPadding: const EdgeInsets.all(KSpace.x8),
           clipBehavior: Clip.antiAlias,
@@ -82,7 +91,7 @@ class KMenuLayers extends StatelessWidget {
         shape: KModal.panelShape,
         clipBehavior: Clip.antiAlias,
         elevation: 4,
-        color: scheme.surfaceContainerHigh,
+        color: surface,
         child: page,
       );
     }

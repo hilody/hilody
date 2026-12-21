@@ -105,7 +105,7 @@ MenuSpec buildCloudSongMenu({
   required String? localCoverKey,
   required Future<void> Function(BuildContext context, {required bool on})
   onSetFavorite,
-  required Future<void> Function(BuildContext context) onAddToPlaylist,
+  required Future<bool> Function(BuildContext context) onAddToPlaylist,
   required Future<void> Function(BuildContext context) onAddToLibrary,
   required Future<void> Function(BuildContext context) onRemoveFromLibrary,
   required VoidCallback onPlayNext,
@@ -222,7 +222,7 @@ MenuSpec buildCloudSongMenu({
     favoriteLive: favoriteLive,
     favoriteToggle: (currentOn) =>
         MenuAction.run((ctx) => onSetFavorite(ctx, on: !currentOn)),
-    playlistAction: MenuAction.run(onAddToPlaylist),
+    playlistAction: MenuAction.runOver(onAddToPlaylist),
     selectDisabledReason: l10n.libraryMenuBarNoSelect,
   );
 
@@ -389,7 +389,11 @@ Future<void> openCloudSongMenu(
     viaKeyboard: viaKeyboard,
     cleanup: () {
       watchingFav?.close();
+      watchingFav = null;
+    },
+    onMenuDisposed: () {
       liveFav?.dispose();
+      liveFav = null;
     },
   );
 }
@@ -979,7 +983,7 @@ Future<void> _removeFromLibrary(
   await removeFromLibraryAndSay(context, ids, singleTitle: title);
 }
 
-Future<void> _addToPlaylist(
+Future<bool> _addToPlaylist(
   ProviderContainer container,
   BuildContext context, {
   required String accountUid,
@@ -995,12 +999,13 @@ Future<void> _addToPlaylist(
   } on Object catch (e) {
     _log.warning('cloud playlist write failed: ${e.runtimeType}');
     if (context.mounted) showAppSnackBar(context, l10n.playlistSaveFailed);
-    return;
+    return false;
   }
-  if (!context.mounted) return;
-  await showAddToPlaylist(
+  if (!context.mounted) return false;
+  return showAddToPlaylist(
     context,
     AddToPlaylistRequest(tracks: ids, sourceLabel: label),
+    stacked: true,
   );
 }
 

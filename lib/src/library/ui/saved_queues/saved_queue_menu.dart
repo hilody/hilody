@@ -106,8 +106,8 @@ MenuSpec buildSavedQueueMenu(
           icon: KIcons.playlistAdd,
           title: l10n.savedQueueMenuSaveAsPlaylist,
           enabled: canPlay,
-          action: MenuAction.run(
-            (ctx) => saveSavedQueueAsPlaylist(ctx, uid, name),
+          action: MenuAction.runOver(
+            (ctx) => saveSavedQueueAsPlaylist(ctx, uid, name, stacked: true),
           ),
         ),
         favoriteAllRow(

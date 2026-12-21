@@ -15,6 +15,7 @@ Future<void> showSearchSourcesSheet(BuildContext context, TrackId trackId) =>
     showKSheet<void>(
       context,
       useRootNavigator: true,
+      stacked: true,
       builder: (_) => SearchSourcesSheet(trackId: trackId),
     );
 

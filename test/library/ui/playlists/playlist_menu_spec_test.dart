@@ -110,7 +110,7 @@ void main() {
           [MenuItemId.playlistDelete],
         ]);
         expect(spec.actionBar?.kind, MenuBarKind.collection);
-        expect(spec.actionBar?.playlistAction, isA<RunAction>());
+        expect(spec.actionBar?.playlistAction, isA<AddToPlaylistAction>());
         final copy = rowOf(spec, MenuItemId.copy);
         expect(copy.icon, KIcons.copy);
         expect(copy.page, isNull);
