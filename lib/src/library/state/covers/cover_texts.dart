@@ -11,9 +11,6 @@ class CoverTexts {
     required this.undoFailed,
     required this.errorFormat,
     required this.errorRead,
-    this.discardTitle = 'Discard changes?',
-    this.discardKeep = 'Keep choosing',
-    this.discardConfirm = 'Discard',
     this.linuxDialogLabel,
   });
 
@@ -24,9 +21,6 @@ class CoverTexts {
     undoFailed: l10n.coverUndoFailed,
     errorFormat: l10n.coverErrorFormat,
     errorRead: l10n.coverErrorRead,
-    discardTitle: l10n.coverDiscardTitle,
-    discardKeep: l10n.coverDiscardKeep,
-    discardConfirm: l10n.coverDiscardConfirm,
     linuxDialogLabel: l10n.coverLinuxDialogLabel,
   );
 
@@ -36,9 +30,6 @@ class CoverTexts {
   final String undoFailed;
   final String errorFormat;
   final String errorRead;
-  final String discardTitle;
-  final String discardKeep;
-  final String discardConfirm;
 
   /// Name of the image filter in the Linux file dialog.
   final String? linuxDialogLabel;

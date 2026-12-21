@@ -35,6 +35,9 @@ const double _dialogMaxHeight = 620;
 /// ignored) unblocks with the same ticks; `true` closes with the set.
 /// [confirmTimeout] null means the caller bounds its own [confirm].
 ///
+/// [askDiscard] runs before a drag closes the mobile sheet on a changed choice:
+/// true drops the choice, false keeps the picker open.
+///
 /// With [onChanged] the picker is live: no footer, every tap reports the
 /// chosen set, [cancelLabel] / [confirmLabel] / [footerNote] are not needed
 /// and the future resolves to null on close. [minSelected] locks the last

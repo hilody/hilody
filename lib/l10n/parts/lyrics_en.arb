@@ -1287,7 +1287,7 @@
   "lyricsReadingClearDesc": "On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.",
   "lyricsReadingClearTitle": "Clear transliterations?",
   "lyricsReadingClearMessage": "Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.",
-  "lyricsDiscardTitle": "Discard search result?",
+  "lyricsDiscardTitle": "Discard search results?",
   "lyricsDiscardKeep": "Stay",
   "lyricsDiscardConfirm": "Discard"
 }

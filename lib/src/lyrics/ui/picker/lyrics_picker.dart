@@ -119,7 +119,10 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
 
   @override
   Widget build(BuildContext context) {
-    final picker = ref.watch(pickerControllerProvider(widget.trackId));
+    final queryEdited = ref.watch(
+      pickerControllerProvider(widget.trackId)
+          .select((s) => s.text.trim() != s.defaultText.trim()),
+    );
     final l10n = AppLocalizations.of(context);
     // A covered picker must give the preview a chance to return its choice
     // before a track change claims the one close. Back returns no choice.
@@ -138,7 +141,7 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
       pick: _pick,
     );
     return KSheetDiscardGuard(
-      needed: picker.text != picker.defaultText,
+      needed: queryEdited,
       ask: () => confirmAction(
         context,
         title: l10n.lyricsDiscardTitle,

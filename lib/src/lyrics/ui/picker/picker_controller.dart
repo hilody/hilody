@@ -57,6 +57,8 @@ class PickerState {
   /// What the search field holds. Kept here so it survives a change of
   /// layout (the window crossing the desktop breakpoint rebuilds the picker).
   final String text;
+
+  /// The query the picker opened with.
   final String defaultText;
 
   PickerState copyWith({

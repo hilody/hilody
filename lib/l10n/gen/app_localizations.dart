@@ -5682,24 +5682,6 @@ abstract class AppLocalizations {
   /// **'Images'**
   String get coverLinuxDialogLabel;
 
-  /// No description provided for @coverDiscardTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard changes?'**
-  String get coverDiscardTitle;
-
-  /// No description provided for @coverDiscardKeep.
-  ///
-  /// In en, this message translates to:
-  /// **'Keep choosing'**
-  String get coverDiscardKeep;
-
-  /// No description provided for @coverDiscardConfirm.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard'**
-  String get coverDiscardConfirm;
-
   /// No description provided for @settingsAbout.
   ///
   /// In en, this message translates to:
@@ -12386,7 +12368,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsDiscardTitle.
   ///
   /// In en, this message translates to:
-  /// **'Discard search result?'**
+  /// **'Discard search results?'**
   String get lyricsDiscardTitle;
 
   /// No description provided for @lyricsDiscardKeep.

@@ -175,7 +175,7 @@ class _KSheetDragState extends State<KSheetDrag>
             !(_list != null && _scrolledFirst));
     if (!close) return _springBack(velocity);
     final discard = _discard;
-    if (discard != null && discard.needed() && !discard.asking) {
+    if (discard != null && discard.needed()) {
       discard.asking = true;
       _springBack(velocity);
       unawaited(_askDiscard(discard));
@@ -188,12 +188,14 @@ class _KSheetDragState extends State<KSheetDrag>
   }
 
   Future<void> _askDiscard(_DiscardEntry discard) async {
-    final answer = await discard.ask();
-    discard.asking = false;
-    if (!mounted || _discard != discard || !discard.needed()) return;
-    final route = ModalRoute.of(context);
-    if (answer &&
-        route?.isCurrent == true &&
+    final bool discarded;
+    try {
+      discarded = await discard.ask();
+    } finally {
+      discard.asking = false;
+    }
+    if (!discarded || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent == true &&
         !KBusyModalScope.isBusyNow(context)) {
       Navigator.of(context).pop();
     }

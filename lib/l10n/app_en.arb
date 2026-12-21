@@ -3163,9 +3163,6 @@
   "@coverLinuxDialogLabel": {
     "description": "Filter label of the Linux file dialog."
   },
-  "coverDiscardTitle": "Discard changes?",
-  "coverDiscardKeep": "Keep choosing",
-  "coverDiscardConfirm": "Discard",
   "settingsAbout": "About",
   "settingsNativeVersions": "Native libraries",
   "settingsSaveFailed": "Couldn't save settings. Changes last until the app closes.",
@@ -6177,7 +6174,7 @@
   "lyricsReadingClearDesc": "On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.",
   "lyricsReadingClearTitle": "Clear transliterations?",
   "lyricsReadingClearMessage": "Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.",
-  "lyricsDiscardTitle": "Discard search result?",
+  "lyricsDiscardTitle": "Discard search results?",
   "lyricsDiscardKeep": "Stay",
   "lyricsDiscardConfirm": "Discard",
   "pluginsStoreTitle": "Plugin store",

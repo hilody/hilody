@@ -157,4 +157,48 @@ void main() {
       expect(find.byType(Dialog), findsOneWidget);
     },
   );
+
+  testWidgets('dragged closed: asks only after the query was edited', (
+    tester,
+  ) async {
+    Future<void> flickDown() async {
+      await tester.flingFrom(
+        tester.getTopLeft(find.byType(BottomSheet)) + const Offset(200, 12),
+        const Offset(0, 300),
+        2000,
+      );
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await openPicker(tester, script: _script(), overrides: _sources());
+    await settle(tester);
+    await searchFor(tester, 'something else');
+    await settle(tester);
+    await flickDown();
+    expect(find.text('Discard search results?'), findsOneWidget);
+    await tester.tap(find.text('Stay'));
+    await settle(tester);
+    expect(find.text('something else'), findsOneWidget);
+    await flickDown();
+    await tester.tap(find.text('Discard'));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('dragged closed with the first query: no question', (
+    tester,
+  ) async {
+    await openPicker(tester, script: _script(), overrides: _sources());
+    await settle(tester);
+    await tester.flingFrom(
+      tester.getTopLeft(find.byType(BottomSheet)) + const Offset(200, 12),
+      const Offset(0, 300),
+      2000,
+    );
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(BottomSheet), findsNothing);
+  });
 }

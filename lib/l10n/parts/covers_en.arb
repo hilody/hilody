@@ -180,8 +180,5 @@
   "coverLinuxDialogLabel": "Images",
   "@coverLinuxDialogLabel": {
     "description": "Filter label of the Linux file dialog."
-  },
-  "coverDiscardTitle": "Discard changes?",
-  "coverDiscardKeep": "Keep choosing",
-  "coverDiscardConfirm": "Discard"
+  }
 }

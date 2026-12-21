@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations_en.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -7,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/flow_harness.dart';
 import 'support/picker_host.dart';
+
+final _en = AppLocalizationsEn();
 
 AddToPlaylistRequest _selection(FlowEnv env) => AddToPlaylistRequest(
   tracks: env.tracks,
@@ -171,5 +174,47 @@ void main() {
     await pumpFlowUntil(tester, () => env.ended);
 
     expect(_selected(tester), isEmpty);
+  });
+
+  testWidgets('dragged closed: asks only while the choice differs', (
+    tester,
+  ) async {
+    final env = await FlowEnv.open(tester);
+    final a = await env.playlist(tester, 'A');
+    await env.start(tester);
+    // The first flick may only bring the sheet down to its lower stop.
+    Future<void> flickDown() async {
+      for (var i = 0; i < 2; i++) {
+        if (find.text(_en.playlistDiscardTitle).evaluate().isNotEmpty) return;
+        if (find.text(_en.playlistPickerTitle).evaluate().isEmpty) return;
+        await tester.fling(
+          find.text(_en.playlistPickerTitle),
+          const Offset(0, 200),
+          1500,
+        );
+        await tester.pumpAndSettle();
+      }
+    }
+
+    await tick(tester, 'A');
+    await flickDown();
+    expect(find.text(_en.playlistDiscardTitle), findsOneWidget);
+    await tester.tap(find.text(_en.playlistDiscardKeep));
+    await tester.pumpAndSettle();
+    expect(ticked(tester, 'A'), isTrue);
+
+    // Back to what it opened with: nothing to lose.
+    await tick(tester, 'A');
+    await flickDown();
+    expect(find.text(_en.playlistDiscardTitle), findsNothing);
+    expect(find.text(_en.playlistPickerTitle), findsNothing);
+
+    await env.reopen(tester);
+    await tick(tester, 'A');
+    await flickDown();
+    await tester.tap(find.text(_en.playlistDiscardConfirm));
+    await tester.pumpAndSettle();
+    expect(find.text(_en.playlistPickerTitle), findsNothing);
+    expect(await env.held(tester, a), isEmpty);
   });
 }

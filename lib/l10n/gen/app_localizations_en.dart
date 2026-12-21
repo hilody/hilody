@@ -4705,15 +4705,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coverLinuxDialogLabel => 'Images';
 
   @override
-  String get coverDiscardTitle => 'Discard changes?';
-
-  @override
-  String get coverDiscardKeep => 'Keep choosing';
-
-  @override
-  String get coverDiscardConfirm => 'Discard';
-
-  @override
   String get settingsAbout => 'About';
 
   @override
@@ -9187,7 +9178,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.';
 
   @override
-  String get lyricsDiscardTitle => 'Discard search result?';
+  String get lyricsDiscardTitle => 'Discard search results?';
 
   @override
   String get lyricsDiscardKeep => 'Stay';

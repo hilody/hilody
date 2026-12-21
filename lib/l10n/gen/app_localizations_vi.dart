@@ -4230,15 +4230,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get coverLinuxDialogLabel => 'Ảnh';
 
   @override
-  String get coverDiscardTitle => 'Bỏ thay đổi?';
-
-  @override
-  String get coverDiscardKeep => 'Chọn tiếp';
-
-  @override
-  String get coverDiscardConfirm => 'Bỏ';
-
-  @override
   String get settingsAbout => 'Giới thiệu';
 
   @override

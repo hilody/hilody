@@ -3150,9 +3150,6 @@
   "@coverLinuxDialogLabel": {
     "description": "Filter label of the Linux file dialog."
   },
-  "coverDiscardTitle": "Bỏ thay đổi?",
-  "coverDiscardKeep": "Chọn tiếp",
-  "coverDiscardConfirm": "Bỏ",
   "settingsAbout": "Giới thiệu",
   "settingsNativeVersions": "Thư viện native",
   "settingsSaveFailed": "Không lưu được cài đặt. Thay đổi chỉ giữ tới khi đóng app.",

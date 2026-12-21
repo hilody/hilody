@@ -112,6 +112,9 @@ class MultiSelectionBody<T> extends StatefulWidget {
 
   /// Dense rows (40 dp), as in dropdowns: for panels anchored to a row.
   final bool dense;
+
+  /// Asked before a drag closes the sheet on a changed choice; true drops it.
+  /// Null closes at once. Not used in live mode.
   final Future<bool> Function(BuildContext context)? askDiscard;
 
   @override
