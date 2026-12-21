@@ -204,6 +204,70 @@ Online keys (`lyrics.auto_search`, `lyrics.online_sources`) live in
 [lyrics-online.md](lyrics-online.md); translation keys live in
 [lyrics-translation.md](lyrics-translation.md).
 
+## Offline reading dictionaries
+
+Opening lyrics or settings reads local state only. A download action calls
+`DictDownloader.download` in `lib/src/text/data/`. Before the first verified
+catalog the Japanese and Chinese estimates are 10 MB and 5 MB. Later estimates
+come from the cached catalog. Korean needs no package. The lyrics prompt stays
+off until `dictionariesPublished` is enabled after publication.
+
+The catalog lives at
+`https://github.com/hilody/hilody/releases/download/dicts-v1/dicts.json`.
+Its sibling `dicts.json.sig` is a raw 64-byte Ed25519 signature over the exact
+JSON bytes. Rust verifies those bytes with the embedded public key before Dart
+decodes them. An invalid signature leaves the previous cache intact. Only a
+freshly verified response supplies download URLs.
+
+Illustrative schema with a placeholder digest and example sizes (no live asset)
+
+```json
+{
+  "version": 1,
+  "dicts": [{
+    "id": "ja-ipadic",
+    "language": "ja",
+    "format_version": 3,
+    "url": "https://github.com/hilody/hilody/releases/download/dicts-v1/ja-ipadic.zip",
+    "sizeBytes": 10000000,
+    "unpackedBytes": 40000000,
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "licence": "IPADIC"
+  }]
+}
+```
+
+Languages are `ja` and `zh`. The engine supplies the supported format version
+through the client constructor. Extra fields are ignored. Malformed entries,
+incompatible formats and URLs outside the above repository's
+`releases/download/dicts-` prefix are skipped. `sizeBytes` bounds the ZIP and
+`unpackedBytes` bounds the total extracted data. The network layer applies
+public address checks at each hop, a 64 MiB cap and a 30-second idle deadline.
+Rust hashes the ZIP in chunks, then extracts up to 64 regular files with a
+combined ceiling of 256 MiB. Unsafe paths and duplicate names fail the install.
+
+Under `AppPaths.dataDir/dicts/` the layout is
+
+```text
+dicts.json                 last verified catalog for size estimates
+ja.json, zh.json           current {id, version, size} by language
+download.tmp               in-flight ZIP
+<id>/<sha8>.tmp/           Rust extraction in progress
+<id>/<sha8>.new/           verified and synced files awaiting publication
+<id>/<sha8>/               immutable files, potentially memory mapped
+<id>/<sha8>.loading        engine load in progress or prior load crash
+<id>/<sha8>.old/           rollback copy during same-hash repair
+```
+
+The version is the first eight lowercase SHA-256 hex digits. A missing version
+directory means the dictionary is unavailable. Installation renames the staged
+directory before replacing the pointer via a flushed temporary file. The next
+download sweeps abandoned staging files and unreferenced versions, waiting for
+the engine release callback before deletion. A leftover load marker reports a
+load failure. Retry downloads and extracts a fresh copy even for the same hash.
+Repair and removal clear the marker. Cancellation before publication restores
+the previous availability. Errors are reported through `DictStatus`.
+
 ## Views, Song Info, and Settings
 
 - **Sizing & layout:** `KLyricsMetrics` / `KLyricsMetricsBuilder`
