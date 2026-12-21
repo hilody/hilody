@@ -1,23 +1,47 @@
 import '../lrc_parser.dart';
 import '../lyrics.dart';
 import '../lyrics_content_hash.dart';
+import '../reading/lyrics_reading.dart';
 import 'lyrics_candidate.dart';
 
-/// The lines of one stored or fetched online lyrics text.
+/// The lines of one stored or fetched online lyrics text, plus any optional
+/// transliteration bundled by its plugin.
 class OnlineText {
-  const OnlineText(this.lines, {required this.synced});
+  const OnlineText(
+    this.lines, {
+    required this.synced,
+    this.timedPlainText = false,
+    this.reading,
+  });
 
   final List<LyricLine> lines;
   final bool synced;
+
+  /// The txt parser sorted timed rows even though playback is unsynced.
+  final bool timedPlainText;
+
+  /// Optional plugin-provided reading aligned to [lines]. Null when none.
+  final LyricsReading? reading;
 }
 
-/// The first of [synced] and [plain] that parses (through the one LRC
-/// parser; the origin it is given is dropped), null when neither does.
+/// Parses stored or fetched online lyrics: [synced] is parsed as timed LRC
+/// (falling back to plain when it has no timestamps), while [plain] is always
+/// returned with `synced: false` even if its text contains LRC-looking
+/// timestamps. Returns null when neither parses to any line.
 OnlineText? parseOnlineText({String? synced, String? plain}) {
-  for (final text in [synced, plain]) {
-    if (text == null || text.trim().isEmpty) continue;
-    final lyrics = parseLyricsText(text, LyricsOrigin.lrc);
+  if (synced != null && synced.trim().isNotEmpty) {
+    final lyrics = parseLyricsText(synced, LyricsOrigin.lrc);
     if (lyrics != null) return OnlineText(lyrics.lines, synced: lyrics.synced);
+  }
+  if (plain != null && plain.trim().isNotEmpty) {
+    final lyrics = parseLyricsText(plain, LyricsOrigin.lrc);
+    if (lyrics != null) {
+      return OnlineText(
+        lyrics.lines,
+        synced: false,
+        timedPlainText: lyrics.synced,
+      );
+    }
   }
   return null;
 }

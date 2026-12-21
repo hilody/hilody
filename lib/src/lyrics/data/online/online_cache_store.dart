@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import '../../../database/app_database.dart';
 import '../../../database/tables.dart';
 import '../../domain/online/online_resolution.dart' show notFoundTtl;
+import '../lyrics_parse_jobs.dart';
 import 'store_result.dart';
 
 /// Rows and bytes of the cached lyrics of one plugin.
@@ -17,8 +18,9 @@ class OnlineCacheStore {
   final AppDatabase _db;
 
   /// Caches the result [remoteId] of [providerId] for [cacheKey], replacing
-  /// an older answer. [StoreResult.notStored] for a result with no text and
-  /// not instrumental, or a text over 1 MiB (never cached).
+  /// an older answer (including clearing any prior romanized/ruby columns).
+  /// [StoreResult.notStored] for a result with no text and not instrumental,
+  /// or a text over 1 MiB (never cached).
   Future<StoreResult> putFound(
     String cacheKey,
     String providerId, {
@@ -27,14 +29,25 @@ class OnlineCacheStore {
     String? plainText,
     bool instrumental = false,
     int? remoteDurationMs,
+    String? romanizedText,
+    String? romanizedLanguage,
+    String? rubyJson,
     required int now,
+    IsolateRunner run = runInIsolate,
+    PreparedLyricsPayload? prepared,
   }) async {
-    final synced = storableLyrics(syncedText);
-    final plain = storableLyrics(plainText);
-    if (synced == null && plain == null && !instrumental) {
-      return StoreResult.notStored;
-    }
-    if (textTooLarge(synced) || textTooLarge(plain)) {
+    final payload =
+        prepared ??
+        await prepareLyricsPayload(
+          syncedText: syncedText,
+          plainText: plainText,
+          instrumental: instrumental,
+          romanizedText: romanizedText,
+          romanizedLanguage: romanizedLanguage,
+          rubyJson: rubyJson,
+          run: run,
+        );
+    if (payload == null || !payload.isUsable) {
       return StoreResult.notStored;
     }
     await _db
@@ -45,10 +58,13 @@ class OnlineCacheStore {
             providerId: providerId,
             status: OnlineLyricsStatus.found,
             remoteId: Value(remoteId),
-            syncedText: Value(synced),
-            plainText: Value(plain),
-            instrumental: Value(instrumental),
+            syncedText: Value(payload.syncedText),
+            plainText: Value(payload.plainText),
+            instrumental: Value(payload.instrumental),
             remoteDurationMs: Value(remoteDurationMs),
+            romanizedText: Value(payload.romanizedText),
+            romanizedLanguage: Value(payload.romanizedLanguage),
+            rubyJson: Value(payload.rubyJson),
             fetchedAt: now,
           ),
         );
@@ -57,6 +73,8 @@ class OnlineCacheStore {
 
   /// Records that [providerId] has nothing for [cacheKey]; trusted for
   /// [notFoundTtl]. Only for a real "no match": a failure is never cached.
+  /// Explicitly clears all body and reading columns so replacing an older
+  /// `found` row satisfies the table CHECK constraint.
   Future<void> putNotFound(
     String cacheKey,
     String providerId, {
@@ -68,6 +86,14 @@ class OnlineCacheStore {
           cacheKey: cacheKey,
           providerId: providerId,
           status: OnlineLyricsStatus.notFound,
+          remoteId: const Value(null),
+          syncedText: const Value(null),
+          plainText: const Value(null),
+          instrumental: const Value(false),
+          remoteDurationMs: const Value(null),
+          romanizedText: const Value(null),
+          romanizedLanguage: const Value(null),
+          rubyJson: const Value(null),
           fetchedAt: now,
         ),
       );
@@ -137,14 +163,17 @@ class OnlineCacheStore {
     _db.onlineLyrics,
   )..where((t) => t.providerId.equals(providerId))).go();
 
-  /// Rows holding a result and their text size in UTF-8 bytes, per plugin.
-  /// "Not found" rows are not counted: they hold no lyrics.
+  /// Rows holding a result and their text + reading size in UTF-8 bytes, per
+  /// plugin. "Not found" rows are not counted: they hold no lyrics.
   Future<Map<String, CacheStats>> statsByProvider() async {
     final rows = await _db
         .customSelect(
           'SELECT provider_id, COUNT(*) AS n, '
           'SUM(COALESCE(LENGTH(CAST(synced_text AS BLOB)), 0) '
-          '+ COALESCE(LENGTH(CAST(plain_text AS BLOB)), 0)) AS bytes '
+          '+ COALESCE(LENGTH(CAST(plain_text AS BLOB)), 0) '
+          '+ COALESCE(LENGTH(CAST(romanized_text AS BLOB)), 0) '
+          '+ COALESCE(LENGTH(CAST(romanized_language AS BLOB)), 0) '
+          '+ COALESCE(LENGTH(CAST(ruby_json AS BLOB)), 0)) AS bytes '
           "FROM online_lyrics WHERE status = 'found' GROUP BY provider_id",
           readsFrom: {_db.onlineLyrics},
         )

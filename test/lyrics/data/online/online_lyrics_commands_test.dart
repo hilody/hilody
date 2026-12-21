@@ -123,6 +123,27 @@ void main() {
     },
   );
 
+  test('keepAuto refuses when the cache row was replaced by another remote id or a miss', () async {
+    await cached();
+    // Shown points at r1, while the cache row under the same key/provider now
+    // holds r2.
+    await cache.putFound(
+      'key',
+      'p',
+      remoteId: 'r2',
+      plainText: 'different lyrics',
+      now: 2000,
+    );
+    shown = ref(OnlineHow.auto);
+    expect(await commands.keepAuto(track), StoreResult.notStored);
+    expect(await pins.read(track), isNull);
+
+    // Replacing with not_found also refuses.
+    await cache.putNotFound('key', 'p', now: 3000);
+    expect(await commands.keepAuto(track), StoreResult.notStored);
+    expect(await pins.read(track), isNull);
+  });
+
   test(
     'reject: reject row, cache row gone, the lookup told; pin untouched',
     () async {

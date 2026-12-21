@@ -51,14 +51,65 @@ crosses a port in `plugins/`:
     `maxProviderResults` are dropped with numbered reasons; a non-empty array
     with zero valid items throws `PluginOutputException` (broken plugin, not a
     miss). `durationMs >= 24 h` is ignored.
-  - Lyrics body cap is 1 MiB; `{instrumental: true}` wins over text; control
-    chars other than `\n`/`\t` are stripped; blank/unparseable text becomes
+  - Lyrics body cap is 1 MiB (`maxLyricsTextBytes`); `{instrumental: true}` wins
+    over text and drops readings; `\r\n`, lone `\r`, `\u2028`, and `\u2029`
+    normalize to `\n`, and C0 controls (except `\n`/`\t`), DEL and bidi
+    overrides/embeddings/isolates are stripped via shared
+    `lib/src/foundation/text/unsafe_text.dart`. Lyrics and search labels retain
+    C1 (U+0080–U+009F) and LRM/RLM/ALM. Readings strip both groups.
+    Blank/unparseable text becomes
     `null` (no lyrics).
+  - Optional plugin readings (`romanized: {language?, data}` <= 512 KiB
+    JSON block, `ruby: [{text, segments: [{text, ruby?}]}]` <= 512 KiB JSON,
+    depth <= 8) are parsed on both `lyrics` and inline `search` outputs
+    (`plugin_reading_reader.dart`) inside an error-isolating boundary into a
+    sanitized `LyricsReading` with `PluginReadingSource`. The host measures each
+    reading block as compact UTF-8 JSON after decoding and before filtering.
+    Synced LRC aligns timed
+    romanized LRC by timestamp, or untimed (plain) romanized lines in order when
+    non-empty line counts match exactly; plain text aligns in order only when
+    non-empty line counts match exactly (mismatch drops the whole romanized
+    part). For timestamped `txt`, the LRC parser sorts and expands timed rows
+    on both sides. For untimed lyrics, the host removes up to 100 leading
+    timestamps and any word tags on timed reading rows without reordering.
+    Ruby joins `segments[].text` to assign spans to matching trimmed lines.
+    The host skips an item if filtering would change its `text` or any
+    `segments[].text`, even if direction marks match the lyrics verbatim.
+    It filters `segments[].ruby` labels separately. Missing `language`
+    falls back to script detection (`detectSongReadingLang`); malformed or
+    oversized reading parts are dropped while keeping the lyrics.
   - Rejected outputs call `PluginRunner.reportRejectedOutput` with fixed reason
     strings (never raw plugin text).
   - **Sticky failure rule:** Using shared `classifyFault` ([plugins.md](plugins.md)),
     an empty search/lyrics answer paired with a sticky fetch failure during the
     run maps to `SourceFailed`, never "no lyrics".
+
+### Storing and reading plugin transliterations
+
+- **Shared `ruby_json` codec:** `lib/src/lyrics/data/reading/ruby_json_codec.dart`
+  is the single encoder/decoder for `online_lyrics.ruby_json` and
+  `lyrics_pins.ruby_json` (`Map<String, LineReading>` keyed by trimmed line
+  text, validated via `LineReading.sanitized`, capped at `maxStoredRubyJsonBytes`
+  = 2 MiB — separate from the 512 KiB plugin input cap `maxRubyBytes` so dense
+  offset-encoded spans survive storage; oversized `ruby_json` is dropped with a
+  warning log). Malformed JSON decodes as empty without throwing.
+- **Persistence & replacement:** `OnlineCacheStore.putFound`, `PinStore.put`
+  (raw SQL `INSERT ... ON CONFLICT DO UPDATE`), `own_source_store`,
+  `LookupWalk`, and `OnlineLyricsCommands` (`keep`, `keepAuto`, `keepPlaying`,
+  `storePlaying`) all persist and copy `romanized_text`, `romanized_language`,
+  and `ruby_json`. Replacing a `found` row or re-pinning overwrites/clears prior
+  reading columns; `OnlineCacheStore.putNotFound` explicitly sets all body and
+  reading columns to `NULL` to satisfy `online_lyrics_status_columns`.
+- **Byte stats:** Both `OnlineCacheStore.statsByProvider` and
+  `savedLyricsStatsProvider` (`lib/src/plugins/state/plugin_run_info_provider.dart`)
+  count UTF-8 bytes of `synced_text`, `plain_text`, `romanized_text`,
+  `romanized_language`, and `ruby_json` for `found` rows.
+- **Row mapping & resolution:** `online_row_mapper.dart` counts `romanized_text`
+  and `ruby_json` lengths toward `lyricsIsolateThreshold` (16 KiB) and attaches
+  the reconstructed `LyricsReading` to `OnlineText`, `OnlinePick`, and
+  `OnlineCacheEntry`. `online_cache_pick.dart` and `online_resolution.dart`
+  populate `PluginReadingSource.pluginName` and propagate the reading on
+  `OnlineLyricsRef.reading` (exposed via `LyricsResolution.pluginReading`).
 
 ## Match gate, title cleaning, and cache key
 
@@ -179,14 +230,16 @@ the single pure priority ladder:
 ## Commands, modal, and manual picker
 
 - **`OnlineLyricsCommands` (`online_lyrics_commands.dart`):** All mutations run
-  inside DB-only transactions (no network inside a transaction; content hashes
-  computed beforehand, offloaded above 16 KiB): `keep` (manual pick -> pin +
-  drop `file` choice), `keepAuto` (pin shown auto result), `keepPlaying` (pin
-  cached own-source result + clear choice), `storePlaying` (atomic cache +
-  conditional pin after `PlayingChoiceSnapshot` check), `reject` (writes
-  `lyrics_rejects` with `contentHash`, deletes non-own cache row, clears pin if
-  shown, notifies lookup), `useFile`, `useOnline`. `PinStore` / `RejectStore`
-  use `INSERT ... SELECT ... FROM tracks WHERE id = ?` so GC'd tracks return
+  inside DB-only transactions (no network inside a transaction; size checks run
+  before parsing, and both payload validation and content hashing run before the
+  transaction via top-level isolate helpers above 16 KiB): `keep` (manual pick
+  -> pin + drop `file` choice), `keepAuto` (verifies `found` status and matching
+  `remoteId` before pinning the shown auto result), `keepPlaying` (pin cached
+  own-source result + clear choice), `storePlaying` (atomic cache + conditional
+  pin after `PlayingChoiceSnapshot` check), `reject` (writes `lyrics_rejects`
+  with `contentHash`, deletes non-own cache row, clears pin if shown, notifies
+  lookup), `useFile`, `useOnline`. `PinStore` / `RejectStore` use
+  `INSERT ... SELECT ... FROM tracks WHERE id = ?` so GC'd tracks return
   `StoreResult.notStored` instead of throwing.
 - **Manual search (`online_search.dart`, `online_search_provider.dart`):**
   `OnlineSearch` queries every selected lyrics plugin in parallel with free text

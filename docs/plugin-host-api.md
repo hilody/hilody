@@ -259,6 +259,7 @@ ignored and preserved in raw stored `plugin.json`.
 | `metadata` › `slug` | Ignored by app |
 | `metadata.regexp` | Optional Dart `RegExp`, <= 500 code points (`streaming` `resolve`) |
 | `script` | Required object (<= 50 entries), key `^[A-Za-z0-9_.-]{1,64}$` -> file `^[A-Za-z0-9_.-]{1,100}\.js$` under `src/`. Required keys: `lyrics` (`search`, `lyrics`), `translate`/`ai-translate` (`translate`), `streaming` (`search`, `stream`), `ai-chat` (`chat`) |
+| `lyrics` | Optional object `{romanized?: bool}` allowed on `lyrics` plugins and `streaming` plugins declaring `script.lyrics` (non-null refused on other kinds or `streaming` without `script.lyrics`). Advisory for listing only; the host still accepts romanized/ruby output when omitted |
 | `translate` | Required on `translate`/`ai-translate`; ignored on others |
 | `chat` | Required on `ai-chat`; non-null refused on all others |
 | `config` | Optional object (`null` = absent, <= 20 fields) |
@@ -296,20 +297,24 @@ Type `lyrics` declares `script.search` and `script.lyrics`. Both run with a
 `{title, artist, artists, album, durationMs}` (missing tags are `null`,
 `artists` is `string[] | null`, `durationMs` is ms; file paths/uids are never
 sent). Input for user text search: `{text}`. Output: JSON array of up to 20
-objects `{id, title, artist, album?, durationMs?, lyrics?}`:
+objects `{id, title, artist, album?, durationMs?, lyrics?, romanized?, ruby?}`:
 
 - `id`: non-blank string, max 256 code points, no control chars (repeated ids drop later items).
 - `title`, `artist`: required non-empty cleaned strings, `<= 512` code points each; `album` optional string (blank or `> 512` code points disappears; a non-string non-null `album` drops the candidate).
 - `durationMs`: integer `> 0` (values `>= 24 h` ignored).
 - `lyrics`: optional inline string, max 1 MiB (avoids a second `lyrics` call).
+- `romanized`, `ruby`: optional reading fields attached when inline `lyrics` is present, following the exact same shape, alignment, and size caps as `lyrics` output (malformed or oversized readings are dropped while keeping the candidate and lyrics).
 - Invalid items are dropped individually; a non-empty array with 0 valid items is rejected.
 
 **`lyrics`.** Input: bare JSON string (the chosen `id`, **not** an object).
-Output: `null` (no lyrics), `{instrumental: true}` (wins over text), or
-`{data, type?}` with `data` string <= 1 MiB and optional string `type` `'lrc'`
-or `'txt'` (omitted or unknown `type` strings auto-detect timed LRC; any
-non-null non-string `type` rejects the output; blank or header-only LRC reads
-as `null`).
+Output: `null` (no lyrics), `{instrumental: true}` (wins over text and ignores
+readings), or `{data, type?, romanized?, ruby?}`:
+
+- `data`: required string `<= 1 MiB` UTF-8 (larger rejects the output). Line endings `\r\n`, lone `\r`, `\u2028`, and `\u2029` normalize to `\n`; C0 controls (except `\n`/`\t`), DEL and bidi overrides/embeddings/isolates are stripped. Lyrics and search labels retain C1 (`U+0080–U+009F`) and direction marks (`\u200E` LRM, `\u200F` RLM, `\u061C` ALM). Readings omit both C1 and direction marks. Blank or header-only LRC reads as `null`.
+- `type`: optional string `'lrc'` or `'txt'` (omitted or unknown `type` strings auto-detect timed LRC; any non-null non-string `type` rejects the output). `type: 'txt'` always displays unsynced lyrics, even when the input contains LRC timestamps.
+- `romanized`: optional `{language?, data}` (entire JSON block `<= 512 KiB` UTF-8, including `language` and any extra fields, measured before cleaning; unpaired UTF-16 surrogates drop the block). `language` is an optional BCP 47 tag (`^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$`, e.g. `ja-Latn`, `zh-Latn-pinyin`, `ko-Latn`); when omitted or blank, the host detects the script language from the lyrics (`ja`, `zh`, `ko`). Alignment: synced LRC pairs timed romanized LRC by timestamp, or untimed (plain) romanized lines in order when the non-empty line counts match exactly; `txt` pairs non-empty lines in order and drops the entire `romanized` part if counts differ. When the lyrics contain timed lines, the same LRC parser sorts and expands timestamps on both sides. Otherwise, romanized rows keep their input order and lose up to 100 leading timestamps and any Enhanced LRC word tags on timed rows.
+- `ruby`: optional array `[{text, segments: [{text, ruby?}]}]` (serialized JSON `<= 512 KiB` UTF-8; `text` is a required string matching joined `segments[].text`; unpaired UTF-16 surrogates drop the block). The host skips an item if the reading filter would change its `text` or any `segments[].text`, even when a direction mark matches the lyrics verbatim. It cleans `segments[].ruby` labels separately. Each remaining item's `segments[].text` concatenate to the line text and produce UTF-16 ruby spans assigned to every lyric line with the same trimmed text.
+- **Per-part caps and fault tolerance:** Within the runtime's 2 MiB `MAX_OUTPUT_BYTES` ceiling, `data` is capped at `1 MiB`, `romanized` (whole block) at `512 KiB`, and `ruby` at `512 KiB`. The host measures each reading block as compact UTF-8 JSON after decoding and before filtering. Whitespace between tokens and the original escape spelling do not count. Both `romanized` and `ruby` have a maximum JSON depth of 8, counting each block root as level 1 and including values in unknown fields. Malformed, oversized, or throwing `romanized` or `ruby` drops only the offending reading part (logging one line on unexpected error) while keeping the lyrics. The manifest `"lyrics": {"romanized": true}` flag is advisory only; readings are accepted even when a plugin omits it.
 
 **Error folding.** Lyrics consumers fold `auth`, `unavailable`, and
 `unsupported` into server error, and `quota` into rate limit. A bare script
@@ -423,7 +428,10 @@ the per-install queue (bypassing serialization) with empty non-persistent
 
 **`lyrics` (optional).** Input: `{id}` (always an object, unlike `lyrics`
 plugins). App output contract is identical to `lyrics` plugins (`null`,
-`{instrumental: true}`, or `{data, type?}` <= 1 MiB). Clean BOM/CRLF/credits.
+`{instrumental: true}`, or `{data, type?, romanized?, ruby?}` with caps `data`
+`<= 1 MiB`, `romanized` `<= 512 KiB`, `ruby` `<= 512 KiB`). Streaming
+plugins that declare `script.lyrics` may also include the optional manifest
+`"lyrics": {"romanized": true}` block. Clean BOM/CRLF/credits.
 `null` and script errors of kind `unavailable`/`unsupported` cache as "no
 lyrics" for 14 days; never return `null` after a failed fetch. Runs on the
 install queue (20 s timeout / 20.9 s wall, 10 s queue cap, preemptable by

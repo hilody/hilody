@@ -1,6 +1,7 @@
 import '../lyrics.dart';
 import '../lyrics_content_hash.dart';
 import '../lyrics_status.dart';
+import '../reading/lyrics_reading.dart';
 import 'lyrics_match.dart';
 import 'lyrics_source.dart';
 import 'online_lyrics_ref.dart';
@@ -108,13 +109,18 @@ TrackLyrics? lyricsFromCache(
   Duration? trackDuration,
   RejectedResults rejected,
 ) {
-  OnlineLyricsRef refOf(OnlineCacheEntry e, LyricsSource s) => OnlineLyricsRef(
+  OnlineLyricsRef refOf(
+    OnlineCacheEntry e,
+    LyricsSource s, {
+    bool withReading = false,
+  }) => OnlineLyricsRef(
     providerId: s.id,
     providerName: s.name,
     remoteId: e.remoteId ?? '',
     remoteDurationMs: e.remoteDurationMs,
     how: OnlineHow.auto,
     fromPlaying: s.item != null,
+    reading: withReading ? withPluginReadingName(e.reading, s.name) : null,
   );
   final usable = <(OnlineCacheEntry, LyricsSource)>[
     for (final s in sources)
@@ -129,7 +135,9 @@ TrackLyrics? lyricsFromCache(
     for (final (e, s) in usable) {
       final text = e.text;
       if (text != null && (!wantSynced || text.synced)) {
-        return LyricsShown(onlineLyricsOf(text, refOf(e, s)));
+        return LyricsShown(
+          onlineLyricsOf(text, refOf(e, s, withReading: true)),
+        );
       }
     }
   }
@@ -139,10 +147,45 @@ TrackLyrics? lyricsFromCache(
   return null;
 }
 
-/// The lyrics of [text] with their online [ref].
-Lyrics onlineLyricsOf(OnlineText text, OnlineLyricsRef ref) => Lyrics(
-  lines: text.lines,
-  synced: text.synced,
-  origin: LyricsOrigin.online,
-  online: ref,
-);
+/// Ensures [reading]'s [PluginReadingSource] carries [pluginName] when known.
+LyricsReading? withPluginReadingName(
+  LyricsReading? reading,
+  String pluginName,
+) {
+  if (reading == null) return null;
+  final source = reading.source;
+  if (source is! PluginReadingSource || source.pluginName == pluginName) {
+    return reading;
+  }
+  return LyricsReading(
+    source: PluginReadingSource(
+      installId: source.installId,
+      pluginName: pluginName,
+      pluginVersion: source.pluginVersion,
+    ),
+    language: reading.language,
+    byText: reading.byText,
+  );
+}
+
+/// The lyrics of [text] with their online [ref] (preserving any plugin reading
+/// carried by [ref] or [text]).
+Lyrics onlineLyricsOf(OnlineText text, OnlineLyricsRef ref) {
+  final effectiveRef = ref.reading != null || text.reading == null
+      ? ref
+      : OnlineLyricsRef(
+          providerId: ref.providerId,
+          providerName: ref.providerName,
+          remoteId: ref.remoteId,
+          remoteDurationMs: ref.remoteDurationMs,
+          how: ref.how,
+          fromPlaying: ref.fromPlaying,
+          reading: withPluginReadingName(text.reading, ref.providerName),
+        );
+  return Lyrics(
+    lines: text.lines,
+    synced: text.synced,
+    origin: LyricsOrigin.online,
+    online: effectiveRef,
+  );
+}
