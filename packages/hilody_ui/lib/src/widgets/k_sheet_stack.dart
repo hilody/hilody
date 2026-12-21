@@ -264,7 +264,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   /// `KPullPageRoute` at 600–1199 dp) sits directly below this sheet, so this
   /// sheet shares that box's scrim instead of drawing a second dark barrier.
   bool get _hasDialogBoxBelow {
-    if (stacked) return false;
+    if (_previousStacked != null) return false;
     // A surviving page can still switch between full screen and a box
     // during reverse. Freeze only when its route is leaving too.
     final live = _liveHasDialogBoxBelow;
@@ -309,10 +309,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   // sheet surface fades. Once fully dimmed the dialog can paint both with
   // one barrier. A box below the chain already paints the background.
   bool get _canLendScrim =>
-      !_isSelfSheetLeaving &&
-      (stacked
-          ? (_previousStacked?._canLendScrim ?? !_hasDialogBoxBelow)
-          : !_hasDialogBoxBelow);
+      _previousStacked?._canLendScrim ?? !_hasDialogBoxBelow;
 
   double get _dialogTint {
     final dialog = _dialogCandidate;

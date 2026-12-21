@@ -119,6 +119,24 @@ Future<void> _openMenuStack(WidgetTester t, BuildContext ctx) async {
 void main() {
   const narrow = Size(599, 900);
   const tick = Duration(milliseconds: 16);
+
+  testWidgets('F6-2 maximizing while the menu exits keeps one scrim', (
+    t,
+  ) async {
+    final ctx = await _pumpMidHost(t);
+    t.view.physicalSize = narrow;
+    await t.pumpAndSettle();
+    await _openMenu(t, ctx);
+    Navigator.of(ctx).pop();
+    await t.pump();
+    await t.pump(tick);
+    t.view.physicalSize = const Size(1280, 900);
+    for (var i = 0; i < 15; i++) {
+      await t.pump(tick);
+      expect(_darkScrimCount(t, threshold: 0), 1, reason: 'exit frame $i');
+    }
+  });
+
   for (final (from, to) in [(narrow, _midWidth), (_midWidth, narrow)]) {
     testWidgets('F5-1 resizing ${from.width} to ${to.width} during menu exit', (
       t,
@@ -208,6 +226,39 @@ void main() {
     }
   }
 
+  testWidgets('F6-3 a stacked sheet straight over a box keeps one scrim', (
+    t,
+  ) async {
+    final ctx = await _pumpMidHost(t);
+    unawaited(
+      showKOverlayPage<void>(
+        ctx,
+        title: 'Info',
+        builder: (_) => const Text('Body'),
+      ),
+    );
+    await t.pumpAndSettle();
+    unawaited(
+      showKSheet<void>(
+        ctx,
+        stacked: true,
+        builder: (_) => const SizedBox(height: 300),
+      ),
+    );
+    await t.pumpAndSettle();
+    unawaited(
+      showKDialog<void>(
+        ctx,
+        builder: (_) => const AlertDialog(title: Text('New')),
+      ),
+    );
+    for (var i = 0; i < 20; i++) {
+      await t.pump(tick);
+      expect(_darkScrimCount(t), 1, reason: 'frame $i');
+    }
+    expect(find.text('New'), findsOneWidget);
+  });
+
   testWidgets('F5-3 standalone stacked sheet lends one scrim to dialog', (
     t,
   ) async {
@@ -231,7 +282,7 @@ void main() {
     expect(_darkScrimCount(t), 1);
   });
 
-  testWidgets('F5-4 leaving sheet does not lend scrim', (t) async {
+  testWidgets('F6-4 one scrim while a sheet leaves under a dialog', (t) async {
     final ctx = await _pumpMidHost(t);
     final controller = AnimationController(
       vsync: t,
@@ -254,8 +305,10 @@ void main() {
     await t.pumpAndSettle();
     expect(_darkScrimCount(t), 1);
     route.transitionAnimationController!.reverse();
-    await t.pump(const Duration(milliseconds: 16));
-    expect(_darkScrimCount(t), 2);
+    for (var i = 0; i < 10; i++) {
+      await t.pump(tick);
+      expect(_darkScrimCount(t), 1, reason: 'frame $i');
+    }
     controller.stop();
     controller.dispose();
   });

@@ -33,6 +33,9 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   Animation<double>? _listenedDialogReplacement;
   Animation<double>? _listenedDialogPrev;
   bool _lastLiveHasDialogBelow = false;
+  // Set when the route below left with this one: the next one down does not
+  // tell what is behind this card.
+  bool _backdropLeft = false;
   bool _dialogDisposed = false;
 
   final _DialogSignal _dialogVisualChange = _DialogSignal();
@@ -55,16 +58,18 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
         status == AnimationStatus.dismissed;
   }
 
-  bool get _liveHasDesktopDialogBelow {
+  // Null once the route below is gone or on its way out.
+  bool? get _liveHasDesktopDialogBelow {
     final prev = _prevBackdrop;
-    if (prev == null || !prev.isActive) return false;
-    final hasSurface =
-        (prev is KDesktopDialogStackMixin<dynamic> && prev._ownsDialogCard) ||
-        prev is KModalSheetSurface;
-    if (!hasSurface) return false;
+    if (prev == null || !prev.isActive) return null;
     final status = prev.animation?.status;
-    return status != AnimationStatus.reverse &&
-        status != AnimationStatus.dismissed;
+    if (status == AnimationStatus.reverse ||
+        status == AnimationStatus.dismissed) {
+      return null;
+    }
+    return (prev is KDesktopDialogStackMixin<dynamic> &&
+            prev._ownsDialogCard) ||
+        prev is KModalSheetSurface;
   }
 
   static bool _isModalOverlayChild(Route<dynamic>? route) {
@@ -78,13 +83,16 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   /// below this route, so this route must use a transparent barrier
   /// ([KModalScrim.none]) to avoid stacking a second dark scrim.
   ///
-  /// Once this route begins reversing, it keeps the barrier state it had
-  /// before leaving so simultaneous child+parent dismissal never doubles the
-  /// scrim mid-exit, while a surviving child still promotes to own the scrim
-  /// when its parent alone is removed.
+  /// While both routes leave together this one keeps the barrier state it had,
+  /// so the scrim never doubles mid-exit. A surviving child still promotes to
+  /// own the scrim when its parent alone is removed, and a leaving child still
+  /// follows a surviving parent that changes shape on a resize.
   bool get hasDesktopDialogBelow {
-    if (_isSelfLeaving) return _lastLiveHasDialogBelow;
-    _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow;
+    final live = _liveHasDesktopDialogBelow;
+    if (_isSelfLeaving && (live == null || _backdropLeft)) {
+      return _lastLiveHasDialogBelow;
+    }
+    _lastLiveHasDialogBelow = live ?? false;
     return _lastLiveHasDialogBelow;
   }
 
@@ -202,8 +210,10 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
             previousRoute is KModalSheetSurface)
         ? previousRoute as ModalRoute<dynamic>
         : null;
-    if (!_isSelfLeaving) {
-      _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow;
+    if (_isSelfLeaving) {
+      _backdropLeft = true;
+    } else {
+      _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow ?? false;
     }
     _syncDialogListeners();
     _dialogVisualChange.ping();
