@@ -158,7 +158,7 @@ class _SortDialogBody<T> extends StatelessWidget {
             overflowSpacing: KSpace.x1,
             children: [
               TextButton(onPressed: onReset, child: Text(strings.reset)),
-              TextButton(
+              FilledButton(
                 onPressed: () => Navigator.of(context).maybePop(),
                 child: Text(strings.done),
               ),
