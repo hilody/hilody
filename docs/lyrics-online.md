@@ -59,16 +59,23 @@ crosses a port in `plugins/`:
     C1 (U+0080–U+009F) and LRM/RLM/ALM. Readings strip both groups.
     Blank/unparseable text becomes
     `null` (no lyrics).
-  - Optional plugin readings (`romanized: {language?, data}` <= 512 KiB raw
-    JSON block, `ruby: [{text, segments: [{text, ruby?}]}]` <= 512 KiB raw JSON,
+  - Optional plugin readings (`romanized: {language?, data}` <= 512 KiB
+    JSON block, `ruby: [{text, segments: [{text, ruby?}]}]` <= 512 KiB JSON,
     depth <= 8) are parsed on both `lyrics` and inline `search` outputs
     (`plugin_reading_reader.dart`) inside an error-isolating boundary into a
-    sanitized `LyricsReading` with `PluginReadingSource`. Synced LRC aligns timed
+    sanitized `LyricsReading` with `PluginReadingSource`. The host measures each
+    reading block as compact UTF-8 JSON after decoding and before filtering.
+    Synced LRC aligns timed
     romanized LRC by timestamp, or untimed (plain) romanized lines in order when
     non-empty line counts match exactly; plain text aligns in order only when
     non-empty line counts match exactly (mismatch drops the whole romanized
-    part), and ruby joins `segments[].text`
-    to assign spans to every matching trimmed lyric line. Missing `language`
+    part). For timestamped `txt`, the LRC parser sorts and expands timed rows
+    on both sides. For untimed lyrics, the host removes up to 100 leading
+    timestamps and any word tags on timed reading rows without reordering.
+    Ruby joins `segments[].text` to assign spans to matching trimmed lines.
+    The host skips an item if filtering would change its `text` or any
+    `segments[].text`, even if direction marks match the lyrics verbatim.
+    It filters `segments[].ruby` labels separately. Missing `language`
     falls back to script detection (`detectSongReadingLang`); malformed or
     oversized reading parts are dropped while keeping the lyrics.
   - Rejected outputs call `PluginRunner.reportRejectedOutput` with fixed reason

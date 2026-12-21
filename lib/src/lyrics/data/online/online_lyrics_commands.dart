@@ -154,9 +154,9 @@ class OnlineLyricsCommands {
 
   /// "Dùng lời của nguồn": keeps the cached lyrics of the track's own source
   /// (no run) and drops any choice of the track (off or file), so they show.
-  /// When the cache row is gone but the kept copy already is this source's,
-  /// only the choice goes. Works for lyrics the track refused before: the user
-  /// picked them by hand.
+  /// If neither cache read finds a found row and the kept copy matches this
+  /// source item, only the choice goes. A found row that disappears between
+  /// reads cancels the operation.
   Future<StoreResult> keepPlaying(TrackId track) async {
     final own = playingOf(track);
     if (own == null) return StoreResult.notStored;
