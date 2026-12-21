@@ -42,6 +42,40 @@ fn japanese_song_and_unloaded_fallback() {
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 
+    // The fixture tokenizes each kana and combining mark independently.
+    for (input, expected) in [("ガ", "ga"), ("キャ", "kya"), ("ｶﾞ", "ga"), ("ギャ", "gya")]
+    {
+        let out = read(input);
+        assert_eq!(out.text.as_deref(), Some(expected));
+        assert_eq!(
+            out.segments,
+            vec![SegmentOut {
+                src_start: 0,
+                src_end: input.encode_utf16().count() as u32,
+                read_start: 0,
+                read_end: expected.len() as u32,
+            }]
+        );
+    }
+    let prefixed = read("🎵ガキャ");
+    assert_eq!(prefixed.text.as_deref(), Some("🎵gakya"));
+    assert_eq!(
+        &prefixed.segments[1..],
+        &[
+            SegmentOut {
+                src_start: 2,
+                src_end: 4,
+                read_start: 2,
+                read_end: 4
+            },
+            SegmentOut {
+                src_start: 4,
+                src_end: 6,
+                read_start: 4,
+                read_end: 7
+            },
+        ]
+    );
     let mixed = read("🎵お祝い 走った");
     assert_eq!(mixed.text.as_deref(), Some("🎵oiwai hashitta"));
     assert_eq!(

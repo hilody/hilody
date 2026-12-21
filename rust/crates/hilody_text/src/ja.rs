@@ -217,9 +217,10 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
         .collect();
     let (text, ends) = aligned_romaji(&tokens);
     let mut segments = Vec::new();
-    let (mut src_start, mut read_start) = (0, 0);
+    let (mut src_start, mut src_end, mut read_start) = (0, 0, 0);
     for ((surface, _, _), read_end) in words.into_iter().zip(ends) {
-        let src_end = src_start + utf16_len(surface);
+        src_end += utf16_len(surface);
+        let Some(read_end) = read_end else { continue };
         if read_end > read_start && !surface.trim().is_empty() {
             segments.push(SegmentOut {
                 src_start,

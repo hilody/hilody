@@ -65,17 +65,40 @@ pub fn kana_phrase_to_romaji(tokens: &[KanaToken<'_>]) -> String {
 }
 
 /// Return each token's UTF-16 end after resolving deferred ん and っ.
-/// A digraph spanning two tokens belongs to the token where it starts.
-pub(crate) fn aligned_romaji(tokens: &[KanaToken<'_>]) -> (String, Vec<u32>) {
+/// None joins adjacent tokens whose boundary splits a single sound.
+pub(crate) fn aligned_romaji(tokens: &[KanaToken<'_>]) -> (String, Vec<Option<u32>>) {
     let mut ends = Vec::with_capacity(tokens.len());
     // Normalize every token into canonical katakana (expanding halfwidth kana,
     // combining dakuten/handakuten, and kana iteration marks) while applying
     // particle overrides per token before joining into one stream.
     let mut stream: Vec<char> = Vec::new();
-    for token in tokens {
+    for (i, token) in tokens.iter().enumerate() {
         let prev_kana = stream.last().copied();
-        let mut norm = normalize_kana(token.text, prev_kana);
-        if token.is_particle && norm.len() == 1 {
+        // Compose a leading mark with the preceding token before resolving
+        // iteration marks and digraphs. Suppress the now-internal boundary.
+        let mut chars = token.text.chars();
+        let composed = match chars.next() {
+            Some('\u{3099}' | 'ﾞ') => prev_kana.and_then(add_dakuten),
+            Some('\u{309a}' | 'ﾟ') => prev_kana.and_then(add_handakuten),
+            _ => None,
+        };
+        let input = if let (Some(kana), Some(last), Some(end)) =
+            (composed, stream.last_mut(), ends.last_mut())
+        {
+            *last = kana;
+            *end = None;
+            chars.as_str()
+        } else {
+            token.text
+        };
+        let mut norm = normalize_kana(input, stream.last().copied());
+        // A detached voicing mark makes は or へ part of another syllable.
+        if token.is_particle
+            && norm.len() == 1
+            && !tokens
+                .get(i + 1)
+                .is_some_and(|next| next.text.starts_with(['\u{3099}', '\u{309a}', 'ﾞ', 'ﾟ']))
+        {
             match norm[0] {
                 'ハ' => norm[0] = 'ワ',
                 'ヘ' => norm[0] = 'エ',
@@ -83,17 +106,24 @@ pub(crate) fn aligned_romaji(tokens: &[KanaToken<'_>]) -> (String, Vec<u32>) {
             }
         }
         stream.extend(norm);
-        ends.push(stream.len());
+        ends.push(Some(stream.len()));
     }
 
     let mut offsets = Vec::with_capacity(tokens.len());
     let mut bytes = 0;
     let mut units = 0;
     let text = convert_normalized_stream(&stream, |index, out| {
-        while ends.get(offsets.len()).is_some_and(|&end| end <= index) {
+        while let Some(&end) = ends.get(offsets.len()) {
+            if end.is_some_and(|i| i > index) {
+                break;
+            }
+            if end != Some(index) {
+                offsets.push(None);
+                continue;
+            }
             units += crate::utf16::utf16_len(&out[bytes..]);
             bytes = out.len();
-            offsets.push(units);
+            offsets.push(Some(units));
         }
     });
     (text, offsets)
@@ -895,6 +925,10 @@ mod tests {
 
     #[test]
     fn particle_ha_and_he_override_only_when_marked() {
+        assert_eq!(
+            kana_phrase_to_romaji(&[KanaToken::particle("は"), KanaToken::word("\u{3099}")]),
+            "ba"
+        );
         // Marked as particles: は -> wa, へ -> e
         assert_eq!(kana_token_to_romaji("は", true), "wa");
         assert_eq!(kana_token_to_romaji("へ", true), "e");
