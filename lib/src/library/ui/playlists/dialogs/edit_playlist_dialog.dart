@@ -195,7 +195,7 @@ class _DesktopEditDialogState extends State<_DesktopEditDialog> {
       child: AlertDialog(
         titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
         scrollable: true,
-        title: Text(l10n.playlistEditTitle),
+        title: kModalTitleRow(context, Text(l10n.playlistEditTitle)),
         // Full width: the dialog sizes to its content, which would otherwise
         // shrink to the text fields' intrinsic width.
         content: SizedBox(

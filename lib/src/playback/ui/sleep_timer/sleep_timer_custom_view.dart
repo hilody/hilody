@@ -63,6 +63,7 @@ class SleepTimerCustomView extends ConsumerWidget {
           child: KSheetBackHeader(
             title: l10n.sleepTimerCustomTitle,
             onBack: onBack,
+            hasDraft: true,
             backTooltip: l10n.tooltipBack,
             actions: [
               if (running) Flexible(child: _RunningChip(onTap: onRunning)),

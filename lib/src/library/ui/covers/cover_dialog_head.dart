@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 
-/// "Ảnh bìa" and the item's name. No close button and no help icon: the
-/// dialog closes with Cancel, Esc, Back, the scrim or a drag down.
+/// "Ảnh bìa" and the item's name. The desktop dialog also has a close action.
 class CoverDialogHead extends StatelessWidget {
   const CoverDialogHead({
     super.key,
@@ -32,14 +31,9 @@ class CoverDialogHead extends StatelessWidget {
         KSpace.x1,
       ),
       child: Row(
-        // Titles at the left, the button at the right edge (space between);
-        // the button is centred on the title block (title + item name).
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Both shrink-wrap; when the row is narrow they share it and only
-          // the button label ellipsizes.
-          Flexible(child: _titles(context, theme)),
+          Expanded(child: _titles(context, theme)),
           const KGap(KSpace.x3),
           Flexible(
             child: FilledButton.tonalIcon(
@@ -55,6 +49,7 @@ class CoverDialogHead extends StatelessWidget {
               ),
             ),
           ),
+          if (!sheet) kModalCloseButton(context, busy: onPick == null),
         ],
       ),
     );

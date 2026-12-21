@@ -632,7 +632,8 @@ void main() {
         expect(find.text('The skin cannot be read.'), findsOneWidget);
         expect(byIconButton('Remove skin'), findsOneWidget);
 
-        await tester.tap(byIconButton('Close'));
+        expect(byIconButton('Close'), findsNothing);
+        await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
 
         // Tap Bars -> writes 'bars' (does not open Bars sheet), with Undo restoring Cracked.

@@ -14,7 +14,7 @@ import '../picker_frame.dart';
 const double _segmentedMaxWidth = 420;
 
 /// Content of a customise sheet (bottom or side, see `showKAdaptiveSheet`): a
-/// [title] with a close button, a [preview] slot on the `surface` colour, an
+/// [title] with a desktop close button, a [preview] slot on the `surface` colour, an
 /// optional [caption] (and a smaller [subline], straight under it as the
 /// mockup draws it) under it and the option [children] (usually
 /// [KSegmentedRow]s), with an optional destructive remove button
@@ -108,12 +108,13 @@ class KCustomiseSheetFrame extends StatelessWidget {
                   padding: const EdgeInsets.all(KSpace.x2),
                   onPressed: onReset,
                 ),
-              KIconButton(
-                icon: KIcons.close,
-                tooltip: closeTooltip,
-                padding: const EdgeInsets.all(KSpace.x2),
-                onPressed: onClose,
-              ),
+              if (desktop)
+                KIconButton(
+                  icon: KIcons.close,
+                  tooltip: closeTooltip,
+                  padding: const EdgeInsets.all(KSpace.x2),
+                  onPressed: onClose,
+                ),
             ],
           ),
         ),

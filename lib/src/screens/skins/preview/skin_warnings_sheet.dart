@@ -301,9 +301,13 @@ class _SkinWarningsContent extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            l10n.skinsWarningsLine(warnings.total),
-            style: pickerTitleStyle(text, compact: anchored),
+          kModalTitleRow(
+            context,
+            Text(
+              l10n.skinsWarningsLine(warnings.total),
+              style: pickerTitleStyle(text, compact: anchored),
+            ),
+            compact: anchored,
           ),
           const KGap(KSpace.x1),
           Text(

@@ -35,6 +35,31 @@ Future<void> _openCustom(
 }
 
 void main() {
+  for (final size in const [Size(400, 800), _desktop]) {
+    testWidgets(
+      'close policy keeps back and dismisses only the draft at $size',
+      (tester) async {
+        await pumpSleepModal(tester, size: size);
+        await openSleepModal(tester);
+        expect(
+          find.byIcon(KIcons.close),
+          size == _desktop ? findsOneWidget : findsNothing,
+        );
+        await tapVisible(tester, find.text('Tuỳ chỉnh…'));
+        final header = find.byType(KSheetBackHeader);
+        expect(
+          find.descendant(of: header, matching: find.byIcon(KIcons.back)),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.descendant(of: header, matching: find.byIcon(KIcons.close)),
+        );
+        await tester.pumpAndSettle();
+        expect(_field, findsNothing);
+        expect(modalOpen, findsOneWidget);
+      },
+    );
+  }
   testWidgets('opens with 45 minutes: title, number, unit, stop time, chips', (
     tester,
   ) async {

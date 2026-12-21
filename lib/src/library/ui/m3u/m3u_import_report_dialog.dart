@@ -50,7 +50,7 @@ class M3uImportReportDialog extends StatelessWidget {
     final noBase = _linesOf(const {M3uProblemKind.noBaseFolder});
     return AlertDialog(
       titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
-      title: Text(l10n.playlistM3uReportTitle),
+      title: kModalTitleRow(context, Text(l10n.playlistM3uReportTitle)),
       content: SingleChildScrollView(
         child: SelectionArea(
           child: Column(

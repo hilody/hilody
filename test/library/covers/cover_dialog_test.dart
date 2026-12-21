@@ -525,8 +525,18 @@ void main() {
       expect(btn.left, greaterThan(title.right));
       expect(
         btn.right,
-        closeTo(tester.getRect(find.byType(CoverDialog)).right - KSpace.x6, 1),
-        reason: 'the button ends at the header padding, not mid-row',
+        closeTo(
+          tester
+              .getRect(
+                find.ancestor(
+                  of: find.byIcon(KIcons.close),
+                  matching: find.byType(KIconButton),
+                ),
+              )
+              .left,
+          1,
+        ),
+        reason: 'the pick button ends at the close button',
       );
       final head = Rect.fromLTRB(
         title.left,

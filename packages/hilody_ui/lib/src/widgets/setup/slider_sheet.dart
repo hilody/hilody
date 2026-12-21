@@ -5,6 +5,7 @@ import '../../tokens/k_layout.dart';
 import '../../tokens/k_space.dart';
 import '../anchored_panel_layout.dart';
 import '../k_gap.dart';
+import '../k_modal_title.dart';
 import '../k_slider.dart';
 import '../picker_frame.dart';
 
@@ -126,9 +127,13 @@ class _SliderSheetBody extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DefaultTextStyle.merge(
-            style: pickerTitleStyle(textTheme, compact: compact),
-            child: title,
+          kModalTitleRow(
+            context,
+            DefaultTextStyle.merge(
+              style: pickerTitleStyle(textTheme, compact: compact),
+              child: title,
+            ),
+            compact: compact,
           ),
           if (caption != null) ...[
             const KGap(KSpace.x2),

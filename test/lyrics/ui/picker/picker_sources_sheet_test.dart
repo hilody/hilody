@@ -108,20 +108,25 @@ void main() {
         expect(find.text('Not searched'), findsNothing);
       });
 
-      testWidgets('✕ closes the sheet and keeps the filter', (tester) async {
-        await _open(tester, size);
-        await tester.tap(
-          find.descendant(
+      testWidgets(
+        'desktop close or mobile Back closes the sheet and keeps the filter',
+        (tester) async {
+          await _open(tester, size);
+          final close = find.descendant(
             of: find.byType(SearchSourcesSheet),
-            matching: find.byWidgetPredicate(
-              (w) => w is KIconButton && w.tooltip == 'Close',
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(SearchSourcesSheet), findsNothing);
-        expect(find.widgetWithText(KChip, 'All sources'), findsOneWidget);
-      });
+            matching: find.byIcon(KIcons.close),
+          );
+          if (name == 'desktop') {
+            await tester.tap(close);
+          } else {
+            expect(close, findsNothing);
+            await tester.binding.handlePopRoute();
+          }
+          await tester.pumpAndSettle();
+          expect(find.byType(SearchSourcesSheet), findsNothing);
+          expect(find.widgetWithText(KChip, 'All sources'), findsOneWidget);
+        },
+      );
     });
   }
 }

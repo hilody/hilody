@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../layout/form_factor.dart';
 import '../../tokens/k_space.dart';
+import '../k_modal_title.dart';
 import '../picker_frame.dart';
 import 'k_breadcrumb.dart';
 import 'k_folder_header.dart';
@@ -32,7 +33,10 @@ class KFolderPickerTitle extends StatelessWidget {
           if (title != null)
             Semantics(
               header: true,
-              child: Text(title, style: pickerTitleStyle(theme.textTheme)),
+              child: kModalTitleRow(
+                context,
+                Text(title, style: pickerTitleStyle(theme.textTheme)),
+              ),
             ),
           if (caption != null)
             Padding(

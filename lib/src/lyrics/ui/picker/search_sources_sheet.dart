@@ -67,12 +67,13 @@ class SearchSourcesSheet extends ConsumerWidget {
                   style: pickerTitleStyle(text),
                 ),
               ),
-              KIconButton(
-                icon: KIcons.close,
-                tooltip: l10n.lyricsModalClose,
-                padding: const EdgeInsets.all(KSpace.x3),
-                onPressed: () => Navigator.of(context).pop(),
-              ),
+              if (FormFactor.of(context) == FormFactor.desktop)
+                KIconButton(
+                  icon: KIcons.close,
+                  tooltip: l10n.lyricsModalClose,
+                  padding: const EdgeInsets.all(KSpace.x3),
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
             ],
           ),
         ),

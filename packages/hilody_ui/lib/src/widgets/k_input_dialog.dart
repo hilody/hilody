@@ -4,6 +4,7 @@ import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_space.dart';
 import 'form/k_text_field_row.dart';
+import 'k_modal_title.dart';
 import 'picker_frame.dart';
 
 /// A question with text input, inside showKDialog. When the keyboard leaves
@@ -56,7 +57,7 @@ class _KInputDialogState extends State<KInputDialog> {
             keyboard == 0 ||
             bounds.maxHeight - keyboard >= _cardHeight) {
           return AlertDialog(
-            title: widget.title,
+            title: kModalTitleRow(context, widget.title),
             titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
             content: edit,
             actions: widget.actions,

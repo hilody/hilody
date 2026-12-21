@@ -68,10 +68,13 @@ class HistoryRangeDialogHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l10n.historyRangeDialogCaption,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
+        kModalTitleRow(
+          context,
+          Text(
+            l10n.historyRangeDialogCaption,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ),
         const SizedBox(height: KSpace.x1),

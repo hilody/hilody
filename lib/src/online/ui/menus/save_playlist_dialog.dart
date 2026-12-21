@@ -124,10 +124,13 @@ class _SavePlaylistDialogState extends State<SavePlaylistDialog>
         return AlertDialog(
           titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
           scrollable: true,
-          title: Text(
-            widget.forLibrary
-                ? l10n.libraryMenuAddToLibrary
-                : l10n.onlineSaveAsNewPlaylist,
+          title: kModalTitleRow(
+            context,
+            Text(
+              widget.forLibrary
+                  ? l10n.libraryMenuAddToLibrary
+                  : l10n.onlineSaveAsNewPlaylist,
+            ),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,

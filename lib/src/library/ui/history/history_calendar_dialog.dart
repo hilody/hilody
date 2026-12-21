@@ -104,6 +104,8 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                 onPressed: _month < 12 ? () => _step(1) : null,
                 icon: KIcons.chevronRight,
               ),
+              if (FormFactor.of(context) == FormFactor.desktop)
+                kModalCloseButton(context),
             ],
           ),
           Row(

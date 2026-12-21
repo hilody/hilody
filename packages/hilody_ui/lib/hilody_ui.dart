@@ -86,6 +86,7 @@ export 'src/widgets/k_press_dim.dart';
 export 'src/widgets/k_pressable.dart';
 export 'src/widgets/k_sheet.dart';
 export 'src/widgets/k_sheet_discard_guard.dart';
+export 'src/widgets/k_modal_title.dart';
 export 'src/widgets/k_sheet_back_header.dart';
 export 'src/widgets/picker_frame.dart' show pickerTitleStyle;
 export 'src/widgets/k_sheet_pinned_layout.dart';

@@ -47,6 +47,8 @@ class SleepTimerHeader extends StatelessWidget {
             child: Text(title, style: style, maxLines: 2),
           ),
         ),
+        if (FormFactor.of(context) == FormFactor.desktop)
+          kModalCloseButton(context),
       ],
     );
   }

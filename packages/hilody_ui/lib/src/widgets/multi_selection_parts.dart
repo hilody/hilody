@@ -7,9 +7,10 @@ import '../tokens/k_layout.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_gap.dart';
+import 'k_modal_title.dart';
 import 'k_row_edges.dart';
-import 'selection_picker.dart';
 import 'picker_frame.dart';
+import 'selection_picker.dart';
 
 /// Top row of a multi picker, e.g. "Playlist mới…". Not a choice: it has no
 /// mark. [onPressed] may return a new option, which is inserted right below
@@ -168,9 +169,13 @@ class MultiSelectionHeader extends StatelessWidget {
             KSpace.x6,
             KSpace.x1,
           ),
-          child: DefaultTextStyle.merge(
-            style: pickerTitleStyle(textTheme, compact: compact),
-            child: title,
+          child: kModalTitleRow(
+            context,
+            DefaultTextStyle.merge(
+              style: pickerTitleStyle(textTheme, compact: compact),
+              child: title,
+            ),
+            compact: compact,
           ),
         ),
         if (subtitle != null)
