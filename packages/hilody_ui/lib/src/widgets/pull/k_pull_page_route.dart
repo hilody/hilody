@@ -48,7 +48,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     CurveTween(curve: KMotion.dialogCurve),
   );
   late final FlutterView _view;
-  late final _metrics = _MetricsObserver(_didChangeMetrics);
+  late final _metrics = KModalMetricsObserver(_didChangeMetrics);
   late Size _lastSize;
   int? _pointer;
   KPullDrag? _drag;
@@ -330,13 +330,4 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
       ],
     );
   }
-}
-
-// TransitionRoute and WidgetsBindingObserver have incompatible back gestures.
-class _MetricsObserver with WidgetsBindingObserver {
-  _MetricsObserver(this.onChange);
-  final VoidCallback onChange;
-
-  @override
-  void didChangeMetrics() => onChange();
 }

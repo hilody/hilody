@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show FlutterView;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
@@ -21,14 +22,15 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
     with KDesktopDialogStackMixin<T> {
   KStackedDialogRoute({
     required ColorScheme scheme,
-    required bool initialDesktop,
+    required FlutterView view,
     required bool reduceMotion,
     required CapturedThemes capturedThemes,
     required WidgetBuilder builder,
     required String barrierLabel,
     ValueListenable<bool>? busy,
   }) : _scheme = scheme,
-       _desktopSurface = initialDesktop,
+       _view = view,
+       _desktopSurface = _isDesktop(view),
        super(
          barrierDismissible: true,
          barrierLabel: barrierLabel,
@@ -39,32 +41,39 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
          },
          pageBuilder: (context, _, _) {
            final route = ModalRoute.of(context)! as KStackedDialogRoute<T>;
-           return Builder(
-             builder: (context) {
-               route._syncDesktop(FormFactor.of(context) == FormFactor.desktop);
-               Widget body = KModalEscScope(child: Builder(builder: builder));
-               if (busy != null) {
-                 body = KBusyModalScope(busy: busy, child: body);
-               }
-               return KDesktopDialogRecedeHost(
-                 route: route,
-                 child: SafeArea(child: capturedThemes.wrap(body)),
-               );
-             },
+           Widget body = KModalEscScope(child: Builder(builder: builder));
+           if (busy != null) {
+             body = KBusyModalScope(busy: busy, child: body);
+           }
+           return KDesktopDialogRecedeHost(
+             route: route,
+             child: SafeArea(child: capturedThemes.wrap(body)),
            );
          },
        );
 
   final ColorScheme _scheme;
+  final FlutterView _view;
+  late final _metrics = KModalMetricsObserver(_didChangeMetrics);
   bool _desktopSurface;
   KStackedSheetRoute<dynamic>? _prevMobileSheet;
 
-  void _syncDesktop(bool value) {
-    if (_desktopSurface == value) return;
-    _desktopSurface = value;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      notifyDesktopDialogSurfaceChanged();
-    });
+  static bool _isDesktop(FlutterView view) =>
+      FormFactor.fromWidth(view.physicalSize.width / view.devicePixelRatio) ==
+      FormFactor.desktop;
+
+  @override
+  void install() {
+    super.install();
+    WidgetsBinding.instance.addObserver(_metrics);
+  }
+
+  // Both barriers must agree on the owner before either builds after resize.
+  void _didChangeMetrics() {
+    final desktop = _isDesktop(_view);
+    if (_desktopSurface == desktop) return;
+    _desktopSurface = desktop;
+    notifyDesktopDialogSurfaceChanged();
   }
 
   @override
@@ -105,6 +114,7 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(_metrics);
     _prevMobileSheet = null;
     handleDialogDispose();
     super.dispose();
@@ -157,12 +167,11 @@ Future<T?> kShowDialogRoute<T>(
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
-  final desktop = FormFactor.of(context) == FormFactor.desktop;
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   final route = KStackedDialogRoute<T>(
     scheme: scheme,
-    initialDesktop: desktop,
+    view: View.of(context),
     reduceMotion: reduce,
     capturedThemes: themes,
     builder: builder,

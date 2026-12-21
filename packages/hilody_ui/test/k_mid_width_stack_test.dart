@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody_ui/src/widgets/info/k_overlay_page_frames.dart';
+import 'package:hilody_ui/src/widgets/k_dialog_stack.dart';
+import 'package:hilody_ui/src/widgets/k_sheet_stack.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _midWidth = Size(800, 900);
@@ -33,10 +35,10 @@ Future<BuildContext> _pumpMidHost(WidgetTester tester) async {
 
 /// Counts visible dark scrims across both [ModalBarrier] routes and
 /// [KOverlayBoxFrame]'s scrim [ColoredBox].
-int _darkScrimCount(WidgetTester tester) {
+int _darkScrimCount(WidgetTester tester, {double threshold = .01}) {
   final barriers = tester
       .widgetList<ModalBarrier>(find.byType(ModalBarrier))
-      .where((b) => (b.color?.a ?? 0) > 0.01)
+      .where((b) => (b.color?.a ?? 0) > threshold)
       .length;
   final overlayScrims = tester
       .widgetList<ColoredBox>(
@@ -45,7 +47,7 @@ int _darkScrimCount(WidgetTester tester) {
           matching: find.byType(ColoredBox),
         ),
       )
-      .where((b) => b.color.a > 0.01)
+      .where((b) => b.color.a > threshold)
       .length;
   return barriers + overlayScrims;
 }
@@ -66,8 +68,165 @@ double _overlayBoxScale(WidgetTester tester) {
   return transform.transform.storage[0];
 }
 
+Future<void> _openMenu(
+  WidgetTester t,
+  BuildContext ctx, {
+  bool info = true,
+}) async {
+  if (info) {
+    unawaited(
+      showKOverlayPage<void>(
+        ctx,
+        title: 'Info',
+        builder: (_) => const Text('Body'),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+  unawaited(
+    showKLayeredMenu(
+      ctx,
+      root: KMenuPage(
+        header: const Text('Song'),
+        groups: [
+          [KMenuRow(title: 'Playlist', onTap: () {})],
+        ],
+      ),
+    ),
+  );
+  await t.pumpAndSettle();
+}
+
+Future<void> _openMenuStack(WidgetTester t, BuildContext ctx) async {
+  await _openMenu(t, ctx);
+  unawaited(
+    showKSheet<void>(
+      ctx,
+      stacked: true,
+      builder: (_) => const SizedBox(height: 300),
+    ),
+  );
+  await t.pumpAndSettle();
+  expect(_darkScrimCount(t), 1);
+  unawaited(
+    showKDialog<void>(
+      ctx,
+      builder: (_) => const AlertDialog(title: Text('New')),
+    ),
+  );
+}
+
 void main() {
-  testWidgets('F4-1 box, menu, picker, dialog share one scrim across resize', (
+  const narrow = Size(599, 900);
+  const tick = Duration(milliseconds: 16);
+
+  testWidgets('F6-2 maximizing while the menu exits keeps one scrim', (
+    t,
+  ) async {
+    final ctx = await _pumpMidHost(t);
+    t.view.physicalSize = narrow;
+    await t.pumpAndSettle();
+    await _openMenu(t, ctx);
+    Navigator.of(ctx).pop();
+    await t.pump();
+    await t.pump(tick);
+    t.view.physicalSize = const Size(1280, 900);
+    for (var i = 0; i < 15; i++) {
+      await t.pump(tick);
+      expect(_darkScrimCount(t, threshold: 0), 1, reason: 'exit frame $i');
+    }
+  });
+
+  for (final (from, to) in [(narrow, _midWidth), (_midWidth, narrow)]) {
+    testWidgets('F5-1 resizing ${from.width} to ${to.width} during menu exit', (
+      t,
+    ) async {
+      final ctx = await _pumpMidHost(t);
+      t.view.physicalSize = from;
+      await t.pumpAndSettle();
+      await _openMenuStack(t, ctx);
+      await t.pumpAndSettle();
+      final menu = ModalRoute.of(t.element(find.text("Song")))!;
+      Navigator.of(ctx)
+        ..pop()
+        ..pop()
+        ..pop();
+      await t.pump();
+      await t.pump(tick);
+      expect(_darkScrimCount(t), 1);
+      t.view.physicalSize = to;
+      for (var i = 0; i < 15; i++) {
+        await t.pump(tick);
+        // The final 16 ms sample can be below .01 while still fading.
+        final closing = (menu.animation?.value ?? 0) > 0;
+        if (i == 0) expect(closing, isTrue);
+        expect(
+          _darkScrimCount(t, threshold: 0),
+          closing || to == _midWidth ? 1 : 0,
+          reason: 'exit frame $i',
+        );
+      }
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+  }
+
+  const desktop = Size(1280, 900);
+  for (final (from, to) in [(desktop, _midWidth), (_midWidth, desktop)]) {
+    for (final info in [false, true]) {
+      testWidgets(
+        'F5-2 picker at ${from.width} with info $info shares the scrim across desktop resize',
+        (t) async {
+          final ctx = await _pumpMidHost(t);
+          t.view.physicalSize = from;
+          await t.pumpAndSettle();
+          await _openMenu(t, ctx, info: info);
+          unawaited(
+            showMultiSelectionPicker<int>(
+              ctx,
+              stacked: true,
+              title: const Text('Pick'),
+              options: const [],
+              cancelLabel: 'Cancel',
+              confirmLabel: (_) => 'OK',
+              leadingAction: MultiSelectionAction<int>(
+                title: const Text('Create'),
+                onPressed: (context) async {
+                  await showKDialog<void>(
+                    context,
+                    builder: (_) => const AlertDialog(title: Text('New')),
+                  );
+                  return null;
+                },
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+          await t.tap(find.text('Create'));
+          await t.pumpAndSettle();
+          expect(find.text('New'), findsOneWidget);
+          expect(_darkScrimCount(t), 1);
+          for (final size in [to, from]) {
+            t.view.physicalSize = size;
+            for (var i = 0; i < 15; i++) {
+              await t.pump(tick);
+              expect(_darkScrimCount(t), 1, reason: 'frame $i at $size');
+            }
+            if (from == desktop) {
+              // Without the recede the two cards blend into one.
+              expect(
+                KDialogRecedeScope.progressOf(t.element(find.text('Pick'))),
+                1,
+                reason: 'picker stays receded at $size',
+              );
+            }
+            expect(find.text('New'), findsOneWidget);
+          }
+        },
+      );
+    }
+  }
+
+  testWidgets('F6-3 a stacked sheet straight over a box keeps one scrim', (
     t,
   ) async {
     final ctx = await _pumpMidHost(t);
@@ -80,17 +239,30 @@ void main() {
     );
     await t.pumpAndSettle();
     unawaited(
-      showKLayeredMenu(
+      showKSheet<void>(
         ctx,
-        root: KMenuPage(
-          header: const Text('Song'),
-          groups: [
-            [KMenuRow(title: 'Playlist', onTap: () {})],
-          ],
-        ),
+        stacked: true,
+        builder: (_) => const SizedBox(height: 300),
       ),
     );
     await t.pumpAndSettle();
+    unawaited(
+      showKDialog<void>(
+        ctx,
+        builder: (_) => const AlertDialog(title: Text('New')),
+      ),
+    );
+    for (var i = 0; i < 20; i++) {
+      await t.pump(tick);
+      expect(_darkScrimCount(t), 1, reason: 'frame $i');
+    }
+    expect(find.text('New'), findsOneWidget);
+  });
+
+  testWidgets('F5-3 standalone stacked sheet lends one scrim to dialog', (
+    t,
+  ) async {
+    final ctx = await _pumpMidHost(t);
     unawaited(
       showKSheet<void>(
         ctx,
@@ -99,13 +271,53 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(_darkScrimCount(t), 1);
     unawaited(
       showKDialog<void>(
         ctx,
         builder: (_) => const AlertDialog(title: Text('New')),
       ),
     );
+    await t.pumpAndSettle();
+    expect(find.text('New'), findsOneWidget);
+    expect(_darkScrimCount(t), 1);
+  });
+
+  testWidgets('F6-4 one scrim while a sheet leaves under a dialog', (t) async {
+    final ctx = await _pumpMidHost(t);
+    final controller = AnimationController(
+      vsync: t,
+      duration: const Duration(milliseconds: 240),
+      reverseDuration: const Duration(milliseconds: 240),
+    );
+    final route = KStackedSheetRoute<void>(
+      scheme: Theme.of(ctx).colorScheme,
+      transitionAnimationController: controller,
+      builder: (_) => const SizedBox(height: 300),
+    );
+    Navigator.of(ctx).push(route);
+    await t.pumpAndSettle();
+    unawaited(
+      showKDialog<void>(
+        ctx,
+        builder: (_) => const AlertDialog(title: Text('New')),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(_darkScrimCount(t), 1);
+    route.transitionAnimationController!.reverse();
+    for (var i = 0; i < 10; i++) {
+      await t.pump(tick);
+      expect(_darkScrimCount(t), 1, reason: 'frame $i');
+    }
+    controller.stop();
+    controller.dispose();
+  });
+
+  testWidgets('F4-1 box, menu, picker, dialog share one scrim across resize', (
+    t,
+  ) async {
+    final ctx = await _pumpMidHost(t);
+    await _openMenuStack(t, ctx);
     Future<void> frames() async {
       for (var i = 0; i < 15; i++) {
         await t.pump(const Duration(milliseconds: 16));

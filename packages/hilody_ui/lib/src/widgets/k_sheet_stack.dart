@@ -249,23 +249,27 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         status == AnimationStatus.dismissed;
   }
 
-  bool get _liveHasDialogBoxBelow {
+  bool? get _liveHasDialogBoxBelow {
     final prev = _prevDialogBox;
-    if (prev == null || !prev.isDesktopDialogSurface || !prev.isActive) {
-      return false;
-    }
+    if (prev == null || !prev.isActive) return null;
     final status = prev.animation?.status;
-    return status != AnimationStatus.reverse &&
-        status != AnimationStatus.dismissed;
+    if (status == AnimationStatus.reverse ||
+        status == AnimationStatus.dismissed) {
+      return null;
+    }
+    return prev.isDesktopDialogSurface;
   }
 
   /// True when an active, non-popping centred overlay box (such as
   /// `KPullPageRoute` at 600–1199 dp) sits directly below this sheet, so this
   /// sheet shares that box's scrim instead of drawing a second dark barrier.
   bool get _hasDialogBoxBelow {
-    if (stacked) return false;
-    if (_isSelfSheetLeaving) return _lastLiveHasDialogBoxBelow;
-    _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow;
+    if (_previousStacked != null) return false;
+    // A surviving page can still switch between full screen and a box
+    // during reverse. Freeze only when its route is leaving too.
+    final live = _liveHasDialogBoxBelow;
+    if (live == null && _isSelfSheetLeaving) return _lastLiveHasDialogBoxBelow;
+    _lastLiveHasDialogBoxBelow = live ?? false;
     return _lastLiveHasDialogBoxBelow;
   }
 
@@ -305,10 +309,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   // sheet surface fades. Once fully dimmed the dialog can paint both with
   // one barrier. A box below the chain already paints the background.
   bool get _canLendScrim =>
-      !_isSelfSheetLeaving &&
-      (stacked
-          ? (_previousStacked?._canLendScrim ?? false)
-          : !_hasDialogBoxBelow);
+      _previousStacked?._canLendScrim ?? !_hasDialogBoxBelow;
 
   double get _dialogTint {
     final dialog = _dialogCandidate;
@@ -367,7 +368,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         ? previousRoute
         : null;
     if (!_isSelfSheetLeaving) {
-      _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow;
+      _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow ?? false;
     }
     _syncPrevDialogBoxListeners();
     _visualChange.ping();
