@@ -260,7 +260,7 @@ void main() {
         _q(missing: {1}),
       ]);
       await settle(t);
-      await t.tap(find.text(l10nOf(t).savedQueueMenuRemoveMissing));
+      await tapMenuRow(t, find.text(l10nOf(t).savedQueueMenuRemoveMissing));
       await settle(t);
       expect(store.prunedMissing, ['a']);
       expect(find.text(l10nOf(t).savedQueueRemovedMissing(1)), findsOneWidget);
@@ -272,7 +272,7 @@ void main() {
       ]);
       await _openMenu(t, store: store);
       store.failWrites = true;
-      await t.tap(find.text(l10nOf(t).savedQueueMenuRemoveMissing));
+      await tapMenuRow(t, find.text(l10nOf(t).savedQueueMenuRemoveMissing));
       await settle(t);
       expect(find.text(l10nOf(t).savedQueueRemoveFailed), findsOneWidget);
     });
@@ -281,7 +281,7 @@ void main() {
   group('delete', () {
     testWidgets('Cancel keeps the queue and the menu closes', (t) async {
       final h = await _openMenu(t);
-      await t.tap(find.text(l10nOf(t).savedQueueMenuDelete));
+      await tapMenuRow(t, find.text(l10nOf(t).savedQueueMenuDelete));
       await settle(t);
       expect(find.text(l10nOf(t).savedQueueDeleteTitle), findsOneWidget);
       expect(find.text(l10nOf(t).savedQueueDeleteBody), findsOneWidget);
@@ -293,7 +293,7 @@ void main() {
 
     testWidgets('from the list: deletes and says so', (t) async {
       final h = await _openMenu(t);
-      await t.tap(find.text(l10nOf(t).savedQueueMenuDelete));
+      await tapMenuRow(t, find.text(l10nOf(t).savedQueueMenuDelete));
       await settle(t);
       await t.tap(find.text(l10nOf(t).playlistDeleteConfirm));
       await settle(t);
@@ -315,7 +315,7 @@ void main() {
       store.beforeDelete = () => whereWhenDeleted = h.location;
       await t.tap(byIconButton(l10nOf(t).libraryMenuMore).first);
       await pumpMenu(t);
-      await t.tap(find.text(l10nOf(t).savedQueueMenuDelete));
+      await tapMenuRow(t, find.text(l10nOf(t).savedQueueMenuDelete));
       await settle(t);
       await t.tap(find.text(l10nOf(t).playlistDeleteConfirm));
       await settle(t);
@@ -336,7 +336,7 @@ void main() {
       );
       await t.tap(byIconButton(l10nOf(t).libraryMenuMore).first);
       await pumpMenu(t);
-      await t.tap(find.text(l10nOf(t).savedQueueMenuDelete));
+      await tapMenuRow(t, find.text(l10nOf(t).savedQueueMenuDelete));
       await settle(t);
       await t.tap(find.text(l10nOf(t).playlistDeleteConfirm));
       await settle(t);
@@ -348,7 +348,7 @@ void main() {
       final store = FakeSavedQueueStore([_q()]);
       await _openMenu(t, store: store);
       store.failWrites = true;
-      await t.tap(find.text(l10nOf(t).savedQueueMenuDelete));
+      await tapMenuRow(t, find.text(l10nOf(t).savedQueueMenuDelete));
       await settle(t);
       await t.tap(find.text(l10nOf(t).playlistDeleteConfirm));
       await settle(t);
