@@ -106,9 +106,38 @@ from `package:hilody/`. General Dart rules live in
       - In-flow questions inside an open picker (`showAlreadyInPlaylistDialog`,
         `confirmAutoMode`, `showAddChoiceDialog`) stay centred dialogs over the
         active picker and return to it on cancel.
-  - `showKSheet` applies `fixedHeight` and `maxHeightFraction` to the bottom
-    sheet only; on desktop it opens `kShowDialogCard` bounded by `maxWidth`
-    (default `KLayout.sheet`) and optional `desktopMaxHeight`.
+  - **Mobile bottom sheets** (`showKSheet`, picker frames, menus and
+    `showKAdaptiveSheet`) measure the grip, body and bottom padding together.
+    Let a short body shrink-wrap. Pin the header and footer around a flexible,
+    scrollable list. The sheet fits content through 60% of the window height.
+    Longer sheets open at 60% and can expand to their content, at most to
+    32 dp below the status bar, subject to the stacked child cap above. If 60% cannot fit the 24 dp grip
+    plus 304 scaled dp for the header, three rows and footer, or would reach
+    the cap, only the full stop is available. A busy or non-draggable long
+    sheet uses full height while the list remains scrollable.
+    - Pull up anywhere to restore a displaced sheet, expand it, then scroll.
+      Pull down to scroll to the top, collapse, then move the route. Each
+      movement passes its remaining distance to the next step. A release
+      above 700 dp/s chooses the stop in that direction. Otherwise the
+      nearest stop wins. A gesture starting above low can only change stops.
+      Starting at low or on a single-height sheet, pull past halfway or
+      flick down over 700 dp/s after moving at least 12 dp to dismiss.
+      Scrolling the list first rules out dismissal by speed alone.
+      Inertia, wheel input and focus changes leave the stop alone.
+      The grip exposes expand or collapse alongside dismiss.
+    - Window changes preserve the selected stop. Keyboard-aware sheets rise
+      by the keyboard height, up to the full cap, and return to the stop on
+      close. Late content waits for the finger to lift before entering
+      two-stop mode and chooses a stop at least as high as the current sheet.
+      Set `keepHeight: true` only for in-place navigation such as folder
+      levels. The body receives a minimum height until the window resizes.
+      Keep its content at the top and its footer at the bottom.
+    - Reserve `fixedHeight: true` for a single stable viewport, such as
+      the lyrics picker, chat queue or cover picker. Only fixed mobile sheets
+      use `maxHeightFraction`. They still support dragging to dismiss.
+      On desktop `showKSheet` opens `kShowDialogCard` with `maxWidth`
+      (default `KLayout.sheet`) and `desktopMaxHeight` or the existing
+      fractional cap. Dialogs have no stops or drag gesture.
   - Pickers (`showSelectionPicker`, `showMultiSelectionPicker`,
     `showSliderSheet`, `showPreviewCardPicker`) share `showPickerFrame`.
 - **Row tint edges (`KRowEdgesScope`):** modal hosts (`showKSheet`,

@@ -2,12 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_space.dart';
 import 'k_busy_modal_scope.dart';
+import 'k_sheet_extent.dart';
 
 /// The grip at the top of every mobile bottom sheet: a 32 x 4 pill, `outline`
 /// at 60 %, 14 dp under the sheet top, in a [height] band (24 dp) that content
 /// starts under. Replaces the M3 drag handle, whose fixed 48 dp box put the
 /// pill about 20 dp too low. Dragging works over the whole sheet; the grip
-/// only adds the screen-reader "dismiss" button M3 gives its handle.
+/// offers dismiss and, on long sheets, expand or collapse.
 /// Internal to hilody_ui (not exported).
 class KSheetGrip extends StatelessWidget {
   const KSheetGrip({super.key, this.dismissible = true});
@@ -54,12 +55,20 @@ class KSheetGrip extends StatelessWidget {
     if (!dismissible || KBusyModalScope.of(context)) {
       return ExcludeSemantics(child: band);
     }
-    return Semantics(
+    final extent = KSheetExtentScope.of(context);
+    Widget actions(bool? expanded) => Semantics(
+      onExpand: expanded == false ? () => extent!.snap(context, true) : null,
+      onCollapse: expanded == true ? () => extent!.snap(context, false) : null,
       label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       container: true,
       button: true,
       onTap: () => ModalRoute.of(context)?.navigator?.maybePop(),
       child: band,
+    );
+    if (extent == null) return actions(null);
+    return ValueListenableBuilder<bool?>(
+      valueListenable: extent.expanded,
+      builder: (_, expanded, _) => actions(expanded),
     );
   }
 }

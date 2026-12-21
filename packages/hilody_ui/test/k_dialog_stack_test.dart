@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/k_dialog_stack.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -229,6 +230,39 @@ void main() {
       expect(find.text('Parent Dialog'), findsNothing);
     },
   );
+
+  testWidgets('a card opened at desktop width stays covered when narrowed; '
+      'resizing after the child closed uses nothing disposed', (tester) async {
+    final host = await pumpDesktopHost(tester);
+    late KDesktopDialogStackMixin<dynamic> parent;
+    void open(String text, [ValueChanged<ModalRoute<dynamic>>? onRoute]) =>
+        showKSheet<void>(
+          host,
+          maxWidth: KLayout.dialog,
+          onRoutePushed: onRoute,
+          builder: (_) => Text(text),
+        ).ignore();
+    open('parent', (route) {
+      parent = route as KDesktopDialogStackMixin<dynamic>;
+    });
+    await tester.pumpAndSettle();
+    open('child');
+    await tester.pumpAndSettle();
+    expect(parent.isCoveredByDesktopDialog, isTrue);
+
+    tester.view.physicalSize = const Size(800, 900);
+    await tester.pumpAndSettle();
+    expect(parent.isCoveredByDesktopDialog, isTrue);
+
+    Navigator.of(host).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('child'), findsNothing);
+    for (final width in [1400.0, 800.0]) {
+      tester.view.physicalSize = Size(width, 900);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+  });
 
   testWidgets(
     'desktop Type B: menu dialog -> overlay box 620 and KMenuAction.onRunOver keep single scrim and leave side submenu unchanged',

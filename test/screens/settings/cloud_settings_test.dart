@@ -49,6 +49,11 @@ void main() {
         }
         await t.tap(find.text('Quét lại toàn bộ định kỳ'));
         await t.pumpAndSettle();
+        if (mobile) {
+          // Opens at 60 %: pull it up to see every row.
+          await t.fling(find.text('15 phút'), const Offset(0, -60), 1500);
+          await t.pumpAndSettle();
+        }
         for (final label in [
           'Mỗi lần mở app',
           '15 phút',

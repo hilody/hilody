@@ -24,6 +24,9 @@ bool kRouteIsSheet(BuildContext context) =>
 /// dialog card (defaults to [KLayout.sheet]), and [desktopMaxHeight] caps its
 /// height when given; otherwise [maxHeightFraction] (defaults to 0.85) acts as
 /// the loose height cap.
+/// Enable [keepHeight] for a mobile sheet that navigates in place. Shorter
+/// pages retain the previous height until the window changes size. The body
+/// receives that minimum height and should pin its footer to its bottom edge.
 /// Rows inside follow the surface: [KRowEdges.fullBleed] in the sheet,
 /// [KRowEdges.inset] in the dialog (see [KRowEdgesScope]).
 /// [useRootNavigator] (default true) shows it above every nested navigator, so
@@ -46,6 +49,7 @@ Future<T?> showKSheet<T>(
   double maxWidth = KLayout.sheet,
   double? desktopMaxHeight,
   bool fixedHeight = false,
+  bool keepHeight = false,
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
@@ -71,6 +75,7 @@ Future<T?> showKSheet<T>(
     useRootNavigator: useRootNavigator,
     maxHeightFraction: maxHeightFraction,
     fixedHeight: fixedHeight,
+    keepHeight: keepHeight,
     draggable: draggable,
     returnFocus: returnFocus,
     busy: busy,

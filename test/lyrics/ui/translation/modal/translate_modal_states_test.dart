@@ -230,6 +230,8 @@ void main() {
         await host.open(tester, size: size);
         expect(find.text('No translation plugin yet'), findsOneWidget);
         expect(find.text('Default for every song'), findsNothing);
+        await tester.ensureVisible(find.text('Open plugin store'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Open plugin store'));
         await tester.pumpAndSettle();
         expect(host.location, '/settings/plugins?kind=translate');

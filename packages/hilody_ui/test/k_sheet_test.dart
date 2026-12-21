@@ -345,7 +345,7 @@ void main() {
       expect(tester.getRect(card()).width, closeTo(KLayout.dialog, 0.5));
     });
 
-    testWidgets('phone gets the sheet (surfaceContainerLow, 85 %)', (
+    testWidgets('phone gets the sheet (surfaceContainerLow, 60 %)', (
       tester,
     ) async {
       useWindow(tester, const Size(400, 800));
@@ -366,7 +366,7 @@ void main() {
       expect(sheet.backgroundColor, scheme.surfaceContainerLow);
       expect(
         tester.getSize(find.byType(BottomSheet)).height,
-        lessThanOrEqualTo(800 * 0.85 + 0.5),
+        closeTo(800 * 0.60, 0.5),
       );
       expect(find.byType(Dialog), findsNothing);
     });

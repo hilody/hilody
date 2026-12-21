@@ -38,7 +38,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     super.constraints,
     Color? modalBarrierColor,
     super.isDismissible = true,
-    super.enableDrag = true,
     super.showDragHandle,
     super.isScrollControlled = true,
     super.scrollControlDisabledMaxHeightRatio,
@@ -60,6 +59,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
          modalBarrierColor: stacked
              ? KModalScrim.of(scheme, KModalScrim.none)
              : (modalBarrierColor ?? KModalScrim.of(scheme, KModalScrim.light)),
+         // KSheetDrag owns the drag; two sources would move the sheet twice.
+         enableDrag: false,
        );
 
   final ColorScheme _sheetScheme;
@@ -95,6 +96,9 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   Listenable? _listenedPrevDialogBox;
   Animation<double>? _listenedPrevDialogBoxAnim;
   bool _lastLiveHasDialogBoxBelow = false;
+
+  /// Fades out the darker scrim of a box that vanished below, not its own.
+  bool _tookDim = false;
   double? _measuredHeight;
   bool _disposed = false;
 
@@ -257,7 +261,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         status == AnimationStatus.dismissed) {
       return null;
     }
-    return prev.isDesktopDialogSurface;
+    return prev.ownsDialogCard;
   }
 
   /// True when an active, non-popping centred overlay box (such as
@@ -339,6 +343,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   @override
   Color get barrierColor => _transparentBarrier
       ? KModalScrim.of(_sheetScheme, KModalScrim.none)
+      : _tookDim
+      ? KModalScrim.of(_sheetScheme, KModalScrim.dim)
       : super.barrierColor;
 
   @override
@@ -362,6 +368,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   void didChangePrevious(Route<dynamic>? previousRoute) {
     super.didChangePrevious(previousRoute);
     if (_disposed) return;
+    final leaver = _prevDialogBox;
     _prevDialogBox =
         previousRoute is KDesktopDialogStackMixin<dynamic> &&
             previousRoute is! KStackedSheetRoute<dynamic>
@@ -369,6 +376,10 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         : null;
     if (!_isSelfSheetLeaving) {
       _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow ?? false;
+    } else if (leaver != null && leaver.vanished) {
+      // What it borrowed its own scrim from may still be there.
+      _lastLiveHasDialogBoxBelow = leaver.hasDesktopDialogBelow;
+      _tookDim = !_lastLiveHasDialogBoxBelow;
     }
     _syncPrevDialogBoxListeners();
     _visualChange.ping();

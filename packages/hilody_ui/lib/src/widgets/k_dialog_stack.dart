@@ -49,8 +49,12 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   bool get isDesktopDialogSurface;
 
   // A picker opened as a dialog keeps its card when the window narrows.
-  bool get _ownsDialogCard =>
+  bool get ownsDialogCard =>
       isDesktopDialogSurface || this is RawDialogRoute<dynamic>;
+
+  /// True once this route was taken away without an exit animation: its scrim
+  /// is gone at once, so a modal still closing above it takes the scrim back.
+  bool get vanished => false;
 
   bool get _isSelfLeaving {
     final status = animation?.status;
@@ -67,14 +71,13 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
         status == AnimationStatus.dismissed) {
       return null;
     }
-    return (prev is KDesktopDialogStackMixin<dynamic> &&
-            prev._ownsDialogCard) ||
+    return (prev is KDesktopDialogStackMixin<dynamic> && prev.ownsDialogCard) ||
         prev is KModalSheetSurface;
   }
 
   static bool _isModalOverlayChild(Route<dynamic>? route) {
     if (route is KDesktopDialogStackMixin<dynamic>) {
-      return route._ownsDialogCard || route is KModalSheetSurface;
+      return route.ownsDialogCard || route is KModalSheetSurface;
     }
     return route is KModalSheetSurface;
   }
@@ -98,13 +101,13 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
 
   /// True while a stacked child desktop dialog covers this route.
   bool get isCoveredByDesktopDialog =>
-      _ownsDialogCard &&
+      ownsDialogCard &&
       (_nextDialog != null || _replacingDialog != null) &&
       !isCurrent;
 
   /// Progress in `[0, 1]` of the stacked child desktop dialog above this route.
   double get dialogRecedeProgress {
-    if (!_ownsDialogCard) return 0.0;
+    if (!ownsDialogCard) return 0.0;
     final rep = _replacingDialog;
     if (rep != null) {
       final p = (rep.animation?.value ?? 1.0).clamp(0.0, 1.0);
@@ -125,7 +128,8 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
     _dialogVisualChange.ping();
     _prevDialog?._dialogVisualChange.ping();
     final next = _nextDialog;
-    if (next is KDesktopDialogStackMixin<dynamic>) {
+    // A closed dialog stays in [_nextDialog] until the route above changes.
+    if (next is KDesktopDialogStackMixin<dynamic> && !next._dialogDisposed) {
       next._dialogVisualChange.ping();
     }
   }
@@ -202,6 +206,7 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   /// Invoke from [ModalRoute.didChangePrevious].
   void handleDialogDidChangePrevious(Route<dynamic>? previousRoute) {
     if (_dialogDisposed) return;
+    final leaver = _prevBackdrop;
     _prevDialog = previousRoute is KDesktopDialogStackMixin<dynamic>
         ? previousRoute
         : null;
@@ -212,6 +217,10 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
         : null;
     if (_isSelfLeaving) {
       _backdropLeft = true;
+      if (leaver is KDesktopDialogStackMixin<dynamic> && leaver.vanished) {
+        // What it borrowed its own scrim from may still be there.
+        _lastLiveHasDialogBelow = leaver.hasDesktopDialogBelow;
+      }
     } else {
       _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow ?? false;
     }
