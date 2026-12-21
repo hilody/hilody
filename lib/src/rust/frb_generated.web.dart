@@ -363,6 +363,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PluginStreamReply dco_decode_plugin_stream_reply(dynamic raw);
 
   @protected
+  ReadingBatchDto dco_decode_reading_batch_dto(dynamic raw);
+
+  @protected
   ReadingSegmentDto dco_decode_reading_segment_dto(dynamic raw);
 
   @protected
@@ -790,6 +793,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PluginStreamReply sse_decode_plugin_stream_reply(
     SseDeserializer deserializer,
   );
+
+  @protected
+  ReadingBatchDto sse_decode_reading_batch_dto(SseDeserializer deserializer);
 
   @protected
   ReadingSegmentDto sse_decode_reading_segment_dto(
@@ -1350,6 +1356,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_plugin_stream_reply(
     PluginStreamReply self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_reading_batch_dto(
+    ReadingBatchDto self,
     SseSerializer serializer,
   );
 

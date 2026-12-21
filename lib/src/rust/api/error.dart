@@ -46,4 +46,5 @@ enum NativeErrorKind {
   cancelled,
   timeout,
   panic,
+  dictCrashed,
 }

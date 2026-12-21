@@ -29,16 +29,19 @@ class _StubRomanizer implements Romanizer {
   int calls = 0;
 
   @override
-  Future<Map<String, LineReading>> read(
+  Future<ReadingBatch> read(
     List<String> texts,
     ReadingLang lang, {
     CancelToken? cancel,
   }) async {
     calls++;
-    return {
-      for (final t in texts)
-        if (map.containsKey(t)) t: map[t]!,
-    };
+    return ReadingBatch(
+      lines: {
+        for (final t in texts)
+          if (map.containsKey(t)) t: map[t]!,
+      },
+      usedDictionary: true,
+    );
   }
 }
 
