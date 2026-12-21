@@ -261,12 +261,12 @@ mod tests {
                 finish.recv_timeout(Duration::from_millis(100)),
                 Err(RecvTimeoutError::Timeout)
             );
-            handle.send(worker).expect("thread handle");
+            handle.send((worker, finish)).expect("thread handle");
         })));
         let batch = read_lines(&["あ".into(), "い".into()], &Cancel::new());
         assert_eq!(batch.lines.len(), 2);
         assert!(batch.lines.iter().all(Option::is_some));
-        let worker = join.recv().expect("hook ran");
+        let (worker, finish) = join.recv().expect("hook ran");
         finish
             .recv_timeout(Duration::from_secs(5))
             .expect("unlocked");
