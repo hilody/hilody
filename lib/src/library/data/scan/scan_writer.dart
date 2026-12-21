@@ -86,12 +86,6 @@ sealed class WriteItem {
   const WriteItem();
 }
 
-/// Insert or refresh one track whose row was built directly.
-final class SnapshotWrite extends WriteItem {
-  const SnapshotWrite(this.built);
-  final BuiltTrack built;
-}
-
 /// Insert or refresh one track from raw tag input; edits are read and merged
 /// inside the write transaction.
 final class PendingSnapshotWrite extends WriteItem {
@@ -202,10 +196,6 @@ Future<WriteOutcome> writeBatch(
     final pendingLocators = <String>[];
     for (final item in items) {
       switch (item) {
-        case SnapshotWrite(:final built):
-          if (built.row.sourceId.value != sourceId) {
-            throw ArgumentError('Snapshot source mismatch');
-          }
         case PendingSnapshotWrite(:final input):
           if (input.sourceId != sourceId) {
             throw ArgumentError('Snapshot source mismatch');
@@ -235,9 +225,6 @@ Future<WriteOutcome> writeBatch(
     final rows = <TracksCompanion>[];
     for (final item in items) {
       switch (item) {
-        case SnapshotWrite(:final built):
-          resolvedSnapshots.add(built);
-          rows.add(built.row);
         case PendingSnapshotWrite(:final input):
           final uid = liveUids[input.locator] ?? freshUids[input.locator]!;
           final storedEdit = editsByUid[uid];
@@ -298,7 +285,7 @@ Future<WriteOutcome> writeBatch(
     var snapIdx = 0;
     for (final item in items) {
       switch (item) {
-        case SnapshotWrite() || PendingSnapshotWrite():
+        case PendingSnapshotWrite():
           final built = resolvedSnapshots[snapIdx];
           final id = written[snapIdx++];
           // A locator listed twice in one batch upserts the same id again:
@@ -374,7 +361,7 @@ writeBatchSafely(AppDatabase db, int sourceId, List<WriteItem> items) async {
   var failed = 0;
   var streak = 0;
   for (final item in items) {
-    final isSnapshot = item is SnapshotWrite || item is PendingSnapshotWrite;
+    final isSnapshot = item is PendingSnapshotWrite;
     try {
       final out = await writeBatch(db, sourceId, [item]);
       if (out.sourceGone) {
@@ -424,7 +411,6 @@ writeBatchSafely(AppDatabase db, int sourceId, List<WriteItem> items) async {
 }
 
 String _describe(WriteItem item) => switch (item) {
-  SnapshotWrite(:final built) => 'row ${built.row.locator.value}',
   PendingSnapshotWrite(:final input) => 'row ${input.locator}',
   LrcWrite(:final trackId) => 'sidecar of track $trackId',
 };

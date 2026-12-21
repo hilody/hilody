@@ -6,7 +6,6 @@ import 'package:hilody/src/library/data/browse/album_artist_queries.dart';
 import 'package:hilody/src/library/data/browse/detail_queries.dart';
 import 'package:hilody/src/library/data/browse/genre_language_queries.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
-import 'package:hilody/src/library/data/scan/track_row_builder.dart';
 import 'package:hilody/src/library/domain/scan/scan_diff.dart';
 import 'package:hilody/src/library/domain/scan/scan_folder.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
@@ -53,8 +52,8 @@ void main() {
               : start + writeBatchRows;
           final items = [
             for (var i = start; i < end; i++)
-              SnapshotWrite(
-                buildTrackRow(
+              PendingSnapshotWrite(
+                PendingTrackSnapshot.local(
                   folder: folder,
                   file: ListedFile(
                     locator: 'd${i % 500}/track-$i.mp3',

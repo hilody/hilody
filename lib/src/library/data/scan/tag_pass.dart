@@ -132,8 +132,6 @@ Future<FolderTagResult> _runTagPass(
       for (final item in chunk) {
         final String locator;
         switch (item) {
-          case SnapshotWrite(:final built):
-            locator = built.row.locator.value;
           case PendingSnapshotWrite(:final input):
             locator = input.locator;
           case LrcWrite():

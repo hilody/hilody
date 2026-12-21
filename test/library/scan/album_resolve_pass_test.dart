@@ -5,7 +5,6 @@ import 'package:hilody/src/library/data/scan/album_resolve_pass.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart';
 import 'package:hilody/src/library/data/scan/scan_pipeline.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
-import 'package:hilody/src/library/data/scan/track_row_builder.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/scan_folder.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
@@ -40,7 +39,7 @@ void main() {
     String? mbAlbumId,
     SnapshotStatusPolicy statusPolicy = SnapshotStatusPolicy.derived,
   }) async {
-    final built = buildSnapshotRow(
+    final built = PendingTrackSnapshot(
       sourceId: folder.sourceId,
       sourceUid: folder.sourceUid,
       locator: relPath,
@@ -64,7 +63,7 @@ void main() {
       tagsVersion: tagsPassVersion,
     );
     final out = await writeBatch(db, folder.sourceId, [
-      SnapshotWrite(built),
+      PendingSnapshotWrite(built),
     ], statusPolicy: statusPolicy);
     return out.snapshotIds.single;
   }

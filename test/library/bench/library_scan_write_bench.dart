@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
-import 'package:hilody/src/library/data/scan/track_row_builder.dart';
 import 'package:hilody/src/library/domain/scan/scan_diff.dart';
 import 'package:hilody/src/library/domain/scan/scan_folder.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
@@ -73,15 +72,15 @@ Future<ScanTimes> timeScan(Directory dir, int tracks) async {
 /// first insert, or (with [storedIdBase]) for a re-read where file `i` is
 /// stored as row `storedIdBase + i`. Shared by the scan bench and the paired
 /// dump, so both feed the real scanner the same files.
-List<SnapshotWrite> scanItems(
+List<PendingSnapshotWrite> scanItems(
   ScanFolder folder,
   int start,
   int end, {
   int? storedIdBase,
 }) => [
   for (var i = start; i < end; i++)
-    SnapshotWrite(
-      buildTrackRow(
+    PendingSnapshotWrite(
+      PendingTrackSnapshot.local(
         folder: folder,
         file: ListedFile(
           locator: 'd${i % 500}/track-$i.mp3',

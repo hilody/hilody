@@ -9,7 +9,6 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
-import 'package:hilody/src/library/data/scan/track_row_builder.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/online/data/tracks/card_refs.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
@@ -493,8 +492,8 @@ void main() {
     final before = await blobOf('t1');
     final onlineSource = (await db.select(db.sources).getSingle()).id;
     final folder = await addScanFolder(db);
-    SnapshotWrite snap() => SnapshotWrite(
-      buildTrackRow(
+    PendingSnapshotWrite snap() => PendingSnapshotWrite(
+      PendingTrackSnapshot.local(
         folder: folder,
         file: listed('t1'),
         read: tagged('A'),
