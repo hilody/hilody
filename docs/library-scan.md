@@ -22,8 +22,8 @@ size with existing extra tags and room for a later date and ReplayGain.
 
 A moved row keeps its UID. Garbage collection can leave edits behind. New
 local files and missing M3U placeholders use the first derived UID free in
-both `tracks` and `track_edits`, adding salt as needed. Returning cloud and
-plugin identities recover their edits on the first write.
+both `tracks` and `track_edits`, adding salt as needed. Returning cloud
+identities recover their edits on the first write.
 
 ## Pipeline overview and boundaries
 

@@ -11,7 +11,7 @@ Related: [platform.md](platform.md), [library-scan.md](library-scan.md),
 ## Track edits across sync and moves
 
 Cloud writers resolve the UID and merge `track_edits` inside the snapshot
-transaction. A returning cloud or plugin UID reclaims saved edits on insert.
+transaction. A returning cloud UID reclaims saved edits on insert.
 New local files and M3U placeholders skip UIDs reserved by orphan edits.
 
 Only real tag or server metadata reads refresh `source`. When the new source
