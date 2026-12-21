@@ -8604,13 +8604,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslatePhoneticTitle => 'Furigana, Romaji';
 
   @override
-  String get lyricsTranslatePhoneticDesc =>
-      'Transliteration of Japanese, Chinese and Korean lyrics';
-
-  @override
-  String get lyricsTranslateSoonTag => 'Coming soon';
-
-  @override
   String get lyricsTranslatePhoneticOff => 'Transliteration is off';
 
   @override

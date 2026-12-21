@@ -11441,18 +11441,6 @@ abstract class AppLocalizations {
   /// **'Furigana, Romaji'**
   String get lyricsTranslatePhoneticTitle;
 
-  /// No description provided for @lyricsTranslatePhoneticDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Transliteration of Japanese, Chinese and Korean lyrics'**
-  String get lyricsTranslatePhoneticDesc;
-
-  /// No description provided for @lyricsTranslateSoonTag.
-  ///
-  /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get lyricsTranslateSoonTag;
-
   /// No description provided for @lyricsTranslatePhoneticOff.
   ///
   /// In en, this message translates to:

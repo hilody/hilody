@@ -5708,8 +5708,6 @@
   "lyricsTranslateTuneTitle": "AI tuning",
   "lyricsTranslatePhoneticSection": "Transliteration",
   "lyricsTranslatePhoneticTitle": "Furigana, Romaji",
-  "lyricsTranslatePhoneticDesc": "Transliteration of Japanese, Chinese and Korean lyrics",
-  "lyricsTranslateSoonTag": "Coming soon",
   "lyricsTranslatePhoneticOff": "Transliteration is off",
   "lyricsTranslatePhoneticOffDesc": "Turn it on again in Settings › Lyrics › Transliteration",
   "lyricsTranslatePhoneticGlobal": "Default for every song",

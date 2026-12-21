@@ -860,9 +860,6 @@
   "lyricsTranslateTuneTitle": "Tinh chỉnh AI",
   "lyricsTranslatePhoneticSection": "Phiên âm",
   "lyricsTranslatePhoneticTitle": "Furigana, Romaji",
-  "lyricsTranslatePhoneticDesc": "Phiên âm lời tiếng Nhật, Trung, Hàn",
-  "lyricsTranslateSoonTag": "Sắp có",
-
   "lyricsTranslatePhoneticOff": "Phiên âm đang tắt",
   "lyricsTranslatePhoneticOffDesc": "Bật lại trong Cài đặt › Lời bài › Phiên âm",
   "lyricsTranslatePhoneticGlobal": "Mặc định cho mọi bài",
@@ -1256,7 +1253,13 @@
   "lyricsReadingDictDismiss": "Bỏ qua",
   "lyricsReadingDictDownload": "Tải",
   "lyricsReadingEnabled": "Bật · {source}",
-  "@lyricsReadingEnabled": {"placeholders": {"source": {"type": "String"}}},
+  "@lyricsReadingEnabled": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsReadingOff": "Tắt",
   "lyricsReadingShow": "Hiện phiên âm",
   "lyricsReadingLanguages": "Theo ngôn ngữ",
@@ -1287,7 +1290,13 @@
   "lyricsReadingDictZh": "Từ điển tiếng Trung",
   "lyricsReadingDictMissing": "Chưa tải",
   "lyricsReadingDictEstimate": "khoảng {size}",
-  "@lyricsReadingDictEstimate": {"placeholders": {"size": {"type": "String"}}},
+  "@lyricsReadingDictEstimate": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsReadingDictKana": "chỉ phiên âm được phần kana",
   "lyricsReadingDictChinese": "lời tiếng Trung chưa có phiên âm",
   "lyricsReadingDictBusy": "Đang tải…",

@@ -7929,13 +7929,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslatePhoneticTitle => 'Furigana, Romaji';
 
   @override
-  String get lyricsTranslatePhoneticDesc =>
-      'Phiên âm lời tiếng Nhật, Trung, Hàn';
-
-  @override
-  String get lyricsTranslateSoonTag => 'Sắp có';
-
-  @override
   String get lyricsTranslatePhoneticOff => 'Phiên âm đang tắt';
 
   @override

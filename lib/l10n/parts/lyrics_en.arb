@@ -860,9 +860,6 @@
   "lyricsTranslateTuneTitle": "AI tuning",
   "lyricsTranslatePhoneticSection": "Transliteration",
   "lyricsTranslatePhoneticTitle": "Furigana, Romaji",
-  "lyricsTranslatePhoneticDesc": "Transliteration of Japanese, Chinese and Korean lyrics",
-  "lyricsTranslateSoonTag": "Coming soon",
-
   "lyricsTranslatePhoneticOff": "Transliteration is off",
   "lyricsTranslatePhoneticOffDesc": "Turn it on again in Settings › Lyrics › Transliteration",
   "lyricsTranslatePhoneticGlobal": "Default for every song",
@@ -1256,7 +1253,13 @@
   "lyricsReadingDictDismiss": "Dismiss",
   "lyricsReadingDictDownload": "Download",
   "lyricsReadingEnabled": "On · {source}",
-  "@lyricsReadingEnabled": {"placeholders": {"source": {"type": "String"}}},
+  "@lyricsReadingEnabled": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsReadingOff": "Off",
   "lyricsReadingShow": "Show transliteration",
   "lyricsReadingLanguages": "By language",
@@ -1287,7 +1290,13 @@
   "lyricsReadingDictZh": "Chinese dictionary",
   "lyricsReadingDictMissing": "Not downloaded",
   "lyricsReadingDictEstimate": "about {size}",
-  "@lyricsReadingDictEstimate": {"placeholders": {"size": {"type": "String"}}},
+  "@lyricsReadingDictEstimate": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsReadingDictKana": "only kana can be transliterated",
   "lyricsReadingDictChinese": "Chinese lyrics have no transliteration",
   "lyricsReadingDictBusy": "Downloading…",
