@@ -97,9 +97,7 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       title: l10n.libraryMenuSelectionTitle(count),
       subtitle: formatTotalDuration(l10n, data.durationMs),
       note: '',
-      noteTitles: data.titles,
-      noteTotal: count,
-      noteExcludeSemantics: true,
+      noteNames: (titles: data.titles, total: count),
       // Theme secondaryContainer tile (no unrelated pastel color).
       tileIcon: KIcons.multiSelect,
     ),

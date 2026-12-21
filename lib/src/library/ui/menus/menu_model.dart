@@ -223,9 +223,7 @@ class MenuHeader {
     this.autoCovers = const [],
     this.note,
     this.noteDanger = false,
-    this.noteTitles = const [],
-    this.noteTotal,
-    this.noteExcludeSemantics = false,
+    this.noteNames,
     this.action,
   });
 
@@ -259,14 +257,9 @@ class MenuHeader {
   /// song menu header), without strikethrough.
   final bool noteDanger;
 
-  /// Optional titles packed into the note line at render time.
-  final List<String> noteTitles;
-
-  /// Total number of selected items represented by [noteTitles].
-  final int? noteTotal;
-
-  /// Excludes a packed note from screen-reader output because it may be clipped.
-  final bool noteExcludeSemantics;
+  /// Third line of a selection, instead of [note]: the first song titles of
+  /// the `total`, packed to the line's width when drawn (`packTitles`).
+  final ({List<String> titles, int total})? noteNames;
 
   /// Icon button at the header's end, centred on the image; null = none.
   final MenuTrailingSpec? action;

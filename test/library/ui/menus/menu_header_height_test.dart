@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
@@ -30,8 +31,15 @@ void main() {
                                   'A very long title that is safely ellipsized',
                               subtitle: 'subtitle',
                               note: 'note',
-                              noteTitles: const ['Shape of You by Ed Sheeran'],
-                              noteTotal: 1,
+                              noteNames: image == MenuImage.tile
+                                  ? (
+                                      titles: const [
+                                        'Shape of You (Deluxe Edition)',
+                                        'Blinding Lights',
+                                      ],
+                                      total: 12,
+                                    )
+                                  : null,
                               leadingBuilder: (_, side) =>
                                   SizedBox.square(dimension: side),
                               tileIcon: KIcons.songs,
@@ -63,6 +71,14 @@ void main() {
         ),
       );
       await tester.pump();
+      final names = find.textContaining('+1');
+      expect(names, findsOneWidget);
+      expect(
+        tester.renderObject<RenderParagraph>(names).didExceedMaxLines,
+        isFalse,
+        reason: 'the count is never cut',
+      );
+      expect(tester.getRect(names).right, lessThanOrEqualTo(360));
       final headers = find
           .byType(MenuHeaderView)
           .evaluate()
