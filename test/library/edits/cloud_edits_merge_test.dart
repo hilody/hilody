@@ -1143,6 +1143,70 @@ void main() {
       },
     );
 
+    test('save while getSong waits survives reopening the database', () async {
+      final dir = Directory.systemTemp.createTempSync('sub_save_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/test.db');
+      final store = AppDatabase.file(file);
+      final src = await addSource(
+        store,
+        kind: SourceKind.subsonic,
+        uid: accountUid,
+        root: 'https://sub.example',
+      );
+      final id = await addTrack(
+        store,
+        src,
+        locator: 's1',
+        title: 'Before',
+        status: TrackStatus.remote,
+      );
+      final track = await store.select(store.tracks).getSingle();
+      final server = Server();
+      final started = Completer<void>();
+      final release = Completer<void>();
+      await server.start((r) async {
+        started.complete();
+        await release.future;
+        respond(
+          r,
+          data: {
+            'song': {'id': 's1', 'title': 'After', 'artist': 'Band'},
+          },
+        );
+      });
+      final refresh = SubsonicSongRefresh(
+        store,
+        clientFor: (_) => server.client,
+        reportAuthFailed: (_) async {},
+        covers: SubsonicCoverImport(
+          store,
+          dir.path,
+          importer: _NoopCoverImporter(),
+        ),
+      );
+      final pending = refresh.refresh(id);
+      await started.future;
+      await upsertTrackEdit(
+        store,
+        trackUid: track.uid,
+        edits: TrackEdits({TrackEditField.title: 'Saved'}),
+        sourceKind: TrackEditSourceKind.subsonic,
+        now: 2,
+      );
+      release.complete();
+      await pending;
+      await store.close();
+      final reopened = AppDatabase.file(file);
+      addTearDown(reopened.close);
+      final row = await reopened.select(reopened.tracks).getSingle();
+      expect((row.title, row.artist), ('Saved', 'Band'));
+      expect(
+        (await reopened.select(reopened.trackEdits).getSingle()).source,
+        contains('After'),
+      );
+    });
+
     test('SubsonicSongRefresh merges edits inside transaction and updates source on server change', () async {
       final server = Server();
       await server.start(

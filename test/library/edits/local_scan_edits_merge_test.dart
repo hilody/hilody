@@ -2,7 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart'
-    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
+    show
+        ApplyInterceptor,
+        QueryExecutor,
+        QueryInterceptor,
+        TransactionExecutor,
+        Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
@@ -22,6 +27,32 @@ import '../scan/support/scan_fixtures.dart';
 class _FailLocatorInterceptor extends QueryInterceptor {
   _FailLocatorInterceptor(this.badLocator);
   final String badLocator;
+  late QueryExecutor connection;
+  late TransactionExecutor outer;
+  bool changed = false;
+
+  @override
+  TransactionExecutor beginTransaction(QueryExecutor parent) {
+    final tx = super.beginTransaction(parent);
+    if (parent is! TransactionExecutor) {
+      connection = parent;
+      outer = tx;
+    }
+    return tx;
+  }
+
+  @override
+  Future<void> rollbackTransaction(TransactionExecutor inner) async {
+    await super.rollbackTransaction(inner);
+    // Change the saved edit after the entire batch rolled back, before retry.
+    if (!changed && identical(inner, outer)) {
+      changed = true;
+      await connection.runCustom(
+        "UPDATE track_edits SET edits=json_set(edits,'\$.title','Saved After Rollback')",
+        [],
+      );
+    }
+  }
 
   @override
   Future<List<Map<String, Object?>>> runSelect(
@@ -404,7 +435,7 @@ void main() {
         expect(out.albumBaseTitleKeys[1], isNull);
 
         final updated = await trackAt(db, folder.sourceId, 'good.flac');
-        expect(updated.title, 'Kept Across Retry');
+        expect(updated.title, 'Saved After Rollback');
         expect(updated.artist, 'Updated Artist');
         final edit = await (db.select(
           db.trackEdits,
