@@ -28,7 +28,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     required WidgetBuilder builder,
     required ColorScheme scheme,
     this.stacked = false,
-    this.isReplacement = false,
     super.capturedThemes,
     super.barrierLabel,
     super.barrierOnTapHint,
@@ -68,10 +67,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   /// Whether this sheet is a stacked child over a parent sheet.
   final bool stacked;
 
-  /// Whether this sheet was pushed via `Navigator.pushReplacement` to replace
-  /// an existing stacked child without un-receding the parent underneath.
-  final bool isReplacement;
-
   KStackedSheetRoute<dynamic>? _nextStacked;
   KStackedSheetRoute<dynamic>? _previousStacked;
   KDesktopDialogStackMixin<dynamic>? _dialogCandidate;
@@ -100,21 +95,11 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   Listenable? _listenedPrevDialogBox;
   Animation<double>? _listenedPrevDialogBoxAnim;
   bool _lastLiveHasDialogBoxBelow = false;
-  KStackedSheetRoute<dynamic>? _replacingNext;
-  KStackedSheetRoute<dynamic>? _replacingOwner;
-  double? _replaceFromHeight;
-  double _replaceBaseRecede = 1.0;
-  KStackedSheetRoute<dynamic>? _dismissingNext;
-  double? _dismissFromHeight;
-  double _dismissBaseRecede = 0.0;
-  double _dismissStartAnim = 0.0;
   double? _measuredHeight;
   bool _disposed = false;
 
   Animation<double>? _listenedSecondary;
   Animation<double>? _listenedGrandchild;
-  Animation<double>? _listenedReplacement;
-  Animation<double>? _listenedDismissal;
   Animation<double>? _listenedDialogOverlay;
 
   final _Signal _visualChange = _Signal();
@@ -127,20 +112,10 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   /// True while a stacked child sheet or mobile dialog sits on top of this
   /// sheet and this sheet is not the current route.
   bool get isCoveredByStackedChild =>
-      (_nextStacked != null ||
-          _replacingNext != null ||
-          _nextDialogOverlay != null) &&
-      !isCurrent;
+      (_nextStacked != null || _nextDialogOverlay != null) && !isCurrent;
 
   /// Progress `t` in `[0, 1]` of the stacked child directly above this sheet.
   double get recedeProgress {
-    final dismiss = _dismissingNext;
-    if (dismiss != null) {
-      final cur = (dismiss.animation?.value ?? 0.0).clamp(0.0, 1.0);
-      if (_dismissStartAnim <= 0) return 0;
-      final frac = (cur / _dismissStartAnim).clamp(0.0, 1.0);
-      return (_dismissBaseRecede * frac).clamp(0.0, 1.0);
-    }
     final dialog = _nextDialogOverlay;
     if (dialog != null) {
       final progress = dialog.animation?.value ?? 0;
@@ -148,27 +123,13 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       if (returning != null) return returning.value;
       return _dialogBase + (1 - _dialogBase) * progress;
     }
-    if (_nextStacked == null && _replacingNext == null) return 0;
-    final rep = _replacingNext;
-    if (rep != null) {
-      final p = (rep.animation?.value ?? 1.0).clamp(0.0, 1.0);
-      return (_replaceBaseRecede + (1.0 - _replaceBaseRecede) * p).clamp(
-        0.0,
-        1.0,
-      );
-    }
+    if (_nextStacked == null) return 0;
     return (secondaryAnimation?.value ?? 0).clamp(0.0, 1.0);
   }
 
   /// Progress `u` in `[0, 1]` of a second stacked level above this sheet's
-  /// child (0 when only 1 child is open or during a child replacement).
-  double get grandchildProgress {
-    final next = _nextStacked;
-    if (next == null || _replacingNext != null || _dismissingNext != null) {
-      return 0;
-    }
-    return next.recedeProgress;
-  }
+  /// child (0 when only one child is open).
+  double get grandchildProgress => _nextStacked?.recedeProgress ?? 0;
 
   /// Total fractional depth above this sheet in `[0, 2]`.
   double get depthAbove =>
@@ -192,47 +153,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     return ownTop + (targetTop - ownTop) * t;
   }
 
-  double? _currentEffectiveChildHeight() {
-    final dismiss = _dismissingNext;
-    if (dismiss != null) {
-      return _dismissFromHeight ?? dismiss._measuredHeight;
-    }
-    final rep = _replacingNext;
-    if (rep != null) {
-      final oldH = _replaceFromHeight ?? _nextStacked?._measuredHeight;
-      final newH = rep._measuredHeight;
-      final p = (rep.animation?.value ?? 1.0).clamp(0.0, 1.0);
-      if (oldH != null && newH != null) {
-        return oldH + (newH - oldH) * p;
-      }
-      return newH ?? oldH;
-    }
-    return _nextStacked?._measuredHeight;
-  }
-
   double? _targetTopWithChild(double screenHeight) {
-    final dismiss = _dismissingNext;
-    if (dismiss != null) {
-      final h = _dismissFromHeight ?? dismiss._measuredHeight;
-      if (h == null) return null;
-      return (screenHeight - h) - KModal.sheetPeekHeight;
-    }
-    final rep = _replacingNext;
     final next = _nextStacked;
-    if (rep != null) {
-      final oldH = _replaceFromHeight ?? next?._measuredHeight;
-      final newH = rep._measuredHeight;
-      final oldTop = oldH == null ? null : screenHeight - oldH;
-      final newTop = newH == null ? null : screenHeight - newH;
-      final p = (rep.animation?.value ?? 1.0).clamp(0.0, 1.0);
-      final double? childTop;
-      if (oldTop != null && newTop != null) {
-        childTop = oldTop + (newTop - oldTop) * p;
-      } else {
-        childTop = newTop ?? oldTop;
-      }
-      return childTop == null ? null : childTop - KModal.sheetPeekHeight;
-    }
     if (next == null) return null;
     final nextRest = next.restingTop(screenHeight);
     if (nextRest == null) return null;
@@ -260,7 +182,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       listener();
     }
     _previousStacked?._notifyPaintChain();
-    _replacingOwner?._notifyPaintChain();
   }
 
   void _onAnimationTick() {
@@ -282,24 +203,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     _notifyPaintChain();
   }
 
-  void _onReplacementStatus(AnimationStatus status) {
-    if (_disposed) return;
-    if (status == AnimationStatus.completed ||
-        status == AnimationStatus.dismissed) {
-      _detachReplacement();
-      _notifyStructureAndAncestors();
-    }
-  }
-
-  void _onDismissalStatus(AnimationStatus status) {
-    if (_disposed) return;
-    if (status == AnimationStatus.dismissed ||
-        status == AnimationStatus.completed) {
-      _detachDismissal();
-      _notifyStructureAndAncestors();
-    }
-  }
-
   void _syncListeners() {
     if (_disposed) return;
     final wantedSecondary = _nextStacked != null ? secondaryAnimation : null;
@@ -309,34 +212,11 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       _listenedSecondary?.addListener(_onAnimationTick);
     }
 
-    final wantedGrandchild =
-        (_nextStacked != null &&
-            _replacingNext == null &&
-            _dismissingNext == null)
-        ? _nextStacked!.secondaryAnimation
-        : null;
+    final wantedGrandchild = _nextStacked?.secondaryAnimation;
     if (!identical(_listenedGrandchild, wantedGrandchild)) {
       _listenedGrandchild?.removeListener(_onAnimationTick);
       _listenedGrandchild = wantedGrandchild;
       _listenedGrandchild?.addListener(_onAnimationTick);
-    }
-
-    final wantedReplacement = _replacingNext?.animation;
-    if (!identical(_listenedReplacement, wantedReplacement)) {
-      _listenedReplacement?.removeListener(_onAnimationTick);
-      _listenedReplacement?.removeStatusListener(_onReplacementStatus);
-      _listenedReplacement = wantedReplacement;
-      _listenedReplacement?.addListener(_onAnimationTick);
-      _listenedReplacement?.addStatusListener(_onReplacementStatus);
-    }
-
-    final wantedDismissal = _dismissingNext?.animation;
-    if (!identical(_listenedDismissal, wantedDismissal)) {
-      _listenedDismissal?.removeListener(_onAnimationTick);
-      _listenedDismissal?.removeStatusListener(_onDismissalStatus);
-      _listenedDismissal = wantedDismissal;
-      _listenedDismissal?.addListener(_onAnimationTick);
-      _listenedDismissal?.addStatusListener(_onDismissalStatus);
     }
 
     final wantedDialogOverlay = _dialogCandidate?.animation;
@@ -345,30 +225,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       _listenedDialogOverlay = wantedDialogOverlay;
       _listenedDialogOverlay?.addListener(_onDialogOverlayTick);
     }
-  }
-
-  void _beginReplacement(
-    KStackedSheetRoute<dynamic> replacement, {
-    double? fromHeight,
-  }) {
-    if (_disposed || identical(_replacingNext, replacement)) return;
-    if (replacement.animation?.status == AnimationStatus.completed) return;
-    // Capture the live interpolated geometry before changing replacement owner
-    // so an interrupted replacement continues from the current parent position.
-    final capturedHeight =
-        _currentEffectiveChildHeight() ??
-        fromHeight ??
-        _nextStacked?._measuredHeight;
-    final capturedRecede = recedeProgress;
-    _detachDismissal();
-    _replaceFromHeight = capturedHeight;
-    _replaceBaseRecede = capturedRecede;
-    _replacingNext?._replacingOwner = null;
-    _replacingNext = replacement;
-    replacement._replacingOwner = this;
-    _syncListeners();
-    _visualChange.ping();
-    _notifyPaintChain();
   }
 
   void _notifyStructureAndAncestors() {
@@ -385,22 +241,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       prevNext._previousStacked = null;
     }
     _nextStacked = null;
-  }
-
-  void _detachReplacement() {
-    final rep = _replacingNext;
-    if (rep != null && identical(rep._replacingOwner, this)) {
-      rep._replacingOwner = null;
-    }
-    _replacingNext = null;
-    _replaceFromHeight = null;
-  }
-
-  void _detachDismissal() {
-    _dismissingNext = null;
-    _dismissFromHeight = null;
-    _dismissBaseRecede = 0.0;
-    _dismissStartAnim = 0.0;
   }
 
   bool get _isSelfSheetLeaving {
@@ -540,59 +380,15 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
 
     if (nextRoute is KStackedSheetRoute<dynamic> && nextRoute.stacked) {
       _nextDialogOverlay = null;
-      if (nextRoute.isReplacement &&
-          stacked &&
-          !identical(_replacingNext, nextRoute)) {
-        // This child route is being replaced by `nextRoute`: keep the parent
-        // receded without treating `nextRoute` as a level-2 grandchild.
-        _detachNext();
-        (_previousStacked ?? _replacingOwner)?._beginReplacement(
-          nextRoute,
-          fromHeight: _measuredHeight,
-        );
-        _notifyStructureAndAncestors();
-        return;
-      }
-      if (identical(_dismissingNext, nextRoute)) {
-        if (!identical(_nextStacked, nextRoute)) {
-          _detachNext();
-          _nextStacked = nextRoute;
-          nextRoute._previousStacked = this;
-        }
-        if (nextRoute.animation?.status == AnimationStatus.dismissed) {
-          _detachDismissal();
-        }
-      } else if (identical(_replacingNext, nextRoute)) {
-        if (!identical(_nextStacked, nextRoute)) {
-          _detachNext();
-          _nextStacked = nextRoute;
-          nextRoute._previousStacked = this;
-        }
-        if (nextRoute.animation?.status == AnimationStatus.completed) {
-          _detachReplacement();
-        }
-      } else if (!identical(_nextStacked, nextRoute)) {
-        final prevHeight = _nextStacked?._measuredHeight;
-        final replacing = nextRoute.isReplacement && _nextStacked != null;
-        if (replacing) {
-          _beginReplacement(nextRoute, fromHeight: prevHeight);
-        } else {
-          _detachReplacement();
-          _detachDismissal();
-        }
+      if (!identical(_nextStacked, nextRoute)) {
         _detachNext();
         _nextStacked = nextRoute;
         nextRoute._previousStacked = this;
-      } else {
-        _detachReplacement();
-        _detachDismissal();
       }
     } else if (!_isSelfSheetLeaving &&
         nextRoute is KDesktopDialogStackMixin<dynamic> &&
         nextRoute is! KStackedSheetRoute<dynamic>) {
       _detachNext();
-      _detachReplacement();
-      _detachDismissal();
       if (!identical(_dialogCandidate, nextRoute)) {
         // A new dialog can interrupt the previous one's reverse animation.
         _dialogBase = _nextDialogOverlay == null ? 0 : recedeProgress;
@@ -600,8 +396,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       }
     } else {
       _detachNext();
-      _detachReplacement();
-      _detachDismissal();
       _nextDialogOverlay = null;
     }
     _notifyStructureAndAncestors();
@@ -623,29 +417,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
       )..addListener(_onDialogOverlayTick);
       _dialogReturn!.reverse();
     }
-    if (identical(_replacingNext, nextRoute)) {
-      final capturedHeight = _currentEffectiveChildHeight();
-      final capturedRecede = recedeProgress;
-      _detachReplacement();
-      if (nextRoute is KStackedSheetRoute<dynamic> && nextRoute.stacked) {
-        _detachNext();
-        _nextStacked = nextRoute;
-        nextRoute._previousStacked = this;
-        final anim = nextRoute.animation;
-        final startAnim = (anim?.value ?? 0.0).clamp(0.0, 1.0);
-        if (anim != null &&
-            startAnim > 0 &&
-            anim.status != AnimationStatus.dismissed) {
-          // Drive the parent smoothly from its interrupted replacement geometry
-          // back to rest using the popping route's animation, avoiding the
-          // stale TrainHoppingAnimation snap on secondaryAnimation.
-          _dismissingNext = nextRoute;
-          _dismissFromHeight = capturedHeight;
-          _dismissBaseRecede = capturedRecede;
-          _dismissStartAnim = startAnim;
-        }
-      }
-    }
     _notifyStructureAndAncestors();
   }
 
@@ -654,33 +425,21 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     _disposed = true;
     _listenedSecondary?.removeListener(_onAnimationTick);
     _listenedGrandchild?.removeListener(_onAnimationTick);
-    _listenedReplacement?.removeListener(_onAnimationTick);
-    _listenedReplacement?.removeStatusListener(_onReplacementStatus);
-    _listenedDismissal?.removeListener(_onAnimationTick);
-    _listenedDismissal?.removeStatusListener(_onDismissalStatus);
     _listenedDialogOverlay?.removeListener(_onDialogOverlayTick);
     _listenedPrevDialogBox?.removeListener(_onPrevDialogBoxChanged);
     _listenedPrevDialogBoxAnim?.removeStatusListener(_onPrevDialogBoxStatus);
     _listenedSecondary = null;
     _listenedGrandchild = null;
-    _listenedReplacement = null;
-    _listenedDismissal = null;
     _listenedDialogOverlay = null;
     _listenedPrevDialogBox = null;
     _listenedPrevDialogBoxAnim = null;
     _prevDialogBox = null;
     _nextDialogOverlay = null;
     _detachNext();
-    _detachReplacement();
-    _detachDismissal();
     if (identical(_previousStacked?._nextStacked, this)) {
       _previousStacked!._nextStacked = null;
     }
     _previousStacked = null;
-    if (identical(_replacingOwner?._replacingNext, this)) {
-      _replacingOwner!._replacingNext = null;
-    }
-    _replacingOwner = null;
     _paintListeners.clear();
     _visualChange.dispose();
     super.dispose();

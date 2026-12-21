@@ -70,12 +70,6 @@ from `package:hilody/`. General Dart rules live in
         sheet peeks; deeper ancestors fade to opacity `0`. A stacked child caps
         its height at
         `screenHeight - topInset - KModal.sheetStatusBarGap (6 dp) - KModal.sheetPeekHeight (24 dp)`.
-      - **In-place replacement:** `showKSheet(stacked: true, replace: oldRoute)`
-        animates the incoming sheet in via `Navigator.pushReplacement` (instant
-        under reduced motion) after verifying `oldRoute` is still active and
-        current on the target navigator, keeping the parent smoothly receded
-        underneath (no-op returning `Future.value(null)` if `oldRoute` is no
-        longer active and current).
     - **Desktop dialog-over-dialog (Type B · stationary, `KDesktopDialogStackMixin`
       & `KDesktopDialogRecedeHost`):** applies when any centred desktop dialog
       (`showKDialog` / `kShowDialogRoute`, `showKSheet` on desktop,
