@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_layout.dart';
 import 'anchored_panel_layout.dart';
-import 'k_row_edges.dart';
 import 'multi_selection_body.dart';
 import 'multi_selection_model.dart' show MultiSelectionFilter;
 import 'picker_frame.dart';
@@ -14,7 +13,7 @@ export 'multi_selection_body.dart' show MultiSelectionAction;
 const double _dialogMaxHeight = 620;
 
 /// Multi-choice picker with fixed header and footer and scrolling rows.
-/// Mobile: a sheet fixed at 85 % of the height. Desktop: a dialog
+/// Mobile: a content-sized sheet with the standard expansion stops. Desktop: a dialog
 /// [KLayout.dialog] wide, at most 620 tall. Resolves to the chosen values, or
 /// null on cancel, Back or a tap outside.
 ///
@@ -79,7 +78,7 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
     stacked: stacked,
     dialogMaxWidth: KLayout.dialog,
     dialogMaxHeight: _dialogMaxHeight,
-    sheetFixedHeight: onChanged == null,
+    keepHeight: filter != null,
     busy: busy,
     // Fixed width: the rows live in a lazy list, which cannot report an
     // intrinsic width.
@@ -106,8 +105,6 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
       confirmTimeout: confirmTimeout,
       canConfirm: canConfirm,
       onBusyChanged: setBusy,
-      // A live list is short: the sheet fits it instead of filling 85 %.
-      fillHeight: kHostIsSheet(ctx) && onChanged == null,
       footerBorder: true,
       dense: compact,
     ),

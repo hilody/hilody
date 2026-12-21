@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_space.dart';
+import 'collections/k_media_card.dart';
 import 'k_row_edges.dart';
 import 'multi_selection_model.dart';
 import 'multi_selection_parts.dart';
@@ -70,7 +71,7 @@ Widget buildMultiEntry<T>(
       final o = entry.option!;
       final locked = view.isLocked(o.value);
       if (o.mediaTitle != null) {
-        return SelectionRow.media(
+        final row = SelectionRow.media(
           multi: true,
           mediaTitle: o.mediaTitle!,
           mediaLine2: o.mediaLine2,
@@ -81,6 +82,14 @@ Widget buildMultiEntry<T>(
           enabled: o.enabled && !locked,
           selected: view.chosen.contains(o.value),
           onTap: busy ? null : () => onToggle(o.value),
+        );
+        // Match the header and action tile, accounting for the card inset.
+        if (KRowEdgesScope.maybeOf(context) != KRowEdges.fullBleed) return row;
+        return Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: KSpace.x6 - KMediaCard.sidePadding,
+          ),
+          child: row,
         );
       }
       return SelectionRow(
