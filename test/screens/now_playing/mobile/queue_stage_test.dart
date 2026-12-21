@@ -81,6 +81,17 @@ void main() {
       final rect = tester.getRect(find.byType(QueuePanel));
       expect(rect.width, KLayout.sheet);
       expect(rect.center.dx, size.width / 2);
+      expect(
+        find.byType(MobileNowPlaying),
+        findsOneWidget,
+        reason: 'the page stays painted beside the sheet',
+      );
+      await tester.tapAt(Offset(20, size.height - 40));
+      await tester.pump();
+      await settlePanel(tester);
+      expect(panelState(tester).settled.value, isTrue);
+      expect(find.byType(QueuePanel), findsNothing, reason: 'the tap closes');
+      expect(find.byType(MobileNowPlaying), findsOneWidget);
     });
   }
   for (final reduced in [true, false]) {

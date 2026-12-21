@@ -58,6 +58,21 @@ class _QueueStageState extends ConsumerState<QueueStage> {
           child: Stack(
             fit: StackFit.expand,
             children: [
+              // The page shows beside the capped sheet: a tap there closes,
+              // a pull drags, like the scrim of any other sheet.
+              if (size.width > KLayout.sheet)
+                AnimatedBuilder(
+                  animation: value,
+                  builder: (_, child) =>
+                      IgnorePointer(ignoring: value.value <= 1, child: child),
+                  child: _handle(
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      excludeFromSemantics: true,
+                      onTap: _close,
+                    ),
+                  ),
+                ),
               Positioned(
                 top: 0,
                 left: 0,
