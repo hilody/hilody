@@ -325,9 +325,12 @@ class SelectionRow extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final mobile = FormFactor.of(context) == FormFactor.mobile;
+    final textOnly = leading == null && subtitle == null;
     final minHeight = dense
         ? KLayout.dropdownRowHeight
-        : (mobile ? KLayout.minTarget + KSpace.x2 : KLayout.minTarget);
+        : (mobile && !textOnly
+              ? KLayout.minTarget + KSpace.x2
+              : KLayout.minTarget);
     // Transparent band above and below the visible shape of a dense row.
     final band = dense
         ? (KLayout.dropdownRowHeight - KLayout.dropdownRowVisible) / 2
