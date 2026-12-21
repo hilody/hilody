@@ -17,6 +17,64 @@ SearchRead _search(Object? data, {String providerId = 'prov-1'}) =>
     readLyricsSearchOutput(jsonEncode(data), providerId: providerId);
 
 void main() {
+  test('T1: an unsafe segment cannot redirect ruby to a clean line', () {
+    final body = _read({
+      'data': 'A\u200F\nA',
+      'ruby': [
+        {
+          'text': 'A',
+          'segments': [
+            {'text': 'A\u200F', 'ruby': 'wrong'},
+          ],
+        },
+      ],
+    })!;
+    expect(body.reading, isNull);
+  });
+
+  test('T1: an unsafe segment skips only its own item', () {
+    final body = _read({
+      'data': 'A\u200F\nA',
+      'ruby': [
+        {
+          'text': 'A',
+          'segments': [
+            {'text': 'A\u200F', 'ruby': 'wrong'},
+          ],
+        },
+        {
+          'text': 'A',
+          'segments': [
+            {'text': 'A', 'ruby': 'right'},
+          ],
+        },
+      ],
+    })!;
+    expect(body.reading?.readingForText('A')?.ruby.single.text, 'right');
+  });
+
+  test('T1: an unsafe key skips only its own item', () {
+    final body = _read({
+      'data': 'A\u200F\nA\n朝',
+      'ruby': [
+        {
+          'text': 'A\u200F',
+          'segments': [
+            {'text': 'A', 'ruby': 'wrong'},
+          ],
+        },
+        {
+          'text': '朝',
+          'segments': [
+            {'text': '朝', 'ruby': 'あ\u200Eさ'},
+          ],
+        },
+      ],
+    })!;
+    expect(body.reading?.readingForText('朝')?.ruby.single.text, 'あさ');
+    expect(body.reading?.readingForText('A'), isNull);
+  });
+
   test('S6: plain lyrics align by row after stripping time tags', () {
     final body = _read({
       'type': 'txt',

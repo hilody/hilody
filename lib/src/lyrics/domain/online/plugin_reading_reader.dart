@@ -303,15 +303,21 @@ Map<String, LineReading> _readRuby(Object? raw, OnlineText lyrics) {
     if (unsafeControlAndBidiChars.hasMatch(rawText)) continue;
     final rawSegments = map['segments'] as List;
 
+    if (rawSegments.any(
+      (seg) =>
+          unsafeControlAndBidiChars.hasMatch((seg as Map)['text'] as String),
+    )) {
+      continue;
+    }
+
     final joined = StringBuffer();
     final spans = <RubySpan>[];
     var offset = 0;
     for (final seg in rawSegments) {
       final segMap = seg as Map;
-      final segTextRaw = segMap['text'] as String;
+      final segText = segMap['text'] as String;
       final segRubyRaw = segMap['ruby'] as String?;
 
-      final segText = segTextRaw.replaceAll(unsafeControlAndBidiChars, '');
       final segRuby = segRubyRaw
           ?.replaceAll(unsafeControlAndBidiChars, '')
           .trim();
