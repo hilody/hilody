@@ -127,7 +127,8 @@ enum SelectionPickerPresentation {
 /// picks which edge of the panel lines up with the anchor (`end` for panels
 /// opened from a Settings or first-run row).
 ///
-/// [header] sits above the options and stays put while they scroll.
+/// [header] aligns with the title, with 8 dp above (when titled) and below.
+/// Pass the content without padding. It stays put while options scroll.
 /// [closeTooltip] adds a ✕ at the end of the title line that closes the picker
 /// without choosing (for the `sheet` presentation); [returnFocus] gets focus
 /// after a `sheet` picker closes.
@@ -432,6 +433,10 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
               KSpace.x2,
             ),
             child: Row(
+              // A taller close button must not add space below the title.
+              crossAxisAlignment: widget.header == null
+                  ? CrossAxisAlignment.center
+                  : CrossAxisAlignment.end,
               children: [
                 Expanded(
                   child: DefaultTextStyle.merge(
@@ -453,7 +458,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
           ),
         if (widget.header != null)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x6),
             // Caption of the compact panel: bodySmall, as the mockup draws it.
             child: widget.compact
                 ? DefaultTextStyle.merge(

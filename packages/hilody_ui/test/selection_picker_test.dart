@@ -163,6 +163,31 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  for (final close in [false, true]) {
+    testWidgets('caption spacing with close=$close', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(
+        host(
+          _opener(
+            (_) {},
+            header: const Text('Caption'),
+            closeTooltip: close ? 'Close' : null,
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final title = tester.getRect(find.text('Pick'));
+      final caption = tester.getRect(find.text('Caption'));
+      expect(caption.left, title.left);
+      expect(caption.top - title.bottom, 8);
+      expect(
+        tester.getRect(find.byType(SelectionRow).first).top - caption.bottom,
+        8,
+      );
+    });
+  }
+
   testWidgets('header stays visible above the options', (tester) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(_opener((_) {}, header: const Text('ORDER'))));

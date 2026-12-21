@@ -25,6 +25,11 @@ void main() {
     expect(find.text('Chạm một mục là bắt đầu ngay.'), findsOneWidget);
     expect(find.text('Sau một khoảng'), findsOneWidget);
     expect(find.text('Theo bài'), findsOneWidget);
+    final title = tester.getRect(modalOpen);
+    final caption = tester.getRect(find.text('Chạm một mục là bắt đầu ngay.'));
+    expect(caption.left, title.left);
+    expect(caption.top - title.bottom, 8);
+    expect(tester.getRect(find.text('Sau một khoảng')).top - caption.bottom, 8);
     for (final t in ['15 phút', '30 phút', '45 phút', '1 giờ', '1 giờ 30']) {
       expect(find.text(t), findsOneWidget);
     }

@@ -43,12 +43,9 @@ class _LanguageSourceRowState extends ConsumerState<LanguageSourceRow> {
       anchor: _anchor,
       anchorAlign: KAnchorAlign.end,
       title: Text(l10n.settingsLibraryLanguageSource),
-      header: Padding(
-        padding: const EdgeInsets.fromLTRB(KSpace.x4, 0, KSpace.x4, KSpace.x2),
-        child: DefaultTextStyle.merge(
-          style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-          child: Text(l10n.settingsLibraryLanguageSourceCaption),
-        ),
+      header: DefaultTextStyle.merge(
+        style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+        child: Text(l10n.settingsLibraryLanguageSourceCaption),
       ),
       selected: current,
       options: [
