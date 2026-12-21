@@ -38,6 +38,7 @@ import '../cloud/fixture.dart';
 class _CandidateReads extends QueryInterceptor {
   int editedQueries = 0;
   int singleReads = 0;
+  final editBatchSizes = <int>[];
   @override
   Future<List<Map<String, Object?>>> runSelect(
     QueryExecutor executor,
@@ -48,9 +49,9 @@ class _CandidateReads extends QueryInterceptor {
         statement.contains('te.track_uid IS NOT NULL')) {
       editedQueries++;
     }
-    if (statement.contains('FROM track_edits WHERE track_uid IN') &&
-        args.length == 1) {
-      singleReads++;
+    if (statement.contains('FROM track_edits WHERE track_uid IN')) {
+      editBatchSizes.add(args.length);
+      if (args.length == 1) singleReads++;
     }
     return executor.runSelect(statement, args);
   }
@@ -333,11 +334,69 @@ void main() {
       expect((moved.title, moved.tagsVersion), ('New', 0));
     });
 
-    test('WebDAV reclaims edits on first insertion', () async {
-      final db = AppDatabase.file(dbFile);
+    for (final browse in [false, true]) {
+      test(
+        'WebDAV reclaims edits on first insertion via ${browse ? "browse" : "listing"}',
+        () async {
+          final db = AppDatabase.file(dbFile);
+          addTearDown(db.close);
+          final src = await _seedWebDavSource(db, uid: 'src:readd');
+          final uid = trackUid(src.sourceUid, 'music/a.flac');
+          await upsertTrackEdit(
+            db,
+            trackUid: uid,
+            edits: TrackEdits({TrackEditField.title: 'Saved'}),
+            sourceKind: TrackEditSourceKind.file,
+            now: 1,
+          );
+          if (browse) {
+            await BrowseTrackWriter(db).addToLibrary(src.sourceUid, [
+              CloudSongItem(
+                accountUid: src.sourceUid,
+                locator: 'music/a.flac',
+                relPath: 'music/a.flac',
+              ),
+            ]);
+          } else {
+            await listSong(db, src.sourceUid, 'a');
+          }
+          final row = await db.select(db.tracks).getSingle();
+          expect((row.uid, row.title), (uid, 'Saved'));
+        },
+      );
+    }
+
+    test('WebDAV batches edit lookups for concurrent renames', () async {
+      final counter = _CandidateReads();
+      final db = AppDatabase(
+        NativeDatabase.memory(setup: configureConnection)
+            .interceptWith(counter),
+      );
       addTearDown(db.close);
-      final src = await _seedWebDavSource(db, uid: 'src:readd');
-      final uid = trackUid(src.sourceUid, 'music/a.flac');
+      final src = await _seedWebDavSource(db, uid: 'src:many');
+      Future<void> list(String prefix) async {
+        await ListingRunner(
+          db,
+          FakeScanProvider(
+            files: {
+              'music': [
+                for (var i = 0; i < 20; i++)
+                  RemoteEntry(
+                    locator: 'music/$prefix$i.flac',
+                    name: '$prefix$i.flac',
+                    etag: 'etag$i',
+                    fileId: 'fid$i',
+                    size: 100,
+                  ),
+              ],
+            },
+            probes: {'music': const ScanProbe(caps: caps)},
+          ),
+        ).run(src.sourceUid, CancelToken(), full: true);
+      }
+
+      await list('old');
+      final uid = trackUid(src.sourceUid, 'music/old0.flac');
       await upsertTrackEdit(
         db,
         trackUid: uid,
@@ -345,10 +404,15 @@ void main() {
         sourceKind: TrackEditSourceKind.file,
         now: 1,
       );
-      await listSong(db, src.sourceUid, 'a');
-      final row = await db.select(db.tracks).getSingle();
-      expect((row.uid, row.title), (uid, 'Saved'));
+      counter.editBatchSizes.clear();
+      await list('new');
+      expect(counter.editBatchSizes, [20]);
+      final moved = await (db.select(
+        db.tracks,
+      )..where((t) => t.uid.equals(uid))).getSingle();
+      expect((moved.locator, moved.title), ('music/new0.flac', 'Saved'));
     });
+
     test(
       'enrichment retains the full edited description with new gain and date',
       () async {
@@ -1148,67 +1212,73 @@ void main() {
       expect(stillGoneC.locator, 'old-c');
     });
 
-    test(
-      'same revision composer refresh updates the row and child credits',
-      () async {
-        final server = Server();
-        var composer = 'First';
-        await server.start(
-          (r) => respond(
-            r,
-            data: {
-              'song': {'id': 's1', 'title': 'Raw', 'composer': composer},
-            },
-          ),
-        );
-        final id = await addTrack(
-          db,
-          sourceId,
-          locator: 's1',
-          title: 'Raw',
-          status: TrackStatus.remote,
-        );
-        final track = await db.select(db.tracks).getSingle();
-        await upsertTrackEdit(
-          db,
-          trackUid: track.uid,
-          edits: TrackEdits({TrackEditField.title: 'Saved'}),
-          sourceKind: TrackEditSourceKind.subsonic,
-          now: 1,
-        );
-        final dir = Directory.systemTemp.createTempSync('sub_refresh_');
-        addTearDown(() => dir.deleteSync(recursive: true));
-        final refresh = SubsonicSongRefresh(
-          db,
-          clientFor: (_) => server.client,
-          reportAuthFailed: (_) async {},
-          covers: SubsonicCoverImport(
+    for (final edited in [false, true]) {
+      test(
+        'same revision composer refresh updates the row and child credits (edited=$edited)',
+        () async {
+          final server = Server();
+          var composer = 'First';
+          await server.start(
+            (r) => respond(
+              r,
+              data: {
+                'song': {'id': 's1', 'title': 'Raw', 'composer': composer},
+              },
+            ),
+          );
+          final id = await addTrack(
             db,
-            dir.path,
-            importer: _NoopCoverImporter(),
-          ),
-        );
-        await refresh.refresh(id);
-        final first = await db.select(db.tracks).getSingle();
-        expect(first.composer, composer);
-        composer = 'Second';
-        await refresh.refresh(id);
-        final second = await db.select(db.tracks).getSingle();
-        expect(second.revision, first.revision);
-        expect(
-          (second.title, second.composer, second.composerSearch),
-          ('Saved', composer, searchForm(composer)),
-        );
-        expect(
-          (await db.select(db.trackComposers).getSingle()).composerName,
-          composer,
-        );
-        expect(
-          (await db.select(db.trackEdits).getSingle()).source,
-          contains(composer),
-        );
-      },
-    );
+            sourceId,
+            locator: 's1',
+            title: 'Raw',
+            status: TrackStatus.remote,
+          );
+          if (edited) {
+            final track = await db.select(db.tracks).getSingle();
+            await upsertTrackEdit(
+              db,
+              trackUid: track.uid,
+              edits: TrackEdits({TrackEditField.title: 'Saved'}),
+              sourceKind: TrackEditSourceKind.subsonic,
+              now: 1,
+            );
+          }
+          final dir = Directory.systemTemp.createTempSync('sub_refresh_');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          final refresh = SubsonicSongRefresh(
+            db,
+            clientFor: (_) => server.client,
+            reportAuthFailed: (_) async {},
+            covers: SubsonicCoverImport(
+              db,
+              dir.path,
+              importer: _NoopCoverImporter(),
+            ),
+          );
+          await refresh.refresh(id);
+          final first = await db.select(db.tracks).getSingle();
+          expect(first.composer, composer);
+          composer = 'Second';
+          await refresh.refresh(id);
+          final second = await db.select(db.tracks).getSingle();
+          expect(second.revision, first.revision);
+          expect(
+            (second.title, second.composer, second.composerSearch),
+            (edited ? 'Saved' : 'Raw', composer, searchForm(composer)),
+          );
+          expect(
+            (await db.select(db.trackComposers).getSingle()).composerName,
+            composer,
+          );
+          if (edited) {
+            expect(
+              (await db.select(db.trackEdits).getSingle()).source,
+              contains(composer),
+            );
+          }
+        },
+      );
+    }
 
     test('save while getSong waits survives reopening the database', () async {
       final dir = Directory.systemTemp.createTempSync('sub_save_');
