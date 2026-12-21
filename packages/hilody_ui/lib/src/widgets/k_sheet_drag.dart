@@ -122,7 +122,7 @@ class _KSheetDragState extends State<KSheetDrag>
   void _release(double velocity) {
     if (!_dragging) return;
     _dragging = false;
-    if (!_canDrag) return _springBack(0);
+    if (!_canDrag) return _settleHere();
     final sheet = _sheet!;
     final shift = (1 - sheet.animationController!.value) * _height;
     _extent.release(
@@ -141,6 +141,12 @@ class _KSheetDragState extends State<KSheetDrag>
     // Not maybePop: a body with its own Back levels (folder picker) would go
     // one level up instead of closing.
     Navigator.of(context).pop();
+  }
+
+  /// Nothing may be dragged any more: to the nearest stop, never closing.
+  void _settleHere() {
+    _extent.release(context, 0, KSheetDrag.flingVelocity);
+    _springBack(0);
   }
 
   void _springBack(double velocity) {
@@ -203,7 +209,7 @@ class _KSheetDragState extends State<KSheetDrag>
       _dragging = false;
       // Moving the route animation rebuilds the barrier: not during build.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && !_dragging) _springBack(0);
+        if (mounted && !_dragging) _settleHere();
       });
     }
   }

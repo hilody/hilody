@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -461,6 +463,80 @@ void main() {
       await _release(t, g);
     }, variant: _both);
   }
+  testWidgets('turning busy keeps the stop; mid drag it goes to the nearest', (
+    t,
+  ) async {
+    final busy = ValueNotifier(false);
+    addTearDown(busy.dispose);
+    await _open(t, _body(), busy: busy);
+    const low = 873 * .6;
+    for (final value in [true, false]) {
+      busy.value = value;
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+        expect(_height(t), closeTo(low, .01));
+      }
+    }
+    final g = await _grab(t, _grip);
+    await _move(t, g, -200);
+    final held = _height(t);
+    expect(held, greaterThan(low + 150));
+    busy.value = true;
+    await t.pump();
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 16));
+    // Springs from where the finger left it, no jump.
+    expect(_height(t), closeTo(held, 40));
+    await t.pumpAndSettle();
+    expect(_height(t), closeTo(817, .01));
+    busy.value = false;
+    await _release(t, g);
+    expect(_height(t), closeTo(817, .01));
+  }, variant: _both);
+
+  testWidgets('opened busy at the full stop stays there afterwards', (t) async {
+    final busy = ValueNotifier(true);
+    addTearDown(busy.dispose);
+    await _open(t, _body(), busy: busy);
+    expect(_height(t), 817);
+    busy.value = false;
+    await t.pumpAndSettle();
+    expect(_height(t), 817);
+  });
+
+  testWidgets('2.5 rises with the keyboard, no jump', (t) async {
+    await _open(t, _body(input: true));
+    var last = _height(t);
+    for (final inset in [30.0, 90.0, 180.0, 260.0, 300.0, 200.0, 80.0, 0.0]) {
+      t.view.viewInsets = FakeViewPadding(bottom: inset);
+      await t.pump();
+      expect(_height(t), closeTo(math.min(873 * .6 + inset, 817), .01));
+      expect(
+        t.getBottomLeft(find.byType(TextField)).dy,
+        closeTo(873 - inset - 8, .01),
+      );
+      last = _height(t);
+    }
+    expect(last, closeTo(873 * .6, .01));
+  });
+
+  testWidgets('2.1 long, short, then medium content fits again', (t) async {
+    final count = ValueNotifier(60);
+    addTearDown(count.dispose);
+    await _open(
+      t,
+      ValueListenableBuilder(
+        valueListenable: count,
+        builder: (_, n, _) => _body(count: n),
+      ),
+    );
+    for (final (n, height) in [(3, 256.0), (11, 640.0), (60, 817.0)]) {
+      count.value = n;
+      await t.pumpAndSettle();
+      expect(_height(t), closeTo(height, .01));
+    }
+  });
+
   testWidgets('2.3 reduced motion nearest stop in one frame', (t) async {
     await _open(t, _body(), reduce: true);
     final g = await _grab(t, _grip);

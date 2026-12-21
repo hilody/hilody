@@ -102,8 +102,6 @@ typedef _Geometry = ({
   Size window,
   double ceiling,
   double minimum,
-  bool locked,
-  bool keyboard,
   bool keepHeight,
 });
 
@@ -122,24 +120,32 @@ class KSheetExtent extends SingleChildRenderObjectWidget {
   final double? ceiling;
   final bool keepHeight;
   final bool draggable;
-  final bool keyboard;
+
+  /// Part of the content's bottom padding the keyboard takes.
+  final double keyboard;
 
   _Geometry _geometry(BuildContext context) => (
     window: MediaQuery.sizeOf(context),
     keepHeight: keepHeight,
     ceiling: ceiling ?? double.infinity,
     minimum: 24 + MediaQuery.textScalerOf(context).scale(304),
-    locked: !draggable || KBusyModalScope.of(context),
-    keyboard: keyboard,
   );
+
+  bool _locked(BuildContext context) =>
+      !draggable || KBusyModalScope.of(context);
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderSheetExtent(KSheetExtentScope.of(context)!, _geometry(context));
+      _RenderSheetExtent(KSheetExtentScope.of(context)!, _geometry(context))
+        ..locked = _locked(context)
+        ..keyboard = keyboard;
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) {
-    (renderObject as _RenderSheetExtent).geometry = _geometry(context);
+    (renderObject as _RenderSheetExtent)
+      ..locked = _locked(context)
+      ..keyboard = keyboard
+      ..geometry = _geometry(context);
   }
 }
 
@@ -153,6 +159,17 @@ class _RenderSheetExtent extends RenderProxyBox {
   double? _previous;
   double _floor = 0;
   bool _pending = false;
+
+  /// Long content that cannot be dragged opens at the full stop. Turning
+  /// locked later keeps the current stop.
+  bool locked = false;
+
+  double _keyboard = 0;
+  set keyboard(double value) {
+    if (_keyboard == value) return;
+    _keyboard = value;
+    markNeedsLayout();
+  }
 
   set geometry(_Geometry value) {
     if (_geometry == value) return;
@@ -195,9 +212,10 @@ class _RenderSheetExtent extends RenderProxyBox {
     final full = math.max(0.0, math.min(g.ceiling, constraints.maxHeight - 32));
     final low = g.window.height * .60;
     final fit = math.min(full, g.window.height * .85);
-    final single = low < g.minimum || low >= full || g.locked || g.keyboard;
+    final single = low < g.minimum || low >= full;
+    final typing = _keyboard > 0;
     c._deferred = null;
-    if (!_long && !g.keyboard) {
+    if (!_long && !typing) {
       // Probe just past the inclusive 85% boundary.
       final measured = _measure(math.min(full, fit + precisionErrorTolerance));
       if (measured > fit || measured == full) {
@@ -206,7 +224,7 @@ class _RenderSheetExtent extends RenderProxyBox {
           _measure(math.min(full, _previous!));
         } else {
           _long = true;
-          c._atFull = (_previous ?? 0) > low;
+          c._atFull = locked || (_previous ?? 0) > low;
           _reset = true;
         }
       }
@@ -219,16 +237,23 @@ class _RenderSheetExtent extends RenderProxyBox {
       c._pixels.addListener(markNeedsLayout);
       _reset = false;
     }
-    if (_long || g.keyboard) _measure(c._value);
+    // The sheet rises with the keyboard, up to the full stop.
+    if (typing) {
+      _measure(_long ? math.min(full, c._value + _keyboard) : full);
+    } else if (_long) {
+      _measure(c._value);
+    }
     size = child!.size;
     c._visible = size.height;
-    if (!g.keyboard) {
+    if (!typing) {
+      // Short again: the next growth is measured from scratch.
+      if (size.height < c._low) _long = false;
       _previous = size.height;
       if (g.keepHeight && c._deferred == null) {
         _floor = math.max(_floor, size.height);
       }
     }
-    c._active = _long && !single && size.height >= low;
+    c._active = _long && !single && !typing;
     final expanded = c._active ? c._atFull : null;
     if (!_pending && c.expanded.value != expanded) {
       _pending = true;

@@ -406,7 +406,7 @@ Widget kBuildBottomSheetContent(
           : KSheetExtent(
               ceiling: stackedCap,
               keepHeight: keepHeight,
-              keyboard: keyboard > 0,
+              keyboard: keyboard,
               draggable: draggable,
               child: content,
             ),
