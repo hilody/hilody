@@ -3,20 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
+import '../icons/k_icons.dart';
 import 'k_gap.dart';
+import 'k_icon_button.dart';
 
 /// Body of the bottom sheet a long [KHelpIcon] message opens in.
 class KHelpSheetBody extends StatelessWidget {
-  const KHelpSheetBody({
-    super.key,
-    required this.message,
-    this.title,
-    this.closeLabel,
-  });
+  const KHelpSheetBody({super.key, required this.message, this.title});
 
   final String message;
   final String? title;
-  final String? closeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -42,16 +38,6 @@ class KHelpSheetBody extends StatelessWidget {
             ),
           ),
           const KGap(KSpace.x2),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                closeLabel ??
-                    MaterialLocalizations.of(context).closeButtonLabel,
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -65,6 +51,8 @@ class KHelpPopoverCard extends StatelessWidget {
     super.key,
     required this.message,
     required this.maxWidth,
+    this.onClose,
+    this.closeLabel,
     this.title,
   });
 
@@ -76,6 +64,8 @@ class KHelpPopoverCard extends StatelessWidget {
   final String message;
   final String? title;
   final double maxWidth;
+  final VoidCallback? onClose;
+  final String? closeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -122,12 +112,29 @@ class KHelpPopoverCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (title != null) ...[
-                      Text(
-                        title!,
-                        style: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                    if (title != null || onClose != null) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: title == null
+                                ? const SizedBox.shrink()
+                                : Text(
+                                    title!,
+                                    style: textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                          ),
+                          if (onClose != null)
+                            KIconButton(
+                              icon: KIcons.close,
+                              tooltip:
+                                  closeLabel ??
+                                  MaterialLocalizations.of(context)
+                                      .closeButtonLabel,
+                              onPressed: onClose,
+                            ),
+                        ],
                       ),
                       const KGap(KSpace.x2),
                     ],

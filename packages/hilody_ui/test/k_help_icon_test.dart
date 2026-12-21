@@ -119,7 +119,7 @@ void main() {
     expect(find.text(_short), findsNothing);
   });
 
-  testWidgets('a long message opens a sheet with a close button on mobile', (
+  testWidgets('a long message opens a sheet without close actions on mobile', (
     tester,
   ) async {
     useWindow(tester, const Size(400, 800));
@@ -128,7 +128,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.text('Thư mục nhạc'), findsOneWidget);
-    await tester.tap(find.byType(TextButton));
+    expect(find.byType(TextButton), findsNothing);
+    expect(find.byIcon(KIcons.close), findsNothing);
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
   });
@@ -147,6 +149,9 @@ void main() {
       tester.getSize(find.byType(Material).last).width,
       lessThanOrEqualTo(KHelpIcon.panelWidth),
     );
+    await tester.tap(find.byIcon(KIcons.close));
+    await tester.pumpAndSettle();
+    expect(find.text(_long), findsNothing);
   });
 
   testWidgets('desktop: hover opens, leaving closes, click pins', (
