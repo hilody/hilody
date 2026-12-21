@@ -13,22 +13,30 @@ abstract final class KRowColors {
     ColorScheme scheme,
     Brightness brightness, {
     bool danger = false,
+    bool selected = false,
   }) {
     final source = danger ? scheme.error : scheme.onSurface;
     final hct = Hct.fromInt(source.toARGB32());
-    final tone = brightness == Brightness.dark ? 90.0 : 20.0;
-    return Color(Hct.from(hct.hue, hct.chroma, tone).toInt());
+    final tone = selected
+        ? (brightness == Brightness.dark ? 90.0 : 30.0)
+        : (brightness == Brightness.dark ? 74.0 : 42.0);
+    final chroma = danger ? hct.chroma / 2 : hct.chroma;
+    return Color(Hct.from(hct.hue, chroma, tone).toInt());
   }
 
   static Color disabledSubtitle(
     ColorScheme scheme,
     Brightness brightness, {
     bool danger = false,
+    bool selected = false,
   }) {
     final source = danger ? scheme.error : scheme.onSurfaceVariant;
     final hct = Hct.fromInt(source.toARGB32());
-    final tone = brightness == Brightness.dark ? 80.0 : 42.0;
-    return Color(Hct.from(hct.hue, hct.chroma, tone).toInt());
+    final tone = selected
+        ? (brightness == Brightness.dark ? 78.0 : 48.0)
+        : (brightness == Brightness.dark ? 61.0 : 53.0);
+    final chroma = danger ? hct.chroma / 2 : hct.chroma;
+    return Color(Hct.from(hct.hue, chroma, tone).toInt());
   }
 
   static Color disabledIcon(ColorScheme scheme, Brightness brightness) =>

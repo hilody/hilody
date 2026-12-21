@@ -369,11 +369,13 @@ class SelectionRow extends StatelessWidget {
       scheme,
       brightness,
       danger: problem,
+      selected: selected,
     );
     final disabledSubtitle = KRowColors.disabledSubtitle(
       scheme,
       brightness,
       danger: problem,
+      selected: selected,
     );
     final hasQuiet =
         mobile == false && allActions.any((action) => action.quiet);
@@ -438,21 +440,26 @@ class SelectionRow extends StatelessWidget {
                       (maxWidth) => Row(
                         children: [
                           if (!iconLayout) ...[
-                            KCheckMark(size: _checkSlot, state: state),
+                            Opacity(
+                              opacity: enabled ? 1 : .5,
+                              child: KCheckMark(size: _checkSlot, state: state),
+                            ),
                             const KGap(KSpace.x3),
                           ] else if (leading != null) ...[
                             dimLocked(
-                              IconTheme.merge(
-                                data: IconThemeData(
-                                  color: enabled
-                                      ? scheme.onSurfaceVariant
-                                      : KRowColors.disabledIcon(
-                                          scheme,
-                                          brightness,
-                                        ),
-                                ),
-                                child: leading!,
-                              ),
+                              enabled || leading is Icon
+                                  ? IconTheme.merge(
+                                      data: IconThemeData(
+                                        color: enabled
+                                            ? scheme.onSurfaceVariant
+                                            : KRowColors.disabledIcon(
+                                                scheme,
+                                                brightness,
+                                              ),
+                                      ),
+                                      child: leading!,
+                                    )
+                                  : Opacity(opacity: .5, child: leading!),
                             ),
                             KGap(gap),
                           ],
@@ -488,15 +495,23 @@ class SelectionRow extends StatelessWidget {
                           ),
                           if (proLabel case final label?) ...[
                             const KGap(KSpace.x2),
-                            ProBadge(label: label),
+                            enabled
+                                ? ProBadge(label: label)
+                                : Opacity(
+                                    opacity: .5,
+                                    child: ProBadge(label: label),
+                                  ),
                           ],
                           if (iconLayout &&
                               (multi || (alikeOptions && leading != null))) ...[
                             const KGap(KSpace.x3),
-                            KCheckMark(
-                              size: _checkSlot,
-                              state: state,
-                              style: KCheckMarkStyle.plain,
+                            Opacity(
+                              opacity: enabled ? 1 : .5,
+                              child: KCheckMark(
+                                size: _checkSlot,
+                                state: state,
+                                style: KCheckMarkStyle.plain,
+                              ),
                             ),
                           ],
                           if (allActions.isNotEmpty)

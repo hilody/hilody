@@ -2,8 +2,8 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/k_row_colors.dart';
-import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
+import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import 'k_media_card_frame.dart' show KMediaCardCoverCheck;
 
@@ -226,9 +226,13 @@ class KGridCard extends StatelessWidget {
         ? scheme.onPrimaryContainer
         : selected
         ? KRowColors.onSelected(scheme, brightness)
+        : (dimmed || broken)
+        ? KRowColors.disabledTitle(scheme, brightness)
         : scheme.onSurface;
     final soft = current || selected
         ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
+        : (dimmed || broken)
+        ? KRowColors.disabledSubtitle(scheme, brightness)
         : scheme.onSurfaceVariant;
     final detail = this.detail;
     final badge = coverBadge;
@@ -260,7 +264,15 @@ class KGridCard extends StatelessWidget {
                     dimension: side,
                     child: Stack(
                       children: [
-                        Positioned.fill(child: coverBuilder(context, side)),
+                        Positioned.fill(
+                          child: AnimatedOpacity(
+                            opacity: dimmed || broken ? .5 : 1,
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : KMotion.fast,
+                            child: coverBuilder(context, side),
+                          ),
+                        ),
                         if (selected || selecting)
                           Positioned.fill(
                             child: KMediaCardCoverCheck(
@@ -274,12 +286,15 @@ class KGridCard extends StatelessWidget {
                           PositionedDirectional(
                             end: _badgeInset,
                             bottom: _badgeInset,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: scheme.surface.withValues(alpha: 0.78),
+                            child: Opacity(
+                              opacity: dimmed || broken ? .5 : 1,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: scheme.surface.withValues(alpha: 0.78),
+                                ),
+                                child: badge,
                               ),
-                              child: badge,
                             ),
                           ),
                       ],
@@ -334,15 +349,7 @@ class KGridCard extends StatelessWidget {
             ),
             child: card,
           );
-    // Always wrapped, so the card fades when it becomes unavailable instead of
-    // mounting again at the dimmed value.
-    return AnimatedOpacity(
-      opacity: dimmed || broken ? 0.5 : 1,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : KMotion.fast,
-      child: shown,
-    );
+    return shown;
   }
 
   /// One text line, exactly `fontSize * height` tall: a fallback font (CJK

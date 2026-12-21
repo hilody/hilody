@@ -7,6 +7,7 @@ import '../../layout/form_factor.dart';
 import '../../theme/k_row_colors.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
+import '../../tokens/k_motion.dart';
 import '../k_cover.dart';
 import '../k_gap.dart';
 import '../k_icon_button.dart';
@@ -302,9 +303,13 @@ class _KMediaCardState extends State<KMediaCard> {
         ? KRowColors.playingInk(scheme)
         : widget.selected
         ? selectedInk()
+        : _dim
+        ? KRowColors.disabledTitle(scheme, brightness)
         : scheme.onSurface;
     final soft = widget.current || widget.selected
         ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
+        : _dim
+        ? KRowColors.disabledSubtitle(scheme, brightness)
         : scheme.onSurfaceVariant;
 
     // Height of the row content: the right column and the tap absorbers fill it.
@@ -363,19 +368,22 @@ class _KMediaCardState extends State<KMediaCard> {
       child: Row(
         children: [
           if (column) ...[
-            KMediaCardNumberColumn(
-              key: KMediaCard.numberColumnKey,
-              position: widget.position!,
-              width: numberWidth,
-              height: rowHeight,
-              ranked: widget.ranked,
-              current: widget.current,
-              mark: widget.playMark,
-              selecting: widget.coverMark && widget.selecting,
-              selected: widget.coverMark && widget.selected,
-              hidden: markOutsideDim,
-              color: soft,
-              ink: ink,
+            Opacity(
+              opacity: _dim ? .5 : 1,
+              child: KMediaCardNumberColumn(
+                key: KMediaCard.numberColumnKey,
+                position: widget.position!,
+                width: numberWidth,
+                height: rowHeight,
+                ranked: widget.ranked,
+                current: widget.current,
+                mark: widget.playMark,
+                selecting: widget.coverMark && widget.selecting,
+                selected: widget.coverMark && widget.selected,
+                hidden: markOutsideDim,
+                color: soft,
+                ink: ink,
+              ),
             ),
             const KGap(KSpace.x2),
           ],
@@ -385,7 +393,13 @@ class _KMediaCardState extends State<KMediaCard> {
                 SizedBox(
                   width: KMediaCard.coverSize,
                   height: KMediaCard.coverSize,
-                  child: Center(child: leading),
+                  child: AnimatedOpacity(
+                    opacity: _dim ? .5 : 1,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : KMotion.fast,
+                    child: Center(child: leading),
+                  ),
                 ),
                 // A dimmed card draws its mark outside the dim, below.
                 if (widget.coverMark &&
@@ -453,11 +467,15 @@ class _KMediaCardState extends State<KMediaCard> {
               ),
             ),
           ],
-          if (widget.accessory != null) widget.accessory!,
+          if (widget.accessory != null)
+            Opacity(opacity: _dim ? .5 : 1, child: widget.accessory!),
           if (widget.trailing != null) ...[
             if (widget.accessory != null)
               _TapAbsorber(width: KSpace.x1, height: rowHeight),
-            KEndHitExtension(extent: side, child: widget.trailing!),
+            Opacity(
+              opacity: _dim ? .5 : 1,
+              child: KEndHitExtension(extent: side, child: widget.trailing!),
+            ),
           ],
         ],
       ),

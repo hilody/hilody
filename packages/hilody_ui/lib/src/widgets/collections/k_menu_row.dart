@@ -218,7 +218,13 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                                 : Opacity(opacity: .5, child: row.leading!),
                             const KGap(KSpace.x4),
                           ] else if (icon != null) ...[
-                            Icon(icon, size: KIconSize.md, color: soft),
+                            Icon(
+                              icon,
+                              size: KIconSize.md,
+                              color: row.active
+                                  ? soft
+                                  : KRowColors.disabledIcon(scheme, brightness),
+                            ),
                             const KGap(KSpace.x4),
                           ],
                           Expanded(
@@ -250,14 +256,25 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                           ),
                           if (row.proLabel != null) ...[
                             const KGap(KSpace.x2),
-                            ProBadge(label: row.proLabel!),
+                            row.active
+                                ? ProBadge(label: row.proLabel!)
+                                : Opacity(
+                                    opacity: .5,
+                                    child: ProBadge(label: row.proLabel!),
+                                  ),
                           ],
                           if (row.shortcutLabel != null) ...[
                             const KGap(KSpace.x2),
                             Text(
                               row.shortcutLabel!,
                               style: textTheme.labelSmall?.copyWith(
-                                color: soft,
+                                color: row.active
+                                    ? soft
+                                    : KRowColors.disabledSubtitle(
+                                        scheme,
+                                        brightness,
+                                        danger: row.danger,
+                                      ),
                               ),
                             ),
                           ],
@@ -266,7 +283,13 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                             Text(
                               row.soonLabel!,
                               style: textTheme.labelSmall?.copyWith(
-                                color: soft,
+                                color: row.active
+                                    ? soft
+                                    : KRowColors.disabledSubtitle(
+                                        scheme,
+                                        brightness,
+                                        danger: row.danger,
+                                      ),
                               ),
                             ),
                           ],
@@ -283,7 +306,12 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
                             ),
                           ],
                           if (row.opens != null)
-                            Icon(KIcons.chevronRight, color: soft),
+                            Icon(
+                              KIcons.chevronRight,
+                              color: row.active
+                                  ? soft
+                                  : KRowColors.disabledIcon(scheme, brightness),
+                            ),
                           if (foldable && row.opens == null)
                             Icon(
                               _expanded ? KIcons.expand : KIcons.collapse,

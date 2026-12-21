@@ -61,7 +61,7 @@ class OnlineMenuFacts {
 ///   exists).
 /// - Group 4 (Advanced ›): A1 Source ("Open on <source>" for plugins),
 ///   A4 Remove ("Remove from library" when [inLibrary])
-/// - Action bar (5 slots) when [useActionBar] and playable.
+/// - Action bar (5 slots) when [useActionBar].
 MenuSpec buildOnlineSongMenuSpec({
   required TrackInfo info,
   required TrackLinks trackLinks,
@@ -105,7 +105,7 @@ MenuSpec buildOnlineSongMenuSpec({
               )));
   final unavailableReason = playable
       ? null
-      : (headerBlock?.line ?? 'Nguồn này chưa phát được bài');
+      : (headerBlock?.message ?? l10n.libraryRowCannotPlay);
 
   // Destinations for "Đi tới".
   final goDestinations = <GoDestination>[];

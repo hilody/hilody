@@ -175,7 +175,9 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
                       ? scheme.onSurfaceVariant
                       : KRowColors.disabledIcon(scheme, brightness),
                 ),
-                child: w.leading!,
+                child: w.enabled || w.leading is Icon
+                    ? w.leading!
+                    : Opacity(opacity: .5, child: w.leading!),
               ),
               const KGap(KSpace.x4),
             ],

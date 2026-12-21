@@ -52,10 +52,12 @@ class KListRow extends StatelessWidget {
     final disabledTitle = KRowColors.disabledTitle(
       scheme,
       Theme.of(context).brightness,
+      selected: selected,
     );
     final disabledSubtitle = KRowColors.disabledSubtitle(
       scheme,
       Theme.of(context).brightness,
+      selected: selected,
     );
     return Semantics(
       button: onTap != null,
@@ -91,7 +93,9 @@ class KListRow extends StatelessWidget {
                                   Theme.of(context).brightness,
                                 ),
                         ),
-                        child: leading!,
+                        child: enabled || leading is Icon
+                            ? leading!
+                            : Opacity(opacity: .5, child: leading!),
                       ),
                       const KGap(KSpace.x4),
                     ],
@@ -118,7 +122,12 @@ class KListRow extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (trailing != null) ...[const KGap(KSpace.x3), trailing!],
+                    if (trailing != null) ...[
+                      const KGap(KSpace.x3),
+                      enabled
+                          ? trailing!
+                          : Opacity(opacity: .5, child: trailing!),
+                    ],
                   ],
                 ),
               ),
@@ -191,7 +200,9 @@ class KListRow extends StatelessWidget {
                       child: Row(
                         children: [
                           if (leading != null) ...[
-                            leading!,
+                            enabled || leading is Icon
+                                ? leading!
+                                : Opacity(opacity: .5, child: leading!),
                             const KGap(KSpace.x3),
                           ],
                           Expanded(
@@ -206,6 +217,7 @@ class KListRow extends StatelessWidget {
                                         : KRowColors.disabledTitle(
                                             scheme,
                                             Theme.of(context).brightness,
+                                            selected: selected,
                                           ),
                                   ),
                                   child: title,
@@ -218,6 +230,7 @@ class KListRow extends StatelessWidget {
                                           : KRowColors.disabledSubtitle(
                                               scheme,
                                               Theme.of(context).brightness,
+                                              selected: selected,
                                             ),
                                     ),
                                     child: subtitle!,
@@ -227,7 +240,9 @@ class KListRow extends StatelessWidget {
                           ),
                           if (trailing != null) ...[
                             const KGap(KSpace.x3),
-                            trailing!,
+                            enabled
+                                ? trailing!
+                                : Opacity(opacity: .5, child: trailing!),
                           ],
                         ],
                       ),

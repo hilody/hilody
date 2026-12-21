@@ -344,8 +344,7 @@ MenuSpec withSongPageRows(
   final bar = spec.actionBar;
   // An unavailable plugin song still owns the fixed footer. Its play and
   // queue slots remain disabled in place, preserving the other actions.
-  final keepBar =
-      bar != null && (queueButtons || bar.playNextDisabledReason != null);
+  final keepBar = queueButtons && bar != null;
 
   // Classify existing root items into their canonical group buckets so adding or
   // promoting rows never scrambles group order.
