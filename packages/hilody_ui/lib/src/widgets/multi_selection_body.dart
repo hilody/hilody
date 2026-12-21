@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_layout.dart';
@@ -7,6 +8,7 @@ import 'k_busy_modal_scope.dart';
 import 'k_gap.dart';
 import 'k_modal_close_once.dart';
 import 'k_row_edges.dart';
+import 'k_sheet_discard_guard.dart';
 import 'multi_selection_model.dart';
 import 'multi_selection_parts.dart';
 import 'multi_selection_rows.dart';
@@ -55,6 +57,7 @@ class MultiSelectionBody<T> extends StatefulWidget {
     this.onBusyChanged,
     this.footerBorder = false,
     this.dense = false,
+    this.askDiscard,
   }) : assert(
          onChanged != null || (confirmLabel != null && cancelLabel != null),
          'confirmLabel and cancelLabel are required unless onChanged is set',
@@ -109,6 +112,7 @@ class MultiSelectionBody<T> extends StatefulWidget {
 
   /// Dense rows (40 dp), as in dropdowns: for panels anchored to a row.
   final bool dense;
+  final Future<bool> Function(BuildContext context)? askDiscard;
 
   @override
   State<MultiSelectionBody<T>> createState() => _MultiSelectionBodyState<T>();
@@ -128,6 +132,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
   String _query = '';
   bool _busy = false;
   bool _actionRunning = false;
+  bool _created = false;
 
   void _setBusy(bool value) {
     if (_busy == value) return;
@@ -206,6 +211,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
     }
     if (!mounted || created == null) return;
     final option = created;
+    _created = true;
     final before = {..._view().picks};
     setState(() {
       if (!_view().allRows.any((o) => o.value == option.value)) {
@@ -326,7 +332,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
               ),
             ],
           );
-    return PopScope(
+    final body = PopScope(
       canPop: !modalBusy,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -386,6 +392,14 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
           );
         },
       ),
+    );
+    return KSheetDiscardGuard(
+      needed:
+          widget.onChanged == null &&
+          widget.askDiscard != null &&
+          (_created || !setEquals(_chosen, widget.initial)),
+      ask: () => widget.askDiscard!(context),
+      child: body,
     );
   }
 }

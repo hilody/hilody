@@ -64,6 +64,7 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
   GlobalKey? anchor,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
   bool stacked = false,
+  Future<bool> Function(BuildContext context)? askDiscard,
 }) {
   final busy = ValueNotifier<bool>(false);
   var disposed = false;
@@ -104,6 +105,7 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
       confirm: confirm,
       confirmTimeout: confirmTimeout,
       canConfirm: canConfirm,
+      askDiscard: askDiscard,
       onBusyChanged: setBusy,
       footerBorder: true,
       dense: compact,

@@ -3856,6 +3856,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playlistM3uExportFailed => 'Không lưu được tệp.';
 
   @override
+  String get playlistDiscardTitle => 'Bỏ lựa chọn?';
+
+  @override
+  String get playlistDiscardKeep => 'Chọn tiếp';
+
+  @override
+  String get playlistDiscardConfirm => 'Bỏ';
+
+  @override
   String get plScreensFavoritesLine => 'Bài bạn bấm';
 
   @override
@@ -4219,6 +4228,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get coverLinuxDialogLabel => 'Ảnh';
+
+  @override
+  String get coverDiscardTitle => 'Bỏ thay đổi?';
+
+  @override
+  String get coverDiscardKeep => 'Chọn tiếp';
+
+  @override
+  String get coverDiscardConfirm => 'Bỏ';
 
   @override
   String get settingsAbout => 'Giới thiệu';
@@ -8484,6 +8502,15 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get lyricsReadingClearMessage =>
       'Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời.';
+
+  @override
+  String get lyricsDiscardTitle => 'Bỏ kết quả tìm?';
+
+  @override
+  String get lyricsDiscardKeep => 'Ở lại';
+
+  @override
+  String get lyricsDiscardConfirm => 'Bỏ';
 
   @override
   String get pluginsStoreTitle => 'Kho plugin';

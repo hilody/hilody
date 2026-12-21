@@ -456,5 +456,8 @@
       }
     }
   },
-  "playlistM3uExportFailed": "Couldn't save the file."
+  "playlistM3uExportFailed": "Couldn't save the file.",
+  "playlistDiscardTitle": "Discard selection?",
+  "playlistDiscardKeep": "Keep choosing",
+  "playlistDiscardConfirm": "Discard"
 }
