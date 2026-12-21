@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/covers/cover_choice.dart';
 import 'package:hilody/src/library/domain/covers/cover_preview.dart';
 import 'package:hilody/src/library/domain/custom_cover_controller.dart';
@@ -8,6 +9,7 @@ import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/platform/domain/image_file_picker.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A track of [album] (null: no album) with [cover] (null: none).
 TrackInfo track(int id, {String? album, String? cover, int? year}) => TrackInfo(
@@ -118,4 +120,12 @@ class FakePicker implements ImageFilePicker {
 PickedImage pickedFile(Directory dir, String name, {bool temporary = true}) {
   final file = File('${dir.path}/$name')..writeAsBytesSync([1, 2, 3]);
   return PickedImage(file: file, name: name, temporary: temporary);
+}
+
+/// Pulls the cover sheet up to its full stop, as a finger does: it opens at
+/// 60 % of the window. Nothing to pull on desktop, where it is a dialog.
+Future<void> expandCoverSheet(WidgetTester tester) async {
+  if (find.byType(BottomSheet).evaluate().isEmpty) return;
+  await tester.drag(find.text('Ảnh bìa'), const Offset(0, -700));
+  await tester.pumpAndSettle();
 }

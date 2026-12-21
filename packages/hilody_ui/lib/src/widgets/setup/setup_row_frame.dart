@@ -7,6 +7,8 @@ import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_focus_ring.dart';
 import '../k_gap.dart';
+import '../k_row_fade.dart';
+import '../../theme/k_row_colors.dart';
 
 /// Layout shared by the rows inside a setup card: leading widget, title with
 /// optional subtitle, trailing widget. 56 dp tall on mobile, 48 on desktop,
@@ -62,7 +64,7 @@ class SetupRowFrame extends StatefulWidget {
   /// fifths of the free width, right aligned, instead of its natural width.
   final bool sharedTrailing;
 
-  /// False dims the row (0.5) and ignores taps; semantics report it disabled.
+  /// False dims the row and ignores taps; semantics report it disabled.
   final bool enabled;
 
   /// A feature that is not built yet: dimmed, never tappable, [soonLabel] in
@@ -149,6 +151,8 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
     final w = widget;
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final brightness = Theme.of(context).brightness;
+    final off = !w.enabled || w.comingSoon;
     final pressable = w.onLongPress != null || w.onSecondaryTap != null;
     final trailing = pressable && w.trailing != null
         ? RowGestureShield(child: w.trailing!)
@@ -168,8 +172,12 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
           children: [
             if (w.leading != null) ...[
               IconTheme.merge(
-                data: IconThemeData(color: scheme.onSurfaceVariant),
-                child: w.leading!,
+                data: IconThemeData(
+                  color: off
+                      ? KRowColors.disabledIcon(scheme, brightness)
+                      : scheme.onSurfaceVariant,
+                ),
+                child: KRowFade(off: off, child: w.leading!),
               ),
               const KGap(KSpace.x4),
             ],
@@ -180,13 +188,19 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   DefaultTextStyle.merge(
-                    style: w.titleStyle ?? textTheme.bodyLarge,
+                    style: (w.titleStyle ?? textTheme.bodyLarge)?.copyWith(
+                      color: off
+                          ? KRowColors.disabledTitle(scheme, brightness)
+                          : (w.titleStyle ?? textTheme.bodyLarge)?.color,
+                    ),
                     child: w.title,
                   ),
                   if (w.subtitle != null)
                     DefaultTextStyle.merge(
                       style: textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                        color: off
+                            ? KRowColors.disabledSubtitle(scheme, brightness)
+                            : scheme.onSurfaceVariant,
                       ),
                       child: w.subtitle!,
                     ),
@@ -198,7 +212,9 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
               Text(
                 w.soonLabel!,
                 style: textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                  color: off
+                      ? KRowColors.disabledSubtitle(scheme, brightness)
+                      : scheme.onSurfaceVariant,
                 ),
               ),
             ] else if (w.trailing != null) ...[
@@ -208,24 +224,18 @@ class _SetupRowFrameState extends State<SetupRowFrame> {
                   flex: 2,
                   child: Align(
                     alignment: AlignmentDirectional.centerEnd,
-                    child: trailing!,
+                    child: Opacity(opacity: off ? .5 : 1, child: trailing!),
                   ),
                 )
               else
-                trailing!,
+                Opacity(opacity: off ? .5 : 1, child: trailing!),
             ],
           ],
         ),
       ),
     );
-    final active = w.enabled && !w.comingSoon;
-    if (!active) {
-      return MergeSemantics(
-        child: Semantics(
-          enabled: false,
-          child: Opacity(opacity: 0.5, child: content),
-        ),
-      );
+    if (off) {
+      return MergeSemantics(child: Semantics(enabled: false, child: content));
     }
     final Widget row = w.onTap == null
         ? content

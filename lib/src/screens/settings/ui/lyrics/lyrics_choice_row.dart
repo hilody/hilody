@@ -68,17 +68,9 @@ class _LyricsChoiceRowState<T> extends ConsumerState<LyricsChoiceRow<T>> {
       title: Text(widget.title),
       header: caption == null
           ? null
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KSpace.x4,
-                0,
-                KSpace.x4,
-                KSpace.x2,
-              ),
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                child: Text(caption),
-              ),
+          : DefaultTextStyle.merge(
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              child: Text(caption),
             ),
       selected: current,
       confirm: widget.confirm,

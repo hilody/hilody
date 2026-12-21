@@ -343,12 +343,12 @@ void main() {
       inLibrary: true,
     );
     expect(_ids(spec), [
-      [MenuItemId.favorite, MenuItemId.playlist],
-      [MenuItemId.select],
       [MenuItemId.goTo, MenuItemId.copy],
       [MenuItemId.advanced],
     ]);
-    expect(spec.actionBar, isNull);
+    expect(spec.actionBar, isNotNull);
+    expect(spec.actionBar!.playNextDisabledReason, isNotNull);
+    expect(spec.actionBar!.enqueueDisabledReason, isNotNull);
     expect(
       spec.pages[copyPageKey]!.groups.single.map((r) => r.action),
       contains(const MenuAction.copy(_web)),
@@ -437,9 +437,12 @@ void main() {
     () {
       final spec = _menu(_facts(TrackSourceState.locked, _full));
       expect(spec.queueIds, isEmpty);
-      expect(spec.actionBar, isNull);
+      expect(spec.actionBar, isNotNull);
+      expect(spec.actionBar!.queueIds, [TrackId(1)]);
+      expect(spec.actionBar!.playNextDisabledReason, isNotNull);
+      expect(spec.actionBar!.enqueueDisabledReason, isNotNull);
       expect(spec.header.note, '3:20 · Audius');
-      expect(hasRow(spec, MenuItemId.select), isTrue);
+      expect(hasRow(spec, MenuItemId.select), isFalse);
     },
   );
 
@@ -1182,16 +1185,31 @@ void main() {
       }
     });
 
+    test('the reasons of the play slots survive every page choice', () {
+      for (final (favorite, select) in [(false, true), (true, false)]) {
+        final bar = withSongPageRows(
+          _menu(_facts(TrackSourceState.removed, _full)),
+          l10n: l10n,
+          favoriteRow: favorite,
+          selectRow: select,
+        ).actionBar!;
+        expect(bar.playNextDisabledReason, isNotNull);
+        expect(bar.enqueueDisabledReason, isNotNull);
+      }
+    });
+
     test('the Now Playing choices leave Select and the footer/bar out', () {
-      final spec = withSongPageRows(
-        _menu(_facts(TrackSourceState.available, _full)),
-        l10n: l10n,
-        selectRow: false,
-        queueButtons: false,
-      );
-      expect(hasRow(spec, MenuItemId.select), isFalse);
-      expect(spec.actionBar, isNull);
-      expect(spec.queueIds, isEmpty);
+      for (final state in TrackSourceState.values) {
+        final spec = withSongPageRows(
+          _menu(_facts(state, _full)),
+          l10n: l10n,
+          selectRow: false,
+          queueButtons: false,
+        );
+        expect(hasRow(spec, MenuItemId.select), isFalse);
+        expect(spec.actionBar, isNull, reason: '$state');
+        expect(spec.queueIds, isEmpty);
+      }
     });
   });
 }

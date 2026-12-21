@@ -225,7 +225,12 @@ class _RenderSheetExtent extends RenderProxyBox {
 
   double _measure(double cap) {
     child!.layout(
-      constraints.copyWith(minHeight: math.min(cap, _floor), maxHeight: cap),
+      // The floor records content without the keyboard padding. Keep that
+      // content height while typing, up to the available space.
+      constraints.copyWith(
+        minHeight: math.min(cap, _floor + _keyboard),
+        maxHeight: cap,
+      ),
       parentUsesSize: true,
     );
     return child!.size.height;

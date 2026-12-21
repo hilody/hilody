@@ -26,12 +26,9 @@ class _PickerCaption extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(KSpace.x4, 0, KSpace.x4, KSpace.x2),
-    child: DefaultTextStyle.merge(
-      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      child: Text(text),
-    ),
+  Widget build(BuildContext context) => DefaultTextStyle.merge(
+    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    child: Text(text),
   );
 }
 

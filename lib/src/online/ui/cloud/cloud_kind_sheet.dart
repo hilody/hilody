@@ -10,10 +10,7 @@ Future<CloudKind?> showCloudKindSheet(BuildContext context, GlobalKey anchor) {
     context,
     anchor: anchor,
     title: Text(l.cloudConnect),
-    header: Padding(
-      padding: const EdgeInsets.all(KSpace.x4),
-      child: Text(l.cloudChoose),
-    ),
+    header: Text(l.cloudChoose),
     selected: null,
     options: [
       for (final kind in CloudKind.values)

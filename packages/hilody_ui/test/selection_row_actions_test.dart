@@ -249,7 +249,6 @@ void main() {
           .fold(1.0, (a, o) => a * o.opacity);
       expect(opacityAbove(find.text('Pro')), 0.5);
       expect(opacityAbove(byIconButton('settings')), 0.5);
-      expect(opacityAbove(find.text('Cloud')), 0.5);
     });
 
     testWidgets('enabled: false is inert but keeps the badge', (tester) async {

@@ -121,8 +121,20 @@ void main() {
           )
           .first,
     );
-    expect(text.style.color, scheme.primary);
-    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, lessThan(1));
+    expect(
+      text.style.color,
+      KRowColors.disabledTitle(
+        scheme,
+        Theme.of(tester.element(find.text('Add folder'))).brightness,
+      ),
+    );
+    expect(
+      find.ancestor(
+        of: find.text('Add folder'),
+        matching: find.byType(Opacity),
+      ),
+      findsNothing,
+    );
   });
 }
 
@@ -256,7 +268,10 @@ void valueRowTests() {
     expect(find.text('Off'), findsOneWidget);
     await tester.tap(find.text('Crossfade'), warnIfMissed: false);
     expect(taps, 0);
-    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.5);
+    expect(
+      find.ancestor(of: find.text('Crossfade'), matching: find.byType(Opacity)),
+      findsNothing,
+    );
     expect(
       tester.getSemantics(find.text('Crossfade')),
       matchesSemantics(

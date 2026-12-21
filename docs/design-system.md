@@ -279,7 +279,10 @@ Never use radio buttons. Choose the control by what the user picks:
     reserve an empty slot of the same width on unchosen rows so titles never
     shift.
 - Subtitles under values are allowed; disabled rows are dimmed rather than
-  silently hidden. Marks animate and turn instant when animations are disabled.
+  silently hidden. A disabled two-line row never puts one opacity over both
+  lines: text uses `KRowColors.disabledTitle` (≥ 4.5 : 1) and
+  `disabledSubtitle` (≥ 3 : 1), so line 2 stays quieter than line 1; pictures,
+  badges and marks fade to 0.5 on their own. Marks animate and turn instant when animations are disabled.
 - Confirmations before changing a choice go through the `confirm:` callback of
   `showSelectionPicker` so cancelling keeps the picker open (never pop then ask).
 

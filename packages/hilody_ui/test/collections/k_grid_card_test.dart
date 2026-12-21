@@ -299,9 +299,9 @@ void main() {
       reduceMotion: reduceMotion,
     );
 
-    double? opacity(WidgetTester tester) {
-      final fade = find.ancestor(
-        of: find.text('Shape of You'),
+    double? coverOpacity(WidgetTester tester) {
+      final fade = find.descendant(
+        of: find.byType(KGridCard),
         matching: find.byType(AnimatedOpacity),
       );
       return fade.evaluate().isEmpty
@@ -317,7 +317,7 @@ void main() {
     ) async {
       useWindow(tester, const Size(400, 800));
       await tester.pumpWidget(card());
-      expect(opacity(tester), 1);
+      expect(coverOpacity(tester), 1);
       final scheme = Theme.of(tester.element(find.text('Audius'))).colorScheme;
       expect(detailColor(tester), scheme.onSurfaceVariant);
     });
@@ -327,9 +327,15 @@ void main() {
     ) async {
       useWindow(tester, const Size(400, 800));
       await tester.pumpWidget(card(dimmed: true));
-      expect(opacity(tester), 0.5);
+      expect(coverOpacity(tester), 0.5);
       final scheme = Theme.of(tester.element(find.text('Audius'))).colorScheme;
-      expect(detailColor(tester), scheme.onSurfaceVariant);
+      expect(
+        detailColor(tester),
+        KRowColors.disabledSubtitle(
+          scheme,
+          Theme.of(tester.element(find.text('Audius'))).brightness,
+        ),
+      );
     });
 
     testWidgets('broken: the card fades and line 3 is in the error colour', (
@@ -337,7 +343,7 @@ void main() {
     ) async {
       useWindow(tester, const Size(400, 800));
       await tester.pumpWidget(card(broken: true));
-      expect(opacity(tester), 0.5);
+      expect(coverOpacity(tester), 0.5);
       final scheme = Theme.of(tester.element(find.text('Audius'))).colorScheme;
       expect(detailColor(tester), scheme.error);
     });
@@ -359,8 +365,8 @@ void main() {
       useWindow(tester, const Size(400, 800));
       await tester.pumpWidget(card());
       final element = tester.element(find.byType(KGridCard));
-      final fade = find.ancestor(
-        of: find.text('Shape of You'),
+      final fade = find.descendant(
+        of: find.byType(KGridCard),
         matching: find.byType(AnimatedOpacity),
       );
       final before = tester.state(fade.first);
@@ -401,8 +407,8 @@ void main() {
       await tester.pumpWidget(card(dimmed: true, reduceMotion: true));
       final fade = tester.widget<AnimatedOpacity>(
         find
-            .ancestor(
-              of: find.text('Shape of You'),
+            .descendant(
+              of: find.byType(KGridCard),
               matching: find.byType(AnimatedOpacity),
             )
             .first,

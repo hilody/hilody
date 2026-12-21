@@ -5,6 +5,7 @@ import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
 import '../k_alert_dot.dart';
 import '../k_gap.dart';
+import '../../theme/k_row_colors.dart';
 import 'setup_row_frame.dart';
 
 /// A row that shows the current value of a choice and opens its picker when
@@ -125,17 +126,25 @@ class SetupAddRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Opacity(
-      opacity: onTap == null ? 0.5 : 1,
-      child: SetupRowFrame(
-        leading: IconTheme.merge(
-          data: IconThemeData(color: scheme.primary),
-          child: Icon(icon),
+    return SetupRowFrame(
+      leading: IconTheme.merge(
+        data: IconThemeData(
+          color: onTap == null
+              ? KRowColors.disabledSubtitle(
+                  scheme,
+                  Theme.of(context).brightness,
+                )
+              : scheme.primary,
         ),
-        title: label,
-        onTap: onTap,
-        titleStyle: Theme.of(context).textTheme.bodyLarge
-            ?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
+        child: Icon(icon),
+      ),
+      title: label,
+      onTap: onTap,
+      titleStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
+        color: onTap == null
+            ? KRowColors.disabledTitle(scheme, Theme.of(context).brightness)
+            : scheme.primary,
+        fontWeight: FontWeight.w700,
       ),
     );
   }

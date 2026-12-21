@@ -4,6 +4,7 @@ import '../../icons/k_icons.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
+import '../../theme/k_row_colors.dart';
 
 /// What a locked row of a customise sheet shows in place of its control: the
 /// [label] of the value it is stuck at ("Tắt", "Ảnh của plugin") and the
@@ -40,7 +41,15 @@ class KLockedRow extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Opacity(opacity: 0.5, child: Text(title, style: text.bodyLarge)),
+              Text(
+                title,
+                style: text.bodyLarge?.copyWith(
+                  color: KRowColors.disabledTitle(
+                    scheme,
+                    Theme.of(context).brightness,
+                  ),
+                ),
+              ),
               const KGap(KSpace.x2),
               DecoratedBox(
                 decoration: ShapeDecoration(
