@@ -261,11 +261,12 @@ void main() {
           ),
           ('romanized_text is only U+202E', null, '\u202E'),
         ]) {
+          final lyrics = romText == null ? 'A\u200F\nA' : 'A';
           await cache.putFound(
             'k-bidi-$label',
             'p1',
             remoteId: 'r1',
-            plainText: 'A\u200F\nA',
+            plainText: lyrics,
             romanizedText: romText,
             rubyJson: rubyJson,
             now: 1000,
@@ -276,7 +277,7 @@ void main() {
             providerId: 'p1',
             providerName: 'P1',
             remoteId: 'r1',
-            plainText: 'A\u200F\nA',
+            plainText: lyrics,
             romanizedText: romText,
             rubyJson: rubyJson,
             now: 1000,
