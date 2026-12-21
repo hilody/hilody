@@ -867,6 +867,8 @@ dependencies = [
  "libc",
  "log",
  "rayon",
+ "sha2",
+ "zip",
 ]
 
 [[package]]

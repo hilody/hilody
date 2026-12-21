@@ -1,6 +1,7 @@
 //! Functions Dart calls. Keep them thin: convert DTOs and call down.
 
 pub mod covers;
+pub mod dictionary;
 pub mod error;
 pub mod lyrics;
 pub mod native_info;
