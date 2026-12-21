@@ -381,7 +381,7 @@ class SelectionRow extends StatelessWidget {
     // Leading, title and subtitle of a Pro-locked row sit at half strength
     // while its badge and actions keep full strength.
     Widget dimLocked(Widget child) =>
-        locked && enabled ? Opacity(opacity: 0.5, child: child) : child;
+        Opacity(opacity: locked && enabled ? 0.5 : 1, child: child);
     // Only a text action needs the row's width (to cap itself); a plain
     // LayoutBuilder would break the intrinsic width of anchored pickers.
     Widget rowOf(Widget Function(double maxWidth) build) =>
