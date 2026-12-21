@@ -178,7 +178,22 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
                     if surface.chars().any(kanji) {
                         ruby.extend(annotate(surface, yomi, offset).unwrap_or_default());
                     }
-                    reading = Cow::Owned(yomi.to_owned());
+                    let mut romaji_input = yomi.to_owned();
+                    // Preserve spelling for ruby and long vowels. IPADIC also
+                    // marks particle sounds inside greetings and compounds.
+                    if let Some(sound) = token.get_detail(8) {
+                        if romaji_input.chars().count() == sound.chars().count() {
+                            romaji_input = romaji_input
+                                .chars()
+                                .zip(sound.chars())
+                                .map(|(r, p)| match (r, p) {
+                                    ('ハ', 'ワ') | ('ヘ', 'エ') => p,
+                                    _ => r,
+                                })
+                                .collect();
+                        }
+                    }
+                    reading = Cow::Owned(romaji_input);
                 }
             }
             words.push((surface, reading, particle && matches!(surface, "は" | "へ")));
