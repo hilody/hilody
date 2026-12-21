@@ -6067,6 +6067,27 @@
       }
     }
   },
+  "lyricsReadingCreditOnDevice": "Transliterated on device",
+  "lyricsReadingCreditBy": "Transliterated by {source}",
+  "@lyricsReadingCreditBy": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingCreditCombined": "Transliterated by {plugin} + On device",
+  "@lyricsReadingCreditCombined": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingDictNoticeJa": "Kanji has no reading yet: Japanese dictionary not downloaded",
+  "lyricsReadingDictNoticeZh": "Chinese characters have no reading yet: Chinese dictionary not downloaded",
+  "lyricsReadingDictDismiss": "Dismiss",
+  "lyricsReadingDictDownload": "Download",
   "pluginsStoreTitle": "Plugin store",
   "pluginsFilterTooltip": "Filter",
   "pluginsFilterDiffersLabel": "differs from default",

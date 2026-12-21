@@ -183,6 +183,7 @@ class _Body extends ConsumerWidget {
         Expanded(
           child: FullLyricsLines(
             lyrics: lyrics,
+            trackId: data.trackId,
             stamps: stamps,
             selectable: FormFactor.of(context) == FormFactor.desktop,
           ),

@@ -8296,6 +8296,33 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get lyricsReadingCreditOnDevice => 'Phiên âm trên máy';
+
+  @override
+  String lyricsReadingCreditBy(String source) {
+    return 'Phiên âm bởi $source';
+  }
+
+  @override
+  String lyricsReadingCreditCombined(String plugin) {
+    return 'Phiên âm bởi $plugin + Trên máy';
+  }
+
+  @override
+  String get lyricsReadingDictNoticeJa =>
+      'Chữ Hán chưa có phiên âm: chưa tải từ điển tiếng Nhật';
+
+  @override
+  String get lyricsReadingDictNoticeZh =>
+      'Chữ Hán chưa có phiên âm: chưa tải từ điển tiếng Trung';
+
+  @override
+  String get lyricsReadingDictDismiss => 'Bỏ qua';
+
+  @override
+  String get lyricsReadingDictDownload => 'Tải';
+
+  @override
   String get pluginsStoreTitle => 'Kho plugin';
 
   @override

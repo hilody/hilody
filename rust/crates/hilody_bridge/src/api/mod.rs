@@ -7,4 +7,5 @@ pub mod native_info;
 pub mod plugin_runtime;
 pub mod plugin_stream;
 pub mod tags;
+pub mod text;
 pub mod waveform;

@@ -4,11 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../foundation/format/duration_clock.dart';
+import '../../text/domain/line_reading.dart';
 import '../domain/lyrics.dart';
 import '../domain/lyrics_display_prefs.dart';
+import '../domain/reading/reading_prefs.dart';
+import '../domain/translation/translation_size.dart';
 import 'lyrics_gap_mark.dart';
 import 'lyrics_text_styles.dart';
-import '../domain/translation/translation_size.dart';
+import 'reading/reading_text_styles.dart';
 import 'translation/line_translation.dart';
 import 'translation/translated_line_text.dart';
 import 'translation/translation_text_styles.dart';
@@ -30,8 +33,8 @@ const Key lyricsLineFillKey = ValueKey('lyrics-line-fill');
 /// listens to the one [active] index and rebuilds only when it becomes or
 /// stops being the current line, never on a position tick: a line change
 /// rebuilds two lines. Pressing it seeks to the line. A timed blank line is a
-/// gap (three music notes). Its own repaint boundary keeps a scroll past it, or a
-/// neighbour changing style, from laying the text out again.
+/// gap (three music notes). Its own repaint boundary keeps a scroll past it, or
+/// a neighbour changing style, from laying the text out again.
 class LyricsLine extends StatefulWidget {
   const LyricsLine({
     super.key,
@@ -44,6 +47,9 @@ class LyricsLine extends StatefulWidget {
     required this.align,
     this.translation,
     this.translationSize = TranslationSize.medium,
+    this.reading,
+    this.readingSize = ReadingSize.medium,
+    this.locale,
   });
 
   final int index;
@@ -62,6 +68,15 @@ class LyricsLine extends StatefulWidget {
   /// Size of the translation line (setting `lyrics.translation.size`).
   final TranslationSize translationSize;
 
+  /// Optional phonetic reading for this line (ruby and/or reading line).
+  final LineReading? reading;
+
+  /// Size scale of reading lines and ruby annotations.
+  final ReadingSize readingSize;
+
+  /// Song script locale (`ja`, `zh`, `ko`) for CJK glyph selection.
+  final Locale? locale;
+
   @override
   State<LyricsLine> createState() => _LyricsLineState();
 }
@@ -69,6 +84,7 @@ class LyricsLine extends StatefulWidget {
 class _LyricsLineState extends State<LyricsLine> {
   double? _builtSize;
   TranslationSize? _builtTrSize;
+  ReadingSize? _builtReadingSize;
   late bool _current = _isCurrent();
 
   bool _isCurrent() => widget.active.value == widget.index;
@@ -100,8 +116,8 @@ class _LyricsLineState extends State<LyricsLine> {
     if (current != _current) setState(() => _current = current);
   }
 
-  /// The text of a line that is not a gap: the original alone, or with its
-  /// translation under it (replacing it, in "Thay dòng").
+  /// The text of a line that is not a gap: original alone, with readings,
+  /// and/or with its translation (under or replacing it).
   Widget _text(
     BuildContext context,
     TextStyle style,
@@ -109,24 +125,50 @@ class _LyricsLineState extends State<LyricsLine> {
     Duration duration,
   ) {
     final translation = widget.translation;
-    if (translation == null) return Text(widget.line.text);
+    final reading = widget.reading;
+    if (translation == null && reading == null) {
+      return Text(
+        widget.line.text,
+        style: widget.locale == null ? null : TextStyle(locale: widget.locale),
+        locale: widget.locale,
+      );
+    }
     return TranslatedLineText(
       original: widget.line.text,
       translation: translation,
-      translationStyle: lyricsTranslationStyle(
-        context,
-        line: style,
-        current: isCurrent,
-        dim: widget.dim,
-        size: widget.translationSize,
-      ),
-      originalStyle: lyricsReplacedOriginalStyle(
-        context,
-        line: style,
-        current: isCurrent,
-        dim: widget.dim,
-        size: widget.translationSize,
-      ),
+      translationStyle: translation == null
+          ? null
+          : lyricsTranslationStyle(
+              context,
+              line: style,
+              current: isCurrent,
+              dim: widget.dim,
+              size: widget.translationSize,
+            ),
+      originalStyle: translation == null
+          ? null
+          : lyricsReplacedOriginalStyle(
+              context,
+              line: style,
+              current: isCurrent,
+              dim: widget.dim,
+              size: widget.translationSize,
+            ),
+      reading: reading,
+      readingSize: widget.readingSize,
+      readingStyle: reading == null
+          ? null
+          : lyricsReadingLineStyle(
+              context,
+              line: style,
+              current: isCurrent,
+              dim: widget.dim,
+              size: widget.readingSize,
+            ),
+      rubyColor: reading == null
+          ? null
+          : lyricsReadingColor(context, current: isCurrent, dim: widget.dim),
+      locale: widget.locale,
       textAlign: lyricsTextAlign(widget.align),
       duration: duration,
       curve: KMotion.lyricStepCurve,
@@ -140,9 +182,12 @@ class _LyricsLineState extends State<LyricsLine> {
     // can rebuild this state without a widget update.
     final snap =
         _builtSize != null &&
-        (_builtSize != widget.size || _builtTrSize != widget.translationSize);
+        (_builtSize != widget.size ||
+            _builtTrSize != widget.translationSize ||
+            _builtReadingSize != widget.readingSize);
     _builtSize = widget.size;
     _builtTrSize = widget.translationSize;
+    _builtReadingSize = widget.readingSize;
     final duration = snap || MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : KMotion.lyricStep;

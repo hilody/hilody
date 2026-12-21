@@ -8977,6 +8977,33 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lyricsReadingCreditOnDevice => 'Transliterated on device';
+
+  @override
+  String lyricsReadingCreditBy(String source) {
+    return 'Transliterated by $source';
+  }
+
+  @override
+  String lyricsReadingCreditCombined(String plugin) {
+    return 'Transliterated by $plugin + On device';
+  }
+
+  @override
+  String get lyricsReadingDictNoticeJa =>
+      'Kanji has no reading yet: Japanese dictionary not downloaded';
+
+  @override
+  String get lyricsReadingDictNoticeZh =>
+      'Chinese characters have no reading yet: Chinese dictionary not downloaded';
+
+  @override
+  String get lyricsReadingDictDismiss => 'Dismiss';
+
+  @override
+  String get lyricsReadingDictDownload => 'Download';
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override

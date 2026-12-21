@@ -1,0 +1,310 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../foundation/async/cancel_token.dart';
+import '../../../media/domain/track_id.dart';
+import '../../../text/data/fake_dict_catalog.dart';
+import '../../../text/domain/dict_status.dart';
+import '../../../text/domain/inline_readings.dart';
+import '../../../text/domain/line_reading.dart';
+import '../../../text/domain/reading_script.dart';
+import '../../../text/domain/romanizer.dart';
+import '../../../text/domain/ruby_span.dart';
+import '../../../text/state/text_providers.dart';
+import '../../domain/lyrics.dart';
+import '../../domain/lyrics_status.dart';
+import '../../domain/reading/lyrics_reading.dart';
+import '../../domain/reading/reading_prefs.dart';
+import '../playing_lyrics_providers.dart';
+import 'reading_prefs_provider.dart';
+import 'reading_settings.dart';
+
+/// Identifies the lyrics and optional track whose transliteration is requested.
+typedef LyricsReadingKey = ({TrackId? trackId, Lyrics lyrics});
+
+/// Detected CJK/Hangul reading language of [lyrics], or `null` for non-CJK
+/// lyrics. Cached per [Lyrics] so lyric views can set a matching `Locale` for
+/// CJK font selection even when transliteration is off or pending.
+final lyricsDetectedLangProvider = Provider.autoDispose
+    .family<ReadingLang?, Lyrics>(
+      (ref, lyrics) => detectSongReadingLang(_uniqueTrimmedLines(lyrics)),
+    );
+
+/// Resolved phonetic readings for [key.lyrics] (applying per-track preferences
+/// when [key.trackId] is provided), filtered by the effective [ReadingPrefs].
+///
+/// Emits `AsyncData(null)` when transliteration is disabled, no transliterable
+/// script is detected, or no line has a reading under the active style.
+final lyricsReadingProvider = Provider.autoDispose
+    .family<AsyncValue<LyricsReading?>, LyricsReadingKey>((ref, key) {
+      final uniqueLines = _uniqueTrimmedLines(key.lyrics);
+      if (uniqueLines.isEmpty) return const AsyncData<LyricsReading?>(null);
+
+      final detected = detectReadingScript(uniqueLines);
+      final songLang = detected.songLanguage;
+      if (songLang == null) return const AsyncData<LyricsReading?>(null);
+
+      final prefsAsync = key.trackId == null
+          ? AsyncData<ReadingPrefs>(ref.watch(globalReadingPrefsProvider))
+          : ref.watch(readingPrefsProvider((key.trackId!, songLang.bcp47)));
+
+      return prefsAsync.when(
+        loading: () => const AsyncLoading<LyricsReading?>(),
+        error: AsyncError<LyricsReading?>.new,
+        data: (prefs) {
+          if (!prefs.enabled) return const AsyncData<LyricsReading?>(null);
+          final activeLanguages = detected.lineLanguages.values.toSet();
+          if (!activeLanguages.any(prefs.isActiveFor)) {
+            return const AsyncData<LyricsReading?>(null);
+          }
+          final rawAsync = ref.watch(_rawLyricsReadingProvider(key.lyrics));
+          return rawAsync.whenData(
+            (raw) => _applyReadingPrefs(raw, prefs, detected),
+          );
+        },
+      );
+    });
+
+/// Phonetic readings for the currently playing song's shown lyrics.
+final playingLyricsReadingProvider =
+    Provider.autoDispose<AsyncValue<LyricsReading?>>((ref) {
+      final playing = ref.watch(playingLyricsProvider);
+      final shown = playing.lyrics;
+      if (shown is! LyricsShown) return const AsyncData<LyricsReading?>(null);
+      return ref.watch(
+        lyricsReadingProvider((trackId: playing.trackId, lyrics: shown.lyrics)),
+      );
+    });
+
+/// Language whose one-time dictionary download prompt should be shown for
+/// [key.lyrics], or `null` when no prompt should appear.
+final lyricsDictPromptProvider = Provider.autoDispose
+    .family<ReadingLang?, LyricsReadingKey>((ref, key) {
+      // shortcut: hide the download prompt while dictCatalogProvider still
+      // points to FakeDictCatalog so dev builds never show a no-op [Tải]
+      // button. Phase 3 replaces dictCatalogProvider with the real catalog.
+      if (ref.watch(dictCatalogProvider) is FakeDictCatalog) return null;
+
+      final uniqueLines = _uniqueTrimmedLines(key.lyrics);
+      if (uniqueLines.isEmpty) return null;
+
+      final detected = detectReadingScript(uniqueLines);
+      final lang = detected.songLanguage;
+      if (lang == null || !lang.needsDictionary) return null;
+      if (!_containsHan(uniqueLines)) return null;
+
+      final prefs = key.trackId == null
+          ? ref.watch(globalReadingPrefsProvider)
+          : ref
+                .watch(readingPrefsProvider((key.trackId!, lang.bcp47)))
+                .asData
+                ?.value;
+      if (prefs == null || !prefs.isActiveFor(lang)) return null;
+
+      final dismissed = switch (lang) {
+        ReadingLang.ja => ref.watch(readingJaDictPromptDismissedProvider),
+        ReadingLang.zh => ref.watch(readingZhDictPromptDismissedProvider),
+        ReadingLang.ko => true,
+      };
+      if (dismissed) return null;
+
+      final status = ref.watch(dictStatusProvider(lang)).asData?.value;
+      if (status is! DictNotDownloaded) return null;
+
+      final rawAsync = ref.watch(_rawLyricsReadingProvider(key.lyrics));
+      if (rawAsync.isLoading) return null;
+      final raw = rawAsync.asData?.value;
+      return _hasUncoveredHan(uniqueLines, raw, prefs, detected, lang)
+          ? lang
+          : null;
+    });
+
+final _rawLyricsReadingProvider = FutureProvider.autoDispose
+    .family<LyricsReading?, Lyrics>((ref, lyrics) async {
+      final uniqueLines = _uniqueTrimmedLines(lyrics);
+      if (uniqueLines.isEmpty) return null;
+
+      final detected = detectReadingScript(uniqueLines);
+      final songLang = detected.songLanguage;
+      if (songLang == null) return null;
+
+      final romanizer = ref.watch(romanizerProvider);
+      final cancel = CancelToken();
+      ref.onDispose(cancel.cancel);
+
+      final inlineByLine = <String, InlineReadingsResult>{};
+      final byLang = <ReadingLang, List<(String original, String query)>>{};
+
+      for (final line in uniqueLines) {
+        final inline = inlineReadings(line);
+        inlineByLine[line] = inline;
+        final lang = detected.languageFor(line);
+        if (lang != null) {
+          final query = inline.hasInlineReadings ? inline.shown : line;
+          (byLang[lang] ??= []).add((line, query));
+        }
+      }
+
+      final engineByLine = <String, LineReading>{};
+      var usedEngine = false;
+
+      for (final entry in byLang.entries) {
+        if (cancel.isCancelled) return null;
+        final queries = {for (final (_, query) in entry.value) query}
+            .toList(growable: false);
+        final results = await romanizer.read(
+          queries,
+          entry.key,
+          cancel: cancel,
+        );
+        if (cancel.isCancelled) return null;
+        for (final (original, query) in entry.value) {
+          final found = results[query] ?? results[original];
+          if (found != null && !found.isEmpty) {
+            engineByLine[original] = found;
+            usedEngine = true;
+          }
+        }
+      }
+
+      final byText = <String, LineReading>{};
+      for (final line in uniqueLines) {
+        final inline = inlineByLine[line]!;
+        final inlineReading = inline.hasInlineReadings
+            ? LineReading.sanitized(
+                sourceText: line,
+                displayText: inline.shown,
+                ruby: inline.ruby,
+              )
+            : null;
+        final rawEngine = engineByLine[line];
+        final engineForMerge =
+            rawEngine != null &&
+                inline.hasInlineReadings &&
+                rawEngine.displayText == null
+            ? LineReading(
+                displayText: rawEngine.hasRuby ? inline.shown : null,
+                ruby: rawEngine.ruby,
+                text: rawEngine.text,
+                segments: rawEngine.segments,
+              )
+            : rawEngine;
+        final merged = mergeLineReading(
+          sourceText: line,
+          plugin: inlineReading,
+          engine: engineForMerge,
+        );
+        if (merged != null && !merged.isEmpty) {
+          byText[line] = merged;
+        }
+      }
+
+      if (byText.isEmpty) return null;
+      return LyricsReading(
+        // shortcut: 'on-device' is a placeholder version until Phase 4 wires
+        // the real Rust engine version. Inline-only readings (T10) carry no
+        // external credit.
+        source: usedEngine
+            ? const EngineReadingSource(engineVersion: 'on-device')
+            : const InlineReadingSource(),
+        language: songLang.bcp47,
+        byText: byText,
+      );
+    });
+
+LyricsReading? _applyReadingPrefs(
+  LyricsReading? raw,
+  ReadingPrefs prefs,
+  DetectedReadingScript detected,
+) {
+  if (raw == null || !prefs.enabled) return null;
+
+  final filtered = <String, LineReading>{};
+  for (final entry in raw.byText.entries) {
+    final lineLang = detected.languageFor(entry.key) ?? detected.songLanguage;
+    if (lineLang == null) continue;
+    final keepRuby = prefs.showsRuby(lineLang);
+    final keepText = prefs.showsText(lineLang);
+    if (!keepRuby && !keepText) continue;
+
+    final lr = entry.value;
+    final out = LineReading.sanitized(
+      sourceText: entry.key,
+      displayText: keepRuby ? lr.displayText : null,
+      ruby: keepRuby ? lr.ruby : const [],
+      text: keepText ? lr.text : null,
+      segments: keepText ? lr.segments : const [],
+    );
+    if (!out.isEmpty) {
+      filtered[entry.key] = out;
+    }
+  }
+
+  if (filtered.isEmpty) return null;
+  return LyricsReading(
+    source: raw.source,
+    language: raw.language,
+    byText: filtered,
+  );
+}
+
+List<String> _uniqueTrimmedLines(Lyrics lyrics) {
+  final out = <String>[];
+  final seen = <String>{};
+  for (final line in lyrics.lines) {
+    final trimmed = line.text.trim();
+    if (trimmed.isEmpty || !seen.add(trimmed)) continue;
+    out.add(trimmed);
+  }
+  return out;
+}
+
+bool _containsHan(Iterable<String> lines) {
+  for (final line in lines) {
+    if (_containsHanInLine(line)) return true;
+  }
+  return false;
+}
+
+bool _containsHanInLine(String line) {
+  for (final rune in line.runes) {
+    if (isHanCodePoint(rune)) return true;
+  }
+  return false;
+}
+
+bool _hasUncoveredHan(
+  Iterable<String> lines,
+  LyricsReading? raw,
+  ReadingPrefs prefs,
+  DetectedReadingScript detected,
+  ReadingLang fallbackLang,
+) {
+  for (final line in lines) {
+    final lr = raw?.readingForText(line);
+    final shown = lr?.shownText(line) ?? line;
+    if (!_containsHanInLine(shown)) continue;
+    if (lr != null) {
+      if (_allHanCoveredByRuby(shown, lr.ruby)) continue;
+      final lineLang = detected.languageFor(line) ?? fallbackLang;
+      if (!prefs.showsRuby(lineLang) && lr.hasText) continue;
+    }
+    return true;
+  }
+  return false;
+}
+
+bool _allHanCoveredByRuby(String shown, List<RubySpan> ruby) {
+  if (ruby.isEmpty) return !_containsHanInLine(shown);
+  var offset = 0;
+  for (final rune in shown.runes) {
+    final len = rune > 0xFFFF ? 2 : 1;
+    if (isHanCodePoint(rune)) {
+      final covered = ruby.any(
+        (span) => span.start <= offset && offset + len <= span.end,
+      );
+      if (!covered) return false;
+    }
+    offset += len;
+  }
+  return true;
+}

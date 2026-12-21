@@ -8,6 +8,6 @@ import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// Versions of the bridge and the crates it links, e.g.
-/// `bridge 0.1.0, media 0.1.0, plugin_runtime 0.1.0`.
+/// `bridge 0.1.0, media 0.1.0, plugin_runtime 0.1.0, text 0.1.0`.
 String nativeVersions() =>
     RustLib.instance.api.crateApiNativeInfoNativeVersions();

@@ -180,6 +180,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Split live-preview page (Xem thử skin) | `KPreviewSplitLayout`, `KShrinkingCover` |
 | Frozen seek bar preview snapshot | `KSeekFrozenTime` |
 | Empty, notice, error, loading, toast | `KEmpty`, `KEmptyPage`, `KInlineNotice`, `KErrorAction`, `KHintCard`, `KStreamingDots`, `KSkeletonLine`, `showCountdownSnackBar` |
+| Ruby / phonetic annotations over text | `KRubyText`, `KRubySpan` |
 | Section help icon in Settings | `KHelpIcon` (`KIcons.help`) |
 
 `KFastScroller` is used on long library lists and detail pages (Songs, Albums,
