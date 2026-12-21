@@ -6,8 +6,8 @@ import '../common/plugin_icon.dart';
 import '../common/plugin_labels.dart';
 import 'package_controller.dart';
 
-/// Icon, title and subtitle of the install / update screen, and its close
-/// button. The title follows what is known: the name given by the opener until
+/// Icon, title and subtitle of the install / update screen.
+/// The title follows the name given by the opener until
 /// the package is read, then the manifest.
 class PackageHeader extends StatelessWidget {
   const PackageHeader({
@@ -50,7 +50,7 @@ class PackageHeader extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(
         KSpace.x5,
         KSpace.x4,
-        KSpace.x2,
+        KSpace.x5,
         KSpace.x3,
       ),
       child: Row(
@@ -79,13 +79,6 @@ class PackageHeader extends StatelessWidget {
                   ),
               ],
             ),
-          ),
-          KIconButton(
-            icon: KIcons.close,
-            tooltip: l10n.pluginsPkgClose,
-            onPressed: c.phase == PackagePhase.working
-                ? null
-                : () => Navigator.of(context).pop(),
           ),
         ],
       ),
