@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
@@ -16,6 +17,45 @@ const _desktop = Size(1300, 800);
 final _repeatOne = StateProvider<bool>((ref) => false);
 
 void main() {
+  for (final keyboard in [false, true]) {
+    testWidgets('focus ring on desktop open keyboard=$keyboard', (
+      tester,
+    ) async {
+      final host = await pumpSleepModal(tester, size: _desktop);
+      if (keyboard) {
+        host.opener.requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      } else {
+        await tester.tap(
+          find.byKey(SleepModalHost.openKey),
+          kind: PointerDeviceKind.mouse,
+        );
+      }
+      await tester.pumpAndSettle();
+      final tile = holding(KStartTile, '45 phút');
+      expect(focusedWithin(tester, tile), isTrue);
+      bool visible() => tester
+          .widget<KFocusRing>(
+            find.descendant(of: tile, matching: find.byType(KFocusRing)),
+          )
+          .visible;
+      expect(visible(), keyboard);
+      if (!keyboard) {
+        expect(
+          tester
+              .widgetList<KFocusRing>(find.byType(KFocusRing))
+              .where((ring) => ring.visible),
+          isEmpty,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+        expect(visible(), isTrue);
+      }
+    });
+  }
   for (final size in const [Size(390, 844), Size(1300, 800)]) {
     testWidgets('modal title style at $size', (tester) async {
       await pumpSleepModal(tester, size: size);
