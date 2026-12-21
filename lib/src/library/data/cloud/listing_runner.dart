@@ -523,7 +523,6 @@ class ListingRunner {
     final snapshot = (await readSnapshotTags(
       db,
       db.tracks.id.equals(trackId),
-      oldStem: oldStem,
     )).singleOrNull;
     if (snapshot == null) return;
     final track = snapshot.track;

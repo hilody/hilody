@@ -20,12 +20,12 @@ import 'track_row_builder.dart';
 const int writeBatchRows = 64;
 
 /// A pending reread resets the version, but the old tags can still be the
-/// only surviving base for edits. Compare titles before applying a rename.
+/// only surviving base for edits. `name_key` still holds the old file name
+/// after a move, so a title taken from it does not count as a tag.
 Future<List<({Track track, bool hasTags})>> readSnapshotTags(
   AppDatabase db,
-  Expression<bool> filter, {
-  String? oldStem,
-}) {
+  Expression<bool> filter,
+) {
   final hasArtists = existsQuery(
     db.select(db.trackArtists)..where((a) => a.trackId.equalsExp(db.tracks.id)),
   );
@@ -36,7 +36,8 @@ Future<List<({Track track, bool hasTags})>> readSnapshotTags(
     final track = row.readTable(db.tracks);
     final hasTags =
         track.tagsVersion > 0 ||
-        track.title != (oldStem ?? fileStemOf(track.locator)) ||
+        (track.title != fileStemOf(track.locator) &&
+            groupKey(track.title) != track.nameKey) ||
         track.artist != null ||
         track.album != null ||
         track.albumArtist != null ||

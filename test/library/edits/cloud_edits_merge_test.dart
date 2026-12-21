@@ -207,6 +207,27 @@ void main() {
     }
 
     test(
+      'a never-read song renamed with new content takes the new file name',
+      () async {
+        final db = AppDatabase.file(dbFile);
+        addTearDown(db.close);
+        final src = await _seedWebDavSource(db, uid: 'src:renamed');
+        await listSong(db, src.sourceUid, 'a');
+        final original = await db.select(db.tracks).getSingle();
+        await upsertTrackEdit(
+          db,
+          trackUid: original.uid,
+          edits: TrackEdits({TrackEditField.comment: 'Note'}),
+          sourceKind: TrackEditSourceKind.file,
+          now: 2,
+        );
+        await listSong(db, src.sourceUid, 'b', etag: 'e2');
+        final moved = await db.select(db.tracks).getSingle();
+        expect((moved.id, moved.title), (original.id, 'b'));
+      },
+    );
+
+    test(
       'rename without raw source keeps enriched tags pending reread',
       () async {
         final db = AppDatabase.file(dbFile);
