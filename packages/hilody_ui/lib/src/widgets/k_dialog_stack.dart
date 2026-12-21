@@ -45,6 +45,10 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   /// (false for mobile bottom sheets and full-screen overlay pages).
   bool get isDesktopDialogSurface;
 
+  // A picker opened as a dialog keeps its card when the window narrows.
+  bool get _ownsDialogCard =>
+      isDesktopDialogSurface || this is RawDialogRoute<dynamic>;
+
   bool get _isSelfLeaving {
     final status = animation?.status;
     return status == AnimationStatus.reverse ||
@@ -54,11 +58,8 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   bool get _liveHasDesktopDialogBelow {
     final prev = _prevBackdrop;
     if (prev == null || !prev.isActive) return false;
-    // A picker opened as a dialog keeps its card when the window narrows.
     final hasSurface =
-        prev is RawDialogRoute<dynamic> ||
-        (prev is KDesktopDialogStackMixin<dynamic> &&
-            prev.isDesktopDialogSurface) ||
+        (prev is KDesktopDialogStackMixin<dynamic> && prev._ownsDialogCard) ||
         prev is KModalSheetSurface;
     if (!hasSurface) return false;
     final status = prev.animation?.status;
@@ -68,9 +69,7 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
 
   static bool _isModalOverlayChild(Route<dynamic>? route) {
     if (route is KDesktopDialogStackMixin<dynamic>) {
-      return route.isDesktopDialogSurface ||
-          route is KModalSheetSurface ||
-          route is RawDialogRoute<dynamic>;
+      return route._ownsDialogCard || route is KModalSheetSurface;
     }
     return route is KModalSheetSurface;
   }
@@ -91,13 +90,13 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
 
   /// True while a stacked child desktop dialog covers this route.
   bool get isCoveredByDesktopDialog =>
-      isDesktopDialogSurface &&
+      _ownsDialogCard &&
       (_nextDialog != null || _replacingDialog != null) &&
       !isCurrent;
 
   /// Progress in `[0, 1]` of the stacked child desktop dialog above this route.
   double get dialogRecedeProgress {
-    if (!isDesktopDialogSurface) return 0.0;
+    if (!_ownsDialogCard) return 0.0;
     final rep = _replacingDialog;
     if (rep != null) {
       final p = (rep.animation?.value ?? 1.0).clamp(0.0, 1.0);

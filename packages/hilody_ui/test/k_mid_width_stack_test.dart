@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody_ui/src/widgets/info/k_overlay_page_frames.dart';
+import 'package:hilody_ui/src/widgets/k_dialog_stack.dart';
 import 'package:hilody_ui/src/widgets/k_sheet_stack.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -191,6 +192,14 @@ void main() {
             for (var i = 0; i < 15; i++) {
               await t.pump(tick);
               expect(_darkScrimCount(t), 1, reason: 'frame $i at $size');
+            }
+            if (from == desktop) {
+              // Without the recede the two cards blend into one.
+              expect(
+                KDialogRecedeScope.progressOf(t.element(find.text('Pick'))),
+                1,
+                reason: 'picker stays receded at $size',
+              );
             }
             expect(find.text('New'), findsOneWidget);
           }
