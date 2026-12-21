@@ -1,0 +1,163 @@
+import 'dart:convert';
+import 'dart:io';
+
+import '../../foundation/async/cancel_token.dart';
+import '../../platform/data/atomic_file.dart';
+import '../domain/romanizer.dart';
+import 'dict_catalog_client.dart';
+
+typedef InstalledDict = ({Directory dir, int size, String version});
+typedef ReleaseDictionary = Future<void> Function(ReadingLang);
+final _version = RegExp(r'^[a-f0-9]{8}$');
+
+/// All mutations are serialized by the catalog. Version files are immutable,
+/// including during repair of a load failure with the very same hash.
+class DictStorage {
+  DictStorage(Directory dataDir, this.release)
+    : root = Directory('${dataDir.path}/dicts');
+  final Directory root;
+  final ReleaseDictionary release;
+  File get cache => File('${root.path}/dicts.json');
+  File get archive => File('${root.path}/download.tmp');
+  File _pointer(ReadingLang lang) => File('${root.path}/${lang.name}.json');
+  File marker(Directory dir) => File('${dir.path}.loading');
+  Directory destination(DictEntry entry) =>
+      Directory('${root.path}/${entry.id}/${entry.sha256.substring(0, 8)}');
+
+  InstalledDict? current(ReadingLang lang) {
+    final installed = _pointed(lang);
+    if (installed == null) return null;
+    final dir = installed.dir;
+    // A crash can interrupt a same-hash replacement between renames.
+    final old = Directory('${dir.path}.old');
+    if (!dir.existsSync() && old.existsSync()) old.renameSync(dir.path);
+    return dir.existsSync() ? installed : null;
+  }
+
+  InstalledDict? _pointed(ReadingLang lang) {
+    final file = _pointer(lang);
+    if (!file.existsSync()) return null;
+    try {
+      if (jsonDecode(file.readAsStringSync()) case {
+        'id': final String id,
+        'version': final String version,
+        'size': final int size,
+      }) {
+        if (validDictId(id) && _version.hasMatch(version)) {
+          final dir = Directory('${root.path}/$id/$version');
+          return (dir: dir, size: size, version: version);
+        }
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
+
+  Future<void> _delete(File file) async {
+    if (await file.exists()) await file.delete();
+  }
+
+  Future<void> remove(ReadingLang lang) async {
+    final installed = _pointed(lang);
+    if (installed != null) {
+      await release(lang);
+      await _delete(marker(installed.dir));
+      if (await installed.dir.exists()) {
+        await installed.dir.delete(recursive: true);
+      }
+    }
+    await _delete(_pointer(lang));
+  }
+
+  Future<void> publish(
+    DictEntry entry,
+    Directory staged,
+    int size,
+    CancelToken token,
+  ) async {
+    final dir = destination(entry);
+    final old = Directory('${dir.path}.old');
+    final replace = await dir.exists();
+    if (token.isCancelled) return;
+    if (replace) {
+      await release(entry.language);
+      if (token.isCancelled) return;
+      await dir.rename(old.path);
+    }
+    try {
+      await staged.rename(dir.path);
+      if (token.isCancelled) {
+        await dir.rename(staged.path);
+        if (replace) await old.rename(dir.path);
+        return;
+      }
+      await writeFileAtomic(
+        _pointer(entry.language),
+        jsonEncode({
+          'id': entry.id,
+          'version': entry.sha256.substring(0, 8),
+          'size': size,
+        }),
+      );
+    } on Object {
+      if (await dir.exists()) await dir.rename(staged.path);
+      if (replace) await old.rename(dir.path);
+      rethrow;
+    }
+    await _delete(marker(dir));
+    if (replace) await old.delete(recursive: true);
+  }
+
+  Future<void> cleanTemps() async {
+    await _delete(archive);
+    for (final f in [
+      cache,
+      for (final lang in ReadingLang.values) _pointer(lang),
+    ]) {
+      await _delete(File('${f.path}.tmp'));
+    }
+  }
+
+  /// A previous process may have stopped after extraction or pointer swap.
+  /// For an orphan of unknown ownership, wait for both possible readers.
+  Future<void> sweep() async {
+    await root.create(recursive: true);
+    await cleanTemps();
+    final live = <String, ReadingLang>{};
+    for (final lang in ReadingLang.values.where((l) => l.needsDictionary)) {
+      final installed = current(lang);
+      if (installed != null) live[installed.dir.path] = lang;
+    }
+    await for (final parent in root.list(followLinks: false)) {
+      if (parent is! Directory) continue;
+      await for (final item in parent.list(followLinks: false)) {
+        final path = item.path;
+        if (live.containsKey(path)) continue;
+        if (item is File &&
+            path.endsWith('.loading') &&
+            !live.containsKey(path.substring(0, path.length - 8))) {
+          await _delete(item);
+        }
+        if (item is! Directory) continue;
+        if (path.endsWith('.tmp') || path.endsWith('.new')) {
+          await item.delete(recursive: true);
+          continue;
+        }
+        final version = item.uri.pathSegments
+            .lastWhere((s) => s.isNotEmpty)
+            .split('.')
+            .first;
+        if (!_version.hasMatch(version)) continue;
+        final owners = live.entries
+            .where((e) => Directory(e.key).parent.path == parent.path)
+            .map((e) => e.value);
+        for (final lang
+            in owners.isEmpty ? [ReadingLang.ja, ReadingLang.zh] : owners) {
+          await release(lang);
+        }
+        await item.delete(recursive: true);
+      }
+    }
+  }
+}
