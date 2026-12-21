@@ -255,6 +255,17 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 Artists, Genres, Folders, and detail views); short or chronological views
 (Languages, Playlists, History, Queue, Search, Online) intentionally omit it.
 
+## Now playing in media lists and grids
+
+`KMediaCard` and `KMiniMediaRow` keep their ordinary background, secondary
+lines and icons. A 4 dp `primary` stripe sits flush with the leading edge,
+10 dp from the top and bottom, with 4 dp inner corners. On filled `KGridCard`
+tiles the stripe spans just the text block. It mirrors in RTL and takes no
+layout space. The title uses `primary`. If a cover tint drops contrast
+below 4.5:1 against the row, adjust the primary tone for the title alone.
+Selection keeps its own fill and text colours while the stripe remains.
+Cover playback marks and screen reader announcements are independent.
+
 ## Selection rows and pickers
 
 Never use radio buttons. Choose the control by what the user picks:
