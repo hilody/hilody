@@ -78,20 +78,16 @@ MenuSpec buildMostPlayedMenu(
   final enabled = !stale && queue.ids.isNotEmpty;
   final exportEnabled = !stale && data.entries.isNotEmpty;
   final name = mostPlayedListName(l10n, range, today);
+  final rangeName = mostPlayedRangeName(l10n, range, today);
+  final period = mostPlayedPeriodText(l10n, range, today);
   return MenuSpec(
     header: MenuHeader(
       image: MenuImage.tile,
       tileIcon: KIcons.mostPlayed,
       art: TrackArt.local(coverKey: null, seed: 'most-played'),
       title: l10n.libraryNavMostPlayed,
-      subtitle: mostPlayedRangeLine(l10n, range, today).split(' · ').first,
-      note: mostPlayedRangeLine(l10n, range, today).contains(' · ')
-          ? mostPlayedRangeLine(
-              l10n,
-              range,
-              today,
-            ).split(' · ').skip(1).join(' · ')
-          : '',
+      subtitle: rangeName,
+      note: period == rangeName ? '' : period,
     ),
     groups: [
       [
