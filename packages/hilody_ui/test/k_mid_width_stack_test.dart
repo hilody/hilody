@@ -192,6 +192,43 @@ void main() {
     });
   }
 
+  testWidgets('a box over a dialog removed under a closing menu: the dialog '
+      'alone keeps the scrim', (t) async {
+    for (final size in [_midWidth, const Size(1400, 900)]) {
+      final ctx = await _pumpMidHost(t);
+      t.view.physicalSize = size;
+      await t.pumpAndSettle();
+      unawaited(
+        showKDialog<void>(
+          ctx,
+          builder: (_) => const AlertDialog(title: Text('Under')),
+        ),
+      );
+      await t.pumpAndSettle();
+      late Route<void> info;
+      unawaited(
+        showKOverlayPage<void>(
+          ctx,
+          title: 'Info',
+          builder: (_) => const Text('Body'),
+          onRoute: (route) => info = route,
+        ),
+      );
+      await t.pumpAndSettle();
+      await _openMenu(t, ctx, info: false);
+      expect(painted(t), hasLength(1));
+      final navigator = Navigator.of(ctx)..pop();
+      navigator.removeRoute(info);
+      for (var i = 0; i < 20; i++) {
+        await t.pump(tick);
+        expect(painted(t), hasLength(1), reason: '$size frame $i');
+      }
+      await t.pumpAndSettle();
+      navigator.pop();
+      await t.pumpAndSettle();
+    }
+  });
+
   testWidgets('menu and box popped together: the box alone fades the scrim', (
     t,
   ) async {

@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -649,6 +650,242 @@ void main() {
       final top = _top(tester);
       final gesture = await _grab(tester, find.text('inner 1'));
       await _move(tester, gesture, 120);
+      expect(_top(tester), closeTo(top, .01));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(_pops, 0);
+    }, variant: _both);
+  });
+
+  group('fingers and other scrolls', () {
+    testWidgets('a screen reader scroll moves the list only', (tester) async {
+      final handle = tester.ensureSemantics();
+      final controller = ScrollController(initialScrollOffset: 100);
+      addTearDown(controller.dispose);
+      await _open(tester, _rows(controller: controller));
+      final top = _top(tester);
+      tester.semantics.scrollDown();
+      await tester.pumpAndSettle();
+      expect(controller.offset, 0);
+      expect(_top(tester), closeTo(top, .01));
+      expect(_pops, 0);
+      handle.dispose();
+    }, variant: _both);
+
+    for (final wait in [40, 80, 120, 160]) {
+      testWidgets('scrolling $wait ms into the opening leaves it alone', (
+        tester,
+      ) async {
+        final controller = ScrollController();
+        addTearDown(controller.dispose);
+        await _open(tester, _rows(controller: controller));
+        final rest = _top(tester);
+        Navigator.of(_host).pop();
+        await tester.pumpAndSettle();
+        _pops = 0;
+        kShowBottomSheet<void>(
+          _host,
+          maxHeightFraction: .85,
+          builder: (_) => _rows(controller: controller),
+        ).ignore();
+        await tester.pump();
+        await tester.pump(Duration(milliseconds: wait));
+        final gesture = await tester.startGesture(const Offset(200, 700));
+        var last = _top(tester);
+        for (var i = 0; i < 6; i++) {
+          await _move(tester, gesture, -15);
+          expect(_top(tester), lessThanOrEqualTo(last + .01));
+          last = _top(tester);
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(_pops, 0);
+        expect(_top(tester), closeTo(rest, .5));
+        expect(controller.offset, greaterThan(50));
+      });
+    }
+
+    testWidgets('a fling ending elsewhere keeps the sheet under the finger', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 80,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemExtent: 80,
+                itemCount: 200,
+                itemBuilder: (_, i) => Text('chip $i'),
+              ),
+            ),
+            SizedBox(height: 420, child: _rows()),
+          ],
+        ),
+      );
+      await tester.fling(find.text('chip 3'), const Offset(-150, 0), 1500);
+      await tester.pump();
+      final gesture = await _grab(tester, find.text('row 1'));
+      await _move(tester, gesture, 330);
+      final held = _top(tester);
+      await tester.pumpAndSettle();
+      expect(_top(tester), closeTo(held, .01));
+      expect(_pops, 0);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(_pops, 1);
+    });
+
+    testWidgets('a jump of the held list keeps the sheet under the finger', (
+      tester,
+    ) async {
+      final controller = ScrollController();
+      addTearDown(controller.dispose);
+      await _open(tester, _rows(controller: controller));
+      final gesture = await _grab(tester, find.text('row 1'));
+      await _move(tester, gesture, 400);
+      final held = _top(tester);
+      controller.jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(_top(tester), closeTo(held, .01));
+      expect(_pops, 0);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(_pops, 1);
+    });
+
+    testWidgets('a second finger lifting does not release the grip', (
+      tester,
+    ) async {
+      await _open(tester, _rows());
+      final grip = tester.getTopLeft(find.byType(KSheetGrip));
+      final gesture = await tester.startGesture(grip + const Offset(20, 10));
+      await _move(tester, gesture, _slop);
+      await _move(tester, gesture, 400);
+      final held = _top(tester);
+      final second = await tester.startGesture(
+        tester.getCenter(find.text('row 2')),
+        pointer: 7,
+      );
+      await second.up();
+      await tester.pumpAndSettle();
+      expect(_top(tester), closeTo(held, .01));
+      expect(_pops, 0);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(_pops, 1);
+    });
+
+    testWidgets('one hard flick through the top of a list does not close', (
+      tester,
+    ) async {
+      final controller = ScrollController(initialScrollOffset: 60);
+      addTearDown(controller.dispose);
+      await _open(tester, _rows(controller: controller));
+      final top = _top(tester);
+      await tester.fling(find.text('row 5'), const Offset(0, 200), 1500);
+      await tester.pumpAndSettle();
+      expect(_pops, 0);
+      expect(_top(tester), closeTo(top, .5));
+      expect(controller.offset, 0);
+      // The next one starts at the top.
+      await tester.fling(find.text('row 5'), const Offset(0, 200), 1500);
+      await tester.pumpAndSettle();
+      expect(_pops, 1);
+    }, variant: _both);
+
+    testWidgets('past half, a flick up brings the sheet back', (tester) async {
+      await _open(tester, _rows());
+      final top = _top(tester);
+      final gesture = await _grab(tester, find.text('row 1'));
+      await _move(tester, gesture, 440);
+      var time = const Duration(milliseconds: 100);
+      for (var i = 0; i < 4; i++) {
+        time += const Duration(milliseconds: 8);
+        await gesture.moveBy(const Offset(0, -20), timeStamp: time);
+      }
+      await gesture.up(timeStamp: time);
+      await tester.pumpAndSettle();
+      expect(_pops, 0);
+      expect(_top(tester), closeTo(top, .5));
+    });
+
+    testWidgets('a 500 dp/s pull of 40 dp does not close', (tester) async {
+      await _open(tester, const SizedBox(height: 360, child: Text('body')));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('body')),
+      );
+      var time = Duration.zero;
+      for (var i = 0; i < 6; i++) {
+        time += const Duration(milliseconds: 20);
+        await gesture.moveBy(const Offset(0, 10), timeStamp: time);
+      }
+      await gesture.up(timeStamp: time);
+      await tester.pumpAndSettle();
+      expect(_pops, 0);
+    });
+
+    testWidgets('springs back with KSpring.snappy', (tester) async {
+      await _open(tester, const SizedBox(height: 360, child: Text('body')));
+      final top = _top(tester);
+      final height = tester.getSize(find.byType(BottomSheet)).height;
+      final gesture = await _grab(tester, find.text('body'));
+      await _move(tester, gesture, 100);
+      final from = _top(tester) - top;
+      await _restAndUp(tester, gesture);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final x = SpringSimulation(
+        KSpring.snappy,
+        1 - from / height,
+        1,
+        0,
+      ).x(.08);
+      expect(_top(tester) - top, closeTo((1 - x) * height, .5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('no list stretches, glows or bounces at its top', (
+      tester,
+    ) async {
+      final busy = ValueNotifier(true);
+      addTearDown(busy.dispose);
+      await _open(tester, _rows(), busy: busy);
+      final row = tester.getTopLeft(find.text('row 0')).dy;
+      final gesture = await _grab(tester, find.text('row 3'));
+      await _move(tester, gesture, 150);
+      expect(tester.getTopLeft(find.text('row 0')).dy, closeTo(row, .01));
+      expect(find.byType(StretchingOverscrollIndicator), findsNothing);
+      expect(find.byType(GlowingOverscrollIndicator), findsNothing);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }, variant: _both);
+
+    testWidgets('a sideways list pulled past its start leaves the sheet', (
+      tester,
+    ) async {
+      await _open(
+        tester,
+        SizedBox(
+          height: 200,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            itemExtent: 80,
+            itemCount: 30,
+            itemBuilder: (_, i) => Text('chip $i'),
+          ),
+        ),
+      );
+      final top = _top(tester);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('chip 1')),
+      );
+      await gesture.moveBy(const Offset(30, 0));
+      await gesture.moveBy(const Offset(120, 0));
+      await tester.pump();
       expect(_top(tester), closeTo(top, .01));
       await gesture.up();
       await tester.pumpAndSettle();

@@ -371,8 +371,9 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         : null;
     if (!_isSelfSheetLeaving) {
       _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow ?? false;
-    } else if (leaver?.vanished ?? false) {
-      _lastLiveHasDialogBoxBelow = false;
+    } else if (leaver != null && leaver.vanished) {
+      // What it borrowed its own scrim from may still be there.
+      _lastLiveHasDialogBoxBelow = leaver.hasDesktopDialogBelow;
     }
     _syncPrevDialogBoxListeners();
     _visualChange.ping();

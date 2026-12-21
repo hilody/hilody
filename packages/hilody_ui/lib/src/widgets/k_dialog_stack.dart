@@ -218,7 +218,8 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
     if (_isSelfLeaving) {
       _backdropLeft = true;
       if (leaver is KDesktopDialogStackMixin<dynamic> && leaver.vanished) {
-        _lastLiveHasDialogBelow = false;
+        // What it borrowed its own scrim from may still be there.
+        _lastLiveHasDialogBelow = leaver.hasDesktopDialogBelow;
       }
     } else {
       _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow ?? false;

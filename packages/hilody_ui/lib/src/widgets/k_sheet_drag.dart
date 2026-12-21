@@ -42,12 +42,16 @@ class _KSheetDragState extends State<KSheetDrag> {
   double _height = 0;
   bool _dragging = false;
 
-  /// Whether the running drag comes from a list, and how many fingers are down.
-  bool _fromList = false;
+  /// The list the running drag comes from, null for a plain area.
+  BuildContext? _list;
+
+  /// The list scrolled first: speed alone does not close the sheet then.
+  bool _scrolledFirst = false;
   int _pointers = 0;
 
   /// Outdates the callback of a spring the finger caught or a newer one.
   int _settle = 0;
+  bool _settling = false;
 
   BottomSheet? get _sheet =>
       context.findAncestorWidgetOfExactType<BottomSheet>();
@@ -58,17 +62,21 @@ class _KSheetDragState extends State<KSheetDrag> {
         _height > 0 &&
         controller != null &&
         controller.status != AnimationStatus.reverse &&
+        // Still opening: grabbing it would stop it halfway.
+        (_dragging || _settling || !controller.isAnimating) &&
         !KBusyModalScope.of(context) &&
         (ModalRoute.of(context)?.isCurrent ?? false);
   }
 
   /// True while a list holds the sheet away from its place.
   bool get _listHoldsSheet =>
-      _dragging && _fromList && (_sheet?.animationController?.value ?? 1) < 1;
+      _dragging &&
+      _list != null &&
+      (_sheet?.animationController?.value ?? 1) < 1;
 
   /// Moves the sheet by a finger delta (down is positive) and returns the part
   /// it used. Going up only takes back what the sheet has moved down.
-  double _drag(double down, {required bool fromList}) {
+  double _drag(double down, {BuildContext? list}) {
     if (down == 0 || !_canDrag) return 0;
     final sheet = _sheet!;
     final controller = sheet.animationController!;
@@ -78,8 +86,9 @@ class _KSheetDragState extends State<KSheetDrag> {
     if (used == 0) return 0;
     if (!_dragging) {
       _dragging = true;
-      _fromList = fromList;
+      _list = list;
       _settle++;
+      _settling = false;
       controller.stop();
       // Unbinds the sheet from its entry curve: it follows the finger 1:1.
       sheet.onDragStart?.call(DragStartDetails());
@@ -96,9 +105,10 @@ class _KSheetDragState extends State<KSheetDrag> {
     final sheet = _sheet!;
     final shift = (1 - sheet.animationController!.value) * _height;
     final close =
-        shift > _height / 2 ||
+        (shift > _height / 2 && velocity > -KSheetDrag.flingVelocity) ||
         (shift >= KSheetDrag.flingMinDistance &&
-            velocity > KSheetDrag.flingVelocity);
+            velocity > KSheetDrag.flingVelocity &&
+            !(_list != null && _scrolledFirst));
     if (!close) return _springBack(velocity);
     sheet.onDragEnd?.call(DragEndDetails(), isClosing: true);
     // Not maybePop: a body with its own Back levels (folder picker) would go
@@ -111,6 +121,7 @@ class _KSheetDragState extends State<KSheetDrag> {
     // A route popped under the finger is already leaving: leave it alone.
     if (controller == null || ModalRoute.of(context)?.isActive != true) return;
     final settle = ++_settle;
+    _settling = true;
     KSpring.animateTo(
       context,
       controller,
@@ -119,15 +130,23 @@ class _KSheetDragState extends State<KSheetDrag> {
       velocity: -velocity / _height,
     ).whenCompleteOrCancel(() {
       if (!mounted || settle != _settle) return;
+      _settling = false;
       _sheet?.onDragEnd?.call(DragEndDetails(), isClosing: false);
     });
   }
 
+  /// Only the finger leaving the dragging list ends the drag. Lists also report
+  /// an end after a fling, a jump or a new size, with the finger still down.
   bool _onScrollEnd(ScrollEndNotification notification) {
-    if (_fromList) {
-      _release(notification.dragDetails?.velocity.pixelsPerSecond.dy ?? 0);
+    final details = notification.dragDetails;
+    if (details != null && identical(notification.context, _list)) {
+      _release(details.velocity.pixelsPerSecond.dy);
     }
     return false;
+  }
+
+  void _pointerDown(PointerEvent _) {
+    if (_pointers++ == 0) _scrolledFirst = false;
   }
 
   void _pointerGone(PointerEvent _) {
@@ -154,7 +173,9 @@ class _KSheetDragState extends State<KSheetDrag> {
 
   @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: (_) => _pointers++,
+    // Counts fingers on the empty parts too, such as the grip band.
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: _pointerDown,
     onPointerUp: _pointerGone,
     onPointerCancel: _pointerGone,
     child: NotificationListener<ScrollEndNotification>(
@@ -174,10 +195,12 @@ class _KSheetDragState extends State<KSheetDrag> {
                     (recognizer) => recognizer
                       ..onlyAcceptDragOnThreshold = true
                       ..onUpdate = (details) {
-                        _drag(details.primaryDelta ?? 0, fromList: false);
+                        _drag(details.primaryDelta ?? 0);
                       }
                       ..onEnd = (details) {
-                        if (!_fromList) _release(details.primaryVelocity ?? 0);
+                        if (_list == null) {
+                          _release(details.primaryVelocity ?? 0);
+                        }
                       },
                   ),
           },
@@ -193,8 +216,8 @@ class _KSheetDragState extends State<KSheetDrag> {
 }
 
 /// Splits a finger delta between a vertical list and the sheet. Only a finger
-/// reaches [applyPhysicsToUserOffset]: flings, the mouse wheel and jumps to a
-/// row never move the sheet.
+/// moves the sheet: flings, the mouse wheel and jumps never reach
+/// [applyPhysicsToUserOffset], and a screen reader's scroll has no pointer.
 class _SheetScrollPhysics extends ScrollPhysics {
   const _SheetScrollPhysics(this.sheet, {super.parent});
 
@@ -206,8 +229,7 @@ class _SheetScrollPhysics extends ScrollPhysics {
 
   /// A list inside another vertical list never drags the sheet; one inside a
   /// horizontal pager does.
-  static bool _isNested(ScrollMetrics position) {
-    if (position is! ScrollPosition) return false;
+  static bool _isNested(ScrollPosition position) {
     var outer = position.context.storageContext
         .findAncestorStateOfType<ScrollableState>();
     while (outer != null) {
@@ -221,7 +243,10 @@ class _SheetScrollPhysics extends ScrollPhysics {
 
   @override
   double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
-    if (position.axis != Axis.vertical || _isNested(position)) {
+    if (sheet._pointers == 0 ||
+        position is! ScrollPosition ||
+        position.axis != Axis.vertical ||
+        _isNested(position)) {
       return super.applyPhysicsToUserOffset(position, offset);
     }
     final reversed = axisDirectionIsReversed(position.axisDirection);
@@ -231,8 +256,10 @@ class _SheetScrollPhysics extends ScrollPhysics {
         ? position.maxScrollExtent - position.pixels
         : position.pixels - position.minScrollExtent;
     final toSheet = down < 0 ? down : math.max(0.0, down - math.max(0, room));
-    final rest = down - sheet._drag(toSheet, fromList: true);
+    final list = position.context.notificationContext;
+    final rest = down - sheet._drag(toSheet, list: list);
     if (rest == 0) return 0;
+    if (room > 0) sheet._scrolledFirst = true;
     return super.applyPhysicsToUserOffset(position, reversed ? -rest : rest);
   }
 
