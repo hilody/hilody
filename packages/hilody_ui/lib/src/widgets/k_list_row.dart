@@ -52,12 +52,10 @@ class KListRow extends StatelessWidget {
     final disabledTitle = KRowColors.disabledTitle(
       scheme,
       Theme.of(context).brightness,
-      selected: selected,
     );
     final disabledSubtitle = KRowColors.disabledSubtitle(
       scheme,
       Theme.of(context).brightness,
-      selected: selected,
     );
     return Semantics(
       button: onTap != null,
@@ -217,7 +215,6 @@ class KListRow extends StatelessWidget {
                                         : KRowColors.disabledTitle(
                                             scheme,
                                             Theme.of(context).brightness,
-                                            selected: selected,
                                           ),
                                   ),
                                   child: title,
@@ -230,7 +227,6 @@ class KListRow extends StatelessWidget {
                                           : KRowColors.disabledSubtitle(
                                               scheme,
                                               Theme.of(context).brightness,
-                                              selected: selected,
                                             ),
                                     ),
                                     child: subtitle!,

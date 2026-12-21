@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart';
 /// the gradient of the row that is playing. Theme-only: neither follows a
 /// cover.
 abstract final class KRowColors {
-  /// Ink for a disabled two-line row. These are opaque tones so the title and
+  /// Ink of a disabled two-line row; [selected] when it sits on the
+  /// [KRowColors.selected] fill. These are opaque tones so the title and
   /// subtitle keep their hierarchy after the row is disabled instead of
   /// compositing one opacity over both lines.
   static Color disabledTitle(
@@ -33,7 +34,7 @@ abstract final class KRowColors {
     final source = danger ? scheme.error : scheme.onSurfaceVariant;
     final hct = Hct.fromInt(source.toARGB32());
     final tone = selected
-        ? (brightness == Brightness.dark ? 78.0 : 48.0)
+        ? (brightness == Brightness.dark ? 78.0 : 45.0)
         : (brightness == Brightness.dark ? 61.0 : 53.0);
     final chroma = danger ? hct.chroma / 2 : hct.chroma;
     return Color(Hct.from(hct.hue, chroma, tone).toInt());

@@ -2,8 +2,8 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/k_row_colors.dart';
-import '../../tokens/k_shape.dart';
 import '../../tokens/k_motion.dart';
+import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import 'k_media_card_frame.dart' show KMediaCardCoverCheck;
 
@@ -221,18 +221,19 @@ class KGridCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final brightness = Theme.of(context).brightness;
     const shape = RoundedRectangleBorder(borderRadius: _filledRadius);
+    final dim = dimmed || broken;
     // Same colours as a song row in the same state.
     final ink = current
         ? scheme.onPrimaryContainer
+        : dim
+        ? KRowColors.disabledTitle(scheme, brightness, selected: selected)
         : selected
         ? KRowColors.onSelected(scheme, brightness)
-        : (dimmed || broken)
-        ? KRowColors.disabledTitle(scheme, brightness)
         : scheme.onSurface;
-    final soft = current || selected
+    final soft = dim && !current
+        ? KRowColors.disabledSubtitle(scheme, brightness, selected: selected)
+        : current || selected
         ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
-        : (dimmed || broken)
-        ? KRowColors.disabledSubtitle(scheme, brightness)
         : scheme.onSurfaceVariant;
     final detail = this.detail;
     final badge = coverBadge;
@@ -266,7 +267,7 @@ class KGridCard extends StatelessWidget {
                       children: [
                         Positioned.fill(
                           child: AnimatedOpacity(
-                            opacity: dimmed || broken ? .5 : 1,
+                            opacity: dim ? .5 : 1,
                             duration: MediaQuery.disableAnimationsOf(context)
                                 ? Duration.zero
                                 : KMotion.fast,
@@ -287,7 +288,7 @@ class KGridCard extends StatelessWidget {
                             end: _badgeInset,
                             bottom: _badgeInset,
                             child: Opacity(
-                              opacity: dimmed || broken ? .5 : 1,
+                              opacity: dim ? .5 : 1,
                               child: DecoratedBox(
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,

@@ -288,6 +288,7 @@ class _KMediaCardState extends State<KMediaCard> {
     Color selectedInk() => widget.coverMark
         ? KRowColors.onSelected(scheme, brightness)
         : scheme.onSecondaryContainer;
+    final dimOnFill = widget.selected && widget.coverMark;
     final background = widget.current
         ? Colors.transparent
         : widget.selected
@@ -301,15 +302,15 @@ class _KMediaCardState extends State<KMediaCard> {
         : scheme.surfaceContainerLow;
     final ink = widget.current
         ? KRowColors.playingInk(scheme)
+        : _dim
+        ? KRowColors.disabledTitle(scheme, brightness, selected: dimOnFill)
         : widget.selected
         ? selectedInk()
-        : _dim
-        ? KRowColors.disabledTitle(scheme, brightness)
         : scheme.onSurface;
-    final soft = widget.current || widget.selected
+    final soft = _dim && !widget.current
+        ? KRowColors.disabledSubtitle(scheme, brightness, selected: dimOnFill)
+        : widget.current || widget.selected
         ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
-        : _dim
-        ? KRowColors.disabledSubtitle(scheme, brightness)
         : scheme.onSurfaceVariant;
 
     // Height of the row content: the right column and the tap absorbers fill it.

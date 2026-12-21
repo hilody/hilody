@@ -369,13 +369,11 @@ class SelectionRow extends StatelessWidget {
       scheme,
       brightness,
       danger: problem,
-      selected: selected,
     );
     final disabledSubtitle = KRowColors.disabledSubtitle(
       scheme,
       brightness,
       danger: problem,
-      selected: selected,
     );
     final hasQuiet =
         mobile == false && allActions.any((action) => action.quiet);
