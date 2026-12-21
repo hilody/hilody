@@ -60,8 +60,9 @@ Future<ImportedPlaylist> createImportedPlaylistWrite(
   final known = await _existingTrackIds(db, missing.values);
   final freshPaths = <int, List<String>>{};
   for (final entry in missing.entries) {
-    if (!known.containsKey(entry.key))
+    if (!known.containsKey(entry.key)) {
       (freshPaths[entry.value.sourceId] ??= []).add(entry.value.locator);
+    }
   }
   final allocated = {
     for (final e in freshPaths.entries)

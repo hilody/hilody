@@ -243,8 +243,9 @@ Future<T> writeWithTrackUidFallback<T>(
     final derived = <String, Map<String, Expression<Object>>>{};
     for (final row in rows) {
       final path = (row['locator']! as Variable).value as String;
-      if ((row['uid'] as Variable?)?.value == trackUid(sourceUid, path))
+      if ((row['uid'] as Variable?)?.value == trackUid(sourceUid, path)) {
         derived[path] = row;
+      }
     }
     final fresh = await allocateTrackUids(
       db,

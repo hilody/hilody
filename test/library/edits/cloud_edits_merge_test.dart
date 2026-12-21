@@ -44,11 +44,13 @@ class _CandidateReads extends QueryInterceptor {
     List<Object?> args,
   ) {
     if (statement.contains('cloud_gone') &&
-        statement.contains('te.track_uid IS NOT NULL'))
+        statement.contains('te.track_uid IS NOT NULL')) {
       editedQueries++;
+    }
     if (statement.contains('FROM track_edits WHERE track_uid IN') &&
-        args.length == 1)
+        args.length == 1) {
       singleReads++;
+    }
     return executor.runSelect(statement, args);
   }
 }
