@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/lyrics/data/reading/reading_cache.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
@@ -87,6 +88,36 @@ Future<LyricsReading?> _readEventually(
 }
 
 void main() {
+  test(
+    'failed online update rolls back all readings without notifying',
+    () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      await db.customStatement('''
+      INSERT INTO lyrics_readings (content_hash, source, language, lines_json, updated_at)
+      VALUES ('a','engine','ja','[]',1), ('b','engine','zh','[]',1)
+    ''');
+      await db.customStatement('''
+      INSERT INTO online_lyrics (cache_key, provider_id, status, remote_id, plain_text, romanized_text, fetched_at)
+      VALUES ('k','p','found','r','夜','yoru',1)
+    ''');
+      await db.customStatement('''
+      CREATE TRIGGER fail_update BEFORE UPDATE ON online_lyrics
+      BEGIN SELECT RAISE(ABORT, 'update blocked'); END
+    ''');
+      var notified = false;
+      final cache = ReadingCache(db, onCleared: () => notified = true);
+      await expectLater(
+        cache.clear(),
+        throwsA(
+          predicate<Object>((e) => e.toString().contains('update blocked')),
+        ),
+      );
+      expect(await db.select(db.lyricsReadings).get(), hasLength(2));
+      expect(notified, isFalse);
+    },
+  );
+
   test(
     'clearing readings refreshes open lyrics and preserves pinned readings',
     () async {
