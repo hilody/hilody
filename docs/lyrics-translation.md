@@ -181,3 +181,13 @@ and `PluginKind.aiTranslate`).
 - **Free vs Pro:** Per-track target language (`track_translation_prefs`) and
   global AI model/style/note tuning are public. Per-song translation note and
   per-song service override remain in `hilody-pro`.
+
+### Transliteration in the Translate lyrics modal
+
+The Transliteration block is shown when the displayed lyrics are detected as
+Japanese, Chinese, or Korean by `lyricsDetectedLangProvider`. It uses the same
+per-song `ReadingPrefs` override store as the lyrics screen. The language row
+contains a per-song switch and style picker, followed by a source row while
+active. Style and source pages are stacked child sheets and offer a reset row
+when a song override exists. If transliteration is disabled globally, the
+block links to Settings › Lyrics › Transliteration.

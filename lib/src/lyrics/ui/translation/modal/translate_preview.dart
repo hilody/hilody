@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../domain/lyrics.dart';
+import '../../../state/reading/lyrics_reading_provider.dart';
+import '../../reading/reading_text_styles.dart';
 import '../../../domain/lyrics_status.dart';
 import '../../../state/playing_lyrics_providers.dart';
 import '../../../state/track_lyrics_providers.dart';
@@ -51,6 +53,9 @@ class TranslatePreview extends ConsumerWidget {
         ref.watch(playingLyricsProvider.select((p) => p.trackId)) == id;
     final sung = playsThis ? ref.watch(playingLyricsLineProvider) : -1;
     final line = shown is LyricsShown ? lineOf(shown.lyrics, sung) : null;
+    final readingLang = shown is LyricsShown
+        ? ref.watch(lyricsDetectedLangProvider(shown.lyrics))
+        : null;
     final layout = ref.watch(translationLayoutProvider(id));
     final choose = on && canChoose;
     return Padding(
@@ -118,7 +123,15 @@ class TranslatePreview extends ConsumerWidget {
               // The 48 dp tap area of the segmented already spaces the row.
               KGap(choose ? 0 : KSpace.x1 + 2),
               if (line != null)
-                TranslatePreviewLine(trackId: id, line: line, layout: layout),
+                Localizations.override(
+                  context: context,
+                  locale: readingLangLocale(readingLang),
+                  child: TranslatePreviewLine(
+                    trackId: id,
+                    line: line,
+                    layout: layout,
+                  ),
+                ),
               if (on)
                 TranslateCreditRow(trackId: id, onRetranslate: onRetranslate),
             ],

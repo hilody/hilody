@@ -11453,6 +11453,60 @@ abstract class AppLocalizations {
   /// **'Coming soon'**
   String get lyricsTranslateSoonTag;
 
+  /// No description provided for @lyricsTranslatePhoneticOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration is off'**
+  String get lyricsTranslatePhoneticOff;
+
+  /// No description provided for @lyricsTranslatePhoneticOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on again in Settings › Lyrics › Transliteration'**
+  String get lyricsTranslatePhoneticOffDesc;
+
+  /// No description provided for @lyricsTranslatePhoneticGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Default for every song'**
+  String get lyricsTranslatePhoneticGlobal;
+
+  /// No description provided for @lyricsTranslatePhoneticPerSong.
+  ///
+  /// In en, this message translates to:
+  /// **'This song only · default: {style}'**
+  String lyricsTranslatePhoneticPerSong(Object style);
+
+  /// No description provided for @lyricsTranslatePhoneticStyleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration style'**
+  String get lyricsTranslatePhoneticStyleTitle;
+
+  /// No description provided for @lyricsTranslatePhoneticSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration source'**
+  String get lyricsTranslatePhoneticSourceTitle;
+
+  /// No description provided for @lyricsTranslatePhoneticReset.
+  ///
+  /// In en, this message translates to:
+  /// **'↶ Use the default for this song'**
+  String get lyricsTranslatePhoneticReset;
+
+  /// No description provided for @lyricsTranslatePhoneticResetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the default style'**
+  String get lyricsTranslatePhoneticResetDesc;
+
+  /// No description provided for @lyricsTranslatePhoneticSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save transliteration choice'**
+  String get lyricsTranslatePhoneticSaveFailed;
+
   /// No description provided for @lyricsTranslateWorking.
   ///
   /// In en, this message translates to:

@@ -8611,6 +8611,37 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslateSoonTag => 'Coming soon';
 
   @override
+  String get lyricsTranslatePhoneticOff => 'Transliteration is off';
+
+  @override
+  String get lyricsTranslatePhoneticOffDesc =>
+      'Turn it on again in Settings › Lyrics › Transliteration';
+
+  @override
+  String get lyricsTranslatePhoneticGlobal => 'Default for every song';
+
+  @override
+  String lyricsTranslatePhoneticPerSong(Object style) {
+    return 'This song only · default: $style';
+  }
+
+  @override
+  String get lyricsTranslatePhoneticStyleTitle => 'Transliteration style';
+
+  @override
+  String get lyricsTranslatePhoneticSourceTitle => 'Transliteration source';
+
+  @override
+  String get lyricsTranslatePhoneticReset => '↶ Use the default for this song';
+
+  @override
+  String get lyricsTranslatePhoneticResetDesc => 'Back to the default style';
+
+  @override
+  String get lyricsTranslatePhoneticSaveFailed =>
+      'Could not save transliteration choice';
+
+  @override
   String get lyricsTranslateWorking => 'Translating…';
 
   @override

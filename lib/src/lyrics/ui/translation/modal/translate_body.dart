@@ -104,7 +104,10 @@ class TranslateBody extends ConsumerWidget {
                           openTranslatePlugin(context, ref, control, installId),
                     ),
                   ],
-                TranslatePhoneticRow(trackId: control.trackId),
+                TranslatePhoneticRow(
+                  trackId: control.trackId,
+                  control: control,
+                ),
                 const KGap(KSpace.x2),
               ],
             ),
