@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
 import '../../state/playing_lyrics_providers.dart';
 import '../lyrics_keep_notice.dart';
 import 'picker_actions.dart';
+import 'picker_controller.dart';
 import 'picker_desktop.dart';
 import 'picker_mobile.dart';
 
@@ -117,6 +119,8 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
 
   @override
   Widget build(BuildContext context) {
+    final picker = ref.watch(pickerControllerProvider(widget.trackId));
+    final l10n = AppLocalizations.of(context);
     // A covered picker must give the preview a chance to return its choice
     // before a track change claims the one close. Back returns no choice.
     if (_trackChanged && !closing && ModalRoute.isCurrentOf(context) == true) {
@@ -133,12 +137,22 @@ class _LyricsPickerHostState extends ConsumerState<LyricsPickerHost>
       showBack: widget.stacked,
       pick: _pick,
     );
-    return Semantics(
-      scopesRoute: true,
-      explicitChildNodes: true,
-      child: FormFactor.of(context) == FormFactor.desktop
-          ? PickerDesktop(trackId: widget.trackId, actions: actions)
-          : PickerMobile(trackId: widget.trackId, actions: actions),
+    return KSheetDiscardGuard(
+      needed: picker.text != picker.defaultText,
+      ask: () => confirmAction(
+        context,
+        title: l10n.lyricsDiscardTitle,
+        confirmLabel: l10n.lyricsDiscardConfirm,
+        cancelLabel: l10n.lyricsDiscardKeep,
+        destructive: true,
+      ),
+      child: Semantics(
+        scopesRoute: true,
+        explicitChildNodes: true,
+        child: FormFactor.of(context) == FormFactor.desktop
+            ? PickerDesktop(trackId: widget.trackId, actions: actions)
+            : PickerMobile(trackId: widget.trackId, actions: actions),
+      ),
     );
   }
 }

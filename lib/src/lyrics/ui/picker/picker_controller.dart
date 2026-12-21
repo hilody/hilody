@@ -42,6 +42,7 @@ class PickerState {
     this.selected,
     this.booted = false,
     this.text = '',
+    this.defaultText = '',
   });
 
   /// Install id of the one source shown; null shows every source.
@@ -56,17 +57,20 @@ class PickerState {
   /// What the search field holds. Kept here so it survives a change of
   /// layout (the window crossing the desktop breakpoint rebuilds the picker).
   final String text;
+  final String defaultText;
 
   PickerState copyWith({
     String? Function()? filter,
     ResultRef? Function()? selected,
     bool? booted,
     String? text,
+    String? defaultText,
   }) => PickerState(
     filter: filter == null ? this.filter : filter(),
     selected: selected == null ? this.selected : selected(),
     booted: booted ?? this.booted,
     text: text ?? this.text,
+    defaultText: defaultText ?? this.defaultText,
   );
 }
 
@@ -97,7 +101,7 @@ class PickerController extends Notifier<PickerState> {
     }
     if (!ref.mounted || state.booted) return state.text;
     final text = defaultQueryText(facts);
-    state = state.copyWith(booted: true, text: text);
+    state = state.copyWith(booted: true, text: text, defaultText: text);
     unawaited(_search.search(text));
     return text;
   }
