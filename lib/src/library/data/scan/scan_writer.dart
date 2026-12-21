@@ -300,7 +300,9 @@ Future<WriteOutcome> writeBatch(
                 nameKey: Value(groupKey(fileStemOf(input.locator))),
                 title: Value(previous.title),
                 titleSearch: Value(previous.titleSearch),
-                tagsVersion: const Value(0),
+                tagsVersion: Value(
+                  input.read.error?.transient == false ? input.tagsVersion : 0,
+                ),
                 scanError: Value(input.read.error?.kind),
                 coverKey: input.clearCoverKey
                     ? const Value(null)
@@ -378,6 +380,16 @@ Future<WriteOutcome> writeBatch(
           final row = rows[snapIdx];
           final id = written[snapIdx++];
           if (built == null) {
+            if (item.input.lrc case final lrc?) {
+              await _writeDetails(
+                db,
+                id,
+                DetailsPatch(
+                  lrcLocator: lrc.locator,
+                  lrcRevision: lrc.revision,
+                ),
+              );
+            }
             ids.add(id);
             albumBaseTitleKeys.add(keep[row.uid.value]!.albumBaseTitleKey);
             continue;

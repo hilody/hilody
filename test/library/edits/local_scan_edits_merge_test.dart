@@ -16,6 +16,7 @@ import 'package:hilody/src/library/data/playlists/playlist_import_writes.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
 import 'package:hilody/src/library/data/scan/tag_pass.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_import.dart';
+import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -342,11 +343,28 @@ void main() {
         now: 1,
       );
       reader.byName['keep.flac'] = failed('corrupt', transient: false);
-      await runTagPass(
-        folder,
-        SourceListing(files: [listed('keep.flac', mtime: 2)]),
-        passDeps(db, reader),
-      );
+      Future<void> scan(int mtime) async {
+        await runTagPass(
+          folder,
+          SourceListing(
+            files: [listed('keep.flac', mtime: mtime)],
+            lyrics: {
+              '': [
+                ListedLyrics(locator: 'keep.lrc', sizeBytes: 7, mtimeMs: mtime),
+              ],
+            },
+          ),
+          passDeps(db, reader),
+        );
+      }
+
+      await scan(2);
+      await scan(3);
+      final details = await db.select(db.trackDetails).getSingle();
+      expect((details.lrcLocator, details.lrcRevision), ('keep.lrc', '3:7'));
+      expect(reader.readCount, 3);
+      await scan(3);
+      expect(reader.readCount, 3);
       final after = await trackAt(db, folder.sourceId, 'keep.flac');
       expect(
         (
@@ -356,7 +374,7 @@ void main() {
           after.tagsVersion,
           after.scanError,
         ),
-        ('Original', 'Band', 'Record', 0, 'corrupt'),
+        ('Original', 'Band', 'Record', tagsPassVersion, 'corrupt'),
       );
       expect((await db.select(db.trackArtists).getSingle()).artistName, 'Band');
     },
