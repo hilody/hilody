@@ -951,6 +951,68 @@ void main() {
       expect(stillGoneC.locator, 'old-c');
     });
 
+    test(
+      'same revision composer refresh updates the row and child credits',
+      () async {
+        final server = Server();
+        var composer = 'First';
+        await server.start(
+          (r) => respond(
+            r,
+            data: {
+              'song': {'id': 's1', 'title': 'Raw', 'composer': composer},
+            },
+          ),
+        );
+        final id = await addTrack(
+          db,
+          sourceId,
+          locator: 's1',
+          title: 'Raw',
+          status: TrackStatus.remote,
+        );
+        final track = await db.select(db.tracks).getSingle();
+        await upsertTrackEdit(
+          db,
+          trackUid: track.uid,
+          edits: TrackEdits({TrackEditField.title: 'Saved'}),
+          sourceKind: TrackEditSourceKind.subsonic,
+          now: 1,
+        );
+        final dir = Directory.systemTemp.createTempSync('sub_refresh_');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final refresh = SubsonicSongRefresh(
+          db,
+          clientFor: (_) => server.client,
+          reportAuthFailed: (_) async {},
+          covers: SubsonicCoverImport(
+            db,
+            dir.path,
+            importer: _NoopCoverImporter(),
+          ),
+        );
+        await refresh.refresh(id);
+        final first = await db.select(db.tracks).getSingle();
+        expect(first.composer, composer);
+        composer = 'Second';
+        await refresh.refresh(id);
+        final second = await db.select(db.tracks).getSingle();
+        expect(second.revision, first.revision);
+        expect(
+          (second.title, second.composer, second.composerSearch),
+          ('Saved', composer, searchForm(composer)),
+        );
+        expect(
+          (await db.select(db.trackComposers).getSingle()).composerName,
+          composer,
+        );
+        expect(
+          (await db.select(db.trackEdits).getSingle()).source,
+          contains(composer),
+        );
+      },
+    );
+
     test('SubsonicSongRefresh merges edits inside transaction and updates source on server change', () async {
       final server = Server();
       await server.start(

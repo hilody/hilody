@@ -75,6 +75,7 @@ typedef _Target = ({
   int sourceId,
   String sourceUid,
   String trackUid,
+  String? composer,
   String locator,
   String? revision,
   String? error,
@@ -116,7 +117,7 @@ final class SubsonicSongRefresh {
     final row = await db
         .customSelect(
           '''
- SELECT t.source_id,s.uid AS source_uid,t.uid AS track_uid,t.locator,t.revision,t.scan_error,t.cover_key,t.album_base_title_key,d.cover_src,d.extra_tags
+ SELECT t.composer,t.source_id,s.uid AS source_uid,t.uid AS track_uid,t.locator,t.revision,t.scan_error,t.cover_key,t.album_base_title_key,d.cover_src,d.extra_tags
  FROM tracks t JOIN sources s ON s.id=t.source_id
  LEFT JOIN track_details d ON d.track_id=t.id
  WHERE t.id=? AND s.kind='subsonic' AND s.deleted_at IS NULL
@@ -129,6 +130,7 @@ final class SubsonicSongRefresh {
       sourceId: row.read<int>('source_id'),
       sourceUid: row.read<String>('source_uid'),
       trackUid: row.read<String>('track_uid'),
+      composer: row.readNullable<String>('composer'),
       locator: row.read<String>('locator'),
       revision: row.readNullable<String>('revision'),
       error: row.readNullable<String>('scan_error'),
@@ -186,28 +188,24 @@ final class SubsonicSongRefresh {
     final ref = song.coverRef?.trim();
     final hasCoverRef = ref != null && ref.isNotEmpty;
     final nextCoverRef = hasCoverRef ? ref : null;
-    if (song.revision == old.revision && old.error == null) {
-      final needsCover = await db.transaction(() async {
-        final latest = await _target(id);
-        if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
-          return false;
-        }
-        final storedEdit = (await readTrackEditsByUids(db, [
-          latest.trackUid,
-        ]))[latest.trackUid];
-        if (storedEdit is UsableTrackEdit) {
-          final incomingSource = TrackSource.fromTagFields(
-            _songTagFields(song),
-          );
-          if (storedEdit.source != incomingSource) {
-            await updateTrackEditSource(
-              db,
-              trackUid: latest.trackUid,
-              source: incomingSource,
-              now: DateTime.now().millisecondsSinceEpoch,
-            );
-          }
-        }
+    final affectedAlbums = <String>{?old.albumBaseTitleKey};
+    var needsCoverLoad = false;
+    final written = await db.transaction(() async {
+      final latest = await _target(id);
+      if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
+        return false;
+      }
+      final storedEdit = (await readTrackEditsByUids(db, [
+        latest.trackUid,
+      ]))[latest.trackUid];
+      // The server's fallback composer is absent from the fingerprint.
+      final unchanged = storedEdit is UsableTrackEdit
+          ? storedEdit.source == TrackSource.fromTagFields(_songTagFields(song))
+          : latest.composer ==
+                (song.composers.isEmpty ? null : song.composers.join('; '));
+      if (song.revision == latest.revision &&
+          latest.error == null &&
+          unchanged) {
         final coverChanged = hasCoverRef && latest.coverRef != nextCoverRef;
         final rgChanged = !replayGainEquals(
           latest.extraTags,
@@ -249,25 +247,12 @@ final class SubsonicSongRefresh {
             ),
           );
         }
-        return hasCoverRef && (coverChanged || latest.coverKey == null);
-      });
-      if (needsCover && current()) {
-        await covers.load(old.sourceId, ref!, client, cancel);
-      }
-      return;
-    }
-    final affectedAlbums = <String>{?old.albumBaseTitleKey};
-    var needsCoverLoad = false;
-    final written = await db.transaction(() async {
-      final latest = await _target(id);
-      if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
+        needsCoverLoad =
+            hasCoverRef && (coverChanged || latest.coverKey == null);
         return false;
       }
       final now = DateTime.now().millisecondsSinceEpoch;
       final coverChanged = latest.coverRef != nextCoverRef;
-      final storedEdit = (await readTrackEditsByUids(db, [
-        latest.trackUid,
-      ]))[latest.trackUid];
       final merged = await mergeTrackEditInTx(
         db,
         storedEdit: storedEdit,
@@ -369,7 +354,7 @@ final class SubsonicSongRefresh {
         }
       }
     }
-    if (written && needsCoverLoad && current()) {
+    if (needsCoverLoad && current()) {
       await covers.load(old.sourceId, ref!, client, cancel);
     }
   }
