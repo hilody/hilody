@@ -7,7 +7,9 @@ import 'package:drift/drift.dart'
         Variable;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/online/data/tracks/card_refs.dart';
@@ -484,6 +486,51 @@ void main() {
     expect(log.detailWrites, hasLength(3));
     expect(log.detailWrites.reduce((a, b) => a + b), 2000);
   });
+
+  for (final insertOnly in [true, false]) {
+    test(
+      'plugin restores orphan edits on first write (insert only $insertOnly)',
+      () async {
+        final card = track(
+          'again',
+          artist: 'Ed Sheeran',
+          artists: [eds],
+          album: divide,
+        );
+        await writer.upsertCards(id, [card]);
+        final old = await db.select(db.tracks).getSingle();
+        await upsertTrackEdit(
+          db,
+          trackUid: old.uid,
+          edits: TrackEdits({
+            TrackEditField.title: 'Saved',
+            TrackEditField.description: 'Description',
+          }),
+          sourceKind: TrackEditSourceKind.plugin,
+          now: 1,
+        );
+        expect(
+          await collectOrphanTracks(
+            db,
+            now: DateTime.now().millisecondsSinceEpoch,
+          ),
+          1,
+        );
+        if (insertOnly) {
+          await writer.insertMissingCards(id, [card]);
+        } else {
+          await writer.upsertCards(id, [card]);
+        }
+        final row = await db.select(db.tracks).getSingle();
+        expect((row.uid, row.title), (old.uid, 'Saved'));
+        expect(
+          decodeExtraTags(await blobOf('again')).description,
+          'Description',
+        );
+        expect((await refsOf('again')).album?.id, divide.id);
+      },
+    );
+  }
 
   test('the scanner never writes the blob of an online row', () async {
     await writer.upsertCards(id, [
