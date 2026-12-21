@@ -55,11 +55,15 @@ MenuSpec buildHistoryDayMenu(
       tileIcon: KIcons.dateAdded,
       art: TrackArt.local(coverKey: null, seed: full),
       title: label,
+      // The title can be only a weekday: the date says which one.
       subtitle: [
+        historyDate(day.start.millisecondsSinceEpoch),
         l10n.historyDayPlays(day.playCount),
-        l10n.librarySongCount(day.songCount),
       ].join(' · '),
-      note: formatTotalDuration(l10n, day.listenedMs),
+      note: [
+        l10n.librarySongCount(day.songCount),
+        formatTotalDuration(l10n, day.listenedMs),
+      ].join(' · '),
     ),
     groups: [
       [

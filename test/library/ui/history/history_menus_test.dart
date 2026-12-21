@@ -198,6 +198,17 @@ void main() {
       expect(rowOf(spec, MenuItemId.play).title, 'Play the day');
     });
 
+    test('the header tells the date, plays, songs and time', () {
+      final header = buildHistoryDayMenu(
+        _l10n,
+        _day([playAt(1, DateTime(2026, 11, 19, 20))]),
+        today,
+        clearing: false,
+      ).header;
+      expect(header.subtitle, '19/11/2026 · 1 play');
+      expect(header.note, startsWith('1 song · '));
+    });
+
     test('add to playlist takes the day\'s songs, each once, by full date', () {
       final plays = [
         playAt(1, DateTime(2026, 11, 19, 21), uid: 'a'),
