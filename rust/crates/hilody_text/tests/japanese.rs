@@ -1,0 +1,177 @@
+//! Small local IPADIC fixture. The builder is re-exported by lindera.
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use hilody_text::ja::{load_dictionary, unload, LoadError};
+use hilody_text::{read_lines, Cancel, Lang, LineReadingOut, RubyOut, SegmentOut};
+use lindera::dictionary::{DictionaryBuilder, Metadata};
+
+struct Fixture(PathBuf);
+
+impl Fixture {
+    fn new(test: &str) -> Self {
+        let dir = std::env::temp_dir().join(format!("hilody-ja-{}-{test}", std::process::id()));
+        fs::create_dir(&dir).expect("fresh fixture");
+        let fixture = Self(dir);
+        let input = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ipadic");
+        DictionaryBuilder::new(Metadata {
+            name: "ipadic".into(),
+            ..Metadata::default()
+        })
+        .build_dictionary(&input, &fixture.path())
+        .expect("local IPADIC");
+        fixture
+    }
+    fn path(&self) -> PathBuf {
+        self.0.join("v1")
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn read(line: &str) -> LineReadingOut {
+    read_lines(&[line.into()], Lang::Ja, &Cancel::new())
+        .remove(0)
+        .expect("Japanese reading")
+}
+
+// The only successful installation in this test process. Keep all assertions
+// that depend on the global dictionary in this one test.
+#[test]
+fn japanese_song_and_unloaded_fallback() {
+    let fixture = Fixture::new("song");
+    load_dictionary(&fixture.path()).expect("load IPADIC");
+
+    let mut failures = Vec::new();
+    for case in include_str!("fixtures/japanese.tsv").lines() {
+        let fields: Vec<_> = case.split('\t').collect();
+        let [source, romaji, ruby] = fields[..] else {
+            panic!("invalid case {case}")
+        };
+        let out = read(source);
+        let annotations = out
+            .ruby
+            .iter()
+            .map(|r| r.text.as_str())
+            .collect::<Vec<_>>()
+            .join(",");
+        if out.text.as_deref() != Some(romaji) || annotations != ruby.trim_matches('-') {
+            failures.push(format!("{case} got {:?} / {annotations}", out.text));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+
+    let mixed = read("🎵お祝い 走った");
+    assert_eq!(mixed.text.as_deref(), Some("🎵oiwai hashitta"));
+    assert_eq!(
+        mixed.ruby,
+        vec![
+            RubyOut {
+                start: 3,
+                end: 4,
+                text: "いわ".into()
+            },
+            RubyOut {
+                start: 6,
+                end: 7,
+                text: "はし".into()
+            },
+        ]
+    );
+    assert_eq!(
+        mixed.segments,
+        vec![
+            SegmentOut {
+                src_start: 0,
+                src_end: 2,
+                read_start: 0,
+                read_end: 2
+            },
+            SegmentOut {
+                src_start: 2,
+                src_end: 5,
+                read_start: 2,
+                read_end: 7
+            },
+            SegmentOut {
+                src_start: 6,
+                src_end: 8,
+                read_start: 8,
+                read_end: 14
+            },
+            SegmentOut {
+                src_start: 8,
+                src_end: 9,
+                read_start: 14,
+                read_end: 16
+            },
+        ]
+    );
+    assert_eq!(
+        read("取り戻す").ruby,
+        vec![
+            RubyOut {
+                start: 0,
+                end: 1,
+                text: "と".into()
+            },
+            RubyOut {
+                start: 2,
+                end: 3,
+                text: "もど".into()
+            },
+        ]
+    );
+    unload();
+    let fallback = read("君はカフェへ");
+    assert_eq!(fallback.text.as_deref(), Some("君hakafehe"));
+    assert!(fallback.ruby.is_empty());
+    assert_eq!(read("きっと").text.as_deref(), Some("kitto"));
+}
+
+#[test]
+fn stale_marker_blocks_load_and_survives() {
+    let fixture = Fixture::new("marker");
+    let marker = fixture.0.join("v1.loading");
+    fs::write(&marker, []).expect("simulate abort");
+    assert!(matches!(
+        load_dictionary(&fixture.path()),
+        Err(LoadError::DictCrashed)
+    ));
+    assert!(marker.exists());
+}
+
+#[test]
+fn corrupt_or_truncated_tables_fail_without_leaving_a_marker() {
+    let fixture = Fixture::new("bad");
+    for name in [
+        "metadata.json",
+        "dict.trie",
+        "dict.words",
+        "dict.wordsidx",
+        "dict.vals",
+        "dict.valsidx",
+        "matrix.mtx",
+        "unk.bin",
+        "char_def.bin",
+    ] {
+        let path = fixture.path().join(name);
+        let original = fs::read(&path).expect("fixture file");
+        fs::write(&path, &original[..original.len() / 2]).expect("truncate");
+        assert!(
+            matches!(load_dictionary(&fixture.path()), Err(LoadError::Corrupt(_))),
+            "{name}"
+        );
+        assert!(!fixture.0.join("v1.loading").exists());
+        fs::write(path, original).expect("restore");
+    }
+    fs::write(fixture.path().join("dict.trie"), [255; 64]).expect("corrupt trie");
+    assert!(matches!(
+        load_dictionary(&fixture.path()),
+        Err(LoadError::Corrupt(_))
+    ));
+}

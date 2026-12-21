@@ -72,7 +72,7 @@ fn valid_tables(dict: &Dictionary, path: &Path) -> bool {
     let Ok(mut file) = File::open(path.join("dict.valsidx")) else {
         return false;
     };
-    if count == 0 || index.len() % 4 != 0
+    if count == 0 || !index.len().is_multiple_of(4)
         || count.checked_mul(10) != Some(table.vals_data.len()) // u32 id + three 16-bit fields
         || file.seek(SeekFrom::End(-4)).is_err() || file.read_exact(&mut last).is_err()
         || u32::from_le_bytes(last) as usize != count
@@ -87,8 +87,12 @@ pub fn unload() {
 }
 
 pub fn read_lines(texts: &[String], cancel: &Cancel) -> Vec<Option<LineReadingOut>> {
+    with_engine(|engine| crate::read_lines_with(texts, cancel, |line| read_line(line, engine)))
+}
+
+fn with_engine<T>(batch: impl FnOnce(Option<&Segmenter>) -> T) -> T {
     let engine = ENGINE.read().unwrap_or_else(|e| e.into_inner());
-    crate::read_lines_with(texts, cancel, |line| read_line(line, engine.as_ref()))
+    batch(engine.as_ref())
 }
 
 fn kanji(c: char) -> bool {
@@ -214,4 +218,36 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
         text: Some(text),
         segments,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::{channel, RecvTimeoutError};
+    use std::time::Duration;
+
+    #[test]
+    fn unload_waits_between_lines_of_one_batch() {
+        let (started, start) = channel();
+        let (finished, finish) = channel();
+        let worker = with_engine(|engine| {
+            assert!(read_line("あ", engine).is_some());
+            let worker = std::thread::spawn(move || {
+                started.send(()).expect("started");
+                unload();
+                finished.send(()).expect("finished");
+            });
+            start.recv().expect("unload thread running");
+            assert_eq!(
+                finish.recv_timeout(Duration::from_millis(100)),
+                Err(RecvTimeoutError::Timeout)
+            );
+            assert!(read_line("い", engine).is_some());
+            worker
+        });
+        finish
+            .recv_timeout(Duration::from_secs(5))
+            .expect("unlocked");
+        worker.join().expect("unload completed");
+    }
 }
