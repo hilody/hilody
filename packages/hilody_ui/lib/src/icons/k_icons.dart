@@ -95,6 +95,9 @@ abstract final class KIcons {
 
   /// Lyrics without time marks (the note line above plain lyrics).
   static const IconData lyricsNote = FluentIcons.note_24_regular;
+
+  /// On-device dictionary for kanji/hanzi transliteration.
+  static const IconData dictionary = FluentIcons.book_24_regular;
   static const IconData sleepTimer = FluentIcons.timer_24_regular;
   static const IconData sleepTimerActive = FluentIcons.timer_24_filled;
 

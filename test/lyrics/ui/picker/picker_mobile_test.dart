@@ -55,7 +55,14 @@ void main() {
     portraitHeight: 800,
     landscapeHeight: 392,
     open: (tester, size) async {
-      await _open(tester, size: size);
+      await openPicker(
+        tester,
+        size: size,
+        script: _script(),
+        overrides: _sources(),
+        withBack: false,
+      );
+      await settle(tester);
     },
   );
 

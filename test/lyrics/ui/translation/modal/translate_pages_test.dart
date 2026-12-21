@@ -328,11 +328,7 @@ void main() {
     testWidgets('closing with the note typed saves it', (tester) async {
       final host = await _openTune(tester);
       await tester.enterText(find.byType(TextField), 'ghi nhớ');
-      await tester.tap(
-        find
-            .byWidgetPredicate((w) => w is KIconButton && w.tooltip == 'Close')
-            .last,
-      );
+      await tester.tap(find.byType(KSheetBackHeader));
       await host.settle(tester);
       expect(host.calls, ['note:ghi nhớ']);
     });

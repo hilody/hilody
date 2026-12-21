@@ -1,3 +1,4 @@
+import '../../../foundation/text/unsafe_text.dart' show hasUnpairedSurrogate;
 import '../../../plugins/domain/package/text_clean.dart';
 
 import '../../domain/contract/contract_limits.dart';

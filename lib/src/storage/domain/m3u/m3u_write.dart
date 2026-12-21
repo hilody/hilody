@@ -1,4 +1,4 @@
-import 'm3u_text.dart';
+import '../../../foundation/text/unsafe_text.dart';
 
 /// One entry to write. [path] is the line as it should appear (absolute, or
 /// already relative to the target folder). A null [title] writes the path
@@ -30,7 +30,9 @@ M3uWriteResult writeM3u(List<M3uWriteItem> items) {
   for (final item in items) {
     final path = item.path;
     if (path.trim().isEmpty ||
-        path.contains('\n') || path.contains('\r') || path.contains('\u0000')) {
+        path.contains('\n') ||
+        path.contains('\r') ||
+        path.contains('\u0000')) {
       skipped++;
       continue;
     }
@@ -47,7 +49,8 @@ M3uWriteResult writeM3u(List<M3uWriteItem> items) {
   return (text: out.toString(), skipped: skipped);
 }
 
-String _oneLine(String text) => text.replaceAll(m3uUnsafeTextChars, ' ').trim();
+String _oneLine(String text) =>
+    text.replaceAll(unsafeControlAndBidiChars, ' ').trim();
 
 String _safeLine(String path) {
   if (path.startsWith('/')) return path;

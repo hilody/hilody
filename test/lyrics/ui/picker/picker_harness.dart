@@ -245,7 +245,7 @@ class OpenedPicker {
   final GoRouter router;
   final SearchScript script;
 
-  /// What the open button's callbacks recorded ("back", "use:...").
+  /// Returns to the invoking screen after a user dismissal.
   final List<String> log;
 
   String get location =>
@@ -298,12 +298,28 @@ Future<OpenedPicker> openPicker(
         builder: (context, _) => Scaffold(
           body: Center(
             child: TextButton(
-              onPressed: () => showLyricsPicker(
-                context,
-                const TrackId(1),
-                followsPlaying: true,
-                onBack: withBack ? () => log.add('back') : null,
-              ),
+              onPressed: () async {
+                var changed = false;
+                var navigating = false;
+                final subscription = container.listen(
+                  _playing,
+                  (_, _) => changed = true,
+                );
+                try {
+                  final picked = await showLyricsPicker(
+                    context,
+                    const TrackId(1),
+                    followsPlaying: true,
+                    stacked: withBack,
+                    onNavigate: () => navigating = true,
+                  );
+                  if (withBack && picked == null && !changed && !navigating) {
+                    log.add('back');
+                  }
+                } finally {
+                  subscription.close();
+                }
+              },
               child: const Text('open'),
             ),
           ),

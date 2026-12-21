@@ -517,35 +517,41 @@ void main() {
           expect(find.text('store lyrics'), findsOneWidget);
         });
 
-        testWidgets('the search row opens the picker and ← comes back', (
-          tester,
-        ) async {
-          final m = await openModal(
-            tester,
-            const LyricsNone(),
-            overrides: [
-              ...onlineUiOverrides(sources: _sources),
-              ...pickerOverrides(),
-            ],
-            size: size,
-          );
-          expect(find.text('Coming soon'), findsNWidgets(2));
-          await tester.tap(find.text('Find lyrics online…'));
-          await tester.pumpAndSettle(const Duration(milliseconds: 100));
-          expect(find.byType(LyricsForTrackBody), findsNothing);
-          expect(find.text('Choose lyrics'), findsOneWidget);
-          await tester.tap(
-            find.byWidgetPredicate(
-              (w) =>
-                  w is KIconButton &&
-                  w.tooltip == 'Back to Lyrics for this song',
-            ),
-          );
-          await tester.pumpAndSettle(const Duration(milliseconds: 100));
-          expect(find.text('Choose lyrics'), findsNothing);
-          expect(find.byType(LyricsForTrackBody), findsOneWidget);
-          expect(m.choices.calls, isEmpty);
-        });
+        testWidgets(
+          'the search row stacks the picker over the modal and ← comes back',
+          (tester) async {
+            final m = await openModal(
+              tester,
+              const LyricsNone(),
+              overrides: [
+                ...onlineUiOverrides(sources: _sources),
+                ...pickerOverrides(),
+              ],
+              size: size,
+            );
+            expect(find.text('Coming soon'), findsNWidgets(2));
+            await tester.tap(find.text('Find lyrics online…'));
+            await tester.pumpAndSettle(const Duration(milliseconds: 100));
+            expect(find.byType(LyricsForTrackBody), findsOneWidget);
+            expect(find.text('Choose lyrics'), findsOneWidget);
+            final dimBarriers = tester
+                .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+                .where((b) => (b.color?.a ?? 0) > 0.01)
+                .toList();
+            expect(dimBarriers, hasLength(1));
+            await tester.tap(
+              find.byWidgetPredicate(
+                (w) =>
+                    w is KIconButton &&
+                    w.tooltip == 'Back to Lyrics for this song',
+              ),
+            );
+            await tester.pumpAndSettle(const Duration(milliseconds: 100));
+            expect(find.text('Choose lyrics'), findsNothing);
+            expect(find.byType(LyricsForTrackBody), findsOneWidget);
+            expect(m.choices.calls, isEmpty);
+          },
+        );
       });
 
       testWidgets('auto search off: "Turn on auto search" switches it on', (

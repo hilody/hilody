@@ -42,6 +42,7 @@ class PickerMobile extends ConsumerWidget {
     }
 
     return KSheetPinnedLayout(
+      dataVersion: view,
       header: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -49,7 +50,7 @@ class PickerMobile extends ConsumerWidget {
           PickerHeader(
             title: l10n.lyricsPickerTitle,
             backTooltip: l10n.lyricsPickerBack,
-            onBack: actions.back,
+            onBack: actions.showBack ? actions.back : null,
             onClose: () => actions.close(),
           ),
           PickerSearchBar(trackId: trackId),

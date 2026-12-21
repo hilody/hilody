@@ -2,8 +2,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/text/unsafe_text.dart';
 import '../../../storage/domain/m3u/m3u_limits.dart';
-import '../../../storage/domain/m3u/m3u_text.dart';
 import '../../data/m3u/m3u_results.dart';
 
 /// Most lines listed under one group; the rest is counted.
@@ -185,7 +185,7 @@ class _Group extends StatelessWidget {
 /// shown as spaces (a line from a file must not hide or reorder what it says),
 /// cut to [m3uReportLineMaxLength] graphemes with an ellipsis.
 String cleanReportLine(String raw) {
-  final clean = raw.replaceAll(m3uUnsafeTextChars, ' ').trim();
+  final clean = raw.replaceAll(unsafeControlAndBidiChars, ' ').trim();
   final chars = clean.characters;
   if (chars.length <= m3uReportLineMaxLength) return clean;
   return '${chars.take(m3uReportLineMaxLength)}…';

@@ -103,7 +103,6 @@ void main() {
   testWidgets('soon rows are inert and marked coming soon', (tester) async {
     final h = await _open(tester);
     const soon = [
-      'Transliteration',
       'Keep the screen on',
       'Save found lyrics as .lrc',
       'Lyrics on the lock screen and notification',
@@ -116,7 +115,7 @@ void main() {
       expect(row.onTap, isNull, reason: title);
     }
     expect(find.text('Coming soon'), findsNWidgets(soon.length));
-    await tester.tap(find.text('Transliteration'));
+    await tester.tap(find.text('Keep the screen on'));
     await tester.pumpAndSettle();
     expect(find.byType(SelectionRow), findsNothing);
     expect(h.store.read('lyrics.font_scale'), isNull);

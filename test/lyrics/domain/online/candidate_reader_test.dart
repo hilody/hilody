@@ -253,6 +253,50 @@ void main() {
       expect(body.plain, 'a\nbcd');
     });
 
+    test('lone CR becomes LF instead of collapsing lines', () {
+      final plain = read({'data': 'first line\rsecond line'})!;
+      expect(plain.plain, 'first line\nsecond line');
+
+      final synced = read({'data': '[00:01.00] one\r[00:02.00] two'})!;
+      expect(synced.syncedLrc, '[00:01.00] one\n[00:02.00] two');
+
+      final inline = _search([
+        {'id': '1', 'title': 'a', 'artist': 'b', 'lyrics': 'one\rtwo'},
+      ]);
+      expect(inline.candidates.single.body!.plain, 'one\ntwo');
+    });
+
+    test(
+      'S5: search preserves C1 and direction marks in labels and lyrics',
+      () {
+        const text = 'a\u0080\u0085\u009F\u200E\u200F\u061Cb';
+        final candidate = _search([
+          {
+            'id': '1',
+            'title': text,
+            'artist': text,
+            'lyrics': '$text\u2028x\u2029y',
+          },
+        ]).candidates.single;
+        expect(candidate.title, text);
+        expect(candidate.artist, text);
+        expect(candidate.body!.plain, '$text\nx\ny');
+      },
+    );
+
+    test('S5: bidi overrides are stripped while C1, LRM/RLM/ALM, '
+        'line separators as LF, and ZWJ emoji survive in lyrics', () {
+      final body = read({
+        'data': 'a\u0085b\u202Ec\u2066d\u200Ee\u200Ff\u061Cg\u2028h\u2029i 👨‍👩‍👧‍👦',
+      })!;
+      expect(body.plain, 'a\u0085bcd\u200Ee\u200Ff\u061Cg\nh\ni 👨‍👩‍👧‍👦');
+
+      // Arabic lyrics containing RLM keep RLM intact.
+      const arabicWithRlm = 'مرحبا\u200F!\nالعالم\u200F';
+      final arabic = read({'data': arabicWithRlm})!;
+      expect(arabic.plain, arabicWithRlm);
+    });
+
     test('a missing or unknown type is detected from a stamp', () {
       expect(read({'data': '[01:02.30] x'})!.syncedLrc, '[01:02.30] x');
       expect(

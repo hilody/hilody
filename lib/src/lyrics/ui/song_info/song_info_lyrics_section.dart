@@ -117,6 +117,7 @@ class SongInfoLyricsSection extends ConsumerWidget {
       context,
       FullLyricsData(
         lyrics: lyrics,
+        trackId: TrackId(trackId),
         songTitle: facts?.title ?? '',
         song: [
           facts?.title,

@@ -28,6 +28,7 @@ Future<PickedLyrics?> showPickerPreviewPage(
   useRootNavigator: true,
   fixedHeight: true,
   maxHeightFraction: 1,
+  stacked: true,
   builder: (_) => PickerPreviewPage(
     trackId: trackId,
     resultRef: ref,

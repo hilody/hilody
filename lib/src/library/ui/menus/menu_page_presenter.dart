@@ -32,9 +32,10 @@ typedef MenuPageBuilder =
 /// failure is logged and shown as a toast (`ItemGoneException` says the item
 /// is not found, any other the menu could not load). [cleanup] runs once the
 /// menu is logically done, or when it was never shown: it cancels backing
-/// subscriptions (DB or provider listeners). [onMenuDisposed] runs once the
-/// menu route actually leaves the overlay (or immediately if it was never
-/// pushed), so live [ValueListenable]s stay valid through the exit animation.
+/// subscriptions (DB or provider listeners). [onMenuDisposed] runs once after
+/// **both** logical completion ([cleanup]) and route unmount from the overlay
+/// (or immediately if the route was never pushed), so live [ValueListenable]s
+/// stay valid through the exit animation and are disposed with no leak.
 Future<void> presentMenuPage(
   BuildContext context,
   MenuPageBuilder build, {
@@ -42,28 +43,50 @@ Future<void> presentMenuPage(
   VoidCallback? cleanup,
   VoidCallback? onMenuDisposed,
 }) async {
+  var logicDone = false;
+  var routeDisposed = false;
   var menuDisposedFired = false;
-  void fireMenuDisposed() {
-    if (menuDisposedFired) return;
+  void fireDisposedIfReady() {
+    if (menuDisposedFired || !logicDone || !routeDisposed) return;
     menuDisposedFired = true;
     onMenuDisposed?.call();
   }
 
-  if (_loading) {
+  void finishLogic() {
+    if (logicDone) return;
+    logicDone = true;
     cleanup?.call();
-    fireMenuDisposed();
+    fireDisposedIfReady();
+  }
+
+  void markRouteDisposed() {
+    if (routeDisposed) return;
+    routeDisposed = true;
+    fireDisposedIfReady();
+  }
+
+  void abortBeforePush() {
+    finishLogic();
+    markRouteDisposed();
+  }
+
+  if (_loading) {
+    abortBeforePush();
     return;
   }
   final BuildContext root;
   final ProviderContainer container;
   final AppLocalizations l10n;
+  final bool overSheet;
+  final ModalRoute<dynamic>? invokingRoute;
   try {
+    overSheet = kRouteIsSheet(context);
+    invokingRoute = ModalRoute.of(context);
     root = Navigator.of(context, rootNavigator: true).context;
     container = ProviderScope.containerOf(context, listen: false);
     l10n = AppLocalizations.of(context);
   } catch (_) {
-    cleanup?.call();
-    fireMenuDisposed();
+    abortBeforePush();
     rethrow;
   }
   _loading = true;
@@ -73,20 +96,19 @@ Future<void> presentMenuPage(
     final built = await build(container, root);
     page = built.$1;
     runner = built.$2;
-    if (!root.mounted) {
-      cleanup?.call();
-      fireMenuDisposed();
+    if (!root.mounted ||
+        (invokingRoute != null &&
+            (!invokingRoute.isActive || !invokingRoute.isCurrent))) {
+      abortBeforePush();
       return;
     }
   } on ItemGoneException catch (e) {
-    cleanup?.call();
-    fireMenuDisposed();
+    abortBeforePush();
     _log.info('menu of an item that is gone: $e');
     if (root.mounted) showAppSnackBar(root, l10n.libraryNotFoundMessage);
     return;
   } on Object catch (e, s) {
-    cleanup?.call();
-    fireMenuDisposed();
+    abortBeforePush();
     _log.warning('opening a menu failed', e, s);
     if (root.mounted) showAppSnackBar(root, l10n.libraryMenuLoadFailed);
     return;
@@ -99,12 +121,13 @@ Future<void> presentMenuPage(
       root: page,
       backTooltip: l10n.libraryMenuBack,
       viaKeyboard: viaKeyboard,
-      onDisposed: fireMenuDisposed,
+      stacked: overSheet,
+      onDisposed: markRouteDisposed,
     );
     // A row's action starts as the menu closes; wait for a caller's own
     // action (a dialog) to finish before the future completes.
     await runner.settled();
   } finally {
-    cleanup?.call();
+    finishLogic();
   }
 }

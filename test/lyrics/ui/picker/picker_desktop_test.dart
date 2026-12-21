@@ -187,6 +187,7 @@ void main() {
       tester,
       script: _script(),
       overrides: _sources(),
+      withBack: false,
       size: desktopSize,
     );
     await settle(tester);

@@ -348,4 +348,121 @@ void main() {
       });
     }
   }
+
+  for (final (kind, spec, tooltip) in kinds) {
+    testWidgets(
+      '1a mobile $kind: cover opens stacked (receding parent, 1 scrim), swipe-down returns to menu, Save closes both',
+      (tester) async {
+        final context = await pumpHost(tester, const Size(412, 915));
+        final base = routes.live.length;
+        unawaited(openMenu(context, (container, env) async => spec()));
+        await pumpMenu(tester);
+        final menuWidthBefore = tester.getSize(find.byType(BottomSheet)).width;
+
+        await tester.tap(byIconButton(tooltip));
+        await pumpMenu(tester);
+        expect(find.byType(CoverDialog), findsOneWidget);
+        expect(routes.live.length, base + 2);
+
+        // Single non-zero scrim (child barrier has alpha 0).
+        final dimBarriers = tester
+            .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+            .where((b) => (b.color?.a ?? 0) > 0.01)
+            .toList();
+        expect(dimBarriers, hasLength(1));
+
+        // Parent sheet receded to ~0.9 scale (Mochy).
+        final menuBox = tester.renderObject<RenderBox>(
+          find.byType(BottomSheet).first,
+        );
+        final tl = menuBox.localToGlobal(Offset.zero);
+        final tr = menuBox.localToGlobal(Offset(menuBox.size.width, 0));
+        expect(
+          (tr.dx - tl.dx) / menuWidthBefore,
+          closeTo(KModal.sheetRecedeScale, 0.02),
+        );
+
+        // Dragging the cover sheet's top grip down closes only the cover sheet.
+        final coverTop = tester.getTopLeft(find.byType(BottomSheet).last);
+        final coverWidth = tester.getSize(find.byType(BottomSheet).last).width;
+        await tester.flingFrom(
+          Offset(coverTop.dx + coverWidth / 2, coverTop.dy + 12),
+          const Offset(0, 400),
+          1200,
+        );
+        await pumpMenu(tester);
+        expect(find.byType(CoverDialog), findsNothing);
+        expect(find.byType(MenuHeaderView), findsOneWidget);
+        expect(routes.live.length, base + 1);
+
+        // Reopen cover, pick an image and Save: both sheets close, 1 save.
+        await tester.tap(byIconButton(tooltip));
+        await pumpMenu(tester);
+        final image = pickedFile(dir, 'saved_$kind.png');
+        cover.sizes[image.file.path] = (w: 100, h: 100);
+        picker.next = image;
+        await tester.tap(find.textContaining('Choose image'));
+        await pumpUntil(
+          tester,
+          () => cover.previews.isNotEmpty,
+          what: 'the picked image is read',
+        );
+        await pumpMenu(tester);
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await pumpUntil(
+          tester,
+          () => cover.changes.isNotEmpty,
+          what: 'save completed',
+        );
+        await pumpMenu(tester);
+        expect(cover.changes, hasLength(1));
+        expect(find.byType(CoverDialog), findsNothing);
+        expect(find.byType(MenuHeaderView), findsNothing);
+        expect(routes.live.length, base);
+      },
+    );
+  }
+
+  testWidgets(
+    '1a desktop album: cover opens Type B over menu dialog (0.95 scale, surfaceContainerHighest, 1 scrim)',
+    (tester) async {
+      final context = await pumpHost(tester, const Size(1400, 900));
+      final scheme = Theme.of(context).colorScheme;
+      unawaited(openMenu(context, (container, env) async => albumSpec()));
+      await pumpMenu(tester);
+
+      await tester.tap(byIconButton('Edit album cover'));
+      await pumpMenu(tester);
+      expect(find.byType(CoverDialog), findsOneWidget);
+
+      final dimBarriers = tester
+          .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+          .where((b) => (b.color?.a ?? 0) > 0.01)
+          .toList();
+      expect(dimBarriers, hasLength(1));
+
+      final menuDialog = tester.widget<Dialog>(
+        find.ancestor(
+          of: find.byType(MenuHeaderView),
+          matching: find.byType(Dialog),
+        ),
+      );
+      expect(
+        menuDialog.backgroundColor,
+        equals(KModal.dialogRecedeSurface(scheme)),
+      );
+      final menuTransform = tester.widget<Transform>(
+        find
+            .ancestor(
+              of: find.byType(MenuHeaderView),
+              matching: find.byType(Transform),
+            )
+            .first,
+      );
+      expect(
+        menuTransform.transform.storage[0],
+        closeTo(KModal.dialogRecedeScale, 0.001),
+      );
+    },
+  );
 }

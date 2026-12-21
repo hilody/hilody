@@ -1,0 +1,670 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
+import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
+import 'package:hilody/src/lyrics/state/reading/reading_prefs_provider.dart';
+import 'package:hilody/src/lyrics/state/reading/reading_settings.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_body.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_card_lines.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_credit_line.dart';
+import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
+import 'package:hilody/src/lyrics/ui/plain_lyrics_view.dart';
+import 'package:hilody/src/lyrics/ui/song_info/full_lyrics_lines.dart';
+import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/text/domain/dict_status.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/romanizer.dart';
+import 'package:hilody/src/text/domain/ruby_span.dart';
+import 'package:hilody/src/text/state/text_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../support/memory_settings_store.dart';
+import '../lyrics_ui_host.dart';
+import '../translation/translation_ui_host.dart';
+
+class _MapRomanizer implements Romanizer {
+  const _MapRomanizer(this.entries);
+
+  final Map<String, LineReading> entries;
+
+  @override
+  Future<Map<String, LineReading>> read(
+    List<String> texts,
+    ReadingLang lang, {
+    CancelToken? cancel,
+  }) async => {
+    for (final t in texts)
+      if (entries.containsKey(t)) t: entries[t]!,
+  };
+}
+
+class _RecordingDictCatalog implements DictCatalog {
+  _RecordingDictCatalog({this.status = const DictNotDownloaded()});
+
+  final DictStatus status;
+  final downloaded = <ReadingLang>[];
+
+  @override
+  DictStatus statusOf(ReadingLang lang) => status;
+
+  @override
+  Stream<DictStatus> watch(ReadingLang lang) => Stream.value(status);
+
+  @override
+  Future<void> download(ReadingLang lang) async {
+    downloaded.add(lang);
+  }
+
+  @override
+  Future<void> cancel(ReadingLang lang) async {}
+
+  @override
+  Future<void> remove(ReadingLang lang) async {}
+}
+
+const _jaLine1 = '夜空に光る星';
+const _jaLine2 = '君の声が聞こえる';
+const _zhLine = '月亮照亮小路';
+const _koLine = '별이 빛나는 밤';
+
+final _sampleMap = <String, LineReading>{
+  _jaLine1: const LineReading(
+    ruby: [
+      RubySpan(start: 0, end: 2, text: 'よぞら'),
+      RubySpan(start: 3, end: 4, text: 'ひか'),
+      RubySpan(start: 5, end: 6, text: 'ほし'),
+    ],
+    text: 'yozora ni hikaru hoshi',
+  ),
+  _jaLine2: const LineReading(
+    ruby: [
+      RubySpan(start: 0, end: 1, text: 'きみ'),
+      RubySpan(start: 2, end: 3, text: 'こえ'),
+      RubySpan(start: 4, end: 5, text: 'き'),
+    ],
+    text: 'kimi no koe ga kikoeru',
+  ),
+  _zhLine: const LineReading(
+    ruby: [
+      RubySpan(start: 0, end: 1, text: 'yuè'),
+      RubySpan(start: 1, end: 2, text: 'liang'),
+    ],
+    text: 'yuèliang zhàoliàng xiǎo lù',
+  ),
+  _koLine: const LineReading(text: 'byeori binnaneun bam'),
+};
+
+Lyrics _jaSynced() => const Lyrics(
+  lines: [
+    LyricLine(Duration(seconds: 0), _jaLine1),
+    LyricLine(Duration(seconds: 4), _jaLine2),
+  ],
+  synced: true,
+  origin: LyricsOrigin.lrc,
+);
+
+void main() {
+  group('transliteration display across lyrics surfaces', () {
+    testWidgets('shows ruby above kanji and hides it when toggled off', (
+      tester,
+    ) async {
+      final host = LyricsUiHost(
+        lyrics: LyricsShown(_jaSynced()),
+        line: 0,
+        extra: [romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap))],
+      );
+
+      await host.pump(
+        tester,
+        const LyricsBody(surface: KLyricsSurface.screen),
+        size: const Size(390, 844),
+      );
+      await tester.pumpAndSettle();
+
+      // Ruby sits directly above its base kanji, and romaji sits below.
+      final rubyRect = tester.getRect(find.text('よぞら'));
+      final baseRect = tester.getRect(find.text('夜空'));
+      final romajiRect = tester.getRect(find.text('yozora ni hikaru hoshi'));
+      expect(rubyRect.bottom, lessThanOrEqualTo(baseRect.top + 0.5));
+      expect(romajiRect.top, greaterThanOrEqualTo(baseRect.bottom));
+
+      // Turning transliteration off removes both ruby and romaji.
+      await host.container.read(readingEnabledProvider.notifier).set(false);
+      await tester.pumpAndSettle();
+
+      expect(find.text('よぞら'), findsNothing);
+      expect(find.text('yozora ni hikaru hoshi'), findsNothing);
+      expect(find.text(_jaLine1), findsOneWidget);
+    });
+
+    testWidgets('respects per-language styles on mobile and desktop layouts', (
+      tester,
+    ) async {
+      const zhLyrics = Lyrics(
+        lines: [LyricLine(Duration.zero, _zhLine)],
+        synced: false,
+        origin: LyricsOrigin.lrc,
+      );
+      final host = LyricsUiHost(
+        lyrics: LyricsShown(zhLyrics),
+        extra: [romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap))],
+      );
+
+      // Linux/desktop width (>= 1200) with desktop tab surface.
+      await host.pump(
+        tester,
+        const LyricsBody(surface: KLyricsSurface.tab),
+        size: const Size(1280, 800),
+      );
+      await tester.pumpAndSettle();
+
+      // Default zh style is pinyinUnder: line shown, ruby hidden.
+      expect(find.text('yuèliang zhàoliàng xiǎo lù'), findsOneWidget);
+      expect(find.text('yuè'), findsNothing);
+
+      // Switch zh style to pinyinBoth: both ruby and line appear.
+      await host.container
+          .read(readingZhStyleProvider.notifier)
+          .set(ZhReadingStyle.pinyinBoth);
+      await tester.pumpAndSettle();
+      expect(find.text('yuè'), findsOneWidget);
+      expect(find.text('yuèliang zhàoliàng xiǎo lù'), findsOneWidget);
+
+      // Switch zh style to pinyinAbove: ruby stays, line hides.
+      await host.container
+          .read(readingZhStyleProvider.notifier)
+          .set(ZhReadingStyle.pinyinAbove);
+      await tester.pumpAndSettle();
+      expect(find.text('yuè'), findsOneWidget);
+      expect(find.text('yuèliang zhàoliàng xiǎo lù'), findsNothing);
+    });
+
+    testWidgets(
+      'Thay dòng places small original, reading line, then main translation without ruby',
+      (tester) async {
+        const translationText = 'Ngôi sao sáng trên bầu trời đêm';
+        final host = LyricsUiHost(
+          lyrics: LyricsShown(_jaSynced()),
+          line: 0,
+          extra: [
+            romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap)),
+            ...translationOverrides(),
+          ],
+        );
+        host.container
+            .read(viewBox.notifier)
+            .set(readyView({_jaLine1: translationText}));
+        await turnTranslationOn(host.container, replace: true);
+
+        await host.pump(
+          tester,
+          const LyricsBody(surface: KLyricsSurface.screen),
+          size: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+
+        // No furigana over the small original in Thay dòng.
+        expect(find.text('よぞら'), findsNothing);
+
+        final origRect = tester.getRect(find.text(_jaLine1));
+        final romajiRect = tester.getRect(find.text('yozora ni hikaru hoshi'));
+        final trRect = tester.getRect(find.text(translationText));
+        expect(romajiRect.top, greaterThanOrEqualTo(origRect.bottom - 1));
+        expect(trRect.top, greaterThanOrEqualTo(romajiRect.bottom - 1));
+
+        // Small original and reading line share the same font size in Thay dòng.
+        final origStyle = tester
+            .widget<AnimatedDefaultTextStyle>(
+              find
+                  .ancestor(
+                    of: find.text(_jaLine1),
+                    matching: find.byType(AnimatedDefaultTextStyle),
+                  )
+                  .first,
+            )
+            .style;
+        final romajiStyle = tester
+            .widget<AnimatedDefaultTextStyle>(
+              find
+                  .ancestor(
+                    of: find.text('yozora ni hikaru hoshi'),
+                    matching: find.byType(AnimatedDefaultTextStyle),
+                  )
+                  .first,
+            )
+            .style;
+        expect(romajiStyle.fontSize, origStyle.fontSize);
+      },
+    );
+
+    testWidgets(
+      'renders reading line on NowPlayingLyricLine in normal and Thay dòng modes',
+      (tester) async {
+        const translationText = 'Star shining in the night sky';
+        final host = LyricsUiHost(
+          lyrics: LyricsShown(_jaSynced()),
+          line: 0,
+          extra: [
+            romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap)),
+            ...translationOverrides(),
+          ],
+        );
+        host.container
+            .read(viewBox.notifier)
+            .set(readyView({_jaLine1: translationText}));
+        await turnTranslationOn(host.container, replace: true);
+
+        await host.pump(
+          tester,
+          NowPlayingLyricLine(onOpenLyrics: () {}),
+          size: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+
+        // No furigana in the compact Now Playing line; original -> romaji -> translation.
+        expect(find.text('よぞら'), findsNothing);
+        final origRect = tester.getRect(find.text(_jaLine1));
+        final romRect = tester.getRect(find.text('yozora ni hikaru hoshi'));
+        final trRect = tester.getRect(find.text(translationText));
+        expect(romRect.top, greaterThanOrEqualTo(origRect.bottom - 1));
+        expect(trRect.top, greaterThanOrEqualTo(romRect.bottom - 1));
+      },
+    );
+
+    testWidgets(
+      'omits ruby on LyricsCard and keeps height stable between ruby and non-ruby lines',
+      (tester) async {
+        const kanaLine = 'さよなら また あした';
+        const mixedLyrics = Lyrics(
+          lines: [
+            LyricLine(Duration(seconds: 0), _jaLine1),
+            LyricLine(Duration(seconds: 4), kanaLine),
+            LyricLine(Duration(seconds: 8), _jaLine2),
+          ],
+          synced: true,
+          origin: LyricsOrigin.lrc,
+        );
+        final host = LyricsUiHost(
+          lyrics: LyricsShown(mixedLyrics),
+          line: 0,
+          extra: [
+            romanizerProvider.overrideWithValue(
+              _MapRomanizer({
+                ..._sampleMap,
+                kanaLine: const LineReading(text: 'sayonara mata ashita'),
+              }),
+            ),
+          ],
+        );
+
+        await host.pump(
+          tester,
+          LyricsCard(onOpen: () {}),
+          size: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+
+        // Card keeps the reading line and omits ruby annotations.
+        expect(find.text('よぞら'), findsNothing);
+        expect(find.text(_jaLine1), findsOneWidget);
+        expect(find.text('yozora ni hikaru hoshi'), findsOneWidget);
+        final heightOnRubyLine = tester
+            .getSize(find.byType(CardSyncedLines))
+            .height;
+
+        // Moving to a kana-only line without ruby keeps the exact card height.
+        host.setLine(1);
+        await tester.pumpAndSettle();
+        expect(find.text('sayonara mata ashita'), findsOneWidget);
+        final heightOnKanaLine = tester
+            .getSize(find.byType(CardSyncedLines))
+            .height;
+        expect(heightOnKanaLine, heightOnRubyLine);
+      },
+    );
+
+    testWidgets(
+      'shows dictionary download prompt once, invokes callback, and dismisses',
+      (tester) async {
+        final catalog = _RecordingDictCatalog();
+        ReadingLang? tappedLang;
+        final host = LyricsUiHost(
+          lyrics: LyricsShown(_jaSynced()),
+          line: 0,
+          extra: [dictCatalogProvider.overrideWithValue(catalog)],
+        );
+
+        await host.pump(
+          tester,
+          SyncedLyricsView(
+            lyrics: _jaSynced(),
+            lineSize: 25,
+            sidePadding: 24,
+            viewportHeight: 600,
+            dim: LyricsDim.light,
+            align: LyricsAlign.start,
+            autoReturn: LyricsAutoReturn.off,
+            trackId: const TrackId(1),
+            onDownloadDict: (lang) => tappedLang = lang,
+          ),
+          size: const Size(390, 844),
+          textScale: 2.0,
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.text(
+            'Kanji has no reading yet: Japanese dictionary not downloaded',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Download'));
+        await tester.pump();
+        expect(tappedLang, ReadingLang.ja);
+
+        await tester.tap(find.text('Dismiss'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Kanji has no reading yet: Japanese dictionary not downloaded',
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'LyricsDictPrompt stays on one row on mobile at 1.0x and stacks buttons at 2.0x',
+      (tester) async {
+        const noticeText =
+            'Kanji has no reading yet: Japanese dictionary not downloaded';
+        final catalog = _RecordingDictCatalog();
+        final host = LyricsUiHost(
+          lyrics: LyricsShown(_jaSynced()),
+          line: 0,
+          extra: [dictCatalogProvider.overrideWithValue(catalog)],
+        );
+
+        Widget buildView() => SyncedLyricsView(
+          lyrics: _jaSynced(),
+          lineSize: 25,
+          sidePadding: 24,
+          viewportHeight: 600,
+          dim: LyricsDim.light,
+          align: LyricsAlign.start,
+          autoReturn: LyricsAutoReturn.off,
+          trackId: const TrackId(1),
+        );
+
+        // Mobile at 1.0x: message and buttons share a single row.
+        await host.pump(
+          tester,
+          buildView(),
+          size: const Size(390, 844),
+          textScale: 1.0,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final msg1 = tester.getRect(find.text(noticeText));
+        final dismiss1 = tester.getRect(find.text('Dismiss'));
+        final download1 = tester.getRect(find.text('Download'));
+        expect(dismiss1.left, greaterThanOrEqualTo(msg1.right - 0.5));
+        expect(download1.left, greaterThanOrEqualTo(dismiss1.right - 0.5));
+        expect(dismiss1.top, lessThan(msg1.bottom));
+        expect(dismiss1.bottom, greaterThan(msg1.top));
+
+        // Mobile at 2.0x: large text stacks buttons under the message without
+        // overflow.
+        await host.pump(
+          tester,
+          buildView(),
+          size: const Size(390, 844),
+          textScale: 2.0,
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        final msg2 = tester.getRect(find.text(noticeText));
+        final dismiss2 = tester.getRect(find.text('Dismiss'));
+        final download2 = tester.getRect(find.text('Download'));
+        expect(dismiss2.top, greaterThanOrEqualTo(msg2.bottom - 1.0));
+        expect(download2.top, greaterThanOrEqualTo(msg2.bottom - 1.0));
+      },
+    );
+
+    testWidgets(
+      'renders reading credit line for engine, plugin, and combined',
+      (tester) async {
+        Future<void> pumpCredit(ReadingSource source, Locale locale) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              locale: locale,
+              theme: buildHilodyTheme(brightness: Brightness.dark),
+              localizationsDelegates: [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: LyricsCreditLine(readingSource: source, centered: false),
+              ),
+            ),
+          );
+        }
+
+        await pumpCredit(
+          const EngineReadingSource(engineVersion: 'on-device'),
+          const Locale('vi'),
+        );
+        expect(find.text('Phiên âm trên máy'), findsOneWidget);
+
+        await pumpCredit(
+          const PluginReadingSource(
+            installId: 'netease',
+            pluginName: 'NetEase',
+          ),
+          const Locale('vi'),
+        );
+        expect(find.text('Phiên âm bởi NetEase'), findsOneWidget);
+
+        await pumpCredit(
+          const CombinedReadingSource(
+            plugin: PluginReadingSource(
+              installId: 'netease',
+              pluginName: 'NetEase',
+            ),
+            engine: EngineReadingSource(engineVersion: 'on-device'),
+          ),
+          const Locale('vi'),
+        );
+        expect(find.text('Phiên âm bởi NetEase + Trên máy'), findsOneWidget);
+
+        await pumpCredit(
+          const EngineReadingSource(engineVersion: 'on-device'),
+          const Locale('en'),
+        );
+        expect(find.text('Transliterated on device'), findsOneWidget);
+
+        // Inline-only readings (T10) omit the credit line entirely.
+        await pumpCredit(const InlineReadingSource(), const Locale('vi'));
+        expect(find.textContaining('Phiên âm'), findsNothing);
+        await pumpCredit(const InlineReadingSource(), const Locale('en'));
+        expect(find.textContaining('Transliterated'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'PlainLyricsView and FullLyricsLines render inline readings at 200% scale',
+      (tester) async {
+        const inlineLyrics = Lyrics(
+          lines: [LyricLine(Duration(seconds: 5), '夜空（よぞら）に光る')],
+          synced: false,
+          origin: LyricsOrigin.lrc,
+        );
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            trackReadingOverrideProvider.overrideWith(
+              (ref, id) => Stream.value(TrackReadingOverride.empty),
+            ),
+            dictCatalogProvider.overrideWithValue(
+              _RecordingDictCatalog(
+                status: const DictDownloaded(sizeBytes: 100),
+              ),
+            ),
+          ],
+        );
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              localizationsDelegates: [
+                AppLocalizations.delegate,
+                ...GlobalMaterialLocalizations.delegates,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, app) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(2.0)),
+                child: app!,
+              ),
+              home: const Scaffold(
+                body: Column(
+                  children: [
+                    Expanded(
+                      child: PlainLyricsView(
+                        lyrics: inlineLyrics,
+                        lineSize: 25,
+                        sidePadding: 24,
+                        align: LyricsAlign.start,
+                      ),
+                    ),
+                    Expanded(
+                      child: FullLyricsLines(
+                        lyrics: inlineLyrics,
+                        stamps: false,
+                        selectable: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        // Both views stripped the inline brackets and rendered ruby above 夜空,
+        // without showing a "Transliterated ..." credit line for T10-only data.
+        expect(find.text('よぞら'), findsNWidgets(2));
+        expect(find.text('夜空（よぞら）に光る'), findsNothing);
+        expect(find.textContaining('Transliterated'), findsNothing);
+        expect(find.byType(LyricsCreditLine), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'applies detected song script locale (ja, zh, ko) to lyric text and ruby',
+      (tester) async {
+        const zhLyrics = Lyrics(
+          lines: [LyricLine(Duration.zero, _zhLine)],
+          synced: false,
+          origin: LyricsOrigin.lrc,
+        );
+        const koLyrics = Lyrics(
+          lines: [LyricLine(Duration.zero, _koLine)],
+          synced: false,
+          origin: LyricsOrigin.lrc,
+        );
+
+        // 1. Japanese synced lyrics with ruby -> ja locale on base, ruby, and
+        //    even after transliteration is turned off.
+        final host = LyricsUiHost(
+          lyrics: LyricsShown(_jaSynced()),
+          line: 0,
+          extra: [
+            romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap)),
+          ],
+        );
+        await host.pump(
+          tester,
+          const LyricsBody(surface: KLyricsSurface.screen),
+          size: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<Text>(find.text('夜空')).locale, const Locale('ja'));
+        expect(
+          tester.widget<Text>(find.text('よぞら')).locale,
+          const Locale('ja'),
+        );
+
+        await host.container.read(readingEnabledProvider.notifier).set(false);
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<Text>(find.text(_jaLine1)).locale,
+          const Locale('ja'),
+        );
+
+        // 2. Chinese plain lyrics, Korean full lyrics, Japanese card & compact
+        //    sung line all carry their detected script locale.
+        await host.pump(
+          tester,
+          Column(
+            children: [
+              const Expanded(
+                child: PlainLyricsView(
+                  lyrics: zhLyrics,
+                  lineSize: 25,
+                  sidePadding: 24,
+                  align: LyricsAlign.start,
+                ),
+              ),
+              const Expanded(
+                child: FullLyricsLines(
+                  lyrics: koLyrics,
+                  stamps: false,
+                  selectable: false,
+                ),
+              ),
+              LyricsCard(onOpen: () {}),
+              NowPlayingLyricLine(onOpenLyrics: () {}),
+            ],
+          ),
+          size: const Size(390, 844),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<Text>(find.text(_zhLine)).locale,
+          const Locale('zh'),
+        );
+        expect(
+          tester.widget<Text>(find.text(_koLine)).locale,
+          const Locale('ko'),
+        );
+        final jaTexts = tester.widgetList<Text>(find.text(_jaLine1)).toList();
+        expect(jaTexts.length, 2);
+        for (final t in jaTexts) {
+          expect(t.locale, const Locale('ja'));
+        }
+      },
+    );
+  });
+}

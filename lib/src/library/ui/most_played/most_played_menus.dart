@@ -10,7 +10,6 @@ import '../../domain/history/history_models.dart';
 import '../../domain/history/history_ranges.dart';
 import '../../domain/playlists/playlist_models.dart';
 import '../../state/history/history_actions.dart';
-import '../add_to_playlist/add_to_playlist.dart';
 import '../history/history_export_rows.dart';
 import '../menus/favorite_all.dart';
 import '../menus/menu_items.dart';
@@ -112,11 +111,8 @@ MenuSpec buildMostPlayedMenu(
           icon: KIcons.playlistAdd,
           title: l10n.libraryMenuAddToPlaylist,
           enabled: enabled,
-          action: MenuAction.run(
-            (ctx) => showAddToPlaylist(
-              ctx,
-              AddToPlaylistRequest(tracks: queue.ids, sourceLabel: name),
-            ),
+          action: MenuAction.addToPlaylist(
+            AddToPlaylistRequest(tracks: queue.ids, sourceLabel: name),
           ),
         ),
         favoriteAllRow(

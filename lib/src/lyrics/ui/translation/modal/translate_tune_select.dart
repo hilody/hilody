@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../foundation/text/text_fold.dart';
 import '../../../../plugins/domain/config/config_field.dart';
+import 'translate_frame.dart';
 
 /// Lists longer than this get a search box.
 const int tuneSearchFrom = 8;
@@ -62,7 +63,9 @@ Future<void> showTuneSelect(
   required SelectField field,
   required String? selected,
   required Future<void> Function(String value) onPick,
+  TranslateModalControl? control,
 }) {
+  if (control?.isClosing == true) return Future<void>.value();
   final l10n = AppLocalizations.of(context);
   final listed = field.options;
   final options = [
@@ -107,6 +110,8 @@ Future<void> showTuneSelect(
     options: live.value.options,
     selected: selected,
     live: live,
+    stacked: true,
+    onRoutePushed: control?.registerRoute,
     confirm: (value) async {
       await onPick(value);
       return true;

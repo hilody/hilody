@@ -34,7 +34,7 @@ class OnlineSongMenuActions {
   /// Adds the song to Favorites or takes it out.
   final Future<void> Function(BuildContext context, {required bool on})
   setFavorite;
-  final Future<void> Function(BuildContext context) addToPlaylist;
+  final Future<bool> Function(BuildContext context) addToPlaylist;
   final Future<void> Function(BuildContext context) addToLibrary;
   final Future<void> Function(BuildContext context) removeFromLibrary;
   final Future<void> Function(BuildContext context, CardRef artist) goArtist;
@@ -172,7 +172,7 @@ MenuSpec buildOnlineSongMenu({
         ? null
         : (currentOn) =>
               MenuAction.run((ctx) => actions.setFavorite(ctx, on: !currentOn)),
-    playlistAction: MenuAction.run(actions.addToPlaylist),
+    playlistAction: MenuAction.runOver(actions.addToPlaylist),
     selectDisabledReason: l10n.libraryMenuBarNoSelect,
   );
 

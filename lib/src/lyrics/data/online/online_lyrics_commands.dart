@@ -10,11 +10,22 @@ import '../../domain/online/online_lyrics_ref.dart';
 import '../../domain/online/online_text.dart';
 import '../lyrics_choice_store.dart';
 import '../lyrics_parse_jobs.dart';
+import '../reading/ruby_json_codec.dart';
 import 'online_cache_store.dart';
 import 'own_source_store.dart';
 import 'pin_store.dart';
 import 'reject_store.dart';
 import 'store_result.dart';
+
+typedef PrepareLyricsPayload = Future<PreparedLyricsPayload?> Function({
+  required String? syncedText,
+  required String? plainText,
+  required bool instrumental,
+  required String? romanizedText,
+  required String? romanizedLanguage,
+  required String? rubyJson,
+  required IsolateRunner run,
+});
 
 /// What the user does with online lyrics. Every write is database-only (the
 /// text was fetched before; no network inside a transaction). The lookup
@@ -32,6 +43,7 @@ class OnlineLyricsCommands {
     required this.onRejected,
     required this.playingOf,
     this.run = runInIsolate,
+    this.prepare = prepareLyricsPayload,
   });
 
   final AppDatabase db;
@@ -59,6 +71,7 @@ class OnlineLyricsCommands {
   /// the same turn.
   final ({SourceItem item, String name})? Function(TrackId) playingOf;
   final IsolateRunner run;
+  final PrepareLyricsPayload prepare;
 
   /// "Dùng bản này": keeps [result] (its lyrics already fetched) for [track]
   /// and drops a `file` choice, so the kept copy shows.
@@ -69,16 +82,24 @@ class OnlineLyricsCommands {
   }) async {
     final body = result.body;
     if (body == null || !body.isUsable) return StoreResult.notStored;
+    final prepared = await prepare(
+      syncedText: body.syncedLrc,
+      plainText: body.plain,
+      instrumental: body.instrumental,
+      romanizedText: body.romanizedText,
+      romanizedLanguage: body.romanizedLanguage,
+      rubyJson: encodeReadingRubyJson(body.reading),
+      run: run,
+    );
+    if (prepared == null) return StoreResult.notStored;
     return db.transaction(() async {
       final stored = await pins.put(
         track,
         providerId: result.providerId,
         providerName: providerName,
         remoteId: result.remoteId,
-        syncedText: body.syncedLrc,
-        plainText: body.plain,
-        instrumental: body.instrumental,
         remoteDurationMs: result.duration?.inMilliseconds,
+        prepared: prepared,
         now: now(),
       );
       if (stored == StoreResult.stored) await _dropFileChoice(track);
@@ -93,18 +114,37 @@ class OnlineLyricsCommands {
     if (shown == null || key == null || shown.how != OnlineHow.auto) {
       return StoreResult.notStored;
     }
+    final initial = await _cacheRow(key, shown.providerId);
+    if (initial == null ||
+        initial.status != OnlineLyricsStatus.found ||
+        initial.remoteId != shown.remoteId) {
+      return StoreResult.notStored;
+    }
+    final prepared = await prepare(
+      syncedText: initial.syncedText,
+      plainText: initial.plainText,
+      instrumental: initial.instrumental,
+      romanizedText: initial.romanizedText,
+      romanizedLanguage: initial.romanizedLanguage,
+      rubyJson: initial.rubyJson,
+      run: run,
+    );
+    if (prepared == null) return StoreResult.notStored;
     return db.transaction(() async {
       final row = await _cacheRow(key, shown.providerId);
-      if (row == null || row.remoteId == null) return StoreResult.notStored;
+      if (row == null ||
+          row.status != OnlineLyricsStatus.found ||
+          row.remoteId != shown.remoteId ||
+          !_sameCachePayload(row, initial)) {
+        return StoreResult.notStored;
+      }
       final stored = await pins.put(
         track,
         providerId: shown.providerId,
         providerName: shown.providerName,
         remoteId: row.remoteId!,
-        syncedText: row.syncedText,
-        plainText: row.plainText,
-        instrumental: row.instrumental,
         remoteDurationMs: row.remoteDurationMs,
+        prepared: prepared,
         now: now(),
       );
       if (stored == StoreResult.stored) await _dropFileChoice(track);
@@ -114,17 +154,33 @@ class OnlineLyricsCommands {
 
   /// "Dùng lời của nguồn": keeps the cached lyrics of the track's own source
   /// (no run) and drops any choice of the track (off or file), so they show.
-  /// When the cache row is gone but the kept copy already is this source's,
-  /// only the choice goes. Works for lyrics the track refused before: the user
-  /// picked them by hand.
+  /// If neither cache read finds a found row and the kept copy matches this
+  /// source item, only the choice goes. A found row that disappears between
+  /// reads cancels the operation.
   Future<StoreResult> keepPlaying(TrackId track) async {
     final own = playingOf(track);
     if (own == null) return StoreResult.notStored;
     final (:item, :name) = own;
+    final initial = await _cacheRow(item.cacheKey, item.installId);
+    final prepared =
+        initial != null && initial.status == OnlineLyricsStatus.found
+        ? await prepare(
+            syncedText: initial.syncedText,
+            plainText: initial.plainText,
+            instrumental: initial.instrumental,
+            romanizedText: initial.romanizedText,
+            romanizedLanguage: initial.romanizedLanguage,
+            rubyJson: initial.rubyJson,
+            run: run,
+          )
+        : null;
     return db.transaction(() async {
       final row = await _cacheRow(item.cacheKey, item.installId);
       final found = row != null && row.status == OnlineLyricsStatus.found;
       if (!found) {
+        if (initial?.status == OnlineLyricsStatus.found) {
+          return StoreResult.notStored;
+        }
         final pin = await pins.read(track);
         if (pin?.providerId == item.installId && pin?.remoteId == item.itemId) {
           await clearLyricsChoice(db, track);
@@ -132,15 +188,18 @@ class OnlineLyricsCommands {
         }
         return StoreResult.notStored;
       }
+      if (initial == null ||
+          prepared == null ||
+          !_sameCachePayload(row, initial)) {
+        return StoreResult.notStored;
+      }
       final stored = await pins.put(
         track,
         providerId: item.installId,
         providerName: name,
         remoteId: item.itemId,
-        syncedText: row.syncedText,
-        plainText: row.plainText,
-        instrumental: row.instrumental,
         remoteDurationMs: row.remoteDurationMs,
+        prepared: prepared,
         now: now(),
       );
       if (stored == StoreResult.stored) await clearLyricsChoice(db, track);
@@ -180,14 +239,32 @@ class OnlineLyricsCommands {
     required bool use,
     required PlayingChoiceSnapshot since,
   }) async {
-    // The text is hashed first, off the transaction (a large one goes to the
-    // parse runner).
-    final hash = use && body != null
-        ? await _hashOf(body.syncedLrc, body.plain)
+    // Validate and hash off the transaction (large text goes to the parse
+    // runner).
+    final prepared = body == null || !body.isUsable
+        ? null
+        : await prepare(
+            syncedText: body.syncedLrc,
+            plainText: body.plain,
+            instrumental: body.instrumental,
+            romanizedText: body.romanizedText,
+            romanizedLanguage: body.romanizedLanguage,
+            rubyJson: encodeReadingRubyJson(body.reading),
+            run: run,
+          );
+    final hash = use && prepared != null
+        ? await _runHashOnlineText(run, prepared.syncedText, prepared.plainText)
         : null;
     return db.transaction(() async {
       final at = now();
-      if (!await storeOwnFound(cache, item, body, now: at)) {
+      if (prepared == null ||
+          !await storeOwnFound(
+            cache,
+            item,
+            null,
+            now: at,
+            prepared: prepared,
+          )) {
         await putOwnMiss(cache, item, now: at);
         return PlayingStore.missed;
       }
@@ -210,9 +287,7 @@ class OnlineLyricsCommands {
         providerId: item.installId,
         providerName: name,
         remoteId: item.itemId,
-        syncedText: body!.syncedLrc,
-        plainText: body.plain,
-        instrumental: body.instrumental,
+        prepared: prepared,
         now: at,
       );
       if (stored != StoreResult.stored) return PlayingStore.cached;
@@ -240,7 +315,7 @@ class OnlineLyricsCommands {
       syncedText = row?.syncedText;
       plainText = row?.plainText;
     }
-    final hash = await _hashOf(syncedText, plainText);
+    final hash = await _runHashOnlineText(run, syncedText, plainText);
     await db.transaction(() async {
       await rejects.add(
         track,
@@ -287,16 +362,33 @@ class OnlineLyricsCommands {
     }
     return null;
   }
+}
 
-  Future<String?> _hashOf(String? synced, String? plain) async {
-    final size = (synced?.length ?? 0) + (plain?.length ?? 0);
-    String? compute() {
-      final text = parseOnlineText(synced: synced, plain: plain);
-      return text == null ? null : lyricsContentHash(text.lines);
-    }
+bool _sameCachePayload(OnlineLyricsRow a, OnlineLyricsRow b) =>
+    a.remoteId == b.remoteId &&
+    a.syncedText == b.syncedText &&
+    a.plainText == b.plainText &&
+    a.instrumental == b.instrumental &&
+    a.romanizedText == b.romanizedText &&
+    a.romanizedLanguage == b.romanizedLanguage &&
+    a.rubyJson == b.rubyJson;
 
-    return size > lyricsIsolateThreshold ? run(compute) : compute();
-  }
+// Top-level so Isolate.run never captures `OnlineLyricsCommands` (`this`),
+// which holds the database and Riverpod callbacks.
+String? _hashOnlineText(String? synced, String? plain) {
+  final text = parseOnlineText(synced: synced, plain: plain);
+  return text == null ? null : lyricsContentHash(text.lines);
+}
+
+Future<String?> _runHashOnlineText(
+  IsolateRunner run,
+  String? synced,
+  String? plain,
+) {
+  final size = (synced?.length ?? 0) + (plain?.length ?? 0);
+  return size > lyricsIsolateThreshold
+      ? run(() => _hashOnlineText(synced, plain))
+      : Future.value(_hashOnlineText(synced, plain));
 }
 
 /// What [OnlineLyricsCommands.storePlaying] did.

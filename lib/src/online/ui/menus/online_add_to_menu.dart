@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:flutter/widgets.dart' show BuildContext, Navigator;
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
@@ -7,6 +7,7 @@ import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
+import '../../../library/ui/router_top_location.dart';
 import '../../../media/domain/track_art.dart';
 import '../../domain/contract/online_card.dart';
 import '../../state/actions/online_library_state.dart'
@@ -32,7 +33,7 @@ class OnlineAddToActions {
 
   final Future<void> Function(BuildContext context) queue;
   final Future<void> Function(BuildContext context) playNext;
-  final Future<void> Function(BuildContext context) playlist;
+  final Future<bool> Function(BuildContext context) playlist;
   final Future<void> Function(BuildContext context) save;
 
   /// Saves an album or playlist to the library or un-saves it; null for artist
@@ -84,7 +85,7 @@ MenuSpec buildOnlineAddToMenu({
         MenuItemId.playlist,
         icon: KIcons.playlistAdd,
         title: l10n.onlineAddToPlaylist,
-        action: MenuAction.run(actions.playlist),
+        action: MenuAction.runOver(actions.playlist),
       ),
       MenuItemSpec(
         MenuItemId.playlistSaveAs,
@@ -170,7 +171,8 @@ Future<void> openOnlineAddToMenu(
                       alreadyCapped: loaded.capped,
                     )
             : null,
-        playlist: (ctx) => acts.addCardsToPlaylist(ctx, cards, title),
+        playlist: (ctx) =>
+            acts.addCardsToPlaylist(ctx, cards, title, stacked: true),
         save: (ctx) => saveAsNewPlaylist(container, ctx, snapshot),
       ),
     );
@@ -221,6 +223,26 @@ Future<void> openOnlineCardAddToMenu(
       await use(cards);
     }
 
+    Future<bool> withCardsBool(
+      Future<bool> Function(List<OnlineCard> cards) use,
+    ) async {
+      final menuRoute = topRouteOf(Navigator.of(root, rootNavigator: true));
+      final cards = await loadDetailCardTracks(
+        container,
+        root,
+        installId: installId,
+        card: card,
+        cancel: cancelOnRoutePop(route),
+      );
+      if (cards == null ||
+          !root.mounted ||
+          (menuRoute != null &&
+              (!menuRoute.isActive || !menuRoute.isCurrent))) {
+        return false;
+      }
+      return use(cards);
+    }
+
     final spec = buildOnlineAddToMenu(
       l10n: l10n,
       title: card.title,
@@ -247,8 +269,9 @@ Future<void> openOnlineCardAddToMenu(
                       cancel: cancelOnRoutePop(route),
                     )
             : null,
-        playlist: (_) => withCards(
-          (cards) => acts.addCardsToPlaylist(root, cards, card.title),
+        playlist: (_) => withCardsBool(
+          (cards) =>
+              acts.addCardsToPlaylist(root, cards, card.title, stacked: true),
         ),
         save: (ctx) => saveDetailCard(
           container,

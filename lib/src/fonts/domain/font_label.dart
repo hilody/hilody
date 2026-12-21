@@ -1,11 +1,10 @@
+import '../../foundation/text/unsafe_text.dart';
+
 /// Largest font file accepted for import.
 const maxCustomFontBytes = 20 * 1024 * 1024;
 
 const _maxLabelLength = 64;
 
-final _controlChars = RegExp(
-  '[\u0000-\u001F\u007F-\u009F\u200E\u200F\u202A-\u202E\u2066-\u2069]',
-);
 final _whitespaceRun = RegExp(r'\s+');
 
 /// Makes a name read from a font file safe to show: strips control and bidi
@@ -33,7 +32,7 @@ String sanitizeFontLabel(String raw) {
   final clean = fixed
       .toString()
       .replaceAll(_whitespaceRun, ' ')
-      .replaceAll(_controlChars, '')
+      .replaceAll(unsafeControlAndBidiChars, '')
       .replaceAll(_whitespaceRun, ' ')
       .trim();
   if (clean.runes.length <= _maxLabelLength) return clean;

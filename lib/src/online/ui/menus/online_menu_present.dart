@@ -127,7 +127,7 @@ Future<void> openOnlineSongMenu(
         actions: OnlineSongMenuActions(
           setFavorite: (ctx, {required on}) =>
               acts.setFavorite(ctx, card, on: on),
-          addToPlaylist: (ctx) => acts.addToPlaylist(ctx, card),
+          addToPlaylist: (ctx) => acts.addToPlaylist(ctx, card, stacked: true),
           addToLibrary: (ctx) => acts.addToLibrary(ctx, card),
           removeFromLibrary: (ctx) => acts.removeFromLibrary(ctx, card),
           goArtist: (ctx, artist) => acts.goArtist(ctx, artist),
@@ -164,7 +164,11 @@ Future<void> openOnlineSongMenu(
     viaKeyboard: viaKeyboard,
     cleanup: () {
       watchingFav?.close();
+      watchingFav = null;
+    },
+    onMenuDisposed: () {
       liveFav?.dispose();
+      liveFav = null;
     },
   );
 }

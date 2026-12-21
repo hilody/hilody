@@ -3,23 +3,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 
-/// Header of the picker and its preview page: ← back, the title, ✕ close.
+/// Header of the picker and its preview page: optional ← back, the title, ✕ close.
 class PickerHeader extends StatelessWidget {
   const PickerHeader({
     super.key,
     required this.title,
-    required this.backTooltip,
+    this.backTooltip,
     this.backLabel,
-    required this.onBack,
+    this.onBack,
     required this.onClose,
   });
 
   final String title;
-  final String backTooltip;
+  final String? backTooltip;
 
   /// What a screen reader says for ←, when it is longer than the tooltip.
   final String? backLabel;
-  final VoidCallback onBack;
+  final VoidCallback? onBack;
   final VoidCallback onClose;
 
   @override
@@ -27,14 +27,17 @@ class PickerHeader extends StatelessWidget {
     padding: const EdgeInsets.all(KSpace.x2),
     child: Row(
       children: [
-        KIconButton(
-          icon: KIcons.back,
-          tooltip: backTooltip,
-          semanticLabel: backLabel,
-          padding: const EdgeInsets.all(KSpace.x3),
-          onPressed: onBack,
-        ),
-        const KGap(KSpace.x2),
+        if (onBack != null) ...[
+          KIconButton(
+            icon: KIcons.back,
+            tooltip: backTooltip ?? '',
+            semanticLabel: backLabel,
+            padding: const EdgeInsets.all(KSpace.x3),
+            onPressed: onBack,
+          ),
+          const KGap(KSpace.x2),
+        ] else
+          const KGap(KSpace.x4),
         Expanded(
           child: Text(
             title,

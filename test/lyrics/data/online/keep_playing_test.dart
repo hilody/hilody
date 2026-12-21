@@ -24,10 +24,12 @@ void main() {
   late PinStore pins;
   late OnlineCacheStore cache;
   late RejectStore rejects;
+  Future<void> Function()? duringPrepare;
   ({SourceItem item, String name})? own;
 
   setUp(() async {
     db = openTestDb();
+    duringPrepare = null;
     track = TrackId(await addTrack(db, await addSource(db), locator: 'a.flac'));
     pins = PinStore(db);
     cache = OnlineCacheStore(db);
@@ -43,7 +45,10 @@ void main() {
       cacheKeyOf: (_, _) => null,
       onRejected: (_) {},
       playingOf: (_) => own,
-      run: <R>(f) async => await f(),
+      run: <R>(f) async {
+        await duringPrepare?.call();
+        return await f();
+      },
     );
   });
   tearDown(() => db.close());
@@ -80,6 +85,38 @@ void main() {
     ('off', () => setLyricsOff(db, track, now: 1)),
     ('file', () => setLyricsFile(db, track, now: 1)),
   ]) {
+    for (final change in ['deleted', 'miss']) {
+      test(
+        'S2: keeps "$name" when found becomes $change during prepare',
+        () async {
+          await cached();
+          expect(await commands.keepPlaying(track), StoreResult.stored);
+          await set();
+          await cache.putFound(
+            ownItem.cacheKey,
+            ownItem.installId,
+            remoteId: ownItem.itemId,
+            plainText: 'x' * 20000,
+            now: 2000,
+          );
+          duringPrepare = () async {
+            if (change == 'deleted') {
+              await cache.deleteRow(ownItem.cacheKey, ownItem.installId);
+            } else {
+              await cache.putNotFound(
+                ownItem.cacheKey,
+                ownItem.installId,
+                now: 3000,
+              );
+            }
+          };
+          expect(await commands.keepPlaying(track), StoreResult.notStored);
+          expect(await choice(), name);
+          expect((await pins.read(track))!.syncedText, inlineLyrics);
+        },
+      );
+    }
+
     test('drops the choice "$name" in the same step', () async {
       await cached();
       await set();
