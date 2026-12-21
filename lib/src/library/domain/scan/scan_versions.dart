@@ -8,7 +8,8 @@
 /// 4: the codec of an MP4 file is the one inside it (AAC, ALAC), not `MP4`.
 /// 5: compilation, release_type, mb_album_id and multi-value ALBUMARTISTS are
 /// read.
-const int tagsPassVersion = 5;
+/// 6: ReplayGain and Opus R128 loudness tags are read into `extra_tags`.
+const int tagsPassVersion = 6;
 
 /// Version of the cover pass written to `tracks.cover_scan_version`. Bump it
 /// when the cover rules change (sources, sizes, key): every present row below

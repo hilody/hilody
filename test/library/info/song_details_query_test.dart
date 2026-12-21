@@ -113,7 +113,16 @@ void main() {
             comment: const Value('note'),
             lrcLocator: const Value('Rock/Band/a.lrc'),
             extraTags: Value(
-              encodeExtraTags(releaseDate: '2019-07-15', description: 'desc'),
+              encodeExtraTags(
+                releaseDate: '2019-07-15',
+                description: 'desc',
+                rgTrackGain: -7.21,
+                rgTrackKind: ReplayGainKind.rg,
+                rgTrackPeak: 0.988542,
+                rgAlbumGain: -9.38,
+                rgAlbumKind: ReplayGainKind.r128,
+                rgAlbumPeak: 0.991234,
+              ),
             ),
           ),
         );
@@ -141,6 +150,24 @@ void main() {
     expect(
       (d.bitrate, d.sampleRate, d.bitDepth, d.channels),
       (900, 44100, 16, 2),
+    );
+    expect(
+      (
+        d.rgTrackGain,
+        d.rgTrackKind,
+        d.rgTrackPeak,
+        d.rgAlbumGain,
+        d.rgAlbumKind,
+        d.rgAlbumPeak,
+      ),
+      (
+        -7.21,
+        ReplayGainKind.rg,
+        0.988542,
+        -9.38,
+        ReplayGainKind.r128,
+        0.991234,
+      ),
     );
     expect(d.path, '/home/u/Music/Rock/Band/a.flac');
     expect(d.sourceRoot, '/home/u/Music');

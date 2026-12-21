@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/lrc_match.dart';
 import 'package:hilody/src/library/domain/scan/native_failure.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
@@ -724,6 +725,73 @@ void main() {
       expect(_v(b.row.releaseType), isNull);
       expect(b.row.mbAlbumId.present, isTrue);
       expect(_v(b.row.mbAlbumId), isNull);
+    });
+  });
+
+  group('ReplayGain and scan versions', () {
+    test('writes ReplayGain values and tag kinds into extra_tags', () {
+      final b = _build(
+        _ok(
+          const TagFields(
+            title: 'T',
+            rgTrackGain: -7.21,
+            rgTrackKind: ReplayGainKind.rg,
+            rgTrackPeak: 0.988542,
+            rgAlbumGain: -9.38,
+            rgAlbumKind: ReplayGainKind.r128,
+          ),
+        ),
+      );
+      expect(b.details, isNotNull);
+      final decoded = decodeExtraTags(b.details!.extraTags.value);
+      expect(decoded.rgTrackGain, -7.21);
+      expect(decoded.rgTrackKind, ReplayGainKind.rg);
+      expect(decoded.rgTrackPeak, 0.988542);
+      expect(decoded.rgAlbumGain, -9.38);
+      expect(decoded.rgAlbumKind, ReplayGainKind.r128);
+      expect(decoded.rgAlbumPeak, isNull);
+    });
+
+    test('local uses tagsPassVersion 6 while cloud callers can pass cloudTagsVersion 5', () {
+      expect(tagsPassVersion, 6);
+      expect(cloudTagsVersion, 5);
+      final local = _build(_ok(const TagFields(title: 'Local')));
+      expect(_v(local.row.tagsVersion), 6);
+
+      final cloud = buildSnapshotRow(
+        sourceId: 9,
+        sourceUid: 'cloud-9',
+        locator: 'song.flac',
+        relPath: 'song.flac',
+        mtimeMs: 1,
+        sizeBytes: 2,
+        revision: '1:2',
+        read: _ok(const TagFields(title: 'Cloud')),
+        now: 9000,
+        tagsVersion: cloudTagsVersion,
+      );
+      expect(_v(cloud.row.tagsVersion), 5);
+
+      // A local row scanned under v5 is scheduled for re-read under v6.
+      final diff = diffScan(
+        const SourceListing(reachable: true, files: [_file]),
+        [
+          StoredTrackRow(
+            id: 1,
+            locator: _file.locator,
+            status: TrackStatus.present,
+            mtimeMs: _file.mtimeMs,
+            sizeBytes: _file.sizeBytes,
+            revision: revisionOf(_file.mtimeMs, _file.sizeBytes),
+            tagsVersion: 5,
+            keysVersion: libraryKeysVersion,
+          ),
+        ],
+        tagsVersion: tagsPassVersion,
+        keysVersion: libraryKeysVersion,
+      );
+      expect(diff.toRead, hasLength(1));
+      expect(diff.toRead.single.file.locator, _file.locator);
     });
   });
 }

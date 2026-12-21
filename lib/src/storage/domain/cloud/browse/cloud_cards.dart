@@ -19,6 +19,10 @@ final class CloudSongTags {
     this.durationMs,
     this.bitrate,
     this.codec,
+    this.rgTrackGain,
+    this.rgTrackPeak,
+    this.rgAlbumGain,
+    this.rgAlbumPeak,
   });
 
   final String title;
@@ -36,6 +40,10 @@ final class CloudSongTags {
   final int? durationMs;
   final int? bitrate;
   final String? codec;
+  final double? rgTrackGain;
+  final double? rgTrackPeak;
+  final double? rgAlbumGain;
+  final double? rgAlbumPeak;
 
   /// Returns a snapshot whose list fields are unmodifiable copies.
   CloudSongTags frozen() => CloudSongTags(
@@ -54,6 +62,10 @@ final class CloudSongTags {
     durationMs: durationMs,
     bitrate: bitrate,
     codec: codec,
+    rgTrackGain: rgTrackGain,
+    rgTrackPeak: rgTrackPeak,
+    rgAlbumGain: rgAlbumGain,
+    rgAlbumPeak: rgAlbumPeak,
   );
 }
 

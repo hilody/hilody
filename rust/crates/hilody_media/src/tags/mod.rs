@@ -34,9 +34,18 @@ const NO_TAG_EXTENSIONS: [&str; 2] = ["dsf", "dff"];
 /// Extensions lofty cannot parse and the library does not index.
 const UNSUPPORTED_EXTENSIONS: [&str; 1] = ["wma"];
 
-/// What one file says about itself. Numbers are `i32`/`i64` so the bridge
-/// can hand them to Dart as they are.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// Which tag family a ReplayGain value came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReplayGainKind {
+    /// Standard `REPLAYGAIN_*` tags (reference −18 LUFS).
+    Rg,
+    /// Opus EBU R128 `R128_*` tags (Q7.8 / 256, reference −23 LUFS).
+    R128,
+}
+
+/// What one file says about itself. Numbers are `i32`/`i64` (and `f64` for
+/// ReplayGain) so the bridge can hand them to Dart as they are.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct TrackTags {
     pub title: Option<String>,
     pub artists: Vec<String>,
@@ -78,6 +87,18 @@ pub struct TrackTags {
     pub release_types: Vec<String>,
     /// MusicBrainz release (album) identifier.
     pub mb_album_id: Option<String>,
+    /// Track loudness gain in dB (rounded to 2 decimals; R128 kept at −23 LUFS).
+    pub rg_track_gain: Option<f64>,
+    /// Tag family of [`Self::rg_track_gain`]; `Some` iff `rg_track_gain` is `Some`.
+    pub rg_track_kind: Option<ReplayGainKind>,
+    /// Track sample peak in `(0, 10]`.
+    pub rg_track_peak: Option<f64>,
+    /// Album loudness gain in dB (rounded to 2 decimals; R128 kept at −23 LUFS).
+    pub rg_album_gain: Option<f64>,
+    /// Tag family of [`Self::rg_album_gain`]; `Some` iff `rg_album_gain` is `Some`.
+    pub rg_album_kind: Option<ReplayGainKind>,
+    /// Album sample peak in `(0, 10]`.
+    pub rg_album_peak: Option<f64>,
 }
 
 /// Reads the tags of `path` through `open`, without pictures. The extension

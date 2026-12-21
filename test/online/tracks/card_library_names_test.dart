@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import 'package:hilody/src/library/data/scan/track_row_builder.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/online/data/tracks/card_library_names.dart';
@@ -30,6 +31,7 @@ void main() {
       revision: '1',
       read: const TagRead(path: 'song', fields: fields),
       now: 1,
+      tagsVersion: tagsPassVersion,
     ).row;
     final result = cardLibraryNames(
       track(
