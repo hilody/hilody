@@ -104,6 +104,15 @@ fn kanji(c: char) -> bool {
     matches!(c as u32, 0x3005 | 0x3007 | 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xf900..=0xfaff | 0x20000..=0x323af)
 }
 
+// Latin letters in lyrics, including accented and fullwidth forms.
+fn latin_letter(c: char) -> bool {
+    c.is_ascii_alphabetic()
+        || (c.is_alphabetic()
+            && matches!(c as u32,
+            0x00c0..=0x024f | 0x1e00..=0x1eff | 0x2c60..=0x2c7f |
+            0xa720..=0xa7ff | 0xab30..=0xab6f | 0xff21..=0xff3a | 0xff41..=0xff5a))
+}
+
 fn japanese(c: char) -> bool {
     kanji(c) || matches!(c, 'ぁ'..='ゖ' | 'ゝ'..='ゞ' | 'ァ'..='ヺ' | 'ー'..='ヾ' | 'ｦ'..='ﾟ')
 }
@@ -182,7 +191,13 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
             let particle = token.get_detail(0) == Some("助詞");
             let mut reading = Cow::Borrowed(surface);
             if surface.chars().any(japanese) {
-                if let Some(yomi) = token.get_detail(7).filter(|s| !s.is_empty() && *s != "*") {
+                // IPADIC can treat 君 after a Latin lyric as a name suffix (kun).
+                let yomi = if surface == "君" && line[..token.byte_start].ends_with(latin_letter) {
+                    Some("キミ")
+                } else {
+                    token.get_detail(7).filter(|s| !s.is_empty() && *s != "*")
+                };
+                if let Some(yomi) = yomi {
                     if surface.chars().any(kanji) {
                         ruby.extend(annotate(surface, yomi, offset).unwrap_or_default());
                     }
