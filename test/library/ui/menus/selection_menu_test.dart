@@ -16,7 +16,8 @@ import 'package:hilody/src/library/ui/menus/selection_menu.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KIcons, buildHilodyTheme;
+import 'package:hilody_ui/hilody_ui.dart'
+    show KIcons, buildHilodyTheme, packTitles;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
