@@ -9,6 +9,7 @@ import '../tokens/k_space.dart';
 import 'k_busy_modal_scope.dart';
 import 'k_focus_ink_well.dart';
 import 'k_gap.dart';
+import 'picker_frame.dart';
 
 /// One back target for a modal sub-page. Trailing controls stay independent.
 class KSheetBackHeader extends StatelessWidget {
@@ -76,9 +77,7 @@ class KSheetBackHeader extends StatelessWidget {
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style:
-                                  (desktop ? text.titleSmall : text.titleMedium)
-                                      ?.copyWith(fontWeight: FontWeight.w700),
+                              style: pickerTitleStyle(text),
                             ),
                           ),
                         ],

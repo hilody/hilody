@@ -64,9 +64,7 @@ class SearchSourcesSheet extends ConsumerWidget {
               Expanded(
                 child: Text(
                   l10n.lyricsPickerSourcesTitle,
-                  style: text.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: pickerTitleStyle(text),
                 ),
               ),
               KIconButton(

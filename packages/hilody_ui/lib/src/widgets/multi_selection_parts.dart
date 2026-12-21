@@ -9,6 +9,7 @@ import '../tokens/k_space.dart';
 import 'k_gap.dart';
 import 'k_row_edges.dart';
 import 'selection_picker.dart';
+import 'picker_frame.dart';
 
 /// Top row of a multi picker, e.g. "Playlist mới…". Not a choice: it has no
 /// mark. [onPressed] may return a new option, which is inserted right below
@@ -142,7 +143,13 @@ class BusyButtonLabel extends StatelessWidget {
 
 /// Title and optional subtitle above the rows of a multi picker.
 class MultiSelectionHeader extends StatelessWidget {
-  const MultiSelectionHeader({super.key, required this.title, this.subtitle});
+  final bool compact;
+  const MultiSelectionHeader({
+    super.key,
+    this.compact = false,
+    required this.title,
+    this.subtitle,
+  });
 
   final Widget title;
   final Widget? subtitle;
@@ -162,7 +169,7 @@ class MultiSelectionHeader extends StatelessWidget {
             KSpace.x1,
           ),
           child: DefaultTextStyle.merge(
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: pickerTitleStyle(textTheme, compact: compact),
             child: title,
           ),
         ),

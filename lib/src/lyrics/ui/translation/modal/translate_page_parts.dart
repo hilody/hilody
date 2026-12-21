@@ -68,8 +68,7 @@ class TranslatePageHeader extends StatelessWidget {
                     header: true,
                     child: Text(
                       title,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                      style: pickerTitleStyle(Theme.of(context).textTheme),
                     ),
                   ),
                 ),

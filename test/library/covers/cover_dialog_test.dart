@@ -119,6 +119,18 @@ void main() {
     if (expand) await expandCoverSheet(tester);
   }
 
+  for (final size in const [Size(390, 844), Size(1300, 800)]) {
+    testWidgets('modal title style at $size', (tester) async {
+      await open(tester, size: size, expand: false);
+      final title = find.text('Ảnh bìa');
+      final style = tester.widget<Text>(title).style!;
+      expect(
+        style.fontSize,
+        Theme.of(tester.element(title)).textTheme.titleMedium!.fontSize,
+      );
+      expect(style.fontWeight, FontWeight.w700);
+    });
+  }
   group('dragged closed', () {
     Future<void> flickDown(WidgetTester tester) async {
       await tester.fling(find.text('Ảnh bìa'), const Offset(0, 200), 1500);
@@ -159,7 +171,7 @@ void main() {
 
   testModalSizes(
     'cover',
-    desktop: const Size(620, 596),
+    desktop: const Size(620, 592),
     portraitHeight: 480,
     landscapeHeight: 360,
     open: (tester, size) async {

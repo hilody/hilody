@@ -95,7 +95,7 @@ class _HistoryCalendarState extends State<HistoryCalendar> {
                 child: Text(
                   loc.formatMonthYear(first),
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: pickerTitleStyle(Theme.of(context).textTheme),
                 ),
               ),
               KIconButton(

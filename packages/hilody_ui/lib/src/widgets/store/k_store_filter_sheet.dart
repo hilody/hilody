@@ -8,6 +8,7 @@ import '../k_chip.dart';
 import '../k_gap.dart';
 import '../k_sheet.dart';
 import '../picker_footer.dart';
+import '../picker_frame.dart';
 
 const double _panelWidth = 360;
 
@@ -94,7 +95,7 @@ class KStoreFilterBody extends StatelessWidget {
             KSpace.x6,
             KSpace.x2,
           ),
-          child: Text(title, style: text.titleMedium),
+          child: Text(title, style: pickerTitleStyle(text, compact: raised)),
         ),
         Flexible(
           child: SingleChildScrollView(

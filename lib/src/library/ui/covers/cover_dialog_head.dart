@@ -68,7 +68,7 @@ class CoverDialogHead extends StatelessWidget {
           header: true,
           child: Text(
             AppLocalizations.of(context).coverDialogTitle,
-            style: theme.textTheme.headlineSmall,
+            style: pickerTitleStyle(theme.textTheme),
           ),
         ),
         if (itemName.isNotEmpty)

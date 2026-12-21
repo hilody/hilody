@@ -69,13 +69,19 @@ Future<void> showSliderSheet(
     insetRows: false,
     dialogMaxWidth: KLayout.dialog,
     panelConstraints: const BoxConstraints(maxWidth: KLayout.dialog),
-    body: (_, {bool compact = false}) =>
-        _SliderSheetBody(title: title, caption: caption, sliders: sliders),
+    body: (_, {bool compact = false}) => _SliderSheetBody(
+      compact: compact,
+      title: title,
+      caption: caption,
+      sliders: sliders,
+    ),
   );
 }
 
 class _SliderSheetBody extends StatelessWidget {
+  final bool compact;
   const _SliderSheetBody({
+    required this.compact,
     required this.title,
     required this.caption,
     required this.sliders,
@@ -121,7 +127,7 @@ class _SliderSheetBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           DefaultTextStyle.merge(
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: pickerTitleStyle(textTheme, compact: compact),
             child: title,
           ),
           if (caption != null) ...[

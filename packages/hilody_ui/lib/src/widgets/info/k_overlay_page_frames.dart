@@ -8,6 +8,7 @@ import '../k_dialog_stack.dart';
 import '../k_icon_button.dart';
 import '../pull/k_pull_area.dart';
 import '../pull/k_pull_page_route.dart';
+import '../picker_frame.dart';
 
 /// The header row: focus-transparent, so `viaKeyboard` can find its first
 /// button through [node].
@@ -18,7 +19,12 @@ Widget _headerRow(FocusNode node, List<Widget> children) => Focus(
   child: Row(children: children),
 );
 
-Widget _title(ThemeData theme, String text, {String? subtitle}) => Semantics(
+Widget _title(
+  ThemeData theme,
+  String text, {
+  String? subtitle,
+  bool dialog = false,
+}) => Semantics(
   header: true,
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -28,9 +34,9 @@ Widget _title(ThemeData theme, String text, {String? subtitle}) => Semantics(
         text,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w700,
-        ),
+        style: dialog
+            ? pickerTitleStyle(theme.textTheme)
+            : theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
       ),
       if (subtitle != null)
         Text(
@@ -175,7 +181,12 @@ class KOverlayBoxFrame extends StatelessWidget {
                         Expanded(
                           child:
                               header ??
-                              _title(theme, title, subtitle: subtitle),
+                              _title(
+                                theme,
+                                title,
+                                subtitle: subtitle,
+                                dialog: true,
+                              ),
                         ),
                         ...actions,
                         KIconButton(

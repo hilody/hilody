@@ -8,6 +8,7 @@ import '../k_gap.dart';
 import '../k_icon_button.dart';
 import '../k_segmented.dart';
 import 'k_locked_row.dart';
+import '../picker_frame.dart';
 
 /// Max width of a segmented control in a [KCustomiseSheetFrame] on desktop.
 const double _segmentedMaxWidth = 420;
@@ -97,12 +98,7 @@ class KCustomiseSheetFrame extends StatelessWidget {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  child: Text(title, style: pickerTitleStyle(text)),
                 ),
               ),
               if (resetTooltip != null)

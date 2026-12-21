@@ -37,9 +37,7 @@ class SourcesSheetHeader extends StatelessWidget {
                 child: Text.rich(
                   TextSpan(
                     text: l10n.onlineSourcesTitle,
-                    style: text.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: pickerTitleStyle(text),
                     children: [
                       if (count != null)
                         TextSpan(

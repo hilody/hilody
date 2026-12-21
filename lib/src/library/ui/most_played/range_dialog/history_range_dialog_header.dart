@@ -27,8 +27,7 @@ class HistoryRangeDialogHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final first = start;
     final last = end;
-    final strong = theme.textTheme.titleMedium?.copyWith(
-      fontWeight: FontWeight.w700,
+    final strong = pickerTitleStyle(theme.textTheme)?.copyWith(
       color: scheme.onPrimaryContainer,
       fontFeatures: const [FontFeature.tabularFigures()],
     );

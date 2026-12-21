@@ -6,6 +6,7 @@ import '../tokens/k_space.dart';
 import '../icons/k_icons.dart';
 import 'k_gap.dart';
 import 'k_icon_button.dart';
+import 'picker_frame.dart';
 
 /// Body of the bottom sheet a long [KHelpIcon] message opens in.
 class KHelpSheetBody extends StatelessWidget {
@@ -24,12 +25,7 @@ class KHelpSheetBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (title != null) ...[
-            Text(
-              title!,
-              style: textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            Text(title!, style: pickerTitleStyle(textTheme)),
             const KGap(KSpace.x2),
           ],
           Flexible(
@@ -120,8 +116,9 @@ class KHelpPopoverCard extends StatelessWidget {
                                 ? const SizedBox.shrink()
                                 : Text(
                                     title!,
-                                    style: textTheme.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w700,
+                                    style: pickerTitleStyle(
+                                      textTheme,
+                                      compact: true,
                                     ),
                                   ),
                           ),

@@ -16,6 +16,20 @@ const _desktop = Size(1300, 800);
 final _repeatOne = StateProvider<bool>((ref) => false);
 
 void main() {
+  for (final size in const [Size(390, 844), Size(1300, 800)]) {
+    testWidgets('modal title style at $size', (tester) async {
+      await pumpSleepModal(tester, size: size);
+      await openSleepModal(tester);
+      final title = find.text('Hẹn giờ ngủ');
+      final style = tester.widget<Text>(title).style!;
+      expect(
+        style.fontSize,
+        Theme.of(tester.element(title)).textTheme.titleMedium!.fontSize,
+      );
+      expect(style.fontWeight, FontWeight.w700);
+    });
+  }
+
   testWidgets('shows the title, the hint, the sections and no running card', (
     tester,
   ) async {

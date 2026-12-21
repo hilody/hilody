@@ -122,6 +122,7 @@ class _SavePlaylistDialogState extends State<SavePlaylistDialog>
                   : l10n.onlineSaveProgress(shown, target));
         final total = widget.total;
         return AlertDialog(
+          titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
           scrollable: true,
           title: Text(
             widget.forLibrary

@@ -10,6 +10,7 @@ import '../k_modal_surface.dart';
 import 'k_sort_chosen_row.dart';
 import 'k_sort_dialog_rows.dart';
 import 'k_sort_dialog_types.dart';
+import '../picker_frame.dart';
 
 export 'k_sort_dialog_types.dart';
 
@@ -131,7 +132,7 @@ class _SortDialogBody<T> extends StatelessWidget {
             ),
             child: Text(
               strings.title,
-              style: text.headlineSmall?.copyWith(color: scheme.onSurface),
+              style: pickerTitleStyle(text)?.copyWith(color: scheme.onSurface),
             ),
           ),
         ),

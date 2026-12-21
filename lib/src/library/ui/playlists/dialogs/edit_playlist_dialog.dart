@@ -193,6 +193,7 @@ class _DesktopEditDialogState extends State<_DesktopEditDialog> {
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
+        titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
         scrollable: true,
         title: Text(l10n.playlistEditTitle),
         // Full width: the dialog sizes to its content, which would otherwise

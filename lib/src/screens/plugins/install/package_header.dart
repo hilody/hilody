@@ -68,7 +68,7 @@ class PackageHeader extends StatelessWidget {
               children: [
                 Semantics(
                   header: true,
-                  child: Text(title, style: text.titleLarge),
+                  child: Text(title, style: pickerTitleStyle(text)),
                 ),
                 if (subtitle != null)
                   Text(

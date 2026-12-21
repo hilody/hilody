@@ -7,6 +7,7 @@ import '../k_modal_surface.dart';
 import 'k_color_choice.dart';
 import 'k_color_picker_tile.dart';
 import 'k_hex_color_field.dart';
+import '../picker_frame.dart';
 
 /// Words of the colour dialog, from the app's translations.
 class KColorPickerLabels {
@@ -165,7 +166,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
             header: true,
             child: Text(
               widget.title,
-              style: text.titleLarge?.copyWith(color: scheme.onSurface),
+              style: pickerTitleStyle(text)?.copyWith(color: scheme.onSurface),
             ),
           ),
           const SizedBox(height: KSpace.x3),
