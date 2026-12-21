@@ -14,6 +14,7 @@ import 'k_row_edges.dart';
 import 'pro_badge.dart';
 import 'selection_action_row.dart';
 import 'selection_row_trailing.dart';
+import '../theme/k_row_colors.dart';
 
 /// A small action at the end of a [SelectionRow] (a ✕ that removes the
 /// option). It sits inside the row, so the row's tint covers it; tapping it
@@ -282,39 +283,37 @@ class SelectionRow extends StatelessWidget {
       child: Padding(
         // A card's list supplies the outer side space; a flat row has none.
         padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
-        child: Opacity(
-          opacity: enabled ? 1 : 0.5,
-          child: KMediaCard(
-            title: mediaTitle!,
-            titleLabel: mediaTag,
-            line2: mediaLine2,
-            leading: leading,
-            circleLeading: circleCover,
-            selected: selected,
-            coverMark: false,
-            announceSelected: !multi,
-            filled: false,
-            style: switch (edges) {
-              KRowEdges.fullBleed => KMediaCardStyle.flat,
-              KRowEdges.inset => KMediaCardStyle.card,
-              null => KMediaCardStyle.auto,
-            },
-            trailing: showTick
-                ? Padding(
-                    padding: const EdgeInsets.only(right: KSpace.x2),
-                    child: KCheckMark(
-                      size: _checkSlot,
-                      state: mixed
-                          ? KCheckState.partial
-                          : selected
-                          ? KCheckState.on
-                          : KCheckState.off,
-                      style: KCheckMarkStyle.plain,
-                    ),
-                  )
-                : null,
-            onTap: enabled ? onTap : null,
-          ),
+        child: KMediaCard(
+          title: mediaTitle!,
+          titleLabel: mediaTag,
+          line2: mediaLine2,
+          leading: leading,
+          circleLeading: circleCover,
+          selected: selected,
+          coverMark: false,
+          announceSelected: !multi,
+          filled: false,
+          dimmed: !enabled,
+          style: switch (edges) {
+            KRowEdges.fullBleed => KMediaCardStyle.flat,
+            KRowEdges.inset => KMediaCardStyle.card,
+            null => KMediaCardStyle.auto,
+          },
+          trailing: showTick
+              ? Padding(
+                  padding: const EdgeInsets.only(right: KSpace.x2),
+                  child: KCheckMark(
+                    size: _checkSlot,
+                    state: mixed
+                        ? KCheckState.partial
+                        : selected
+                        ? KCheckState.on
+                        : KCheckState.off,
+                    style: KCheckMarkStyle.plain,
+                  ),
+                )
+              : null,
+          onTap: enabled ? onTap : null,
         ),
       ),
     );
@@ -323,6 +322,7 @@ class SelectionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
     final textTheme = Theme.of(context).textTheme;
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final textOnly = leading == null && subtitle == null;
@@ -365,6 +365,16 @@ class SelectionRow extends StatelessWidget {
         : KCheckState.off;
     final allActions = [?trailingAction, ...actions];
     final locked = proLabel != null;
+    final disabledTitle = KRowColors.disabledTitle(
+      scheme,
+      brightness,
+      danger: problem,
+    );
+    final disabledSubtitle = KRowColors.disabledSubtitle(
+      scheme,
+      brightness,
+      danger: problem,
+    );
     final hasQuiet =
         mobile == false && allActions.any((action) => action.quiet);
     // Leading, title and subtitle of a Pro-locked row sit at half strength
@@ -434,7 +444,12 @@ class SelectionRow extends StatelessWidget {
                             dimLocked(
                               IconTheme.merge(
                                 data: IconThemeData(
-                                  color: scheme.onSurfaceVariant,
+                                  color: enabled
+                                      ? scheme.onSurfaceVariant
+                                      : KRowColors.disabledIcon(
+                                          scheme,
+                                          brightness,
+                                        ),
                                 ),
                                 child: leading!,
                               ),
@@ -449,6 +464,7 @@ class SelectionRow extends StatelessWidget {
                                 children: [
                                   DefaultTextStyle.merge(
                                     style: bodyStyle?.copyWith(
+                                      color: enabled ? null : disabledTitle,
                                       fontWeight: selected
                                           ? FontWeight.w700
                                           : null,
@@ -458,9 +474,11 @@ class SelectionRow extends StatelessWidget {
                                   if (subtitle != null)
                                     DefaultTextStyle.merge(
                                       style: textTheme.bodySmall?.copyWith(
-                                        color: problem
-                                            ? scheme.error
-                                            : scheme.onSurfaceVariant,
+                                        color: enabled
+                                            ? (problem
+                                                  ? scheme.error
+                                                  : scheme.onSurfaceVariant)
+                                            : disabledSubtitle,
                                       ),
                                       child: subtitle!,
                                     ),
@@ -526,17 +544,14 @@ class SelectionRow extends StatelessWidget {
       // Flutter asserts checked is unset while mixed.
       checked: multi && !mixed ? selected : null,
       mixed: mixed ? true : null,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.5,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
-          child: hasQuiet
-              ? SelectionRowReveal(
-                  selected: selected,
-                  builder: (_, revealed) => rowBody(revealed),
-                )
-              : rowBody(true),
-        ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
+        child: hasQuiet
+            ? SelectionRowReveal(
+                selected: selected,
+                builder: (_, revealed) => rowBody(revealed),
+              )
+            : rowBody(true),
       ),
     );
   }

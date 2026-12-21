@@ -53,7 +53,7 @@ void main() {
         SetupRowFrame(title: const Text('Row'), enabled: false, onTap: () {}),
       ),
     );
-    expect(tester.widget<Opacity>(find.byType(Opacity)).opacity, 0.5);
+    expect(find.byType(Opacity), findsNothing);
     expect(
       tester.getSemantics(find.text('Row')),
       matchesSemantics(label: 'Row', hasEnabledState: true, isEnabled: false),

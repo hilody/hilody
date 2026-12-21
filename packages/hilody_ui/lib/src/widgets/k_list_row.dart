@@ -4,6 +4,7 @@ import '../tokens/k_layout.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import '../tokens/k_icon_size.dart';
+import '../theme/k_row_colors.dart';
 import 'k_gap.dart';
 import 'k_inset_shape.dart';
 import 'k_row_edges.dart';
@@ -48,64 +49,77 @@ class KListRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final edges = KRowEdgesScope.maybeOf(context);
     if (dense) return _buildDense(context, scheme, textTheme, edges);
+    final disabledTitle = KRowColors.disabledTitle(
+      scheme,
+      Theme.of(context).brightness,
+    );
+    final disabledSubtitle = KRowColors.disabledSubtitle(
+      scheme,
+      Theme.of(context).brightness,
+    );
     return Semantics(
       button: onTap != null,
       enabled: enabled,
       selected: selected,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.5,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
-          child: Material(
-            color: selected
-                ? scheme.secondaryContainer
-                : scheme.surfaceContainerLow,
-            shape: KShape.of(edges.corners(KRadius.md)),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              autofocus: autofocus && enabled,
-              onTap: enabled ? onTap : null,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: KLayout.minTarget),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: KSpace.x4 + edges.contentExtra,
-                    vertical: KSpace.x2,
-                  ),
-                  child: Row(
-                    children: [
-                      if (leading != null) ...[
-                        IconTheme.merge(
-                          data: IconThemeData(color: scheme.onSurfaceVariant),
-                          child: leading!,
-                        ),
-                        const KGap(KSpace.x4),
-                      ],
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            DefaultTextStyle.merge(
-                              style: textTheme.bodyLarge,
-                              child: title,
-                            ),
-                            if (subtitle != null)
-                              DefaultTextStyle.merge(
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
+        child: Material(
+          color: selected
+              ? scheme.secondaryContainer
+              : scheme.surfaceContainerLow,
+          shape: KShape.of(edges.corners(KRadius.md)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            autofocus: autofocus && enabled,
+            onTap: enabled ? onTap : null,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: KLayout.minTarget),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: KSpace.x4 + edges.contentExtra,
+                  vertical: KSpace.x2,
+                ),
+                child: Row(
+                  children: [
+                    if (leading != null) ...[
+                      IconTheme.merge(
+                        data: IconThemeData(
+                          color: enabled
+                              ? scheme.onSurfaceVariant
+                              : KRowColors.disabledIcon(
+                                  scheme,
+                                  Theme.of(context).brightness,
                                 ),
-                                child: subtitle!,
-                              ),
-                          ],
                         ),
+                        child: leading!,
                       ),
-                      if (trailing != null) ...[
-                        const KGap(KSpace.x3),
-                        trailing!,
-                      ],
+                      const KGap(KSpace.x4),
                     ],
-                  ),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          DefaultTextStyle.merge(
+                            style: textTheme.bodyLarge?.copyWith(
+                              color: enabled ? null : disabledTitle,
+                            ),
+                            child: title,
+                          ),
+                          if (subtitle != null)
+                            DefaultTextStyle.merge(
+                              style: textTheme.bodySmall?.copyWith(
+                                color: enabled
+                                    ? scheme.onSurfaceVariant
+                                    : disabledSubtitle,
+                              ),
+                              child: subtitle!,
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (trailing != null) ...[const KGap(KSpace.x3), trailing!],
+                  ],
                 ),
               ),
             ),
@@ -131,86 +145,98 @@ class KListRow extends StatelessWidget {
       button: onTap != null,
       enabled: enabled,
       selected: selected,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.5,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: _denseBand),
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      shape: KShape.of(corners),
-                      color: selected ? scheme.secondaryContainer : null,
-                    ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: _denseBand),
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    shape: KShape.of(corners),
+                    color: selected ? scheme.secondaryContainer : null,
                   ),
                 ),
               ),
-              Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  customBorder: KInsetShape(KShape.of(corners), _denseBand),
-                  hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-                  focusColor: scheme.onSurface.withValues(alpha: 0.10),
-                  highlightColor: scheme.onSurface.withValues(alpha: 0.10),
-                  autofocus: autofocus && enabled,
-                  onTap: enabled ? onTap : null,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: KLayout.dropdownRowHeight,
+            ),
+            Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                customBorder: KInsetShape(KShape.of(corners), _denseBand),
+                hoverColor: scheme.onSurface.withValues(alpha: 0.08),
+                focusColor: scheme.onSurface.withValues(alpha: 0.10),
+                highlightColor: scheme.onSurface.withValues(alpha: 0.10),
+                autofocus: autofocus && enabled,
+                onTap: enabled ? onTap : null,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: KLayout.dropdownRowHeight,
+                  ),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: KSpace.x3 + edges.contentExtra,
+                      vertical: _denseBand,
                     ),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: KSpace.x3 + edges.contentExtra,
-                        vertical: _denseBand,
-                      ),
-                      child: IconTheme.merge(
-                        data: IconThemeData(
-                          color: scheme.onSurfaceVariant,
-                          size: KIconSize.sm,
-                        ),
-                        child: Row(
-                          children: [
-                            if (leading != null) ...[
-                              leading!,
-                              const KGap(KSpace.x3),
-                            ],
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  DefaultTextStyle.merge(
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      color: scheme.onSurface,
-                                    ),
-                                    child: title,
-                                  ),
-                                  if (subtitle != null)
-                                    DefaultTextStyle.merge(
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                      child: subtitle!,
-                                    ),
-                                ],
+                    child: IconTheme.merge(
+                      data: IconThemeData(
+                        color: enabled
+                            ? scheme.onSurfaceVariant
+                            : KRowColors.disabledIcon(
+                                scheme,
+                                Theme.of(context).brightness,
                               ),
-                            ),
-                            if (trailing != null) ...[
-                              const KGap(KSpace.x3),
-                              trailing!,
-                            ],
+                        size: KIconSize.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          if (leading != null) ...[
+                            leading!,
+                            const KGap(KSpace.x3),
                           ],
-                        ),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                DefaultTextStyle.merge(
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: enabled
+                                        ? scheme.onSurface
+                                        : KRowColors.disabledTitle(
+                                            scheme,
+                                            Theme.of(context).brightness,
+                                          ),
+                                  ),
+                                  child: title,
+                                ),
+                                if (subtitle != null)
+                                  DefaultTextStyle.merge(
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: enabled
+                                          ? scheme.onSurfaceVariant
+                                          : KRowColors.disabledSubtitle(
+                                              scheme,
+                                              Theme.of(context).brightness,
+                                            ),
+                                    ),
+                                    child: subtitle!,
+                                  ),
+                              ],
+                            ),
+                          ),
+                          if (trailing != null) ...[
+                            const KGap(KSpace.x3),
+                            trailing!,
+                          ],
+                        ],
                       ),
                     ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

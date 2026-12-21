@@ -13,6 +13,7 @@ import '../k_focus_ring.dart';
 import '../k_icon_button.dart';
 import '../k_row_edges.dart';
 import '../pro_badge.dart';
+import '../../theme/k_row_colors.dart';
 import 'k_menu_page.dart';
 
 export 'k_menu_page.dart';
@@ -141,8 +142,17 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
     final mobile = FormFactor.of(context) == FormFactor.mobile;
     final color = row.danger ? scheme.error : scheme.onSurface;
     final soft = row.danger ? scheme.error : scheme.onSurfaceVariant;
+    final brightness = Theme.of(context).brightness;
     final titleStyle = (mobile ? textTheme.bodyLarge : textTheme.bodyMedium)
-        ?.copyWith(color: color);
+        ?.copyWith(
+          color: row.active
+              ? color
+              : KRowColors.disabledTitle(
+                  scheme,
+                  brightness,
+                  danger: row.danger,
+                ),
+        );
     final foldable = row.chips.isNotEmpty;
     final hasTrailingActions = row.trailingActions.isNotEmpty;
     final VoidCallback? tap = !row.active
@@ -160,119 +170,126 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
         : () => widget.onActivate(row.onTap ?? () {});
     final trailings = <KMenuTrailing>[?row.trailing, ...row.trailingActions];
     final edges = KRowEdgesScope.maybeOf(context);
-    return Opacity(
-      opacity: row.active ? 1 : 0.5,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            button: tap != null || !hasTrailingActions,
-            enabled: row.active,
-            selected: on,
-            hint: row.hint,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
-              child: ListenableBuilder(
-                listenable: _main,
-                builder: (_, child) => KFocusRing(
-                  focused: _main.hasPrimaryFocus,
-                  radius: edges.corners(KRadius.md),
-                  child: child!,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: tap != null || !hasTrailingActions,
+          enabled: row.active,
+          selected: on,
+          hint: row.hint,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
+            child: ListenableBuilder(
+              listenable: _main,
+              builder: (_, child) => KFocusRing(
+                focused: _main.hasPrimaryFocus,
+                radius: edges.corners(KRadius.md),
+                child: child!,
+              ),
+              child: Material(
+                color: scheme.secondaryContainer.withValues(
+                  alpha: widget.open ? 1 : 0,
                 ),
-                child: Material(
-                  color: scheme.secondaryContainer.withValues(
-                    alpha: widget.open ? 1 : 0,
-                  ),
+                borderRadius: edges.corners(KRadius.md),
+                child: InkWell(
+                  focusNode: _main,
+                  hoverColor: scheme.onSurface.withValues(alpha: .08),
+                  highlightColor: scheme.onSurface.withValues(alpha: .12),
+                  autofocus: widget.autofocus,
                   borderRadius: edges.corners(KRadius.md),
-                  child: InkWell(
-                    focusNode: _main,
-                    hoverColor: scheme.onSurface.withValues(alpha: .08),
-                    highlightColor: scheme.onSurface.withValues(alpha: .12),
-                    autofocus: widget.autofocus,
-                    borderRadius: edges.corners(KRadius.md),
-                    onTap: tap,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: mobile
-                            ? KLayout.minTarget + KSpace.x1
-                            : KLayout.minTarget,
+                  onTap: tap,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: mobile
+                          ? KLayout.minTarget + KSpace.x1
+                          : KLayout.minTarget,
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: edges.axisInset,
+                        vertical: KSpace.x1,
                       ),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: edges.axisInset,
-                          vertical: KSpace.x1,
-                        ),
-                        child: Row(
-                          children: [
-                            if (row.leading != null) ...[
-                              row.leading!,
-                              const KGap(KSpace.x4),
-                            ] else if (icon != null) ...[
-                              Icon(icon, size: KIconSize.md, color: soft),
-                              const KGap(KSpace.x4),
-                            ],
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _text(row.liveTitle, title, titleStyle),
-                                  if (row.liveSubtitle != null ||
-                                      row.subtitle != null)
-                                    _line(
-                                      row.liveSubtitle,
-                                      row.subtitle ?? '',
-                                      (mobile
-                                              ? textTheme.bodyMedium
-                                              : textTheme.bodySmall)
-                                          ?.copyWith(color: soft),
-                                    ),
-                                ],
-                              ),
+                      child: Row(
+                        children: [
+                          if (row.leading != null) ...[
+                            row.active
+                                ? row.leading!
+                                : Opacity(opacity: .5, child: row.leading!),
+                            const KGap(KSpace.x4),
+                          ] else if (icon != null) ...[
+                            Icon(icon, size: KIconSize.md, color: soft),
+                            const KGap(KSpace.x4),
+                          ],
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _text(row.liveTitle, title, titleStyle),
+                                if (row.liveSubtitle != null ||
+                                    row.subtitle != null)
+                                  _line(
+                                    row.liveSubtitle,
+                                    row.subtitle ?? '',
+                                    (mobile
+                                            ? textTheme.bodyMedium
+                                            : textTheme.bodySmall)
+                                        ?.copyWith(
+                                          color: row.active
+                                              ? soft
+                                              : KRowColors.disabledSubtitle(
+                                                  scheme,
+                                                  brightness,
+                                                  danger: row.danger,
+                                                ),
+                                        ),
+                                  ),
+                              ],
                             ),
-                            if (row.proLabel != null) ...[
-                              const KGap(KSpace.x2),
-                              ProBadge(label: row.proLabel!),
-                            ],
-                            if (row.shortcutLabel != null) ...[
-                              const KGap(KSpace.x2),
-                              Text(
-                                row.shortcutLabel!,
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: soft,
-                                ),
-                              ),
-                            ],
-                            if (row.soonLabel != null) ...[
-                              const KGap(KSpace.x2),
-                              Text(
-                                row.soonLabel!,
-                                style: textTheme.labelSmall?.copyWith(
-                                  color: soft,
-                                ),
-                              ),
-                            ],
-                            for (final t in trailings) ...[
-                              const KGap(KSpace.x1),
-                              // Each trailing button is its own semantics node,
-                              // not merged into the row's.
-                              KIconButton(
-                                tooltip: t.tooltip,
-                                icon: t.icon,
-                                onPressed: row.active && t.enabled
-                                    ? () => widget.onActivate(t.onPressed)
-                                    : null,
-                              ),
-                            ],
-                            if (row.opens != null)
-                              Icon(KIcons.chevronRight, color: soft),
-                            if (foldable && row.opens == null)
-                              Icon(
-                                _expanded ? KIcons.expand : KIcons.collapse,
+                          ),
+                          if (row.proLabel != null) ...[
+                            const KGap(KSpace.x2),
+                            ProBadge(label: row.proLabel!),
+                          ],
+                          if (row.shortcutLabel != null) ...[
+                            const KGap(KSpace.x2),
+                            Text(
+                              row.shortcutLabel!,
+                              style: textTheme.labelSmall?.copyWith(
                                 color: soft,
                               ),
+                            ),
                           ],
-                        ),
+                          if (row.soonLabel != null) ...[
+                            const KGap(KSpace.x2),
+                            Text(
+                              row.soonLabel!,
+                              style: textTheme.labelSmall?.copyWith(
+                                color: soft,
+                              ),
+                            ),
+                          ],
+                          for (final t in trailings) ...[
+                            const KGap(KSpace.x1),
+                            // Each trailing button is its own semantics node,
+                            // not merged into the row's.
+                            KIconButton(
+                              tooltip: t.tooltip,
+                              icon: t.icon,
+                              onPressed: row.active && t.enabled
+                                  ? () => widget.onActivate(t.onPressed)
+                                  : null,
+                            ),
+                          ],
+                          if (row.opens != null)
+                            Icon(KIcons.chevronRight, color: soft),
+                          if (foldable && row.opens == null)
+                            Icon(
+                              _expanded ? KIcons.expand : KIcons.collapse,
+                              color: soft,
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -280,29 +297,29 @@ class _KMenuRowTileState extends State<KMenuRowTile> {
               ),
             ),
           ),
-          if (foldable && _expanded)
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                icon == null ? KSpace.x4 : KSpace.x4 + KIconSize.md + KSpace.x4,
-                0,
-                KSpace.x4,
-                KSpace.x2,
-              ),
-              child: Wrap(
-                spacing: KSpace.x2,
-                runSpacing: KSpace.x2,
-                children: [
-                  for (final chip in row.chips)
-                    KChip(
-                      label: Text(chip.label),
-                      enabled: row.active,
-                      onTap: () => widget.onActivate(chip.onTap),
-                    ),
-                ],
-              ),
+        ),
+        if (foldable && _expanded)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              icon == null ? KSpace.x4 : KSpace.x4 + KIconSize.md + KSpace.x4,
+              0,
+              KSpace.x4,
+              KSpace.x2,
             ),
-        ],
-      ),
+            child: Wrap(
+              spacing: KSpace.x2,
+              runSpacing: KSpace.x2,
+              children: [
+                for (final chip in row.chips)
+                  KChip(
+                    label: Text(chip.label),
+                    enabled: row.active,
+                    onTap: () => widget.onActivate(chip.onTap),
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

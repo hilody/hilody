@@ -6,6 +6,34 @@ import 'package:material_ui/material_ui.dart';
 /// the gradient of the row that is playing. Theme-only: neither follows a
 /// cover.
 abstract final class KRowColors {
+  /// Ink for a disabled two-line row. These are opaque tones so the title and
+  /// subtitle keep their hierarchy after the row is disabled instead of
+  /// compositing one opacity over both lines.
+  static Color disabledTitle(
+    ColorScheme scheme,
+    Brightness brightness, {
+    bool danger = false,
+  }) {
+    final source = danger ? scheme.error : scheme.onSurface;
+    final hct = Hct.fromInt(source.toARGB32());
+    final tone = brightness == Brightness.dark ? 90.0 : 20.0;
+    return Color(Hct.from(hct.hue, hct.chroma, tone).toInt());
+  }
+
+  static Color disabledSubtitle(
+    ColorScheme scheme,
+    Brightness brightness, {
+    bool danger = false,
+  }) {
+    final source = danger ? scheme.error : scheme.onSurfaceVariant;
+    final hct = Hct.fromInt(source.toARGB32());
+    final tone = brightness == Brightness.dark ? 80.0 : 42.0;
+    return Color(Hct.from(hct.hue, hct.chroma, tone).toInt());
+  }
+
+  static Color disabledIcon(ColorScheme scheme, Brightness brightness) =>
+      disabledSubtitle(scheme, brightness);
+
   /// Fill of a plain row: white 5 % on a dark theme, black 4.5 % on a light
   /// one. Translucent, so it keeps the tone of whatever is under the row
   /// (page, sheet, tinted album page).
