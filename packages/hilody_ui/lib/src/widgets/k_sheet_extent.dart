@@ -43,6 +43,7 @@ class KSheetExtentController {
   /// Set to measure the content again; the scroll range that found it long.
   VoidCallback? _remeasure;
   double? _longRange;
+  double? _range;
   double _low = 0;
   double _full = 0;
   bool _held = false;
@@ -56,6 +57,7 @@ class KSheetExtentController {
   /// A list reports how far it scrolls: when all of it would fit, the content
   /// has become shorter (or the window taller) and is measured again.
   void scrollable(double range) {
+    _range = range;
     if (!_two || _held || range == _longRange) return;
     if (_visible + range > _fit) return;
     _longRange = range;
@@ -67,6 +69,8 @@ class KSheetExtentController {
   void unhold() {
     _held = false;
     _deferred?.call();
+    final range = _range;
+    if (range != null) scrollable(range);
   }
 
   /// Consume the part of a finger movement between the two stops.

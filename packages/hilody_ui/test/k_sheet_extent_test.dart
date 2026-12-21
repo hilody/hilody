@@ -702,7 +702,7 @@ void main() {
     ) async {
       final count = ValueNotifier(60);
       addTearDown(count.dispose);
-      for (final list in [true, false]) {
+      for (final (list, rows) in [(true, 3), (false, 3), (true, 11)]) {
         count.value = 60;
         await _open(
           t,
@@ -714,15 +714,36 @@ void main() {
         final g = await _grab(t, list ? find.text('row 1') : _grip);
         await _move(t, g, -100);
         final held = _top(t);
-        count.value = 3;
+        count.value = rows;
         await t.pumpAndSettle();
         expect(_top(t), closeTo(held, .01));
         await _release(t, g);
-        expect(_height(t), 256);
+        expect(_height(t), 112 + rows * 48);
         Navigator.of(t.element(_grip)).pop();
         await t.pumpAndSettle();
       }
     }, variant: _both);
+
+    testWidgets('content shrinking under a resting finger fits on release', (
+      t,
+    ) async {
+      final count = ValueNotifier(60);
+      addTearDown(count.dispose);
+      await _open(
+        t,
+        ValueListenableBuilder(
+          valueListenable: count,
+          builder: (_, n, _) => _body(count: n),
+        ),
+      );
+      final g = await t.startGesture(t.getCenter(_grip));
+      count.value = 11;
+      await t.pumpAndSettle();
+      expect(_height(t), closeTo(873 * .6, .01));
+      await g.up();
+      await t.pumpAndSettle();
+      expect(_height(t), 640);
+    });
 
     testWidgets('a screen reader scroll with a finger resting on the grip', (
       t,
