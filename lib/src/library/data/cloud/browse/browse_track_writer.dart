@@ -764,12 +764,16 @@ class BrowseTrackWriter {
 
     final titleList = candidateTitles.toList();
     final goneByKey = <_RelinkKey, List<_GoneCandidate>>{};
-    final seenCandidateIds = <int>{};
-    for (var from = 0; from < titleList.length; from += _sqlChunk) {
-      final end = from + _sqlChunk > titleList.length
-          ? titleList.length
-          : from + _sqlChunk;
-      final part = titleList.sublist(from, end);
+    final editsByUid = <String, UsableTrackEdit>{};
+    // Edited display titles cannot narrow the search. Fetch those rows once.
+    for (final part in <List<String>>[
+      const [],
+      for (var from = 0; from < titleList.length; from += _sqlChunk)
+        titleList.skip(from).take(_sqlChunk).toList(),
+    ]) {
+      final filter = part.isEmpty
+          ? 'te.track_uid IS NOT NULL'
+          : "te.track_uid IS NULL AND t.title IN (${List.filled(part.length, '?').join(', ')})";
       final goneRows = await _db
           .customSelect(
             'SELECT t.id, t.uid, t.locator, t.title, t.artist, t.album, t.duration_ms, '
@@ -782,8 +786,7 @@ class BrowseTrackWriter {
             'LEFT JOIN track_edits te ON te.track_uid = t.uid '
             "WHERE t.source_id = ? AND t.scan_error = 'cloud_gone' "
             "AND t.status = '${TrackStatus.remote}' "
-            'AND (t.title IN (${List.filled(part.length, '?').join(', ')}) '
-            'OR te.track_uid IS NOT NULL)',
+            'AND $filter',
             variables: [
               Variable<int>(source.id),
               for (final title in part) Variable<String>(title),
@@ -793,7 +796,6 @@ class BrowseTrackWriter {
           .get();
       for (final r in goneRows) {
         final candidateId = r.read<int>('id');
-        if (!seenCandidateIds.add(candidateId)) continue;
         final candidateUid = r.read<String>('uid');
         final candidate = (
           id: candidateId,
@@ -823,6 +825,7 @@ class BrowseTrackWriter {
           if (decoded is! UsableTrackEdit || decoded.source == null) {
             continue;
           }
+          editsByUid[candidateUid] = decoded;
           final src = decoded.source!;
           key = _relinkKey(
             title: src.title,
@@ -871,9 +874,7 @@ class BrowseTrackWriter {
         remaining.add(item);
         continue;
       }
-      final storedEdit = (await readTrackEditsByUids(_db, [
-        candidate.uid,
-      ]))[candidate.uid];
+      final storedEdit = editsByUid[candidate.uid];
       final tags = item.serverTags;
       final rawFields = _browseFields(item);
       final merged = await mergeTrackEditInTx(

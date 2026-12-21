@@ -443,10 +443,12 @@ class ListingRunner {
       items.clear();
     }
 
-    final changed = await readTrackEditsByUids(db, [
+    final edits = await readTrackEditsByUids(db, [
       for (final e in entries)
         if (previous[e.locator] case final old?)
-          if (old.revision != remoteRevision(e)) old.uid,
+          if (old.revision != remoteRevision(e) ||
+              fileStemOf(old.locator) != fileStemOf(e.locator))
+            old.uid,
     ]);
     for (final e in entries) {
       final path = e.locator;
@@ -468,6 +470,7 @@ class ListingRunner {
             source,
             old.id,
             rules: rules,
+            storedEdit: edits[old.uid],
             oldStem: oldStem,
             newStem: newStem,
             now: now,
@@ -475,7 +478,7 @@ class ListingRunner {
         }
         continue;
       }
-      final edit = changed[old?.uid];
+      final edit = edits[old?.uid];
       if (old != null && edit is UsableTrackEdit && edit.source == null) {
         // Keep enriched columns until the new revision has been read.
         final kept = await db.customUpdate(
@@ -533,6 +536,7 @@ class ListingRunner {
     Source source,
     int trackId, {
     required LibraryReadRules? rules,
+    required StoredTrackEdit? storedEdit,
     required String oldStem,
     required String newStem,
     required int now,
@@ -541,7 +545,6 @@ class ListingRunner {
       db.tracks,
     )..where((t) => t.id.equals(trackId))).getSingleOrNull();
     if (track == null) return;
-    final storedEdit = (await readTrackEditsByUids(db, [track.uid]))[track.uid];
     final needsSource =
         storedEdit is UsableTrackEdit &&
         storedEdit.source == null &&

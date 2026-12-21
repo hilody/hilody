@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/database/remote_library_folders.dart';
@@ -31,6 +33,25 @@ import '../../database/support/test_db.dart';
 import '../../storage/subsonic/server.dart';
 import '../../support/fake_scan_provider.dart';
 import '../cloud/fixture.dart';
+
+class _CandidateReads extends QueryInterceptor {
+  int editedQueries = 0;
+  int singleReads = 0;
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    if (statement.contains('cloud_gone') &&
+        statement.contains('te.track_uid IS NOT NULL'))
+      editedQueries++;
+    if (statement.contains('FROM track_edits WHERE track_uid IN') &&
+        args.length == 1)
+      singleReads++;
+    return executor.runSelect(statement, args);
+  }
+}
 
 class _GatedScanProvider extends FakeScanProvider {
   _GatedScanProvider({
@@ -794,6 +815,55 @@ void main() {
         contains('Original'),
       );
     });
+    test('relink loads edited candidates once across 501 titles', () async {
+      final counter = _CandidateReads();
+      final store = AppDatabase(
+        NativeDatabase.memory(setup: configureConnection)
+            .interceptWith(counter),
+      );
+      addTearDown(store.close);
+      final source = await addSource(
+        store,
+        kind: SourceKind.subsonic,
+        uid: accountUid,
+        root: 'https://sub.example',
+      );
+      await addMount(store, source, root: 'https://sub.example');
+      final writer = BrowseTrackWriter(store);
+      CloudSongItem item(String id, int n) => subsonicItem(
+        id: id,
+        title: 'Song $n',
+        artist: 'Artist',
+        album: 'Album',
+      );
+      await writer.addToLibrary(accountUid, [item('old', 0)]);
+      final row = await store.select(store.tracks).getSingle();
+      await upsertTrackEdit(
+        store,
+        trackUid: row.uid,
+        edits: TrackEdits({TrackEditField.title: 'Saved'}),
+        source: TrackSource.fromTagFields(
+          const TagFields(title: 'Song 0', artists: ['Artist'], album: 'Album'),
+        ),
+        sourceKind: TrackEditSourceKind.subsonic,
+        now: 2,
+      );
+      await store
+          .update(store.tracks)
+          .write(const TracksCompanion(scanError: Value('cloud_gone')));
+      counter
+        ..editedQueries = 0
+        ..singleReads = 0;
+      await writer.addToLibrary(accountUid, [
+        for (var i = 0; i < 501; i++) item('new$i', i),
+      ]);
+      expect((counter.editedQueries, counter.singleReads), (1, 0));
+      final moved = await (store.select(
+        store.tracks,
+      )..where((t) => t.id.equals(row.id))).getSingle();
+      expect((moved.locator, moved.title), ('new0', 'Saved'));
+    });
+
     test('Subsonic relink matches raw source values (not edited columns), skips weak signal, and preserves edits', () async {
       final writer = BrowseTrackWriter(db, now: () => 5000);
 
