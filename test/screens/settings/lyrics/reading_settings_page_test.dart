@@ -6,6 +6,7 @@ import 'package:hilody/src/text/data/fake_dict_catalog.dart';
 import 'package:hilody/src/text/domain/dict_status.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
 import 'package:hilody/src/text/state/text_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/settings_host.dart';
@@ -55,6 +56,29 @@ Future<SettingsHarness> _open(
 );
 
 void main() {
+  testWidgets('cancelled dictionary returns to the missing state', (
+    tester,
+  ) async {
+    await _open(tester, ja: const DictError(DictErrorKind.cancelled));
+    final missing = find.text(
+      'Not downloaded · only kana can be transliterated',
+    );
+    expect(tester.widget<Text>(missing).style?.color, isNull);
+    expect(find.text('Download'), findsNWidgets(2));
+  });
+
+  for (final progress in [
+    null,
+    double.nan,
+    double.infinity,
+    double.negativeInfinity,
+  ]) {
+    testWidgets('unknown progress $progress omits percentage', (tester) async {
+      await _open(tester, ja: DictDownloading(progress: progress));
+      expect(find.text('Downloading…'), findsOneWidget);
+    });
+  }
+
   testWidgets(
     'Lyrics opens transliteration, disabling hides every dependent section and updates the summary',
     (tester) async {
@@ -124,6 +148,16 @@ void main() {
         expect(find.text(initial), findsOneWidget);
         await tester.tap(find.text(title));
         await tester.pumpAndSettle();
+        if (key.endsWith('_style')) {
+          expect(find.text('Default'), findsOneWidget);
+          expect(
+            find.descendant(
+              of: find.widgetWithText(SelectionRow, initial),
+              matching: find.text('Default'),
+            ),
+            findsOneWidget,
+          );
+        }
         if (key == 'source') {
           expect(find.text('Coming soon'), findsOneWidget);
           await tester.tap(find.text('AI plugin'), warnIfMissed: false);
@@ -165,6 +199,11 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Downloaded · 8.0 MB'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Download Japanese dictionary'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Clear Chinese dictionary'), findsOneWidget);
       await tester.tap(find.text('Download'));
       await tester.tap(find.text('Clear').first);
       expect(catalog.actions, ['download ja', 'remove zh']);
@@ -181,7 +220,7 @@ void main() {
       ja: const DictDownloading(progress: .42),
       zh: const DictError(DictErrorKind.network),
     );
-    expect(find.text('Downloading… 42%'), findsOneWidget);
+    expect(find.text('Downloading… 42 %'), findsOneWidget);
     expect(
       find.text('Dictionary unavailable. Try downloading again.'),
       findsOneWidget,

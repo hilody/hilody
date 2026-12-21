@@ -28,7 +28,7 @@ class StoredDataRow extends StatefulWidget {
 }
 
 class _StoredDataRowState extends State<StoredDataRow> {
-  late Future<int> _size = widget.data.sizeBytes();
+  late Future<int?> _size = _measure();
   bool _busy = false;
   bool _cleared = false;
   bool _failed = false;
@@ -37,8 +37,18 @@ class _StoredDataRowState extends State<StoredDataRow> {
   void didUpdateWidget(StoredDataRow oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.data != oldWidget.data) {
-      _size = widget.data.sizeBytes();
+      _size = _measure();
       _cleared = _failed = _busy = false;
+    }
+  }
+
+  Future<int?> _measure() async {
+    final data = widget.data;
+    try {
+      return await data.sizeBytes();
+    } on Object catch (error, stack) {
+      Logger('settings.storage').warning('Measure ${data.id}', error, stack);
+      return null;
     }
   }
 
@@ -64,7 +74,7 @@ class _StoredDataRowState extends State<StoredDataRow> {
       _busy = false;
       _failed = failed;
       _cleared = !failed;
-      _size = data.sizeBytes();
+      _size = _measure();
     });
   }
 
@@ -74,12 +84,15 @@ class _StoredDataRowState extends State<StoredDataRow> {
     return SetupRowFrame(
       leading: const Icon(KIcons.delete),
       title: Text(widget.title),
-      subtitle: FutureBuilder<int>(
+      subtitle: FutureBuilder<int?>(
         future: _size,
         builder: (context, snapshot) {
           final bytes = snapshot.data;
           final size = switch (bytes) {
-            null => snapshot.hasError ? l.settingsDataUnknown : '…',
+            null =>
+              snapshot.connectionState == ConnectionState.done
+                  ? l.settingsDataUnknown
+                  : '…',
             0 => '0 KB',
             _ => formatBytes(bytes, l.localeName),
           };
@@ -88,12 +101,20 @@ class _StoredDataRowState extends State<StoredDataRow> {
               : _cleared && bytes == 0
               ? l.settingsDataCleared
               : widget.description;
-          return Text('$size · $detail');
+          return Text(
+            '$size · $detail',
+            style: _failed
+                ? TextStyle(color: Theme.of(context).colorScheme.error)
+                : null,
+          );
         },
       ),
       trailing: FilledButton.tonal(
         onPressed: _busy ? null : _clear,
-        child: Text(l.settingsDataClear),
+        child: Text(
+          l.settingsDataClear,
+          semanticsLabel: '${l.settingsDataClear} ${widget.title}',
+        ),
       ),
     );
   }

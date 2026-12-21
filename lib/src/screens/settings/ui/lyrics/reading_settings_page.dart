@@ -74,6 +74,7 @@ class _ReadingSections extends ConsumerWidget {
                 LyricsChoice(
                   JaReadingStyle.furiganaAndRomaji,
                   l.lyricsReadingBoth,
+                  subtitle: l.lyricsSettingsDefault,
                 ),
                 LyricsChoice(
                   JaReadingStyle.furiganaOnly,
@@ -91,6 +92,7 @@ class _ReadingSections extends ConsumerWidget {
                 LyricsChoice(
                   ZhReadingStyle.pinyinUnder,
                   l.lyricsReadingPinyinUnder,
+                  subtitle: l.lyricsSettingsDefault,
                 ),
                 LyricsChoice(
                   ZhReadingStyle.pinyinAbove,
@@ -108,7 +110,11 @@ class _ReadingSections extends ConsumerWidget {
               title: l.lyricsLangKo,
               provider: readingKoStyleProvider,
               choices: [
-                LyricsChoice(KoReadingStyle.romaja, l.lyricsReadingRomaja),
+                LyricsChoice(
+                  KoReadingStyle.romaja,
+                  l.lyricsReadingRomaja,
+                  subtitle: l.lyricsSettingsDefault,
+                ),
                 LyricsChoice(KoReadingStyle.off, l.lyricsReadingNone),
               ],
             ),

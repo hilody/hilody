@@ -36,9 +36,12 @@ class _DictionaryRow extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     final catalog = ref.watch(dictCatalogProvider);
     final state = ref.watch(dictStatusProvider(lang));
-    final status = state.hasError
+    final current = state.hasError
         ? const DictError(DictErrorKind.unknown)
         : state.asData?.value ?? catalog.statusOf(lang);
+    final status = current == const DictError(DictErrorKind.cancelled)
+        ? const DictNotDownloaded()
+        : current;
     final japanese = lang == ReadingLang.ja;
     final description = switch (status) {
       DictNotDownloaded(:final estimatedSizeBytes) => [
@@ -50,17 +53,19 @@ class _DictionaryRow extends ConsumerWidget {
         japanese ? l.lyricsReadingDictKana : l.lyricsReadingDictChinese,
       ].join(' · '),
       DictDownloading(:final progress) =>
-        progress == null
+        progress == null || !progress.isFinite
             ? l.lyricsReadingDictBusy
-            : '${l.lyricsReadingDictBusy} ${(100 * progress).round()}%',
+            : '${l.lyricsReadingDictBusy} ${l.settingsPercent((100 * progress).round())}',
       DictDownloaded(:final sizeBytes) =>
         '${l.lyricsReadingDictReady} · ${formatBytes(sizeBytes, l.localeName)}',
       DictError() => l.lyricsReadingDictError,
     };
     final ready = status is DictDownloaded;
+    final title = japanese ? l.lyricsReadingDictJa : l.lyricsReadingDictZh;
+    final action = ready ? l.settingsDataClear : l.lyricsReadingDictDownload;
     return SetupRowFrame(
       leading: const Icon(KIcons.dictionary),
-      title: Text(japanese ? l.lyricsReadingDictJa : l.lyricsReadingDictZh),
+      title: Text(title),
       subtitle: Text(
         description,
         style: status is DictError
@@ -72,9 +77,7 @@ class _DictionaryRow extends ConsumerWidget {
           : FilledButton.tonal(
               onPressed: () =>
                   ready ? catalog.remove(lang) : catalog.download(lang),
-              child: Text(
-                ready ? l.settingsDataClear : l.lyricsReadingDictDownload,
-              ),
+              child: Text(action, semanticsLabel: '$action $title'),
             ),
     );
   }
