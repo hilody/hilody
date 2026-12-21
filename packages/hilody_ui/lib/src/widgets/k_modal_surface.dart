@@ -13,6 +13,7 @@ import 'k_busy_modal_scope.dart';
 import 'k_dialog_stack.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_row_edges.dart';
+import 'k_sheet_drag.dart';
 import 'k_sheet_grip.dart';
 import 'k_sheet_stack.dart';
 
@@ -318,7 +319,6 @@ Future<T?> kShowBottomSheet<T>(
     sheetAnimationStyle: KMotion.routeAnimationStyle(context),
     isScrollControlled: true,
     useSafeArea: true,
-    enableDrag: draggable,
     backgroundColor: KModal.sheetSurface(scheme),
     shape: KModal.sheetShape,
     constraints: const BoxConstraints(maxWidth: KLayout.sheet),
@@ -358,7 +358,7 @@ Widget kBuildBottomSheetContent(
   final maxHeight = stackedCap == null
       ? fractionCap
       : math.min(fractionCap, stackedCap);
-  // The keyboard shrinks the room the content may use.
+  final Widget content;
   if (!keyboardAware) {
     // The route's safe area leaves the bottom alone: the last row must
     // clear the system navigation area. Gesture navigation reports it
@@ -371,7 +371,7 @@ Widget kBuildBottomSheetContent(
       math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
     );
     final bottom = system + bottomGap;
-    return KRowEdgesScope(
+    content = KRowEdgesScope(
       edges: KRowEdges.fullBleed,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
@@ -388,42 +388,45 @@ Widget kBuildBottomSheetContent(
         ),
       ),
     );
-  }
-  final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-  // The route's safe area leaves the bottom alone, so the content clears
-  // the system navigation area here. Zero while the keyboard covers it.
-  final system = MediaQuery.paddingOf(context).bottom;
-  final paddingBottom = keyboard + system + bottomGap;
-  final available = math.max(
-    0.0,
-    math.min(maxHeight, windowHeight) - paddingBottom,
-  );
-  return KRowEdgesScope(
-    edges: KRowEdges.fullBleed,
-    child: ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Padding(
-        padding: EdgeInsets.only(bottom: paddingBottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: available,
-            minHeight: fixedHeight ? available : 0,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              KSheetGrip(dismissible: draggable),
-              Flexible(
-                fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
-                child: _withoutBottomInset(context, builder),
-              ),
-            ],
+  } else {
+    // The keyboard shrinks the room the content may use.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    // The route's safe area leaves the bottom alone, so the content clears
+    // the system navigation area here. Zero while the keyboard covers it.
+    final system = MediaQuery.paddingOf(context).bottom;
+    final paddingBottom = keyboard + system + bottomGap;
+    final available = math.max(
+      0.0,
+      math.min(maxHeight, windowHeight) - paddingBottom,
+    );
+    content = KRowEdgesScope(
+      edges: KRowEdges.fullBleed,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: Padding(
+          padding: EdgeInsets.only(bottom: paddingBottom),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: available,
+              minHeight: fixedHeight ? available : 0,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                KSheetGrip(dismissible: draggable),
+                Flexible(
+                  fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
+                  child: _withoutBottomInset(context, builder),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
+  return KSheetDrag(enabled: draggable, child: content);
 }
 
 /// The sheet has cleared the system bottom inset itself, so its content must
