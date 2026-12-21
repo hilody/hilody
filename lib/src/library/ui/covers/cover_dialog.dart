@@ -210,6 +210,8 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
     return ScaffoldMessenger(
       key: _inner,
       child: Stack(
+        // The column needs the sheet's kept (minimum) height.
+        fit: StackFit.passthrough,
         children: [
           column,
           const Positioned.fill(

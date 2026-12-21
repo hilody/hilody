@@ -198,6 +198,7 @@ void main() {
     await flush(tester);
     expect(find.byType(CoverDialog), findsOneWidget);
     expect(life.events, once);
+    await expandCoverSheet(tester);
 
     final image = pickedFile(dir, '1000006052.png');
     cover.sizes[image.file.path] = (w: 1179, h: 2556);

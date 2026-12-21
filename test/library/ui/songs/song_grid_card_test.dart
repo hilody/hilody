@@ -258,6 +258,49 @@ void main() {
       expect(find.byType(KMenuActionBar), findsOneWidget);
     });
 
+    for (final (state, source, reason) in [
+      (
+        'locked',
+        lockedSources(),
+        _en.onlineSourcesFreeLine(freeStreamingLimit),
+      ),
+      ('removed', removedSources(), _en.libraryRowPluginGoneTap('Audius')),
+    ]) {
+      testWidgets('$state source: the play slots are off and say why', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final (h, playback) = await _pump(tester, song, selectable: false);
+        h.container.read(testSourcesProvider.notifier).set(source);
+        await tester.pump();
+        await tester.longPress(find.text('Shape of You'));
+        await pumpMenu(tester);
+        for (final (label, name) in [
+          (_en.libraryMenuBarNext, _en.libraryMenuPlayNext),
+          (_en.libraryMenuBarQueueEnd, _en.libraryMenuAddToQueueEnd),
+        ]) {
+          expect(byMenuAction('$name, $reason'), findsOneWidget);
+          expect(
+            tester.getSemantics(find.bySemanticsLabel('$name, $reason')),
+            matchesSemantics(
+              label: '$name, $reason',
+              isButton: true,
+              hasEnabledState: true,
+            ),
+          );
+          await tester.tap(find.text(label), warnIfMissed: false);
+          await tester.pumpAndSettle();
+        }
+        expect(playback.calls, isEmpty);
+        expect(find.byType(KMenuActionBar), findsOneWidget);
+        // The other slots still work: the heart toggles in place.
+        await tester.tap(find.text(_en.libraryMenuBarFavorite));
+        await pumpMenu(tester);
+        expect(find.text(_en.libraryMenuBarFavorite), findsNothing);
+        semantics.dispose();
+      });
+    }
+
     testWidgets('the card recovers when the plugin comes back', (tester) async {
       final (h, playback) = await _pump(tester, song, selectable: false);
       final sources = h.container.read(testSourcesProvider.notifier)

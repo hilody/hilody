@@ -1,192 +1,196 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:hilody_ui/src/widgets/collections/k_menu_row.dart';
 import 'package:hilody_ui/src/widgets/collections/k_folder_picker_rows.dart';
+import 'package:hilody_ui/src/widgets/collections/k_menu_row.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
 
 double _contrast(Color a, Color b) {
-  final x = a.computeLuminance();
-  final y = b.computeLuminance();
-  final hi = x > y ? x : y;
-  final lo = x > y ? y : x;
-  return (hi + .05) / (lo + .05);
+  final (x, y) = (a.computeLuminance(), b.computeLuminance());
+  return x > y ? (x + .05) / (y + .05) : (y + .05) / (x + .05);
 }
 
-TextStyle? _paintedText(WidgetTester tester, String text) =>
-    tester.renderObject<RenderParagraph>(find.text(text)).text.style;
+/// The two-line rows, each built on or off: title 'T', second line 'S'.
+final _rows = <String, Widget Function(bool on)>{
+  'SelectionRow': (on) => SelectionRow(
+    title: const Text('T'),
+    subtitle: const Text('S'),
+    leading: const Icon(KIcons.play),
+    selected: false,
+    enabled: on,
+    onTap: () {},
+  ),
+  'SelectionRow selected': (on) => SelectionRow(
+    title: const Text('T'),
+    subtitle: const Text('S'),
+    leading: const Icon(KIcons.play),
+    selected: true,
+    enabled: on,
+    onTap: () {},
+  ),
+  for (final dense in [false, true])
+    'KListRow dense $dense': (on) => KListRow(
+      title: const Text('T'),
+      subtitle: const Text('S'),
+      leading: const Icon(KIcons.play),
+      dense: dense,
+      enabled: on,
+      onTap: () {},
+    ),
+  for (final danger in [false, true])
+    'KMenuRow danger $danger': (on) => KMenuRowTile(
+      row: KMenuRow(
+        title: 'T',
+        subtitle: 'S',
+        icon: KIcons.play,
+        danger: danger,
+        enabled: on,
+        onTap: () {},
+      ),
+      onActivate: (_) {},
+    ),
+  'SetupRowFrame': (on) => SetupRowFrame(
+    title: const Text('T'),
+    subtitle: const Text('S'),
+    leading: const Icon(KIcons.play),
+    enabled: on,
+    onTap: () {},
+  ),
+  for (final selected in [false, true])
+    'KMediaCard selected $selected': (on) => KMediaCard(
+      title: 'T',
+      line2: 'S',
+      selected: selected,
+      selecting: selected,
+      dimmed: !on,
+      leading: const Icon(KIcons.play),
+    ),
+  'KFolderPickerRow': (on) => KFolderPickerRow(
+    entry: KFolderEntry(id: 'f', name: 'T', blocked: on ? null : 'S'),
+    onTap: () {},
+  ),
+};
 
 void main() {
+  /// Ink as painted, over [ground] (an ink may be translucent).
+  (Color, double) ink(WidgetTester tester, Finder text, Color ground) {
+    final style = tester.renderObject<RenderParagraph>(text).text.style!;
+    return (Color.alphaBlend(style.color!, ground), style.fontSize!);
+  }
+
   for (final brightness in Brightness.values) {
-    testWidgets(
-      'disabled row ink keeps title and subtitle contrast ($brightness)',
-      (tester) async {
-        useWindow(tester, const Size(800, 900));
-        await tester.pumpWidget(
-          host(
-            ListView(
-              children: [
-                const SelectionRow(
-                  title: Text('Selection on'),
-                  subtitle: Text('Selection detail'),
-                  leading: Icon(KIcons.play),
-                  selected: false,
-                  enabled: true,
-                ),
-                const SelectionRow(
-                  title: Text('Selection off'),
-                  subtitle: Text('Selection reason'),
-                  leading: Icon(KIcons.play),
-                  selected: false,
-                  enabled: false,
-                ),
-                KListRow(
-                  title: const Text('List on'),
-                  subtitle: const Text('List detail'),
-                  leading: const Icon(KIcons.play),
-                  onTap: () {},
-                ),
-                const KListRow(
-                  title: Text('List off'),
-                  subtitle: Text('List reason'),
-                  leading: Icon(KIcons.play),
-                  enabled: false,
-                ),
-                KMenuRowTile(
-                  row: const KMenuRow(
-                    title: 'Menu on',
-                    subtitle: 'Menu detail',
-                    icon: KIcons.play,
-                  ),
-                  onActivate: (_) {},
-                ),
-                KMenuRowTile(
-                  row: const KMenuRow(
-                    title: 'Menu danger',
-                    subtitle: 'Menu reason',
-                    icon: KIcons.delete,
-                    enabled: false,
-                    danger: true,
-                  ),
-                  onActivate: (_) {},
-                ),
-                SetupRowFrame(
-                  title: const Text('Setup off'),
-                  subtitle: const Text('Setup reason'),
-                  leading: const Icon(KIcons.play),
-                  enabled: false,
-                ),
-                KMediaCard(
-                  title: 'Card off',
-                  line2: 'Card reason',
-                  dimmed: true,
-                  leading: const SizedBox.square(dimension: 56),
-                ),
-                KFolderPickerRow(
-                  entry: const KFolderEntry(
-                    id: 'blocked',
-                    name: 'Folder off',
-                    blocked: 'Folder reason',
-                  ),
-                  onTap: () {},
-                ),
-              ],
+    for (final seed in const [
+      hilodySeed,
+      Color(0xFFB3261E),
+      Color(0xFF3366CC),
+    ]) {
+      testWidgets('a disabled row reads and looks off ($brightness, $seed)', (
+        tester,
+      ) async {
+        useWindow(tester, const Size(400, 800));
+        final theme = buildHilodyTheme(brightness: brightness, seed: seed);
+        final scheme = theme.colorScheme;
+        Future<void> show(Widget row) async {
+          await tester.pumpWidget(
+            host(
+              Theme(
+                data: theme,
+                child: ListView(children: [row]),
+              ),
             ),
-            brightness: brightness,
-          ),
-        );
-        final scheme = buildHilodyTheme(brightness: brightness).colorScheme;
-        final surface = scheme.surfaceContainerLow;
-        final pairs = <(String, String, Color, Color)>[
-          (
-            'Selection on',
-            'Selection detail',
-            scheme.onSurface,
-            scheme.onSurfaceVariant,
-          ),
-          (
-            'Selection off',
-            'Selection reason',
-            KRowColors.disabledTitle(scheme, brightness),
-            KRowColors.disabledSubtitle(scheme, brightness),
-          ),
-          ('List on', 'List detail', scheme.onSurface, scheme.onSurfaceVariant),
-          (
-            'List off',
-            'List reason',
-            KRowColors.disabledTitle(scheme, brightness),
-            KRowColors.disabledSubtitle(scheme, brightness),
-          ),
-          ('Menu on', 'Menu detail', scheme.onSurface, scheme.onSurfaceVariant),
-          (
-            'Menu danger',
-            'Menu reason',
-            KRowColors.disabledTitle(scheme, brightness, danger: true),
-            KRowColors.disabledSubtitle(scheme, brightness, danger: true),
-          ),
-          (
-            'Setup off',
-            'Setup reason',
-            KRowColors.disabledTitle(scheme, brightness),
-            KRowColors.disabledSubtitle(scheme, brightness),
-          ),
-          (
-            'Card off',
-            'Card reason',
-            KRowColors.disabledTitle(scheme, brightness),
-            KRowColors.disabledSubtitle(scheme, brightness),
-          ),
-          (
-            'Folder off',
-            'Folder reason',
-            KRowColors.disabledTitle(scheme, brightness),
-            KRowColors.disabledSubtitle(scheme, brightness),
-          ),
-        ];
-        for (final (title, subtitle, _, _) in pairs) {
-          final actualTitle = _paintedText(tester, title)!.color;
-          final actualSubtitle = _paintedText(tester, subtitle)!.color;
-          expect(actualTitle, isNotNull, reason: title);
-          expect(actualSubtitle, isNotNull, reason: subtitle);
-          expect(
-            _contrast(actualTitle!, surface),
-            greaterThanOrEqualTo(4.5),
-            reason: title,
           );
-          expect(
-            _contrast(actualSubtitle!, surface),
-            greaterThanOrEqualTo(3),
-            reason: subtitle,
-          );
-          expect(
-            _contrast(actualTitle, surface) /
-                _contrast(actualSubtitle, surface),
-            greaterThanOrEqualTo(1.25),
-            reason: title,
-          );
+          await tester.pumpAndSettle();
         }
-        expect(
-          _paintedText(tester, 'Selection off')!.fontSize,
-          _paintedText(tester, 'Selection on')!.fontSize,
+
+        for (final MapEntry(key: name, value: build) in _rows.entries) {
+          final grounds = switch (name) {
+            'KMediaCard selected true' => [
+              KRowColors.selected(scheme, brightness),
+            ],
+            'SelectionRow selected' => [scheme.secondaryContainer],
+            _ => [
+              scheme.surfaceContainerLow,
+              scheme.surfaceContainerHigh,
+              scheme.surfaceContainerLowest,
+            ],
+          };
+          for (final ground in grounds) {
+            await show(build(true));
+            final onTitle = ink(tester, find.text('T'), ground);
+            // An allowed folder has no second line.
+            final onSub = find.text('S').evaluate().isEmpty
+                ? null
+                : ink(tester, find.text('S'), ground);
+            await show(build(false));
+            final title = ink(tester, find.text('T'), ground);
+            final sub = ink(tester, find.text('S'), ground);
+            final t = _contrast(title.$1, ground);
+            final s = _contrast(sub.$1, ground);
+            expect(t, greaterThanOrEqualTo(4.5), reason: '$name title');
+            expect(s, greaterThanOrEqualTo(3), reason: '$name line 2');
+            expect(t / s, greaterThanOrEqualTo(1.25), reason: name);
+            expect(title.$2, onTitle.$2, reason: '$name title size');
+            if (!name.contains('danger true')) {
+              expect(
+                t,
+                lessThan(_contrast(onTitle.$1, ground) * .85),
+                reason: '$name title looks off',
+              );
+            } else {
+              expect(title.$1, isNot(onTitle.$1), reason: name);
+            }
+            if (onSub != null) {
+              expect(sub.$2, onSub.$2, reason: '$name line 2 size');
+              if (!name.contains('danger true')) {
+                expect(
+                  s,
+                  lessThan(_contrast(onSub.$1, ground) * .85),
+                  reason: '$name line 2 looks off',
+                );
+              }
+            }
+          }
+        }
+      });
+    }
+
+    testWidgets('icon and picture of a disabled row are off ($brightness)', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      Future<(Color?, double)> look(Widget row) async {
+        await tester.pumpWidget(
+          host(ListView(children: [row]), brightness: brightness),
         );
-        expect(
-          _paintedText(tester, 'List off')!.fontSize,
-          _paintedText(tester, 'List on')!.fontSize,
+        await tester.pumpAndSettle();
+        final icon = find.byType(Icon).first;
+        final glyph = find.descendant(
+          of: icon,
+          matching: find.byType(RichText),
         );
-        expect(
-          _paintedText(tester, 'Card off')!.fontSize,
-          _paintedText(tester, 'Card off')!.fontSize,
-        );
-        final icons = tester.widgetList<Icon>(find.byType(Icon)).toList();
-        expect(
-          icons.any(
-            (i) => i.color == KRowColors.disabledIcon(scheme, brightness),
-          ),
-          isTrue,
-        );
-      },
-    );
+        var opacity = 1.0;
+        for (final e
+            in find
+                .ancestor(of: icon, matching: find.byType(Opacity))
+                .evaluate()) {
+          opacity *= (e.widget as Opacity).opacity;
+        }
+        for (final e
+            in find
+                .ancestor(of: icon, matching: find.byType(AnimatedOpacity))
+                .evaluate()) {
+          opacity *= (e.widget as AnimatedOpacity).opacity;
+        }
+        return (tester.widget<RichText>(glyph).text.style?.color, opacity);
+      }
+
+      for (final MapEntry(key: name, value: build) in _rows.entries) {
+        final on = await look(build(true));
+        final off = await look(build(false));
+        expect(off, isNot(on), reason: name);
+      }
+    });
   }
 }

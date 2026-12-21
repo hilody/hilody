@@ -1186,15 +1186,17 @@ void main() {
     });
 
     test('the Now Playing choices leave Select and the footer/bar out', () {
-      final spec = withSongPageRows(
-        _menu(_facts(TrackSourceState.available, _full)),
-        l10n: l10n,
-        selectRow: false,
-        queueButtons: false,
-      );
-      expect(hasRow(spec, MenuItemId.select), isFalse);
-      expect(spec.actionBar, isNull);
-      expect(spec.queueIds, isEmpty);
+      for (final state in TrackSourceState.values) {
+        final spec = withSongPageRows(
+          _menu(_facts(state, _full)),
+          l10n: l10n,
+          selectRow: false,
+          queueButtons: false,
+        );
+        expect(hasRow(spec, MenuItemId.select), isFalse);
+        expect(spec.actionBar, isNull, reason: '$state');
+        expect(spec.queueIds, isEmpty);
+      }
     });
   });
 }

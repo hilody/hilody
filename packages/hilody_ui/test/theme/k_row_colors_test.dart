@@ -85,22 +85,24 @@ void main() {
         seedColor: const Color(0xFF3366CC),
         brightness: brightness,
       );
-      final title = KRowColors.disabledTitle(scheme, brightness);
-      final subtitle = KRowColors.disabledSubtitle(scheme, brightness);
-      final surfaces = [
-        scheme.surfaceContainerLow,
-        scheme.surfaceContainerHigh,
-        scheme.surfaceContainerLowest,
-        KRowColors.selected(scheme, brightness),
-      ];
-      for (final surface in surfaces) {
-        expect(contrast(title, surface), greaterThanOrEqualTo(4.5));
-        expect(contrast(subtitle, surface), greaterThanOrEqualTo(3));
+      for (final (surface, selected) in [
+        (scheme.surfaceContainerLow, false),
+        (scheme.surfaceContainerHigh, false),
+        (scheme.surfaceContainerLowest, false),
+        (KRowColors.selected(scheme, brightness), true),
+      ]) {
+        final title = contrast(
+          KRowColors.disabledTitle(scheme, brightness, selected: selected),
+          surface,
+        );
+        final subtitle = contrast(
+          KRowColors.disabledSubtitle(scheme, brightness, selected: selected),
+          surface,
+        );
+        expect(title, greaterThanOrEqualTo(4.5));
+        expect(subtitle, greaterThanOrEqualTo(3));
+        expect(title / subtitle, greaterThanOrEqualTo(1.25));
       }
-      expect(
-        contrast(title, surfaces.first) / contrast(subtitle, surfaces.first),
-        greaterThanOrEqualTo(1.25),
-      );
     }
   });
 }
