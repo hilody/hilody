@@ -3,6 +3,7 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/track_snapshot_batch.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
 import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 
 import 'support/test_db.dart';
@@ -31,6 +32,7 @@ void main() {
         fields: TagFields(title: 'Song', comment: 'detail'),
       ),
       now: 1,
+      tagsVersion: cloudTagsVersion,
     );
   });
   tearDown(() => db.close());

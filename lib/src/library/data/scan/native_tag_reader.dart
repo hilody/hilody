@@ -1,5 +1,6 @@
 import '../../../rust/api/tags.dart';
 import '../../domain/scan/tag_read.dart';
+import '../../domain/tags/extra_tags.dart' show ReplayGainKind;
 import 'native_error_mapping.dart';
 
 /// Reads the tags of many files. The Rust call runs on its background pool.
@@ -56,7 +57,19 @@ class RustTagReader implements TagReader {
               compilation: f.compilation,
               releaseTypes: f.releaseTypes,
               mbAlbumId: f.mbAlbumId,
+              rgTrackGain: f.rgTrackGain,
+              rgTrackKind: _rgKind(f.rgTrackKind),
+              rgTrackPeak: f.rgTrackPeak,
+              rgAlbumGain: f.rgAlbumGain,
+              rgAlbumKind: _rgKind(f.rgAlbumKind),
+              rgAlbumPeak: f.rgAlbumPeak,
             ),
     );
   }
+
+  static ReplayGainKind? _rgKind(ReplayGainKindDto? kind) => switch (kind) {
+    ReplayGainKindDto.rg => ReplayGainKind.rg,
+    ReplayGainKindDto.r128 => ReplayGainKind.r128,
+    null => null,
+  };
 }

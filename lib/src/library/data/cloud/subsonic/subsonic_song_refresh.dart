@@ -7,6 +7,8 @@ import '../../../../storage/data/subsonic/subsonic_client.dart';
 import '../../../../storage/data/subsonic/subsonic_mapping.dart';
 import '../../../../storage/domain/cloud/source_error.dart';
 import '../../../domain/scan/read_rules.dart';
+import '../../../domain/tags/extra_tags.dart'
+    show replayGainEquals, updateExtraTagsReplayGain;
 import '../../scan/track_row_builder.dart';
 import 'subsonic_cover_import.dart';
 import 'subsonic_row_builder.dart';
@@ -39,6 +41,10 @@ BuiltTrack buildSubsonicRow(
   durationMs: song.durationMs,
   bitrate: song.bitrate,
   codec: song.codec,
+  rgTrackGain: song.rgTrackGain,
+  rgTrackPeak: song.rgTrackPeak,
+  rgAlbumGain: song.rgAlbumGain,
+  rgAlbumPeak: song.rgAlbumPeak,
 );
 
 typedef _Target = ({
@@ -50,6 +56,7 @@ typedef _Target = ({
   String? coverRef,
   String? coverKey,
   String? albumBaseTitleKey,
+  String? extraTags,
 });
 
 /// Explicit playback/detail refresh only. The first caller owns cancellation.
@@ -84,7 +91,7 @@ final class SubsonicSongRefresh {
     final row = await db
         .customSelect(
           '''
- SELECT t.source_id,s.uid,t.locator,t.revision,t.scan_error,t.cover_key,t.album_base_title_key,d.cover_src
+ SELECT t.source_id,s.uid,t.locator,t.revision,t.scan_error,t.cover_key,t.album_base_title_key,d.cover_src,d.extra_tags
  FROM tracks t JOIN sources s ON s.id=t.source_id
  LEFT JOIN track_details d ON d.track_id=t.id
  WHERE t.id=? AND s.kind='subsonic' AND s.deleted_at IS NULL
@@ -102,6 +109,7 @@ final class SubsonicSongRefresh {
       coverRef: row.readNullable<String>('cover_src'),
       coverKey: row.readNullable<String>('cover_key'),
       albumBaseTitleKey: row.readNullable<String>('album_base_title_key'),
+      extraTags: row.readNullable<String>('extra_tags'),
     );
   }
 
@@ -152,36 +160,56 @@ final class SubsonicSongRefresh {
     final hasCoverRef = ref != null && ref.isNotEmpty;
     final nextCoverRef = hasCoverRef ? ref : null;
     if (song.revision == old.revision && old.error == null) {
-      if (hasCoverRef) {
-        final needsCover = await db.transaction(() async {
-          final latest = await _target(id);
-          if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
-            return false;
-          }
-          if (latest.coverRef != nextCoverRef) {
-            await upsertTrackDetails(
-              db,
-              TrackDetailsCompanion(
-                trackId: Value(id),
-                coverSrc: Value(nextCoverRef),
-              ),
-            );
-            if (latest.coverKey != null) {
-              await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
-                const TracksCompanion(
-                  coverKey: Value(null),
-                  coverScanVersion: Value(0),
-                  coverError: Value(null),
-                ),
-              );
-            }
-            return true;
-          }
-          return latest.coverKey == null;
-        });
-        if (needsCover && current()) {
-          await covers.load(old.sourceId, ref, client, cancel);
+      final needsCover = await db.transaction(() async {
+        final latest = await _target(id);
+        if (latest == null || !_sameTrackVersion(latest, old) || !current()) {
+          return false;
         }
+        final coverChanged = hasCoverRef && latest.coverRef != nextCoverRef;
+        final rgChanged = !replayGainEquals(
+          latest.extraTags,
+          rgTrackGain: song.rgTrackGain,
+          rgTrackPeak: song.rgTrackPeak,
+          rgAlbumGain: song.rgAlbumGain,
+          rgAlbumPeak: song.rgAlbumPeak,
+        );
+        final nextExtraTags = rgChanged
+            ? updateExtraTagsReplayGain(
+                latest.extraTags,
+                rgTrackGain: song.rgTrackGain,
+                rgTrackPeak: song.rgTrackPeak,
+                rgAlbumGain: song.rgAlbumGain,
+                rgAlbumPeak: song.rgAlbumPeak,
+              )
+            : latest.extraTags;
+        final writeExtra = rgChanged && nextExtraTags != latest.extraTags;
+        if (coverChanged || writeExtra) {
+          await upsertTrackDetails(
+            db,
+            TrackDetailsCompanion(
+              trackId: Value(id),
+              coverSrc: coverChanged
+                  ? Value(nextCoverRef)
+                  : const Value.absent(),
+              extraTags: writeExtra
+                  ? Value(nextExtraTags)
+                  : const Value.absent(),
+            ),
+          );
+        }
+        if (coverChanged && latest.coverKey != null) {
+          await (db.update(db.tracks)..where((t) => t.id.equals(id))).write(
+            const TracksCompanion(
+              coverKey: Value(null),
+              coverScanVersion: Value(0),
+              coverError: Value(null),
+            ),
+          );
+        }
+        return hasCoverRef && (coverChanged || latest.coverKey == null);
+      });
+      if (needsCover && current()) {
+        await covers.load(old.sourceId, ref!, client, cancel);
       }
       return;
     }
@@ -215,12 +243,32 @@ final class SubsonicSongRefresh {
         statusPolicy: SnapshotStatusPolicy.remoteRef,
       );
       await writeTrackNames(db, id, built.names, fresh: false);
-      if (coverChanged) {
+      final rgChanged = !replayGainEquals(
+        latest.extraTags,
+        rgTrackGain: song.rgTrackGain,
+        rgTrackPeak: song.rgTrackPeak,
+        rgAlbumGain: song.rgAlbumGain,
+        rgAlbumPeak: song.rgAlbumPeak,
+      );
+      final nextExtraTags = rgChanged
+          ? updateExtraTagsReplayGain(
+              latest.extraTags,
+              rgTrackGain: song.rgTrackGain,
+              rgTrackPeak: song.rgTrackPeak,
+              rgAlbumGain: song.rgAlbumGain,
+              rgAlbumPeak: song.rgAlbumPeak,
+            )
+          : latest.extraTags;
+      final extraTagsChanged = rgChanged && latest.extraTags != nextExtraTags;
+      if (coverChanged || extraTagsChanged) {
         await upsertTrackDetails(
           db,
           TrackDetailsCompanion(
             trackId: Value(id),
-            coverSrc: Value(nextCoverRef),
+            coverSrc: coverChanged ? Value(nextCoverRef) : const Value.absent(),
+            extraTags: extraTagsChanged
+                ? Value(nextExtraTags)
+                : const Value.absent(),
           ),
         );
       }

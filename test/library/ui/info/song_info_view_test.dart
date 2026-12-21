@@ -327,7 +327,7 @@ void main() {
       final h = await pumpInfo(tester, initial: bareDetails());
       expect(find.text('Composer'), findsNothing);
       expect(find.text('Unknown'), findsNothing);
-      final eye = byIconButton('Show 19 empty fields');
+      final eye = byIconButton('Show 20 empty fields');
       expect(eye, findsOneWidget);
       await tester.tap(eye);
       await tester.pump();

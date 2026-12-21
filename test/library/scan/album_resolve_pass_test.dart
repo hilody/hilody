@@ -8,6 +8,7 @@ import 'package:hilody/src/library/data/scan/scan_writer.dart';
 import 'package:hilody/src/library/data/scan/track_row_builder.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/scan_folder.dart';
+import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 
@@ -60,6 +61,7 @@ void main() {
         ),
       ),
       now: 1000,
+      tagsVersion: tagsPassVersion,
     );
     final out = await writeBatch(db, folder.sourceId, [
       SnapshotWrite(built),

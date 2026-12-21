@@ -1,6 +1,7 @@
-import '../scan/scan_versions.dart';
-
-const cloudTagsVersion = tagsPassVersion;
+/// Version of the cloud tag pass written to `tracks.tags_version`. Kept
+/// separate from local `tagsPassVersion` so a local tag pass bump does not
+/// trigger a full remote re-read across cloud sources.
+const cloudTagsVersion = 5;
 
 /// Version of the cloud cover pass written to `tracks.cover_scan_version`.
 ///

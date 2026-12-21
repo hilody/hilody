@@ -1,5 +1,8 @@
+import 'package:intl/intl.dart' show NumberFormat;
+
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/info/song_details.dart';
+import '../../domain/tags/extra_tags.dart' show ReplayGainKind;
 import 'song_info_formats.dart';
 import 'song_info_row_helpers.dart';
 import 'song_info_spec.dart';
@@ -47,9 +50,51 @@ List<InfoRowSpec> audioRows(AppLocalizations l10n, SongDetails d) {
       l10n.libraryInfoChannels,
       channels == null || channels <= 0 ? null : channelsText(l10n, channels),
     ),
-    if (!online)
-      InfoRowSpec(InfoRowId.replayGain, l10n.libraryInfoReplayGain, soon: true),
+    if (!online) _replayGainRow(l10n, d),
   ];
+}
+
+/// Formats a ReplayGain value in dB with one decimal, locale separator, U+2212
+/// minus, `+` for positive values, and `0.0` / `0,0` for zero or `-0`.
+String formatReplayGainDb(double gain, String locale) {
+  final rounded = (gain * 10).round() / 10;
+  final digits = NumberFormat('0.0', locale).format(rounded.abs());
+  if (rounded < 0) return '\u2212$digits';
+  if (rounded > 0) return '+$digits';
+  return digits;
+}
+
+InfoRowSpec _replayGainRow(AppLocalizations l10n, SongDetails d) {
+  final locale = l10n.localeName;
+  String? part(
+    double? gain,
+    ReplayGainKind? kind,
+    String Function(String) format,
+  ) {
+    if (gain == null || !gain.isFinite) return null;
+    final base = format(formatReplayGainDb(gain, locale));
+    return kind == ReplayGainKind.r128
+        ? l10n.libraryInfoReplayGainR128(base)
+        : base;
+  }
+
+  final parts = [
+    ?part(d.rgTrackGain, d.rgTrackKind, l10n.libraryInfoReplayGainTrack),
+    ?part(d.rgAlbumGain, d.rgAlbumKind, l10n.libraryInfoReplayGainAlbum),
+  ];
+  if (parts.isEmpty) {
+    return textRow(InfoRowId.replayGain, l10n.libraryInfoReplayGain, null);
+  }
+  final copy = parts.join(' · ');
+  // Keep each part intact on one line so wrapping breaks only between parts.
+  final display = [for (final p in parts) p.replaceAll(' ', '\u00A0')]
+      .join('\u00A0· ');
+  return textRow(
+    InfoRowId.replayGain,
+    l10n.libraryInfoReplayGain,
+    display,
+    copy: copy,
+  );
 }
 
 List<InfoRowSpec> fileRows(

@@ -3436,6 +3436,24 @@ abstract class AppLocalizations {
   /// **'ReplayGain'**
   String get libraryInfoReplayGain;
 
+  /// No description provided for @libraryInfoReplayGainTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Track {gain} dB'**
+  String libraryInfoReplayGainTrack(String gain);
+
+  /// No description provided for @libraryInfoReplayGainAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album {gain} dB'**
+  String libraryInfoReplayGainAlbum(String gain);
+
+  /// No description provided for @libraryInfoReplayGainR128.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} (R128)'**
+  String libraryInfoReplayGainR128(String value);
+
   /// No description provided for @libraryInfoMusicFolder.
   ///
   /// In en, this message translates to:

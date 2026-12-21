@@ -1468,6 +1468,30 @@
   "libraryInfoCodec": "Codec",
   "libraryInfoChannels": "Kênh",
   "libraryInfoReplayGain": "ReplayGain",
+  "libraryInfoReplayGainTrack": "Bài {gain} dB",
+  "@libraryInfoReplayGainTrack": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainAlbum": "Album {gain} dB",
+  "@libraryInfoReplayGainAlbum": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainR128": "{value} (R128)",
+  "@libraryInfoReplayGainR128": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoMusicFolder": "Thư mục nhạc",
   "libraryInfoModified": "Ngày sửa tệp",
   "libraryInfoAdded": "Ngày thêm",

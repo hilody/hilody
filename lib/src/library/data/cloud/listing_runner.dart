@@ -468,14 +468,12 @@ class ListingRunner {
         revision: revision,
         read: TagRead(path: path),
         now: now,
+        tagsVersion: 0,
       );
       items.add(
         SnapshotWrite(
           BuiltTrack(
-            row: built.row.copyWith(
-              tagsVersion: const Value(0),
-              coverKey: const Value(null),
-            ),
+            row: built.row.copyWith(coverKey: const Value(null)),
             names: built.names,
           ),
         ),
