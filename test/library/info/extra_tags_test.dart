@@ -283,8 +283,7 @@ void main() {
       expect(updateExtraTagsReplayGain(null), isNull);
     });
 
-    test('re-applies the 4096-byte cap when adding ReplayGain', () {
-      // Exact 4096-byte description blob: adding RG trims description to fit.
+    test('keeps the description when ReplayGain exceeds the 4096-byte cap', () {
       final nearCap = encodeExtraTags(description: 'd' * 4072)!;
       expect(utf8.encode(nearCap).length, 4096);
       final withRg = updateExtraTagsReplayGain(
@@ -294,12 +293,7 @@ void main() {
         rgAlbumGain: -6.83,
         rgAlbumPeak: 0.99,
       )!;
-      expect(utf8.encode(withRg).length, lessThanOrEqualTo(4096));
-      final decoded = decodeExtraTags(withRg);
-      expect(decoded.rgTrackGain, -7.21);
-      expect(decoded.rgAlbumGain, -6.83);
-      expect(decoded.description, isNotNull);
-      expect(decoded.description!.length, greaterThan(3900));
+      expect(withRg, nearCap);
 
       // Non-description foreign key near cap: keeps existing key within 4096.
       final largeForeign = jsonEncode({

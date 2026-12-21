@@ -217,7 +217,6 @@ final class SubsonicSongRefresh {
         final nextExtraTags = rgChanged
             ? updateExtraTagsReplayGain(
                 latest.extraTags,
-                preserveDescription: true,
                 rgTrackGain: song.rgTrackGain,
                 rgTrackPeak: song.rgTrackPeak,
                 rgAlbumGain: song.rgAlbumGain,
@@ -316,7 +315,6 @@ final class SubsonicSongRefresh {
         final nextExtraTags = rgChanged
             ? updateExtraTagsReplayGain(
                 latest.extraTags,
-                preserveDescription: true,
                 rgTrackGain: song.rgTrackGain,
                 rgTrackPeak: song.rgTrackPeak,
                 rgAlbumGain: song.rgAlbumGain,

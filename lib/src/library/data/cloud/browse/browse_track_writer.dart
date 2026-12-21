@@ -522,7 +522,6 @@ class BrowseTrackWriter {
               )) {
             final nextExtra = updateExtraTagsReplayGain(
               row.extraTags,
-              preserveDescription: true,
               rgTrackGain: tags.rgTrackGain,
               rgTrackPeak: tags.rgTrackPeak,
               rgAlbumGain: tags.rgAlbumGain,
@@ -961,7 +960,6 @@ class BrowseTrackWriter {
         if (rgChanged) {
           final nextExtra = updateExtraTagsReplayGain(
             candidate.extraTags,
-            preserveDescription: true,
             rgTrackGain: tags?.rgTrackGain,
             rgTrackPeak: tags?.rgTrackPeak,
             rgAlbumGain: tags?.rgAlbumGain,

@@ -280,7 +280,6 @@ bool replayGainEquals(
 /// returned unchanged.
 String? updateExtraTagsReplayGain(
   String? existing, {
-  bool preserveDescription = false,
   double? rgTrackGain,
   ReplayGainKind? rgTrackKind,
   double? rgTrackPeak,
@@ -336,24 +335,6 @@ String? updateExtraTagsReplayGain(
   try {
     final full = encodeMap({...others, ...rgEntries});
     if (utf8.encode(full).length <= extraTagsMaxBytes) return full;
-
-    final rawDesc = others['description'];
-    if (rawDesc is String && !preserveDescription) {
-      final text = _clean(rawDesc);
-      final withoutDesc = {
-        for (final e in others.entries)
-          if (e.key != 'description') e.key: e.value,
-      };
-      if (text != null) {
-        final fitted = _fitDescription(
-          text,
-          hasOther: withoutDesc.isNotEmpty || rgEntries.isNotEmpty,
-          encodeWith: (desc) =>
-              encodeMap({...withoutDesc, 'description': ?desc, ...rgEntries}),
-        );
-        if (fitted != null) return fitted;
-      }
-    }
 
     if (others.isNotEmpty) {
       final withoutRg = encodeMap(others);
