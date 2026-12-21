@@ -119,6 +119,44 @@ void main() {
     if (expand) await expandCoverSheet(tester);
   }
 
+  group('dragged closed', () {
+    Future<void> flickDown(WidgetTester tester) async {
+      await tester.fling(find.text('Ảnh bìa'), const Offset(0, 200), 1500);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('with nothing changed it closes at once', (tester) async {
+      await open(tester, expand: false);
+      await flickDown(tester);
+      expect(find.byType(CoverDialog), findsNothing);
+    });
+
+    testWidgets('with a changed choice it asks; Bỏ writes nothing', (
+      tester,
+    ) async {
+      await open(tester, size: const Size(360, 1400), expand: false);
+      await tester.tap(find.text('Alpha'));
+      await tester.pumpAndSettle();
+      await flickDown(tester);
+      expect(find.text('Bỏ lựa chọn?'), findsOneWidget);
+      await tester.tap(find.text('Chọn tiếp'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CoverDialog), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Lưu'))
+            .onPressed,
+        isNotNull,
+        reason: 'the choice is kept',
+      );
+      await flickDown(tester);
+      await tester.tap(find.text('Bỏ'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CoverDialog), findsNothing);
+      expect(cover.changeCalls, 0);
+    });
+  });
+
   testModalSizes(
     'cover',
     desktop: const Size(620, 596),

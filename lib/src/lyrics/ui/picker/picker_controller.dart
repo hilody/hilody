@@ -42,6 +42,7 @@ class PickerState {
     this.selected,
     this.booted = false,
     this.text = '',
+    this.defaultText = '',
   });
 
   /// Install id of the one source shown; null shows every source.
@@ -57,16 +58,21 @@ class PickerState {
   /// layout (the window crossing the desktop breakpoint rebuilds the picker).
   final String text;
 
+  /// The query the picker opened with.
+  final String defaultText;
+
   PickerState copyWith({
     String? Function()? filter,
     ResultRef? Function()? selected,
     bool? booted,
     String? text,
+    String? defaultText,
   }) => PickerState(
     filter: filter == null ? this.filter : filter(),
     selected: selected == null ? this.selected : selected(),
     booted: booted ?? this.booted,
     text: text ?? this.text,
+    defaultText: defaultText ?? this.defaultText,
   );
 }
 
@@ -77,7 +83,11 @@ class PickerController extends Notifier<PickerState> {
   final TrackId trackId;
 
   @override
-  PickerState build() => const PickerState();
+  PickerState build() {
+    // Keeps the facts alive while [boot] waits for them.
+    ref.listen(lyricsFactsProvider(trackId), (_, _) {});
+    return const PickerState();
+  }
 
   OnlineSearchNotifier get _search =>
       ref.read(onlineSearchProvider(trackId).notifier);
@@ -97,7 +107,12 @@ class PickerController extends Notifier<PickerState> {
     }
     if (!ref.mounted || state.booted) return state.text;
     final text = defaultQueryText(facts);
-    state = state.copyWith(booted: true, text: text);
+    state = state.copyWith(
+      booted: true,
+      // The user may have typed while the facts were loading.
+      text: state.text.isEmpty ? text : state.text,
+      defaultText: text,
+    );
     unawaited(_search.search(text));
     return text;
   }

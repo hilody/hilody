@@ -1,8 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/domain/lyrics_facts.dart';
+import 'package:hilody/src/lyrics/state/lyrics_facts_provider.dart';
+import 'package:hilody/src/lyrics/state/online/online_search_provider.dart';
+import 'package:hilody/src/lyrics/ui/picker/picker_controller.dart';
 import 'package:hilody/src/lyrics/ui/picker/picker_preview_page.dart';
 import 'package:hilody/src/lyrics/ui/picker/search_sources_sheet.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -155,6 +163,77 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SearchSourcesSheet), findsNothing);
       expect(find.byType(Dialog), findsOneWidget);
+    },
+  );
+
+  testWidgets('dragged closed: asks only after the query was edited', (
+    tester,
+  ) async {
+    Future<void> flickDown() async {
+      await tester.flingFrom(
+        tester.getTopLeft(find.byType(BottomSheet)) + const Offset(200, 12),
+        const Offset(0, 300),
+        2000,
+      );
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    await openPicker(tester, script: _script(), overrides: _sources());
+    await settle(tester);
+    await searchFor(tester, 'something else');
+    await settle(tester);
+    await flickDown();
+    expect(find.text('Discard search results?'), findsOneWidget);
+    await tester.tap(find.text('Stay'));
+    await settle(tester);
+    expect(find.text('something else'), findsOneWidget);
+    await flickDown();
+    await tester.tap(find.text('Discard'));
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('dragged closed with the first query: no question', (
+    tester,
+  ) async {
+    await openPicker(tester, script: _script(), overrides: _sources());
+    await settle(tester);
+    await tester.flingFrom(
+      tester.getTopLeft(find.byType(BottomSheet)) + const Offset(200, 12),
+      const Offset(0, 300),
+      2000,
+    );
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  test(
+    'text typed before the song facts load is kept and counts as edited',
+    () async {
+      final facts = StreamController<LyricsFacts>();
+      addTearDown(facts.close);
+      final container = ProviderContainer(
+        overrides: [
+          onlineSearchProvider.overrideWith2(
+            (id) => FakeSearch(id, SearchScript()),
+          ),
+          lyricsFactsProvider.overrideWith((ref, id) => facts.stream),
+        ],
+      );
+      addTearDown(container.dispose);
+      final provider = pickerControllerProvider(const TrackId(1));
+      container.listen(provider, (_, _) {});
+      final boot = container.read(provider.notifier).boot();
+      container.read(provider.notifier).setText('typed early');
+      facts.add(songFacts());
+      await boot;
+      final state = container.read(provider);
+      expect(state.text, 'typed early');
+      expect(state.defaultText, isNotEmpty);
+      expect(state.defaultText, isNot(state.text));
     },
   );
 }

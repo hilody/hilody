@@ -4297,6 +4297,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistM3uExportFailed => 'Couldn\'t save the file.';
 
   @override
+  String get playlistDiscardTitle => 'Discard selection?';
+
+  @override
+  String get playlistDiscardKeep => 'Keep choosing';
+
+  @override
+  String get playlistDiscardConfirm => 'Discard';
+
+  @override
   String get plScreensFavoritesLine => 'Songs you tapped';
 
   @override
@@ -9167,6 +9176,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lyricsReadingClearMessage =>
       'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.';
+
+  @override
+  String get lyricsDiscardTitle => 'Discard search results?';
+
+  @override
+  String get lyricsDiscardKeep => 'Stay';
+
+  @override
+  String get lyricsDiscardConfirm => 'Discard';
 
   @override
   String get pluginsStoreTitle => 'Plugin store';

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/gen/app_localizations.dart';
 import '../../state/covers/cover_dialog_controller.dart';
 import '../../state/covers/cover_dialog_options.dart';
 import '../../state/covers/cover_draft.dart';
@@ -207,22 +208,33 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
     );
     // The Scaffold is only a host for the snack bars: it sits over the
     // content, takes no pointer input and paints nothing.
-    return ScaffoldMessenger(
-      key: _inner,
-      child: Stack(
-        // The column needs the sheet's kept (minimum) height.
-        fit: StackFit.passthrough,
-        children: [
-          column,
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: Scaffold(
-                backgroundColor: Colors.transparent,
-                body: SizedBox.shrink(),
+    final l10n = AppLocalizations.of(context);
+    return KSheetDiscardGuard(
+      needed: s.changed && !s.saving,
+      ask: () => confirmAction(
+        context,
+        title: l10n.playlistDiscardTitle,
+        confirmLabel: l10n.playlistDiscardConfirm,
+        cancelLabel: l10n.playlistDiscardKeep,
+        destructive: true,
+      ),
+      child: ScaffoldMessenger(
+        key: _inner,
+        child: Stack(
+          // The column needs the sheet's kept (minimum) height.
+          fit: StackFit.passthrough,
+          children: [
+            column,
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: Scaffold(
+                  backgroundColor: Colors.transparent,
+                  body: SizedBox.shrink(),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

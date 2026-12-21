@@ -123,6 +123,9 @@ from `package:hilody/`. General Dart rules live in
       Starting at low or on a single-height sheet, pull past halfway or
       flick down over 700 dp/s after moving at least 12 dp to dismiss.
       Scrolling the list first rules out dismissal by speed alone.
+      A `KSheetDiscardGuard` in the body with unsaved choices makes the
+      sheet spring back and ask first; Back, the scrim and Cancel do not
+      ask.
       Inertia, wheel input and focus changes leave the stop alone.
       The grip exposes expand or collapse alongside dismiss.
     - Window changes preserve the selected stop. Keyboard-aware sheets rise

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart';
@@ -113,6 +115,154 @@ Future<void> _restAndUp(WidgetTester tester, TestGesture gesture) async {
 
 void main() {
   group('plain body', () {
+    testWidgets('guard springs back and asks once before closing', (
+      tester,
+    ) async {
+      final answer = Completer<bool>();
+      var asks = 0;
+      await _open(
+        tester,
+        KSheetDiscardGuard(
+          needed: true,
+          ask: () {
+            asks++;
+            return answer.future;
+          },
+          child: const SizedBox(height: 360, child: Text('guarded body')),
+        ),
+      );
+      final top = _top(tester);
+      final gesture = await _grab(tester, find.text('guarded body'));
+      await _move(tester, gesture, 300);
+      await _restAndUp(tester, gesture);
+      await tester.pump();
+      expect(asks, 1);
+      expect(_pops, 0);
+      await tester.pumpAndSettle();
+      expect(_top(tester), closeTo(top, .5));
+      final second = await _grab(tester, find.text('guarded body'));
+      await _move(tester, second, 300);
+      await _restAndUp(tester, second);
+      await tester.pump();
+      expect(asks, 1);
+      answer.complete(true);
+      await tester.pumpAndSettle();
+      expect(_pops, 1);
+    }, variant: _both);
+
+    group('discard guard', () {
+      late List<Completer<bool>> asked;
+      setUp(() => asked = []);
+      Widget guard({required bool needed, Widget? child}) => KSheetDiscardGuard(
+        needed: needed,
+        ask: () {
+          final answer = Completer<bool>();
+          asked.add(answer);
+          return answer.future;
+        },
+        child:
+            child ?? const SizedBox(height: 360, child: Text('guarded body')),
+      );
+      final body = find.text('guarded body');
+
+      testWidgets('not needed: closes at once', (tester) async {
+        await _open(tester, guard(needed: false));
+        await tester.fling(body, const Offset(0, 120), 1500);
+        await tester.pumpAndSettle();
+        expect(asked, isEmpty);
+        expect(_pops, 1);
+      }, variant: _both);
+
+      testWidgets('flick: keep stays and can ask again, drop closes once', (
+        tester,
+      ) async {
+        await _open(tester, guard(needed: true));
+        final top = _top(tester);
+        await tester.fling(body, const Offset(0, 120), 1500);
+        await tester.pumpAndSettle();
+        asked.single.complete(false);
+        await tester.pumpAndSettle();
+        expect(_pops, 0);
+        expect(_top(tester), closeTo(top, .5));
+
+        await tester.fling(body, const Offset(0, 120), 1500);
+        await tester.pumpAndSettle();
+        expect(asked, hasLength(2));
+        asked.last.complete(true);
+        await tester.pumpAndSettle();
+        expect(_pops, 1);
+        expect(find.byType(BottomSheet), findsNothing);
+      }, variant: _both);
+
+      testWidgets('grip and a list at its top ask too', (tester) async {
+        await _open(tester, guard(needed: true, child: _rows()));
+        await tester.fling(find.text('row 3'), const Offset(0, 120), 1500);
+        await tester.pumpAndSettle();
+        expect(asked, hasLength(1));
+        asked.last.complete(false);
+        await tester.pumpAndSettle();
+        await tester.fling(find.byType(KSheetGrip), const Offset(0, 120), 1500);
+        await tester.pumpAndSettle();
+        expect(asked, hasLength(2));
+        expect(_pops, 0);
+      }, variant: _both);
+
+      testWidgets('Back and the scrim do not ask', (tester) async {
+        for (final close in <Future<void> Function()>[
+          () => tester.binding.handlePopRoute(),
+          () => tester.tapAt(const Offset(200, 40)),
+        ]) {
+          await _open(tester, guard(needed: true));
+          await close();
+          await tester.pumpAndSettle();
+          expect(asked, isEmpty);
+          expect(_pops, 1);
+        }
+      });
+
+      testWidgets('a yes while saving or under another route pops nothing', (
+        tester,
+      ) async {
+        final busy = ValueNotifier(false);
+        addTearDown(busy.dispose);
+        await _open(tester, guard(needed: true), busy: busy);
+        await tester.fling(body, const Offset(0, 120), 1500);
+        await tester.pumpAndSettle();
+        busy.value = true;
+        asked.last.complete(true);
+        await tester.pumpAndSettle();
+        expect(_pops, 0);
+
+        busy.value = false;
+        await tester.pumpAndSettle();
+        await tester.fling(body, const Offset(0, 120), 1500);
+        await tester.pumpAndSettle();
+        showDialog<void>(
+          context: _host,
+          builder: (_) => const AlertDialog(title: Text('cover')),
+        ).ignore();
+        await tester.pumpAndSettle();
+        asked.last.complete(true);
+        await tester.pumpAndSettle();
+        expect(_pops, 0);
+        expect(find.text('cover'), findsOneWidget);
+      });
+
+      testWidgets('the sheet leaving under the question pops nothing more', (
+        tester,
+      ) async {
+        await _open(tester, guard(needed: true));
+        await tester.fling(body, const Offset(0, 120), 1500);
+        await tester.pumpAndSettle();
+        Navigator.of(_host).pop();
+        await tester.pumpAndSettle();
+        asked.single.complete(true);
+        await tester.pumpAndSettle();
+        expect(_pops, 1);
+        expect(tester.takeException(), isNull);
+      });
+    });
+
     testWidgets('follows the finger 1:1 both ways and springs back', (
       tester,
     ) async {

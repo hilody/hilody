@@ -85,6 +85,7 @@ export 'src/widgets/k_pill.dart' show KPill, KPillPlacement;
 export 'src/widgets/k_press_dim.dart';
 export 'src/widgets/k_pressable.dart';
 export 'src/widgets/k_sheet.dart';
+export 'src/widgets/k_sheet_discard_guard.dart';
 export 'src/widgets/k_sheet_back_header.dart';
 export 'src/widgets/k_sheet_pinned_layout.dart';
 export 'src/widgets/k_side_sheet.dart';
