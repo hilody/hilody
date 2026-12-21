@@ -961,6 +961,37 @@ void main() {
   });
 
   group('live and anchored', () {
+    testWidgets('live creation reports the newly selected option', (
+      tester,
+    ) async {
+      useWindow(tester, _phone);
+      final seen = <Set<String>>[];
+      final created = <String>[];
+      await tester.pumpWidget(
+        host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showMultiSelectionPicker<String>(
+                context,
+                title: const Text('Add to playlist'),
+                options: _options,
+                leadingAction: _action(created),
+                onChanged: seen.add,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New playlist'));
+      await tester.pumpAndSettle();
+      expect(seen, [
+        <String>{'New0'},
+      ]);
+    });
+
     testWidgets('desktop: panel under the anchor, right edges aligned', (
       tester,
     ) async {

@@ -206,12 +206,21 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
     }
     if (!mounted || created == null) return;
     final option = created;
+    final before = {..._view().picks};
     setState(() {
       if (!_view().allRows.any((o) => o.value == option.value)) {
         _added.insert(0, option);
       }
       _chosen.add(option.value);
     });
+    if (widget.onChanged != null) {
+      final after = {..._view().picks};
+      final changed =
+          before.length != after.length ||
+          !before.containsAll(after) ||
+          !after.containsAll(before);
+      if (changed) widget.onChanged!(after);
+    }
   }
 
   Future<void> _confirm() async {

@@ -315,9 +315,11 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
   @override
   void didUpdateWidget(_PickerBody<T> old) {
     super.didUpdateWidget(old);
-    if (old.live == widget.live) return;
-    old.live?.removeListener(_changed);
-    widget.live?.addListener(_changed);
+    if (old.live != widget.live) {
+      old.live?.removeListener(_changed);
+      widget.live?.addListener(_changed);
+    }
+    _reconcilePending();
   }
 
   @override
@@ -327,7 +329,19 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
   }
 
   void _changed() {
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(_reconcilePending);
+    }
+  }
+
+  /// A live refresh can remove or disable the row selected in footer mode.
+  /// Never leave that stale value confirmable after the refresh.
+  void _reconcilePending() {
+    final pending = _pending;
+    if (pending != null &&
+        !_options.any((option) => option.value == pending && option.enabled)) {
+      _pending = null;
+    }
   }
 
   void _setBusy(bool value, {String? error, bool clearError = false}) {
@@ -650,6 +664,9 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
 
   Widget _footer(BuildContext context) {
     final pending = _pending;
+    final pendingEnabled =
+        pending != null &&
+        _options.any((option) => option.value == pending && option.enabled);
     final modalBusy = _busy || KBusyModalScope.of(context);
     return PickerFooter(
       buttons: [
@@ -658,7 +675,7 @@ class _PickerBodyState<T> extends State<_PickerBody<T>>
           child: Text(widget.cancelLabel!),
         ),
         FilledButton(
-          onPressed: _busy || pending == null
+          onPressed: _busy || !pendingEnabled
               ? null
               : () {
                   // Read at tap time: the row may have just changed.
