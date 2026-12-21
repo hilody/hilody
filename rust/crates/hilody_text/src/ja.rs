@@ -58,7 +58,7 @@ fn open(path: &Path) -> Result<Segmenter, LoadError> {
     let user = DictionaryBuilder::new((*dict.metadata).clone())
         .build_user_dict_from_reader(&include_bytes!("../data/ja_user_dict.csv")[..])
         .map_err(|e| LoadError::Corrupt(e.to_string()))?;
-    Ok(Segmenter::new(Mode::Normal, dict, Some(user)))
+    Ok(Segmenter::new(Mode::Normal, dict, Some(user)).skip_whitespace(false))
 }
 
 // Lindera validates trie and matrix headers but reads the headerless tables
@@ -164,7 +164,7 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
     let mut offset = 0;
     if let Some(engine) = engine {
         for mut token in engine.segment(Cow::Borrowed(line)).ok()? {
-            // Lindera omits spaces. Keep gaps verbatim in the reading.
+            // Preserve any gaps left by the segmenter.
             if cursor < token.byte_start {
                 let gap = line.get(cursor..token.byte_start)?;
                 words.push((gap, Cow::Borrowed(gap), false));
