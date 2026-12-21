@@ -15,6 +15,7 @@ class SelectionMenuData {
     required this.durationMs,
     required this.allFavorite,
     this.kinds,
+    this.titles = const [],
   });
 
   final List<TrackId> ids;
@@ -25,6 +26,9 @@ class SelectionMenuData {
 
   /// Local vs remote track counts in the selection; null when not loaded.
   final SongKinds? kinds;
+
+  /// Track titles in selection order, loaded for the header preview.
+  final List<String> titles;
 }
 
 /// Menu of the selected songs in the fixed group order.
@@ -93,6 +97,9 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       title: l10n.libraryMenuSelectionTitle(count),
       subtitle: formatTotalDuration(l10n, data.durationMs),
       note: '',
+      noteTitles: data.titles,
+      noteTotal: count,
+      noteExcludeSemantics: true,
       // Theme secondaryContainer tile (no unrelated pastel color).
       tileIcon: KIcons.multiSelect,
     ),

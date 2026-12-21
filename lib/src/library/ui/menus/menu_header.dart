@@ -11,6 +11,54 @@ import '../browse/item_covers.dart';
 import '../playlist_common/playlist_cover.dart';
 import 'menu_model.dart';
 
+/// Packs selected track titles into one line, keeping the first titles visible.
+/// The [fits] callback measures the complete candidate including its `+N`.
+String packTitles(List<String> titles, int total, bool Function(String) fits) {
+  if (titles.isEmpty || total <= 0) return '';
+  final available = titles.take(total).toList();
+  final abbreviated = available.map(_abbreviateTitle).toList();
+
+  String candidate(int count, List<String> names) {
+    final suffix = total > count ? ' +${total - count}' : '';
+    return '${names.take(count).join(', ')}$suffix';
+  }
+
+  var count = 0;
+  for (var n = abbreviated.length; n > 0; n--) {
+    if (fits(candidate(n, abbreviated))) {
+      count = n;
+      break;
+    }
+  }
+  if (count == 0) {
+    final suffix = total > 1 ? ' +${total - 1}' : '';
+    final base = abbreviated.first.endsWith('…')
+        ? abbreviated.first.substring(0, abbreviated.first.length - 1)
+        : abbreviated.first;
+    for (var length = base.length; length > 0; length--) {
+      final prefix = base.substring(0, length);
+      if (fits('$prefix…$suffix')) return '$prefix…$suffix';
+    }
+    if (fits('…$suffix')) return '…$suffix';
+    return suffix.trimLeft();
+  }
+
+  final names = abbreviated.sublist(0, count);
+  for (var i = 0; i < count; i++) {
+    final full = available[i];
+    if (full == names[i]) continue;
+    final trial = [...names]..[i] = full;
+    if (fits(candidate(count, trial))) names[i] = full;
+  }
+  return candidate(count, names);
+}
+
+String _abbreviateTitle(String title) {
+  final words = title.trim().split(RegExp(r'\s+'));
+  if (title.trim().isEmpty || words.length <= 3) return title.trim();
+  return '${words.take(3).join(' ')}…';
+}
+
 /// The top of a menu: picture, name and a line under it. The picture is 56
 /// on the mobile shell and 64 on desktop.
 class MenuHeaderView extends StatelessWidget {
@@ -42,31 +90,70 @@ class MenuHeaderView extends StatelessWidget {
           _image(context, side),
           const KGap(KSpace.x3),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  header.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                _fixedLine(
-                  header.subtitle ?? '',
-                  textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-                _fixedLine(
-                  header.note ?? '',
-                  textTheme.bodySmall?.copyWith(
-                    color: header.noteDanger
-                        ? scheme.error
-                        : scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
+            child: Builder(
+              builder: (context) {
+                final noteStyle = textTheme.bodySmall?.copyWith(
+                  color: header.noteDanger
+                      ? scheme.error
+                      : scheme.onSurfaceVariant,
+                );
+                var note = header.note ?? '';
+                if (header.noteTitles.isNotEmpty && header.noteTotal != null) {
+                  final direction = Directionality.of(context);
+                  final scaler = MediaQuery.textScalerOf(context);
+                  final painter = TextPainter(
+                    textDirection: direction,
+                    textScaler: scaler,
+                  );
+                  try {
+                    note = packTitles(header.noteTitles, header.noteTotal!, (
+                      value,
+                    ) {
+                      painter.text = TextSpan(text: value, style: noteStyle);
+                      painter.layout();
+                      final panelWidth =
+                          FormFactor.of(context) == FormFactor.mobile
+                          ? View.of(context).physicalSize.width /
+                                View.of(context).devicePixelRatio
+                          : KLayout.dialog;
+                      final textWidth =
+                          panelWidth -
+                          (KSpace.x4 * 2) -
+                          side -
+                          KSpace.x3 -
+                          (header.action == null ? 0 : 48);
+                      return painter.width <= textWidth;
+                    });
+                  } finally {
+                    painter.dispose();
+                  }
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      header.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    _fixedLine(
+                      header.subtitle ?? '',
+                      textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    _fixedLine(
+                      note,
+                      noteStyle,
+                      excludeSemantics: header.noteExcludeSemantics,
+                    ),
+                  ],
+                );
+              },
             ),
           ),
           if (header.action != null)
@@ -82,7 +169,11 @@ class MenuHeaderView extends StatelessWidget {
 
   /// One reserved single-line slot; empty text still occupies one line height
   /// and is excluded from semantics.
-  Widget _fixedLine(String text, TextStyle? style) {
+  Widget _fixedLine(
+    String text,
+    TextStyle? style, {
+    bool excludeSemantics = false,
+  }) {
     final widget = Text(
       text,
       maxLines: 1,
@@ -90,7 +181,10 @@ class MenuHeaderView extends StatelessWidget {
       softWrap: false,
       style: style,
     );
-    return text.isEmpty ? ExcludeSemantics(child: widget) : widget;
+    if (text.isEmpty || excludeSemantics) {
+      return ExcludeSemantics(child: widget);
+    }
+    return widget;
   }
 
   /// A [RunOverAction] runs over the open menu (the menu closes only when it

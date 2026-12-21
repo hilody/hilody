@@ -223,6 +223,9 @@ class MenuHeader {
     this.autoCovers = const [],
     this.note,
     this.noteDanger = false,
+    this.noteTitles = const [],
+    this.noteTotal,
+    this.noteExcludeSemantics = false,
     this.action,
   });
 
@@ -255,6 +258,15 @@ class MenuHeader {
   /// Colours [note] with `colorScheme.error` (e.g. removed plugin line on a
   /// song menu header), without strikethrough.
   final bool noteDanger;
+
+  /// Optional titles packed into the note line at render time.
+  final List<String> noteTitles;
+
+  /// Total number of selected items represented by [noteTitles].
+  final int? noteTotal;
+
+  /// Excludes a packed note from screen-reader output because it may be clipped.
+  final bool noteExcludeSemantics;
 
   /// Icon button at the header's end, centred on the image; null = none.
   final MenuTrailingSpec? action;
