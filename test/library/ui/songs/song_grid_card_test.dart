@@ -252,9 +252,10 @@ void main() {
       expect(find.byType(SongFavoriteButton), findsOneWidget);
       await tester.longPress(find.text('Shape of You'));
       await pumpMenu(tester);
-      expect(find.text('Add to playlist…'), findsOneWidget);
-      // A song that cannot play has no queue footer.
-      expect(find.byType(KMenuActionBar), findsNothing);
+      // The fixed action bar remains visible. Playback slots are disabled in
+      // place so the other actions do not move when the plugin is unavailable.
+      expect(byMenuAction(_en.libraryMenuAddToPlaylist), findsOneWidget);
+      expect(find.byType(KMenuActionBar), findsOneWidget);
     });
 
     testWidgets('the card recovers when the plugin comes back', (tester) async {

@@ -280,7 +280,9 @@ class MenuActionBarSpec {
     required this.kind,
     this.queueIds = const [],
     this.playNext,
+    this.playNextDisabledReason,
     this.enqueue,
+    this.enqueueDisabledReason,
     this.favoriteIds = const [],
     this.favoriteOn = false,
     this.favoriteLive,
@@ -300,10 +302,12 @@ class MenuActionBarSpec {
   /// Custom "Play next" handler (e.g. online/cloud browse cards that upsert on
   /// press); null runs `MenuActionRunner.playNext(queueIds)`.
   final VoidCallback? playNext;
+  final String? playNextDisabledReason;
 
   /// Custom "Add to end of queue" handler; null runs
   /// `MenuActionRunner.enqueue(queueIds)`.
   final VoidCallback? enqueue;
+  final String? enqueueDisabledReason;
 
   /// Tracks watched for the live favorite state when [favoriteLive] is null.
   final List<TrackId> favoriteIds;
