@@ -148,10 +148,13 @@ class MultiSelectionHeader extends StatelessWidget {
   const MultiSelectionHeader({
     super.key,
     this.compact = false,
+    this.busy = false,
     required this.title,
     this.subtitle,
   });
 
+  /// A write runs: the close button is off.
+  final bool busy;
   final Widget title;
   final Widget? subtitle;
 
@@ -176,6 +179,7 @@ class MultiSelectionHeader extends StatelessWidget {
               child: title,
             ),
             compact: compact,
+            busy: busy,
           ),
         ),
         if (subtitle != null)

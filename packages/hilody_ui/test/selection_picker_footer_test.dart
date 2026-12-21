@@ -501,6 +501,12 @@ void main() {
       await _open(tester);
       await tester.tap(find.text('Two'));
       await tester.pump();
+      expect(
+        tester
+            .widget<KIconButton>(find.widgetWithIcon(KIconButton, KIcons.close))
+            .onPressed,
+        isNull,
+      );
       await tester.tap(byIconButton('Close'), warnIfMissed: false);
       await tester.pumpAndSettle();
       expect(

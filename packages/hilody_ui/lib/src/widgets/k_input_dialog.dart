@@ -17,12 +17,16 @@ class KInputDialog extends StatefulWidget {
     required this.content,
     required this.actions,
     this.scrollable = false,
+    this.busy = false,
   });
 
   final Widget title;
   final Widget content;
   final List<Widget> actions;
   final bool scrollable;
+
+  /// The dialog is saving and cannot close: its close button is off.
+  final bool busy;
 
   @override
   State<KInputDialog> createState() => _KInputDialogState();
@@ -57,7 +61,7 @@ class _KInputDialogState extends State<KInputDialog> {
             keyboard == 0 ||
             bounds.maxHeight - keyboard >= _cardHeight) {
           return AlertDialog(
-            title: kModalTitleRow(context, widget.title),
+            title: kModalTitleRow(context, widget.title, busy: widget.busy),
             titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
             content: edit,
             actions: widget.actions,
