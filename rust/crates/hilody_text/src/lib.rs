@@ -59,6 +59,8 @@ pub struct ReadingBatch {
     pub used_dictionary: bool,
 }
 
+const MAX_LINE_BYTES: usize = 4096;
+
 /// Produces transliteration readings for each line in `texts` for `lang`.
 ///
 /// Checks `cancel` between lines; once cancelled, remaining lines are left as
@@ -90,6 +92,10 @@ where
             out.resize(texts.len(), None);
             break;
         }
+        if line.len() > MAX_LINE_BYTES {
+            out.push(None);
+            continue;
+        }
         let reading = catch_unwind(AssertUnwindSafe(|| read_one(line)))
             .ok()
             .flatten();
@@ -117,6 +123,22 @@ mod tests {
         let out = read_lines(&texts, Lang::Ja, &Cancel::new()).lines;
         assert_eq!(out.len(), 3);
         assert!(out.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn line_limit_preserves_neighbors_and_counts_utf8_bytes() {
+        let line = "あ".repeat(1365);
+        let texts = [
+            line.clone(),
+            format!("{line}a"),
+            format!("{line}ab"),
+            "あ".into(),
+        ];
+        let batch = read_lines(&texts, Lang::Ja, &Cancel::new());
+        assert_eq!(
+            batch.lines.iter().map(Option::is_some).collect::<Vec<_>>(),
+            [true, true, false, true]
+        );
     }
 
     #[test]

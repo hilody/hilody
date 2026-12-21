@@ -168,6 +168,9 @@ pub struct ReadingBatchDto {
     pub used_dictionary: bool,
 }
 
+const MAX_LINES: usize = 20_000;
+const MAX_BATCH_BYTES: usize = 4 * 1024 * 1024;
+
 /// Transliterates `texts` in `lang` on the `interactive` worker pool.
 ///
 /// Returns one entry per input line in the same order (`None` when a line has
@@ -178,6 +181,20 @@ pub fn romanize_lines(
     lang: TextLangDto,
     job: &RomanizeJob,
 ) -> Result<ReadingBatchDto, NativeError> {
+    if texts.len() > MAX_LINES
+        || texts
+            .iter()
+            .try_fold(MAX_BATCH_BYTES, |remaining, line| {
+                remaining.checked_sub(line.len())
+            })
+            .is_none()
+    {
+        return Err(NativeError::new(
+            NativeErrorKind::TooLarge,
+            "romanization batch exceeds 20,000 lines or 4 MiB",
+            false,
+        ));
+    }
     let cancel = job.cancel.clone();
     run_on_interactive(move || {
         if cancel.is_cancelled() {
@@ -328,6 +345,25 @@ mod tests {
         .expect("zh stub");
         assert!(!ja.used_dictionary);
         assert_eq!(zh.lines, vec![None]);
+    }
+
+    #[test]
+    fn romanization_batch_limits_count_utf8_bytes_and_lines() {
+        let read = |texts| romanize_lines(texts, TextLangDto::Zh, &RomanizeJob::new());
+        assert!(read(vec![String::new(); 20_000]).is_ok());
+        assert_eq!(
+            read(vec![String::new(); 20_001])
+                .expect_err("line count")
+                .kind,
+            NativeErrorKind::TooLarge
+        );
+        let mut lines = vec!["あ".repeat(1365) + "a"; 1024];
+        assert!(read(lines.clone()).is_ok());
+        lines[0].push('a');
+        assert_eq!(
+            read(lines).expect_err("UTF-8 bytes").kind,
+            NativeErrorKind::TooLarge
+        );
     }
 
     #[test]
