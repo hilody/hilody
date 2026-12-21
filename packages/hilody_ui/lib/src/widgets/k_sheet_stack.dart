@@ -38,7 +38,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     super.constraints,
     Color? modalBarrierColor,
     super.isDismissible = true,
-    super.enableDrag = true,
     super.showDragHandle,
     super.isScrollControlled = true,
     super.scrollControlDisabledMaxHeightRatio,
@@ -60,6 +59,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
          modalBarrierColor: stacked
              ? KModalScrim.of(scheme, KModalScrim.none)
              : (modalBarrierColor ?? KModalScrim.of(scheme, KModalScrim.light)),
+         // KSheetDrag owns the drag; two sources would move the sheet twice.
+         enableDrag: false,
        );
 
   final ColorScheme _sheetScheme;
@@ -257,7 +258,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         status == AnimationStatus.dismissed) {
       return null;
     }
-    return prev.isDesktopDialogSurface;
+    return prev.ownsDialogCard;
   }
 
   /// True when an active, non-popping centred overlay box (such as
@@ -362,6 +363,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   void didChangePrevious(Route<dynamic>? previousRoute) {
     super.didChangePrevious(previousRoute);
     if (_disposed) return;
+    final leaver = _prevDialogBox;
     _prevDialogBox =
         previousRoute is KDesktopDialogStackMixin<dynamic> &&
             previousRoute is! KStackedSheetRoute<dynamic>
@@ -369,6 +371,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         : null;
     if (!_isSelfSheetLeaving) {
       _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow ?? false;
+    } else if (leaver?.vanished ?? false) {
+      _lastLiveHasDialogBoxBelow = false;
     }
     _syncPrevDialogBoxListeners();
     _visualChange.ping();

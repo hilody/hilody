@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -119,6 +120,120 @@ Future<void> _openMenuStack(WidgetTester t, BuildContext ctx) async {
 void main() {
   const narrow = Size(599, 900);
   const tick = Duration(milliseconds: 16);
+
+  /// Alpha of every scrim as painted: its colour times the opacity above it
+  /// (a removed box stays in the tree, faded to 0, until the menu is gone).
+  List<double> painted(WidgetTester t) {
+    final alphas = <double>[];
+    void add(Element element, Color? color) {
+      var alpha = color?.a ?? 0;
+      element.visitAncestorElements((ancestor) {
+        final widget = ancestor.widget;
+        if (widget is FadeTransition) alpha *= widget.opacity.value;
+        if (widget is Opacity) alpha *= widget.opacity;
+        return true;
+      });
+      if (alpha > .01) alphas.add(alpha);
+    }
+
+    for (final element in find.byType(ModalBarrier).evaluate()) {
+      add(element, (element.widget as ModalBarrier).color);
+    }
+    final boxes = find.descendant(
+      of: find.byType(KOverlayBoxFrame),
+      matching: find.byType(ColoredBox),
+    );
+    for (final element in boxes.evaluate()) {
+      add(element, (element.widget as ColoredBox).color);
+    }
+    return alphas;
+  }
+
+  // Song info, its menu, Go to album: the menu closes, then the page under it
+  // is removed at once.
+  for (final (name, size) in [
+    ('sheet', _midWidth),
+    ('desktop card', const Size(1400, 900)),
+  ]) {
+    testWidgets('the menu ($name) fades the scrim out when the box under it '
+        'is removed', (t) async {
+      final ctx = await _pumpMidHost(t);
+      t.view.physicalSize = size;
+      await t.pumpAndSettle();
+      late Route<void> info;
+      unawaited(
+        showKOverlayPage<void>(
+          ctx,
+          title: 'Info',
+          builder: (_) => const Text('Body'),
+          onRoute: (route) => info = route,
+        ),
+      );
+      await t.pumpAndSettle();
+      await _openMenu(t, ctx, info: false);
+      expect(_darkScrimCount(t), 1);
+      final navigator = Navigator.of(ctx)..pop();
+      navigator.removeRoute(info);
+      await t.pump();
+      var last = painted(t).single;
+      expect(last, greaterThan(.25));
+      var frames = 0;
+      while (find.text('Playlist').evaluate().isNotEmpty) {
+        await t.pump(tick);
+        final alphas = painted(t);
+        expect(alphas.length, lessThanOrEqualTo(1), reason: 'frame $frames');
+        final now = alphas.fold<double>(0, math.max);
+        expect(now, lessThanOrEqualTo(last));
+        expect(last - now, lessThan(.12), reason: 'frame $frames');
+        last = now;
+        frames++;
+      }
+      expect(frames, greaterThan(5));
+    });
+  }
+
+  testWidgets('menu and box popped together: the box alone fades the scrim', (
+    t,
+  ) async {
+    final ctx = await _pumpMidHost(t);
+    await _openMenu(t, ctx);
+    Navigator.of(ctx)
+      ..pop()
+      ..pop();
+    await t.pump();
+    var last = painted(t).single;
+    for (var i = 0; i < 20; i++) {
+      await t.pump(tick);
+      final alphas = painted(t);
+      expect(alphas.length, lessThanOrEqualTo(1), reason: 'frame $i');
+      final now = alphas.fold<double>(0, math.max);
+      expect(now, lessThanOrEqualTo(last + .001), reason: 'frame $i');
+      last = now;
+    }
+    expect(last, 0);
+  });
+
+  testWidgets('a sheet over a dialog card opened at desktop width and then '
+      'narrowed adds no second scrim', (t) async {
+    final ctx = await _pumpMidHost(t);
+    t.view.physicalSize = const Size(1400, 900);
+    await t.pumpAndSettle();
+    unawaited(
+      showKDialog<void>(
+        ctx,
+        builder: (_) => const AlertDialog(title: Text('Edit')),
+      ),
+    );
+    await t.pumpAndSettle();
+    t.view.physicalSize = _midWidth;
+    await t.pumpAndSettle();
+    unawaited(
+      showKSheet<void>(ctx, builder: (_) => const SizedBox(height: 300)),
+    );
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(_darkScrimCount(t), 1);
+  });
 
   testWidgets('F6-2 maximizing while the menu exits keeps one scrim', (
     t,
