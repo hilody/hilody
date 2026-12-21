@@ -14,6 +14,7 @@ import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dar
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
@@ -158,6 +159,62 @@ void main() {
         expect((await db.select(db.trackDetails).getSingle()).comment, 'Note');
       },
     );
+
+    test('rename respects custom artist and language rules', () async {
+      final db = AppDatabase.file(dbFile);
+      addTearDown(db.close);
+      final src = await _seedWebDavSource(db, uid: 'src:custom');
+      await listSong(db, src.sourceUid, 'a');
+      final rules = LibraryReadRules(
+        separators: [';'],
+        languageSource: LanguageSource.tagOnly,
+      );
+      const fields = TagFields(
+        title: 'Song',
+        artists: ['A/B'],
+        album: 'Album',
+        detectedLanguage: 'en',
+      );
+      await EnrichRunner(
+        db,
+        (track, _) async => TagRead(path: track.locator, fields: fields),
+        readRules: () => rules,
+      ).run(src.sourceUid, CancelToken(), workers: 1);
+      final before = await db.select(db.tracks).getSingle();
+      await upsertTrackEdit(
+        db,
+        trackUid: before.uid,
+        edits: TrackEdits({TrackEditField.comment: 'Note'}),
+        source: TrackSource.fromTagFields(fields),
+        sourceKind: TrackEditSourceKind.file,
+        now: 2,
+      );
+      await ListingRunner(
+        db,
+        FakeScanProvider(
+          files: {
+            'music': const [
+              RemoteEntry(
+                locator: 'music/b.flac',
+                name: 'b.flac',
+                etag: 'e1',
+                fileId: 'fid',
+                size: 100,
+              ),
+            ],
+          },
+          probes: {'music': const ScanProbe(caps: caps)},
+        ),
+        readRules: () => rules,
+      ).run(src.sourceUid, CancelToken(), full: true);
+      final after = await db.select(db.tracks).getSingle();
+      final artists = await db.select(db.trackArtists).get();
+      expect(artists.map((a) => a.artistName), ['A/B']);
+      expect(
+        (after.songKey, after.albumBaseArtistKey, after.language),
+        (before.songKey, before.albumBaseArtistKey, before.language),
+      );
+    });
 
     test('save and revert raced with WebDAV listing preserve state across reopen without touching source', () async {
       final db = AppDatabase.file(dbFile);

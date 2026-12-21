@@ -25,6 +25,7 @@ import '../../domain/cloud/move_match.dart';
 import '../../domain/cloud/paged_listing.dart';
 import '../../domain/cloud/remote_revision.dart';
 import '../../domain/cloud/revision_diff.dart';
+import '../../domain/scan/read_rules.dart';
 import '../../domain/scan/scan_diff.dart';
 import '../../domain/scan/tag_read.dart';
 import '../../domain/tags/track_edits.dart';
@@ -50,11 +51,13 @@ class ListingRunner {
   ListingRunner(
     this.db,
     this.provider, {
+    this.readRules,
     this.maxEntries = 250000,
     this.maxNodes = 100000,
   });
   final AppDatabase db;
   final RemoteScanProvider provider;
+  final LibraryReadRules Function()? readRules;
   final int maxEntries, maxNodes;
 
   Future<int> run(
@@ -64,6 +67,7 @@ class ListingRunner {
     Set<String>? keys,
     ListingProgress? progress,
   }) async {
+    final rules = readRules?.call();
     final account = await CloudAccountsQuery(db).live(uid);
     final source = account.source;
     if (source.kind != SourceKind.webdav) {
@@ -289,7 +293,7 @@ class ListingRunner {
         heldNodes.add(node);
       }
       await db.transaction(() async {
-        await _write(source, ready, previous, check);
+        await _write(source, ready, previous, check, rules);
         // A possible move cannot be claimed until both sides are unique.
         // Hold its checkpoint and every following one until reconciliation.
         if (deferred.isEmpty) {
@@ -363,7 +367,7 @@ class ListingRunner {
           seen.add(old.locator);
         }
       }
-      await _write(source, ready, previous, check);
+      await _write(source, ready, previous, check, rules);
       written += ready.length;
       final policyExcludedIds = <int>[];
       final missingIds = <int>[];
@@ -422,6 +426,7 @@ class ListingRunner {
     List<RemoteEntry> entries,
     Map<String, _Stored> previous,
     void Function() check,
+    LibraryReadRules? rules,
   ) async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final items = <WriteItem>[];
@@ -462,6 +467,7 @@ class ListingRunner {
           await _rebuildMovedNameFields(
             source,
             old.id,
+            rules: rules,
             oldStem: oldStem,
             newStem: newStem,
             now: now,
@@ -511,6 +517,7 @@ class ListingRunner {
                     status: old.status,
                     revision: old.revision,
                   ),
+            readRules: rules,
             clearCoverKey: true,
             omitDetailsWhenUnedited: true,
             preserveLrcOnDetails: true,
@@ -525,6 +532,7 @@ class ListingRunner {
   Future<void> _rebuildMovedNameFields(
     Source source,
     int trackId, {
+    required LibraryReadRules? rules,
     required String oldStem,
     required String newStem,
     required int now,
@@ -571,6 +579,7 @@ class ListingRunner {
           status: track.status,
           revision: track.revision,
         ),
+        readRules: rules,
         overrideFields: effectiveFields,
         preserveLrcOnDetails: true,
         forceWriteDetails: touchesDetails,

@@ -376,6 +376,7 @@ class CloudSyncController implements AccountSync {
           src.account!,
           storedAuth: cloudAuth(src.configJson),
         );
+        final runner = enrich(provider);
         if (!enrichOnly && roots.keys.isNotEmpty) {
           _set(uid, const CloudSyncStatus(SyncPhase.checking));
           final due = needsFullScan(
@@ -384,7 +385,11 @@ class CloudSyncController implements AccountSync {
             _now(),
             interval(),
           );
-          await ListingRunner(db, provider as RemoteScanProvider).run(
+          await ListingRunner(
+            db,
+            provider as RemoteScanProvider,
+            readRules: runner.readRules,
+          ).run(
             uid,
             cancel,
             full: full || due || s.pendingFull,
@@ -427,7 +432,7 @@ class CloudSyncController implements AccountSync {
           }
 
           progress(0);
-          await enrich(provider).run(
+          await runner.run(
             uid,
             cancel,
             workers: net.workers,
