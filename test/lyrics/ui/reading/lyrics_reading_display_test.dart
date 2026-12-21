@@ -340,7 +340,10 @@ void main() {
         final host = LyricsUiHost(
           lyrics: LyricsShown(_jaSynced()),
           line: 0,
-          extra: [dictCatalogProvider.overrideWithValue(catalog)],
+          extra: [
+            dictionariesPublishedProvider.overrideWithValue(true),
+            dictCatalogProvider.overrideWithValue(catalog),
+          ],
         );
 
         await host.pump(
@@ -393,7 +396,10 @@ void main() {
         final host = LyricsUiHost(
           lyrics: LyricsShown(_jaSynced()),
           line: 0,
-          extra: [dictCatalogProvider.overrideWithValue(catalog)],
+          extra: [
+            dictionariesPublishedProvider.overrideWithValue(true),
+            dictCatalogProvider.overrideWithValue(catalog),
+          ],
         );
 
         Widget buildView() => SyncedLyricsView(
@@ -519,6 +525,7 @@ void main() {
             trackReadingOverrideProvider.overrideWith(
               (ref, id) => Stream.value(TrackReadingOverride.empty),
             ),
+            dictionariesPublishedProvider.overrideWithValue(true),
             dictCatalogProvider.overrideWithValue(
               _RecordingDictCatalog(
                 status: const DictDownloaded(sizeBytes: 100),

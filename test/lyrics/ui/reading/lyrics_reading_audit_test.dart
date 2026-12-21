@@ -158,6 +158,7 @@ void main() {
         line: activeIndex,
         extra: [
           romanizerProvider.overrideWithValue(_MapRomanizer(readings)),
+          dictionariesPublishedProvider.overrideWithValue(true),
           dictCatalogProvider.overrideWithValue(
             const _FixedDictCatalog(DictDownloaded(sizeBytes: 100)),
           ),
@@ -213,6 +214,7 @@ void main() {
         lyrics: LyricsShown(lyrics),
         line: activeIndex - 1,
         extra: [
+          dictionariesPublishedProvider.overrideWithValue(true),
           dictCatalogProvider.overrideWithValue(
             const _FixedDictCatalog(DictNotDownloaded()),
           ),
