@@ -8,12 +8,6 @@ import '../../../database/tables.dart';
 import '../../../database/track_visibility.dart';
 import '../../../database/track_names_write.dart';
 import '../../../database/track_snapshot_batch.dart';
-import '../../../database/track_snapshot.dart' show allocateTrackUids;
-import '../../../database/track_details_write.dart';
-import '../../../library/data/edits/track_edits_store.dart';
-import '../../../library/data/scan/track_row_builder.dart';
-import '../../../library/domain/scan/tag_read.dart';
-import '../../../media/domain/library_keys.dart' show albumTitleKeyWith;
 import '../../../library/data/membership/membership_writes.dart';
 import '../../../library/data/membership/saved_item_writes.dart';
 import '../../../library/data/playlists/playlist_repository.dart';
@@ -409,33 +403,25 @@ class OnlineTrackWriter {
       // One multi-row write for the whole window; a repeated card id is
       // merged by the helper like the old per-card loop did.
       final ids = [
-        for (final id in await _writeCardSnapshots(
-          source,
-          states,
-          names,
-          rules,
-          grouping,
-          stamp,
-          [
-            for (final (i, card) in snapshots.indexed)
-              cardTrackRow(
-                card,
-                libraryNames: names[card.id],
-                storedAlbum: states[card.id]!.album,
-                grouping: grouping,
-                detectedLanguage: languages[i],
-                sourceId: source.sourceId,
-                sourceUid: source.sourceUid,
-                coverUrl: persistableCoverUrl(
-                  card.artworkUrl,
-                  manifestHosts: hosts,
-                  configValues: configValues,
-                ),
-                webUrl: _webUrlValue(card.webUrl, hosts, configValues),
-                now: stamp,
+        for (final id in await upsertTrackSnapshots(_db, _db.tracks, [
+          for (final (i, card) in snapshots.indexed)
+            cardTrackRow(
+              card,
+              libraryNames: names[card.id],
+              storedAlbum: states[card.id]!.album,
+              grouping: grouping,
+              detectedLanguage: languages[i],
+              sourceId: source.sourceId,
+              sourceUid: source.sourceUid,
+              coverUrl: persistableCoverUrl(
+                card.artworkUrl,
+                manifestHosts: hosts,
+                configValues: configValues,
               ),
-          ],
-        ))
+              webUrl: _webUrlValue(card.webUrl, hosts, configValues),
+              now: stamp,
+            ),
+        ]))
           TrackId(id),
       ];
       final trackIds = {
@@ -465,133 +451,6 @@ class OnlineTrackWriter {
       });
     }
     return result;
-  }
-
-  /// Apply overrides before the first insert, including the insert-only path.
-  /// Unedited cards keep the sparse column and structured credit semantics.
-  Future<List<int>> _writeCardSnapshots(
-    PluginSourceRef source,
-    Map<String, SongRefsState> states,
-    Map<String, CardLibraryNames> names,
-    LibraryReadRules rules,
-    AlbumGrouping grouping,
-    int now,
-    List<TracksCompanion> rows,
-  ) async {
-    final live = await readLiveTrackUidsByLocators(
-      _db,
-      source.sourceId,
-      names.keys,
-    );
-    final uids = {
-      ...live,
-      ...await allocateTrackUids(
-        _db,
-        source.sourceUid,
-        names.keys.where((l) => !live.containsKey(l)),
-        local: false,
-      ),
-    };
-    final edits = await readTrackEditsByUids(_db, uids.values);
-    final edited = <String, ({int index, BuiltTrack built})>{};
-    for (final (i, row) in rows.indexed) {
-      final locator = row.locator.value;
-      final uid = uids[locator]!;
-      if (uid != row.uid.value) rows[i] = row.copyWith(uid: Value(uid));
-      final edit = edits[uid];
-      if (edit is! UsableTrackEdit) continue;
-      final state = states[locator]!;
-      final raw = TagFields(
-        title: row.title.value,
-        artists: row.artist.present
-            ? [?row.artist.value]
-            : edit.source?.artists ?? [?state.artist],
-        album: row.album.present
-            ? row.album.value
-            : edit.source?.album ?? state.album,
-        detectedLanguage: row.language.present
-            ? row.language.value
-            : edit.source?.detectedLanguage,
-        durationMs: row.durationMs.present ? row.durationMs.value : null,
-      );
-      final read = TagRead(path: locator, fields: raw);
-      final merged = await mergeTrackEditInTx(
-        _db,
-        storedEdit: edit,
-        read: read,
-        now: now,
-      );
-      final built = buildSnapshotRow(
-        uid: uid,
-        sourceId: source.sourceId,
-        sourceUid: source.sourceUid,
-        locator: locator,
-        relPath: locator,
-        mtimeMs: null,
-        sizeBytes: null,
-        revision: null,
-        read: read,
-        now: now,
-        tagsVersion: 0,
-        readRules: rules,
-        overrideFields: merged.overrideFields,
-        editedDescription: edit.editsDescription,
-        forceWriteDetails: edit.touchesDetails,
-      );
-      final b = built.row;
-      final base = b.albumBaseTitleKey.value;
-      rows[i] = b.copyWith(
-        coverUrl: row.coverUrl,
-        webUrl: row.webUrl,
-        durationMs: row.durationMs,
-        coverScanVersion: const Value.absent(),
-        coverError: const Value.absent(),
-        albumTitleKey: Value(
-          base == null
-              ? null
-              : albumTitleKeyWith(
-                  baseTitleKey: base,
-                  byYear: grouping.byYear,
-                  year: b.year.value,
-                ),
-        ),
-        albumArtistKey: grouping.byAlbumArtist || base == null
-            ? b.albumBaseArtistKey
-            : const Value(''),
-      );
-      edited[locator] = (index: i, built: built);
-    }
-    final ids = await upsertTrackSnapshots(_db, _db.tracks, rows);
-    if (edited.isEmpty) return ids;
-    final credits = <TrackNamesEntry>[];
-    for (final MapEntry(key: locator, value: entry) in edited.entries) {
-      final id = ids[entry.index];
-      // Handle all four credit lists and fit refs around the saved text here.
-      names.remove(locator);
-      credits.add((
-        trackId: id,
-        names: entry.built.names,
-        fresh: !live.containsKey(locator),
-      ));
-      final patch = entry.built.details;
-      if (patch == null) continue;
-      final state = states.remove(locator)!;
-      final extra = patch.extraTags.value;
-      final blob = fitCardRefs(extra, state.refs).blob;
-      await upsertTrackDetails(
-        _db,
-        TrackDetailsCompanion(
-          trackId: Value(id),
-          comment: patch.comment,
-          extraTags: Value(blob),
-        ),
-      );
-    }
-    await writeTrackNamesBatch(_db, credits);
-    _db.notifyUpdates({
-      for (final table in TrackNameTable.values) TableUpdate(table.table),
-    });
-    return ids;
   }
 
   /// Each inserted name binds four values. The owner list never exceeds

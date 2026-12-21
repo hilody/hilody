@@ -106,37 +106,29 @@ extension _InsertMissingWrites on OnlineTrackWriter {
         names[card.id] = cardLibraryNames(card, rules: rules.artistSplit);
         state.apply(card);
       }
-      final newIds = await _writeCardSnapshots(
-        source,
-        states,
-        names,
-        rules,
-        grouping,
-        stamp,
-        [
-          for (final card in snapshots)
-            cardTrackRow(
-              card,
-              libraryNames: names[card.id],
-              storedAlbum: states[card.id]!.album,
-              grouping: grouping,
-              detectedLanguage: langById[card.id] ?? const Value.absent(),
-              sourceId: source.sourceId,
-              sourceUid: source.sourceUid,
-              coverUrl: persistableCoverUrl(
-                card.artworkUrl,
-                manifestHosts: linkRule.manifestHosts,
-                configValues: linkRule.configValues,
-              ),
-              webUrl: _webUrlValue(
-                card.webUrl,
-                linkRule.manifestHosts,
-                linkRule.configValues,
-              ),
-              now: stamp,
+      final newIds = await upsertTrackSnapshots(_db, _db.tracks, [
+        for (final card in snapshots)
+          cardTrackRow(
+            card,
+            libraryNames: names[card.id],
+            storedAlbum: states[card.id]!.album,
+            grouping: grouping,
+            detectedLanguage: langById[card.id] ?? const Value.absent(),
+            sourceId: source.sourceId,
+            sourceUid: source.sourceUid,
+            coverUrl: persistableCoverUrl(
+              card.artworkUrl,
+              manifestHosts: linkRule.manifestHosts,
+              configValues: linkRule.configValues,
             ),
-        ],
-      );
+            webUrl: _webUrlValue(
+              card.webUrl,
+              linkRule.manifestHosts,
+              linkRule.configValues,
+            ),
+            now: stamp,
+          ),
+      ]);
       final insertedById = {
         for (var i = 0; i < snapshots.length; i++) snapshots[i].id: newIds[i],
       };
