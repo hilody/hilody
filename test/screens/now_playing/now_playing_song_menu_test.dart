@@ -9,6 +9,7 @@ import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
+import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
 import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
@@ -16,6 +17,7 @@ import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -924,6 +926,78 @@ void main() {
       await menuLoads(tester);
       expect(find.text('Ask AI'), findsNothing);
       expect(find.text('Ask AI about this song'), findsOneWidget);
+    });
+  });
+
+  group('the song is known but its menu cannot load', () {
+    final failing = favoriteTrackIdsProvider.overrideWith(
+      (ref) => Stream.error(StateError('read failed')),
+    );
+    final hanging = favoriteTrackIdsProvider.overrideWith(
+      (ref) => StreamController<Set<TrackId>>().stream,
+    );
+
+    testWidgets('a failing link read opens the short menu', (tester) async {
+      final host = await _pump(tester, open: false);
+      await host.run(
+        tester,
+        () => host.h.db.customStatement('DROP TABLE source_mounts'),
+      );
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await menuLoads(tester);
+      _expectFactless(tester);
+      await tester.pump(menuLoadLimit);
+      await _finish(tester);
+    });
+
+    testWidgets('a hanging read: the short menu after one second, and one '
+        'menu only', (tester) async {
+      await _pump(tester, extra: [hanging], open: false);
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 900));
+      expect(find.byType(BottomSheet), findsNothing);
+      await tester.pump(const Duration(milliseconds: 100));
+      await menuLoads(tester);
+      _expectFactless(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      // The abandoned load still holds its own longer limits.
+      await tester.pump(menuLoadLimit);
+      await _finish(tester);
+    });
+
+    testWidgets('a row just removed opens the short menu', (tester) async {
+      final host = await _pump(tester, open: false);
+      await host.run(
+        tester,
+        () => host.h.db.customStatement('UPDATE tracks SET dup_hidden = 1'),
+      );
+      await _openMenu(tester);
+      _expectFactless(tester);
+      await _finish(tester);
+    });
+
+    testWidgets('desktop opens it too', (tester) async {
+      final host = await pumpDesktopShell(tester, overrides: [failing]);
+      host.container.read(nowPlayingPanelProvider.notifier).open();
+      await tester.pump();
+      await settleSlide(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DesktopNowPlayingHeader),
+          matching: find.byIcon(KIcons.moreVert),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await menuLoads(tester);
+      expect(find.text('Sleep timer'), findsOneWidget);
+      expect(find.byType(MenuHeaderView), findsNothing);
+      expect(find.text('Add to playlist…'), findsNothing);
+      expect(find.text('Could not open the menu'), findsNothing);
     });
   });
 

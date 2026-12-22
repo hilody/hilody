@@ -12,6 +12,7 @@ import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_items.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/menu_page_presenter.dart';
+import '../../../library/ui/menus/menu_presenter.dart';
 import '../../../library/ui/menus/menu_renderer.dart';
 import '../../../library/ui/menus/open_menu.dart';
 import '../../../library/ui/menus/song_lyrics_entry.dart';
@@ -30,9 +31,6 @@ import 'desktop/now_playing_chrome.dart';
 
 final _log = Logger('NowPlayingSongMenu');
 
-/// How long ⋮ waits for the song's facts before it opens without them.
-const _infoLimit = Duration(seconds: 1);
-
 /// A second tap during that wait opens nothing.
 bool _opening = false;
 
@@ -43,9 +41,9 @@ bool _opening = false;
 /// song, in place of the song menu's own ask row.
 ///
 /// The menu keeps the song it was opened for, even if the queue moves on while
-/// it is open. It always opens: without the song's facts (not in the library,
-/// nothing playing, a failed or slow read) it holds only the rows that need
-/// none. [closeNowPlaying] closes Now Playing before a
+/// it is open. It always opens: without the song's data (not in the library,
+/// removed, nothing playing, a failed or slow read) it holds only the rows
+/// that need none. [closeNowPlaying] closes Now Playing before a
 /// "Go to" row opens its page. [chrome] (desktop) keeps the header shown for
 /// as long as the menu, and any dialog opened from it, is up, whichever way it
 /// ends; [returnFocus] gets focus back when the sleep timer closes.
@@ -107,7 +105,7 @@ Future<void> _open(
         // A failing read is retried for about 38 s: do not wait for it.
         : await container
               .read(trackInfoProvider(id).future)
-              .timeout(_infoLimit);
+              .timeout(menuFallbackLimit);
   } on Object catch (e, s) {
     _log.warning('reading the playing song failed', e, s);
   } finally {
@@ -116,7 +114,6 @@ Future<void> _open(
   if (!context.mounted) return;
 
   final sleepLabel = _SleepTimerLabel(container, texts);
-  final translateSubtitle = _TranslateSubtitle(container, l10n);
   // A "Go to" row closes Now Playing first: focus must not go back then.
   var navigated = false;
   final VoidCallback? beforeNavigate = closeNowPlaying == null
@@ -147,25 +144,32 @@ Future<void> _open(
     if (!keyHints && container.read(lyricsBlockHiddenProvider))
       showLyricsRow(l10n, container.read(lyricsHiddenProvider.notifier).show),
   ];
+  MenuSpec shortMenu() => MenuSpec(
+    header: const MenuHeader(image: MenuImage.tile, title: ''),
+    groups: [factless],
+  );
+  _TranslateSubtitle? translate;
   try {
     if (info == null) {
       await _openFactless(
         context,
-        factless,
+        shortMenu(),
         viaKeyboard: viaKeyboard,
         cleanup: sleepLabel.stopWatching,
-        onMenuDisposed: () {
-          sleepLabel.dispose();
-          translateSubtitle.dispose();
-        },
+        onMenuDisposed: sleepLabel.dispose,
       );
       return;
     }
+    final translateSubtitle = translate = _TranslateSubtitle(container, l10n);
     await openSongMenu(
       context,
       info,
       viaKeyboard: viaKeyboard,
       beforeNavigate: beforeNavigate,
+      fallback: () {
+        translateSubtitle.stopWatching();
+        return shortMenu();
+      },
       selectRow: false,
       queueButtons: false,
       askRow: askAi == null,
@@ -219,7 +223,7 @@ Future<void> _open(
     );
   } finally {
     sleepLabel.stopWatching();
-    translateSubtitle.stopWatching();
+    translate?.stopWatching();
     // Esc / a finished row action: focus goes back to the ⋮ button (desktop).
     if (!navigated &&
         context.mounted &&
@@ -231,10 +235,10 @@ Future<void> _open(
   }
 }
 
-/// The menu without a song: [rows] only, and no header.
+/// The menu without a song: [spec] without its header.
 Future<void> _openFactless(
   BuildContext context,
-  List<MenuItemSpec> rows, {
+  MenuSpec spec, {
   required bool viaKeyboard,
   required VoidCallback cleanup,
   required VoidCallback onMenuDisposed,
@@ -244,10 +248,6 @@ Future<void> _openFactless(
     context,
     (container, root) async {
       final runner = MenuActionRunner(container, root);
-      final spec = MenuSpec(
-        header: const MenuHeader(image: MenuImage.tile, title: ''),
-        groups: [rows],
-      );
       return (renderMenu(spec, l10n, runner, showHeader: false), runner);
     },
     viaKeyboard: viaKeyboard,

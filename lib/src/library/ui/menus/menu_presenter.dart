@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
@@ -12,10 +13,18 @@ import 'menu_model.dart';
 import 'menu_page_presenter.dart';
 import 'menu_renderer.dart';
 
+final _log = Logger('library.menu');
+
+/// How long a menu with a fallback waits for its data.
+const menuFallbackLimit = Duration(seconds: 1);
+
 /// Loads the menu data, builds the spec and shows it on the root navigator.
 /// A failure is logged and shown as a toast. The menu is shown and acted on
 /// through the root navigator's context, so a tile that went away meanwhile
 /// changes nothing.
+///
+/// With a [fallback], a load that fails, finds the item gone or takes over
+/// [menuFallbackLimit] shows that menu without a header instead of a toast.
 Future<void> presentMenu(
   BuildContext context,
   Future<MenuSpec> Function(ProviderContainer container, MenuEnv env) build, {
@@ -25,6 +34,7 @@ Future<void> presentMenu(
   void Function(BuildContext root, bool viaKeyboard)? onHeaderTap,
   VoidCallback? cleanup,
   VoidCallback? onMenuDisposed,
+  MenuSpec Function()? fallback,
 }) {
   final AppLocalizations l10n;
   try {
@@ -45,10 +55,26 @@ Future<void> presentMenu(
         root,
         beforeNavigate: beforeNavigate,
       );
-      final env = await loadMenuEnv(container, l10n).timeout(menuLoadLimit);
-      final spec = await build(container, env).timeout(menuLoadLimit);
+      Future<MenuSpec> load() async {
+        final env = await loadMenuEnv(container, l10n).timeout(menuLoadLimit);
+        return build(container, env).timeout(menuLoadLimit);
+      }
+
+      MenuSpec spec;
+      var short = false;
+      if (fallback == null) {
+        spec = await load();
+      } else {
+        try {
+          spec = await load().timeout(menuFallbackLimit);
+        } on Object catch (e, s) {
+          _log.warning('opening the short menu instead', e, s);
+          spec = fallback();
+          short = true;
+        }
+      }
       final bar = spec.actionBar;
-      if (favoriteOf != null) {
+      if (favoriteOf != null && !short) {
         live = ValueNotifier(container.read(isFavoriteProvider(favoriteOf)));
         watching = container.listen<bool>(isFavoriteProvider(favoriteOf), (
           _,
@@ -80,6 +106,7 @@ Future<void> presentMenu(
             ? null
             : (viaKeyboard) => onHeaderTap(root, viaKeyboard),
         favorite: live,
+        showHeader: !short,
       );
       return (page, runner);
     },

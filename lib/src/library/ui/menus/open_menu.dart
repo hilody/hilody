@@ -36,6 +36,9 @@ Future<void> openMenu(
 /// [openLyrics] replaces what the lyrics row opens. The returned future waits
 /// for any `MenuAction.run` chosen in the menu to finish.
 ///
+/// [fallback] builds the menu shown when the song's data cannot be read (see
+/// [presentMenu]).
+///
 /// A menu opened over the song info ([headerCloses]) has a `›` that only
 /// closes the menu (the info is right under it), and [beforeNavigate] runs
 /// before a "Go to" row opens its page so the info can close first.
@@ -57,6 +60,7 @@ Future<void> openSongMenu(
   Future<bool> Function(BuildContext context)? openLyrics,
   VoidCallback? cleanup,
   VoidCallback? onMenuDisposed,
+  MenuSpec Function()? fallback,
 }) {
   final liveLyrics = ValueNotifier<String>('');
   var stopped = false;
@@ -94,6 +98,7 @@ Future<void> openSongMenu(
       tailGroup: tailGroup,
     ),
     viaKeyboard: viaKeyboard,
+    fallback: fallback,
     beforeNavigate: beforeNavigate,
     favoriteOf: favoriteRow ? info.id : null,
     cleanup: () {
