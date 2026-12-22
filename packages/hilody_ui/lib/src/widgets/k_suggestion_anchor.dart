@@ -72,6 +72,8 @@ class _KSuggestionAnchorState extends State<KSuggestionAnchor>
     }
   }
 
+  void _dropAll() => _presses.keys.toList().forEach(_drop);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -87,6 +89,8 @@ class _KSuggestionAnchorState extends State<KSuggestionAnchor>
   void _sync() {
     final still = MediaQuery.disableAnimationsOf(context);
     final list = widget.list;
+    // A press belongs to the list it began over, not to the next one.
+    if (list == null) _dropAll();
     if (list != null) {
       _shown = list;
       if (still) {
@@ -106,7 +110,7 @@ class _KSuggestionAnchorState extends State<KSuggestionAnchor>
 
   @override
   void dispose() {
-    _presses.keys.toList().forEach(_drop);
+    _dropAll();
     _motion.dispose();
     super.dispose();
   }

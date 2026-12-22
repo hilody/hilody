@@ -179,23 +179,28 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
                 onTap: item.enabled ? () => widget.onChoose(item.value) : null,
               ),
             ),
-          if (widget.items.isEmpty && widget.emptyText != null)
+          // Measured without a text too, or the last row's height would stay.
+          if (widget.items.isEmpty)
             KRowProbe(
               height: _rowHeight,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: rowExtent),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    heightFactor: 1,
-                    child: Text(
-                      widget.emptyText!,
-                      style: text.bodyMedium?.copyWith(color: muted),
+              child: widget.emptyText == null
+                  ? const SizedBox.shrink()
+                  : ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: rowExtent),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KSpace.x4,
+                        ),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          heightFactor: 1,
+                          child: Text(
+                            widget.emptyText!,
+                            style: text.bodyMedium?.copyWith(color: muted),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ),
             ),
         ],
       ),

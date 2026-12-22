@@ -101,7 +101,9 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   void _onChanged() {
     final value = widget.controller.value;
     String? query;
-    if (!isComposing(value) &&
+    // Losing the focus ends composing: that change must not open the list.
+    if (widget.focusNode.hasFocus &&
+        !isComposing(value) &&
         value.selection.isValid &&
         value.selection.isCollapsed) {
       final before = value.text.substring(0, value.selection.baseOffset);

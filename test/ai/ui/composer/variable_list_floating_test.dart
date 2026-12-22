@@ -191,6 +191,40 @@ void main() {
     expect(find.byType(VariableList), findsNothing);
   });
 
+  testWidgets('losing the focus while composing opens no list', (tester) async {
+    await _pump(tester, beside: const TextField(key: Key('other')));
+    await tester.enterText(find.byType(TextField).last, '');
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '{{no',
+        selection: TextSelection.collapsed(offset: 4),
+        composing: TextRange(start: 2, end: 4),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const Key('other')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(VariableList), findsNothing);
+  });
+
+  testWidgets('a press begun over a closed list leaves the next one open', (
+    tester,
+  ) async {
+    await _pump(tester, size: _phone);
+    await _open(tester);
+    final held = await tester.startGesture(const Offset(200, 80));
+    await tester.enterText(find.byType(TextField), 'abc');
+    await tester.pumpAndSettle();
+    expect(find.byType(VariableList), findsNothing);
+    await _open(tester);
+    await held.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(VariableList), findsOneWidget);
+  });
+
   testWidgets('a drag or a cancelled press outside leaves the list open', (
     tester,
   ) async {
@@ -208,14 +242,6 @@ void main() {
     await held.up();
     await tester.pumpAndSettle();
     expect(find.byType(VariableList), findsNothing);
-  });
-
-  testWidgets('closing the chat removes the list', (tester) async {
-    await _pump(tester, size: _phone);
-    await _open(tester);
-    await tester.pumpWidget(const SizedBox());
-    expect(find.byType(VariableList), findsNothing);
-    expect(tester.takeException(), isNull);
   });
 
   for (final (name, keys) in [

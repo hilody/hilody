@@ -316,6 +316,17 @@ void main() {
     }
   });
 
+  testWidgets('an emptied list forgets the height of its rows', (tester) async {
+    useWindow(tester, _phone);
+    const height = 2 * KSpace.x2 + 90;
+    await tester.pumpWidget(host(_list(height: height), textScale: 2));
+    expect(find.text('Skills').hitTestable(), findsNothing);
+    await tester.pumpWidget(
+      host(_list(items: const [], height: height), textScale: 2),
+    );
+    expect(find.text('Skills').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('new values without a selected row start at the top', (
     tester,
   ) async {
@@ -365,11 +376,7 @@ void main() {
     final title = tester.widget<Text>(find.text('Skills')).style!;
     expect(hint.fontSize, title.fontSize);
     expect(hint.fontWeight, FontWeight.w400);
-    expect(
-      tester.getTopLeft(find.text('Esc closes')).dx -
-          tester.getTopRight(find.text('Skills')).dx,
-      greaterThanOrEqualTo(KSpace.x2),
-    );
+    expect(tester.widget<Wrap>(find.byType(Wrap)).spacing, KSpace.x2);
   });
 
   testWidgets('the key hint is for the desktop shell only', (tester) async {

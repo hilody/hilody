@@ -113,10 +113,14 @@ void main() {
           await t.pumpAndSettle();
           expect(_value(t), 1);
 
+          await t.enterText(find.byType(TextField), '{{');
+          await t.pumpAndSettle();
+          expect(find.byType(VariableList), findsOneWidget);
           final long = await _drag(t, _title, _distance + 1);
           await long.up();
           await t.pumpAndSettle();
           _closed(c);
+          expect(find.byType(VariableList), findsNothing);
           await t.tap(byIconButton('AI chat'));
           await t.pumpAndSettle();
           expect(_page, findsOneWidget);
