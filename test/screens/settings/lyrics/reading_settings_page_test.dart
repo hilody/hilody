@@ -254,7 +254,7 @@ void main() {
     );
     expect(find.text('Installing…'), findsOneWidget);
     expect(find.byIcon(KIcons.close), findsNothing);
-    await tester.tap(button('Installing…'), warnIfMissed: false);
+    await tester.tap(button('Installing Japanese dictionary'), warnIfMissed: false);
     expect(catalog.actions, isEmpty);
   });
 

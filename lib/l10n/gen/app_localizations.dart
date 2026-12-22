@@ -320,6 +320,12 @@ abstract class AppLocalizations {
   /// **'Installing…'**
   String get downloadInstalling;
 
+  /// No description provided for @downloadInstallingNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing {name}'**
+  String downloadInstallingNamed(String name);
+
   /// No description provided for @downloadCancel.
   ///
   /// In en, this message translates to:

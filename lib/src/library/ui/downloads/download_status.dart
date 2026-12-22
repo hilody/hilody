@@ -68,6 +68,8 @@ KDownloadButton downloadRunningButton(
   required VoidCallback onCancel,
 }) => KDownloadButton.running(
   value: p.fraction,
-  tooltip: p.canCancel ? l.downloadCancel(name) : l.downloadInstalling,
+  tooltip: p.canCancel
+      ? l.downloadCancel(name)
+      : l.downloadInstallingNamed(name),
   onCancel: p.canCancel ? onCancel : null,
 );

@@ -130,6 +130,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get downloadInstalling => 'Đang cài…';
 
   @override
+  String downloadInstallingNamed(String name) {
+    return 'Đang cài $name';
+  }
+
+  @override
   String downloadCancel(String name) {
     return 'Huỷ tải $name';
   }

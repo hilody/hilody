@@ -131,6 +131,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadInstalling => 'Installing…';
 
   @override
+  String downloadInstallingNamed(String name) {
+    return 'Installing $name';
+  }
+
+  @override
   String downloadCancel(String name) {
     return 'Cancel download of $name';
   }

@@ -58,6 +58,14 @@
     }
   },
   "downloadInstalling": "Installing…",
+  "downloadInstallingNamed": "Installing {name}",
+  "@downloadInstallingNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "downloadCancel": "Cancel download of {name}",
   "@downloadCancel": {
     "placeholders": {
