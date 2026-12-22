@@ -117,6 +117,17 @@ void main() {
           );
         });
 
+        test('a catalog built after a refused load knows of it', () async {
+          install();
+          loadFails = true;
+          await container.read(dictEngineProvider).read(lang, () async {});
+          // The fake bridge leaves no marker: only the engine knows.
+          expect(
+            container.read(dictCatalogProvider).statusOf(lang),
+            const DictError(DictErrorKind.loadFailed),
+          );
+        });
+
         test('a load the engine refuses reaches the catalog', () async {
           install();
           loadFails = true;
