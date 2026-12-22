@@ -26,7 +26,12 @@ class TranslationJobWork {
     required this.now,
     required this.mayRun,
     required this.alive,
+    this.keepSent = false,
   });
+
+  /// A normal run remembers the lines it has: a cache cleared under it sends
+  /// none of them again and gets them back with the next chunk.
+  final bool keepSent;
 
   final TranslateRunner runner;
   final TranslationCacheStore cache;
@@ -82,9 +87,10 @@ class TranslationJobWork {
           job.dropPartial();
         }
         // A read failure is an error of this job (B1), never "no cache".
-        final have = job.forced
+        var have = job.forced
             ? job.forcedLines
             : (await cache.lookup(job.cacheKey))?.lines ?? const {};
+        if (keepSent && !job.forced) have = job.received..addAll(have);
         if (!alive()) return const JobDropped();
         final missing = [
           for (final line in lines)
@@ -197,9 +203,10 @@ class TranslationJobWork {
       job.forcedLines.addAll(texts);
       return null;
     }
+    if (keepSent) job.received.addAll(texts);
     final write = await cache.mergeChunk(
       job.cacheKey,
-      texts,
+      keepSent ? job.received : texts,
       settingsJson: snap.settingsJson,
       now: now(),
     );

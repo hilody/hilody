@@ -160,6 +160,7 @@ class JobState {
   // What is only in memory: lost with the job, never reused across plugin
   // versions.
   final forcedLines = <String, String>{};
+  final received = <String, String>{};
   final detected = <String, String?>{};
   int? partialVersion;
   String? partialSettings;
@@ -174,6 +175,7 @@ class JobState {
 
   void dropPartial() {
     forcedLines.clear();
+    received.clear();
     detected.clear();
     partialVersion = null;
     partialSettings = null;

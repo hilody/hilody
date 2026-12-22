@@ -30,6 +30,7 @@ class TranslationJobs {
     required bool Function(String installId) mayRun,
     required int Function() now,
     required this.onChange,
+    bool keepSent = false,
   }) {
     _work = TranslationJobWork(
       runner: runner,
@@ -39,6 +40,7 @@ class TranslationJobs {
       now: now,
       mayRun: mayRun,
       alive: () => !_disposed,
+      keepSent: keepSent,
     );
   }
 

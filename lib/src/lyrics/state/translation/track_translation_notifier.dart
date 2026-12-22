@@ -69,6 +69,10 @@ class TrackTranslation extends Notifier<TranslationView> {
   @protected
   TranslationPlan? readPlan() => readTranslationPlan(ref, trackId);
 
+  /// The complete saved row of [key] is now on screen.
+  @protected
+  void onSaved(JobKey key) {}
+
   /// Calls [refresh] when an input of [readPlan] changes.
   @protected
   void listenInputs() {
@@ -211,6 +215,7 @@ class TrackTranslation extends Notifier<TranslationView> {
         }
         _drop();
         _emit(saved, settled: true);
+        onSaved(plan.keyFor(service));
         return;
       }
     }

@@ -395,6 +395,41 @@ void main() {
       expect(t.runs, hasLength(1));
     });
 
+    test('a cache cleared mid run sends no line again', () async {
+      final small = await t.install(3, maxLines: 10);
+      await t.useAi(small);
+      t.show(id, _long);
+      final hand = HandRuns();
+      t.h.runner.on(small.installId, 'romanize', hand.call);
+      final sub = watch();
+      t.open(id);
+      await t.run();
+      hand.answer(romanized);
+      await t.settle();
+      await t.db.delete(t.db.lyricsReadings).go();
+      hand.answer(romanized);
+      await t.run();
+      expect(t.runs, hasLength(2));
+      expect(sub.read().map.keys, _long);
+      final row = (await t.db.select(t.db.lyricsReadings).get()).single;
+      expect(row.complete, isTrue);
+      expect(row.linesJson, contains(aiText(_long.first)));
+    });
+
+    test('a cleared cache then another model only reads as differing', () async {
+      final sub = watch();
+      t.open(id);
+      await t.run();
+      await t.db.delete(t.db.lyricsReadings).go();
+      await t.c
+          .read(pluginConfigStoreProvider)
+          .addCustomChoice(plugin.installId, 'model', 'm2');
+      await t.run();
+      expect(t.runs, hasLength(1));
+      expect(sub.read().settingsDiffer, isTrue);
+      expect(sub.read().map.keys, _lines);
+    });
+
     test('a cleared cache then a new style or size asks nothing', () async {
       watch();
       t.open(id);

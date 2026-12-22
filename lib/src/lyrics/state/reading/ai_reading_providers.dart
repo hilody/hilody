@@ -196,6 +196,7 @@ class ReadingJobsNotifier extends TranslationJobsNotifier {
     services: ref.read(readingServicesProvider),
     // The plugin choice is per song: the views let go when it changes.
     mayRun: (_) => ref.read(readingEnabledProvider),
+    keepSent: true,
     now: ref.read(lyricsClockProvider),
     onChange: onChange,
   );
@@ -215,6 +216,9 @@ class TrackAiReading extends TrackTranslation {
   JobKey? _asked;
   KeepAliveLink? _alive;
 
+  /// What was shown complete since these lyrics were last closed.
+  JobKey? _complete;
+
   bool get _open => ref.read(openLyricsProvider).contains(trackId);
 
   @override
@@ -231,12 +235,17 @@ class TrackAiReading extends TrackTranslation {
   AiReadingPlan? readPlan() => ref.read(aiReadingPlanProvider(trackId));
 
   @override
+  void onSaved(JobKey key) {
+    if (_open) _complete = key;
+  }
+
+  @override
   void listenInputs() {
     ref.listen(aiReadingPlanProvider(trackId), (_, _) => refresh());
-    ref.listen(
-      openLyricsProvider.select((s) => s.contains(trackId)),
-      (_, _) => refresh(),
-    );
+    ref.listen(openLyricsProvider.select((s) => s.contains(trackId)), (_, on) {
+      if (!on) _complete = null;
+      refresh();
+    });
     ref.listen(readingJobsProvider, _onRunEnd);
   }
 
@@ -284,14 +293,45 @@ class TrackAiReading extends TrackTranslation {
   @override
   void startJob(TranslationPlan plan, String service) {
     final key = plan.keyFor(service);
-    if (_open ||
-        (_asked == key && ref.read(readingJobsProvider)[key] is JobRunning)) {
+    final job = ref.read(readingJobsProvider)[key];
+    // All of it is on screen and its saved row was cleared: nothing is asked
+    // again while these lyrics stay open.
+    if (job == null &&
+        _complete == key &&
+        state.installId == service &&
+        plan.lines.every(state.map.containsKey)) {
+      unawaited(_markDiffering(plan, service));
+      return;
+    }
+    if (_open || (_asked == key && job is JobRunning)) {
       super.startJob(plan, service);
       return;
     }
     // Lets go first, so no further chunk is sent.
     showOnly(state);
     unawaited(_showSaved(plan, key));
+  }
+
+  Future<void> _markDiffering(TranslationPlan plan, String service) async {
+    final shown = state;
+    try {
+      final snap = await services.snapshot(service);
+      if (snap == null || !ref.mounted || state != shown || readPlan() != plan) {
+        return;
+      }
+      showOnly(
+        TranslationView(
+          status: shown.status,
+          map: shown.map,
+          sourceLang: shown.sourceLang,
+          installId: service,
+          settingsDiffer: snap.settingsJson != shown.settingsJson,
+          settingsJson: shown.settingsJson,
+        ),
+      );
+    } on Object catch (e) {
+      _log.warning('Reading settings read failed: ${e.runtimeType}');
+    }
   }
 
   Future<void> _showSaved(TranslationPlan plan, JobKey key) async {
