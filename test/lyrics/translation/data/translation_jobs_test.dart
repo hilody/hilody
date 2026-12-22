@@ -35,6 +35,21 @@ void main() {
   Future<TranslationCacheRow?> row([TranslationKey? key]) =>
       rig.store.lookup(key ?? _cacheKey);
 
+  test('a request for one install sends nothing to another under the same '
+      'id', () async {
+    final rig = EngineRig();
+    addTearDown(rig.dispose);
+    rig.services.plugins['plugin-a'] = snapshotOf('plugin-a');
+    rig.jobs.request(
+      keyOf('h'),
+      const JobRequest(lines: ['one'], installedAt: 5),
+      'view',
+    );
+    await rig.jobs.whenIdle();
+    expect(rig.runner.calls, isEmpty);
+    expect(rig.jobs.statuses, isEmpty);
+  });
+
   group('a job', () {
     test(
       'sends the chunks one by one, caches each, then completes the row',

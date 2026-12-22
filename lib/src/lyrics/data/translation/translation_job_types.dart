@@ -9,10 +9,14 @@ typedef JobKey = ({String hash, String installId, String target});
 
 /// What a job translates: the unique line texts and the song for context.
 class JobRequest {
-  const JobRequest({required this.lines, this.song});
+  const JobRequest({required this.lines, this.song, this.installedAt});
 
   final List<String> lines;
   final SongContext? song;
+
+  /// The install the user chose: nothing is sent to another one under the
+  /// same id. Null = any.
+  final int? installedAt;
 }
 
 /// What the engine says about a key while it is not just a saved row.

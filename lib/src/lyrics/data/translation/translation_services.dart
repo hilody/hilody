@@ -15,7 +15,11 @@ class ServiceSnapshot {
     required this.version,
     required this.spec,
     required this.settingsJson,
+    this.installedAt = 0,
   });
+
+  /// `installed_at` of the plugin row; an update in place keeps it.
+  final int installedAt;
 
   final String installId;
 
@@ -74,6 +78,7 @@ class PluginTranslationServices implements TranslationServices {
     return ServiceSnapshot(
       installId: installId,
       version: row.version,
+      installedAt: row.installedAt,
       spec: spec,
       settingsJson: jsonEncode({
         'pluginVersion': row.version,

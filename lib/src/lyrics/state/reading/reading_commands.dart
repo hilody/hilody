@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../lyrics_choice_commands.dart' show lyricsClockProvider;
+import 'ai_reading_providers.dart';
 import 'reading_prefs_provider.dart';
 
 /// The per-song transliteration choices. Each method changes only its own
@@ -58,6 +59,15 @@ class ReadingCommands {
       aiPlugin: plugin,
     ),
   );
+
+  /// Reads the song again with its AI plugin; the old reading stays until the
+  /// new one is complete. Runs on when the lyrics close.
+  void rerun(TrackId id) =>
+      _ref.read(trackAiReadingProvider(id).notifier).retranslate();
+
+  /// Sends again only the lines a failed run left.
+  void retry(TrackId id) =>
+      _ref.read(trackAiReadingProvider(id).notifier).retry();
 
   Future<bool> _update(
     TrackId id,

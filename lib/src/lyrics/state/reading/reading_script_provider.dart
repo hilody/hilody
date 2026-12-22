@@ -11,6 +11,22 @@ import '../lyrics_facts_provider.dart';
 /// Identifies the lyrics and optional track whose transliteration is requested.
 typedef LyricsReadingKey = ({TrackId? trackId, Lyrics lyrics});
 
+/// The language tag that decides for [lyrics]: the track's when it is one that
+/// says how to read, else the language the lyrics' plugin declares.
+String? effectiveReadingTag(String? trackTag, Lyrics lyrics) =>
+    switch (trackTag?.trim().toLowerCase()) {
+      final t && ('jpn' || 'zho' || 'kor' || 'yue') => t,
+      'cmn' => 'zho',
+      // Any other tag says nothing here: the plugin's language does.
+      _ => switch (primaryLanguage(lyrics.online?.reading?.language ?? '')) {
+        'ja' => 'jpn',
+        'zh' || 'cmn' => 'zho',
+        'ko' => 'kor',
+        'yue' => 'yue',
+        _ => null,
+      },
+    };
+
 /// The reading languages of [key], from its words, the track's language tag and
 /// the language its plugin declares (T7); `null` while the tag is read. [tag] is
 /// the language that decided, and what the engine is told: `yue` is not read on
@@ -30,22 +46,9 @@ final readingScriptProvider = Provider.autoDispose
             ),
           );
           if (!facts.ready) return null;
-          trackTag = facts.tag?.trim().toLowerCase();
+          trackTag = facts.tag;
         }
-        final tag = switch (trackTag) {
-          'jpn' || 'zho' || 'kor' || 'yue' => trackTag,
-          'cmn' => 'zho',
-          // Any other tag says nothing here: the plugin's language does.
-          _ => switch (primaryLanguage(
-            key.lyrics.online?.reading?.language ?? '',
-          )) {
-            'ja' => 'jpn',
-            'zh' || 'cmn' => 'zho',
-            'ko' => 'kor',
-            'yue' => 'yue',
-            _ => null,
-          },
-        };
+        final tag = effectiveReadingTag(trackTag, key.lyrics);
         return (
           tag: tag,
           detected: detectReadingScript(lines, trackLanguage: tag),

@@ -166,6 +166,10 @@ class TranslationJobWork {
     if (snap == null) {
       return const ChunkFailed(TranslationFailure.pluginGone());
     }
+    final chosen = job.request.installedAt;
+    if (chosen != null && snap.installedAt != chosen) {
+      throw const TranslationSuperseded();
+    }
     if (snap.version != planned.version) {
       return const ChunkRequeue(RequeueReason.pluginChanged);
     }
