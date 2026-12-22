@@ -564,4 +564,39 @@ void main() {
       expect(panel.top <= row.top && row.bottom <= panel.bottom, isTrue);
     }
   });
+
+  testWidgets('a low screen: the panel keeps clear of the system bars', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(800, 390));
+    tester.view.viewPadding = const FakeViewPadding(top: 30, bottom: 24);
+    addTearDown(tester.view.resetViewPadding);
+    await tester.pumpWidget(
+      host(_Opener(onResult: (_) {}, count: 12, align: Alignment.centerRight)),
+    );
+    await _open(tester);
+    final panel = tester.getRect(_panel());
+    expect(panel.top, greaterThanOrEqualTo(30));
+    expect(panel.bottom, lessThanOrEqualTo(390 - 24));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a cutout at the side: the panel keeps clear of it', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(800, 390));
+    tester.view.viewPadding = const FakeViewPadding(left: 48);
+    addTearDown(tester.view.resetViewPadding);
+    await tester.pumpWidget(
+      host(
+        _Opener(
+          onResult: (_) {},
+          firstLabel: 'A rather long criterion name',
+          align: Alignment.topLeft,
+        ),
+      ),
+    );
+    await _open(tester);
+    expect(tester.getRect(_panel()).left, greaterThanOrEqualTo(48));
+  });
 }

@@ -417,6 +417,19 @@ void main() {
     expect(opts.automaticCovers, isEmpty);
   });
 
+  test('an album artist whose name cannot be read still loads', () async {
+    final opts = await load(item(CustomCoverKind.artist, artist.encode()), [
+      ...albumArtistOnly(
+        ArtistAlbums(own: [_album('o1', coverKeyOf(3))], appears: const []),
+      ),
+      artistNameProvider.overrideWith(
+        (ref, k) => AsyncError(StateError('name'), StackTrace.empty),
+      ),
+    ]);
+    expect(opts.itemName, '');
+    expect(opts.automaticCovers.localKeys, [coverKeyOf(3)]);
+  });
+
   test('a plugin album and artist keep their online cover', () async {
     final album = await load(item(CustomCoverKind.album, _albumKey('x')), [
       albumDetailProvider.overrideWith(

@@ -70,6 +70,28 @@ void main() {
       id.value,
   ];
 
+  test('an album artist only: the songs of its albums are counted', () async {
+    final db = container.read(appDatabaseProvider);
+    await addLibraryTrack(
+      db,
+      source: await addSource(db, root: 'other'),
+      locator: 'guest.flac',
+      artists: ['Guest'],
+      album: 'Mix',
+      albumArtist: 'Host',
+      durationMs: 180000,
+    );
+    final menu = await artistMenuSpec(
+      container,
+      env(),
+      ArtistKey('host'),
+      const MenuOrigin.list(),
+    );
+    expect(menu.queueIds, hasLength(1));
+    expect(menu.header.note, startsWith('1 '));
+    expect(menu.header.note, contains('3'));
+  });
+
   test('album: the kind default when nothing was chosen', () async {
     expect(await albumIds(), ids);
   });

@@ -66,7 +66,7 @@ Future<KSortPick<T>?> showKSortPopover<T>(
       child: KRowEdgesScope(
         edges: KRowEdges.inset,
         child: CustomSingleChildLayout(
-          delegate: _PopoverLayout(rect),
+          delegate: _PopoverLayout(rect, MediaQuery.viewPaddingOf(context)),
           child: kAnchoredPanelMaterial(
             context,
             LayoutBuilder(
@@ -95,13 +95,21 @@ Future<KSortPick<T>?> showKSortPopover<T>(
 /// special case), shifted inward to keep [KSpace.x4] from both screen edges;
 /// above the anchor when there is no room below.
 class _PopoverLayout extends SingleChildLayoutDelegate {
-  _PopoverLayout(this.anchor);
+  _PopoverLayout(this.anchor, this.system);
 
   final Rect? anchor;
 
+  /// The system bars: the panel keeps clear of them, over the usual margin.
+  final EdgeInsets system;
+
+  double get _top => math.max(KSpace.x4, system.top + KSpace.x1);
+  double get _bottom => math.max(KSpace.x4, system.bottom + KSpace.x1);
+  double get _left => math.max(KSpace.x4, system.left + KSpace.x1);
+  double get _right => math.max(KSpace.x4, system.right + KSpace.x1);
+
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final maxWidth = math.max(0.0, constraints.maxWidth - 2 * KSpace.x4);
+    final maxWidth = math.max(0.0, constraints.maxWidth - _left - _right);
     return BoxConstraints(
       minWidth: math.min(KLayout.dropdownMinWidth, maxWidth),
       maxWidth: math.min(KLayout.dropdownMaxWidth, maxWidth),
@@ -111,7 +119,7 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
           KLayout.dropdownMaxHeight,
           math.min(
             constraints.maxHeight * _maxHeightShare,
-            constraints.maxHeight - 2 * KSpace.x4,
+            constraints.maxHeight - _top - _bottom,
           ),
         ),
       ),
@@ -129,21 +137,24 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
     }
     // A window smaller than the margins (being resized) must not turn a
     // clamp's bounds round.
-    final edgeX = math.min(KSpace.x4, size.width / 2);
-    final edgeY = math.min(KSpace.x4, size.height / 2);
-    final maxX = math.max(edgeX, size.width - childSize.width - edgeX);
-    final x = (rect.center.dx - childSize.width / 2).clamp(edgeX, maxX);
+    final left = math.min(_left, size.width / 2);
+    final right = math.min(_right, size.width / 2);
+    final top = math.min(_top, size.height / 2);
+    final bottom = math.min(_bottom, size.height / 2);
+    final maxX = math.max(left, size.width - childSize.width - right);
+    final x = (rect.center.dx - childSize.width / 2).clamp(left, maxX);
     final below = rect.bottom + KSpace.x1;
     // The anchor was read at open time: the window may have shrunk since.
-    final maxY = math.max(edgeY, size.height - childSize.height - edgeY);
-    final y = below + childSize.height <= size.height - edgeY
-        ? below
-        : (rect.top - KSpace.x1 - childSize.height).clamp(edgeY, maxY);
+    final maxY = math.max(top, size.height - childSize.height - bottom);
+    final y = below + childSize.height <= size.height - bottom
+        ? math.max(below, top)
+        : (rect.top - KSpace.x1 - childSize.height).clamp(top, maxY);
     return Offset(x.toDouble(), y.toDouble());
   }
 
   @override
-  bool shouldRelayout(_PopoverLayout old) => anchor != old.anchor;
+  bool shouldRelayout(_PopoverLayout old) =>
+      anchor != old.anchor || system != old.system;
 }
 
 class _PopoverBody<T> extends StatefulWidget {

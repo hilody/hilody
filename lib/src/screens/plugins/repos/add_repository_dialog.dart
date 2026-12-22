@@ -44,23 +44,27 @@ class _AddRepositoryDialog extends ConsumerStatefulWidget {
   ConsumerState<_AddRepositoryDialog> createState() => _AddDialogState();
 }
 
-class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
+class _AddDialogState extends ConsumerState<_AddRepositoryDialog>
+    with KModalCloseOnce<_AddRepositoryDialog> {
   late final _url = TextEditingController(text: widget.initialUrl);
-  var _loading = false;
+
+  /// Locks the route in the very frame a submit starts ([KBusyModalScope]).
+  final _loading = ValueNotifier(false);
   String? _error;
 
   @override
   void dispose() {
+    _loading.dispose();
     _url.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     final text = _url.text.trim();
-    if (_loading || text.isEmpty) return;
+    if (_loading.value || text.isEmpty) return;
     final l10n = AppLocalizations.of(context);
     setState(() {
-      _loading = true;
+      _loading.value = true;
       _error = null;
     });
     final ops = ref.read(storeOpsProvider);
@@ -76,7 +80,7 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
     switch (result) {
       case final RepoAddFailed failed:
         setState(() {
-          _loading = false;
+          _loading.value = false;
           _error = addRepoFailureText(l10n, failed);
         });
       case RepoAdded(:final repoId):
@@ -89,8 +93,7 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
             'Reading the added repository failed: ${error.runtimeType}',
           );
         }
-        if (!mounted) return;
-        Navigator.of(context).pop((
+        requestModalClose((
           name: repo?.name ?? text,
           plugins: repo?.pluginCount ?? 0,
           skins: repo?.skinCount ?? 0,
@@ -101,10 +104,11 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return PopScope(
-      canPop: !_loading,
+    final loading = _loading.value;
+    return KBusyModalScope(
+      busy: _loading,
       child: KInputDialog(
-        busy: _loading,
+        busy: loading,
         title: Text(l10n.pluginsAddRepository),
         content: KTextFieldRow(
           label: l10n.pluginsAddDialogUrlLabel,
@@ -112,7 +116,7 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
           hint: l10n.pluginsAddDialogUrlHint,
           helper: l10n.pluginsAddDialogHelper,
           error: _error,
-          enabled: !_loading,
+          enabled: !loading,
           autofocus: true,
           latin: KLatinInput.url,
           onChanged: (_) => setState(() => _error = null),
@@ -120,14 +124,14 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
         ),
         actions: [
           TextButton(
-            onPressed: _loading ? null : () => Navigator.of(context).pop(),
+            onPressed: loading ? null : () => Navigator.of(context).maybePop(),
             child: Text(l10n.pluginsCancel),
           ),
           ListenableBuilder(
             listenable: _url,
             builder: (context, _) => FilledButton(
-              onPressed: _loading || _url.text.trim().isEmpty ? null : _submit,
-              child: _loading
+              onPressed: loading || _url.text.trim().isEmpty ? null : _submit,
+              child: loading
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       spacing: KSpace.x2,
