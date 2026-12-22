@@ -2,10 +2,12 @@ import 'package:drift/drift.dart' show Value;
 
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/library/ui/detail/detail_header.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/library/state/browse/detail_providers.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
@@ -80,6 +82,29 @@ void main() {
       await _back(tester, h);
     });
   }
+
+  testWidgets('a write that keeps the songs does not emit their ids again', (
+    tester,
+  ) async {
+    final (h, ids) = await _pump(tester);
+    var emitted = 0;
+    final sub = ProviderScope.containerOf(tester.element(find.text('Divide 1')))
+        .listen(
+          albumSongIdsProvider(AlbumKey.decode(albumId('Divide', 'Ed'))!),
+          (_, _) => emitted++,
+        );
+    addTearDown(sub.close);
+    await pumpFuture(
+      tester,
+      (h.db.update(h.db.tracks)..where((t) => t.id.equals(ids.first))).write(
+        const TracksCompanion(title: Value('Renamed')),
+      ),
+    );
+    for (var i = 0; i < 3; i++) {
+      await settleIo(tester, rounds: 1, step: const Duration(seconds: 1));
+    }
+    expect(emitted, 0);
+  });
 
   testWidgets('renamed from its own menu and edit screen', (tester) async {
     final (h, _) = await _pump(tester);

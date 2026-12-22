@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../database/state/database_providers.dart';
@@ -86,6 +87,7 @@ final albumSongIdsProvider = StreamProvider.family<List<TrackId>, AlbumKey>((
     {db.tracks},
     () => albumSongIds(db, key),
     interval: ref.watch(browseRefreshIntervalProvider),
+    equals: listEquals,
   );
 }, isAutoDispose: true);
 
