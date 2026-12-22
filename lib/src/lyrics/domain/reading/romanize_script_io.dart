@@ -74,7 +74,8 @@ final _breaks = RegExp(r'[\r\n\t\u0085\u2028\u2029]+');
 LineReading? _readLine(Object? item, String source, String from) {
   if (item is! Map) return null;
   final raw = item['text'];
-  if (raw is! String) return null;
+  // On the raw string: stripping could join two lone halves into a pair.
+  if (raw is! String || hasUnpairedSurrogate(raw)) return null;
   final text = raw
       .replaceAll(_breaks, ' ')
       .replaceAll(unsafeControlAndBidiChars, '')
@@ -88,11 +89,13 @@ LineReading? _readLine(Object? item, String source, String from) {
 
   if (segments is! List) return null;
   final parts = <({String text, String? ruby})>[];
+  var brokenRuby = false;
   for (final segment in segments) {
     if (segment is! Map) return null;
     final part = segment['text'];
     final ruby = segment['ruby'];
     if (part is! String || ruby is! String?) return null;
+    brokenRuby |= ruby != null && hasUnpairedSurrogate(ruby);
     parts.add((text: part, ruby: ruby));
   }
   final joined = joinRubySegments(parts);
@@ -100,7 +103,9 @@ LineReading? _readLine(Object? item, String source, String from) {
   if (joined == null || joined.text != source) return null;
   return LineReading.sanitized(
     sourceText: source,
-    ruby: _rubyUsable(joined.spans, source, from) ? joined.spans : const [],
+    ruby: !brokenRuby && _rubyUsable(joined.spans, source, from)
+        ? joined.spans
+        : const [],
     text: text,
   );
 }
@@ -112,13 +117,20 @@ bool _rubyUsable(List<RubySpan> spans, String source, String from) =>
       if (!_isRubyBase(base) || span.text.length > 8 * base.length + 8) {
         return false;
       }
-      return from == 'ja'
-          ? span.text.runes.every(
-              (r) => isKanaCodePoint(r) || isKanaCombiningVoiceMark(r),
-            )
-          : _isLatin(span.text, base);
+      return from == 'ja' ? _isKana(span.text) : _isLatin(span.text, base);
     }) &&
     allHanCoveredByRuby(source, spans);
+
+// A combining voice mark needs a kana to sit on.
+bool _isKana(String ruby) {
+  var afterKana = false;
+  for (final r in ruby.runes) {
+    final kana = isKanaCodePoint(r);
+    if (!kana && !(afterKana && isKanaCombiningVoiceMark(r))) return false;
+    afterKana = kana;
+  }
+  return true;
+}
 
 final _digit = RegExp(r'\p{Nd}', unicode: true);
 
@@ -126,6 +138,8 @@ final _digit = RegExp(r'\p{Nd}', unicode: true);
 bool _isRubyBase(String base) {
   var han = false;
   for (final r in base.runes) {
+    // 々 repeats a character: allowed, never the one the base needs.
+    if (r == 0x3005) continue;
     if (isHanCodePoint(r) || r == 0x3007 || r == 0x3006) {
       han = true;
     } else if (r != 0x30F6 &&
@@ -148,26 +162,30 @@ String _asciiDigits(String s) => s.replaceAllMapped(
 );
 
 /// Whether [text] reads as a Latin reading of [source]: a Latin letter, no
-/// other letter or digit that [source] does not hold itself (never Han, kana
-/// or Hangul). A shape rule: it cannot tell a translation from a reading.
+/// other letter or digit that [source] does not hold itself, in either case
+/// (never Han, 〆, 〇, kana or Hangul). A shape rule: it cannot tell a translation from a reading.
 bool _isLatin(String text, String source) {
-  if (hasUnpairedSurrogate(text)) return false;
-  final digits = _asciiDigits(source);
+  // Sets: a scan of [source] per character would be quadratic.
+  final digits = _asciiDigits(source).runes.toSet();
+  final held = source.toLowerCase().runes.toSet();
   var latin = false;
   for (final r in text.runes) {
+    // 〆 and 〇 pass as a letter or digit of the source, but are not Latin.
+    if (r == 0x3006 || r == 0x3007) return false;
     final char = String.fromCharCode(r);
     if (_letter.hasMatch(char)) {
       if (_latin.hasMatch(char)) {
         latin = true;
       } else if (r != 0x02BB &&
           r != 0x02BC &&
-          (!source.contains(char) ||
+          (!held.containsAll(char.toLowerCase().runes) ||
               isHanCodePoint(r) ||
               isKanaCodePoint(r) ||
               isHangulCodePoint(r))) {
         return false;
       }
-    } else if (_number.hasMatch(char) && !digits.contains(_asciiDigits(char))) {
+    } else if (_number.hasMatch(char) &&
+        !digits.contains(_asciiDigits(char).runes.single)) {
       return false;
     }
   }

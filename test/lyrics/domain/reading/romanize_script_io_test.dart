@@ -103,6 +103,43 @@ void main() {
     });
   });
 
+  group('the edges of rules 2 and 4', () {
+    test('〆 and 〇 in the text are unusable', () {
+      expect(_line('〆切は明日', _item('〆kiri wa ashita')), isNull);
+      expect(_line('二〇年', _item('èr〇 nián'), 'zh'), isNull);
+    });
+
+    test('a letter of the line is kept in either case', () {
+      expect(_line('夜 Ω', _item('yè ω'), 'zh'), isNotNull);
+      expect(_line('夜 ω', _item('yè Ω'), 'zh'), isNotNull);
+    });
+
+    test('々 is no base by itself', () {
+      expect(_ruby('時々', [('時', 'とき'), ('々', 'どき')]), isEmpty);
+    });
+
+    test('a combining mark sits on a kana', () {
+      for (final ruby in ['゙', 'が゙', '゙か']) {
+        expect(_ruby('夜', [('夜', ruby)]), isEmpty, reason: ruby);
+      }
+    });
+
+    test('lone surrogates a removed character would join are refused', () {
+      const split = r'\ud83d\u202e\ude00';
+      expect(_line('夜', _item('a')), isNotNull);
+      final text = readRomanizeOutput('[{"text":"a$split"}]', ['夜'], 'ja');
+      expect((text as RomanizeLines).lines['夜'], isNull);
+      // U+1B000, a kana, once joined.
+      final ruby = readRomanizeOutput(
+        r'[{"text":"a","segments":[{"text":"夜",'
+            r'"ruby":"\ud82c\u202e\udc00"}]}]',
+        ['夜'],
+        'ja',
+      );
+      expect((ruby as RomanizeLines).lines['夜']!.ruby, isEmpty);
+    });
+  });
+
   group('rule 3, segments', () {
     test('that do not join back to the line drop the whole line', () {
       expect(_line('夜空', _item('yozora', [('夜', 'よ'), ('星', null)])), isNull);
