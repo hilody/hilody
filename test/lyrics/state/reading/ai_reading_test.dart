@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/lyrics/data/reading/ai_reading_store.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
@@ -261,6 +263,35 @@ void main() {
       expect(t.runs, hasLength(2));
       expect(sub.read().map.keys, _lines);
     });
+
+    for (final change in ['set to on-device', 'tagged Cantonese']) {
+      test('a re-run nobody listens to sends no further chunk once the song '
+          'is $change', () async {
+        final (sub, view) = await inFlight();
+        hand.answer(romanized);
+        await t.settle();
+        hand.answer(romanized);
+        await t.settle();
+        t.c.read(readingCommandsProvider).rerun(id);
+        await t.settle();
+        view.close();
+        sub.close();
+        await t.settle();
+        if (change == 'set to on-device') {
+          await t.c
+              .read(readingCommandsProvider)
+              .setTrackSource(id, ReadingSourceMode.onDeviceOnly);
+        } else {
+          await (t.db.update(t.db.tracks)
+                ..where((x) => x.id.equals(id.value)))
+              .write(const TracksCompanion(language: Value('yue')));
+        }
+        await t.settle();
+        hand.answer(romanized);
+        await t.settle();
+        expect(t.runs, hasLength(3));
+      });
+    }
 
     test(
       'a retry the user asked for finishes though the lyrics close',

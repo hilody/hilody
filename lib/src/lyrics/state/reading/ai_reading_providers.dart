@@ -268,6 +268,10 @@ class TrackAiReading extends TrackTranslation {
   JobKey? _asked;
   KeepAliveLink? _alive;
 
+  /// Keeps the plan current for [_asked] though no view listens: a kept alive
+  /// provider alone pauses its inputs, and the gate would read an old answer.
+  ProviderSubscription<AiReadingPlan?>? _planAlive;
+
   /// What was shown complete since these lyrics were last closed.
   JobKey? _complete;
 
@@ -301,6 +305,7 @@ class TrackAiReading extends TrackTranslation {
 
   @override
   void listenInputs() {
+    ref.onDispose(() => _planAlive?.close());
     ref.listen(aiReadingPlanProvider(trackId), (_, _) => refresh());
     ref.listen(openLyricsProvider.select((s) => s.contains(trackId)), (_, on) {
       if (!on) _complete = null;
@@ -332,6 +337,10 @@ class TrackAiReading extends TrackTranslation {
     _jobs.asked[key] = trackId;
     _asked = key;
     _alive ??= ref.keepAlive();
+    _planAlive ??= ref.container.listen(
+      aiReadingPlanProvider(trackId),
+      (_, _) {},
+    );
   }
 
   void _onRunEnd(
@@ -344,6 +353,8 @@ class TrackAiReading extends TrackTranslation {
       _asked = null;
       _alive?.close();
       _alive = null;
+      _planAlive?.close();
+      _planAlive = null;
     }
     // A closed view let go of the run; what it saved still has to show.
     if (_open) return;
