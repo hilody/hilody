@@ -112,12 +112,12 @@ class KFastScrollKeys {
       return false;
     }
     if (!kb.isShiftPressed && homeEndOk()) {
-      if (event.logicalKey == LogicalKeyboardKey.home) {
-        onHome();
-        return true;
-      }
-      if (event.logicalKey == LogicalKeyboardKey.end) {
-        onEnd();
+      final home = event.logicalKey == LogicalKeyboardKey.home;
+      if (home || event.logicalKey == LogicalKeyboardKey.end) {
+        // A search still out must not pull the list back.
+        _reset?.cancel();
+        _clear();
+        home ? onHome() : onEnd();
         return true;
       }
     }

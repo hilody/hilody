@@ -97,12 +97,16 @@ class PickerDeltaLabel extends StatelessWidget {
     final weight = delta.beyond ? FontWeight.w700 : null;
     return Tooltip(
       message: tip,
-      child: Text(
-        text,
-        style: TextStyle(
-          color: color,
-          fontWeight: weight,
-          fontFeatures: const [FontFeature.tabularFigures()],
+      // The label sits in a `WidgetSpan`, which the paragraph already scales
+      // with the text size: its own text must not scale again.
+      child: MediaQuery.withNoTextScaling(
+        child: Text(
+          text,
+          style: TextStyle(
+            color: color,
+            fontWeight: weight,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ),
     );

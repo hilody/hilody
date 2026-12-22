@@ -87,9 +87,7 @@ class _FirstRunPageState extends ConsumerState<FirstRunPage> {
       // Success: the page is on its way out; the ring stays until it is gone.
     } on Object catch (e, st) {
       _log.severe('finishing setup failed', e, st);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(failed)));
+      if (messenger.mounted) showAppSnackBarOn(messenger, failed);
       if (mounted) setState(() => _finishing = false);
     }
   }

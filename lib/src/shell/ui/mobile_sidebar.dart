@@ -49,19 +49,23 @@ class MobileSidebar extends ConsumerWidget {
       width: width + inset.left,
       child: ColoredBox(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        // Top and left are outside the scroll; the bottom inset is inside it,
-        // so the last row can stop above the gesture area.
+        // The system insets are outside the scroll: no row is drawn or tapped
+        // under a status or navigation bar.
         child: Padding(
-          padding: EdgeInsets.only(left: inset.left, top: inset.top),
+          padding: EdgeInsets.only(
+            left: inset.left,
+            top: inset.top,
+            bottom: inset.bottom,
+          ),
           child: SidebarList(
             head: const _Head(),
             items: parts.main,
             rowBuilder: row,
-            padding: EdgeInsets.fromLTRB(
+            padding: const EdgeInsets.fromLTRB(
               KSpace.x3,
               KSpace.x3,
               KSpace.x3,
-              inset.bottom + KSpace.x2,
+              KSpace.x2,
             ),
             tail: SidebarTail(
               footer: parts.footer,

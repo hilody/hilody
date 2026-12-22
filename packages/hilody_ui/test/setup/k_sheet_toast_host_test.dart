@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -148,5 +149,35 @@ void main() {
     await tester.pumpWidget(host(const SizedBox()));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('measuring the toast leaves no TextPainter behind', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_app(onUndo: () {})));
+    final alive = <Object>{};
+    var made = 0;
+    void listener(ObjectEvent event) {
+      if (event.object is! TextPainter) return;
+      if (event is ObjectCreated) {
+        made++;
+        alive.add(event.object);
+      } else if (event is ObjectDisposed) {
+        alive.remove(event.object);
+      }
+    }
+
+    FlutterMemoryAllocations.instance.addListener(listener);
+    KSheetToastHost.show(
+      tester.element(find.text('content')),
+      'Xong.',
+      actionLabel: 'Hoàn tác',
+      onAction: () {},
+    );
+    FlutterMemoryAllocations.instance.removeListener(listener);
+    expect(made, 2);
+    expect(alive, isEmpty);
+    await tester.pumpAndSettle();
   });
 }

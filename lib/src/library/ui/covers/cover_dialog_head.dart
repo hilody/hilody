@@ -27,37 +27,26 @@ class CoverDialogHead extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(
         KSpace.x6,
         sheet ? 0 : KSpace.x6,
-        KSpace.x6,
+        // The outline ends at the 24 dp margin: its 48 dp target adds 4.
+        sheet ? KSpace.x6 - KSpace.x1 : KSpace.x6,
         KSpace.x1,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Titles at the left, the button at the right edge; when the row is
-          // narrow they share it and only the button label ellipsizes.
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(child: _titles(context, theme)),
-                const KGap(KSpace.x3),
-                Flexible(
-                  child: FilledButton.tonalIcon(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KSpace.x6,
-                      ),
-                    ),
-                    onPressed: onPick,
-                    icon: const Icon(KIcons.imageAdd, size: KIconSize.sm),
-                    label: Text(
-                      l10n.coverPick,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ],
+          Expanded(child: _titles(context, theme)),
+          const KGap(KSpace.x2),
+          KIconButton.yieldSpace(
+            child: IconButton.outlined(
+              tooltip: l10n.coverPick,
+              style: IconButton.styleFrom(
+                side: BorderSide(color: theme.colorScheme.outlineVariant),
+                shape: const RoundedRectangleBorder(borderRadius: KRadius.sm),
+                // 48 dp on desktop too: the end padding counts on it.
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              onPressed: onPick,
+              icon: const Icon(KIcons.imageAdd),
             ),
           ),
           if (!sheet) kModalCloseButton(context, busy: onPick == null),

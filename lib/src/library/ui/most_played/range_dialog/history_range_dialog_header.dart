@@ -190,7 +190,7 @@ class HistoryRangeFooter extends StatelessWidget {
         spacing: KSpace.x2,
         children: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () => popIfCurrent<void>(context),
             child: Text(loc.cancelButtonLabel),
           ),
           TextButton(
@@ -200,6 +200,14 @@ class HistoryRangeFooter extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Pops the dialog unless it is already leaving, so a second button cannot
+/// close the page below.
+void popIfCurrent<T>(BuildContext context, [T? result]) {
+  if (ModalRoute.of(context)?.isCurrent ?? false) {
+    Navigator.of(context).pop(result);
   }
 }
 

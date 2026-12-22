@@ -324,6 +324,33 @@ void main() {
     expect(find.text('playback settings'), findsOneWidget);
   });
 
+  testWidgets('a ReplayGain tap that lands while Back closes the sheet goes '
+      'nowhere', (tester) async {
+    final panel = _CountingPanel();
+    await _pumpSheet(
+      tester,
+      overrides: [nowPlayingPanelProvider.overrideWith(() => panel)],
+      routes: [
+        GoRoute(
+          path: '/settings/playback',
+          builder: (context, state) =>
+              const Scaffold(body: Text('playback settings')),
+        ),
+      ],
+    );
+    final tap = tester
+        .widget<SoundReplayGainRow>(find.byType(SoundReplayGainRow))
+        .onTap;
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    tap();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('open'), findsOneWidget);
+    expect(find.text('playback settings'), findsNothing);
+    expect(panel.closes, 0);
+  });
+
   for (final (index, name) in [(0, 'volume'), (1, 'speed')]) {
     testWidgets('a fast downward fling on the $name slider does not close it', (
       tester,

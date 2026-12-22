@@ -6,6 +6,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../../domain/online/online_search_state.dart';
+import '../online/online_labels.dart';
 import '../online/plugin_avatar.dart';
 import 'picker_actions.dart';
 import 'picker_view.dart';
@@ -152,11 +153,7 @@ class _Source extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final body = candidate.body;
-    final kind = body == null
-        ? null
-        : body.syncedLrc != null
-        ? l10n.lyricsKindSynced
-        : l10n.lyricsKindPlain;
+    final kind = body == null ? null : onlineBodyKindLabel(l10n, body);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         KSpace.x6,

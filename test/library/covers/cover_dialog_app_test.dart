@@ -166,7 +166,7 @@ void main() {
       expect(find.byType(MenuHeaderView), findsOneWidget);
 
       picker.next = pickedFile(dir, 'artist.png');
-      await tester.tap(find.textContaining('Choose image'));
+      await tester.tap(find.byTooltip('Choose image from device…'));
       await tester.pump();
       await _settle(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
@@ -226,7 +226,7 @@ void main() {
     picker
       ..next = image
       ..gate = Completer<void>();
-    await tester.tap(find.text('Choose image from device…'));
+    await tester.tap(find.byTooltip('Choose image from device…'));
     await tester.pump();
     for (final s in [
       AppLifecycleState.inactive,

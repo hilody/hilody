@@ -12,6 +12,7 @@ import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
+import 'package:hilody/src/media/domain/track_info.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -33,6 +34,8 @@ import '../../shell/support/player_panel_harness.dart';
 import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/song_menu_pump.dart';
+
+import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -59,6 +62,7 @@ Future<UiHost> _pump(
   bool open = true,
   bool inLibrary = true,
   bool loadFails = false,
+  bool loadHangs = false,
 }) async {
   final host = await pumpPlayerPanel(
     tester,
@@ -73,6 +77,10 @@ Future<UiHost> _pump(
       songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
       if (!inLibrary)
         trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
+      if (loadHangs)
+        trackInfoProvider.overrideWith(
+          (ref, id) => StreamController<TrackInfo?>().stream,
+        ),
       if (loadFails)
         trackInfoProvider.overrideWith(
           (ref, id) => Stream.error(StateError('read failed')),
@@ -407,6 +415,20 @@ void main() {
     expect(sheets, findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('a read of the song that hangs gives up at the menus\' limit', (
+    tester,
+  ) async {
+    await _pump(tester, loadHangs: true, open: false);
+    await tester.tap(byIconButton('More'));
+    await tester.pump();
+    expect(find.text(_loadFailed), findsNothing);
+    await tester.pump(menuLoadLimit);
+    await tester.pump();
+    expect(find.text(_loadFailed), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Go to album closes Now Playing and opens the album', (

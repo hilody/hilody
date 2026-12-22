@@ -102,11 +102,14 @@ class _BubbleText extends StatelessWidget {
               child: Tooltip(
                 message: '{{$variable}}',
                 excludeFromSemantics: true,
-                child: Text(
-                  dataPartShown(p)!,
-                  style: style?.copyWith(
-                    decoration: TextDecoration.underline,
-                    decorationStyle: TextDecorationStyle.dotted,
+                // The `WidgetSpan` already follows the text size.
+                child: MediaQuery.withNoTextScaling(
+                  child: Text(
+                    dataPartShown(p)!,
+                    style: style?.copyWith(
+                      decoration: TextDecoration.underline,
+                      decorationStyle: TextDecorationStyle.dotted,
+                    ),
                   ),
                 ),
               ),

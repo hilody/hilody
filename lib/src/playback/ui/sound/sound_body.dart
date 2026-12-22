@@ -46,7 +46,8 @@ class _SoundBodyState extends ConsumerState<SoundBody> {
   /// ReplayGain: closes the container and Now Playing, then opens the
   /// settings. A second tap while that happens does nothing.
   void _openSettings() {
-    if (_leaving) return;
+    // Back, Esc or the scrim may already be closing the container.
+    if (_leaving || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
     _leaving = true;
     widget.onLeave?.call();
     // Taken first: this context is gone once the route pops.

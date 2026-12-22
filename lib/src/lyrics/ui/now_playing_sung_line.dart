@@ -24,10 +24,26 @@ class SungLineRow {
 
   SungLineRow.translation(TranslationSize size) : this._(size.card, 20, 0.25);
 
+  /// The small original (and its reading row) above a replacing translation:
+  /// [small] at the medium size, scaled like
+  /// [TranslationSize.replacedOriginal] in whole points (10 / 12 / 14).
+  factory SungLineRow.original(TranslationSize size) {
+    final font =
+        (small.fontSize *
+                size.replacedOriginal /
+                TranslationSize.medium.replacedOriginal)
+            .roundToDouble();
+    return SungLineRow._(
+      font,
+      font * small.lineHeight / small.fontSize,
+      small.letterSpacing,
+    );
+  }
+
   /// The sung line, or the translation that replaces it.
   static const line = SungLineRow._(18, 24, 0);
 
-  /// The original above a replacing translation, and the romanized reading row.
+  /// The romanized reading row under a sung line that is not replaced.
   static const small = SungLineRow._(12, 16, 0.4);
 
   /// Most rows a text of the block takes before "…".
@@ -179,6 +195,7 @@ class _SungRows extends ConsumerWidget {
     final rtl = layout != null && layout.rtl ? TextDirection.rtl : null;
     const main = SungLineRow.line;
     final extra = SungLineRow.translation(translationSize);
+    final original = SungLineRow.original(translationSize);
     final hasTranslationRow = translated != null || shown.pending;
     final mainCap = readingText != null && hasTranslationRow
         ? 1
@@ -188,7 +205,7 @@ class _SungRows extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: translated != null && layout!.replace
           ? [
-              SungLineRow.small.text(
+              original.text(
                 context,
                 shownOriginal,
                 color: quiet,
@@ -196,12 +213,7 @@ class _SungRows extends ConsumerWidget {
                 locale: locale,
               ),
               if (readingText != null)
-                SungLineRow.small.text(
-                  context,
-                  readingText,
-                  color: quiet,
-                  maxLines: 1,
-                ),
+                original.text(context, readingText, color: quiet, maxLines: 1),
               main.text(
                 context,
                 translated,

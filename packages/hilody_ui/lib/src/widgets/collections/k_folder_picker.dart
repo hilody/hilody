@@ -160,6 +160,8 @@ class _KFolderPickerBodyState extends State<KFolderPickerBody>
     final leaving = _leaving;
     _leaving = null;
     if (previous == null || previous.id == next.id) return;
+    // A row still being looked for belonged to the level that left.
+    _reveal.stop();
     if (_scroll.hasClients) _scroll.jumpTo(0);
     SchedulerBinding.instance.addPostFrameCallback((_) => _focusHeader());
     final at = leaving == null

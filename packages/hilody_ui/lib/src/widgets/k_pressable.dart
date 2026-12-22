@@ -38,8 +38,8 @@ class KPressable extends StatefulWidget {
 class _KPressableState extends State<KPressable> {
   bool _pressed = false;
 
-  // Only a surface that draws a ring needs its own node and a tracker
-  // (`focusRing` is read once; the rest of the lists' rows pay nothing).
+  // Only a surface that draws a ring needs its own node and a tracker (the
+  // rest of the lists' rows pay nothing). Kept if `focusRing` goes off again.
   FocusNode? _node;
   SeekFocusTracker? _tracker;
   bool _wasPrimary = false;
@@ -51,10 +51,19 @@ class _KPressableState extends State<KPressable> {
   @override
   void initState() {
     super.initState();
-    if (widget.focusRing) {
-      _node = FocusNode(debugLabel: 'KPressable')..addListener(_onFocus);
-      _tracker = SeekFocusTracker(_rebuild);
-    }
+    _prepareRing();
+  }
+
+  @override
+  void didUpdateWidget(KPressable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _prepareRing();
+  }
+
+  void _prepareRing() {
+    if (!widget.focusRing || _node != null) return;
+    _node = FocusNode(debugLabel: 'KPressable')..addListener(_onFocus);
+    _tracker = SeekFocusTracker(_rebuild);
   }
 
   /// The ring follows this node alone: a child (the seek band) that takes

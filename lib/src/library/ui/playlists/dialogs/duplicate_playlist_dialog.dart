@@ -60,9 +60,22 @@ class _DuplicateDialog extends StatefulWidget {
 
 class _DuplicateDialogState extends State<_DuplicateDialog> {
   final _copyCover = ValueNotifier<bool>(false);
+  final _saving = ValueNotifier<bool>(false);
+
+  Future<void> _submit(String name) async {
+    _saving.value = true;
+    try {
+      await widget.submit(name, _copyCover.value);
+    } on Object {
+      // The dialog stays open for another try; on success it closes.
+      if (mounted) _saving.value = false;
+      rethrow;
+    }
+  }
 
   @override
   void dispose() {
+    _saving.dispose();
     _copyCover.dispose();
     super.dispose();
   }
@@ -77,7 +90,7 @@ class _DuplicateDialogState extends State<_DuplicateDialog> {
       initialName: capPlaylistName(
         l10n.playlistCopyName(playlistDisplayName(l10n, summary)),
       ),
-      submit: (name) => widget.submit(name, _copyCover.value),
+      submit: _submit,
       extra: Consumer(
         builder: (context, ref, _) {
           final cover = ref.watch(
@@ -88,12 +101,14 @@ class _DuplicateDialogState extends State<_DuplicateDialog> {
           );
           // No custom cover (or not known yet): nothing to copy, no row.
           if (cover.value == null) return const SizedBox.shrink();
-          return ValueListenableBuilder<bool>(
-            valueListenable: _copyCover,
-            builder: (context, on, _) => KSwitchRow(
+          return ListenableBuilder(
+            listenable: Listenable.merge([_copyCover, _saving]),
+            builder: (context, _) => KSwitchRow(
               title: Text(l10n.plScreensDuplicateCopyCover),
-              value: on,
-              onChanged: (value) => _copyCover.value = value,
+              value: _copyCover.value,
+              onChanged: _saving.value
+                  ? null
+                  : (value) => _copyCover.value = value,
             ),
           );
         },

@@ -23,6 +23,9 @@ class TestStore implements PlaylistStore {
       addAllError,
       moveError;
 
+  /// While set, `duplicatePlaylist` waits for it before doing anything.
+  Completer<void>? duplicateGate;
+
   /// While set, `removeEntries` reports that it removed nothing.
   bool removeNothing = false;
 
@@ -97,6 +100,7 @@ class TestStore implements PlaylistStore {
     bool copyCover = false,
   }) async {
     duplicateCalls++;
+    await duplicateGate?.future;
     if (duplicateError != null) throw duplicateError!;
     return inner.duplicatePlaylist(uid, name: name, copyCover: copyCover);
   }

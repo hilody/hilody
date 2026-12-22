@@ -239,7 +239,7 @@ void main() {
       picker.next = image;
       await open(tester, size: const Size(360, 1400), expand: false);
       final opened = sheet(tester).height;
-      await tester.tap(find.textContaining('Chọn ảnh'));
+      await tester.tap(find.byTooltip('Chọn ảnh từ máy…'));
       await pumpUntil(
         tester,
         () => row('small.jpg').evaluate().isNotEmpty,
@@ -280,9 +280,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// The pick row says "Chọn ảnh…" on mobile and "Chọn ảnh từ máy…" on desktop.
   Future<void> tapPickRow(WidgetTester tester) async {
-    final f = find.textContaining('Chọn ảnh');
+    final f = find.byTooltip('Chọn ảnh từ máy…');
     // The rows are a lazy sliver: scroll until the row is built.
     await tester.scrollUntilVisible(
       f,
@@ -507,22 +506,26 @@ void main() {
       }
     });
 
-    testWidgets('in a sheet the pick button ends at the right edge', (
-      tester,
-    ) async {
-      // The test font is wide: at full size the button alone fills its half.
-      await open(tester, size: const Size(800, 1280), textScale: 0.5);
-      final pick = find.ancestor(
-        of: find.text('Chọn ảnh từ máy…'),
-        matching: find.byWidgetPredicate((w) => w is FilledButton),
-      );
-      expect(
-        tester.getRect(pick).right,
-        closeTo(tester.getRect(find.byType(CoverDialog)).right - KSpace.x6, 1),
-      );
-    });
+    testWidgets(
+      'in a sheet the pick button ends at the right edge',
+      (tester) async {
+        await open(tester, size: const Size(360, 800));
+        final pick = find.byTooltip('Chọn ảnh từ máy…');
+        expect(
+          tester.getRect(pick).right,
+          closeTo(
+            tester.getRect(find.byType(CoverDialog)).right - KSpace.x6,
+            1,
+          ),
+        );
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.linux,
+      }),
+    );
 
-    testWidgets('header: tonal pick button right of the titles, centred on '
+    testWidgets('header: outlined pick icon right of the titles, centred on '
         'them; the 36 dp Xem thêm is a text button', (tester) async {
       final many = [for (var i = 0; i < 8; i++) suggestion('Album $i')];
       await open(
@@ -530,28 +533,27 @@ void main() {
         size: const Size(1280, 800),
         opts: options(suggestions: many),
       );
-      final pick = find.ancestor(
-        of: find.text('Chọn ảnh từ máy…'),
-        matching: find.byWidgetPredicate((w) => w is FilledButton),
-      );
+      final pick = find.byTooltip('Chọn ảnh từ máy…');
       expect(pick, findsOneWidget);
       final title = tester.getRect(find.text('Ảnh bìa'));
       final btn = tester.getRect(pick);
+      expect(btn.size, const Size.square(40));
       expect(btn.left, greaterThan(title.right));
       expect(
         btn.right,
         closeTo(
           tester
-              .getRect(
-                find.ancestor(
-                  of: find.byIcon(KIcons.close),
-                  matching: find.byType(KIconButton),
-                ),
-              )
-              .left,
+                  .getRect(
+                    find.ancestor(
+                      of: find.byIcon(KIcons.close),
+                      matching: find.byType(KIconButton),
+                    ),
+                  )
+                  .left -
+              KSpace.x1,
           1,
         ),
-        reason: 'the pick button ends at the close button',
+        reason: 'the outline ends 4 dp before the close button',
       );
       final head = Rect.fromLTRB(
         title.left,
@@ -993,7 +995,8 @@ void main() {
         }
 
         (ctx as Element).visitChildren(visit);
-        return found;
+        // An icon button has no text: its tooltip names it.
+        return found ?? ctx.findAncestorWidgetOfExactType<Tooltip>()?.message;
       }
 
       final stops = <String?>[];

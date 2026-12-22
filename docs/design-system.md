@@ -18,7 +18,10 @@ from `package:hilody/`. General Dart rules live in
   - `showDialog`, `showModalBottomSheet`, `showGeneralDialog`
   - `Icon(KIcons.check)` used as a choice mark
   - Plain `IconButton` (use `KIconButton`; reserve `IconButton.filled` and
-    `IconButton.filledTonal` with a local style for filled/tonal discs only)
+    `IconButton.filledTonal` with a local style for filled/tonal discs, and
+    `IconButton.outlined` with a hairline `outlineVariant` border and
+    `KRadius.sm` corners for the icon-only main action in the head of a sheet
+    or dialog, e.g. the pick button of the Cover sheet)
 - **Intent parameters only:** pass semantic state (`multi`, `selected`,
   `partial`, `destructive`, `enabled`, `fallback`, `onChanged: null` = locked)
   to `hilody_ui` widgets, never appearance overrides ("showCheck",

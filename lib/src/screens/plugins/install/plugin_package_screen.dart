@@ -40,9 +40,9 @@ class PluginPackageScreen extends ConsumerStatefulWidget {
   ConsumerState<PluginPackageScreen> createState() => _PackageScreenState();
 }
 
-class _PackageScreenState extends ConsumerState<PluginPackageScreen> {
+class _PackageScreenState extends ConsumerState<PluginPackageScreen>
+    with KModalCloseOnce<PluginPackageScreen> {
   late final PackageController _c;
-  var _closing = false;
 
   @override
   void initState() {
@@ -65,10 +65,7 @@ class _PackageScreenState extends ConsumerState<PluginPackageScreen> {
 
   void _onChange() {
     final exit = _c.exit;
-    if (exit != null && !_closing && mounted) {
-      _closing = true;
-      Navigator.of(context).pop(exit);
-    }
+    if (exit != null) requestModalClose(exit);
   }
 
   static const double _boxWidth = 600;
@@ -127,7 +124,7 @@ class _PackageScreenState extends ConsumerState<PluginPackageScreen> {
             spacing: KSpace.x2,
             children: [
               TextButton(
-                onPressed: working ? null : () => Navigator.of(context).pop(),
+                onPressed: working ? null : requestModalClose,
                 child: Text(update ? l10n.pluginsPkgLater : l10n.pluginsCancel),
               ),
               FilledButton(

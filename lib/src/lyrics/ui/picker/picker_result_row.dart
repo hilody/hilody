@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/online/lyrics_candidate.dart';
 import '../lyrics_plain_rows.dart';
+import '../online/online_labels.dart';
 import '../online/plugin_avatar.dart';
 import 'picker_result_detail.dart';
 
@@ -44,8 +45,7 @@ class PickerResultRow extends StatelessWidget {
     );
     final title = _Title(
       title: candidate.title,
-      synced: candidate.body?.syncedLrc != null,
-      known: candidate.body != null,
+      body: candidate.body,
       off: sourceOff,
     );
     final detail = PickerResultDetail(
@@ -77,19 +77,13 @@ class PickerResultRow extends StatelessWidget {
 }
 
 class _Title extends StatelessWidget {
-  const _Title({
-    required this.title,
-    required this.synced,
-    required this.known,
-    required this.off,
-  });
+  const _Title({required this.title, required this.body, required this.off});
 
   final String title;
-  final bool synced;
 
-  /// The search answered with the lyrics, so the kind is known; a result of a
-  /// two-step source shows none until its lyrics are fetched.
-  final bool known;
+  /// Null when the search did not answer with the lyrics: a result of a
+  /// two-step source shows no kind until they are fetched.
+  final LyricsBody? body;
   final bool off;
 
   @override
@@ -101,10 +95,10 @@ class _Title extends StatelessWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(title),
-        if (known)
+        if (body case final body?)
           KChip.tag(
-            tone: synced ? KTagTone.highlight : KTagTone.muted,
-            label: Text(synced ? l10n.lyricsKindSynced : l10n.lyricsKindPlain),
+            tone: body.syncedLrc != null ? KTagTone.highlight : KTagTone.muted,
+            label: Text(onlineBodyKindLabel(l10n, body)),
           ),
         if (off)
           KChip.tag(
