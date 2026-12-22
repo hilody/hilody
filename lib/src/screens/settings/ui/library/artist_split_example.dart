@@ -55,7 +55,10 @@ class SplitExampleCard extends StatelessWidget {
                       WidgetSpan(
                         alignment: PlaceholderAlignment.baseline,
                         baseline: TextBaseline.alphabetic,
-                        child: _SeparatorMark(part.text),
+                        // The `WidgetSpan` already follows the text size.
+                        child: MediaQuery.withNoTextScaling(
+                          child: _SeparatorMark(part.text),
+                        ),
                       )
                     else
                       TextSpan(text: part.text),

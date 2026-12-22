@@ -13,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/first_run_host.dart';
 
+import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
+
 const _music = '/storage/emulated/0/Music';
 const _sd = StorageVolume(
   root: '/storage/1234-ABCD',
@@ -85,6 +87,20 @@ void main() {
       ),
       AudioFolderSummary(path: '/storage/emulated/0/Download', audioCount: 18),
     ];
+
+    testWidgets('a language change rewords the level on screen', (
+      tester,
+    ) async {
+      final h = await _pump(tester, folders);
+      await h.container.read(appLanguageProvider.notifier).set(AppLanguage.en);
+      await frames(tester);
+      await _open(tester, SheetHost.openAdd);
+      expect(find.text(_internal), findsOneWidget);
+      await h.container.read(appLanguageProvider.notifier).set(AppLanguage.vi);
+      await tester.pumpAndSettle();
+      expect(find.text(_internal), findsNothing);
+      expect(find.text('Bộ nhớ trong'), findsOneWidget);
+    });
 
     testWidgets('the primary button says why a folder cannot be used', (
       tester,

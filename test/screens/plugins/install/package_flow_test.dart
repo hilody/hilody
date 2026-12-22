@@ -91,6 +91,27 @@ void main() {
         expect(find.text('Install Demo?'), findsNothing);
       });
 
+      testWidgets('a refusal that arrives while Cancel closes pops nothing '
+          'else', (tester) async {
+        final ops = FakeInstallOps();
+        final gate = Completer<Prepared>();
+        ops.onPrepare = () => gate.future;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          settle: false,
+          onTap: (c) => _open(c, ops),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(find.text('Cancel'));
+        await tester.pump();
+        gate.complete(const Err(EntryNeedsNewerApp()));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('go'), findsOneWidget);
+      });
+
       testWidgets('a network error shows the band; Retry prepares again', (
         tester,
       ) async {

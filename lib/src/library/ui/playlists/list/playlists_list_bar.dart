@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,10 +12,15 @@ import '../../browse/library_list_scaffold.dart';
 import '../../collections/collection_parts.dart';
 
 /// Height of the pinned bar: the bar at the current text scale, plus the
-/// filter field and its gap while the field is open.
+/// filter field and its gap while the field is open. Non-linear scaling
+/// (Android 14) barely grows a size as big as the bar, so the field's own
+/// height is asked for.
 double playlistsBarHeight(TextScaler scaler, {required bool filterOpen}) =>
-    scaler.scale(KListSortFilterBar.height) +
-    (filterOpen ? KFilterField.height + KSpace.x2 : 0);
+    math.max(
+      KListSortFilterBar.height,
+      scaler.scale(KListSortFilterBar.height),
+    ) +
+    (filterOpen ? KFilterField.heightFor(scaler) + KSpace.x2 : 0);
 
 /// Bar above the playlists: count, grid / list switch, sort chip, reverse,
 /// filter toggle, and the filter field under it while it is open.

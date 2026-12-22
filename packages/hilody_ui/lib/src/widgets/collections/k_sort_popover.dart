@@ -9,6 +9,7 @@ import '../../tokens/k_modal.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import '../k_anchored_panel.dart';
+import '../k_modal_close_once.dart';
 import '../k_modal_esc_scope.dart';
 import '../k_modal_surface.dart';
 import '../selection_row.dart';
@@ -20,11 +21,16 @@ export 'k_sort_pick.dart';
 /// Share of a short screen the dropdown may take.
 const double _maxHeightShare = 0.7;
 
+/// Under this height at 100 % text, "Nâng cao…", the divider and two rows do
+/// not fit: the whole panel scrolls, not the criteria alone.
+const double _shortHeight = 160;
+
 /// Sort dropdown anchored under [anchor] on both shells (never a sheet).
 ///
 /// Content: the "Nâng cao…" row ([advancedLabel], left out when null), a
 /// divider, then the criteria as compact icon rows; the criteria scroll when
-/// they do not fit and "Nâng cao…" stays put. The width follows the content
+/// they do not fit and "Nâng cao…" stays put (in a very low window the whole
+/// panel scrolls). The width follows the content
 /// ([KLayout.dropdownMinWidth] to [KLayout.dropdownMaxWidth], long names are
 /// ellipsized) and the height stops at [KLayout.dropdownMaxHeight] or 70 % of
 /// the screen. The criterion in use ([selected]) is tinted and bold, with no
@@ -63,11 +69,16 @@ Future<KSortPick<T>?> showKSortPopover<T>(
           delegate: _PopoverLayout(rect),
           child: kAnchoredPanelMaterial(
             context,
-            IntrinsicWidth(
-              child: _PopoverBody<T>(
-                criteria: criteria,
-                selected: selected,
-                advancedLabel: advancedLabel,
+            LayoutBuilder(
+              builder: (context, constraints) => IntrinsicWidth(
+                child: _PopoverBody<T>(
+                  criteria: criteria,
+                  selected: selected,
+                  advancedLabel: advancedLabel,
+                  short:
+                      constraints.maxHeight <
+                      MediaQuery.textScalerOf(context).scale(_shortHeight),
+                ),
               ),
             ),
           ),
@@ -115,18 +126,16 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
         (size.height - childSize.height) / 2,
       );
     }
-    final maxX = (size.width - childSize.width - KSpace.x4).clamp(
-      KSpace.x4,
-      size.width,
-    );
-    final x = (rect.center.dx - childSize.width / 2).clamp(KSpace.x4, maxX);
+    // A window smaller than the margins (being resized) must not turn a
+    // clamp's bounds round.
+    final edgeX = math.min(KSpace.x4, size.width / 2);
+    final edgeY = math.min(KSpace.x4, size.height / 2);
+    final maxX = math.max(edgeX, size.width - childSize.width - edgeX);
+    final x = (rect.center.dx - childSize.width / 2).clamp(edgeX, maxX);
     final below = rect.bottom + KSpace.x1;
-    final y = below + childSize.height <= size.height - KSpace.x4
+    final y = below + childSize.height <= size.height - edgeY
         ? below
-        : (rect.top - KSpace.x1 - childSize.height).clamp(
-            KSpace.x4,
-            size.height,
-          );
+        : (rect.top - KSpace.x1 - childSize.height).clamp(edgeY, size.height);
     return Offset(x.toDouble(), y.toDouble());
   }
 
@@ -134,36 +143,88 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
   bool shouldRelayout(_PopoverLayout old) => anchor != old.anchor;
 }
 
-class _PopoverBody<T> extends StatelessWidget {
+class _PopoverBody<T> extends StatefulWidget {
   const _PopoverBody({
     required this.criteria,
     required this.selected,
     required this.advancedLabel,
+    required this.short,
   });
 
   final List<KSortCriterion<T>> criteria;
   final T selected;
   final String? advancedLabel;
+  final bool short;
+
+  @override
+  State<_PopoverBody<T>> createState() => _PopoverBodyState<T>();
+}
+
+/// Closes once: a second tap before the next frame must not pop the page.
+class _PopoverBodyState<T> extends State<_PopoverBody<T>>
+    with KModalCloseOnce<_PopoverBody<T>> {
+  // Keep the rows, and the focus in them, when [_PopoverBody.short] flips.
+  final _advancedKey = GlobalKey();
+  final _rowsKey = GlobalKey();
+
+  @override
+  void didUpdateWidget(_PopoverBody<T> old) {
+    super.didUpdateWidget(old);
+    if (old.short == widget.short) return;
+    // The scroll view is a new one: bring the focused row back into view.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = FocusManager.instance.primaryFocus?.context;
+      if (!mounted || row == null || !row.mounted) return;
+      if (row.findAncestorStateOfType<_PopoverBodyState<T>>() != this) return;
+      Scrollable.ensureVisible(row, alignment: 0.5);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final _PopoverBody(:criteria, :selected, :advancedLabel, :short) = widget;
     final scheme = Theme.of(context).colorScheme;
     // The chosen row takes keyboard focus; the first row when none is chosen.
     final hasSelected = criteria.any((c) => c.value == selected);
-    return Column(
+    final listPadding = EdgeInsets.only(
+      top: advancedLabel == null ? KSpace.x2 : 0,
+      bottom: KSpace.x2,
+    );
+    final rows = Column(
+      key: _rowsKey,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < criteria.length; i++) ...[
+          SelectionRow(
+            dense: true,
+            autofocus:
+                criteria[i].value == selected ||
+                (!hasSelected && advancedLabel == null && i == 0),
+            leading: criteria[i].icon == null
+                ? null
+                : Icon(criteria[i].icon, size: KIconSize.sm),
+            title: _RowText(criteria[i].label),
+            selected: criteria[i].value == selected,
+            onTap: () => requestModalClose(KSortPicked<T>(criteria[i].value)),
+          ),
+        ],
+      ],
+    );
+    final panel = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (advancedLabel != null) ...[
           Padding(
+            key: _advancedKey,
             padding: const EdgeInsets.only(top: KSpace.x2),
             child: SelectionRow(
               dense: true,
               autofocus: !hasSelected,
               leading: const Icon(KIcons.sortAdvanced, size: KIconSize.sm),
-              title: _RowText(advancedLabel!),
+              title: _RowText(advancedLabel),
               selected: false,
-              onTap: () => Navigator.of(context).pop(KSortAdvanced<T>()),
+              onTap: () => requestModalClose(KSortAdvanced<T>()),
             ),
           ),
           Padding(
@@ -180,35 +241,15 @@ class _PopoverBody<T> extends StatelessWidget {
         ],
         // SingleChildScrollView (not a ListView) so the dropdown can size to
         // its content: a viewport has no intrinsic width.
-        Flexible(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.only(
-              top: advancedLabel == null ? KSpace.x2 : 0,
-              bottom: KSpace.x2,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < criteria.length; i++) ...[
-                  SelectionRow(
-                    dense: true,
-                    autofocus: criteria[i].value == selected,
-                    leading: criteria[i].icon == null
-                        ? null
-                        : Icon(criteria[i].icon, size: KIconSize.sm),
-                    title: _RowText(criteria[i].label),
-                    selected: criteria[i].value == selected,
-                    onTap: () =>
-                        Navigator.of(context)
-                            .pop(KSortPicked<T>(criteria[i].value)),
-                  ),
-                ],
-              ],
-            ),
+        if (short)
+          Padding(padding: listPadding, child: rows)
+        else
+          Flexible(
+            child: SingleChildScrollView(padding: listPadding, child: rows),
           ),
-        ),
       ],
     );
+    return short ? SingleChildScrollView(child: panel) : panel;
   }
 }
 

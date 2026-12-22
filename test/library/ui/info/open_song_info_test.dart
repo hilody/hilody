@@ -22,6 +22,8 @@ import '../support/library_harness.dart';
 import '../support/ui_harness.dart';
 import 'song_info_harness.dart' show link;
 
+import 'package:hilody/src/library/ui/info/song_info_view.dart';
+
 Future<LibraryHarness> _pump(
   WidgetTester tester, {
   String initial = '/library/songs',
@@ -223,6 +225,27 @@ void main() {
       await unmountApp(tester);
     },
   );
+
+  testWidgets('a link does nothing while another route covers the info', (
+    tester,
+  ) async {
+    await _pump(tester);
+    unawaited(openSongInfo(_tile(tester), _firstTile(tester).info));
+    await pumpMenu(tester);
+    final view = tester.widget<SongInfoView>(find.byType(SongInfoView));
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.byType(SongInfoView)),
+        builder: (_) => const AlertDialog(title: Text('cover')),
+      ),
+    );
+    await pumpMenu(tester);
+    view.onOpen('/library/songs');
+    await pumpMenu(tester);
+    expect(find.text('cover'), findsOneWidget);
+    expect(_info, findsOneWidget);
+    await unmountApp(tester);
+  });
 
   testWidgets('a second open while one is open does nothing', (tester) async {
     await _pump(tester);

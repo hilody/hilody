@@ -12,11 +12,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/icon_button_finders.dart';
 import 'support/first_run_host.dart';
+import '../../support/memory_settings_store.dart';
 
 Finder _tooltip(String message) => find.byWidgetPredicate(
   (w) => w is Tooltip && w.message == message,
   description: 'tooltip "$message"',
 );
+
+class _GatedFlush extends MemorySettingsStore {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> flush() => gate.future;
+}
 
 void main() {
   testWidgets('has no permission group', (tester) async {
@@ -158,7 +166,28 @@ void main() {
     expect(button.busy, isFalse);
     expect(button.onPressed, isNotNull);
     expect(find.byType(SnackBar), findsOneWidget);
+    expect(
+      tester.widget<SnackBar>(find.byType(SnackBar)).behavior,
+      SnackBarBehavior.floating,
+    );
     expect(find.byIcon(KIcons.arrowForward), findsOneWidget);
+  });
+
+  testWidgets('a finish that fails after the page is gone throws nothing', (
+    tester,
+  ) async {
+    final store = _GatedFlush();
+    await pumpFirstRun(
+      tester,
+      catalog: FakeCatalog()..suggestion = '/home/u/Music',
+      settings: store,
+    );
+    await tester.tap(find.byType(SetupNextButton));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+    store.gate.completeError(StateError('disk full'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a nested folder is refused with a message naming it', (

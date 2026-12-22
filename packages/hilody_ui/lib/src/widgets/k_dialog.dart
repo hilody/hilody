@@ -6,9 +6,11 @@ import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_modal.dart';
 import '../tokens/k_space.dart';
+import 'k_busy_modal_scope.dart';
 import 'k_destructive_button.dart';
 import 'k_dialog_stack.dart';
 import 'k_icon_button.dart';
+import 'k_modal_esc_scope.dart';
 import 'k_modal_surface.dart';
 import 'k_row_edges.dart';
 
@@ -184,7 +186,7 @@ class KHeartText extends StatelessWidget {
 /// Full-screen dialog on the root navigator, for forms on the mobile shell.
 /// App bar: [closeTooltip] close button, [title], then the [actionLabel]
 /// text button. The [body] scrolls and resizes with the keyboard, so the
-/// action stays visible.
+/// action stays visible. Esc closes it like the close button.
 ///
 /// The action is enabled by [actionEnabledListenable] when given (it is
 /// listened to, so a form can enable it as it becomes valid), else by
@@ -248,11 +250,18 @@ class _FullScreenDialog extends StatefulWidget {
 }
 
 class _FullScreenDialogState extends State<_FullScreenDialog> {
-  bool _busy = false;
+  /// Locks the route in the very frame the action starts ([KBusyModalScope]).
+  final _busy = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _busy.dispose();
+    super.dispose();
+  }
 
   Future<void> _run() async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    if (_busy.value) return;
+    setState(() => _busy.value = true);
     try {
       await widget.onAction();
     } catch (error, stack) {
@@ -267,15 +276,15 @@ class _FullScreenDialogState extends State<_FullScreenDialog> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy.value = false);
     }
   }
 
   Widget _action(bool enabled) {
-    final active = enabled && !_busy;
+    final active = enabled && !_busy.value;
     return TextButton(
       onPressed: active ? _run : null,
-      child: _busy
+      child: _busy.value
           ? Semantics(
               label: widget.actionLabel,
               child: const SizedBox.square(
@@ -290,29 +299,39 @@ class _FullScreenDialogState extends State<_FullScreenDialog> {
   @override
   Widget build(BuildContext context) {
     final listenable = widget.actionEnabledListenable;
-    return PopScope(
-      canPop: !_busy,
-      child: Scaffold(
-        resizeToAvoidBottomInset: true,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          leading: KIconButton(
-            icon: KIcons.close,
-            tooltip: widget.closeTooltip,
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+    return KModalEscScope(
+      child: Builder(
+        builder: (scoped) => KBusyModalScope(
+          busy: _busy,
+          child: Scaffold(
+            resizeToAvoidBottomInset: true,
+            appBar: AppBar(
+              automaticallyImplyLeading: false,
+              leading: KIconButton(
+                icon: KIcons.close,
+                tooltip: widget.closeTooltip,
+                onPressed: _busy.value
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
+              ),
+              title: Text(widget.title),
+              actions: [
+                listenable == null
+                    ? _action(widget.actionEnabled)
+                    : ValueListenableBuilder<bool>(
+                        valueListenable: listenable,
+                        builder: (context, enabled, _) => _action(enabled),
+                      ),
+              ],
+            ),
+            // The scaffold answers Esc with a disabled drawer action: pass it on.
+            body: KEscForward(
+              from: scoped,
+              child: SafeArea(
+                child: SingleChildScrollView(child: widget.body(context)),
+              ),
+            ),
           ),
-          title: Text(widget.title),
-          actions: [
-            listenable == null
-                ? _action(widget.actionEnabled)
-                : ValueListenableBuilder<bool>(
-                    valueListenable: listenable,
-                    builder: (context, enabled, _) => _action(enabled),
-                  ),
-          ],
-        ),
-        body: SafeArea(
-          child: SingleChildScrollView(child: widget.body(context)),
         ),
       ),
     );

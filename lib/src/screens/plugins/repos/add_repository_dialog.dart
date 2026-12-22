@@ -1,11 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/install/repo_results.dart';
 import '../../../plugins/state/store_ops.dart';
+import '../../../plugins/state/store_view_models.dart';
 import '../common/plugin_labels.dart';
+
+final _log = Logger('plugins.repositories');
 
 /// Opens the "Thêm repository" dialog, with [initialUrl] already in the
 /// field (the install-from-link flow hands over a `plugins.json` link). On
@@ -60,16 +64,31 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
       _error = null;
     });
     final ops = ref.read(storeOpsProvider);
-    final result = await ops.add(text);
+    RepoAddResult result;
+    try {
+      result = await ops.add(text);
+    } on Object catch (error) {
+      // The type only: the message may hold the address.
+      _log.warning('Adding a repository failed: ${error.runtimeType}');
+      result = const RepoAddFailed(RepoError.storageFailed);
+    }
     if (!mounted) return;
     switch (result) {
-      case RepoAddFailed():
+      case final RepoAddFailed failed:
         setState(() {
           _loading = false;
-          _error = addRepoFailureText(l10n, result);
+          _error = addRepoFailureText(l10n, failed);
         });
       case RepoAdded(:final repoId):
-        final repo = await ops.describe(repoId);
+        RepoView? repo;
+        try {
+          repo = await ops.describe(repoId);
+        } on Object catch (error) {
+          // It is added: close and name it by its address.
+          _log.warning(
+            'Reading the added repository failed: ${error.runtimeType}',
+          );
+        }
         if (!mounted) return;
         Navigator.of(context).pop((
           name: repo?.name ?? text,

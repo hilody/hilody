@@ -12,6 +12,8 @@ import '../online/online_ui_overrides.dart';
 import '../lyrics_spinner_finders.dart';
 import 'picker_harness.dart';
 
+import 'package:hilody/src/lyrics/domain/online/lyrics_candidate.dart';
+
 SearchScript _script() => SearchScript()
   ..enabled = ['lrclib', 'netease']
   ..answers['*'] = {
@@ -54,6 +56,40 @@ void main() {
         expect(find.text('Synced'), findsNWidgets(3));
         expect(find.byType(PickerResultRow), findsNWidgets(3));
         expect(tester.takeException(), isNull);
+      });
+
+      testWidgets('a song without words is not called "Plain"', (tester) async {
+        await openPicker(
+          tester,
+          script: SearchScript()
+            ..answers['*'] = {
+              'lrclib': results([
+                candidate(
+                  'lrclib',
+                  'i',
+                  body: const LyricsBody(instrumental: true),
+                ),
+              ]),
+            },
+          overrides: _sources(),
+          size: size,
+        );
+        await settle(tester);
+        expect(
+          find.descendant(
+            of: find.byType(PickerResultRow),
+            matching: find.text('Instrumental'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Plain'), findsNothing);
+        if (name == 'mobile') {
+          // The preview page names it the same way.
+          await tester.tap(find.byType(PickerResultRow));
+          await settle(tester);
+          expect(find.textContaining('· Instrumental ·'), findsOneWidget);
+          expect(find.textContaining('Plain'), findsNothing);
+        }
       });
 
       testWidgets('the field starts with the song and a plain kind shows '

@@ -255,4 +255,21 @@ void main() {
       });
     }
   });
+
+  testWidgets('the underline is as wide as the label, and does not slide in '
+      'with reduced motion', (tester) async {
+    useWindow(tester, const Size(360, 800));
+    Finder underline(String label) => find.descendant(
+      of: find.ancestor(of: find.text(label), matching: find.byType(InkWell)),
+      matching: find.byType(AnimatedContainer),
+    );
+    await tester.pumpWidget(host(_bar(), reduceMotion: true));
+    final size = tester.getSize(underline('Songs'));
+    expect(size.width, closeTo(tester.getSize(find.text('Songs')).width, 1));
+    expect(size.height, 3);
+    expect(
+      tester.widget<AnimatedContainer>(underline('Songs')).duration,
+      Duration.zero,
+    );
+  });
 }

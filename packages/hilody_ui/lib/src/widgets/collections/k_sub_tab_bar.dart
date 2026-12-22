@@ -125,39 +125,46 @@ class _KSubTabBarState extends State<KSubTabBar> {
                             padding: const EdgeInsets.symmetric(
                               horizontal: KSpace.x4,
                             ),
-                            child: Column(
-                              children: [
-                                Expanded(
-                                  child: Center(
-                                    child: Text(
-                                      widget.labels[i],
-                                      maxLines: 1,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleSmall
-                                          ?.copyWith(
-                                            fontWeight:
-                                                i == widget.selectedIndex
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            color: i == widget.selectedIndex
-                                                ? scheme.primary
-                                                : scheme.onSurfaceVariant,
-                                          ),
+                            // The label's width, which the underline takes too.
+                            child: IntrinsicWidth(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Expanded(
+                                    child: Center(
+                                      child: Text(
+                                        widget.labels[i],
+                                        maxLines: 1,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                              fontWeight:
+                                                  i == widget.selectedIndex
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: i == widget.selectedIndex
+                                                  ? scheme.primary
+                                                  : scheme.onSurfaceVariant,
+                                            ),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                AnimatedContainer(
-                                  duration: KMotion.fast,
-                                  height: 3,
-                                  decoration: BoxDecoration(
-                                    color: i == widget.selectedIndex
-                                        ? scheme.primary
-                                        : const Color(0x00000000),
-                                    borderRadius: KRadius.full,
+                                  AnimatedContainer(
+                                    duration:
+                                        MediaQuery.disableAnimationsOf(context)
+                                        ? Duration.zero
+                                        : KMotion.fast,
+                                    height: 3,
+                                    decoration: BoxDecoration(
+                                      color: i == widget.selectedIndex
+                                          ? scheme.primary
+                                          : const Color(0x00000000),
+                                      borderRadius: KRadius.full,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),

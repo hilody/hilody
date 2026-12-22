@@ -9,7 +9,8 @@ import '../../tokens/k_space.dart';
 /// The floating arrow that ends setup: 64 x 64, rounded 20, primary fill.
 ///
 /// When [visible] turns true it scales in (no scale with reduced motion);
-/// while not visible it takes no taps and is not in the semantics tree.
+/// while not visible it takes no taps or focus and is not in the semantics
+/// tree.
 /// `onPressed: null` while visible dims it and shows [disabledTooltip]; [busy]
 /// swaps the arrow for a progress ring instead.
 class SetupNextButton extends StatelessWidget {
@@ -79,13 +80,17 @@ class SetupNextButton extends StatelessWidget {
     }
     return ExcludeSemantics(
       excluding: !visible,
-      child: IgnorePointer(
-        ignoring: !visible,
-        child: AnimatedScale(
-          scale: visible ? 1 : 0,
-          duration: reduce ? Duration.zero : KMotion.normal,
-          curve: Curves.easeOutBack,
-          child: button,
+      // Nor the keyboard: Enter would press a button nobody can see.
+      child: ExcludeFocus(
+        excluding: !visible,
+        child: IgnorePointer(
+          ignoring: !visible,
+          child: AnimatedScale(
+            scale: visible ? 1 : 0,
+            duration: reduce ? Duration.zero : KMotion.normal,
+            curve: Curves.easeOutBack,
+            child: button,
+          ),
         ),
       ),
     );

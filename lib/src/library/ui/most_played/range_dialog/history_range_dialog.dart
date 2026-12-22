@@ -161,7 +161,7 @@ class _HistoryRangePickerState extends ConsumerState<HistoryRangePicker> {
     final start = _start;
     final end = _end;
     if (start != null && end != null) {
-      Navigator.of(context).pop((start: start, end: end));
+      popIfCurrent<HistoryDayRange>(context, (start: start, end: end));
     }
   }
 

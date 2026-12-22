@@ -66,13 +66,22 @@ class _KModalEscScopeState extends State<KModalEscScope> {
     if (event is KeyRepeatEvent) return KeyEventResult.handled;
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     if (KEscClaim.isTaken(event)) return KeyEventResult.handled;
+    final focused = FocusManager.instance.primaryFocus?.context;
+    // While a text field composes, Esc is the input method's: left unhandled
+    // for the platform, and no shortcut above may turn it into a dismissal.
+    final composing = focused
+        ?.findAncestorStateOfType<EditableTextState>()
+        ?.textEditingValue
+        .composing;
+    if (composing != null && composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.skipRemainingHandlers;
+    }
     _pressed = event;
     // The innermost *enabled* dismiss action from the focused widget runs. A
     // `Scaffold` registers a disabled one (for its drawer), and the shortcut
     // machinery would stop at it, so Esc was lost whenever focus was on a
     // control below a scaffold. A text field's or an autocomplete's action is
     // enabled and still passes Esc outward when it has nothing open.
-    final focused = FocusManager.instance.primaryFocus?.context;
     if (focused != null && _invokeEnabledDismiss(focused)) {
       return KeyEventResult.handled;
     }

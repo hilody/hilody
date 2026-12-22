@@ -1,4 +1,5 @@
 import 'package:flutter/semantics.dart' show SemanticsAction;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -139,6 +140,29 @@ void main() {
     expect(taps, 0);
     expect(find.bySemanticsLabel('Continue'), findsNothing);
     handle.dispose();
+  });
+
+  testWidgets('hidden: the keyboard cannot reach or press it', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    var taps = 0;
+    await tester.pumpWidget(
+      host(_button(visible: true, onPressed: () => taps++)),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(taps, 1);
+    // It goes while it holds the focus, then Tab cannot find it again.
+    await tester.pumpWidget(
+      host(_button(visible: false, onPressed: () => taps++)),
+    );
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(taps, 1);
   });
 
   testWidgets('scales in when it appears', (tester) async {

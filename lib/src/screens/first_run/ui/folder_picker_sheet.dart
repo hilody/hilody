@@ -95,6 +95,18 @@ class _FolderPickerSheetState extends ConsumerState<FolderPickerSheet> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // A language change: the level on screen was worded in the old one.
+    final l10n = AppLocalizations.of(context);
+    final source = _source;
+    if (source != null && source.l10n != l10n) {
+      source.l10n = l10n;
+      _reload.ping();
+    }
+  }
+
+  @override
   void dispose() {
     _reload.dispose();
     super.dispose();
@@ -119,7 +131,7 @@ class _FolderPickerSheetState extends ConsumerState<FolderPickerSheet> {
     final source = _source ??= MediaStoreFolderPickerSource(
       mode: _mode,
       l10n: l10n,
-    )..l10n = l10n;
+    );
     final async = ref.watch(folderPickerTreeProvider(_mode));
     // The picker asks its source again as soon as the new tree is in it, so
     // no frame shows the old level next to the new state.

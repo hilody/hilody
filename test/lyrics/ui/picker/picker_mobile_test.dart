@@ -342,4 +342,58 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
+
+  // The phone in landscape with its keyboard up: about 70 dp of the sheet are
+  // left to scroll.
+  testWidgets('landscape with the keyboard: a drag from the search field or '
+      'the rows reaches every result', (tester) async {
+    final script = SearchScript()
+      ..answers['*'] = {
+        'lrclib': results([
+          for (var i = 0; i < 20; i++) candidate('lrclib', 'r$i'),
+        ]),
+      };
+    await openPicker(
+      tester,
+      script: script,
+      overrides: _sources(),
+      size: const Size(873, 393),
+    );
+    await settle(tester);
+    tester.view.padding = const FakeViewPadding(top: 30);
+    tester.view.viewPadding = const FakeViewPadding(top: 30);
+    await tester.showKeyboard(find.byType(TextField));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 230);
+    await tester.pumpAndSettle();
+    final keyboardTop = 393.0 - 230;
+    final view = find.byType(CustomScrollView);
+    final window = tester.getRect(view);
+    printOnFailure(
+      'viewport $window, field ${tester.getRect(find.byType(TextField))}',
+    );
+    expect(window.bottom, lessThanOrEqualTo(keyboardTop));
+
+    await tester.dragFrom(
+      tester.getCenter(find.byType(TextField)),
+      const Offset(0, -120),
+    );
+    await tester.pumpAndSettle();
+    final position = tester
+        .state<ScrollableState>(
+          find.descendant(of: view, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    expect(position.pixels, greaterThan(0), reason: 'drag from the field');
+
+    for (var i = 0; i < 60; i++) {
+      if (find.text('Song r19').hitTestable().evaluate().isNotEmpty) break;
+      await tester.dragFrom(
+        Offset(window.center.dx, window.bottom - 4),
+        Offset(0, -(window.height - 8)),
+      );
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Song r19').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

@@ -201,6 +201,37 @@ void main() {
     });
   });
 
+  group('reveal', () {
+    testWidgets('a level that replaces the parent before its row is found '
+        'stays at the top', (t) async {
+      KFolderLevel long(String id, {String? parentId}) => KFolderLevel(
+        id: id,
+        title: 'Level $id',
+        parentId: parentId,
+        parentPath: parentId == null ? null : 'Up',
+        entries: [for (var i = 0; i < 60; i++) folder('f$i', 'Folder $i')],
+      );
+      final source = FnSource(
+        (id) => switch (id) {
+          'f50' => long('f50', parentId: 'all'),
+          'other' => long('other', parentId: 'x'),
+          _ => long('all'),
+        },
+      );
+      await pumpBody(t, source, openAt: 'f50');
+      // Up: the search for row f50 is queued for the next frame ...
+      await t.tap(headerFinder);
+      // ... and that frame brings another level.
+      await pumpBody(t, source, openAt: 'other');
+      await t.pumpAndSettle();
+      expect(find.text('Level other'), findsOneWidget);
+      expect(
+        t.state<ScrollableState>(find.byType(Scrollable).first).position.pixels,
+        0,
+      );
+    });
+  });
+
   group('sheet', () {
     testWidgets('Back goes up one level at a time, then closes with null', (
       t,
