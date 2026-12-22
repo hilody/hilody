@@ -29,7 +29,8 @@ final _log = Logger('hilody.lyrics.reading');
 typedef LyricsReadingKey = ({TrackId? trackId, Lyrics lyrics});
 
 /// The reading languages of [key], from its words and the track's language tag
-/// (T7); `null` while that tag is read. [tag] is what the engine is told.
+/// and the language its plugin declares (T7); `null` while the tag is read.
+/// [tag] is what the engine is told.
 final _readingScriptProvider = Provider.autoDispose
     .family<({String? tag, DetectedReadingScript detected})?, LyricsReadingKey>(
       (ref, key) {
@@ -49,10 +50,24 @@ final _readingScriptProvider = Provider.autoDispose
           if (!facts.ready) return null;
           tag = facts.tag;
         }
-        return (
-          tag: tag,
-          detected: detectReadingScript(lines, trackLanguage: tag),
+        final plugin = switch (primaryLanguage(
+          key.lyrics.online?.reading?.language ?? '',
+        )) {
+          'ja' => 'jpn',
+          'zh' => 'zho',
+          'ko' => 'kor',
+          _ => null,
+        };
+        // The track's own tag wins: an undeclared plugin language is a guess.
+        var detected = detectReadingScript(
+          lines,
+          trackLanguage: tag ?? plugin,
         );
+        // A language the device does not read (yue) still shows the plugin's.
+        if (detected.songLanguage == null && plugin != null) {
+          detected = detectReadingScript(lines, trackLanguage: plugin);
+        }
+        return (tag: tag ?? plugin, detected: detected);
       },
     );
 

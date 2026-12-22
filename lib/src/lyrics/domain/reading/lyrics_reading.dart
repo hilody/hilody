@@ -429,12 +429,12 @@ LineReading? _rebaseToTrimmed(
 }
 
 bool _sameLanguage(String a, String b) {
-  final normA = _primaryLanguage(a);
-  return normA.isNotEmpty && normA == _primaryLanguage(b);
+  final normA = primaryLanguage(a);
+  return normA.isNotEmpty && normA == primaryLanguage(b);
 }
 
 /// Primary subtag, with the three-letter codes plugins may send shortened.
-String _primaryLanguage(String tag) {
+String primaryLanguage(String tag) {
   final primary = tag.trim().toLowerCase().split(RegExp('[-_]')).first;
   return const {'jpn': 'ja', 'zho': 'zh', 'kor': 'ko'}[primary] ?? primary;
 }

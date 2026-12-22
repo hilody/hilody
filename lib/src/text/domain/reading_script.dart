@@ -30,7 +30,7 @@ class DetectedReadingScript {
 /// - Line with kana ⇒ [ReadingLang.ja]; line with Hangul ⇒ [ReadingLang.ko].
 /// - Han-only line ⇒ [ReadingLang.ja] if the song contains any kana; else
 ///   [trackLanguage] when [languageDetected] is `false` (`jpn` ⇒ ja, `zho` ⇒
-///   zh, `yue` ⇒ none); else [ReadingLang.zh].
+///   zh, `kor` ⇒ ko, `yue` ⇒ none); else [ReadingLang.zh].
 DetectedReadingScript detectReadingScript(
   Iterable<String> lines, {
   String? trackLanguage,
@@ -142,6 +142,8 @@ ReadingLang? _hanFallback({
         return null;
       case 'zho':
         return ReadingLang.zh;
+      case 'kor':
+        return ReadingLang.ko;
     }
   }
   return ReadingLang.zh;

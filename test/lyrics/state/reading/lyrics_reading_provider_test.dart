@@ -685,14 +685,20 @@ void main() {
     }
 
     // A kept copy, resolved the way the app resolves it.
-    Lyrics pinned() {
+    Lyrics pinned({
+      List<String> words = const [line, other],
+      String language = 'ja-Latn',
+      Map<String, LineReading> byText = const {
+        line: LineReading(text: 'plugin'),
+      },
+    }) {
       final text = OnlineText(
-        _lyricsOf([line, other]).lines,
+        _lyricsOf(words).lines,
         synced: true,
         reading: LyricsReading(
           source: const PluginReadingSource(installId: 'p'),
-          language: 'ja-Latn',
-          byText: const {line: LineReading(text: 'plugin')},
+          language: language,
+          byText: byText,
         ),
       );
       final resolution = resolveTrackLyrics(
@@ -719,6 +725,25 @@ void main() {
       expect(reading.readingForText(line)!.ruby, const [engineRuby]);
       expect(reading.readingForText(other)!.text, 'umi no kaze');
       expect(reading.source, isA<CombinedReadingSource>());
+    });
+
+    test('name the language of Han-only lyrics, furigana kept', () async {
+      const words = '星空';
+      final reading = await read(
+        pinned(
+          words: const [words],
+          language: 'jpn',
+          byText: const {
+            words: LineReading(
+              ruby: [RubySpan(start: 0, end: 2, text: 'ほしぞら')],
+              text: 'hoshizora',
+            ),
+          },
+        ),
+      );
+      // Chinese, the guess without the plugin, shows no ruby by default.
+      expect(reading!.readingForText(words)!.ruby.single.text, 'ほしぞら');
+      expect(reading.readingForText(words)!.text, 'hoshizora');
     });
 
     test('are left out for on-device only', () async {
