@@ -5077,18 +5077,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsSeekBarColourTitle => 'Colour';
+  String get settingsSeekBarColourTitle => 'Color';
 
   @override
   String get settingsSeekBarColourHint =>
-      'Shared by every style, except skins that keep their own colours.';
+      'Shared by every style, except skins that keep their own colors.';
 
   @override
-  String get settingsSeekBarColourReset =>
-      'Reset colour: App colour · One colour';
+  String get settingsSeekBarColourReset => 'Reset color: App color · One color';
 
   @override
-  String get settingsSeekBarColourResetDone => 'Colour reset.';
+  String get settingsSeekBarColourResetDone => 'Color reset.';
 
   @override
   String get settingsSeekBarColourUndo => 'Undo';
@@ -5097,7 +5096,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSeekBarFillTitle => 'Fill style';
 
   @override
-  String get settingsSeekBarFillSolid => 'One colour';
+  String get settingsSeekBarFillSolid => 'One color';
 
   @override
   String get settingsSeekBarFillGradient => 'Gradient';
@@ -5107,7 +5106,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSeekBarFillHeightDesc =>
-      'Low bars take the low colour, tall bars the high colour.';
+      'Low bars take the low color, tall bars the high color.';
 
   @override
   String get settingsSeekBarFillHeightStrands =>
@@ -5119,7 +5118,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsSeekBarBoxColour => 'Colour';
+  String get settingsSeekBarBoxColour => 'Color';
 
   @override
   String get settingsSeekBarBoxStart => 'Start';
@@ -5134,47 +5133,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSeekBarBoxHigh => 'High';
 
   @override
-  String get settingsSeekBarDialogColour => 'Colour';
+  String get settingsSeekBarDialogColour => 'Color';
 
   @override
-  String get settingsSeekBarDialogStart => 'Start colour';
+  String get settingsSeekBarDialogStart => 'Start color';
 
   @override
-  String get settingsSeekBarDialogEnd => 'End colour';
+  String get settingsSeekBarDialogEnd => 'End color';
 
   @override
-  String get settingsSeekBarDialogLow => 'Low colour';
+  String get settingsSeekBarDialogLow => 'Low color';
 
   @override
-  String get settingsSeekBarDialogHigh => 'High colour';
+  String get settingsSeekBarDialogHigh => 'High color';
 
   @override
-  String get settingsSeekBarColourFromApp => 'App colour · From cover art';
+  String get settingsSeekBarColourFromApp => 'App color · From cover art';
 
   @override
   String get settingsSeekBarColourFromAppWallpaper =>
-      'App colour · From device wallpaper';
+      'App color · From device wallpaper';
 
   @override
-  String get settingsSeekBarColourFromAppCustom => 'App colour · Custom';
+  String get settingsSeekBarColourFromAppCustom => 'App color · Custom';
 
   @override
   String get settingsSeekBarColourNoteLighter =>
-      'Your colour is made lighter to read clearly on a dark background.';
+      'Your color is made lighter to read clearly on a dark background.';
 
   @override
   String get settingsSeekBarColourNoteDarker =>
-      'Your colour is made darker to read clearly on a light background.';
+      'Your color is made darker to read clearly on a light background.';
 
   @override
   String get settingsSeekBarColourNoteTheme =>
-      'Your colour is made darker or lighter by the theme so it stays easy to read.';
+      'Your color is made darker or lighter by the theme so it stays easy to read.';
 
   @override
   String get settingsColourPickerSuggestions => 'Suggestions';
 
   @override
-  String get settingsColourPickerApp => 'App colour';
+  String get settingsColourPickerApp => 'App color';
 
   @override
   String get settingsColourPickerCover => 'Cover';
@@ -5186,11 +5185,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsColourPickerWheel => 'Hue and shade';
 
   @override
-  String get settingsColourPickerCode => 'Colour code';
+  String get settingsColourPickerCode => 'Color code';
 
   @override
   String get settingsColourPickerCodeIncomplete =>
-      'The code is not 6 characters yet: the colour is unchanged.';
+      'The code is not 6 characters yet: the color is unchanged.';
 
   @override
   String get settingsColourPickerCancel => 'Cancel';
@@ -5993,14 +5992,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsSeekBarSheetColourRow => 'Colour';
+  String get settingsSeekBarSheetColourRow => 'Color';
 
   @override
-  String get settingsSeekBarColourMine => 'My colour';
+  String get settingsSeekBarColourMine => 'My color';
 
   @override
   String get settingsSeekBarColourMineDesc =>
-      'Uses the Colour section of the Seek bar page. The options below do not change.';
+      'Uses the Color section of the Seek bar page. The options below do not change.';
 
   @override
   String get settingsSeekBarLockedOff => 'Off';
@@ -14838,11 +14837,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skinsSeekBarColourOwnDesc =>
-      'Keeps the colours the skin sets. Changing the colour on the Seek bar page does not affect this style.';
+      'Keeps the colors the skin sets. Changing the color on the Seek bar page does not affect this style.';
 
   @override
   String get skinsSeekBarColourRoleOnly =>
-      'This skin sets no colours of its own, so it follows the Colour section of the Seek bar page.';
+      'This skin sets no colors of its own, so it follows the Color section of the Seek bar page.';
 
   @override
   String get skinsSeekBarRemove => 'Remove skin';

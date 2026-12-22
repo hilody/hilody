@@ -6327,25 +6327,25 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarColourTitle.
   ///
   /// In en, this message translates to:
-  /// **'Colour'**
+  /// **'Color'**
   String get settingsSeekBarColourTitle;
 
   /// No description provided for @settingsSeekBarColourHint.
   ///
   /// In en, this message translates to:
-  /// **'Shared by every style, except skins that keep their own colours.'**
+  /// **'Shared by every style, except skins that keep their own colors.'**
   String get settingsSeekBarColourHint;
 
   /// No description provided for @settingsSeekBarColourReset.
   ///
   /// In en, this message translates to:
-  /// **'Reset colour: App colour · One colour'**
+  /// **'Reset color: App color · One color'**
   String get settingsSeekBarColourReset;
 
   /// No description provided for @settingsSeekBarColourResetDone.
   ///
   /// In en, this message translates to:
-  /// **'Colour reset.'**
+  /// **'Color reset.'**
   String get settingsSeekBarColourResetDone;
 
   /// No description provided for @settingsSeekBarColourUndo.
@@ -6363,7 +6363,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarFillSolid.
   ///
   /// In en, this message translates to:
-  /// **'One colour'**
+  /// **'One color'**
   String get settingsSeekBarFillSolid;
 
   /// No description provided for @settingsSeekBarFillGradient.
@@ -6381,7 +6381,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarFillHeightDesc.
   ///
   /// In en, this message translates to:
-  /// **'Low bars take the low colour, tall bars the high colour.'**
+  /// **'Low bars take the low color, tall bars the high color.'**
   String get settingsSeekBarFillHeightDesc;
 
   /// No description provided for @settingsSeekBarFillHeightStrands.
@@ -6399,7 +6399,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarBoxColour.
   ///
   /// In en, this message translates to:
-  /// **'Colour'**
+  /// **'Color'**
   String get settingsSeekBarBoxColour;
 
   /// No description provided for @settingsSeekBarBoxStart.
@@ -6429,67 +6429,67 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarDialogColour.
   ///
   /// In en, this message translates to:
-  /// **'Colour'**
+  /// **'Color'**
   String get settingsSeekBarDialogColour;
 
   /// No description provided for @settingsSeekBarDialogStart.
   ///
   /// In en, this message translates to:
-  /// **'Start colour'**
+  /// **'Start color'**
   String get settingsSeekBarDialogStart;
 
   /// No description provided for @settingsSeekBarDialogEnd.
   ///
   /// In en, this message translates to:
-  /// **'End colour'**
+  /// **'End color'**
   String get settingsSeekBarDialogEnd;
 
   /// No description provided for @settingsSeekBarDialogLow.
   ///
   /// In en, this message translates to:
-  /// **'Low colour'**
+  /// **'Low color'**
   String get settingsSeekBarDialogLow;
 
   /// No description provided for @settingsSeekBarDialogHigh.
   ///
   /// In en, this message translates to:
-  /// **'High colour'**
+  /// **'High color'**
   String get settingsSeekBarDialogHigh;
 
   /// No description provided for @settingsSeekBarColourFromApp.
   ///
   /// In en, this message translates to:
-  /// **'App colour · From cover art'**
+  /// **'App color · From cover art'**
   String get settingsSeekBarColourFromApp;
 
   /// No description provided for @settingsSeekBarColourFromAppWallpaper.
   ///
   /// In en, this message translates to:
-  /// **'App colour · From device wallpaper'**
+  /// **'App color · From device wallpaper'**
   String get settingsSeekBarColourFromAppWallpaper;
 
   /// No description provided for @settingsSeekBarColourFromAppCustom.
   ///
   /// In en, this message translates to:
-  /// **'App colour · Custom'**
+  /// **'App color · Custom'**
   String get settingsSeekBarColourFromAppCustom;
 
   /// No description provided for @settingsSeekBarColourNoteLighter.
   ///
   /// In en, this message translates to:
-  /// **'Your colour is made lighter to read clearly on a dark background.'**
+  /// **'Your color is made lighter to read clearly on a dark background.'**
   String get settingsSeekBarColourNoteLighter;
 
   /// No description provided for @settingsSeekBarColourNoteDarker.
   ///
   /// In en, this message translates to:
-  /// **'Your colour is made darker to read clearly on a light background.'**
+  /// **'Your color is made darker to read clearly on a light background.'**
   String get settingsSeekBarColourNoteDarker;
 
   /// No description provided for @settingsSeekBarColourNoteTheme.
   ///
   /// In en, this message translates to:
-  /// **'Your colour is made darker or lighter by the theme so it stays easy to read.'**
+  /// **'Your color is made darker or lighter by the theme so it stays easy to read.'**
   String get settingsSeekBarColourNoteTheme;
 
   /// No description provided for @settingsColourPickerSuggestions.
@@ -6501,7 +6501,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsColourPickerApp.
   ///
   /// In en, this message translates to:
-  /// **'App colour'**
+  /// **'App color'**
   String get settingsColourPickerApp;
 
   /// No description provided for @settingsColourPickerCover.
@@ -6525,13 +6525,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsColourPickerCode.
   ///
   /// In en, this message translates to:
-  /// **'Colour code'**
+  /// **'Color code'**
   String get settingsColourPickerCode;
 
   /// No description provided for @settingsColourPickerCodeIncomplete.
   ///
   /// In en, this message translates to:
-  /// **'The code is not 6 characters yet: the colour is unchanged.'**
+  /// **'The code is not 6 characters yet: the color is unchanged.'**
   String get settingsColourPickerCodeIncomplete;
 
   /// No description provided for @settingsColourPickerCancel.
@@ -7695,19 +7695,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarSheetColourRow.
   ///
   /// In en, this message translates to:
-  /// **'Colour'**
+  /// **'Color'**
   String get settingsSeekBarSheetColourRow;
 
   /// No description provided for @settingsSeekBarColourMine.
   ///
   /// In en, this message translates to:
-  /// **'My colour'**
+  /// **'My color'**
   String get settingsSeekBarColourMine;
 
   /// No description provided for @settingsSeekBarColourMineDesc.
   ///
   /// In en, this message translates to:
-  /// **'Uses the Colour section of the Seek bar page. The options below do not change.'**
+  /// **'Uses the Color section of the Seek bar page. The options below do not change.'**
   String get settingsSeekBarColourMineDesc;
 
   /// No description provided for @settingsSeekBarLockedOff.
@@ -20425,13 +20425,13 @@ abstract class AppLocalizations {
   /// Description under the Colour row when the skin keeps its own colours.
   ///
   /// In en, this message translates to:
-  /// **'Keeps the colours the skin sets. Changing the colour on the Seek bar page does not affect this style.'**
+  /// **'Keeps the colors the skin sets. Changing the color on the Seek bar page does not affect this style.'**
   String get skinsSeekBarColourOwnDesc;
 
   /// Note in a skin's customise sheet when the skin uses only theme colour roles.
   ///
   /// In en, this message translates to:
-  /// **'This skin sets no colours of its own, so it follows the Colour section of the Seek bar page.'**
+  /// **'This skin sets no colors of its own, so it follows the Color section of the Seek bar page.'**
   String get skinsSeekBarColourRoleOnly;
 
   /// Tooltip and accessible label of the delete icon button in a skin's customise sheet.

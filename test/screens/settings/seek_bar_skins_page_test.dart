@@ -1015,7 +1015,7 @@ void main() {
         );
 
         // Change colour to "My colour" -> writes under skin:<id>.
-        await tester.tap(find.text('My colour'));
+        await tester.tap(find.text('My color'));
         await tester.pumpAndSettle();
         final stored =
             h.store.read('playback.seek_bar_tuning') as Map<String, Object?>?;

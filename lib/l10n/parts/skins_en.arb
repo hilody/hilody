@@ -130,11 +130,11 @@
   "@skinsSeekBarColourOwn": {
     "description": "Segmented option keeping the colours declared by the skin."
   },
-  "skinsSeekBarColourOwnDesc": "Keeps the colours the skin sets. Changing the colour on the Seek bar page does not affect this style.",
+  "skinsSeekBarColourOwnDesc": "Keeps the colors the skin sets. Changing the color on the Seek bar page does not affect this style.",
   "@skinsSeekBarColourOwnDesc": {
     "description": "Description under the Colour row when the skin keeps its own colours."
   },
-  "skinsSeekBarColourRoleOnly": "This skin sets no colours of its own, so it follows the Colour section of the Seek bar page.",
+  "skinsSeekBarColourRoleOnly": "This skin sets no colors of its own, so it follows the Color section of the Seek bar page.",
   "@skinsSeekBarColourRoleOnly": {
     "description": "Note in a skin's customise sheet when the skin uses only theme colour roles."
   },
