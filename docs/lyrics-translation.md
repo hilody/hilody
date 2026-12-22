@@ -143,6 +143,27 @@ and `PluginKind.aiTranslate`).
 | `invalidOutput` | `invalidResponse` |
 | `server`, `blockedHost`, `notConsented`, `invalidRequest`, `gone`, `unsupported`, `internal`, `packageUnreadable`, `noScript` | `server` |
 
+### Other chunk scripts (`ChunkScript`)
+
+`TranslateRunner` takes a `ChunkScript` (script name, plugin kinds, input,
+output reader); the default is `TranslateScript`. `RomanizeScript`
+([plugin-host-api.md](plugin-host-api.md#romanize-scripts)) runs on the same
+jobs, chunking, retries and cancellation: its `texts` hold one JSON reading per
+line (`''` for an unusable one), and `PluginTranslationServices(reading: true)`
+reads the `romanize` block and compares only model and plugin version. It has no
+cache table, state or UI yet.
+
+Behaviour of the engine, for both scripts:
+
+- A run still waiting for the plugin gate or a runtime slot is dropped, unsent,
+  when nobody wants the job any more (`PluginRunRequest.stillWanted`); a sent run
+  finishes and is cached. Closing the engine cancels forced runs.
+- At most 20 failed jobs nobody watches keep their lyrics; older ones keep only
+  the failure, so showing the song again does not run it. "Thử lại" rebuilds the
+  job from the current lines; a settings save clears the mark.
+- A cache row with a damaged `lines_json` is never complete, and `newestOther`
+  skips it.
+
 ## UI contracts, entry points, and Free vs Pro
 
 - **Per-line slicing (`line_translation.dart`):** `TranslatedLineScope` watches
