@@ -158,6 +158,34 @@ void main() {
     });
   });
 
+  group('album id override codec', () {
+    TrackEdits decoded(String raw) =>
+        (decodeTrackEdits(raw) as TrackEditsDecoded).edits;
+
+    test('keeps no override apart from no id', () {
+      for (final id in [null, '', 'm1']) {
+        final edits = TrackEdits(const {}, albumId: id);
+        final raw = (encodeTrackEdits(
+          edits,
+        ) as Ok<String, TrackEditsEncodeError>).value;
+        expect(decoded(raw).albumId, id);
+        expect(decoded(raw), edits);
+        expect(edits.isEmpty, id == null);
+      }
+    });
+
+    test('a blob written before the key has no override', () {
+      expect(decoded('{"v":1,"album":"Al"}').albumId, isNull);
+    });
+
+    test('a value that is not text makes the blob unusable', () {
+      expect(
+        decodeTrackEdits('{"v":1,"albumId":3}'),
+        isA<TrackEditsUnusable>(),
+      );
+    });
+  });
+
   group('TrackSource codec', () {
     test('round-trips full raw tag snapshot including multi-value lists and titleFromFilename', () {
       const fields = TagFields(
