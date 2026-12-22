@@ -110,6 +110,7 @@ extension _EditedWrites on OnlineTrackWriter {
         states[locator] = SongRefsState(
           artist: original.artistText,
           album: original.album,
+          artistUnwritten: true,
         );
         previous[locator] = pluginSourceNames(original);
         continue;

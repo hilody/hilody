@@ -401,6 +401,30 @@ void main() {
     });
   }
 
+  for (final insertOnly in [true, false]) {
+    test('a removed song added again from a card with ids and no artist text '
+        'stores the new ids (insert only: $insertOnly)', () async {
+      await seed();
+      await save({F.artist: 'Mine'});
+      final source = (await edit()).source;
+      await db.customUpdate(
+        'UPDATE tracks SET in_library = 0',
+        updates: {db.tracks},
+      );
+      final now = DateTime.now().millisecondsSinceEpoch;
+      expect(await collectOrphanTracks(db, now: now), 1);
+      const renamed = CardRef(id: 'artist-9', name: 'New name');
+      final bare = card(artist: null, artists: const [renamed]);
+      if (insertOnly) {
+        await writer.insertMissingCards(install, [bare]);
+      } else {
+        await writer.upsertCards(install, [bare]);
+      }
+      expect([for (final a in (await refs()).artists) a.id], ['artist-9']);
+      expect((await edit()).source!.artistText, source!.artistText);
+    });
+  }
+
   test('details of another version are left alone', () async {
     await seed();
     const foreign = '{"v":9,"x":1}';
