@@ -11,7 +11,7 @@ import '../../../plugins/state/store_view_models.dart';
 import '../common/plugin_icon.dart';
 import '../common/plugin_labels.dart';
 
-/// The frame every store row shares: icon, name, kind and author tags, an
+/// The frame every store row shares: icon, name, kind and author tags,
 /// then [trailing]. No description, no version.
 class StoreRowFrame extends ConsumerWidget {
   const StoreRowFrame({
@@ -45,6 +45,31 @@ class StoreRowFrame extends ConsumerWidget {
     final kind = kindLabel(l10n, row.kind);
     final setup = _chatStatus(l10n, ref);
     final error = errorLine;
+    final line = error == null
+        ? status
+        : Semantics(
+            liveRegion: true,
+            child: Text(error, style: TextStyle(color: scheme.error)),
+          );
+    final tags = KTagRow(
+      fixed: [if (kind != null) KChip.tag(label: Text(kind))],
+      shrinking: [
+        KChip.tag(
+          label: Text(
+            row.author.isEmpty ? l10n.pluginsAuthorUnknown : row.author,
+          ),
+          outlined: true,
+        ),
+        if (setup != null)
+          Text(
+            setup,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+      ],
+    );
     return SetupRowFrame(
       leading: PluginIcon(
         installId: row.installId,
@@ -56,35 +81,24 @@ class StoreRowFrame extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const KGap(KSpace.x1),
-          // One thing only: the error, else the status, else the tags.
-          if (error != null)
-            Semantics(
-              liveRegion: true,
-              child: Text(error, style: TextStyle(color: scheme.error)),
-            )
+          // One thing only: the error, else the status, else the tags. The
+          // hidden tags keep the row at one height while that changes.
+          if (line == null)
+            tags
           else
-            status ??
-                KTagRow(
-                  fixed: [if (kind != null) KChip.tag(label: Text(kind))],
-                  shrinking: [
-                    KChip.tag(
-                      label: Text(
-                        row.author.isEmpty
-                            ? l10n.pluginsAuthorUnknown
-                            : row.author,
-                      ),
-                      outlined: true,
-                    ),
-                    if (setup != null)
-                      Text(
-                        setup,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
-                      ),
-                  ],
+            Stack(
+              alignment: AlignmentDirectional.centerStart,
+              children: [
+                Visibility(
+                  visible: false,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: tags,
                 ),
+                line,
+              ],
+            ),
         ],
       ),
       contentPadding: trailing == null

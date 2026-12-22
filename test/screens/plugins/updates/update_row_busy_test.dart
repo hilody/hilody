@@ -157,6 +157,22 @@ void main() {
     expect(find.text('Installing…'), findsOneWidget);
   });
 
+  testWidgets('a running row is as tall as an idle one', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1400, 900);
+    addTearDown(tester.view.reset);
+    await _pumpRows(
+      tester,
+      tapped: [],
+      overrides: [
+        updatingIdsProvider.overrideWithValue({'a'}),
+      ],
+    );
+    final rows = find.byType(UpdateRow);
+    expect(find.text('Installing…'), findsOneWidget);
+    expect(tester.getSize(rows.at(0)), tester.getSize(rows.at(1)));
+  });
+
   testWidgets('a row only marked as updating cannot be cancelled', (
     tester,
   ) async {
