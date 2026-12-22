@@ -94,17 +94,22 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
   final context = genre
       ? genrePlayContext(data.key!, data.name)
       : languagePlayContext(data.key, data.name);
+  // A Various Artists album names no artist: then the count is unknown, and
+  // the line leaves it out.
+  final artists = {for (final a in data.albums) a.artist ?? ''};
   final subtitle = genre
-      ? [
-          l10n.libraryAlbumCount(albumDestinations.length),
-          l10n.librarySongCount(data.ids.length),
-          formatTotalDuration(l10n, data.durationMs),
-        ].join(' • ')
-      : [
-          if (data.key == null) l10n.libraryLanguageNoTag,
-          l10n.librarySongCount(data.ids.length),
-          formatTotalDuration(l10n, data.durationMs),
-        ].join(' • ');
+      ? data.albums.isEmpty
+            ? l10n.libraryMenuNoAlbum
+            : [
+                if (!artists.contains(''))
+                  l10n.libraryArtistCount(artists.length),
+                l10n.libraryAlbumCount(albumDestinations.length),
+              ].join(' · ')
+      : (data.key == null ? l10n.libraryLanguageNoTag : '');
+  final note = [
+    l10n.librarySongCount(data.ids.length),
+    formatTotalDuration(l10n, data.durationMs),
+  ].join(' • ');
 
   // Coming-soon settings / split rows live in Advanced (never on root).
   final advanced = <List<MenuItemSpec>>[
@@ -160,6 +165,7 @@ MenuSpec buildGroupMenu(GroupMenuData data, MenuOrigin origin, MenuEnv env) {
       image: MenuImage.tile,
       title: data.name,
       subtitle: subtitle,
+      note: note,
       art: TrackArt.local(coverKey: null, seed: data.name),
       tileIcon: genre
           ? KIcons.genres

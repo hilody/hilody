@@ -119,60 +119,69 @@ class _KTextLinkState extends State<KTextLink> {
               ),
             },
             onShowFocusHighlight: (v) => _set(ring: v),
-            onShowHoverHighlight: (v) => _set(hovered: v),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapDown: (_) => _set(pressed: true),
-              onTapUp: (_) => _set(pressed: false),
-              onTapCancel: () => _set(pressed: false),
-              onTap: widget.onTap,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  ExcludeSemantics(
-                    child: AnimatedOpacity(
-                      opacity: _pressed ? 0.5 : 1,
-                      duration: reduce ? Duration.zero : KMotion.press,
-                      child: KLinkUnderline(
-                        color: (base?.color ?? scheme.onSurface).withValues(
-                          alpha: _hovered ? 1 : 0.6,
-                        ),
-                        thickness: _hovered ? 2 : 1,
-                        // 3 dp under the baseline, 5 at 200 % text.
-                        gap:
-                            3 +
-                            2 *
-                                (MediaQuery.textScalerOf(context).scale(10) /
-                                            10 -
-                                        1)
-                                    .clamp(0.0, 2.0),
-                        child: Text(
-                          widget.text,
-                          maxLines: line ? 1 : null,
-                          overflow: line
-                              ? TextOverflow.ellipsis
-                              : TextOverflow.clip,
-                          style: base,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (_ring)
-                    Positioned(
-                      left: -2,
-                      right: -2,
-                      top: -2,
-                      bottom: -2,
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: KTextLink.ringRadius,
-                            border: Border.all(color: scheme.primary, width: 2),
+
+            // Not onShowHoverHighlight: it stays silent in a dialog opened with the
+            // mouse, where ModalFocusPolicy hides the focus highlight.
+            child: MouseRegion(
+              onEnter: (_) => _set(hovered: true),
+              onExit: (_) => _set(hovered: false),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapDown: (_) => _set(pressed: true),
+                onTapUp: (_) => _set(pressed: false),
+                onTapCancel: () => _set(pressed: false),
+                onTap: widget.onTap,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    ExcludeSemantics(
+                      child: AnimatedOpacity(
+                        opacity: _pressed ? 0.5 : 1,
+                        duration: reduce ? Duration.zero : KMotion.press,
+                        child: KLinkUnderline(
+                          color: (base?.color ?? scheme.onSurface).withValues(
+                            alpha: _hovered ? 1 : 0.6,
+                          ),
+                          thickness: _hovered ? 2 : 1,
+                          // 3 dp under the baseline, 5 at 200 % text.
+                          gap:
+                              3 +
+                              2 *
+                                  (MediaQuery.textScalerOf(context).scale(10) /
+                                              10 -
+                                          1)
+                                      .clamp(0.0, 2.0),
+                          child: Text(
+                            widget.text,
+                            maxLines: line ? 1 : null,
+                            overflow: line
+                                ? TextOverflow.ellipsis
+                                : TextOverflow.clip,
+                            style: base,
                           ),
                         ),
                       ),
                     ),
-                ],
+                    if (_ring)
+                      Positioned(
+                        left: -2,
+                        right: -2,
+                        top: -2,
+                        bottom: -2,
+                        child: IgnorePointer(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: KTextLink.ringRadius,
+                              border: Border.all(
+                                color: scheme.primary,
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

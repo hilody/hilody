@@ -283,7 +283,7 @@ void main() {
       expect(reset.center.dy, closeTo(done.center.dy, 0.5));
       final bar = tester.getRect(find.byType(OverflowBar));
       expect(
-        tester.getRect(find.widgetWithText(TextButton, 'Done')).right,
+        tester.getRect(find.widgetWithText(FilledButton, 'Done')).right,
         closeTo(bar.right, 0.5),
       );
     });
@@ -294,7 +294,7 @@ void main() {
       await _open(tester, size: const Size(320, 640), textScale: 2.0);
       expect(tester.takeException(), isNull);
       final reset = tester.getRect(find.widgetWithText(TextButton, 'Reset'));
-      final done = tester.getRect(find.widgetWithText(TextButton, 'Done'));
+      final done = tester.getRect(find.widgetWithText(FilledButton, 'Done'));
       final bar = tester.getRect(find.byType(OverflowBar));
       expect(reset.bottom, lessThanOrEqualTo(done.top));
       expect(done.right, closeTo(bar.right, 0.5));

@@ -1,3 +1,5 @@
+import 'package:material_color_utilities/material_color_utilities.dart'
+    show Hct;
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/k_row_colors.dart';
@@ -5,14 +7,14 @@ import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../k_check_mark.dart';
 import '../k_icon_button_colors.dart';
+import '../media/colour_contrast.dart';
+import '../media/page_ground.dart';
 
 /// Frame of a `KMediaCard`: hover and focus tracking, background
-/// material, gradient, text and icon colours, the focus ring and the tap ink.
+/// material, text and icon colours, the focus ring and the tap ink.
 /// Package-private: not exported from the library.
 ///
-/// The widget tree is the same in every state (a flat or gradient fill is a
-/// property, never a different widget), so a state flip repaints the row and
-/// never remounts its content.
+/// State changes keep the content mounted in the same slot.
 ///
 /// [builder] gets whether the pointer hovers or focus is inside the card
 /// (the desktop play button reveals on it).
@@ -20,7 +22,6 @@ class KMediaCardFrame extends StatefulWidget {
   const KMediaCardFrame({
     super.key,
     required this.background,
-    required this.gradient,
     required this.ink,
     required this.soft,
     required this.radius,
@@ -31,9 +32,7 @@ class KMediaCardFrame extends StatefulWidget {
     this.focusable = false,
   });
 
-  /// `Material.color`; transparent under a [gradient].
   final Color background;
-  final Gradient? gradient;
   final Color ink;
   final Color soft;
   final BorderRadius radius;
@@ -145,70 +144,65 @@ class _KMediaCardFrameState extends State<KMediaCardFrame> {
             color: widget.background,
             shape: RoundedRectangleBorder(borderRadius: widget.radius),
             clipBehavior: Clip.antiAlias,
-            child: Ink(
-              decoration: widget.gradient == null
-                  ? null
-                  : BoxDecoration(gradient: widget.gradient),
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: widget.ink),
-                child: IconTheme.merge(
-                  data: IconThemeData(color: widget.soft),
-                  // Light icon buttons read these: on a tinted row they keep
-                  // the row's ink instead of the theme colours.
-                  child: KIconButtonColors(
-                    rest: widget.soft,
-                    hover: widget.ink,
-                    child: InkWell(
-                      focusNode: _node,
-                      onTap: widget.onTap,
-                      onLongPress: widget.onLongPress,
-                      // Hover and press are a state layer over the fill; the
-                      // focus ring below replaces the default focus overlay.
-                      overlayColor: WidgetStateProperty.resolveWith((states) {
-                        if (states.contains(WidgetState.pressed)) {
-                          return scheme.onSurface.withValues(
-                            alpha: KRowColors.pressAlpha,
-                          );
-                        }
-                        if (states.contains(WidgetState.hovered)) {
-                          return scheme.onSurface.withValues(
-                            alpha: KRowColors.hoverAlpha,
-                          );
-                        }
-                        return Colors.transparent;
-                      }),
-                      child: Stack(
-                        fit: StackFit.passthrough,
-                        children: [
-                          widget.builder(context, _engaged),
-                          // Always present, so the content keeps its slot.
-                          Positioned.fill(
-                            child: IgnorePointer(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  borderRadius: widget.radius,
-                                  border: ring
-                                      ? Border.all(
-                                          color: scheme.primary,
-                                          width: KMediaCardFrame.ringWidth,
-                                        )
-                                      : null,
-                                ),
-                                position: DecorationPosition.foreground,
-                                child: widget.missing && !ring
-                                    ? CustomPaint(
-                                        key: KMediaCardFrame.dashedKey,
-                                        painter: _DashedBorderPainter(
-                                          color: scheme.outline,
-                                          radius: widget.radius,
-                                        ),
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: widget.ink),
+              child: IconTheme.merge(
+                data: IconThemeData(color: widget.soft),
+                // Light icon buttons read these: on a tinted row they keep
+                // the row's ink instead of the theme colours.
+                child: KIconButtonColors(
+                  rest: widget.soft,
+                  hover: widget.ink,
+                  child: InkWell(
+                    focusNode: _node,
+                    onTap: widget.onTap,
+                    onLongPress: widget.onLongPress,
+                    // Hover and press are a state layer over the fill; the
+                    // focus ring below replaces the default focus overlay.
+                    overlayColor: WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.pressed)) {
+                        return scheme.onSurface.withValues(
+                          alpha: KRowColors.pressAlpha,
+                        );
+                      }
+                      if (states.contains(WidgetState.hovered)) {
+                        return scheme.onSurface.withValues(
+                          alpha: KRowColors.hoverAlpha,
+                        );
+                      }
+                      return Colors.transparent;
+                    }),
+                    child: Stack(
+                      fit: StackFit.passthrough,
+                      children: [
+                        widget.builder(context, _engaged),
+                        // Always present, so the content keeps its slot.
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: widget.radius,
+                                border: ring
+                                    ? Border.all(
+                                        color: scheme.primary,
+                                        width: KMediaCardFrame.ringWidth,
                                       )
                                     : null,
                               ),
+                              position: DecorationPosition.foreground,
+                              child: widget.missing && !ring
+                                  ? CustomPaint(
+                                      key: KMediaCardFrame.dashedKey,
+                                      painter: _DashedBorderPainter(
+                                        color: scheme.outline,
+                                        radius: widget.radius,
+                                      ),
+                                    )
+                                  : null,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -321,4 +315,63 @@ class _DashedBorderPainter extends CustomPainter {
   @override
   bool shouldRepaint(_DashedBorderPainter old) =>
       color != old.color || radius != old.radius;
+}
+
+/// Last child of a media row's Stack. The grid positions it against its
+/// text block alone, which already excludes the cover and bottom padding.
+class KMediaPlayingStripe extends StatelessWidget {
+  const KMediaPlayingStripe({super.key, this.footer = false});
+
+  final bool footer;
+
+  @override
+  Widget build(BuildContext context) => PositionedDirectional(
+    start: 0,
+    top: footer ? 0 : 10,
+    bottom: footer ? 0 : 10,
+    width: 4,
+    child: IgnorePointer(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.primary,
+          borderRadius: const BorderRadiusDirectional.horizontal(
+            end: Radius.circular(4),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A page accent alone can fall below 4.5:1 once the translucent row fill
+/// is added. Check the composed colour at every stop of a cover tint, even
+/// when the cover arrives after the row. Only the playing title listens.
+Widget kMediaTitle(
+  BuildContext context, {
+  required Color color,
+  required Color fill,
+  required Widget Function(Color) builder,
+}) {
+  final ground = KPageGround.maybeOf(context);
+  if (ground == null) return builder(color);
+  final scheme = Theme.of(context).colorScheme;
+  final accent = color == scheme.primary;
+  // Keep the same widget slot when playback or selection changes.
+  return ListenableBuilder(
+    listenable: accent ? ground : const AlwaysStoppedAnimation(0.0),
+    builder: (context, _) {
+      if (!accent || !ground.drawn) return builder(color);
+      bool readable(Color ink) => ground.gradient.colors.every((stop) {
+        final base = Color.alphaBlend(stop, ground.base);
+        return contrastRatio(ink, Color.alphaBlend(fill, base)) >= 4.5;
+      });
+      if (readable(color)) return builder(color);
+      final primary = Hct.fromInt(color.toARGB32());
+      final tone = scheme.brightness == Brightness.light ? 30.0 : 90.0;
+      final adjusted = Color(
+        Hct.from(primary.hue, primary.chroma, tone).toInt(),
+      );
+      return builder(readable(adjusted) ? adjusted : scheme.onSurface);
+    },
+  );
 }

@@ -64,14 +64,15 @@ void main() {
   test('the head is the queue: its name and counts', () {
     final spec = _menu(ids: [1, 2, 3], missing: {3});
     expect(spec.header.title, 'Today · 21:17');
-    expect(spec.header.subtitle, '3 songs · 3 min · 1 song gone');
+    expect(spec.header.subtitle, '3 songs · 3 min');
+    expect(spec.header.note, '1 song gone');
     expect(spec.header.image, MenuImage.playlist);
     expect(spec.header.itemKey, 'a');
   });
 
   test('a missing song listed twice counts once in the head', () {
     final spec = _menu(ids: [1, 1, 2], missing: {1});
-    expect(spec.header.subtitle, endsWith('1 song gone'));
+    expect(spec.header.note, '1 song gone');
     expect(hasRow(spec, MenuItemId.playlistRemoveMissing), isTrue);
   });
 

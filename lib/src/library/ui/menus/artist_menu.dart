@@ -198,8 +198,8 @@ MenuSpec buildArtistMenu(ArtistMenuData data, MenuOrigin origin, MenuEnv env) {
     header: MenuHeader(
       image: MenuImage.artist,
       title: artist.name,
-      subtitle: [
-        l10n.libraryAlbumCount(artist.albumCount),
+      subtitle: l10n.libraryAlbumCount(artist.albumCount),
+      note: [
         l10n.librarySongCount(artist.trackCount),
         formatTotalDuration(l10n, artist.durationMs),
       ].join(' • '),
@@ -310,8 +310,8 @@ MenuSpec buildComposerMenu(
     header: MenuHeader(
       image: MenuImage.artist,
       title: composer.name,
-      subtitle: [
-        l10n.libraryInfoComposer,
+      subtitle: l10n.libraryInfoComposer,
+      note: [
         l10n.librarySongCount(composer.trackCount),
         formatTotalDuration(l10n, composer.durationMs),
       ].join(' • '),

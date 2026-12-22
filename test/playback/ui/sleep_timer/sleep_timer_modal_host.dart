@@ -6,6 +6,7 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/playback/state/sleep_estimates.dart';
 import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
 import 'package:hilody/src/playback/ui/sleep_timer/sleep_timer_modal.dart';
+import 'package:hilody/src/router/ui/modal_focus_policy.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -284,7 +285,7 @@ Future<SleepModalHost> pumpSleepModal(
               textScaler: TextScaler.linear(textScale),
               disableAnimations: reduceMotion,
             ),
-            child: app!,
+            child: ModalFocusPolicy(child: app!),
           ),
         ),
         home: Scaffold(

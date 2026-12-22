@@ -81,10 +81,10 @@ void main() {
         );
         await openSleepModal(tester);
         await tapVisible(tester, find.text('Đổi…'));
-        await tapVisible(tester, find.text('Tuỳ chỉnh…'));
+        await tapVisible(tester, find.text('Tuỳ chỉnh'));
         host.timer.set(const SleepTimerState.off());
         await tester.pumpAndSettle();
-        expect(find.text('Tuỳ chỉnh'), findsOneWidget);
+        expect(holding(KSheetBackHeader, 'Tuỳ chỉnh'), findsOneWidget);
         expect(find.textContaining('Đang chạy'), findsNothing);
         await tapVisible(tester, backButton.last);
         expect(find.text('Chạm một mục là bắt đầu ngay.'), findsOneWidget);
@@ -201,7 +201,7 @@ void main() {
         await openSleepModal(tester);
         expect(tester.takeException(), isNull);
         expect(find.byType(SingleChildScrollView), findsWidgets);
-        await tapVisible(tester, find.text('Tuỳ chỉnh…'));
+        await tapVisible(tester, find.text('Tuỳ chỉnh'));
         expect(tester.takeException(), isNull);
         await tapVisible(tester, find.text('Số bài'));
         expect(tester.takeException(), isNull);

@@ -7,6 +7,8 @@ import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import '../k_modal_esc_scope.dart';
 import '../k_modal_surface.dart';
+import '../k_modal_title.dart';
+import '../picker_frame.dart';
 import 'k_sort_chosen_row.dart';
 import 'k_sort_dialog_rows.dart';
 import 'k_sort_dialog_types.dart';
@@ -129,9 +131,13 @@ class _SortDialogBody<T> extends StatelessWidget {
               KSpace.x6,
               KSpace.x2,
             ),
-            child: Text(
-              strings.title,
-              style: text.headlineSmall?.copyWith(color: scheme.onSurface),
+            child: kModalTitleRow(
+              context,
+              Text(
+                strings.title,
+                style: pickerTitleStyle(text)
+                    ?.copyWith(color: scheme.onSurface),
+              ),
             ),
           ),
         ),
@@ -158,7 +164,7 @@ class _SortDialogBody<T> extends StatelessWidget {
             overflowSpacing: KSpace.x1,
             children: [
               TextButton(onPressed: onReset, child: Text(strings.reset)),
-              TextButton(
+              FilledButton(
                 onPressed: () => Navigator.of(context).maybePop(),
                 child: Text(strings.done),
               ),

@@ -44,7 +44,7 @@ void main() {
     tester,
   ) async {
     await _open(tester);
-    // The close button has the focus first; Down reaches the current row.
+    // The sheet has the focus first; Down reaches the current row.
     await key(tester, LogicalKeyboardKey.arrowDown);
     expect(_focusedRow(), 'Audius');
     await key(tester, LogicalKeyboardKey.arrowDown);

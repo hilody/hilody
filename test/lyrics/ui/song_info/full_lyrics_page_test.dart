@@ -1,5 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:hilody/src/lyrics/ui/song_info/song_info_lyrics_prefs.dart';
@@ -52,6 +54,16 @@ void main() {
     await openFull(tester, synced(8));
     expect(find.text('Lyrics'), findsNWidgets(2), reason: 'group + modal');
     expect(find.text('Song · Artist'), findsOneWidget);
+    final heading = find.descendant(
+      of: find.byType(KOverlayPageScope),
+      matching: find.text('Lyrics'),
+    );
+    final style = tester.widget<Text>(heading).style!;
+    expect(
+      style.fontSize,
+      Theme.of(tester.element(heading)).textTheme.titleMedium!.fontSize,
+    );
+    expect(style.fontWeight, FontWeight.w700);
     expect(find.text("In the file's tags · 8 lines"), findsOneWidget);
     for (var i = 0; i < 8; i++) {
       expect(modalLine('Line $i'), findsOneWidget);

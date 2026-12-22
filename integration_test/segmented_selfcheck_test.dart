@@ -193,7 +193,7 @@ void main() {
           final context = find.byType(Scaffold).evaluate().first;
           showSleepTimer(context);
           final l10n = AppLocalizations.of(context);
-          final custom = find.text(l10n.sleepTimerCustom);
+          final custom = find.text(l10n.sleepTimerCustomTitle);
           await app.pumpUntil(
             () => custom.evaluate().isNotEmpty,
             what: 'sleep timer tiles',

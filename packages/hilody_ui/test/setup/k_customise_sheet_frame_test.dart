@@ -67,8 +67,14 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the close button fires its callback', (tester) async {
+  testWidgets('mobile live choices have no close action', (tester) async {
     useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_frame()));
+    expect(byIconButton('Đóng'), findsNothing);
+    expect(byIconButton('Đặt lại mặc định'), findsOneWidget);
+  });
+  testWidgets('the desktop close button fires its callback', (tester) async {
+    useWindow(tester, const Size(1400, 800));
     var closed = 0;
     await tester.pumpWidget(host(_frame(onClose: () => closed++)));
     await tester.tap(byIconButton('Đóng'));
@@ -160,7 +166,7 @@ void main() {
     testWidgets('sits left of the close button, on the title line', (
       tester,
     ) async {
-      useWindow(tester, const Size(400, 800));
+      useWindow(tester, const Size(1400, 800));
       await tester.pumpWidget(host(_frame()));
       final reset = tester.getRect(byIconButton('Đặt lại mặc định'));
       final close = tester.getRect(byIconButton('Đóng'));
@@ -184,12 +190,12 @@ void main() {
           ),
         ),
       );
-      expect(find.byType(KIconButton), findsOneWidget);
+      expect(find.byType(KIconButton), findsNothing);
       expect(find.byType(KModalButton), findsNothing);
     });
 
     testWidgets('keyboard order: reset then close', (tester) async {
-      useWindow(tester, const Size(400, 800));
+      useWindow(tester, const Size(1400, 800));
       await tester.pumpWidget(host(_frame()));
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pump();
@@ -215,14 +221,14 @@ void main() {
       );
     });
 
-    testWidgets('200 % text: title, reset and close fit without overflow', (
+    testWidgets('200 % text: title and reset fit without overflow', (
       tester,
     ) async {
       useWindow(tester, const Size(360, 600));
       await tester.pumpWidget(host(_frame(), textScale: 2));
       expect(tester.takeException(), isNull);
       expect(byIconButton('Đặt lại mặc định').hitTestable(), findsOneWidget);
-      expect(byIconButton('Đóng').hitTestable(), findsOneWidget);
+      expect(byIconButton('Đóng'), findsNothing);
     });
   });
 

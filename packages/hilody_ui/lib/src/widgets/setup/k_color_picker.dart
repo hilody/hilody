@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_space.dart';
 import '../k_modal_surface.dart';
+import '../k_modal_title.dart';
+import '../picker_frame.dart';
 import 'k_color_choice.dart';
 import 'k_color_picker_tile.dart';
 import 'k_hex_color_field.dart';
@@ -163,9 +165,13 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
         children: [
           Semantics(
             header: true,
-            child: Text(
-              widget.title,
-              style: text.titleLarge?.copyWith(color: scheme.onSurface),
+            child: kModalTitleRow(
+              context,
+              Text(
+                widget.title,
+                style: pickerTitleStyle(text)
+                    ?.copyWith(color: scheme.onSurface),
+              ),
             ),
           ),
           const SizedBox(height: KSpace.x3),

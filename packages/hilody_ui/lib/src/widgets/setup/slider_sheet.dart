@@ -5,6 +5,7 @@ import '../../tokens/k_layout.dart';
 import '../../tokens/k_space.dart';
 import '../anchored_panel_layout.dart';
 import '../k_gap.dart';
+import '../k_modal_title.dart';
 import '../k_slider.dart';
 import '../picker_frame.dart';
 
@@ -69,13 +70,19 @@ Future<void> showSliderSheet(
     insetRows: false,
     dialogMaxWidth: KLayout.dialog,
     panelConstraints: const BoxConstraints(maxWidth: KLayout.dialog),
-    body: (_, {bool compact = false}) =>
-        _SliderSheetBody(title: title, caption: caption, sliders: sliders),
+    body: (_, {bool compact = false}) => _SliderSheetBody(
+      compact: compact,
+      title: title,
+      caption: caption,
+      sliders: sliders,
+    ),
   );
 }
 
 class _SliderSheetBody extends StatelessWidget {
+  final bool compact;
   const _SliderSheetBody({
+    required this.compact,
     required this.title,
     required this.caption,
     required this.sliders,
@@ -120,9 +127,13 @@ class _SliderSheetBody extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DefaultTextStyle.merge(
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            child: title,
+          kModalTitleRow(
+            context,
+            DefaultTextStyle.merge(
+              style: pickerTitleStyle(textTheme, compact: compact),
+              child: title,
+            ),
+            compact: compact,
           ),
           if (caption != null) ...[
             const KGap(KSpace.x2),

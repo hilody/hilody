@@ -226,7 +226,7 @@ class _SheetHead extends StatelessWidget {
               children: [
                 Text(
                   l10n.playbackNavQueue,
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: pickerTitleStyle(Theme.of(context).textTheme),
                 ),
                 const QueueCounts(mobile: true),
               ],

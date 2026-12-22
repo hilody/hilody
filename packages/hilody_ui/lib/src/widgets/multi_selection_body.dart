@@ -289,6 +289,8 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
         ? const SizedBox.shrink()
         : const KGap(KSpace.x1);
     final header = MultiSelectionHeader(
+      compact: widget.dense,
+      busy: modalBusy,
       title: widget.title,
       subtitle: widget.subtitle,
     );

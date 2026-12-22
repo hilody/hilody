@@ -16,11 +16,16 @@ class PanelCoveredLayer extends StatelessWidget {
     super.key,
     required this.up,
     required this.covered,
+    this.showsAround = false,
     required this.child,
   });
 
   final bool up;
   final bool covered;
+
+  /// What covers this layer is narrower than the window: keep it painted
+  /// (still without focus, semantics and tickers).
+  final bool showsAround;
   final Widget child;
 
   @override
@@ -28,7 +33,7 @@ class PanelCoveredLayer extends StatelessWidget {
     return HeroMode(
       enabled: !up,
       child: Offstage(
-        offstage: covered,
+        offstage: covered && !showsAround,
         child: TickerMode(
           enabled: !covered,
           child: ExcludeFocus(

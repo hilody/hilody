@@ -77,7 +77,11 @@ class _SoundBodyState extends ConsumerState<SoundBody> {
               padding: density.titlePadding,
               child: Semantics(
                 header: true,
-                child: Text(title, style: density.titleStyle(theme)),
+                child: kModalTitleRow(
+                  context,
+                  Text(title, style: density.titleStyle(theme)),
+                  compact: density.dense,
+                ),
               ),
             ),
             Flexible(

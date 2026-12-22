@@ -6,8 +6,10 @@ import '../anchored_panel_layout.dart' show KAnchorAlign;
 import '../k_anchored_panel.dart' show kAnchorRectOf, showKAnchoredPanel;
 import '../k_chip.dart';
 import '../k_gap.dart';
+import '../k_modal_title.dart';
 import '../k_sheet.dart';
 import '../picker_footer.dart';
+import '../picker_frame.dart';
 
 const double _panelWidth = 360;
 
@@ -94,7 +96,11 @@ class KStoreFilterBody extends StatelessWidget {
             KSpace.x6,
             KSpace.x2,
           ),
-          child: Text(title, style: text.titleMedium),
+          child: kModalTitleRow(
+            context,
+            Text(title, style: pickerTitleStyle(text, compact: raised)),
+            compact: raised,
+          ),
         ),
         Flexible(
           child: SingleChildScrollView(

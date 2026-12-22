@@ -71,7 +71,12 @@ void main() {
         await tester.ensureVisible(find.text(_row));
         await tester.tap(find.text(_row));
         await tester.pumpAndSettle();
-        await tester.tap(byIconButton('Close'));
+        if (size.width > 1200) {
+          await tester.tap(byIconButton('Close'));
+        } else {
+          expect(byIconButton('Close'), findsNothing);
+          await tester.binding.handlePopRoute();
+        }
         await tester.pumpAndSettle();
         expect(find.text('Fallback style ★'), findsNothing);
         await tester.tap(find.text(_row));

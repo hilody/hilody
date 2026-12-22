@@ -104,10 +104,7 @@ class _KFolderHeaderState extends State<KFolderHeader>
   @override
   void didUpdateWidget(KFolderHeader old) {
     super.didUpdateWidget(old);
-    if (!_canUp) {
-      _pulse.reset();
-      _hovered = false;
-    }
+    if (!_canUp) _pulse.reset();
   }
 
   @override
@@ -232,22 +229,26 @@ class _KFolderHeaderState extends State<KFolderHeader>
       onShowFocusHighlight: (v) {
         if (_ring != v) setState(() => _ring = v);
       },
-      onShowHoverHighlight: (v) {
-        if (_hovered != v && _canUp) setState(() => _hovered = v);
-      },
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: _canUp ? (_) => _pulse.press() : null,
-        onTapUp: _canUp ? (_) => _release() : null,
-        onTapCancel: _canUp ? _release : null,
-        onTap: widget.onUp,
-        onLongPress: jump == null
-            ? null
-            : () {
-                Feedback.forLongPress(context);
-                jump();
-              },
-        child: body,
+
+      // Not onShowHoverHighlight: it stays silent in a dialog opened with the
+      // mouse, where ModalFocusPolicy hides the focus highlight.
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: _canUp ? (_) => _pulse.press() : null,
+          onTapUp: _canUp ? (_) => _release() : null,
+          onTapCancel: _canUp ? _release : null,
+          onTap: widget.onUp,
+          onLongPress: jump == null
+              ? null
+              : () {
+                  Feedback.forLongPress(context);
+                  jump();
+                },
+          child: body,
+        ),
       ),
     );
 

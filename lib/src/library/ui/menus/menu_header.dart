@@ -48,19 +48,26 @@ class MenuHeaderView extends StatelessWidget {
               children: [
                 Text(
                   header.title,
-                  maxLines: header.fixedThreeLines ? 1 : 3,
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                if (header.fixedThreeLines) ...[
-                  _fixedLine(
-                    header.subtitle ?? '',
-                    textTheme.bodySmall?.copyWith(
+                _fixedLine(
+                  header.subtitle ?? '',
+                  textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                if (header.noteNames case (:final titles, :final total)?
+                    when titles.isNotEmpty)
+                  KPackedTitles(
+                    titles: titles,
+                    total: total,
+                    style: textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
-                  ),
+                  )
+                else
                   _fixedLine(
                     header.note ?? '',
                     textTheme.bodySmall?.copyWith(
@@ -69,28 +76,6 @@ class MenuHeaderView extends StatelessWidget {
                           : scheme.onSurfaceVariant,
                     ),
                   ),
-                ] else ...[
-                  if (header.subtitle != null && header.subtitle!.isNotEmpty)
-                    Text(
-                      header.subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  if (header.note != null && header.note!.isNotEmpty)
-                    Text(
-                      header.note!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: header.noteDanger
-                            ? scheme.error
-                            : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                ],
               ],
             ),
           ),
@@ -105,8 +90,8 @@ class MenuHeaderView extends StatelessWidget {
     );
   }
 
-  /// One reserved single-line slot for 3-line song headers; empty text still
-  /// occupies one line height and is excluded from semantics.
+  /// One reserved single-line slot; empty text still occupies one line height
+  /// and is excluded from semantics.
   Widget _fixedLine(String text, TextStyle? style) {
     final widget = Text(
       text,

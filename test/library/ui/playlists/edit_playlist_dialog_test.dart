@@ -709,6 +709,16 @@ void main() {
       expect(enabled(_description()), isFalse);
       expect(canTap(t, _save(l10n.playlistCoverChoose)), isFalse);
       expect(canTap(t, _save(l10n.playlistCoverAuto)), isFalse);
+      if (width > 1000) {
+        expect(
+          t
+              .widget<KIconButton>(
+                find.widgetWithIcon(KIconButton, KIcons.close),
+              )
+              .onPressed,
+          isNull,
+        );
+      }
 
       h.store.updateGate!.complete();
       await pumpLiveUntil(

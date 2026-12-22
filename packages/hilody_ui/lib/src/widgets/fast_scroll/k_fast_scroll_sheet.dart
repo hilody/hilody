@@ -2,10 +2,11 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../layout/large_text.dart';
 import '../../tokens/k_space.dart';
+import '../k_modal_title.dart';
 import '../k_sheet.dart';
 import '../picker_frame.dart';
-import '../../layout/large_text.dart';
 import 'k_fast_scroll_sections.dart';
 import 'k_fast_scroll_tile.dart';
 
@@ -105,9 +106,12 @@ class _JumpBody extends StatelessWidget {
         children: [
           Semantics(
             header: true,
-            child: Text(
-              texts.title,
-              style: pickerTitleStyle(theme.textTheme, compact: false),
+            child: kModalTitleRow(
+              context,
+              Text(
+                texts.title,
+                style: pickerTitleStyle(theme.textTheme, compact: false),
+              ),
             ),
           ),
           Text(texts.subtitle, style: pickerCaptionStyle(theme)),
