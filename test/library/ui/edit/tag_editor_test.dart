@@ -652,6 +652,45 @@ void main() {
     );
   });
 
+  testWidgets('the language is picked and saved as its code', (tester) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await tester.ensureVisible(find.text('Language'));
+    await tester.pump();
+    await tester.tap(find.text('Language'));
+    await _io(tester);
+    await tester.tap(find.text('Japanese'));
+    await _io(tester);
+    expect(find.text('Japanese · jpn'), findsOneWidget);
+    await _tapSave(tester, h);
+    expect(await _editsOf(tester, h, id), {TrackEditField.language: 'jpn'});
+  });
+
+  testWidgets('a plugin song has no track or disc fields', (tester) async {
+    final h = await pumpLibrary(tester);
+    final plugin = await addSource(
+      h.db,
+      kind: SourceKind.plugin,
+      name: 'Audius',
+    );
+    final id = await _add(tester, h, 'D7KyD', _song, sourceId: plugin);
+    // A plugin song is in the Library once the user added it.
+    await (h.db.update(h.db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(inLibrary: Value(1)),
+    );
+    await _open(tester, h, [id]);
+    expect(find.text('Edit song info'), findsOneWidget);
+    expect(find.byKey(const ValueKey(TrackEditField.trackNo)), findsNothing);
+    expect(find.byKey(const ValueKey(TrackEditField.discNo)), findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Saved in Hilody. The song on Audius is not changed.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('no editable song: a message and no screen', (tester) async {
     final h = await pumpLibrary(tester);
     await _open(tester, h, [999]);
