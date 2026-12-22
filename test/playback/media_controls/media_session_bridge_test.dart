@@ -254,6 +254,31 @@ void main() {
       },
     );
 
+    test('a renamed song reaches the controls without moving it', () async {
+      await make();
+      await h.play();
+      await settleAll();
+      h.engine.emit(EngineLoaded(h.loadedToken, const Duration(minutes: 3)));
+      await settleAll();
+      h.engine.tickPosition(const Duration(seconds: 42));
+      await settleAll();
+      final before = controls.updates.last;
+      final loads = h.engine.loads.length;
+      await h.db.customStatement(
+        "UPDATE tracks SET title = 'Renamed' WHERE id = ?",
+        [h.tracks.first.value],
+      );
+      bridge.tracksChanged();
+      await settleAll();
+      final (item, state) = controls.updates.last;
+      expect(item!.title, 'Renamed');
+      expect(item.id, before.$1!.id);
+      expect(state.position, const Duration(seconds: 42));
+      expect(state.playing, before.$2.playing);
+      expect(h.engine.loads, hasLength(loads));
+      expect(h.engine.commands.where((c) => c.startsWith('seek')), isEmpty);
+    });
+
     test('a speed that did not change publishes nothing', () async {
       await make();
       await h.play();
