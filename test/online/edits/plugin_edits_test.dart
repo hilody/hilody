@@ -197,6 +197,21 @@ void main() {
     );
   });
 
+  test('an artist without an id gives no other name its link', () async {
+    const line = 'Binz, Karik';
+    await seed(
+      card(
+        artist: line,
+        artists: const [
+          CardRef(name: 'Binz'),
+          CardRef(id: 'artist-2', name: 'Karik'),
+        ],
+      ),
+    );
+    await save({F.artist: 'Touliver'});
+    expect((await links()).artists.map((p) => p.place), [null]);
+  });
+
   test('a refreshed card keeps the edits and the plugin ids', () async {
     await seed();
     await save({

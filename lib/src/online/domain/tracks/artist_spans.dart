@@ -45,6 +45,13 @@ bool _isWhole(String text, int start, int end) =>
     _beforeName.hasMatch(text.substring(0, start)) &&
     _afterName.hasMatch(text.substring(end));
 
+/// As [_isWhole] for a name with an opening bracket after it: "Binz (feat. X)".
+bool _isBracketed(String text, int start, int end) =>
+    _beforeName.hasMatch(text.substring(0, start)) &&
+    _openBracket.matchAsPrefix(text, end) != null;
+
+final _openBracket = RegExp(r'\s*[(\[]');
+
 /// Cuts [text] (`tracks.artist`: every artist in one text) into spans, naming
 /// the spans that are the whole of one of [names], the stored artists in
 /// order.
@@ -103,7 +110,10 @@ List<ArtistSpan> splitEditedArtists(
     final name = RegExp(RegExp.escape(plugin[k]), caseSensitive: false);
     for (var at = 0; at < text.length; at++) {
       final end = name.matchAsPrefix(text, at)?.end;
-      if (end == null || !_isWhole(text, at, end)) continue;
+      if (end == null ||
+          !(_isWhole(text, at, end) || _isBracketed(text, at, end))) {
+        continue;
+      }
       if (linked.any((l) => at < l.end && l.start < end)) continue;
       linked.add((start: at, end: end, ref: k));
       break;
@@ -151,15 +161,40 @@ List<ArtistSpan> splitEditedArtists(
 typedef _Range = ({int start, int end});
 typedef _Link = ({int start, int end, int ref});
 
-/// What a taken name leaves at the edges of the text around it.
+/// What a taken name leaves at the start of the text after it: a joiner word,
+/// also inside an opening bracket, and separators.
 final _cutHead = RegExp(
-  '^(?:\\s+$_joiners(?=\\s))?[\\s,;、،·•，；＆)\\]]*',
+  '^(?:\\s+$_joiners(?=\\s)|\\s*[(\\[]\\s*(?:feat\\.?|ft\\.?|featuring|with)(?=\\s))?'
+  '[\\s,;、،·•，；＆(\\[)\\]]*',
   caseSensitive: false,
 );
-final _cutTail = RegExp(
-  '(?:\\s+$_joiners\\s+|[\\s,;、،·•，；＆(\\[])*\$',
-  caseSensitive: false,
-);
+final _separator = RegExp(r'[\s,;、،·•，；＆(\[]');
+final _lastJoiner = RegExp('\\s$_joiners\$', caseSensitive: false);
+
+/// Where [part] ends without the separators, joiner words and unopened closing
+/// bracket at its end.
+int _cutTail(String part) {
+  var end = part.length;
+  while (end > 0) {
+    final last = part[end - 1];
+    if (_separator.hasMatch(last)) {
+      end--;
+      if (last.trim().isNotEmpty) continue;
+      // A joiner stands between spaces; the longest one has nine letters.
+      final m = _lastJoiner.firstMatch(
+        part.substring(end > 10 ? end - 10 : 0, end),
+      );
+      if (m != null) end -= m[0]!.length;
+    } else if ((last == ')' && !part.contains('(')) ||
+        (last == ']' && !part.contains('['))) {
+      end--;
+    } else {
+      break;
+    }
+  }
+  return end;
+}
+
 final _comma = RegExp('\\s*[,，、،]\\s*');
 
 /// The parts of a library name from [start] to [end] that no [linked] plugin
@@ -186,7 +221,7 @@ Iterable<_Range> _uncut(
     if (to > from) {
       final at = from + _cutHead.matchAsPrefix(text.substring(from, to))!.end;
       final part = text.substring(at, to);
-      final end = at + _cutTail.firstMatch(part)!.start;
+      final end = at + _cutTail(part);
       if (end > at) yield (start: at, end: end);
     }
     from = next;

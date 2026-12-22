@@ -145,6 +145,14 @@ void main() {
     expect(splitArtistText(text, ['A', 'B']).map((s) => s.text).join(), text);
   });
 
+  test('a long run of spaces in an edited credit is cut at once', () {
+    final text = 'Binz, a${' ' * 3000}y';
+    final watch = Stopwatch()..start();
+    final spans = splitEditedArtists(text, [text], ['Binz', 'Karik']);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    expect(spans.map((s) => s.ref), [0, null, 1]);
+  });
+
   group('an edited credit', () {
     const ewf = ['Earth, Wind & Fire', 'AC/DC'];
     const two = ['Binz', 'Karik'];
@@ -213,6 +221,32 @@ void main() {
         ['[Binz]#0', ', ', '[X Japan]#1'],
       ),
       ('binz', ['binz'], two, ['[binz]#0']),
+      // A bracket after a plugin name.
+      (
+        'Binz (feat. X)',
+        ['Binz (feat. X)'],
+        ['Binz'],
+        ['[Binz]#0', ' (feat. X)'],
+      ),
+      (
+        'Binz, Karik [X]',
+        ['Binz, Karik [X]'],
+        two,
+        ['[Binz]#0', ', ', '[Karik]#1', ' [X]'],
+      ),
+      (
+        'Binz (feat. Karik VN)',
+        ['Binz (feat. Karik VN)'],
+        two,
+        ['[Binz]#0', ' (feat. ', '[Karik VN]#1', ')'],
+      ),
+      (
+        'Binz, Rik (Live)',
+        ['Binz, Rik (Live)'],
+        two,
+        ['[Binz]#0', ', ', '[Rik (Live)]#1'],
+      ),
+      ('A & Karik', ['A & Karik'], two, ['[A]#0', ' & ', '[Karik]#1']),
       ('A; B', ['A', 'B'], <String>[], ['A; B']),
     ]) {
       test(text, () {

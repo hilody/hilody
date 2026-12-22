@@ -876,6 +876,24 @@ void main() {
       });
     }
 
+    test('artist covers: an own album artist that goes away counts', () async {
+      final id = await add(
+        'd/1.flac',
+        const TagFields(
+          title: 'T',
+          artists: ['A'],
+          album: 'One',
+          albumArtists: ['A'],
+        ),
+      );
+      await artistCover('a');
+      final result = await service().save([
+        op(id, {F.artist: 'Z', F.album: null}),
+      ]);
+      expect(result.artistCoversMoved, isEmpty);
+      expect(await artistCoverOf('a'), 'c-a');
+    });
+
     test('artist covers: a rename in each table moves both', () async {
       final id = await add('d/1.flac', credit(['A'], ['C']));
       await artistCover('a');
