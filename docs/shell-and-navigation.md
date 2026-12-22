@@ -288,7 +288,7 @@ and `right_panel.dart` (`library.number_style` in
 | Key | Setting / Provider | Default / rules |
 |---|---|---|
 | `app.coverSeed` | `appCoverSeedSetting` / `appCoverSeedProvider` | `null` (internal ARGB `0..0xFFFFFFFF`, synced by `AppShell`) |
-| `app.color_source` | `appColorConfigSetting` / `appColorConfigProvider` | `AppColorKind.cover` (`cover`, `wallpaper`, `custom`), with `customLight`, `customDark`, `separateDark`; unreadable = default |
+| `app.color_source` | `appColorConfigSetting` / `appColorConfigProvider` | `AppColorKind.cover` (`cover`, `wallpaper`, `custom`), with `customLight`, `customDark`, `separateDark`, `lastImage` (the image source to go back to); unreadable = default |
 | `app.wallpaperSeed` | `appWallpaperSeedSetting` / `appWallpaperSeedProvider` | `null` (internal opaque ARGB, synced by `AppShell`) |
 | `app.theme` | `themeChoiceSetting` / `themeChoiceProvider` | `ThemeChoice.system` (`system`, `dark`, `light`) |
 | `app.language` | `appLanguageProvider` | Device locale (`vi`, `en`), fallback `en` |
