@@ -122,6 +122,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get downloadUnknown => 'Đang tải…';
 
   @override
+  String downloadPercent(int percent) {
+    return 'Đang tải $percent %';
+  }
+
+  @override
   String downloadRunning(int percent, String amount) {
     return 'Đang tải $percent % · $amount';
   }
@@ -9125,20 +9130,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pluginsPkgClose => 'Đóng';
 
   @override
-  String get pluginsPkgLoading => 'Đang tải và kiểm gói…';
+  String get pluginsPkgCheckingTitle => 'Đang kiểm gói…';
 
   @override
-  String pluginsPkgProgress(int done, int total) {
-    return '$done / $total KB · kiểm plugin.json, tên tệp, host, script';
-  }
-
-  @override
-  String pluginsPkgProgressUnknown(int done) {
-    return '$done KB · kiểm plugin.json, tên tệp, host, script';
-  }
-
-  @override
-  String get pluginsPkgChecking => 'Kiểm plugin.json, tên tệp, host, script';
+  String get pluginsPkgChecking =>
+      'Kiểm tên tệp, trang được phép truy cập và script';
 
   @override
   String pluginsPkgInstallTitle(String name) {

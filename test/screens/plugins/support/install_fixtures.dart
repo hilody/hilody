@@ -61,6 +61,11 @@ class FakeInstallOps implements InstallOps {
   /// Answers every prepare call; replace per test.
   Future<Prepared> Function() onPrepare = () async => Ok(heldOf());
   final prepared = <String>[];
+
+  /// Set to drive the progress of the next prepare calls and to see whether
+  /// they were cancelled.
+  Stream<PrepareProgress> progress = const Stream.empty();
+  final cancels = <CancelToken>[];
   final discarded = <String>[];
   final installed = <String>[];
   final removed = <String>[];
@@ -92,7 +97,8 @@ class FakeInstallOps implements InstallOps {
 
   PrepareOperation _op(String what) {
     prepared.add(what);
-    return PrepareOperation(CancelToken(), const Stream.empty(), onPrepare());
+    cancels.add(CancelToken());
+    return PrepareOperation(cancels.last, progress, onPrepare());
   }
 
   @override

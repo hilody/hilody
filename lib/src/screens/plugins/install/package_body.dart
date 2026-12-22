@@ -14,9 +14,16 @@ import 'source_card.dart';
 
 /// The scrolling body of the install / update screen, by phase.
 class PackageBody extends StatelessWidget {
-  const PackageBody({super.key, required this.controller});
+  const PackageBody({
+    super.key,
+    required this.controller,
+    required this.onCancel,
+  });
 
   final PackageController controller;
+
+  /// Leaves the screen while the package is still on its way.
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +52,15 @@ class PackageBody extends StatelessWidget {
             message: l10n.pluginsFreeStreamingLimit(freeStreamingLimit),
           ),
         if (c.phase == PackagePhase.loading)
-          InstallProgress(progress: c.progress),
+          InstallProgress(
+            progress: c.progress,
+            file: c.subject.isFile,
+            checkLine: l10n.pluginsPkgChecking,
+            cancelLabel: c.subject.named
+                ? l10n.downloadCancel(c.subject.name)
+                : l10n.pluginsCancel,
+            onCancel: onCancel,
+          ),
         if (c.phase == PackagePhase.failed)
           PackageErrorBand(
             prepareFailure: c.prepareFailure,

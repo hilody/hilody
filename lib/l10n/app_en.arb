@@ -46,6 +46,14 @@
   "appDbRefusedCopied": "Technical details copied.",
   "downloadWaiting": "Waiting…",
   "downloadUnknown": "Downloading…",
+  "downloadPercent": "Downloading {percent} %",
+  "@downloadPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
   "downloadRunning": "Downloading {percent} % · {amount}",
   "@downloadRunning": {
     "placeholders": {
@@ -6571,27 +6579,8 @@
   },
   "pluginsRootAlertLabel": "A plugin has a problem or an update needs review",
   "pluginsPkgClose": "Close",
-  "pluginsPkgLoading": "Loading and checking the package…",
-  "pluginsPkgProgress": "{done} / {total} KB · checking plugin.json, file names, hosts, scripts",
-  "@pluginsPkgProgress": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgProgressUnknown": "{done} KB · checking plugin.json, file names, hosts, scripts",
-  "@pluginsPkgProgressUnknown": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      }
-    }
-  },
-  "pluginsPkgChecking": "Checking plugin.json, file names, hosts, scripts",
+  "pluginsPkgCheckingTitle": "Checking the package…",
+  "pluginsPkgChecking": "Checking file names, allowed sites and scripts",
   "pluginsPkgInstallTitle": "Install {name}?",
   "@pluginsPkgInstallTitle": {
     "placeholders": {
