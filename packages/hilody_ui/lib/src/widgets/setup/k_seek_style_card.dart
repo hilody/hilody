@@ -27,7 +27,8 @@ const double _ringOffset = 2;
 /// wraps freely.
 ///
 /// With [fullPicture] the seek style look draws the picture as wide as the
-/// card, with no well and no ⚙.
+/// card, with no well and no ⚙, on `surface` with an `outlineVariant` border
+/// while not chosen.
 ///
 /// A card that is not [enabled] is dimmed, cannot be tapped or focused, and its
 /// [caption] says why.
@@ -241,7 +242,9 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                         decoration: ShapeDecoration(
                           color: Color.alphaBlend(
                             scheme.onSurface.withValues(alpha: overlay),
-                            widget.customisable
+                            // A full picture card sits in a sheet of
+                            // `surfaceContainerLow`: it needs its own edge.
+                            widget.customisable && !widget.fullPicture
                                 ? scheme.surfaceContainerLow
                                 : scheme.surface,
                           ),
@@ -252,7 +255,7 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                                   ? scheme.primary
                                   : widget.unreadable
                                   ? scheme.error.withValues(alpha: 0.55)
-                                  : widget.customisable
+                                  : widget.customisable && !widget.fullPicture
                                   ? const Color(0x00000000)
                                   : scheme.outlineVariant,
                               width: selected || widget.customisable ? 2 : 1,

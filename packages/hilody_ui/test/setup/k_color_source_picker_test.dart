@@ -103,6 +103,15 @@ Future<_State> _open(
   return s;
 }
 
+/// The frame of the card titled [title].
+ShapeDecoration _shape(WidgetTester tester, String title) => tester
+    .widgetList<DecoratedBox>(
+      find.ancestor(of: find.text(title), matching: find.byType(DecoratedBox)),
+    )
+    .map((b) => b.decoration)
+    .whereType<ShapeDecoration>()
+    .first;
+
 SemanticsFlags _flags(WidgetTester tester, Pattern label) =>
     tester.getSemantics(find.bySemanticsLabel(label)).flagsCollection;
 
@@ -161,6 +170,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(s.log, ['wallpaper']);
     expect(_flags(tester, 'Hình nền máy').isSelected, Tristate.isTrue);
+  });
+
+  testWidgets('a card that is not chosen keeps an edge and its own fill', (
+    tester,
+  ) async {
+    await _open(tester);
+    final other = _shape(tester, 'Hình nền máy');
+    final scheme = Theme.of(tester.element(find.text('Ảnh bìa'))).colorScheme;
+    final side = (other.shape as RoundedRectangleBorder).side;
+    expect(other.color, scheme.surface);
+    expect(side.color, scheme.outlineVariant);
+    expect(side.width, 2);
+    final chosen = _shape(tester, 'Ảnh bìa').shape as RoundedRectangleBorder;
+    expect(chosen.side.color, scheme.primary);
   });
 
   testWidgets('the tab already shown keeps the wallpaper choice', (
