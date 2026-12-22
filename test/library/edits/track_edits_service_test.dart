@@ -1,4 +1,12 @@
-import 'package:drift/drift.dart' show OrderingTerm, Value, Variable;
+import 'package:drift/drift.dart'
+    show
+        ApplyInterceptor,
+        OrderingTerm,
+        QueryExecutor,
+        QueryInterceptor,
+        Value,
+        Variable;
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/library/data/edits/track_edits_service.dart';
@@ -21,6 +29,20 @@ import '../../database/support/test_db.dart';
 import '../scan/support/scan_fixtures.dart';
 
 typedef F = TrackEditField;
+
+class _ArtistUseReads extends QueryInterceptor {
+  int count = 0;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    if (statement.startsWith('SELECT 1 FROM track_artists')) count++;
+    return executor.runSelect(statement, args);
+  }
+}
 
 void main() {
   late AppDatabase db;
@@ -711,6 +733,20 @@ void main() {
       ]);
       expect(result.artistCoversKept, {ArtistKey('a')});
       expect(await artistCoverOf('a'), 'c-a');
+    });
+
+    test('names without a cover are not looked up', () async {
+      await db.close();
+      final reads = _ArtistUseReads();
+      db = AppDatabase(
+        NativeDatabase.memory(setup: configureConnection).interceptWith(reads),
+      );
+      folder = await addScanFolder(db);
+      final a = await add('d/1.flac', credit(['A', 'B'], ['C']));
+      await service().save([
+        op(a, {F.artist: 'Z', F.composer: null}),
+      ]);
+      expect(reads.count, 0);
     });
 
     test('a failed regrouping still reports the saved songs', () async {

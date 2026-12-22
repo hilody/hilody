@@ -166,6 +166,9 @@ class EditedCoverKeys {
     for (final e in artistTargets.entries) {
       if (e.value.any((to) => (sources[to] ?? 0) > 1)) e.value.add(null);
     }
+    // Only names with a cover matter; the others need no look at their songs.
+    final covered = await _covers(db, CustomCoverKinds.artist);
+    artistTargets.removeWhere((old, _) => !covered.containsKey(old.encode()));
     for (final old in artistTargets.keys.toList()) {
       if (await _artistInUse(db, old.key)) artistTargets.remove(old);
     }
@@ -196,6 +199,18 @@ Future<bool> _artistInUse(AppDatabase db, String key) async {
   return rows.isNotEmpty;
 }
 
+/// The custom covers of [kind]: cover key by item key.
+Future<Map<String, String>> _covers(AppDatabase db, String kind) async => {
+  for (final r
+      in await db
+          .customSelect(
+            'SELECT item_key, cover_key FROM custom_covers WHERE kind = ?',
+            variables: [Variable.withString(kind)],
+          )
+          .get())
+    r.read<String>('item_key'): r.read<String>('cover_key'),
+};
+
 Future<({Map<K, K> moved, Set<K> kept})> _move<K extends Object>(
   AppDatabase db,
   String kind,
@@ -205,16 +220,7 @@ Future<({Map<K, K> moved, Set<K> kept})> _move<K extends Object>(
   final moved = <K, K>{};
   final kept = <K>{};
   if (targets.isEmpty) return (moved: moved, kept: kept);
-  final covers = {
-    for (final r
-        in await db
-            .customSelect(
-              'SELECT item_key, cover_key FROM custom_covers WHERE kind = ?',
-              variables: [Variable.withString(kind)],
-            )
-            .get())
-      r.read<String>('item_key'): r.read<String>('cover_key'),
-  };
+  final covers = await _covers(db, kind);
   final wanted = <K, K>{};
   for (final e in targets.entries) {
     if (!covers.containsKey(encode(e.key))) continue;
