@@ -191,7 +191,7 @@ Future<List<QueryRow>> _rows(
         .customSelect(
           'SELECT id, lib, album, album_artist, album_artist_key, '
           'album_title_key, album_base_artist_key, album_base_title_key, '
-          'year, duration_ms, cover_key, mb_album_id, dup_hidden FROM tracks '
+          'year, duration_ms, cover_key, mb_album_id FROM tracks '
           'WHERE $column IN (${List.filled(part.length, '?').join(', ')}) '
           'ORDER BY id',
           variables: [for (final v in part) Variable<Object>(v)],
@@ -224,12 +224,6 @@ Future<AlbumCandidate> _candidate(
   AlbumKey key,
   List<QueryRow> rows,
 ) async {
-  // Hidden duplicates are not on the album page.
-  final shown = [
-    for (final r in rows)
-      if (r.read<int>('dup_hidden') == 0) r,
-  ];
-  if (shown.isNotEmpty) rows = shown;
   final first = rows.first;
   final id = first.read<int>('id');
   final owners = await readTrackNames(db, TrackNameTable.albumArtists, [id]);

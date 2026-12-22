@@ -1083,11 +1083,7 @@ void main() {
         final a = await add('a/1.flac', song('1', id: 'm1', year: 2001));
         final a2 = await add('a/2.flac', song('2', id: 'm1'));
         final c = await add('c/3.flac', song('3', id: 'm3'));
-        final hidden = await add('e/5.flac', song('5', id: 'm1'));
         final b = await add('b/4.flac', song('4', album: 'Other'));
-        await db.customStatement(
-          'UPDATE tracks SET dup_hidden = 1 WHERE id = $hidden',
-        );
         await passes();
         final split = await keys([a, a2, c]);
         expect(split.toSet(), hasLength(2));
