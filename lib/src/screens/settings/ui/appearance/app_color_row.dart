@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
+import '../../../../media/domain/track_id.dart';
 import '../../../../media/domain/track_info.dart';
 import '../../../../platform/domain/system_accent.dart';
 import '../../../../platform/state/app_wallpaper_seed.dart';
@@ -79,7 +80,7 @@ class _AppColorPicker extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final config = ref.watch(appColorConfigProvider);
     final notifier = ref.read(appColorConfigProvider.notifier);
-    final track = _playingTrack(ref);
+    final (:id, :track) = _playing(ref);
     final art = track == null ? null : TrackArt.of(track);
     final accent = ref.watch(systemAccentProvider);
     final wallpaper = switch (accent) {
@@ -117,7 +118,9 @@ class _AppColorPicker extends ConsumerWidget {
               dimension: 160,
               radius: BorderRadius.zero,
             ),
-      coverCaption: track?.title ?? l10n.settingsAppearanceColorNoTrack,
+      coverCaption: id == null
+          ? l10n.settingsAppearanceColorNoTrack
+          : track?.title,
       coverSeed: Color(ref.watch(appCoverSeedProvider) ?? hilodySeedArgb),
       wallpaperSeed: wallpaper == null ? null : Color(wallpaper),
       wallpaperCaption: appWallpaperCaption(
@@ -134,12 +137,15 @@ class _AppColorPicker extends ConsumerWidget {
     );
   }
 
-  /// The playing track. Null until the player is ready: reading it earlier
-  /// would create the player during a build.
-  TrackInfo? _playingTrack(WidgetRef ref) {
-    if (!ref.watch(playerReadyProvider)) return null;
+  /// The playing track, its info null while it loads. No id until the player
+  /// is ready: reading it earlier would create the player during a build.
+  ({TrackId? id, TrackInfo? track}) _playing(WidgetRef ref) {
+    if (!ref.watch(playerReadyProvider)) return (id: null, track: null);
     final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
-    return id == null ? null : ref.watch(trackInfoProvider(id)).value;
+    return (
+      id: id,
+      track: id == null ? null : ref.watch(trackInfoProvider(id)).value,
+    );
   }
 
   /// The colour dialog for one box; linked boxes share the light colour.

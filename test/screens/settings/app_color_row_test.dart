@@ -242,6 +242,27 @@ void main() {
     expect(_config(h).customLight, _green);
   });
 
+  testWidgets('a playing track whose info is still loading is not called '
+      'nothing', (tester) async {
+    const id = TrackId(1);
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.appearance,
+      size: const Size(400, 1800),
+      overrides: [
+        playerReadyProvider.overrideWithValue(true),
+        nowPlayingProvider.overrideWith(
+          (ref) => Stream.value(const NowPlaying(entryId: 1, trackId: id)),
+        ),
+        trackInfoProvider(id).overrideWith((ref) => const Stream.empty()),
+      ],
+    );
+    await tester.tap(find.text('Color'));
+    await tester.pumpAndSettle();
+    expect(_picker(tester).coverCaption, isNull);
+    expect(find.text('Nothing playing · default color'), findsNothing);
+  });
+
   testWidgets('the playing track: its title on the card, its colours and the '
       'wallpaper in the dialog', (tester) async {
     const id = TrackId(1);

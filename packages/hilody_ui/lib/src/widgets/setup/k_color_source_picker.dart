@@ -54,7 +54,9 @@ class KColorSourcePicker extends StatelessWidget {
 
   /// The playing cover (see [KColorCoverPreview.cover]); null shows the logo.
   final Widget? cover;
-  final String coverCaption;
+
+  /// Null while the playing track's name is not known yet.
+  final String? coverCaption;
   final Color coverSeed;
 
   /// What the wallpaper card says; the reason when [wallpaperSeed] is null.
