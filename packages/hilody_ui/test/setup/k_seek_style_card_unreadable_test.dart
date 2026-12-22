@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +91,14 @@ void main() {
         ),
       ),
     );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    // The focus is on it (Enter runs its action), the choice is not.
+    expect(chosen, isEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(reopened, [1]);
+    reopened.clear();
     // A tap on the unreadable card opens its sheet, never chooses it.
     await tester.tap(find.text('Kiểu 1'));
     expect(chosen, isEmpty);

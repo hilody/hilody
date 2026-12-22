@@ -35,6 +35,8 @@ class KPreviewOption<T> {
     this.status,
     this.caption,
     this.customisable = true,
+    this.fullPicture = false,
+    this.enabled = true,
     this.fallback = false,
     this.fallbackLabel,
     this.selectedHint,
@@ -74,6 +76,14 @@ class KPreviewOption<T> {
   /// Tapping the chosen card again opens its options (the seek style page).
   /// False is a plain preview choice: see [KSeekStyleCard.customisable].
   final bool customisable;
+
+  /// See [KSeekStyleCard.fullPicture].
+  final bool fullPicture;
+
+  /// False: the choice is not available here. The card is never shown as
+  /// chosen, cannot be tapped, takes no focus and the arrow keys step over it;
+  /// [caption] says why.
+  final bool enabled;
   final bool fallback;
   final String? fallbackLabel;
   final String? selectedHint;
@@ -142,7 +152,9 @@ class KPreviewCardGroup<T> extends StatefulWidget {
   }
 
   final List<KPreviewOption<T>> options;
-  final T selected;
+
+  /// Null when nothing is chosen.
+  final T? selected;
   final ValueChanged<T> onChanged;
 
   /// The arrow keys move the choice with the focus. False: they only move the
@@ -222,7 +234,10 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
     }
     final focused = _nodes.indexWhere((n) => n.hasPrimaryFocus);
     if (focused < 0) return KeyEventResult.ignored;
-    final next = focused + step;
+    var next = focused + step;
+    while (next >= 0 && next < _nodes.length && !widget.options[next].enabled) {
+      next += step;
+    }
     if (next < 0 || next >= _nodes.length) return KeyEventResult.handled;
     _nodes[next].requestFocus();
     // Where the arrows only move focus (a picker), the card they reach is
@@ -247,13 +262,15 @@ class _KPreviewCardGroupState<T> extends State<KPreviewCardGroup<T>> {
 
   Widget _card(int i) {
     final option = widget.options[i];
-    final selected = option.value == widget.selected;
+    final selected = option.enabled && option.value == widget.selected;
     return KSeekStyleCard(
       preview: option.preview,
       title: option.title,
       status: option.status,
       caption: option.caption,
       customisable: option.customisable,
+      fullPicture: option.fullPicture,
+      enabled: option.enabled,
       focusNode: _nodes[i],
       selected: selected,
       fallback: option.fallback,

@@ -7,9 +7,11 @@ import '../../layout/form_factor.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
+import '../../theme/k_row_colors.dart';
 import '../../tokens/k_space.dart';
 import '../k_check_mark.dart';
 import '../k_gap.dart';
+import '../k_row_fade.dart';
 import 'k_seek_style_card_parts.dart';
 
 /// Gap under the preview well (the mockup's 6 px; the scale has no 6).
@@ -31,6 +33,8 @@ class SeekStyleCardBody extends StatelessWidget {
     this.caption,
     this.customisable = true,
     required this.fallback,
+    this.fullPicture = false,
+    this.enabled = true,
     this.unreadable = false,
     this.retryLabel,
     this.onRetry,
@@ -44,6 +48,13 @@ class SeekStyleCardBody extends StatelessWidget {
 
   /// See [KSeekStyleCard.customisable].
   final bool customisable;
+
+  /// See [KSeekStyleCard.fullPicture].
+  final bool fullPicture;
+
+  /// False: dimmed, as a disabled row is (opaque ink for the words, the
+  /// picture at half).
+  final bool enabled;
 
   final bool fallback;
 
@@ -62,9 +73,16 @@ class SeekStyleCardBody extends StatelessWidget {
     final animate = !MediaQuery.disableAnimationsOf(context);
     final titleStyle = text.bodyLarge!.copyWith(
       fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+      color: enabled
+          ? null
+          : KRowColors.disabledTitle(scheme, scheme.brightness),
     );
     final captionStyle = text.bodySmall!.copyWith(
-      color: unreadable ? scheme.error : scheme.onSurfaceVariant,
+      color: !enabled
+          ? KRowColors.disabledSubtitle(scheme, scheme.brightness)
+          : unreadable
+          ? scheme.error
+          : scheme.onSurfaceVariant,
     );
     final statusStyle = text.bodySmall!.copyWith(
       color: unreadable ? scheme.error : scheme.primary,
@@ -101,8 +119,10 @@ class SeekStyleCardBody extends StatelessWidget {
         children: [
           // The well: a lighter inset box the picture sits in. The plain look
           // has none: its picture lies directly on the card.
-          if (!customisable)
-            ExcludeSemantics(child: preview)
+          if (!customisable || fullPicture)
+            ExcludeSemantics(
+              child: KRowFade(off: !enabled, child: preview),
+            )
           else
             ExcludeSemantics(
               child: DecoratedBox(
@@ -164,7 +184,7 @@ class SeekStyleCardBody extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (selected) const SeekStyleOptionsMark(),
+                  if (selected && !fullPicture) const SeekStyleOptionsMark(),
                 ],
               ),
             )

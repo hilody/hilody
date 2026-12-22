@@ -26,6 +26,12 @@ const double _ringOffset = 2;
 /// name line, a 1 px `outlineVariant` border while not chosen, and a name that
 /// wraps freely.
 ///
+/// With [fullPicture] the seek style look draws the picture as wide as the
+/// card, with no well and no ⚙.
+///
+/// A card that is not [enabled] is dimmed, cannot be tapped or focused, and its
+/// [caption] says why.
+///
 /// An [unreadable] card keeps its place in the grid and looks like the others
 /// except for the error border, tile and caption.
 ///
@@ -43,6 +49,8 @@ class KSeekStyleCard extends StatefulWidget {
     this.status,
     this.caption,
     this.customisable = true,
+    this.fullPicture = false,
+    this.enabled = true,
     this.focusNode,
     this.fallback = false,
     this.fallbackLabel,
@@ -91,6 +99,13 @@ class KSeekStyleCard extends StatefulWidget {
   /// [KCheckMark] at the end of the name line, a 1 px `outlineVariant` border
   /// while not chosen (2 px `primary` and a bold name when chosen).
   final bool customisable;
+
+  /// The preview is a picture that fills the card's width: no well around it
+  /// and no ⚙ on the chosen card (it has no options).
+  final bool fullPicture;
+
+  /// False: a choice that is not available here.
+  final bool enabled;
 
   /// Tap, Enter or Space on the card.
   final VoidCallback onTap;
@@ -164,12 +179,14 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final selected = widget.selected;
+    final enabled = widget.enabled;
     final overlay = _pressed ? 0.10 : (_hovered ? 0.08 : 0.0);
     return Semantics(
       container: true,
       selected: selected,
+      enabled: enabled ? null : false,
       inMutuallyExclusiveGroup: true,
-      focusable: true,
+      focusable: enabled,
       focused: _node.hasPrimaryFocus,
       label: widget.title,
       hint: [
@@ -178,8 +195,8 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
         if (widget.status != null) widget.status!,
         if (widget.caption != null) widget.caption!,
       ].join('. '),
-      onTap: widget.onTap,
-      onLongPress: widget.onLongPress,
+      onTap: enabled ? widget.onTap : null,
+      onLongPress: enabled ? widget.onLongPress : null,
       // The ring is a sibling, not a wrapper: it appears and disappears with
       // focus without rebuilding the card body.
       child: Stack(
@@ -187,8 +204,8 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
         clipBehavior: Clip.none,
         children: [
           MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hovered = true),
+            cursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
+            onEnter: enabled ? (_) => setState(() => _hovered = true) : null,
             onExit: (_) => setState(() => _hovered = false),
             child: KIconButtonScope(
               child: Actions(
@@ -204,13 +221,16 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                 child: FocusTraversalGroup(
                   child: Focus(
                     focusNode: _node,
+                    canRequestFocus: enabled,
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTapDown: (_) => setState(() => _pressed = true),
+                      onTapDown: enabled
+                          ? (_) => setState(() => _pressed = true)
+                          : null,
                       onTapUp: (_) => setState(() => _pressed = false),
                       onTapCancel: () => setState(() => _pressed = false),
-                      onTap: widget.onTap,
-                      onLongPress: widget.onLongPress == null
+                      onTap: enabled ? widget.onTap : null,
+                      onLongPress: !enabled || widget.onLongPress == null
                           ? null
                           : () {
                               setState(() => _pressed = false);
@@ -245,6 +265,8 @@ class _KSeekStyleCardState extends State<KSeekStyleCard> {
                           status: widget.status,
                           caption: widget.caption,
                           customisable: widget.customisable,
+                          fullPicture: widget.fullPicture,
+                          enabled: enabled,
                           selected: selected,
                           fallback: widget.fallback,
                           unreadable: widget.unreadable,
