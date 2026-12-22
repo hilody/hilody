@@ -145,17 +145,84 @@ void main() {
     expect(splitArtistText(text, ['A', 'B']).map((s) => s.text).join(), text);
   });
 
-  test('names of an edited credit find their plugin artists', () {
-    for (final (shows, plugin, wanted) in [
-      (['Ed'], ['Ed Sheeran'], [0]),
-      (['Binz', 'Karik VN'], ['Binz', 'Karik'], [0, 1]),
-      (['Binz', 'Touliver'], ['Binz'], [0, null]),
-      (['Touliver'], ['Binz', 'Karik'], [null]),
-      (['Binz'], ['Binz', 'Karik'], [0]),
-      (['karik', 'Binz'], ['Binz', 'Karik'], [1, 0]),
-      (['A', 'B'], <String>[], [null, null]),
+  group('an edited credit', () {
+    const ewf = ['Earth, Wind & Fire', 'AC/DC'];
+    const two = ['Binz', 'Karik'];
+    // Text, the library's split of it, the plugin names, the expected spans.
+    for (final (text, shows, plugin, wanted) in [
+      (
+        'Earth, Wind & Fire, AC/DC feat. X',
+        ['Earth, Wind & Fire, AC/DC', 'X'],
+        ewf,
+        ['[Earth, Wind & Fire]#0', ', ', '[AC/DC]#1', ' feat. X'],
+      ),
+      (
+        'Earth, Wind & Fire, AC/DC, X',
+        ['Earth, Wind & Fire, AC/DC, X'],
+        ewf,
+        ['[Earth, Wind & Fire]#0', ', ', '[AC/DC]#1', ', X'],
+      ),
+      (
+        'Earth, Wind & Fire, AC/DC',
+        ['Earth, Wind & Fire, AC/DC'],
+        ewf,
+        ['[Earth, Wind & Fire]#0', ', ', '[AC/DC]#1'],
+      ),
+      (
+        'Earth, Wind & Fire, ACDC',
+        ['Earth, Wind & Fire, ACDC'],
+        ewf,
+        ['[Earth, Wind & Fire]#0', ', ', '[ACDC]#1'],
+      ),
+      ('Ed', ['Ed'], ['Ed Sheeran'], ['[Ed]#0']),
+      (
+        'Binz, Karik VN',
+        ['Binz, Karik VN'],
+        two,
+        ['[Binz]#0', ', ', '[Karik VN]#1'],
+      ),
+      (
+        'Binz, Touliver',
+        ['Binz, Touliver'],
+        ['Binz'],
+        ['[Binz]#0', ', Touliver'],
+      ),
+      ('Touliver', ['Touliver'], two, ['Touliver']),
+      ('Binz', ['Binz'], two, ['[Binz]#0']),
+      ('Karik, Binz', ['Karik, Binz'], two, ['[Karik]#1', ', ', '[Binz]#0']),
+      (
+        'Simon & Garfunkel',
+        ['Simon & Garfunkel'],
+        ['Binz'],
+        ['[Simon & Garfunkel]#0'],
+      ),
+      // Two new names for two artists, cut at the comma.
+      ('A, B', ['A, B'], two, ['[A]#0', ', ', '[B]#1']),
+      // The longer name is not broken by the shorter one.
+      (
+        'Earth, Wind & Fire',
+        ['Earth, Wind & Fire'],
+        ['Earth', 'Earth, Wind & Fire'],
+        ['[Earth, Wind & Fire]#1'],
+      ),
+      // A joiner letter that starts a new name stays in it.
+      (
+        'Binz, X Japan',
+        ['Binz, X Japan'],
+        two,
+        ['[Binz]#0', ', ', '[X Japan]#1'],
+      ),
+      ('binz', ['binz'], two, ['[binz]#0']),
+      ('A; B', ['A', 'B'], <String>[], ['A; B']),
     ]) {
-      expect(matchEditedArtists(shows, plugin), wanted, reason: '$shows');
+      test(text, () {
+        final spans = splitEditedArtists(text, shows, plugin);
+        expect([
+          for (final s in spans)
+            s.ref == null ? s.text : '[${s.text}]#${s.ref}',
+        ], wanted);
+        expect(spans.map((s) => s.text).join(), text);
+      });
     }
   });
 }

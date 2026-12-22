@@ -37,15 +37,20 @@ OnlineSongLinks composeSongLinks({
   final album = song.albumName;
   final albumRef = refs.album;
   final linkable = open && hasArtistPage && refs.artists.isNotEmpty;
-  // The ids each name in the text opens. An edited credit no longer has the
-  // plugin's names, so it is matched against them.
-  final names = edited?.shows ?? [for (final a in refs.artists) a.name];
-  final spans = splitArtistText(text, linkable ? names : const []);
+  // An edited credit no longer has just the plugin's names; without the
+  // recorded originals the artists with ids are all that is known.
+  final names = !linkable
+      ? const <String>[]
+      : edited?.original ?? [for (final a in refs.artists) a.name];
+  final spans = edited == null
+      ? splitArtistText(text, names)
+      : splitEditedArtists(text, linkable ? edited.shows : const [], names);
+  final byName = {for (final a in refs.artists.reversed) groupKey(a.name): a.id};
   final ids = !linkable
       ? const <String?>[]
       : edited == null
       ? [for (final a in refs.artists) a.id]
-      : _editedIds(edited, refs.artists);
+      : [for (final n in names) byName[groupKey(n)]];
   return OnlineSongLinks(
     artists: [
       for (final s in spans)
@@ -77,17 +82,6 @@ OnlineSongLinks composeSongLinks({
       liveRule: liveRule,
     ),
   );
-}
-
-/// The plugin id behind each name of an edited credit. Without the recorded
-/// original names, the artists with ids are all that is known.
-List<String?> _editedIds(EditedArtists edited, List<RefEntry> refs) {
-  final plugin = edited.original ?? [for (final a in refs) a.name];
-  final ids = {for (final a in refs.reversed) groupKey(a.name): a.id};
-  return [
-    for (final k in matchEditedArtists(edited.shows, plugin))
-      k == null ? null : ids[groupKey(plugin[k])],
-  ];
 }
 
 /// The stored web [url] when it may be shown, else null; always under the

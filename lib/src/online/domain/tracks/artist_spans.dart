@@ -41,6 +41,10 @@ final _afterName = RegExp(
   caseSensitive: false,
 );
 
+bool _isWhole(String text, int start, int end) =>
+    _beforeName.hasMatch(text.substring(0, start)) &&
+    _afterName.hasMatch(text.substring(end));
+
 /// Cuts [text] (`tracks.artist`: every artist in one text) into spans, naming
 /// the spans that are the whole of one of [names], the stored artists in
 /// order.
@@ -64,9 +68,7 @@ List<ArtistSpan> splitArtistText(String text, List<String> names) {
     final name = names[k];
     if (name.isEmpty) return plain;
     var at = text.indexOf(name, cursor);
-    while (at >= 0 &&
-        !(_beforeName.hasMatch(text.substring(0, at)) &&
-            _afterName.hasMatch(text.substring(at + name.length)))) {
+    while (at >= 0 && !_isWhole(text, at, at + name.length)) {
       at = text.indexOf(name, at + 1);
     }
     if (at < 0) return plain;
@@ -78,27 +80,158 @@ List<ArtistSpan> splitArtistText(String text, List<String> names) {
   return spans;
 }
 
-/// Which plugin artist each name of an edited credit still stands for, as an
-/// index into [plugin]; null for plain text. A name equal to a plugin name
-/// keeps that artist. The other names take the other artists in order, only
-/// when there are as many of each.
-List<int?> matchEditedArtists(List<String> shows, List<String> plugin) {
-  final left = [for (var k = 0; k < plugin.length; k++) k];
-  final out = List<int?>.filled(shows.length, null);
-  final unmatched = <int>[];
-  for (var i = 0; i < shows.length; i++) {
-    final key = groupKey(shows[i]);
-    final at = left.indexWhere((k) => groupKey(plugin[k]) == key);
+/// Cuts an edited credit [text] into spans; [ArtistSpan.ref] is the index of
+/// the [plugin] name a span still stands for. [shows] are the names the
+/// library split [text] into.
+///
+/// A plugin name still standing whole in [text] keeps its artist: plugins join
+/// names with ", ", on which the library does not split. What is left are the
+/// new names, taken as the library split them, else also cut at commas. They
+/// take the other artists in order, only when there are as many of each.
+List<ArtistSpan> splitEditedArtists(
+  String text,
+  List<String> shows,
+  List<String> plugin,
+) {
+  if (text.isEmpty) return const [];
+  final linked = <_Link>[];
+  // Longest first, so a shorter name never breaks a longer one.
+  final byLength = [for (var k = 0; k < plugin.length; k++) k]
+    ..sort((a, b) => plugin[b].length.compareTo(plugin[a].length));
+  for (final k in byLength) {
+    if (plugin[k].isEmpty) continue;
+    final name = RegExp(RegExp.escape(plugin[k]), caseSensitive: false);
+    for (var at = 0; at < text.length; at++) {
+      final end = name.matchAsPrefix(text, at)?.end;
+      if (end == null || !_isWhole(text, at, end)) continue;
+      if (linked.any((l) => at < l.end && l.start < end)) continue;
+      linked.add((start: at, end: end, ref: k));
+      break;
+    }
+  }
+
+  final fresh = <_Range>[];
+  var at = 0;
+  for (final s in splitArtistText(text, shows)) {
+    final start = at;
+    at += s.text.length;
+    if (s.ref != null) fresh.addAll(_uncut(text, start, at, linked));
+  }
+  final left = [
+    for (var k = 0; k < plugin.length; k++)
+      if (!linked.any((l) => l.ref == k)) k,
+  ];
+  var added = _match(text, fresh, left, plugin);
+  if (!added.complete) {
+    final cut = _match(
+      text,
+      [for (final r in fresh) ..._atCommas(text, r)],
+      left,
+      plugin,
+    );
+    if (cut.complete) added = cut;
+  }
+
+  final spans = <ArtistSpan>[];
+  var cursor = 0;
+  for (final l in [
+    ...linked,
+    ...added.links,
+  ]..sort((a, b) => a.start.compareTo(b.start))) {
+    if (l.start > cursor) {
+      spans.add(ArtistSpan(text.substring(cursor, l.start)));
+    }
+    spans.add(ArtistSpan(text.substring(l.start, l.end), ref: l.ref));
+    cursor = l.end;
+  }
+  if (cursor < text.length) spans.add(ArtistSpan(text.substring(cursor)));
+  return spans;
+}
+
+typedef _Range = ({int start, int end});
+typedef _Link = ({int start, int end, int ref});
+
+/// What a taken name leaves at the edges of the text around it.
+final _cutHead = RegExp(
+  '^(?:\\s+$_joiners(?=\\s))?[\\s,;、،·•，；＆)\\]]*',
+  caseSensitive: false,
+);
+final _cutTail = RegExp(
+  '(?:\\s+$_joiners\\s+|[\\s,;、،·•，；＆(\\[])*\$',
+  caseSensitive: false,
+);
+final _comma = RegExp('\\s*[,，、،]\\s*');
+
+/// The parts of a library name from [start] to [end] that no [linked] plugin
+/// name covers.
+Iterable<_Range> _uncut(
+  String text,
+  int start,
+  int end,
+  List<_Link> linked,
+) sync* {
+  final cuts = [
+    for (final l in linked)
+      if (l.start < end && start < l.end) l,
+  ]..sort((a, b) => a.start.compareTo(b.start));
+  if (cuts.isEmpty) {
+    yield (start: start, end: end);
+    return;
+  }
+  var from = start;
+  for (final (to, next) in [
+    for (final c in cuts) (c.start, c.end),
+    (end, end),
+  ]) {
+    if (to > from) {
+      final at = from + _cutHead.matchAsPrefix(text.substring(from, to))!.end;
+      final part = text.substring(at, to);
+      final end = at + _cutTail.firstMatch(part)!.start;
+      if (end > at) yield (start: at, end: end);
+    }
+    from = next;
+  }
+}
+
+Iterable<_Range> _atCommas(String text, _Range range) sync* {
+  var from = range.start;
+  for (final m in _comma.allMatches(text.substring(0, range.end), from)) {
+    if (m.start > from) yield (start: from, end: m.start);
+    from = m.end;
+  }
+  if (from < range.end) yield (start: from, end: range.end);
+}
+
+/// Links the new [names] to the plugin artists still [left]: a name equal to a
+/// plugin name keeps that artist, the others take the rest in order when the
+/// counts are equal ([complete]).
+({List<_Link> links, bool complete}) _match(
+  String text,
+  List<_Range> names,
+  List<int> left,
+  List<String> plugin,
+) {
+  final free = [...left];
+  final links = <_Link>[];
+  final unmatched = <_Range>[];
+  for (final r in names) {
+    final key = groupKey(text.substring(r.start, r.end));
+    final at = free.indexWhere((k) => groupKey(plugin[k]) == key);
     if (at < 0) {
-      unmatched.add(i);
+      unmatched.add(r);
     } else {
-      out[i] = left.removeAt(at);
+      links.add((start: r.start, end: r.end, ref: free.removeAt(at)));
     }
   }
-  if (unmatched.length == left.length) {
-    for (var j = 0; j < left.length; j++) {
-      out[unmatched[j]] = left[j];
+  final complete = unmatched.length == free.length;
+  if (complete) {
+    for (var j = 0; j < free.length; j++) {
+      links.add((
+        start: unmatched[j].start,
+        end: unmatched[j].end,
+        ref: free[j],
+      ));
     }
   }
-  return out;
+  return (links: links, complete: complete);
 }

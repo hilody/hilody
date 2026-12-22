@@ -10,11 +10,16 @@ import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/media/domain/remote_sources.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/edits/plugin_track_rebuilder.dart';
 import 'package:hilody/src/online/data/tracks/card_refs.dart';
+import 'package:hilody/src/online/data/tracks/card_refs_watch.dart';
 import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
 import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/online/state/song_info/compose_song_links.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 
 import '../../database/support/test_db.dart';
@@ -124,6 +129,45 @@ void main() {
       );
       expect(now.details!.comment, 'Note');
     }
+  });
+
+  /// The links of the song as the screens get them.
+  Future<OnlineSongLinks> links() async {
+    final s = await stored();
+    final id = TrackId(s.track.id);
+    return composeSongLinks(
+      song: OnlineSongKey(
+        id: id,
+        remote: const RemoteTrackInfo(
+          sourceId: 1,
+          installId: 'inst',
+          locator: 't1',
+        ),
+        artistText: s.track.artist,
+      ),
+      state: TrackSourceState.available,
+      hasArtistPage: true,
+      hasAlbumPage: true,
+      refs: await watchCardRefs(db, id).first,
+      edited: await watchEditedArtists(db, id).first,
+      liveRule: null,
+      artistLocation: (_, artist) => artist,
+      albumLocation: (_, album) => album,
+    );
+  }
+
+  test('a comma joined credit keeps its links after a save', () async {
+    await seed();
+    await save({F.artist: '$line feat. X'});
+    expect(
+      [for (final p in (await links()).artists) (p.text, p.place?.location)],
+      [
+        (ewf.name, ewf.id),
+        (', ', null),
+        (acdc.name, acdc.id),
+        (' feat. X', null),
+      ],
+    );
   });
 
   test('a refreshed card keeps the edits and the plugin ids', () async {
