@@ -438,6 +438,22 @@ trio). Readers always use stored columns and never recompute keys. Changing
   `watchRemoteCoverTint` drive `CoverTintBackground`
   ([shell-and-navigation.md](shell-and-navigation.md)).
 
+### Tag edit screen (`ui/edit/`)
+
+- **Entry:** `openTagEditor` (`tag_editor.dart`) takes track ids, an album title
+  for the album form, and the field to start in. Callers: song menu, album menu,
+  the selection panel and the pencil of an edited Song info row. It returns true
+  when a save ran.
+- **Draft:** `TagDraft` (`domain/tags/tag_editor.dart`) holds typed and
+  taken-back fields and builds one `TrackEditOp` per song; only touched fields
+  are sent. How a save is stored: `library-scan.md`.
+- **Album choice:** a save that could join several albums throws
+  `TrackEditNeedsAlbum` with nothing written; the screen asks and saves again.
+- **Song outside the Library or without its file** cannot be edited: menu item
+  and pencil are dimmed, and a group save skips it with a reason.
+- **After a save:** `AlbumPage` follows its songs when an edit changes the album
+  key (`albumHoldingProvider`). Artist, genre and language pages do not.
+
 ## History and Most played
 
 Data/domain/state live under `lib/src/library/` (`domain/history/`,
