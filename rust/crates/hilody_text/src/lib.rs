@@ -19,6 +19,11 @@ pub use cancel::Cancel;
 /// Crate version reported by `hilody_bridge::api::native_info::native_versions`.
 pub const CRATE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Version of the readings this engine produces; stored ones of another
+/// version are read again. `tests/reading_version.rs` fails when the output
+/// changes without it.
+pub const READING_VERSION: u32 = 3;
+
 /// Languages supported by the on-device transliteration engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Lang {

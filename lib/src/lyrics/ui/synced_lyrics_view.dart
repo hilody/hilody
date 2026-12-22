@@ -194,7 +194,7 @@ class _SyncedLyricsViewState extends ConsumerState<SyncedLyricsView>
     final reading = ref.watch(lyricsReadingProvider(readingKey)).asData?.value;
     final readingSize = ref.watch(readingSizeProvider);
     final lyricsLocale = readingLangLocale(
-      ref.watch(lyricsDetectedLangProvider(lyrics)),
+      ref.watch(lyricsDetectedLangProvider(readingKey)),
     );
     final trSize = ref.watch(translationSizeProvider);
     final scaler = MediaQuery.textScalerOf(context);

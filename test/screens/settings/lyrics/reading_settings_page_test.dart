@@ -239,7 +239,7 @@ void main() {
     );
     expect(find.text('Downloading… 42 %'), findsOneWidget);
     expect(
-      find.text('Dictionary unavailable. Try downloading again.'),
+      find.text('Download failed. Check your network and try again.'),
       findsOneWidget,
     );
     await tester.tap(find.text('Download'));

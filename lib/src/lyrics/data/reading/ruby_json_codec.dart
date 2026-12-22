@@ -135,6 +135,63 @@ Map<String, LineReading> decodeRubyJson(String? raw) {
   return Map<String, LineReading>.unmodifiable(result);
 }
 
+/// Encodes whole line readings for `lyrics_readings.lines_json`, keyed by the
+/// exact text that was read. Null when there is nothing to keep or the payload
+/// is over [maxStoredRubyJsonBytes].
+String? encodeReadingLines(Map<String, LineReading> lines) {
+  if (lines.isEmpty) return null;
+  final json = jsonEncode({
+    for (final MapEntry(:key, value: line) in lines.entries)
+      key: {
+        'ruby': [
+          for (final span in line.ruby)
+            {'start': span.start, 'end': span.end, 'text': span.text},
+        ],
+        'text': line.text,
+        'segments': [
+          for (final s in line.segments)
+            {
+              'srcStart': s.srcStart,
+              'srcEnd': s.srcEnd,
+              'readStart': s.readStart,
+              'readEnd': s.readEnd,
+            },
+        ],
+      },
+  });
+  return storedRubyJsonTooLarge(json) ? null : json;
+}
+
+/// Decodes [encodeReadingLines]. All or nothing: null when any part is broken,
+/// so a damaged row is read again instead of showing part of a song.
+Map<String, LineReading>? decodeReadingLines(String raw) {
+  if (storedRubyJsonTooLarge(raw)) return null;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(raw);
+  } on FormatException {
+    return null;
+  }
+  if (decoded is! Map<String, Object?> || decoded.isEmpty) return null;
+  final result = <String, LineReading>{};
+  for (final MapEntry(:key, :value) in decoded.entries) {
+    if (value is! Map) return null;
+    final ruby = _decodeRubySpans(value['ruby']);
+    final segments = _decodeSegments(value['segments']);
+    final text = value['text'];
+    if (ruby == null || segments == null || text is! String?) return null;
+    final line = LineReading.sanitized(
+      sourceText: key,
+      ruby: ruby,
+      text: text,
+      segments: segments,
+    );
+    if (line.isEmpty || line.ruby.length != ruby.length) return null;
+    result[key] = line;
+  }
+  return Map<String, LineReading>.unmodifiable(result);
+}
+
 List<RubySpan>? _decodeRubySpans(Object? raw) {
   if (raw == null) return const [];
   if (raw is! List) return null;

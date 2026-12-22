@@ -5,20 +5,52 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../text/domain/dict_status.dart';
 import '../../../text/domain/romanizer.dart';
 import '../../../text/state/text_providers.dart';
 import '../../state/reading/lyrics_reading_provider.dart';
 import '../../state/reading/reading_settings.dart';
 import '../lyrics_text_styles.dart';
+import 'reading_names.dart';
 
 /// Scale threshold above which action buttons move under the message text.
 const double _stackScale = 1.5;
+
+/// Downloads [lang] and says so when that failed, with a way to try again.
+/// Takes no context: the lyrics may be closed by the time it ends.
+Future<void> _downloadAndReport(
+  DictCatalog catalog,
+  ReadingLang lang,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l,
+) async {
+  await catalog.download(lang);
+  final status = catalog.statusOf(lang);
+  if (status is DictError) _report(catalog, lang, status.kind, messenger, l);
+}
+
+void _report(
+  DictCatalog catalog,
+  ReadingLang lang,
+  DictErrorKind kind,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l,
+) {
+  if (!messenger.mounted) return;
+  showAppSnackBarOn(
+    messenger,
+    readingDictErrorLabel(l, kind),
+    actionLabel: l.lyricsStateRetry,
+    onAction: () => unawaited(_downloadAndReport(catalog, lang, messenger, l)),
+  );
+}
 
 /// One-time reminder strip shown above lyrics when kanji/hanzi readings need an
 /// on-device dictionary that has not been downloaded yet.
 ///
 /// Dismissing persists the per-language dismissal flag so the strip does not
-/// reappear. Tapping Download invokes [onDownload] when provided, or calls
+/// reappear. While the dictionary downloads it says so in place of the buttons.
+/// Tapping Download invokes [onDownload] when provided, or calls
 /// `dictCatalogProvider.download(lang)`.
 class LyricsDictPrompt extends ConsumerWidget {
   const LyricsDictPrompt({
@@ -47,17 +79,45 @@ class LyricsDictPrompt extends ConsumerWidget {
     }
   }
 
-  void _download(WidgetRef ref, ReadingLang lang) {
+  void _download(BuildContext context, WidgetRef ref, ReadingLang lang) {
     final callback = onDownload;
     if (callback != null) {
       callback(lang);
       return;
     }
-    unawaited(ref.read(dictCatalogProvider).download(lang));
+    unawaited(
+      _downloadAndReport(
+        ref.read(dictCatalogProvider),
+        lang,
+        ScaffoldMessenger.of(context),
+        AppLocalizations.of(context),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A dictionary that loads for the first time only when these lyrics are
+    // read again fails after its download has ended.
+    final read = ref.watch(lyricsEngineLangProvider(readingKey));
+    if (read != null &&
+        read.needsDictionary &&
+        ref.watch(dictionariesPublishedProvider)) {
+      ref.listen(dictStatusProvider(read), (previous, next) {
+        final before = previous?.asData?.value;
+        if (before == null || before is DictError) return;
+        if (next.asData?.value case DictError(kind: DictErrorKind.loadFailed)) {
+          _report(
+            ref.read(dictCatalogProvider),
+            read,
+            DictErrorKind.loadFailed,
+            ScaffoldMessenger.of(context),
+            AppLocalizations.of(context),
+          );
+        }
+      });
+    }
+
     final lang = ref.watch(lyricsDictPromptProvider(readingKey));
     if (lang == null) return const SizedBox.shrink();
 
@@ -70,6 +130,13 @@ class LyricsDictPrompt extends ConsumerWidget {
     };
     if (message.isEmpty) return const SizedBox.shrink();
 
+    final status = ref.watch(dictStatusProvider(lang)).asData?.value;
+    final busy = status is DictDownloading
+        ? Text(
+            readingDictBusyLabel(l10n, status.progress),
+            style: lyricsNoteStyle(context),
+          )
+        : null;
     final dismiss = TextButton(
       onPressed: () => _dismiss(ref, lang),
       style: TextButton.styleFrom(
@@ -79,7 +146,7 @@ class LyricsDictPrompt extends ConsumerWidget {
       child: Text(l10n.lyricsReadingDictDismiss),
     );
     final download = FilledButton.tonal(
-      onPressed: () => _download(ref, lang),
+      onPressed: () => _download(context, ref, lang),
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, KLayout.compactButton),
         padding: const EdgeInsets.symmetric(horizontal: KSpace.x3),
@@ -114,9 +181,13 @@ class LyricsDictPrompt extends ConsumerWidget {
               Expanded(child: Text(message, style: lyricsNoteStyle(context))),
               if (!stacked) ...[
                 const KGap(KSpace.x2),
-                dismiss,
-                const KGap(KSpace.x1),
-                download,
+                if (busy != null)
+                  busy
+                else ...[
+                  dismiss,
+                  const KGap(KSpace.x1),
+                  download,
+                ],
               ],
             ],
           ),
@@ -126,7 +197,7 @@ class LyricsDictPrompt extends ConsumerWidget {
               alignment: WrapAlignment.end,
               spacing: KSpace.x2,
               runSpacing: KSpace.x1,
-              children: [dismiss, download],
+              children: busy != null ? [busy] : [dismiss, download],
             ),
           ],
         ],

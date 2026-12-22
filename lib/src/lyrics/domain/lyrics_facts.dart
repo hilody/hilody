@@ -46,6 +46,7 @@ class LyricsFacts {
     this.artists = const [],
     this.album,
     this.duration,
+    this.languageTag,
     this.item,
     this.cloudItem,
   });
@@ -76,6 +77,10 @@ class LyricsFacts {
   final List<String> artists;
   final String? album;
   final Duration? duration;
+
+  /// `tracks.language` as set by the file's tags or the user (ISO 639-3); null
+  /// when unset or only guessed by the app.
+  final String? languageTag;
 
   /// The item of the streaming plugin the track belongs to; null for local
   /// files and for a removed source. Not part of [readKey].
@@ -112,6 +117,7 @@ class LyricsFacts {
       const ListEquality<String>().equals(other.artists, artists) &&
       other.album == album &&
       other.duration == duration &&
+      other.languageTag == languageTag &&
       other.item == item &&
       other.cloudItem == cloudItem;
 
@@ -128,6 +134,7 @@ class LyricsFacts {
     Object.hashAll(artists),
     album,
     duration,
+    languageTag,
     item,
     cloudItem,
   );

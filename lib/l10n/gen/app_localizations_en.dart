@@ -9279,6 +9279,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Dictionary unavailable. Try downloading again.';
 
   @override
+  String get lyricsReadingDictNetworkError =>
+      'Download failed. Check your network and try again.';
+
+  @override
   String get lyricsReadingClear => 'Clear saved transliterations';
 
   @override

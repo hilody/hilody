@@ -12557,6 +12557,12 @@ abstract class AppLocalizations {
   /// **'Dictionary unavailable. Try downloading again.'**
   String get lyricsReadingDictError;
 
+  /// No description provided for @lyricsReadingDictNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed. Check your network and try again.'**
+  String get lyricsReadingDictNetworkError;
+
   /// No description provided for @lyricsReadingClear.
   ///
   /// In en, this message translates to:

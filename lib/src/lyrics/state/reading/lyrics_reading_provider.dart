@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../database/state/database_providers.dart';
 import '../../../foundation/domain/stored_data.dart';
@@ -11,28 +14,100 @@ import '../../../text/domain/reading_script.dart';
 import '../../../text/domain/romanizer.dart';
 import '../../../text/domain/ruby_span.dart';
 import '../../../text/state/text_providers.dart';
+import '../../data/reading/cached_romanizer.dart';
 import '../../data/reading/reading_cache.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_status.dart';
 import '../../domain/reading/lyrics_reading.dart';
 import '../../domain/reading/reading_prefs.dart';
+import '../lyrics_facts_provider.dart';
 import '../playing_lyrics_providers.dart';
 import 'reading_prefs_provider.dart';
 import 'reading_settings.dart';
 
+final _log = Logger('hilody.lyrics.reading');
+
 /// Identifies the lyrics and optional track whose transliteration is requested.
 typedef LyricsReadingKey = ({TrackId? trackId, Lyrics lyrics});
 
-/// Detected CJK/Hangul reading language of [lyrics], or `null` for non-CJK
-/// lyrics. Cached per [Lyrics] so lyric views can set a matching `Locale` for
-/// CJK font selection even when transliteration is off or pending.
+/// The reading languages of [key], from its words, the track's language tag and
+/// the language its plugin declares (T7); `null` while the tag is read. [tag] is
+/// the language that decided, and what the engine is told: `yue` is not read on
+/// the device.
+final _readingScriptProvider = Provider.autoDispose
+    .family<({String? tag, DetectedReadingScript detected})?, LyricsReadingKey>(
+      (ref, key) {
+        final lines = _uniqueTrimmedLines(key.lyrics);
+        final id = key.trackId;
+        // Only Han-only lines depend on the tag: nothing else waits for it.
+        String? trackTag;
+        if (id != null && _containsHan(lines)) {
+          final facts = ref.watch(
+            lyricsFactsProvider(id).select(
+              (f) =>
+                  (ready: f.hasValue || f.hasError, tag: f.value?.languageTag),
+            ),
+          );
+          if (!facts.ready) return null;
+          trackTag = facts.tag?.trim().toLowerCase();
+        }
+        final tag = switch (trackTag) {
+          'jpn' || 'zho' || 'kor' || 'yue' => trackTag,
+          'cmn' => 'zho',
+          // Any other tag says nothing here: the plugin's language does.
+          _ => switch (primaryLanguage(
+            key.lyrics.online?.reading?.language ?? '',
+          )) {
+            'ja' => 'jpn',
+            'zh' || 'cmn' => 'zho',
+            'ko' => 'kor',
+            'yue' => 'yue',
+            _ => null,
+          },
+        };
+        return (
+          tag: tag,
+          detected: detectReadingScript(lines, trackLanguage: tag),
+        );
+      },
+    );
+
+/// A Cantonese song in Han only: nothing is read on the device.
+bool _isUnread(({String? tag, DetectedReadingScript detected}) script) =>
+    script.tag == 'yue' && script.detected.songLanguage == null;
+
+/// Language of the song for CJK font selection (lyric views set a matching
+/// `Locale`, even when transliteration is off or pending), or `null` for lyrics
+/// without one. Cantonese uses the Chinese fonts.
 final lyricsDetectedLangProvider = Provider.autoDispose
-    .family<ReadingLang?, Lyrics>(
-      (ref, lyrics) => detectSongReadingLang(_uniqueTrimmedLines(lyrics)),
+    .family<ReadingLang?, LyricsReadingKey>((ref, key) {
+      final script = ref.watch(_readingScriptProvider(key));
+      if (script == null) return null;
+      return _isUnread(script) ? ReadingLang.zh : script.detected.songLanguage;
+    });
+
+/// Language the song's transliteration switches act on, or `null` when there is
+/// nothing to switch: a Cantonese song has only what its plugin sent.
+final lyricsReadingLangProvider = Provider.autoDispose
+    .family<ReadingLang?, LyricsReadingKey>((ref, key) {
+      final script = ref.watch(_readingScriptProvider(key));
+      if (script == null) return null;
+      if (!_isUnread(script)) return script.detected.songLanguage;
+      return key.lyrics.online?.reading == null ? null : ReadingLang.zh;
+    });
+
+/// Language the device reads the song in, or `null` when it reads nothing: a
+/// Cantonese song shows its plugin's reading, which has no styles and needs no
+/// dictionary.
+final lyricsEngineLangProvider = Provider.autoDispose
+    .family<ReadingLang?, LyricsReadingKey>(
+      (ref, key) =>
+          ref.watch(_readingScriptProvider(key))?.detected.songLanguage,
     );
 
 /// Resolved phonetic readings for [key.lyrics] (applying per-track preferences
 /// when [key.trackId] is provided), filtered by the effective [ReadingPrefs].
+/// A plugin's reading wins part by part over the on-device one (T6).
 ///
 /// Emits `AsyncData(null)` when transliteration is disabled, no transliterable
 /// script is detected, or no line has a reading under the active style.
@@ -41,8 +116,10 @@ final lyricsReadingProvider = Provider.autoDispose
       final uniqueLines = _uniqueTrimmedLines(key.lyrics);
       if (uniqueLines.isEmpty) return const AsyncData<LyricsReading?>(null);
 
-      final detected = detectReadingScript(uniqueLines);
-      final songLang = detected.songLanguage;
+      final script = ref.watch(_readingScriptProvider(key));
+      if (script == null) return const AsyncLoading<LyricsReading?>();
+      final (:tag, :detected) = script;
+      final songLang = ref.watch(lyricsReadingLangProvider(key));
       if (songLang == null) return const AsyncData<LyricsReading?>(null);
 
       final prefsAsync = key.trackId == null
@@ -54,14 +131,34 @@ final lyricsReadingProvider = Provider.autoDispose
         error: AsyncError<LyricsReading?>.new,
         data: (prefs) {
           if (!prefs.enabled) return const AsyncData<LyricsReading?>(null);
+          if (_isUnread(script)) {
+            // The plugin's reading as it was sent, or nothing.
+            return AsyncData(
+              prefs.isActiveFor(songLang) &&
+                      prefs.source != ReadingSourceMode.onDeviceOnly
+                  ? mergeLyricsReadings(plugin: key.lyrics.online?.reading)
+                  : null,
+            );
+          }
           final activeLanguages = detected.lineLanguages.values.toSet();
           if (!activeLanguages.any(prefs.isActiveFor)) {
             return const AsyncData<LyricsReading?>(null);
           }
-          final rawAsync = ref.watch(_rawLyricsReadingProvider(key.lyrics));
-          return rawAsync.whenData(
-            (raw) => _applyReadingPrefs(raw, prefs, detected),
+          final rawAsync = ref.watch(
+            _rawLyricsReadingProvider((
+              words: jsonEncode(uniqueLines),
+              tag: tag,
+            )),
           );
+          LyricsReading? shown(LyricsReading? raw) => _applyReadingPrefs(
+            _withPluginReading(raw, key.lyrics, prefs),
+            prefs,
+            detected,
+          );
+          // While it reads again, what it read before stays on screen.
+          return rawAsync.hasValue
+              ? AsyncData(shown(rawAsync.value))
+              : rawAsync.whenData(shown);
         },
       );
     });
@@ -86,7 +183,9 @@ final lyricsDictPromptProvider = Provider.autoDispose
       final uniqueLines = _uniqueTrimmedLines(key.lyrics);
       if (uniqueLines.isEmpty) return null;
 
-      final detected = detectReadingScript(uniqueLines);
+      final script = ref.watch(_readingScriptProvider(key));
+      if (script == null) return null;
+      final (:tag, :detected) = script;
       final lang = detected.songLanguage;
       if (lang == null || !lang.needsDictionary) return null;
       if (!_containsHan(uniqueLines)) return null;
@@ -106,13 +205,26 @@ final lyricsDictPromptProvider = Provider.autoDispose
       };
       if (dismissed) return null;
 
-      final status = ref.watch(dictStatusProvider(lang)).asData?.value;
-      if (status is! DictNotDownloaded) return null;
+      // The reminder stays through a download and comes back after a failed
+      // one. A dictionary that does not load is repaired in Settings.
+      final wanted = ref.watch(
+        dictStatusProvider(lang).select(
+          (s) => switch (s.asData?.value) {
+            DictNotDownloaded() || DictDownloading() => true,
+            DictError(:final kind) => kind != DictErrorKind.loadFailed,
+            _ => false,
+          },
+        ),
+      );
+      if (!wanted) return null;
 
-      final rawAsync = ref.watch(_rawLyricsReadingProvider(key.lyrics));
+      final rawAsync = ref.watch(
+        _rawLyricsReadingProvider((words: jsonEncode(uniqueLines), tag: tag)),
+      );
       if (rawAsync.isLoading) return null;
       final raw = rawAsync.asData?.value;
-      return _hasUncoveredHan(uniqueLines, raw, prefs, detected, lang)
+      final merged = _withPluginReading(raw, key.lyrics, prefs);
+      return _hasUncoveredHan(uniqueLines, merged, prefs, detected, lang)
           ? lang
           : null;
     });
@@ -127,16 +239,44 @@ final readingCacheProvider = Provider<StoredData>(
   ),
 );
 
-final _rawLyricsReadingProvider = FutureProvider.autoDispose
-    .family<LyricsReading?, Lyrics>((ref, lyrics) async {
-      final uniqueLines = _uniqueTrimmedLines(lyrics);
-      if (uniqueLines.isEmpty) return null;
+/// The engine behind the stored readings. Without a database or the native
+/// library the engine is used as it is.
+final _storedRomanizerProvider =
+    Provider.autoDispose<({Romanizer romanizer, String engineVersion})>((ref) {
+      final engine = ref.watch(romanizerProvider);
+      try {
+        final version = ref.watch(textEngineVersionProvider);
+        return (
+          romanizer: CachedRomanizer(
+            engine: engine,
+            db: ref.watch(appDatabaseProvider),
+            engineVersion: version,
+            dictVersion: (lang) => ref.read(dictEngineProvider).versionOf(lang),
+            now: () => DateTime.now().millisecondsSinceEpoch,
+          ),
+          engineVersion: version,
+        );
+      } on Object catch (e) {
+        _log.warning('readings are not stored: ${e.runtimeType}');
+        return (romanizer: engine, engineVersion: 'unknown');
+      }
+    });
 
-      final detected = detectReadingScript(uniqueLines);
+/// Keyed by the words (JSON: a line may hold a newline) and the language tag:
+/// lyrics loaded again with the same text keep their reading.
+final _rawLyricsReadingProvider = FutureProvider.autoDispose
+    .family<LyricsReading?, ({String words, String? tag})>((ref, key) async {
+      final uniqueLines = (jsonDecode(key.words) as List).cast<String>();
+
+      final detected = detectReadingScript(uniqueLines, trackLanguage: key.tag);
       final songLang = detected.songLanguage;
       if (songLang == null) return null;
 
-      final romanizer = ref.watch(romanizerProvider);
+      final (:romanizer, :engineVersion) = ref.watch(_storedRomanizerProvider);
+      // A dictionary installed or removed changes what the engine reads.
+      for (final lang in detected.lineLanguages.values.toSet()) {
+        if (lang.needsDictionary) ref.watch(installedDictProvider(lang));
+      }
       final cancel = CancelToken();
       ref.onDispose(cancel.cancel);
 
@@ -155,14 +295,32 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
 
       final engineByLine = <String, LineReading>{};
       var usedEngine = false;
+      String? dictVersion;
 
       for (final entry in byLang.entries) {
         if (cancel.isCancelled) return null;
         final queries = {for (final (_, query) in entry.value) query}
             .toList(growable: false);
-        final batch = await romanizer.read(queries, entry.key, cancel: cancel);
+        final ReadingBatch batch;
+        try {
+          batch = await romanizer.read(queries, entry.key, cancel: cancel);
+        } on Object catch (e) {
+          // The lyrics still show. Type only: a message can quote a line.
+          _log.warning(
+            'reading failed (${entry.key.name}, ${queries.length} lines): '
+            '${e.runtimeType}',
+          );
+          continue;
+        }
         if (cancel.isCancelled) return null;
+        if (batch.usedDictionary) {
+          dictVersion = ref.read(installedDictProvider(entry.key));
+        }
+        final noDictionary = entry.key.needsDictionary && !batch.usedDictionary;
         for (final (original, query) in entry.value) {
+          // Without its dictionary the engine copies Han through: half a
+          // reading is shown as none.
+          if (noDictionary && _containsHanInLine(query)) continue;
           final found = batch.lines[query] ?? batch.lines[original];
           if (found != null && !found.isEmpty) {
             engineByLine[original] = found;
@@ -205,16 +363,27 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
 
       if (byText.isEmpty) return null;
       return LyricsReading(
-        // shortcut: 'on-device' is a placeholder version until Phase 4 wires
-        // the real Rust engine version. Inline-only readings (T10) carry no
-        // external credit.
+        // Inline-only readings (T10) carry no external credit.
         source: usedEngine
-            ? const EngineReadingSource(engineVersion: 'on-device')
+            ? EngineReadingSource(
+                engineVersion: engineVersion,
+                dictVersion: dictVersion,
+              )
             : const InlineReadingSource(),
         language: songLang.bcp47,
         byText: byText,
       );
     });
+
+/// [onDevice] with what the lyrics' plugin sent, unless the user asked for
+/// on-device readings only.
+LyricsReading? _withPluginReading(
+  LyricsReading? onDevice,
+  Lyrics lyrics,
+  ReadingPrefs prefs,
+) => prefs.source == ReadingSourceMode.onDeviceOnly
+    ? onDevice
+    : mergeLyricsReadings(plugin: lyrics.online?.reading, engine: onDevice);
 
 LyricsReading? _applyReadingPrefs(
   LyricsReading? raw,

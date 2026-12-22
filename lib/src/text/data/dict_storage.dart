@@ -6,17 +6,28 @@ import '../../platform/data/atomic_file.dart';
 import '../domain/romanizer.dart';
 import 'dict_catalog_client.dart';
 
-typedef InstalledDict = ({Directory dir, int size, String version});
+/// [cacheVersion] also tells one install of a [version] from the next, so what
+/// was read with a damaged copy is not kept after it is downloaded again.
+typedef InstalledDict = ({
+  Directory dir,
+  int size,
+  String version,
+  String cacheVersion,
+});
 typedef ReleaseDictionary = Future<void> Function(ReadingLang);
 final _version = RegExp(r'^[a-f0-9]{8}$');
 
 /// All mutations are serialized by the catalog. Version files are immutable,
 /// including during repair of a load failure with the very same hash.
 class DictStorage {
-  DictStorage(Directory dataDir, this.release)
+  DictStorage(Directory dataDir, this.release, {this.resume = _keepReleased})
     : root = Directory('${dataDir.path}/dicts');
   final Directory root;
   final ReleaseDictionary release;
+
+  /// Ends a [release], once the files are settled (also when that failed).
+  final void Function(ReadingLang) resume;
+  static void _keepReleased(ReadingLang _) {}
   File get cache => File('${root.path}/dicts.json');
   final _archives = <String>{};
   int _attempts = 0;
@@ -58,14 +69,23 @@ class DictStorage {
     final file = _pointer(lang);
     if (!file.existsSync()) return null;
     try {
-      if (jsonDecode(file.readAsStringSync()) case {
+      // Bytes first: reading a non-UTF-8 file as a string throws an IO error,
+      // which no repair could get past.
+      final json = jsonDecode(utf8.decode(file.readAsBytesSync()));
+      if (json case {
         'id': final String id,
         'version': final String version,
         'size': final int size,
       }) {
         if (validDictId(id) && _version.hasMatch(version)) {
           final dir = Directory('${root.path}/$id/$version');
-          return (dir: dir, size: size, version: version);
+          final installed = json['installed'];
+          return (
+            dir: dir,
+            size: size,
+            version: version,
+            cacheVersion: installed == null ? version : '$version.$installed',
+          );
         }
       }
     } on FormatException {
@@ -82,17 +102,34 @@ class DictStorage {
   /// orphan for [sweep], never a pointer to a partial dictionary.
   Future<void> remove(ReadingLang lang) async {
     final installed = _pointed(lang);
-    if (installed != null) await release(lang);
-    await _delete(_pointer(lang));
-    if (installed != null) {
-      await _delete(marker(installed.dir));
-      if (await installed.dir.exists()) {
-        await installed.dir.delete(recursive: true);
+    try {
+      if (installed != null) await release(lang);
+      await _delete(_pointer(lang));
+      if (installed != null) {
+        await _delete(marker(installed.dir));
+        if (await installed.dir.exists()) {
+          await installed.dir.delete(recursive: true);
+        }
       }
+    } finally {
+      resume(lang);
     }
   }
 
   Future<void> publish(
+    DictEntry entry,
+    Directory staged,
+    int size,
+    CancelToken token,
+  ) async {
+    try {
+      await _publish(entry, staged, size, token);
+    } finally {
+      resume(entry.language);
+    }
+  }
+
+  Future<void> _publish(
     DictEntry entry,
     Directory staged,
     int size,
@@ -107,6 +144,9 @@ class DictStorage {
       if (token.isCancelled) return;
       await dir.rename(old.path);
     }
+    // Before the new files appear: a read may load them at once, and its
+    // marker must not be deleted. A replacement holds the reads back instead.
+    if (!replace) await _delete(marker(dir));
     try {
       await staged.rename(dir.path);
       if (token.isCancelled) {
@@ -120,6 +160,7 @@ class DictStorage {
           'id': entry.id,
           'version': entry.sha256.substring(0, 8),
           'size': size,
+          'installed': DateTime.now().microsecondsSinceEpoch,
         }),
       );
     } on Object {
@@ -127,8 +168,10 @@ class DictStorage {
       if (replace) await old.rename(dir.path);
       rethrow;
     }
-    await _delete(marker(dir));
-    if (replace) await old.delete(recursive: true);
+    if (replace) {
+      await _delete(marker(dir));
+      await old.delete(recursive: true);
+    }
   }
 
   Future<void> cleanTemps() async {
@@ -178,11 +221,17 @@ class DictStorage {
         final owners = live.entries
             .where((e) => Directory(e.key).parent.path == parent.path)
             .map((e) => e.value);
-        for (final lang
-            in owners.isEmpty ? [ReadingLang.ja, ReadingLang.zh] : owners) {
-          await release(lang);
+        final readers = owners.isEmpty
+            ? [ReadingLang.ja, ReadingLang.zh]
+            : owners.toList();
+        try {
+          for (final lang in readers) {
+            await release(lang);
+          }
+          await item.delete(recursive: true);
+        } finally {
+          readers.forEach(resume);
         }
-        await item.delete(recursive: true);
       }
     }
   }

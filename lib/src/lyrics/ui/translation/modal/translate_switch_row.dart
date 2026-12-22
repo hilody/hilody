@@ -29,8 +29,9 @@ class TranslateSwitchRow extends StatelessWidget {
   final String switchLabel;
   final ValueChanged<bool> onChanged;
 
-  /// The text of the ▾ button and what a screen reader says for it.
-  final String choice;
+  /// The text of the ▾ button and what a screen reader says for it. Null
+  /// leaves its place empty.
+  final String? choice;
   final String choiceLabel;
 
   /// Null dims the ▾ button.
@@ -86,50 +87,54 @@ class TranslateSwitchRow extends StatelessWidget {
             Expanded(child: name),
             toggle,
             Expanded(
-              child: Semantics(
-                label: choiceLabel,
-                excludeSemantics: true,
-                button: true,
-                enabled: enabled,
-                onTap: onChoose,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size.fromHeight(KSpace.x8),
-                    padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
-                    foregroundColor: scheme.onSurface,
-                    shape: const StadiumBorder(),
-                  ),
-                  onPressed: onChoose,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          choice,
-                          // A long style name wraps before it is cut.
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: text?.copyWith(
-                            color: enabled
-                                ? scheme.onSurface
-                                : theme.disabledColor,
+              child: choice == null
+                  ? const SizedBox.shrink()
+                  : Semantics(
+                      label: choiceLabel,
+                      excludeSemantics: true,
+                      button: true,
+                      enabled: enabled,
+                      onTap: onChoose,
+                      child: TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size.fromHeight(KSpace.x8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: KSpace.x2,
                           ),
+                          foregroundColor: scheme.onSurface,
+                          shape: const StadiumBorder(),
+                        ),
+                        onPressed: onChoose,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                choice!,
+                                // A long style name wraps before it is cut.
+                                maxLines: 2,
+                                textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
+                                style: text?.copyWith(
+                                  color: enabled
+                                      ? scheme.onSurface
+                                      : theme.disabledColor,
+                                ),
+                              ),
+                            ),
+                            const KGap(KSpace.x1),
+                            Icon(
+                              KIcons.collapse,
+                              size: KIconSize.md,
+                              color: enabled
+                                  ? scheme.onSurfaceVariant
+                                  : theme.disabledColor,
+                            ),
+                          ],
                         ),
                       ),
-                      const KGap(KSpace.x1),
-                      Icon(
-                        KIcons.collapse,
-                        size: KIconSize.md,
-                        color: enabled
-                            ? scheme.onSurfaceVariant
-                            : theme.disabledColor,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+                    ),
             ),
           ],
         ),

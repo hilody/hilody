@@ -170,6 +170,12 @@ pub fn unload_text(lang: TextLangDto) -> Result<(), NativeError> {
     })
 }
 
+/// Version of the readings [`romanize_lines`] produces.
+#[frb(sync)]
+pub fn reading_version() -> u32 {
+    hilody_text::READING_VERSION
+}
+
 /// On-disk format accepted by this version of lindera.
 #[frb(sync)]
 pub fn dictionary_format_version() -> u32 {
@@ -338,7 +344,7 @@ mod tests {
         assert!(loaded.used_dictionary);
         assert_eq!(
             loaded.lines[0].as_ref().and_then(|r| r.text.as_deref()),
-            Some("yozoranohoshi")
+            Some("yozora no hoshi")
         );
         unload_text(TextLangDto::Ja).expect("unload");
         let ja = romanize_lines(

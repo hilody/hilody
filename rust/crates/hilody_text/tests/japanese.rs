@@ -30,6 +30,21 @@ fn japanese_song_and_unloaded_fallback() {
             panic!("invalid case {case}")
         };
         let out = read(source);
+        // A segment never takes the space around its word, also where the
+        // apostrophe after ん was dropped.
+        let units: Vec<u16> = out
+            .text
+            .as_deref()
+            .unwrap_or_default()
+            .encode_utf16()
+            .collect();
+        for s in &out.segments {
+            let piece =
+                String::from_utf16_lossy(&units[s.read_start as usize..s.read_end as usize]);
+            if piece.trim() != piece {
+                failures.push(format!("{source}: segment {piece:?}"));
+            }
+        }
         let annotations = out
             .ruby
             .iter()
@@ -58,26 +73,26 @@ fn japanese_song_and_unloaded_fallback() {
         );
     }
     let prefixed = read("🎵ガキャ");
-    assert_eq!(prefixed.text.as_deref(), Some("🎵gakya"));
+    assert_eq!(prefixed.text.as_deref(), Some("🎵 ga kya"));
     assert_eq!(
         &prefixed.segments[1..],
         &[
             SegmentOut {
                 src_start: 2,
                 src_end: 4,
-                read_start: 2,
-                read_end: 4
+                read_start: 3,
+                read_end: 5
             },
             SegmentOut {
                 src_start: 4,
                 src_end: 6,
-                read_start: 4,
-                read_end: 7
+                read_start: 6,
+                read_end: 9
             },
         ]
     );
     let mixed = read("🎵お祝い 走った");
-    assert_eq!(mixed.text.as_deref(), Some("🎵oiwai hashitta"));
+    assert_eq!(mixed.text.as_deref(), Some("🎵 oiwai hashitta"));
     assert_eq!(
         mixed.ruby,
         vec![
@@ -105,20 +120,20 @@ fn japanese_song_and_unloaded_fallback() {
             SegmentOut {
                 src_start: 2,
                 src_end: 5,
-                read_start: 2,
-                read_end: 7
+                read_start: 3,
+                read_end: 8
             },
             SegmentOut {
                 src_start: 6,
                 src_end: 8,
-                read_start: 8,
-                read_end: 14
+                read_start: 9,
+                read_end: 15
             },
             SegmentOut {
                 src_start: 8,
                 src_end: 9,
-                read_start: 14,
-                read_end: 16
+                read_start: 15,
+                read_end: 17
             },
         ]
     );

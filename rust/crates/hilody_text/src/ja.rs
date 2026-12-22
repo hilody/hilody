@@ -10,6 +10,7 @@ use lindera::segmenter::Segmenter;
 use crate::engine::{self, han as kanji};
 use crate::kana::{aligned_romaji, KanaToken};
 use crate::utf16::utf16_len;
+use crate::zh::spaced;
 use crate::{Cancel, LineReadingOut, RubyOut, SegmentOut};
 
 pub use crate::engine::LoadError;
@@ -108,6 +109,79 @@ fn annotate(surface: &str, reading: &str, start: u32) -> Option<Vec<RubyOut>> {
     sound.is_empty().then_some(ruby)
 }
 
+// IPADIC parts of speech written as one word with what they follow.
+fn attaches(surface: &str, pos: &str, sub: &str, base: &str) -> bool {
+    match (pos, sub) {
+        ("助詞", "接続助詞") => matches!(surface, "て" | "で" | "ば" | "ちゃ" | "じゃ"),
+        ("動詞" | "形容詞" | "名詞", "接尾") => true,
+        // Contracted auxiliaries after て, in any of their forms.
+        ("動詞", "非自立") => matches!(
+            base,
+            "てる" | "でる" | "てく" | "とく" | "どく" | "ちゃう" | "じゃう"
+        ),
+        _ => false,
+    }
+}
+
+// What a token's neighbour needs to know about it.
+#[derive(Default)]
+struct Pos {
+    pos: String,
+    sub: String,
+    form: String,
+}
+
+// Whether `token` is written as one word with the `last` one. `kind` is the
+// conjugation type: the copula (特殊・ダ) is a word, the past だ of 読んだ
+// (特殊・タ) is not.
+fn joins(last: &Pos, surface: &str, pos: &str, sub: &str, kind: &str, base: &str) -> bool {
+    if last.pos == "接頭詞" {
+        return surface.chars().any(japanese);
+    }
+    if pos == "助動詞" {
+        // After て too: 待ってます.
+        return (matches!(last.pos.as_str(), "動詞" | "形容詞" | "助動詞")
+            || last.sub == "接続助詞")
+            && kind != "特殊・ダ"
+            && !matches!(base, "です" | "らしい" | "べし");
+    }
+    // Compound verbs, numbers, and particles that are part of a form.
+    // Two independent verbs (繋ぎ歩く) stay two words.
+    (last.pos == "動詞"
+        && last.form == "連用形"
+        && pos == "動詞"
+        && sub == "非自立"
+        && base != "ござる")
+        || (last.sub == "数" && sub == "数")
+        || (sub == "並立助詞" && matches!(surface, "たり" | "だり"))
+        || (sub == "接続助詞" && matches!(surface, "ながら" | "つつ" | "たって"))
+        || attaches(surface, pos, sub, base)
+}
+
+// Whether a space goes between the romaji of `prev` and of `next`.
+fn spaced_romaji(prev: &str, next: &str) -> bool {
+    let (Some(a), Some(b)) = (prev.chars().next_back(), next.chars().next()) else {
+        return false;
+    };
+    // Between two runs that are not Japanese the line is kept as written.
+    (japanese(a) || japanese(b))
+        && spaced(a, b)
+        && !"\"'・〜｡｣､".contains(b)
+        && !"\"'｢\u{200d}".contains(a)
+        && !matches!(b, '\u{200d}' | '\u{fe00}'..='\u{fe0f}')
+}
+
+// The first `units` UTF-16 units of `text`, and the rest.
+fn split_utf16(text: &str, units: u32) -> (&str, &str) {
+    let mut seen = 0;
+    let at = text.char_indices().find(|(_, c)| {
+        let reached = seen >= units;
+        seen += c.len_utf16() as u32;
+        reached
+    });
+    text.split_at(at.map_or(text.len(), |(i, _)| i))
+}
+
 fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
     if !line.chars().any(japanese) {
         return None;
@@ -116,16 +190,31 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
     let mut words = Vec::new();
     let mut cursor = 0;
     let mut offset = 0;
+    let mut last = Pos::default();
+    // Latin letters and digits are never part of the Japanese word after them.
+    let mut after_latin = false;
     if let Some(engine) = engine {
         for mut token in engine.segment(Cow::Borrowed(line)).ok()? {
             // Preserve any gaps left by the segmenter.
             if cursor < token.byte_start {
                 let gap = line.get(cursor..token.byte_start)?;
-                words.push((gap, Cow::Borrowed(gap), false));
+                words.push((gap, Cow::Borrowed(gap), false, false));
                 offset += utf16_len(gap);
+                last = Pos::default();
+                after_latin = false;
             }
             let surface = line.get(token.byte_start..token.byte_end)?;
-            let particle = token.get_detail(0) == Some("助詞");
+            let pos = token.get_detail(0).unwrap_or_default().to_owned();
+            let sub = token.get_detail(1).unwrap_or_default().to_owned();
+            let after_te = line[..token.byte_start].ends_with(['て', 'で']);
+            let base = token.get_detail(6).unwrap_or_default();
+            // 歩いてく is split as て + く.
+            let teku = base == "く" && sub == "非自立" && after_te;
+            let kind = token.get_detail(4).unwrap_or_default().to_owned();
+            let form = token.get_detail(5).unwrap_or_default().to_owned();
+            let base = token.get_detail(6).unwrap_or_default();
+            let attach = !after_latin && (teku || joins(&last, surface, &pos, &sub, &kind, base));
+            let particle = pos == "助詞";
             let mut reading = Cow::Borrowed(surface);
             if surface.chars().any(japanese) {
                 // IPADIC can treat 君 after a Latin lyric as a name suffix (kun).
@@ -156,39 +245,78 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
                     reading = Cow::Owned(romaji_input);
                 }
             }
-            words.push((surface, reading, particle && matches!(surface, "は" | "へ")));
+            after_latin = reading.chars().next_back().is_some_and(|c| {
+                latin_letter(c) || c.is_ascii_digit() || ('０'..='９').contains(&c)
+            });
+            last = Pos { pos, sub, form };
+            let wa = particle && matches!(surface, "は" | "へ");
+            words.push((surface, reading, wa, attach));
             cursor = token.byte_end;
             offset += utf16_len(surface);
         }
     }
     if cursor < line.len() {
         let tail = &line[cursor..];
-        words.push((tail, Cow::Borrowed(tail), false));
+        words.push((tail, Cow::Borrowed(tail), false, false));
     }
     let tokens: Vec<_> = words
         .iter()
-        .map(|(_, text, is_particle)| KanaToken {
+        .map(|(_, text, is_particle, _)| KanaToken {
             text,
             is_particle: *is_particle,
         })
         .collect();
-    let (text, ends) = aligned_romaji(&tokens);
-    let mut segments = Vec::new();
-    let (mut src_start, mut src_end, mut read_start) = (0, 0, 0);
-    for ((surface, _, _), read_end) in words.into_iter().zip(ends) {
+    let (joined, ends) = aligned_romaji(&tokens);
+    // With a dictionary the romaji is spaced by word; without one the word
+    // boundaries are unknown.
+    let by_word = engine.is_some();
+    let mut text = String::with_capacity(joined.len());
+    let mut rest = joined.as_str();
+    let mut segments: Vec<SegmentOut> = Vec::new();
+    let (mut src_start, mut src_end, mut end, mut copied) = (0, 0, 0, 0);
+    // The first word of the group that ends at the next known boundary.
+    let mut first = 0;
+    for (i, ((surface, _, _, _), read_end)) in words.iter().zip(ends).enumerate() {
         src_end += utf16_len(surface);
         let Some(read_end) = read_end else { continue };
-        if read_end > read_start && !surface.trim().is_empty() {
+        let (mut piece, tail) = split_utf16(rest, read_end - copied);
+        (rest, copied) = (tail, read_end);
+        let (next, _, _, attach) = &words[first];
+        if by_word
+            && first > 0
+            && !attach
+            && !piece.is_empty()
+            && spaced_romaji(words[first - 1].0, next)
+        {
+            // The apostrophe after ん is not needed across a space.
+            if words[first - 1].1.ends_with(['ん', 'ン', 'ﾝ']) {
+                if text.ends_with('\'') {
+                    text.pop();
+                    end -= 1;
+                    if let Some(segment) = segments.last_mut() {
+                        segment.read_end = end;
+                    }
+                }
+                piece = piece.strip_prefix('\'').unwrap_or(piece);
+            }
+            text.push(' ');
+            end += 1;
+        }
+        let read_start = end;
+        text.push_str(piece);
+        end += utf16_len(piece);
+        if end > read_start && !surface.trim().is_empty() {
             segments.push(SegmentOut {
                 src_start,
                 src_end,
                 read_start,
-                read_end,
+                read_end: end,
             });
         }
         src_start = src_end;
-        read_start = read_end;
+        first = i + 1;
     }
+    text.push_str(rest);
     Some(LineReadingOut {
         ruby,
         text: Some(text),

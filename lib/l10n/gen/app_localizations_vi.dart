@@ -8596,6 +8596,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsReadingDictError => 'Không dùng được từ điển. Hãy tải lại.';
 
   @override
+  String get lyricsReadingDictNetworkError =>
+      'Không tải được. Kiểm tra mạng rồi thử lại.';
+
+  @override
   String get lyricsReadingClear => 'Xoá bản phiên âm đã lưu';
 
   @override

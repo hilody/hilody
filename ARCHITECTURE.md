@@ -280,7 +280,9 @@ One Cargo workspace (`rust/Cargo.toml`) with four crates:
 - `rust/crates/hilody_text`: pure Rust lyrics transliteration (Japanese Hepburn and
   IPADIC ruby, Chinese pinyin with traditional-to-simplified lookup, Korean
   Revised Romanization, no FFI, no `unsafe`). The Japanese and Chinese
-  dictionaries are downloaded lindera mmap packs, built by `tool/dicts/`.
+  dictionaries are downloaded lindera mmap packs, built by `tool/dicts/`. The app reaches it
+  through `lib/src/text/`: `RomanizerNative`, and `DictEngine`, which owns when a
+  memory-mapped dictionary is loaded and released (`docs/lyrics.md` § Readings).
 - `rust/crates/hilody_bridge`: the sole `cdylib`/`staticlib` and the only crate
   using `flutter_rust_bridge`; depends on the crates above (they never depend
   on each other), owns the panic guard, error DTO (`NativeError`), and pools.
