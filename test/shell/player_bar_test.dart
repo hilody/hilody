@@ -14,11 +14,13 @@ import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/shell/state/right_panel.dart';
 import 'package:hilody/src/shell/ui/player_bar.dart';
+import 'package:hilody/src/screens/settings/state/app_color_settings.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
 import '../support/async_settle.dart';
+import '../support/app_color_tint.dart';
 import '../playback/ui/sound/sound_test_host.dart' show watchDesktopSilence;
 import '../support/icon_button_finders.dart';
 import '../playback/support/ui_host.dart';
@@ -522,6 +524,20 @@ void main() {
           .first;
       expect(base.color, schemeOf(tester).surfaceContainerLow);
     });
+
+    for (final kind in [AppColorKind.wallpaper, AppColorKind.custom]) {
+      testWidgets('the tint takes the app colours on ${kind.name}', (
+        tester,
+      ) async {
+        await pumpWithPlayer(
+          tester,
+          _bar,
+          size: const Size(1280, 700),
+          overrides: appColorWithoutCover(kind),
+        );
+        expectAppColorTint(tester, find.byType(CoverTintBackground));
+      });
+    }
 
     testWidgets('pending colours pass the loading flag', (tester) async {
       await pumpWithPlayer(

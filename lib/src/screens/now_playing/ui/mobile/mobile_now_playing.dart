@@ -20,13 +20,13 @@ import '../../../../media/domain/cover_files.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../playback/domain/repeat_mode.dart';
-import '../../../../playback/state/playing_cover_colors.dart';
 import '../../../../playback/state/playback_settings_providers.dart';
 import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
 import '../../../../playback/ui/sound/now_playing_sound_bar.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/track_cover.dart';
+import '../../../settings/state/app_color_tint.dart';
 import '../favorite_button.dart';
 import '../now_playing_song_menu.dart';
 import '../now_playing_seek_controls.dart';
@@ -209,10 +209,10 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying> {
     final hidden = ref.watch(lyricsBlockHiddenProvider);
     final rawHidden = hidden || _deferred;
     _lastLineHidden = rawHidden;
-    final cover = ref.watch(playingCoverColorsProvider);
+    final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     return CoverTintBackground(
-      palette: cover.palette,
-      loading: cover.isPending,
+      palette: tint.palette,
+      loading: tint.loading,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         // The page has no text field; a keyboard of a dialog over it must

@@ -3,8 +3,8 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../playback/state/now_playing_panel.dart';
-import '../../../../playback/state/playing_cover_colors.dart';
 import '../../../../playback/ui/flight_source.dart';
+import '../../../settings/state/app_color_tint.dart';
 import '../queue_host.dart';
 import '../queue_panel.dart';
 import 'shared_flight.dart';
@@ -42,7 +42,7 @@ class _QueueStageState extends ConsumerState<QueueStage> {
   @override
   Widget build(BuildContext context) {
     final value = widget.value;
-    final cover = ref.watch(playingCoverColorsProvider);
+    final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     final progress = value.drive(QueueProgress());
     return KFlightStage(
       builder: (context, strip, size) {
@@ -85,8 +85,8 @@ class _QueueStageState extends ConsumerState<QueueStage> {
                     child: FadeTransition(
                       opacity: progress,
                       child: CoverTintBackground(
-                        palette: cover.palette,
-                        loading: cover.isPending,
+                        palette: tint.palette,
+                        loading: tint.loading,
                         child: const SizedBox.expand(),
                       ),
                     ),
