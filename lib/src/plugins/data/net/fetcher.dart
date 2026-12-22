@@ -34,9 +34,9 @@ const defaultUserAgent = 'Hilody (+https://github.com/hilody/hilody)';
 /// a public host in the middle of a chain can redirect into the local
 /// network. Each hop uses a new connection, so no keep-alive socket can skip
 /// the check. The whole call (all hops) is limited to [totalTimeout], or under
-/// [NetPolicy.dictionary] (dictionaries, fonts) to [dictionaryIdleTimeout] without a byte and
-/// [dictionaryTotalTimeout] in all; the timeout, like a cancel, destroys the
-/// sockets. Proxies are never used.
+/// [NetPolicy.dictionary] (dictionaries, fonts) to [dictionaryIdleTimeout]
+/// without a byte and [dictionaryTotalTimeout] in all; the timeout, like a
+/// cancel, destroys the sockets. Proxies are never used.
 ///
 /// Nothing is thrown: every error is a [FetchFailure].
 class HttpFetcher {

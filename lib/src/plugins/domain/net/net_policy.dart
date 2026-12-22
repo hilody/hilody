@@ -14,7 +14,8 @@ enum NetPolicy {
   package(maxBytes: maxPackageBytes, fromCatalog: true),
 
   /// A lyrics reading dictionary the signed catalog points to, or a catalog
-  /// font (64 MiB cap). Slow links are fine: idle and 30-minute limits replace the 20 s total.
+  /// font (64 MiB cap). Slow links are fine: idle and 30-minute limits replace
+  /// the 20 s total.
   dictionary(maxBytes: 64 * 1024 * 1024, fromCatalog: true),
 
   /// An icon a catalog points to.

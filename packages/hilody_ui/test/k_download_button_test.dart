@@ -114,6 +114,85 @@ void main() {
     expect(rowTaps, 0);
   });
 
+  // A state per step: what the button is, and the call it makes.
+  Widget step(int i, List<String> calls) => switch (i) {
+    0 => KDownloadButton(
+      icon: KIcons.download,
+      tooltip: 'Download x',
+      onPressed: () => calls.add('download'),
+    ),
+    1 => _running(value: 0.5, onCancel: () => calls.add('cancel')),
+    2 => _running(),
+    _ => KDownloadButton(
+      icon: KIcons.delete,
+      tooltip: 'Delete x',
+      onPressed: () => calls.add('delete'),
+    ),
+  };
+  const actions = ['download', 'cancel', null, 'delete'];
+
+  for (var from = 0; from < 3; from++) {
+    final to = from + 1;
+    testWidgets('a tap held from state $from to $to runs nothing', (
+      tester,
+    ) async {
+      final calls = <String>[];
+      Future<void> show(int i) => tester.pumpWidget(
+        host(Center(child: step(i, calls)), reduceMotion: true),
+      );
+      await show(from);
+      final held = await tester.startGesture(
+        tester.getCenter(find.byType(KDownloadButton)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await show(to);
+      await held.up();
+      await tester.pump();
+      expect(calls, isEmpty);
+      await tester.tap(find.byType(KDownloadButton));
+      await tester.pump();
+      expect(calls, [?actions[to]]);
+    });
+
+    testWidgets('Space held from state $from to $to runs one action', (
+      tester,
+    ) async {
+      final calls = <String>[];
+      Future<void> show(int i) => tester.pumpWidget(
+        host(Center(child: step(i, calls)), reduceMotion: true),
+      );
+      await show(from);
+      _focusNode(tester).requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      final first = [?actions[from]];
+      expect(calls, first);
+      await show(to);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      expect(calls, first);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      expect(calls, [...first, ?actions[to]]);
+    });
+  }
+
+  testWidgets('Space still works after a tap that was dragged away', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    await tester.pumpWidget(host(Center(child: step(0, calls))));
+    final drag = await tester.startGesture(
+      tester.getCenter(find.byType(KDownloadButton)),
+    );
+    await drag.moveBy(const Offset(200, 0));
+    await drag.up();
+    await tester.pumpWidget(host(Center(child: step(3, calls))));
+    _focusNode(tester).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    expect(calls, ['delete']);
+  });
+
   testWidgets('an unknown value stands still under reduced motion', (
     tester,
   ) async {

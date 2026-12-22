@@ -22,6 +22,8 @@ Future<void> downloadCatalogFont(
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
   final result = await ref.read(fontDownloadsProvider.notifier).download(font);
+  // The whole app may be gone by now; leaving only the page must still tell.
+  if (!messenger.mounted) return;
   switch (result) {
     case FontDownloadResult.done:
       showAppSnackBarOn(messenger, l10n.fontsDownloaded);

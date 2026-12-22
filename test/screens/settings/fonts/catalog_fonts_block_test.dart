@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/fonts/data/font_downloader.dart';
 import 'package:hilody/src/fonts/data/font_registrar.dart';
@@ -90,6 +91,7 @@ void main() {
     Widget home = const SizedBox.shrink(),
     double width = 400,
     double textScale = 1,
+    Locale locale = const Locale('en'),
   }) {
     // Made here, inside the test body: a completer from setUp would not run
     // under the test's fake clock.
@@ -99,6 +101,7 @@ void main() {
       location: SettingsPaths.fonts,
       size: Size(width, 2400),
       textScale: textScale,
+      locale: locale,
       scaffold: true,
       home: home,
       overrides: [
@@ -169,7 +172,7 @@ void main() {
     expect(inRow('Lora', find.text(fontSampleText)), findsOneWidget);
   });
 
-  for (final (shell, width) in [('mobile', 400.0), ('desktop', 1400.0)]) {
+  for (final (shell, width) in [('mobile', 600.0), ('desktop', 1400.0)]) {
     testWidgets('a row keeps its height through every state on $shell', (
       tester,
     ) async {
@@ -235,9 +238,16 @@ void main() {
     await tester.pump();
     downloader.gate.complete();
     await tester.pumpAndSettle();
+    final failed = inRow('Lora', find.textContaining('Download failed'));
+    expect(failed, findsOneWidget);
     expect(
-      inRow('Lora', find.textContaining('Download failed')),
-      findsOneWidget,
+      tester.widget<Text>(failed).style?.color,
+      Theme.of(tester.element(failed)).colorScheme.error,
+    );
+    expect(tester.getSemantics(failed), isSemantics(isLiveRegion: true));
+    expect(
+      tester.widget<KIconButton>(button('Try again: Lora')).icon,
+      KIcons.refresh,
     );
     downloader
       ..error = null
@@ -305,6 +315,43 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     downloader.error = const FontDownloadException('network');
+    downloader.gate.complete();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final code in ['en', 'vi']) {
+    testWidgets('the whole status shows at 320 px and 200 % text ($code)', (
+      tester,
+    ) async {
+      await pump(tester, width: 320, textScale: 2, locale: Locale(code));
+      await tester.tap(
+        find.descendant(
+          of: row('Lora'),
+          matching: find.byType(KDownloadButton),
+        ),
+      );
+      await tester.pump();
+      downloader.report!(const DownloadProgress.downloading(42 * 1024, 102400));
+      await tester.pump();
+      final status = inRow('Lora', find.textContaining('42 / 100 KB'));
+      expect(status, findsOneWidget);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: status, matching: find.byType(RichText)),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(tester.takeException(), isNull);
+      downloader.gate.complete();
+      await tester.pumpAndSettle();
+    });
+  }
+
+  testWidgets('closing the app while installing says nothing', (tester) async {
+    await pump(tester);
+    await tester.tap(download('Lora'));
+    await tester.pump();
+    downloader.report!(const DownloadProgress.installing());
+    await tester.pumpWidget(const SizedBox.shrink());
     downloader.gate.complete();
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

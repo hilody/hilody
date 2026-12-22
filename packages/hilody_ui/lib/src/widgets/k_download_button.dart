@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
@@ -12,6 +15,8 @@ import 'k_icon_button_colors.dart';
 /// delete, and [KDownloadButton.running] while the package comes in. Always one
 /// square of the shell's minimum target, and one widget type for every state,
 /// so keyboard focus stays on it when the state changes.
+///
+/// A held tap or key only ever runs the action of the state it started in.
 class KDownloadButton extends StatefulWidget {
   const KDownloadButton({
     super.key,
@@ -51,7 +56,29 @@ class KDownloadButton extends StatefulWidget {
 class _KDownloadButtonState extends State<KDownloadButton> {
   static const double _ringBox = 32;
 
+  static final _activationKeys = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+    LogicalKeyboardKey.select,
+    LogicalKeyboardKey.gameButtonA,
+  };
+
   bool _hovered = false;
+
+  /// What the button stood for when the pointer on it went down.
+  Object? _pressedRole;
+
+  /// What a press does now; the words are translated, so they are left out.
+  Object get _role => (widget._running, widget.onPressed != null, widget.icon);
+
+  void _press() {
+    final pressed = _pressedRole;
+    if (pressed == null || pressed == _role) widget.onPressed?.call();
+  }
+
+  // The tap is recognised after the pointer-up event, in the same turn.
+  void _lift(PointerEvent _) => scheduleMicrotask(() => _pressedRole = null);
 
   @override
   Widget build(BuildContext context) {
@@ -79,14 +106,31 @@ class _KDownloadButtonState extends State<KDownloadButton> {
                   ? scheme.onSurface.withValues(alpha: 0.08)
                   : null,
             ),
-            child: KIconButton(
-              icon: w.icon,
-              tooltip: w.tooltip,
-              onPressed: blocked ? () {} : w.onPressed,
-              emphasis: w.emphasis,
-              padding: EdgeInsets.all((target - glyph) / 2),
-              ringOnTarget: true,
-              child: w._running ? _ring(context, scheme) : null,
+            child: Listener(
+              onPointerDown: (_) => _pressedRole = _role,
+              onPointerUp: _lift,
+              onPointerCancel: _lift,
+              // A held key repeats: the repeats would run the next state's
+              // action.
+              child: Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                includeSemantics: false,
+                onKeyEvent: (_, event) =>
+                    event is KeyRepeatEvent &&
+                        _activationKeys.contains(event.logicalKey)
+                    ? KeyEventResult.handled
+                    : KeyEventResult.ignored,
+                child: KIconButton(
+                  icon: w.icon,
+                  tooltip: w.tooltip,
+                  onPressed: blocked ? () {} : _press,
+                  emphasis: w.emphasis,
+                  padding: EdgeInsets.all((target - glyph) / 2),
+                  ringOnTarget: true,
+                  child: w._running ? _ring(context, scheme) : null,
+                ),
+              ),
             ),
           ),
           // On top, so its cursor wins over the button's click cursor.

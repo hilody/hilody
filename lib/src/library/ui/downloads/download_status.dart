@@ -55,8 +55,6 @@ class DownloadStatusText extends StatelessWidget {
     liveRegion: progress.stage != DownloadStage.downloading,
     child: Text(
       downloadLabel(AppLocalizations.of(context), progress),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
     ),
   );

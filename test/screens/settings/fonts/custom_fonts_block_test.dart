@@ -300,6 +300,7 @@ void main() {
     await tester.tap(find.text('Delete'));
     await settle(tester);
     expect(find.text('Font deleted'), findsNothing);
+    expect(find.text("Couldn't delete the font Alpha"), findsOneWidget);
     expect(row('Alpha'), findsOneWidget);
   }, skip: Process.runSync('id', ['-u']).stdout.toString().trim() == '0');
 
