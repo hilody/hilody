@@ -459,4 +459,22 @@ void main() {
       expect('  星'.substring(2, 3), '星');
     });
   });
+
+  test('a three-letter tag merges with the engine language (L2)', () {
+    for (final (long, short) in [('jpn', 'ja'), ('zho', 'zh'), ('kor', 'ko')]) {
+      LyricsReading of(String language, LineReading line) => LyricsReading(
+        source: const EngineReadingSource(engineVersion: '1'),
+        language: language,
+        byText: {'星': line},
+      );
+      final merged = mergeLyricsReadings(
+        plugin: of(long, const LineReading(text: 'a')),
+        engine: of(
+          short,
+          const LineReading(ruby: [RubySpan(start: 0, end: 1, text: 'b')]),
+        ),
+      )!;
+      expect(merged.byText['星']!.hasRuby, isTrue, reason: long);
+    }
+  });
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:logging/logging.dart';
 
+import '../../foundation/async/cancel_token.dart';
 import '../../foundation/async/serial_chain.dart';
 import '../../rust/api/error.dart';
 import '../../rust/api/text.dart' as native;
@@ -47,12 +48,18 @@ class DictEngine {
 
   /// Runs [batch] with [lang]'s installed dictionary loaded. Without a usable
   /// one the batch still runs: the engine then reads what needs none.
-  Future<T> read<T>(ReadingLang lang, Future<T> Function() batch) async {
+  Future<T> read<T>(
+    ReadingLang lang,
+    Future<T> Function() batch, {
+    CancelToken? cancel,
+  }) async {
     final slot = _slots[lang];
     if (slot == null) return batch();
     while (slot.held != null) {
       await slot.held!.future;
     }
+    // Given up while it waited: nothing to load for it.
+    if (cancel?.isCancelled ?? false) return batch();
     slot.readers++;
     slot.timer?.cancel();
     try {

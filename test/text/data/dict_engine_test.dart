@@ -214,6 +214,22 @@ void _lifecycle(ReadingLang lang) {
     expect(calls, ['ko', 'load', lang.name]);
   });
 
+  test('a read given up while it waits loads nothing', () async {
+    install();
+    await engine.release(lang);
+    calls.clear();
+    final cancel = CancelToken();
+    final waiting = engine.read(
+      lang,
+      () async => calls.add('read'),
+      cancel: cancel,
+    );
+    cancel.cancel();
+    engine.resume(lang);
+    await waiting;
+    expect(calls, ['read']);
+  });
+
   test('a read that ends after dispose starts no idle timer', () async {
     engine = DictEngine(
       storage: () => storage,

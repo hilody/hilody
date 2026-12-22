@@ -57,7 +57,9 @@ class RomanizerNative implements Romanizer {
           ? const ReadingBatchDto(lines: [], usedDictionary: false)
           : await _romanize(unique, nativeLang, cancel: cancel);
       final engine = lang.needsDictionary ? dictionaries?.call() : null;
-      batch = engine == null ? await call() : await engine.read(lang, call);
+      batch = engine == null
+          ? await call()
+          : await engine.read(lang, call, cancel: cancel);
     } on NativeError catch (e) {
       if (e.kind == NativeErrorKind.cancelled) {
         return ReadingBatch.empty;
