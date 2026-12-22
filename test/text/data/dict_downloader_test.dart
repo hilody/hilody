@@ -16,6 +16,7 @@ import 'package:hilody/src/text/domain/dict_status.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
 
 import '../../plugins/data/services_test_support.dart';
+import '../../support/async_settle.dart';
 
 const ja = ReadingLang.ja;
 const zh = ReadingLang.zh;
@@ -187,14 +188,6 @@ void main() {
     'id': 'zh-jieba',
     'sha256': 'c' * 64,
   };
-  Future<void> until(bool Function() done) async {
-    for (var i = 0; !done() && i < 2000; i++) {
-      // reuse-ok: test-real-sleep: waits for real disk work, polling a condition.
-      await Future<void>.delayed(const Duration(milliseconds: 1));
-    }
-    expect(done(), isTrue);
-  }
-
   void clean() {
     expect(
       storage.root
