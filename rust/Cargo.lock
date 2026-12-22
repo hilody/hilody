@@ -965,6 +965,8 @@ dependencies = [
  "lindera",
  "log",
  "rayon",
+ "sha2",
+ "zip",
 ]
 
 [[package]]

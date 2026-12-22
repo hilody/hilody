@@ -21,6 +21,7 @@ import 'package:hilody/src/text/state/text_providers.dart';
 
 import '../../../database/support/test_db.dart';
 import '../../../support/memory_settings_store.dart';
+import '../../../text/data/fake_dict_catalog.dart';
 
 class _StubRomanizer implements Romanizer {
   _StubRomanizer(this.map);
@@ -43,28 +44,6 @@ class _StubRomanizer implements Romanizer {
       usedDictionary: true,
     );
   }
-}
-
-class _StubDictCatalog implements DictCatalog {
-  _StubDictCatalog(this.statuses);
-
-  final Map<ReadingLang, DictStatus> statuses;
-
-  @override
-  DictStatus statusOf(ReadingLang lang) =>
-      statuses[lang] ?? const DictNotDownloaded();
-
-  @override
-  Stream<DictStatus> watch(ReadingLang lang) => Stream.value(statusOf(lang));
-
-  @override
-  Future<void> download(ReadingLang lang) async {}
-
-  @override
-  Future<void> cancel(ReadingLang lang) async {}
-
-  @override
-  Future<void> remove(ReadingLang lang) async {}
 }
 
 Lyrics _lyricsOf(List<String> lines) => Lyrics(
@@ -376,7 +355,8 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-            dictCatalogProvider.overrideWithValue(_StubDictCatalog(const {})),
+            dictionariesPublishedProvider.overrideWithValue(true),
+            dictCatalogProvider.overrideWithValue(FakeDictCatalog(const {})),
           ],
         );
         addTearDown(container.dispose);
@@ -408,8 +388,9 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          dictionariesPublishedProvider.overrideWithValue(true),
           dictCatalogProvider.overrideWithValue(
-            _StubDictCatalog({
+            FakeDictCatalog({
               ReadingLang.ja: const DictDownloaded(sizeBytes: 1024),
             }),
           ),
@@ -430,7 +411,8 @@ void main() {
         final container = ProviderContainer(
           overrides: [
             settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
-            dictCatalogProvider.overrideWithValue(_StubDictCatalog(const {})),
+            dictionariesPublishedProvider.overrideWithValue(true),
+            dictCatalogProvider.overrideWithValue(FakeDictCatalog(const {})),
           ],
         );
         addTearDown(container.dispose);
@@ -460,10 +442,11 @@ void main() {
       },
     );
 
-    test('hides prompt while dictionary catalog is FakeDictCatalog', () async {
+    test('hides prompt until the signed release is published', () async {
       final container = ProviderContainer(
         overrides: [
           settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          dictCatalogProvider.overrideWithValue(FakeDictCatalog(const {})),
         ],
       );
       addTearDown(container.dispose);

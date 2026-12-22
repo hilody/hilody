@@ -27,7 +27,7 @@ typedef FetchAnswer = Future<Result<FetchResult, FetchFailure>> Function(
 );
 
 /// A fetcher that answers from a function and records its calls.
-class FakeFetcher implements HttpFetcher {
+class FakeFetcher extends HttpFetcher {
   FakeFetcher(this.answer);
 
   FetchAnswer answer;
