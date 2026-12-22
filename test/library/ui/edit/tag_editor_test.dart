@@ -17,7 +17,6 @@ import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
-import 'package:hilody/src/library/domain/scan/artist_split_rules.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
