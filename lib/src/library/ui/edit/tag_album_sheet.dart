@@ -74,11 +74,18 @@ Future<AlbumAnswer?> askTagAlbum(
                 for (final c in question.candidates)
                   _AlbumRow(candidate: c, info: covers[c.coverTrackId.value]),
                 SelectionRow.action(
-                  title: Text(l10n.tagEditAlbumOwn),
-                  subtitle: Text(
-                    songs > 1
-                        ? l10n.tagEditAlbumOwnSubMany(songs)
-                        : l10n.tagEditAlbumOwnSub,
+                  // A subtitle would sit beside the title on desktop.
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(l10n.tagEditAlbumOwn),
+                      Text(
+                        songs > 1
+                            ? l10n.tagEditAlbumOwnSubMany(songs)
+                            : l10n.tagEditAlbumOwnSub,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
                   ),
                   onTap: () =>
                       Navigator.of(context).pop<AlbumAnswer>((albumId: null)),
