@@ -3,8 +3,8 @@
 #   tool/check                  static + app tests + hilody_ui tests (the full local gate)
 #   tool/check --rust           the above, then tool/check_rust (fmt, unsafe grep, audit, test, clippy)
 # Parts, one per CI job:
-#   tool/check static           merge_arb --check, check_reuse, check_names, gen-l10n, flutter analyze, dart analyze,
-#                               check_architecture, the architecture_lint package tests
+#   tool/check static           merge_arb --check, check_reuse, check_names, the dict pack tool tests, gen-l10n,
+#                               flutter analyze, dart analyze, check_architecture, the architecture_lint package tests
 #   tool/check app-tests [I/N] [-- <flutter test args>]
 #                               gen-l10n, then the app tests (test/**/*_test.dart); with I/N only shard I of N
 #   tool/check ui-tests         packages/hilody_ui tests
@@ -32,6 +32,7 @@ static_checks() {
   dart run tool/merge_arb.dart --check
   tool/check_reuse
   tool/check_names
+  python3 tool/dicts/test_build.py
   flutter gen-l10n
   flutter analyze
   dart analyze

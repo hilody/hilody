@@ -70,6 +70,10 @@
           packages = with pkgs; [
             flutter
 
+            # tool/dicts (pack building, catalog signing and their tests)
+            python3
+            openssl
+
             # Linux desktop toolchain
             clang
             cmake
