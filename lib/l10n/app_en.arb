@@ -6281,6 +6281,20 @@
       }
     }
   },
+  "lyricsReadingBarModel": "The saved one used {plugin} · {from}, now chosen {to}",
+  "@lyricsReadingBarModel": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsStoreTitle": "Plugin store",
   "pluginsFilterTooltip": "Filter",
   "pluginsFilterDiffersLabel": "differs from default",

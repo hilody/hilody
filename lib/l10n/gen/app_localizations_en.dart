@@ -9391,6 +9391,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String lyricsReadingBarModel(String plugin, String from, String to) {
+    return 'The saved one used $plugin · $from, now chosen $to';
+  }
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override

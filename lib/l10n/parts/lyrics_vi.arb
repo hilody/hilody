@@ -1313,5 +1313,6 @@
   "lyricsReadingTooLongLine": "Lời bài vượt giới hạn một lần phiên âm của {plugin}",
   "lyricsReadingUnsupportedTitle": "{plugin} không phiên âm {language}",
   "lyricsReadingUnsupportedLine": "Đổi plugin để phiên âm tiếng này",
-  "lyricsReadingDone": "Đã phiên âm lại · {plugin}"
+  "lyricsReadingDone": "Đã phiên âm lại · {plugin}",
+  "lyricsReadingBarModel": "Bản đã lưu dùng {plugin} · {from}, đang chọn {to}"
 }

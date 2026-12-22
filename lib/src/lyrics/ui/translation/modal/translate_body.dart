@@ -116,12 +116,12 @@ class TranslateBody extends ConsumerWidget {
             ),
           ),
         ),
-        if (on)
-          TranslateBottomBar(
-            control: control,
-            service: current,
-            onRetranslate: retranslate,
-          ),
+        TranslateBottomBar(
+          control: control,
+          on: on,
+          service: current,
+          onRetranslate: retranslate,
+        ),
       ],
     );
   }

@@ -8704,6 +8704,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String lyricsReadingBarModel(String plugin, String from, String to) {
+    return 'Bản đã lưu dùng $plugin · $from, đang chọn $to';
+  }
+
+  @override
   String get pluginsStoreTitle => 'Kho plugin';
 
   @override

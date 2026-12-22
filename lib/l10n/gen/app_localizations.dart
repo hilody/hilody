@@ -12731,6 +12731,12 @@ abstract class AppLocalizations {
   /// **'Transliterated again · {plugin}'**
   String lyricsReadingDone(String plugin);
 
+  /// No description provided for @lyricsReadingBarModel.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved one used {plugin} · {from}, now chosen {to}'**
+  String lyricsReadingBarModel(String plugin, String from, String to);
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:
