@@ -84,7 +84,7 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
     final fallback = readingStyleOf(ReadingPrefs.defaults, lang);
     // With the style off the button names what the switch would turn on.
     final styleOff = !prefs.copyWith(enabled: true).isActiveFor(lang);
-    final style = readingStyleName(l, styleOff ? fallback : chosen);
+    final style = readingStyleButtonName(l, styleOff ? fallback : chosen);
     final source = prefs.source;
     final name = readingLangName(l, lang);
     return Column(

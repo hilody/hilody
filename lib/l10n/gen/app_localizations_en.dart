@@ -8628,6 +8628,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslatePhoneticSection => 'Transliteration';
 
   @override
+  String get lyricsTranslatePhoneticBothShort => 'Furigana + Romaji';
+
+  @override
+  String get lyricsTranslatePhoneticFuriganaShort => 'Furigana';
+
+  @override
+  String get lyricsTranslatePhoneticRomajiShort => 'Romaji';
+
+  @override
   String get lyricsTranslatePhoneticOnDevice => 'On device';
 
   @override

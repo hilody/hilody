@@ -39,6 +39,15 @@ String readingStyleName(AppLocalizations l, Enum style) => switch (style) {
   _ => l.lyricsReadingNone,
 };
 
+/// The shorter name on the style button of "Dịch lời".
+String readingStyleButtonName(AppLocalizations l, Enum style) =>
+    switch (style) {
+      JaReadingStyle.furiganaAndRomaji => l.lyricsTranslatePhoneticBothShort,
+      JaReadingStyle.furiganaOnly => l.lyricsTranslatePhoneticFuriganaShort,
+      JaReadingStyle.romajiOnly => l.lyricsTranslatePhoneticRomajiShort,
+      _ => readingStyleName(l, style),
+    };
+
 String readingSourceName(AppLocalizations l, ReadingSourceMode mode) =>
     switch (mode) {
       ReadingSourceMode.auto => l.lyricsReadingAuto,

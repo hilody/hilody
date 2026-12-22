@@ -115,7 +115,7 @@ void main() {
     });
 
     for (final (line, language, style) in [
-      (_ja, 'Japanese', 'Furigana and Romaji'),
+      (_ja, 'Japanese', 'Furigana + Romaji'),
       (_zh, 'Chinese', 'Pinyin below the lyrics'),
       (_ko, 'Korean', 'Romaja below the lyrics'),
     ]) {
@@ -126,7 +126,7 @@ void main() {
         expect(find.text(l.lyricsTranslatePhoneticSection), findsOneWidget);
         expect(find.text(language), findsOneWidget);
         final expected = switch (line) {
-          _ja => l.lyricsReadingBoth,
+          _ja => l.lyricsTranslatePhoneticBothShort,
           _zh => l.lyricsReadingPinyinUnder,
           _ => l.lyricsReadingRomaja,
         };
@@ -182,7 +182,7 @@ void main() {
       expect(tester.widget<KSwitch>(phoneticSwitch()).value, isFalse);
       // No source row while off, and the style button is dead.
       expect(find.text('Default for every song'), findsNothing);
-      await tap(tester, h, find.text('Furigana and Romaji'));
+      await tap(tester, h, find.text('Furigana + Romaji'));
       expect(find.text('Transliteration style'), findsNothing);
       await unmount(tester);
     });
@@ -217,7 +217,7 @@ void main() {
     ) async {
       final h = host();
       await h.open(tester);
-      await tap(tester, h, find.text('Furigana and Romaji'));
+      await tap(tester, h, find.text('Furigana + Romaji'));
       expect(find.text('Transliteration style'), findsOneWidget);
       expect(find.text('No transliteration'), findsNothing);
       expect(find.text(_reset), findsNothing);
@@ -230,7 +230,7 @@ void main() {
       expect(row.enabled, isNull);
       expect(row.source, isNull);
 
-      await tap(tester, h, find.text('Furigana only'));
+      await tap(tester, h, find.text('Furigana'));
       expect(isSelectedRow(tester, 'Furigana only'), isTrue);
       expect(find.text('Back to Furigana and Romaji'), findsOneWidget);
       await tap(tester, h, find.text(_reset));
@@ -241,7 +241,7 @@ void main() {
     testWidgets('a refused write keeps the page and says so', (tester) async {
       final h = host(store: _RefusingStore(db));
       await h.open(tester);
-      await tap(tester, h, find.text('Furigana and Romaji'));
+      await tap(tester, h, find.text('Furigana + Romaji'));
       await tap(tester, h, find.text('Furigana only'));
       expect(find.text('Transliteration style'), findsOneWidget);
       expect(find.text(_refused), findsOneWidget);
@@ -301,7 +301,7 @@ void main() {
       final h = host();
       await h.open(tester);
       expect(find.text(_romaji), findsOneWidget);
-      await tap(tester, h, find.text('Furigana and Romaji'));
+      await tap(tester, h, find.text('Furigana + Romaji'));
       await tap(tester, h, find.text('Furigana only'));
       expect(find.text(_romaji), findsNothing);
       await unmount(tester);
@@ -337,7 +337,10 @@ void main() {
         final h = host();
         await h.open(tester, size: size, textScale: 2, locale: Locale(locale));
         final l = lookupAppLocalizations(Locale(locale));
-        for (final button in [l.lyricsReadingBoth, l.lyricsReadingAuto]) {
+        for (final button in [
+          l.lyricsTranslatePhoneticBothShort,
+          l.lyricsReadingAuto,
+        ]) {
           await tap(tester, h, find.text(button));
           expect(tester.takeException(), isNull);
           await h.esc(tester);

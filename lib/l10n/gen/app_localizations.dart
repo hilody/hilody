@@ -11477,6 +11477,24 @@ abstract class AppLocalizations {
   /// **'Transliteration'**
   String get lyricsTranslatePhoneticSection;
 
+  /// No description provided for @lyricsTranslatePhoneticBothShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Furigana + Romaji'**
+  String get lyricsTranslatePhoneticBothShort;
+
+  /// No description provided for @lyricsTranslatePhoneticFuriganaShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Furigana'**
+  String get lyricsTranslatePhoneticFuriganaShort;
+
+  /// No description provided for @lyricsTranslatePhoneticRomajiShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Romaji'**
+  String get lyricsTranslatePhoneticRomajiShort;
+
   /// No description provided for @lyricsTranslatePhoneticOnDevice.
   ///
   /// In en, this message translates to:

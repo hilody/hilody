@@ -7953,6 +7953,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslatePhoneticSection => 'Phiên âm';
 
   @override
+  String get lyricsTranslatePhoneticBothShort => 'Furigana + Romaji';
+
+  @override
+  String get lyricsTranslatePhoneticFuriganaShort => 'Furigana';
+
+  @override
+  String get lyricsTranslatePhoneticRomajiShort => 'Romaji';
+
+  @override
   String get lyricsTranslatePhoneticOnDevice => 'Trên máy';
 
   @override
