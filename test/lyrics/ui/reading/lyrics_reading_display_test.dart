@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
@@ -68,8 +69,9 @@ class _RecordingDictCatalog implements DictCatalog {
   Stream<DictStatus> watch(ReadingLang lang) => Stream.value(status);
 
   @override
-  Future<void> download(ReadingLang lang) async {
+  Future<bool> download(ReadingLang lang) async {
     downloaded.add(lang);
+    return false;
   }
 
   @override
@@ -84,7 +86,7 @@ class _RecordingDictCatalog implements DictCatalog {
 class _LiveCatalog extends _RecordingDictCatalog {
   final _changes = StreamController<DictStatus>.broadcast();
   DictStatus now = const DictNotDownloaded();
-  Completer<void> done = Completer<void>();
+  Completer<bool> done = Completer<bool>();
 
   @override
   DictStatus statusOf(ReadingLang lang) => now;
@@ -99,16 +101,16 @@ class _LiveCatalog extends _RecordingDictCatalog {
   void set(DictStatus status) => _changes.add(now = status);
 
   @override
-  Future<void> download(ReadingLang lang) {
+  Future<bool> download(ReadingLang lang) {
     downloaded.add(lang);
     set(const DictDownloading());
-    done = Completer<void>();
+    done = Completer<bool>();
     return done.future;
   }
 
   void end(DictStatus status) {
     set(status);
-    done.complete();
+    done.complete(false);
   }
 }
 
@@ -494,7 +496,7 @@ void main() {
       expect(find.text('Downloading…'), findsOneWidget);
       expect(find.text('Download'), findsNothing);
       expect(find.text('Dismiss'), findsNothing);
-      catalog.set(const DictDownloading(progress: 0.42));
+      catalog.set(const DictDownloading(DownloadProgress.downloading(42, 100)));
       await tester.pumpAndSettle();
       expect(find.text('Downloading… 42 %'), findsOneWidget);
       catalog.end(const DictDownloaded(sizeBytes: 1, version: 'a'));
@@ -506,7 +508,7 @@ void main() {
       tester,
     ) async {
       final catalog = await pumpPrompt(tester);
-      catalog.set(const DictDownloading(progress: 0.1));
+      catalog.set(const DictDownloading(DownloadProgress.downloading(10, 100)));
       await tester.pumpAndSettle();
       expect(notice, findsOneWidget);
       expect(find.text('Downloading… 10 %'), findsOneWidget);
@@ -592,7 +594,7 @@ void main() {
       final catalog = await pumpPrompt(tester);
       await tester.tap(find.text('Dismiss'));
       await tester.pumpAndSettle();
-      catalog.set(const DictDownloading(progress: 0.5));
+      catalog.set(const DictDownloading(DownloadProgress.downloading(50, 100)));
       await tester.pumpAndSettle();
       expect(notice, findsNothing);
       expect(find.text('Downloading… 50 %'), findsNothing);

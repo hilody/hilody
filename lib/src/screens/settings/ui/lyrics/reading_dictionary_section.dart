@@ -53,7 +53,10 @@ class _DictionaryRow extends ConsumerWidget {
           ),
         japanese ? l.lyricsReadingDictKana : l.lyricsReadingDictChinese,
       ].join(' · '),
-      DictDownloading(:final progress) => readingDictBusyLabel(l, progress),
+      DictDownloading(:final progress) => readingDictBusyLabel(
+        l,
+        progress.fraction,
+      ),
       DictDownloaded(:final sizeBytes) =>
         '${l.lyricsReadingDictReady} · ${formatBytes(sizeBytes, l.localeName)}',
       DictError(:final kind) => readingDictErrorLabel(l, kind),

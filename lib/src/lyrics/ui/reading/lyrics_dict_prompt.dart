@@ -133,7 +133,7 @@ class LyricsDictPrompt extends ConsumerWidget {
     final status = ref.watch(dictStatusProvider(lang)).asData?.value;
     final busy = status is DictDownloading
         ? Text(
-            readingDictBusyLabel(l10n, status.progress),
+            readingDictBusyLabel(l10n, status.progress.fraction),
             style: lyricsNoteStyle(context),
           )
         : null;

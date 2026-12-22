@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
@@ -26,8 +27,9 @@ class _Catalog extends FakeDictCatalog {
   _Catalog() : super(const {});
   final actions = <String>[];
   @override
-  Future<void> download(ReadingLang lang) async {
+  Future<bool> download(ReadingLang lang) async {
     actions.add('download ${lang.name}');
+    return false;
   }
 
   @override
@@ -84,17 +86,10 @@ void main() {
     expect(find.text('Download'), findsNWidgets(2));
   });
 
-  for (final progress in [
-    null,
-    double.nan,
-    double.infinity,
-    double.negativeInfinity,
-  ]) {
-    testWidgets('unknown progress $progress omits percentage', (tester) async {
-      await _open(tester, ja: DictDownloading(progress: progress));
-      expect(find.text('Downloading…'), findsOneWidget);
-    });
-  }
+  testWidgets('a waiting download omits the percentage', (tester) async {
+    await _open(tester, ja: const DictDownloading());
+    expect(find.text('Downloading…'), findsOneWidget);
+  });
 
   testWidgets(
     'Lyrics opens transliteration, disabling hides every dependent section and updates the summary',
@@ -234,7 +229,7 @@ void main() {
     await _open(
       tester,
       catalog: catalog,
-      ja: const DictDownloading(progress: .42),
+      ja: const DictDownloading(DownloadProgress.downloading(42, 100)),
       zh: const DictError(DictErrorKind.network),
     );
     expect(find.text('Downloading… 42 %'), findsOneWidget);

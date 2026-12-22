@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
@@ -478,6 +479,28 @@ void main() {
     expect(storage.root.existsSync(), isFalse);
   });
 
+  test('a download waits, transfers, installs, then is there', () async {
+    final events = <DictStatus>[];
+    final sub = catalog.watch(ja).listen(events.add);
+    expect(await catalog.download(ja), isFalse);
+    await pumpEventQueue();
+    await sub.cancel();
+    final stages = [
+      for (final e in events)
+        if (e is DictDownloading) e.progress.stage else e.runtimeType,
+    ];
+    expect(stages, [
+      DictNotDownloaded,
+      DownloadStage.waiting,
+      DownloadStage.downloading,
+      DownloadStage.installing,
+      DictDownloaded,
+    ]);
+    final moving = (events[2] as DictDownloading).progress;
+    expect(moving.received, 1);
+    expect(moving.total, greaterThan(1));
+  });
+
   test('two transfers run side by side and both install', () async {
     extras.add(zhEntry());
     fetch.gates.addAll({ja: Completer(), zh: Completer()});
@@ -562,11 +585,18 @@ void main() {
     await until(() => installs == 1);
     fetch.gates[zh]!.complete();
     await pumpEventQueue();
+    // Still in line behind ja: not installing yet.
+    expect(
+      (catalog.statusOf(zh) as DictDownloading).progress.stage,
+      DownloadStage.downloading,
+    );
     await catalog.cancel(zh);
     expect(catalog.statusOf(zh), isA<DictNotDownloaded>());
     final retry = catalog.download(zh);
     installGates[ja]!.complete();
-    await Future.wait([first, dropped, retry]);
+    expect(await dropped, isTrue);
+    expect(await first, isFalse);
+    await retry;
     expect(installs, 2);
     expect(storage.current(zh)!.version, 'cccccccc');
     expect(storage.current(ja)!.version, 'aaaaaaaa');
