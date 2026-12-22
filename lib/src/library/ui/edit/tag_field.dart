@@ -219,7 +219,7 @@ class _TagFieldState extends State<TagField> {
             : (_highlight + step) % count,
       );
       _reveal(down: _highlight > before);
-    } else if (key == LogicalKeyboardKey.enter && _highlight >= 0 && !_stale) {
+    } else if (key == LogicalKeyboardKey.enter && _highlight >= 0) {
       _pick(_matches[_highlight].name);
     } else if (key == LogicalKeyboardKey.escape) {
       // The list only, not the dialog.

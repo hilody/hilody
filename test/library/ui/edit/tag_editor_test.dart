@@ -876,6 +876,45 @@ void main() {
     );
   });
 
+  testWidgets('one album joined by part of the songs: all are counted', (
+    tester,
+  ) async {
+    late LibraryHarness h;
+    h = await pumpLibrary(
+      tester,
+      overrides: [
+        trackEditsServiceProvider.overrideWithValue(
+          _Fixed(
+            TrackEditsSaved(
+              saved: [TrackId(1), TrackId(2), TrackId(3)],
+              mergedInto: {AlbumKey('a', 'hits'): 2},
+            ),
+          ),
+        ),
+        tagEditorStoreProvider.overrideWith(
+          (ref) => _Albums(
+            () => DriftTagEditorStore(h.db),
+            (key) async => (title: 'Hits', songs: 3),
+          ),
+        ),
+      ],
+    );
+    final ids = [
+      for (final n in ['a', 'b', 'c'])
+        await _add(tester, h, '$n.mp3', TagFields(title: n)),
+    ];
+    await _open(tester, h, ids);
+    await _type(tester, .album, 'Hits');
+    await _tapSave(tester, h);
+    expect(
+      find.text(
+        'Info of 3 songs saved'
+        ' · 2 songs joined the existing album “Hits” (1 song)',
+      ),
+      findsOneWidget,
+    );
+  });
+
   for (final (moved, line) in [
     (true, 'Song info saved · The custom album cover moved to the new name'),
     (
@@ -970,7 +1009,7 @@ void main() {
     expect(find.textContaining('file name'), findsNothing);
     await _tapSave(tester, h);
     expect(_save, findsNothing);
-    expect(find.byType(SnackBar), findsNothing);
+    expect(find.textContaining('saved'), findsNothing);
   });
 
   testWidgets('desktop: a list made for older text picks nothing', (
