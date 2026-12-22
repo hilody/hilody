@@ -53,7 +53,6 @@ void main() {
         ),
       ),
     );
-    expect(language.playlistDisabledReason, isNull);
   });
 
   test('genre rows: canonical order with split in Advanced and action bar', () {

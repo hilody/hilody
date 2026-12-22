@@ -210,6 +210,30 @@ void main() {
     );
   });
 
+  testWidgets('a newer play during the orElse read drops the older one', (
+    tester,
+  ) async {
+    final (playback, reads) = await _pump(tester);
+    final tiles = tester.state<_TilesState>(find.byType(_Tiles));
+    final container = ProviderScope.containerOf(tiles.context);
+    unawaited(
+      playScope(
+        tiles.ref,
+        tiles.context,
+        const SongScope.genre('own'),
+        BrowseList.songs,
+        _ctx,
+        orElse: const SongScope.genre('else'),
+      ),
+    );
+    reads['own']!.complete(const []);
+    await tester.pump();
+    container.read(playRequestsProvider.notifier).begin();
+    reads['else']!.complete([const TrackId(1)]);
+    await tester.pump();
+    expect(playback.calls, isEmpty);
+  });
+
   testWidgets('a failed read shows the failure toast', (tester) async {
     final (playback, reads) = await _pump(tester);
     await tester.tap(find.text('A'));

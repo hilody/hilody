@@ -57,7 +57,6 @@ void main() {
         AddToPlaylistRequest(tracks: trackIds(10), sourceLabel: 'from Vu'),
       ),
     );
-    expect(spec.actionBar!.playlistDisabledReason, isNull);
   });
 
   test('rows and header', () {

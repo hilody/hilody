@@ -509,7 +509,6 @@
   "libraryMenuBarDeselect": "Deselect",
   "libraryMenuBarNoSelect": "Selection unavailable here",
   "libraryMenuBarNoFavoriteFolder": "Not available for folders",
-  "libraryMenuBarInSelectionBar": "In the selection bar",
   "libraryMenuBarAlreadyFavorites": "Already in Favorites",
   "libraryMenuBarStatusUnknown": "Status unavailable",
   "libraryMenuAddToPlaylist": "Add to playlist…",

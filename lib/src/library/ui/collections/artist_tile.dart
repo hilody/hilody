@@ -121,6 +121,11 @@ class ArtistTile extends ConsumerWidget {
       scope,
       BrowseList.detailSongs,
       PlayContext(PlayContextKind.artist, ref: artist.key, label: artist.name),
+      // As its page: an album artist plays what it sings, and what it owns
+      // only when it sings nothing.
+      orElse: role == ArtistRole.albumArtist
+          ? SongScope.albumArtist(key)
+          : null,
       // The order the detail page shows.
       sort: ref.read(
         detailSortProvider((list: BrowseList.detailSongs, item: item)),

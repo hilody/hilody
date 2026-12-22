@@ -72,7 +72,7 @@ final scopeIdsReaderProvider = Provider<ScopeIdsReader>((ref) {
 /// of the call (a ▶ button on a tile that does not hold the ids), then plays
 /// them. The tile may leave the tree during the read (a scan refresh, a
 /// scroll): everything needed is taken before the read, so the play still
-/// happens.
+/// happens. [orElse] is played when [scope] holds nothing.
 Future<void> playScope(
   WidgetRef ref,
   BuildContext context,
@@ -80,6 +80,7 @@ Future<void> playScope(
   BrowseList list,
   PlayContext playContext, {
   SortOrder? sort,
+  SongScope? orElse,
 }) => _playScoped(
   ref,
   context,
@@ -88,6 +89,7 @@ Future<void> playScope(
   playContext,
   shuffle: false,
   sort: sort,
+  orElse: orElse,
 );
 
 Future<void> _playScoped(
@@ -98,6 +100,7 @@ Future<void> _playScoped(
   PlayContext playContext, {
   required bool shuffle,
   SortOrder? sort,
+  SongScope? orElse,
 }) async {
   final requests = ref.read(playRequestsProvider.notifier);
   // reuse-ok: play-request: contract site: number in the synchronous part, isNewest right before playTracks
@@ -110,7 +113,9 @@ Future<void> _playScoped(
   // The root navigator outlives the tile, so the failure can still be shown.
   final root = Navigator.of(context, rootNavigator: true).context;
   try {
-    final ids = await read(scope, sort ?? defaultSortOf(list));
+    final order = sort ?? defaultSortOf(list);
+    var ids = await read(scope, order);
+    if (ids.isEmpty && orElse != null) ids = await read(orElse, order);
     if (!requests.isNewest(request)) {
       _log.fine('play request $request dropped: a newer one started');
       return;

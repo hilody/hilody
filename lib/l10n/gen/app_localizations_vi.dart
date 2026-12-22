@@ -1941,9 +1941,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuBarNoFavoriteFolder => 'Chưa có cho thư mục';
 
   @override
-  String get libraryMenuBarInSelectionBar => 'Có ở thanh chọn';
-
-  @override
   String get libraryMenuBarAlreadyFavorites => 'Đã ở Yêu thích';
 
   @override

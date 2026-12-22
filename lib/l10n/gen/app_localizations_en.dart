@@ -2115,9 +2115,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuBarNoFavoriteFolder => 'Not available for folders';
 
   @override
-  String get libraryMenuBarInSelectionBar => 'In the selection bar';
-
-  @override
   String get libraryMenuBarAlreadyFavorites => 'Already in Favorites';
 
   @override

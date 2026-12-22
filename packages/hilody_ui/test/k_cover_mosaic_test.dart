@@ -65,6 +65,30 @@ void main() {
     );
   });
 
+  testWidgets('a gap splits the square, tiles stay inside it', (tester) async {
+    await tester.pumpWidget(
+      host(
+        Center(
+          child: KCoverMosaic(
+            size: 100,
+            gap: 2,
+            tiles: [for (var i = 0; i < 3; i++) _tile('t$i')],
+          ),
+        ),
+      ),
+    );
+    final root = tester.getTopLeft(find.byType(KCoverMosaic));
+    expect(_rect(tester, 't0'), root & const Size(49, 100));
+    expect(
+      _rect(tester, 't1'),
+      (root + const Offset(51, 0)) & const Size(49, 49),
+    );
+    expect(
+      _rect(tester, 't2'),
+      (root + const Offset(51, 51)) & const Size(49, 49),
+    );
+  });
+
   testWidgets('the mosaic is square and clipped by the radius', (tester) async {
     const radius = BorderRadius.all(Radius.circular(12));
     await tester.pumpWidget(host(_mosaic(4, radius: radius)));

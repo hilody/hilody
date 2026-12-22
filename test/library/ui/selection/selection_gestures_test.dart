@@ -108,9 +108,12 @@ void main() {
     await _modifiedTap(tester, _tile(1), LogicalKeyboardKey.controlLeft);
     await _modifiedTap(tester, _tile(4), LogicalKeyboardKey.shiftLeft);
     expect(h.selected.ids.toSet(), order.sublist(1, 5).toSet());
-    // The next range grows from the row just clicked.
+    // The next range grows from the row just clicked: every row of it is
+    // already selected, so only the anchor shows that it moved.
+    expect(h.selected.anchor, order[4]);
     await _modifiedTap(tester, _tile(2), LogicalKeyboardKey.shiftLeft);
     expect(h.selected.ids.toSet(), order.sublist(1, 5).toSet());
+    expect(h.selected.anchor, order[2]);
     await unmountApp(tester);
   });
 
@@ -145,6 +148,23 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
     expect(h.selected.ids.toSet(), ids.toSet());
+    await unmountApp(tester);
+  });
+
+  testWidgets('Ctrl+A is quiet while Alt or Shift is held too', (tester) async {
+    final h = await pumpSelection(tester, width: 1280);
+    for (final extra in [
+      LogicalKeyboardKey.altLeft,
+      LogicalKeyboardKey.shiftLeft,
+    ]) {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(extra);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(extra);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pump();
+      expect(h.selected.isEmpty, isTrue, reason: extra.debugName);
+    }
     await unmountApp(tester);
   });
 
