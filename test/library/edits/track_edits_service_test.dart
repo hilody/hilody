@@ -1264,6 +1264,7 @@ void main() {
     for (final ids in [
       [null],
       ['m5', 'm6'],
+      ['m5', null],
     ]) {
       test('by year, songs with ids $ids leave other years split', () async {
         grouping = const AlbumGrouping(byYear: true);

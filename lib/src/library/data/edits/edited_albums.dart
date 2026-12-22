@@ -217,8 +217,11 @@ Future<void> assignAlbumIds(
       // A song without an id would pull the albums of the name in other years,
       // split by theirs, back together.
       final split = !otherIds.contains(null) && otherIds.toSet().length > 1;
+      final shareOne =
+          ids.length == 1 &&
+          members.every((s) => _idKey(s.originalAlbumId) != null);
       assign(
-        split && ids.length != 1
+        split && !shareOne
             ? ownId()
             : ids.length > 1
             ? ''
