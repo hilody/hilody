@@ -979,6 +979,8 @@ void main() {
       year: year,
       durationMs: 1000,
     );
+    String byId(String id, [int? year]) =>
+        ['al', if (year != null) 'y$year', 'm$id'].join(albumKeySeparator);
     Future<List<String>> keys(List<int> ids) async => [
       for (final id in ids) (await row(id)).albumTitleKey!,
     ];
@@ -1086,7 +1088,7 @@ void main() {
         final b = await add('b/4.flac', song('4', album: 'Other'));
         await passes();
         final split = await keys([a, a2, c]);
-        expect(split.toSet(), hasLength(2));
+        expect(split, [byId('m1'), byId('m1'), byId('m3')]);
         final before = await everything();
 
         final question = (await asked(rename([b]))).questions.single;
@@ -1136,6 +1138,7 @@ void main() {
       final b = await add('b/4.flac', song('4', album: 'Other'));
       await passes();
       final split = await keys([a, c]);
+      expect(split, [byId('m1'), byId('m3')]);
       final question = (await asked(rename([b]))).questions.single;
       await rename([b], 'Al', {question.target: null});
       expect((await idOf(b))!, startsWith(appAlbumIdPrefix));
@@ -1205,6 +1208,232 @@ void main() {
       expect(await idOf(b), 'm1');
       await add('so-2', song('2', album: 'Other'), sourceId: server);
       expect(await idOf(b), 'm1');
+    });
+
+    TagFields loose(String artist, String? id) =>
+        TagFields(title: artist, artists: [artist], album: 'Al', mbAlbumId: id);
+
+    for (final ids in [
+      [null],
+      ['m5', 'm6'],
+    ]) {
+      test('by year, songs with ids $ids leave other years split', () async {
+        grouping = const AlbumGrouping(byYear: true);
+        final a = await add('a/1.flac', song('1', id: 'm1', year: 2001));
+        final c = await add('c/3.flac', song('3', id: 'm3', year: 2001));
+        final moved = [
+          for (final (i, id) in ids.indexed)
+            await add('b/$i.flac', song('b$i', album: 'B$i', id: id)),
+        ];
+        await passes();
+        final split = [byId('m1', 2001), byId('m3', 2001)];
+        expect(await keys([a, c]), split);
+        await rename(moved);
+        await passes();
+        expect(await keys([a, c]), split);
+        final own = (await idOf(moved.first))!;
+        expect(own, startsWith(appAlbumIdPrefix));
+        expect((await keys(moved)).toSet(), {
+          albumTitleKeyWith(
+            baseTitleKey: 'al',
+            byYear: true,
+            mbAlbumId: groupKey(own),
+          ),
+        });
+      });
+    }
+
+    test('an artist edit that moves no album keeps the id', () async {
+      grouping = const AlbumGrouping(byAlbumArtist: false);
+      final a = await add('a/1.flac', loose('A', 'm1'));
+      final c = await add('c/3.flac', loose('C', 'm3'));
+      await passes();
+      await service().save([
+        op(c, {F.artist: 'Z'}),
+      ]);
+      expect((await idOf(c), (await editOf(c))!.edits.albumId), ('m3', null));
+      expect(await keys([a, c]), [byId('m1'), byId('m3')]);
+    });
+
+    test('an artist edit inside a folder album asks nothing', () async {
+      final ids = [
+        for (final (i, id) in ['m1', 'm1', 'm3', 'm3'].indexed)
+          await add('d/$i.flac', loose('A$i', id)),
+      ];
+      await passes();
+      await service().save([
+        op(ids[2], {F.artist: 'Z'}),
+      ]);
+      expect(await idOf(ids[2]), 'm3');
+      expect(await keys(ids), [byId('m1'), byId('m1'), byId('m3'), byId('m3')]);
+    });
+
+    test('a saved song that does not move is a member of its album', () async {
+      final a = await add('a/1.flac', song('1', id: 'm1'));
+      final c = await add('c/3.flac', song('3', id: 'm3'));
+      final b = await add('b/4.flac', song('4', album: 'Other'));
+      await passes();
+      final question = (await asked(
+        service().save([
+          for (final id in [a, b]) op(id, {F.album: 'Al', F.genre: 'G'}),
+        ]),
+      )).questions.single;
+      expect(question.trackIds, [TrackId(b)]);
+      expect(question.candidates.map((x) => x.key.titleKey), [
+        byId('m1'),
+        byId('m3'),
+      ]);
+      expect(await keys([a, c]), [byId('m1'), byId('m3')]);
+    });
+
+    test('a saved song that does not move keeps its id', () async {
+      final a = await add('a/1.flac', song('1', id: 'm1'));
+      final b = await add('b/2.flac', song('2', album: 'Other'));
+      await passes();
+      await service().save([
+        for (final id in [a, b]) op(id, {F.album: 'Al', F.genre: 'G'}),
+      ]);
+      expect([await idOf(a), await idOf(b)], ['m1', 'm1']);
+      expect((await editOf(a))!.edits.albumId, isNull);
+      expect(await keys([a, b]), ['al', 'al']);
+    });
+
+    test('a comment saved along a move keeps the override', () async {
+      final a = await add('a/1.flac', song('1', id: 'm1'));
+      final x = await add('x/2.flac', song('2', album: 'Other', id: 'm2'));
+      final y = await add('y/3.flac', song('3', album: 'Mine', id: 'm3'));
+      await passes();
+      await rename([x]);
+      await rename([a], 'Gone');
+      await service().save([
+        op(x, {F.comment: 'c'}),
+        op(y, {F.album: 'Al'}),
+      ]);
+      expect([await idOf(x), await idOf(y)], ['m1', 'm1']);
+      expect((await editOf(x))!.edits.albumId, 'm1');
+    });
+
+    test('splitting albums of one key offers each of them', () async {
+      final a = await add('a/1.flac', song('1', id: 'm1'));
+      final a2 = await add('a/2.flac', song('2', id: 'm2'));
+      final c = await add('c/3.flac', song('3'));
+      final d = await add('d/4.flac', song('4', album: 'Other'));
+      await passes();
+      expect(await keys([a, a2, c]), ['al', 'al', 'al']);
+      final ops = [
+        op(c, {F.album: 'Else'}),
+        op(d, {F.album: 'Al'}),
+      ];
+      final question = (await asked(service().save(ops))).questions.single;
+      expect(question.candidates.map((x) => x.key), [
+        AlbumKey('a', 'al'),
+        AlbumKey('a', byId('m2')),
+      ]);
+      expect(question.candidates.map((x) => x.coverTrackId), [
+        TrackId(a),
+        TrackId(a2),
+      ]);
+      await service().save(
+        ops,
+        albums: {question.target: question.candidates.last.key},
+      );
+      expect(await idOf(d), 'm2');
+      expect(await keys([a, a2, d]), [byId('m1'), byId('m2'), byId('m2')]);
+    });
+
+    for (final comment in [false, true]) {
+      test('unlocking the last album field drops the override '
+          '(comment kept: $comment)', () async {
+        final a = await add('a/1.flac', song('1', id: 'm1'));
+        final b = await add('b/2.flac', song('2', album: 'Other', id: 'm2'));
+        await passes();
+        await rename([b]);
+        if (comment) {
+          await service().save([
+            op(b, {F.comment: 'c'}),
+          ]);
+        }
+        // The file is retagged to the name the edit gave it.
+        await add('b/2.flac', song('2', id: 'm2'));
+        await passes();
+        await service().save([
+          op(b, const {}, {F.album}),
+        ]);
+        expect(await idOf(b), 'm2');
+        expect((await editOf(b))?.edits.albumId, isNull);
+        expect(await editOf(b), comment ? isNotNull : isNull);
+        await add('b/2.flac', song('2', id: 'm2'));
+        await passes();
+        expect(await keys([a, b]), [byId('m1'), byId('m2')]);
+      });
+    }
+
+    for (final unlock in [false, true]) {
+      test('an override of an unread song leaves no id behind '
+          '(unlock: $unlock)', () async {
+        await add('a/1.flac', song('1', id: 'm1'));
+        final b = await add('b/2.flac', null);
+        await passes();
+        await service().save([
+          op(b, {F.album: 'Al', F.albumArtist: 'A'}),
+        ]);
+        expect(await idOf(b), 'm1');
+        await service().save([
+          unlock
+              ? op(b, const {}, {F.album, F.albumArtist})
+              : op(b, {F.album: 'New'}),
+        ]);
+        expect(await idOf(b), isNull);
+        expect((await row(b)).tagsVersion, 0);
+      });
+    }
+
+    test('a hidden song is no candidate', () async {
+      await add('a/1.flac', song('1', id: 'm1'));
+      final c = await add('c/3.flac', song('3', id: 'm3'));
+      final b = await add('b/4.flac', song('4', album: 'Other'));
+      await passes();
+      await db.customStatement(
+        'UPDATE tracks SET dup_hidden = 1, lib = 0 WHERE id = $c',
+      );
+      await rename([b]);
+      expect(await idOf(b), 'm1');
+    });
+
+    test('every new name with several albums asks', () async {
+      for (final artist in ['A', 'B']) {
+        for (final id in ['1', '3']) {
+          await add('$artist$id.flac', loose(artist, '$artist$id'));
+        }
+      }
+      grouping = const AlbumGrouping();
+      final moved = [
+        for (final artist in ['A', 'B'])
+          await add(
+            'n/$artist/x.flac',
+            TagFields(artists: [artist], album: 'Other'),
+          ),
+      ];
+      await passes();
+      final e = await asked(rename(moved));
+      expect(
+        e.questions.map((q) => (q.target.artistKey, q.candidates.length)),
+        [('a', 2), ('b', 2)],
+      );
+    });
+
+    test('an answer naming an album that is gone asks again', () async {
+      await add('a/1.flac', song('1', id: 'm1'));
+      final c = await add('c/3.flac', song('3', id: 'm3'));
+      final b = await add('b/4.flac', song('4', album: 'Other'));
+      await passes();
+      final question = (await asked(rename([b]))).questions.single;
+      final gone = keyOf(await row(c));
+      await add('c/3.flac', song('3', album: 'Gone', id: 'm3'));
+      await passes();
+      final again = await asked(rename([b], 'Al', {question.target: gone}));
+      expect(again.questions.single.candidates, hasLength(1));
+      expect((await row(b)).album, 'Other');
     });
   });
 

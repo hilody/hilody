@@ -15,8 +15,9 @@ class EditedSong {
   const EditedSong({
     required this.tags,
     required this.rebuilder,
-    required this.base,
+    required this.originalAlbumId,
     required this.source,
+    required this.decidesAlbum,
     required this.albumId,
     required this.saveAlbumId,
   });
@@ -24,10 +25,16 @@ class EditedSong {
   /// The row as it was before the save.
   final StoredTags tags;
   final TrackRebuilder rebuilder;
-  final TrackSource base;
+
+  /// The album id of the tags themselves; null when they have none or it was
+  /// never recorded.
+  final String? originalAlbumId;
 
   /// The recorded original values; null while unknown.
   final TrackSource? source;
+
+  /// Whether the edits still hold a field that decides the album.
+  final bool decidesAlbum;
 
   /// The override the row was rebuilt with ([TrackEdits.albumId]).
   final String? albumId;
@@ -35,7 +42,7 @@ class EditedSong {
 }
 
 /// Gives the album id override to the songs a save moved to another album
-/// name, so that they join an album of that name instead of staying apart by
+/// (final artist, title and by year the year), so that they join the one there instead of staying apart by
 /// their own id, or pulling its albums together for lack of one. Runs inside
 /// the save's transaction, before the albums are grouped.
 ///
@@ -49,7 +56,7 @@ Future<void> assignAlbumIds(
   required int now,
 }) async {
   Future<void> set(EditedSong s, String? albumId) async {
-    final column = albumId ?? s.base.mbAlbumId?.trim();
+    final column = albumId ?? s.originalAlbumId?.trim();
     await (db.update(
       db.tracks,
     )..where((t) => t.id.equals(s.tags.track.id))).write(
@@ -60,22 +67,71 @@ Future<void> assignAlbumIds(
     if (albumId != s.albumId) await s.saveAlbumId(albumId);
   }
 
+  AlbumKey targetOf(String artistKey, String baseTitleKey, int? year) =>
+      AlbumKey(
+        artistKey,
+        albumTitleKeyWith(
+          baseTitleKey: baseTitleKey,
+          byYear: grouping.byYear,
+          year: year,
+        ),
+      );
+  AlbumKey? oldTargetOf(Track old) => switch (old.albumBaseTitleKey) {
+    final title? => targetOf(old.albumArtistKey ?? '', title, old.year),
+    null => null,
+  };
+
+  // Songs whose album may have changed; the others are left alone.
   final saved = {for (final s in songs) s.tags.track.id: s};
-  final rebuilt = await _rows(db, 'id', saved.keys);
+  final suspects = [
+    for (final row in await _rows(db, 'id', saved.keys))
+      if (saved[row.read<int>('id')]!.tags.track case final old
+          when row.readNullable<String>('album_base_artist_key') !=
+                  old.albumBaseArtistKey ||
+              row.readNullable<String>('album_base_title_key') !=
+                  old.albumBaseTitleKey ||
+              row.readNullable<String>('artist') != old.artist ||
+              row.readNullable<String>('album_artist') != old.albumArtist ||
+              (grouping.byYear && row.readNullable<int>('year') != old.year))
+        row.read<int>('id'),
+  ];
+  if (suspects.isEmpty) return;
+
+  // The keys the albums had, to find their covers with.
+  final oldKeys = {
+    for (final r in await _rows(db, 'album_base_title_key', titles))
+      if (!saved.containsKey(r.read<int>('id'))) r.read<int>('id'): _keyOf(r),
+    for (final s in songs)
+      s.tags.track.id: AlbumKey(
+        s.tags.track.albumArtistKey ?? '',
+        s.tags.track.albumTitleKey ?? '',
+      ),
+  };
+  // Only the pass knows the final artist of each song.
+  await albumResolvePass(db, grouping: grouping, baseTitleKeys: titles);
+  final changing = <int>{};
   final moved = <EditedSong>[];
-  for (final row in rebuilt) {
+  for (final row in await _rows(db, 'id', suspects)) {
     final s = saved[row.read<int>('id')]!;
-    final base = (
-      row.readNullable<String>('album_base_artist_key'),
-      row.readNullable<String>('album_base_title_key'),
-    );
-    final old = s.tags.track;
-    if (base == (old.albumBaseArtistKey, old.albumBaseTitleKey)) continue;
+    final title = row.readNullable<String>('album_base_title_key');
+    final target = title == null
+        ? null
+        : targetOf(
+            row.read<String>('album_artist_key'),
+            title,
+            row.readNullable<int>('year'),
+          );
+    if (target == oldTargetOf(s.tags.track)) continue;
+    changing.add(s.tags.track.id);
+    // Back on the original album: its own id again.
     final original = switch (s.source) {
-      final source? => s.rebuilder.albumBaseKeys(s.tags, source),
-      null => null,
+      final source? =>
+        s.rebuilder.albumBaseKeys(s.tags, source) ==
+                (row.readNullable<String>('album_base_artist_key'), title) &&
+            (!grouping.byYear || source.year == row.readNullable<int>('year')),
+      null => false,
     };
-    if (base.$2 == null || base == original) {
+    if (target == null || !s.decidesAlbum || original) {
       await set(s, null);
     } else {
       moved.add(s);
@@ -84,12 +140,6 @@ Future<void> assignAlbumIds(
   if (moved.isEmpty) return;
 
   final movedIds = {for (final s in moved) s.tags.track.id};
-  // The other songs of those names, still under the keys they had.
-  final others = {
-    for (final r in await _rows(db, 'album_base_title_key', titles))
-      if (!saved.containsKey(r.read<int>('id')) && r.read<int>('lib') == 1)
-        r.read<int>('id'): r,
-  };
   // With an id nobody else has, the moved songs leave the other albums of the
   // name split as they are without them.
   final apart = '${appAlbumIdPrefix}apart';
@@ -99,46 +149,53 @@ Future<void> assignAlbumIds(
   await albumResolvePass(db, grouping: grouping, baseTitleKeys: titles);
   final grouped = await _rows(db, 'album_base_title_key', titles);
 
-  String prefixOf(QueryRow r) => albumTitleKeyWith(
-    baseTitleKey: r.read<String>('album_base_title_key'),
-    byYear: grouping.byYear,
-    year: r.readNullable<int>('year'),
-  );
-  AlbumKey targetOf(QueryRow r) =>
-      AlbumKey(r.read<String>('album_artist_key'), prefixOf(r));
-  final targets = <AlbumKey, List<EditedSong>>{};
+  final targets = <(AlbumKey, String), List<EditedSong>>{};
+  // The shown songs that stay, by final artist and title.
+  final staying = <(String, String), List<QueryRow>>{};
   for (final r in grouped) {
     final id = r.read<int>('id');
-    if (movedIds.contains(id)) (targets[targetOf(r)] ??= []).add(saved[id]!);
+    final artist = r.read<String>('album_artist_key');
+    final title = r.read<String>('album_base_title_key');
+    if (movedIds.contains(id)) {
+      final target = targetOf(artist, title, r.readNullable<int>('year'));
+      (targets[(target, title)] ??= []).add(saved[id]!);
+    } else if (!changing.contains(id) && r.read<int>('lib') == 1) {
+      (staying[(artist, title)] ??= []).add(r);
+    }
   }
 
   final questions = <AlbumQuestion>[];
   final assigned = <(EditedSong, String?)>[];
-  for (final MapEntry(key: target, value: members) in targets.entries) {
+  for (final MapEntry(key: (target, title), value: members)
+      in targets.entries) {
+    final others = staying[(target.artistKey, title)] ?? const [];
     final albums = <String, List<QueryRow>>{};
-    for (final r in grouped) {
-      final other = others[r.read<int>('id')];
-      if (other == null ||
-          r.read<String>('album_artist_key') != target.artistKey) {
-        continue;
-      }
-      final title = r.read<String>('album_title_key');
-      if (title == target.titleKey ||
-          title.startsWith('${target.titleKey}${albumKeySeparator}m')) {
-        (albums[title] ??= []).add(other);
+    for (final r in others) {
+      final key = r.read<String>('album_title_key');
+      if (key == target.titleKey ||
+          key.startsWith('${target.titleKey}${albumKeySeparator}m')) {
+        (albums[key] ??= []).add(r);
       }
     }
-    final candidates = {
-      for (final rows in albums.values) _keyOf(rows.first): rows,
-    };
+    // Named by the key the album had, which finds its cover. Albums this save
+    // splits shared one: the others are named by their new key.
+    final candidates = <AlbumKey, List<QueryRow>>{};
+    for (final MapEntry(:key, value: rows) in albums.entries) {
+      final old = oldKeys[rows.first.read<int>('id')]!;
+      candidates[candidates.containsKey(old)
+              ? AlbumKey(target.artistKey, key)
+              : old] =
+          rows;
+    }
+    String ownId() => '$appAlbumIdPrefix$now-${members.first.tags.track.uid}';
+    void assign(String? id) =>
+        assigned.addAll([for (final s in members) (s, id)]);
     final answered = choices.containsKey(target);
     final chosen = choices[target];
     if (answered && chosen == null) {
-      final own = '$appAlbumIdPrefix$now-${members.first.tags.track.uid}';
-      assigned.addAll([for (final s in members) (s, own)]);
+      assign(ownId());
     } else if (answered && candidates.containsKey(chosen)) {
-      final id = _albumIdOf(candidates[chosen]!);
-      assigned.addAll([for (final s in members) (s, id)]);
+      assign(_albumIdOf(candidates[chosen]!));
     } else if (answered || candidates.length > 1) {
       questions.add(
         AlbumQuestion(
@@ -151,28 +208,23 @@ Future<void> assignAlbumIds(
         ),
       );
     } else if (candidates.length == 1) {
-      final id = _albumIdOf(candidates.values.single);
-      assigned.addAll([for (final s in members) (s, id)]);
+      assign(_albumIdOf(candidates.values.single));
     } else {
-      // A new album: every saved song going there, moved or not.
-      final all = [
-        for (final r in grouped)
-          if (saved[r.read<int>('id')] case final s?
-              when r.read<int>('lib') == 1 && targetOf(r) == target)
-            (s, r),
+      // A new album.
+      final ids = {for (final s in members) ?_idKey(s.originalAlbumId)};
+      final otherIds = [
+        for (final r in others) _idKey(r.readNullable<String>('mb_album_id')),
       ];
-      final ids = {
-        for (final (s, r) in all)
-          if (movedIds.contains(s.tags.track.id))
-            ?_idKey(s.base.mbAlbumId)
-          else
-            ?_idKey(r.readNullable<String>('mb_album_id')),
-      };
-      if (ids.length > 1) {
-        assigned.addAll([for (final (s, _) in all) (s, '')]);
-      } else {
-        assigned.addAll([for (final s in members) (s, null)]);
-      }
+      // A song without an id would pull the albums of the name in other years,
+      // split by theirs, back together.
+      final split = !otherIds.contains(null) && otherIds.toSet().length > 1;
+      assign(
+        split && ids.length != 1
+            ? ownId()
+            : ids.length > 1
+            ? ''
+            : null,
+      );
     }
   }
   if (questions.isNotEmpty) throw TrackEditNeedsAlbum(questions);
@@ -189,7 +241,7 @@ Future<List<QueryRow>> _rows(
   for (final part in values.slices(500))
     ...await db
         .customSelect(
-          'SELECT id, lib, album, album_artist, album_artist_key, '
+          'SELECT id, lib, artist, album, album_artist, album_artist_key, '
           'album_title_key, album_base_artist_key, album_base_title_key, '
           'year, duration_ms, cover_key, mb_album_id FROM tracks '
           'WHERE $column IN (${List.filled(part.length, '?').join(', ')}) '
