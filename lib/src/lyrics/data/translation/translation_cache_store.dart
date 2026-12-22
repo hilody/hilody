@@ -61,32 +61,35 @@ class TranslationCacheRow {
   final int createdAt;
 }
 
-TranslationCacheRow _fromRow(LyricsTranslationRow r) => TranslationCacheRow(
-  key: (
-    contentHash: r.contentHash,
-    installId: r.installId,
-    targetLang: r.targetLang,
-  ),
-  sourceLang: r.sourceLang,
-  lines: _decodeLines(r.linesJson),
-  settingsJson: r.settingsJson,
-  complete: r.complete,
-  createdAt: r.createdAt,
-);
+TranslationCacheRow _fromRow(LyricsTranslationRow r) {
+  final lines = _decodeLines(r.linesJson);
+  return TranslationCacheRow(
+    key: (
+      contentHash: r.contentHash,
+      installId: r.installId,
+      targetLang: r.targetLang,
+    ),
+    sourceLang: r.sourceLang,
+    lines: lines ?? const {},
+    settingsJson: r.settingsJson,
+    complete: r.complete && lines != null,
+    createdAt: r.createdAt,
+  );
+}
 
-/// A damaged `lines_json` reads as no lines, never as an error: the cache is
-/// safe to drop and the engine translates again.
-Map<String, String> _decodeLines(String json) {
+/// Null for a damaged `lines_json`, never an error: the cache is safe to drop
+/// and the engine translates again.
+Map<String, String>? _decodeLines(String json) {
   try {
     final raw = jsonDecode(json);
-    if (raw is! Map) return const {};
+    if (raw is! Map) return null;
     return {
       for (final e in raw.entries)
         if (e.key is String && e.value is String)
           e.key as String: e.value as String,
     };
   } on FormatException {
-    return const {};
+    return null;
   }
 }
 
@@ -145,10 +148,13 @@ class TranslationCacheStore {
             ..orderBy([
               OrderingTerm.desc(_t.createdAt),
               OrderingTerm.asc(_t.installId),
-            ])
-            ..limit(1);
-      final rows = await query.get();
-      return rows.isEmpty ? null : _fromRow(rows.single.readTable(_t));
+            ]);
+      // One row per plugin at most; a damaged one gives way to the next.
+      for (final row in await query.get()) {
+        final read = _fromRow(row.readTable(_t));
+        if (read.complete) return read;
+      }
+      return null;
     } on Object catch (e) {
       _log.warning('Translation cache read failed: ${e.runtimeType}');
       rethrow;
@@ -169,7 +175,7 @@ class TranslationCacheStore {
           _t,
         )..where((t) => _isKey(key))).getSingleOrNull();
         final merged = {
-          if (existing != null) ..._decodeLines(existing.linesJson),
+          if (existing != null) ...?_decodeLines(existing.linesJson),
           ...lines,
         };
         final json = jsonEncode(merged);
