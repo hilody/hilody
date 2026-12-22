@@ -178,6 +178,7 @@ class TranslationJobWork {
       allLines: job.request.lines,
       cancel: job.cancel,
       stillWanted: () => _wanted(job),
+      version: snap.version,
     );
   }
 

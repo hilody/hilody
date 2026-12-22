@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/data/translation/romanize_script.dart';
 import 'package:hilody/src/lyrics/data/translation/translate_runner.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_job_types.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_jobs.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_services.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
 import 'package:hilody/src/plugins/domain/install/install_id.dart';
 import 'package:hilody/src/plugins/domain/run/plugin_engine.dart';
 
@@ -28,9 +30,13 @@ void main() {
   late TranslationJobs jobs;
   late List<Completer<EngineResult>> running;
   var on = true;
+  var holdAll = false;
+  var holdFirst = true;
 
   setUp(() async {
     on = true;
+    holdAll = false;
+    holdFirst = true;
     running = [];
     h = InstallHarness();
     r = RunnerHarness(
@@ -39,6 +45,11 @@ void main() {
       engine: FakePluginEngine((_, _) {
         final done = Completer<EngineResult>();
         running.add(done);
+        // Only the first run is answered by hand; a run nobody expects ends
+        // at once, so it is counted and never hangs the test.
+        if ((running.length > 1 || !holdFirst) && !holdAll) {
+          done.complete(FakePluginEngine.okResult('[{"text":"T:a"}]'));
+        }
         return done.future;
       }),
     );
@@ -83,11 +94,147 @@ void main() {
       answer();
       await blocker;
       await jobs.whenIdle();
+      expect(r.admission.inUse, 0);
       expect(running, hasLength(1));
       expect(await row(), isNull);
       expect(jobs.statuses, isEmpty);
     });
   }
+
+  for (final (name, wanted) in <(String, bool Function())>[
+    ('says no', () => false),
+    ('throws', () => throw StateError('gone')),
+  ]) {
+    test('a stillWanted that $name gives the slot back', () async {
+      holdAll = true;
+      await r.runner.run(
+        runRequest(installId: id, script: 'translate', stillWanted: wanted),
+      );
+      expect(r.admission.inUse, 0);
+      expect(running, isEmpty);
+      final next = r.runner.run(runRequest(installId: id, script: 'translate'));
+      await until(() => running.length == 1);
+      answer();
+      await next;
+    });
+  }
+
+  for (final keeps in [false, true]) {
+    test(
+      'an update while the run waits for a slot, romanize '
+      '${keeps ? 'kept: the new version runs' : 'dropped: nothing is sent'}',
+      () async {
+        Map<String, Object?> manifest(int version, {required bool romanize}) =>
+            translateManifest((json) {
+              final meta = json['metadata']! as Map;
+              meta['name'] = 'Reader';
+              meta['type'] = 'ai-translate';
+              meta['version'] = version;
+              json['script'] = {
+                'translate': 'translate.js',
+                'romanize': 'romanize.js',
+              };
+              if (romanize) {
+                json['romanize'] = {
+                  'languages': ['ja'],
+                };
+              }
+              json['config'] = {
+                for (final key in ['model', 'style'])
+                  key: {
+                    'title': key,
+                    'mode': 'select',
+                    'custom': true,
+                    'required': true,
+                    'options': [
+                      {'value': 'm', 'title': 'M'},
+                    ],
+                    'default': 'm',
+                  },
+                'customInstruction': {'title': 'Note', 'mode': 'input'},
+              };
+            });
+        const scripts = {
+          'src/translate.js': 'function execute(i) { return []; }',
+          'src/romanize.js': 'function execute(i) { return []; }',
+        };
+        await r.install(manifest: manifest(1, romanize: true), extra: scripts);
+        final reader = fileInstallId('Reader', '');
+        final readerKey = (hash: 'h', installId: reader, target: 'ja');
+        final reading = TranslationJobs(
+          runner: TranslateRunner(
+            r.runner,
+            r.pauses,
+            script: const RomanizeScript(),
+          ),
+          cache: store,
+          services: PluginTranslationServices(
+            rows: h.rows,
+            config: h.config,
+            reading: true,
+          ),
+          mayRun: (_) => true,
+          now: () => 1,
+          onChange: () {},
+        );
+        addTearDown(reading.dispose);
+        final blocker = r.runner.run(
+          runRequest(installId: id, script: 'translate'),
+        );
+        await until(() => running.length == 1);
+        reading.request(readerKey, const JobRequest(lines: ['夜']), view);
+        await until(() => r.admission.waiting == 1);
+        await r.install(
+          manifest: manifest(2, romanize: keeps),
+          extra: scripts,
+        );
+        answer();
+        await blocker;
+        await reading.whenIdle();
+        expect(running, hasLength(keeps ? 2 : 1));
+        expect(r.admission.inUse, 0);
+        if (!keeps) {
+          expect(
+            reading.statuses[readerKey],
+            const JobFailed(TranslationFailure.pluginGone()),
+          );
+        }
+      },
+    );
+  }
+
+  test('a translate plugin with a romanize script never runs it', () async {
+    holdFirst = false;
+    await r.install(
+      manifest: translateManifest((json) {
+        (json['metadata']! as Map)['name'] = 'Plain';
+        json['script'] = {
+          'translate': 'translate.js',
+          'romanize': 'romanize.js',
+        };
+      }),
+      extra: {
+        'src/translate.js': 'function execute(i) { return []; }',
+        'src/romanize.js': 'function execute(i) { return []; }',
+      },
+    );
+    final result =
+        await TranslateRunner(
+          r.runner,
+          r.pauses,
+          script: const RomanizeScript(),
+        ).runChunk(
+          installId: fileInstallId('Plain', ''),
+          lines: ['夜'],
+          to: 'ja',
+          timeout: const Duration(seconds: 30),
+        );
+    expect(
+      (result as ChunkFailed).failure,
+      const TranslationFailure.pluginGone(),
+    );
+    expect(r.engine.beginCalls, 0);
+  });
 
   test(
     'a view that leaves after the run started still gets it saved',

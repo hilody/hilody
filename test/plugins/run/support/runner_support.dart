@@ -144,6 +144,7 @@ PluginRunRequest runRequest({
   bool persistStorage = true,
   bool urgent = false,
   bool pausesOnRateLimit = true,
+  bool Function()? stillWanted,
 }) => PluginRunRequest(
   installId: installId ?? demoPluginId,
   script: script,
@@ -155,4 +156,5 @@ PluginRunRequest runRequest({
   persistStorage: persistStorage,
   urgent: urgent,
   pausesOnRateLimit: pausesOnRateLimit,
+  stillWanted: stillWanted,
 );

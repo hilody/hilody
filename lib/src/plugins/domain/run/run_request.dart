@@ -35,6 +35,7 @@ class PluginRunRequest {
     this.urgent = false,
     this.pausesOnRateLimit = true,
     this.stillWanted,
+    this.expectedVersion,
   }) : logInput = logInput ?? _loggedInputScripts.contains(script);
 
   final String installId;
@@ -88,4 +89,8 @@ class PluginRunRequest {
   /// engine starts: false ends it `RunCancelled(caller)`, nothing sent. A run
   /// already started is not affected.
   final bool Function()? stillWanted;
+
+  /// The plugin version the caller planned this run for. Another installed
+  /// version ends it `RunCancelled(pluginChanged)`, nothing sent. Null: any.
+  final int? expectedVersion;
 }
