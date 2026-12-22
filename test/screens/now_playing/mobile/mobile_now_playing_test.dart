@@ -476,8 +476,9 @@ void main() {
     }
   });
 
-  testWidgets('the album is the third line under the title, none without '
-      'one, and the header holds no text', (tester) async {
+  testWidgets('no album line under the title, and the header holds no text', (
+    tester,
+  ) async {
     final host = await _open(tester);
     expect(
       find.descendant(
@@ -486,8 +487,6 @@ void main() {
       ),
       findsNothing,
     );
-    // The harness tracks have no album.
-    expect(find.text('HeaderAlb'), findsNothing);
     await host.run(tester, () async {
       await host.h.db.customUpdate(
         "UPDATE tracks SET album = 'HeaderAlb' WHERE title = 'T0'",
@@ -495,18 +494,7 @@ void main() {
       );
     });
     await settleIo(tester);
-    expect(find.text('HeaderAlb'), findsOneWidget);
-    expect(
-      tester.getTopLeft(find.text('HeaderAlb')).dy,
-      greaterThanOrEqualTo(tester.getBottomLeft(find.text('T0').first).dy),
-    );
-    expect(
-      find.descendant(
-        of: find.byType(NowPlayingHeader),
-        matching: find.text('HeaderAlb'),
-      ),
-      findsNothing,
-    );
+    expect(find.text('HeaderAlb'), findsNothing);
   });
 
   for (final (mode, size) in _modes) {
@@ -705,12 +693,7 @@ void main() {
             .first,
       );
       if (line) {
-        expect(
-          cover.width,
-          // At 800 the height is what limits it (412 before the sound bar
-          // took its 44 more).
-          width == 800 ? 404 : NowPlayingCoverBox.sideFor(width),
-        );
+        expect(cover.width, NowPlayingCoverBox.sideFor(width));
       }
       expect(cover.height, cover.width);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
@@ -823,8 +806,8 @@ void main() {
         for (final long in [_longTitle, _longArtist]) {
           expect(_loopOf(long), findsOneWidget);
         }
-        // The album is the third line of the title block, one scrolling line.
-        expect(_loopOf('A' * 200), findsOneWidget);
+        // The album is not on the page.
+        expect(find.text('A' * 200), findsNothing);
         final cases = <String, TrackInfo? Function(TrackInfo)>{
           'no info (track row gone)': (_) => null,
           'no artist, album or format': _bare,
@@ -840,14 +823,10 @@ void main() {
           expect(tester.takeException(), isNull, reason: name);
           // The new shape is on screen, not the first one.
           expect(
-            _labelOf('A' * 200),
+            _labelOf(_longTitle),
             shape == _full ? findsOneWidget : findsNothing,
           );
-          // The album line is empty or drawn, never the previous song's.
-          expect(
-            find.text('Alb'),
-            shape == _albumOnly ? findsOneWidget : findsNothing,
-          );
+          expect(find.text('Alb'), findsNothing);
           expect(positions(tester), full, reason: name);
         }
         expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
@@ -983,41 +962,28 @@ void main() {
     });
   });
 
-  group('the album and the flight', () {
-    Rect flightText(WidgetTester tester) => tester
-        .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-        .flight
-        .rectOf(FlightPiece.text)!;
-
-    testWidgets('the flying text covers title and artist, not the album', (
+  group('the title block', () {
+    testWidgets('is two lines: title and artist, the second kept when empty', (
       tester,
     ) async {
-      final info = _SwitchableInfo()..shape = (b) => _full(b);
-      await _open(tester, overrides: [info.override]);
-      final album = tester.getRect(_labelOf('A' * 200));
-      final artist = tester.getRect(_labelOf(_longArtist));
-      final rect = flightText(tester);
-      expect(rect.bottom, closeTo(artist.bottom, 0.5));
-      expect(album.top, greaterThanOrEqualTo(rect.bottom));
-    });
-
-    testWidgets('a song without an artist keeps its album on line three', (
-      tester,
-    ) async {
-      final info = _SwitchableInfo()..shape = _albumOnly;
-      await _open(tester, overrides: [info.override]);
-      final title = tester.getRect(find.text('Song'));
-      final rect = flightText(tester);
-      // The flying text is the title alone.
-      expect(rect.top, closeTo(title.top, 0.5));
-      expect(rect.bottom, closeTo(title.bottom, 2));
-      final album = tester.getRect(find.text('Alb'));
-      expect(album.top, greaterThan(rect.bottom + 15));
+      final info = _SwitchableInfo()..shape = _artistOnly;
+      final host = await _open(tester, overrides: [info.override]);
+      Rect block() => tester.getRect(
+        find.ancestor(of: find.text('Song'), matching: find.byType(KPressDim)),
+      );
+      final two = block();
+      expect(two.top, closeTo(tester.getRect(find.text('Song')).top, 0.5));
+      expect(two.bottom, closeTo(tester.getRect(find.text('Art')).bottom, 0.5));
+      expect(find.byIcon(KIcons.artists), findsNothing);
+      info.shape = _bare;
+      host.container.invalidate(trackInfoProvider);
+      await settleIo(tester);
+      expect(block(), two);
     });
 
     for (final (name, shape, scale, titleText) in [
-      ('all three lines', _full, 1.0, _longTitle),
-      ('without album', _artistOnly, 1.0, 'Song'),
+      ('both lines', _full, 1.0, _longTitle),
+      ('a short title', _artistOnly, 1.0, 'Song'),
       ('text x2.0', _full, 2.0, _longTitle),
     ]) {
       testWidgets(
@@ -1039,72 +1005,6 @@ void main() {
         },
       );
     }
-
-    testWidgets(
-      'artist and album lines show leading icons aligned in one column; '
-      'empty lines show none and icons stay still while text scrolls',
-      (tester) async {
-        final info = _SwitchableInfo()..shape = _full;
-        final host = await _open(tester, overrides: [info.override]);
-        await tester.pump(const Duration(milliseconds: 500));
-
-        final titleRect = tester.getRect(_labelOf(_longTitle));
-        final artistIcon = find.byIcon(KIcons.artists);
-        final albumIcon = find.byIcon(KIcons.album);
-        expect(artistIcon, findsOneWidget);
-        expect(albumIcon, findsOneWidget);
-        expect(tester.widget<Icon>(artistIcon).size, KIconSize.xs);
-        expect(tester.widget<Icon>(albumIcon).size, KIconSize.xs);
-
-        final artistTextRect = tester.getRect(_labelOf(_longArtist));
-        final albumTextRect = tester.getRect(_labelOf('A' * 200));
-        expect(
-          artistTextRect.left,
-          closeTo(titleRect.left + KIconSize.xs + KSpace.x1, 0.5),
-        );
-        expect(albumTextRect.left, closeTo(artistTextRect.left, 0.5));
-
-        // Icons sit outside the marquee loops so they stay still.
-        expect(
-          find.descendant(of: _loopOf(_longArtist), matching: artistIcon),
-          findsNothing,
-        );
-        expect(
-          find.descendant(of: _loopOf('A' * 200), matching: albumIcon),
-          findsNothing,
-        );
-
-        // Missing artist / album lines show no icons.
-        info.shape = _bare;
-        host.container.invalidate(trackInfoProvider);
-        await settleIo(tester);
-        expect(find.byIcon(KIcons.artists), findsNothing);
-        expect(find.byIcon(KIcons.album), findsNothing);
-      },
-    );
-
-    testWidgets(
-      'the album stays visible and stops scrolling while the text flies',
-      (tester) async {
-        final info = _SwitchableInfo()..shape = _full;
-        await _open(tester, overrides: [info.override]);
-        await tester.pump(const Duration(milliseconds: 500));
-        final flight = tester
-            .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
-            .flight;
-        final albumText = find.text('A' * 200).first;
-        expect(_loopActive(tester, 'A' * 200), isTrue);
-        expect(_effectiveOpacityOf(tester, albumText), 1.0);
-        flight.hide();
-        await tester.pump();
-        expect(_loopActive(tester, 'A' * 200), isFalse);
-        expect(_effectiveOpacityOf(tester, albumText), 1.0);
-        flight.show();
-        await tester.pump();
-        expect(_loopActive(tester, 'A' * 200), isTrue);
-        expect(_effectiveOpacityOf(tester, albumText), 1.0);
-      },
-    );
   });
 
   testWidgets(
@@ -1752,7 +1652,7 @@ void main() {
             'a scan reads new tags of the song',
             100,
             (host) async => host.h.db.customUpdate(
-              "UPDATE tracks SET album = 'Divide' WHERE title = 'T0'",
+              "UPDATE tracks SET artist = 'Divide' WHERE title = 'T0'",
               updates: {host.h.db.tracks},
             ),
             () => find.text('Divide').evaluate().isNotEmpty,
@@ -1977,56 +1877,53 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    testWidgets(
-      'tapping title, artist, album or an empty line opens one song info '
-      'from the top; ⌄ returns to Now Playing',
-      (tester) async {
-        final host = await _open(tester, overrides: infoOverrides());
-        await host.run(
-          tester,
-          () async => host.h.db.customUpdate(
-            "UPDATE tracks SET artist = 'Art', album = 'Alb' "
-            "WHERE title = 'T0'",
-            updates: {host.h.db.tracks},
-          ),
-        );
-        await settleIo(tester);
+    testWidgets('tapping title, artist or an empty line opens one song info '
+        'from the top; ⌄ returns to Now Playing', (tester) async {
+      final host = await _open(tester, overrides: infoOverrides());
+      await host.run(
+        tester,
+        () async => host.h.db.customUpdate(
+          "UPDATE tracks SET artist = 'Art', album = 'Alb' "
+          "WHERE title = 'T0'",
+          updates: {host.h.db.tracks},
+        ),
+      );
+      await settleIo(tester);
 
-        for (final label in ['T0', 'Art', 'Alb']) {
-          await tapAt(tester, host, tester.getCenter(find.text(label)));
-          expect(
-            find.byType(SongInfoView),
-            findsOneWidget,
-            reason: 'tapping $label opens song info',
-          );
-          expect(
-            tester.widget<SongInfoView>(find.byType(SongInfoView)).group,
-            isNull,
-            reason: 'opens from the top of the page, not a specific group',
-          );
-          await closeInfo(tester);
-          expect(find.byType(SongInfoView), findsNothing);
-          expect(find.byType(MobileNowPlaying), findsOneWidget);
-        }
-
-        // Empty artist and album lines still belong to the tap block.
-        await host.run(
-          tester,
-          () async => host.h.db.customUpdate(
-            "UPDATE tracks SET artist = NULL, album = NULL WHERE title = 'T0'",
-            updates: {host.h.db.tracks},
-          ),
+      for (final label in ['T0', 'Art']) {
+        await tapAt(tester, host, tester.getCenter(find.text(label)));
+        expect(
+          find.byType(SongInfoView),
+          findsOneWidget,
+          reason: 'tapping $label opens song info',
         );
-        await settleIo(tester);
-        final block = tester.getRect(
-          find.ancestor(of: find.text('T0'), matching: find.byType(KPressDim)),
+        expect(
+          tester.widget<SongInfoView>(find.byType(SongInfoView)).group,
+          isNull,
+          reason: 'opens from the top of the page, not a specific group',
         );
-        await tapAt(tester, host, Offset(block.center.dx, block.bottom - 2));
-        expect(find.byType(SongInfoView), findsOneWidget);
         await closeInfo(tester);
         expect(find.byType(SongInfoView), findsNothing);
-      },
-    );
+        expect(find.byType(MobileNowPlaying), findsOneWidget);
+      }
+
+      // The empty artist line still belongs to the tap block.
+      await host.run(
+        tester,
+        () async => host.h.db.customUpdate(
+          "UPDATE tracks SET artist = NULL, album = NULL WHERE title = 'T0'",
+          updates: {host.h.db.tracks},
+        ),
+      );
+      await settleIo(tester);
+      final block = tester.getRect(
+        find.ancestor(of: find.text('T0'), matching: find.byType(KPressDim)),
+      );
+      await tapAt(tester, host, Offset(block.center.dx, block.bottom - 2));
+      expect(find.byType(SongInfoView), findsOneWidget);
+      await closeInfo(tester);
+      expect(find.byType(SongInfoView), findsNothing);
+    });
 
     testWidgets('tapping the heart does not open song info', (tester) async {
       final host = await _open(tester, overrides: infoOverrides());
@@ -2101,8 +1998,8 @@ void main() {
     );
 
     testWidgets(
-      'screen reader sees the three-line block as one button naming title, '
-      'artist and album',
+      'screen reader sees the two-line block as one button naming title and '
+      'artist',
       (tester) async {
         final semantics = tester.ensureSemantics();
         try {
@@ -2129,7 +2026,7 @@ void main() {
               hasEnabledState: true,
               isFocusable: true,
               hasTapAction: true,
-              label: 'T0, Art, Alb',
+              label: 'T0, Art',
               onTapHint: 'Open song info',
             ),
           );

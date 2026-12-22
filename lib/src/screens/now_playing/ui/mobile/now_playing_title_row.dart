@@ -10,7 +10,7 @@ import 'now_playing_text_styles.dart';
 import 'queue_strip.dart'
     show nowPlayingArtistLineHeight, nowPlayingTitleLineHeight;
 
-/// Title, artist and album in three reserved lines, with the ♥ beside them.
+/// Title and artist in two reserved lines, with the ♥ beside them.
 class NowPlayingTitleRow extends StatelessWidget {
   const NowPlayingTitleRow({
     super.key,
@@ -19,7 +19,6 @@ class NowPlayingTitleRow extends StatelessWidget {
     this.panelProgress,
     required this.title,
     required this.artist,
-    required this.album,
     required this.trackId,
     this.onTap,
   });
@@ -29,13 +28,12 @@ class NowPlayingTitleRow extends StatelessWidget {
   final ValueListenable<double>? panelProgress;
   final String title;
   final String? artist;
-  final String? album;
   final TrackId? trackId;
 
-  /// Tap on the three-line text block (excluding ♥); null leaves it inert.
+  /// Tap on the two-line text block (excluding ♥); null leaves it inert.
   final VoidCallback? onTap;
 
-  /// Height of the three reserved lines at the current text scale.
+  /// Height of the two reserved lines at the current text scale.
   static double heightFor(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
@@ -46,8 +44,7 @@ class NowPlayingTitleRow extends StatelessWidget {
         _lineExtent(
           scaler,
           coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
-        ) +
-        _lineExtent(scaler, coverAlbumStyle(text));
+        );
   }
 
   @override
@@ -61,16 +58,12 @@ class NowPlayingTitleRow extends StatelessWidget {
       height: nowPlayingArtistLineHeight,
       color: scheme.onSurfaceVariant,
     );
-    final albumStyle = coverAlbumStyle(text)
-        ?.copyWith(color: scheme.onSurfaceVariant);
-    // Always three lines high at the current text scale: a song without an
-    // artist or an album keeps its empty line, and the ♥ never sets the
+    // Always two lines high at the current text scale: a song without an
+    // artist keeps its empty line, and the ♥ never sets the
     // height, so the seek bar below never moves between songs.
     final titleExtent = _lineExtent(scaler, titleStyle);
     final artistExtent = _lineExtent(scaler, artistStyle);
-    final albumExtent = _lineExtent(scaler, albumStyle);
     final a = (artist?.isNotEmpty ?? false) ? artist : null;
-    final al = (album?.isNotEmpty ?? false) ? album : null;
     final textBlock = SizedBox(
       width: double.infinity,
       child: Align(
@@ -89,7 +82,7 @@ class NowPlayingTitleRow extends StatelessWidget {
                   // (the title, plus the artist when there is one): the
                   // flying text centres what it draws in this rect, so
                   // it starts and ends exactly on the title. The empty
-                  // artist slot and the album stay outside.
+                  // artist slot stays outside.
                   FlightPieceHost(
                     source: flight,
                     piece: FlightPiece.text,
@@ -109,22 +102,11 @@ class NowPlayingTitleRow extends StatelessWidget {
                             style: artistStyle,
                             height: artistExtent,
                             active: active,
-                            icon: KIcons.artists,
                           ),
                       ],
                     ),
                   ),
                   if (a == null) SizedBox(height: artistExtent),
-                  if (al == null)
-                    SizedBox(height: albumExtent)
-                  else
-                    _OneLine(
-                      text: al,
-                      style: albumStyle,
-                      height: albumExtent,
-                      active: active,
-                      icon: KIcons.album,
-                    ),
                 ],
               );
             },
@@ -132,13 +114,9 @@ class NowPlayingTitleRow extends StatelessWidget {
         ),
       ),
     );
-    final labelParts = [
-      if (title.isNotEmpty) title,
-      if (a != null && a.isNotEmpty) a,
-      if (al != null && al.isNotEmpty) al,
-    ];
+    final labelParts = [if (title.isNotEmpty) title, ?a];
     return SizedBox(
-      height: titleExtent + artistExtent + albumExtent,
+      height: titleExtent + artistExtent,
       child: Row(
         children: [
           Expanded(
@@ -151,7 +129,7 @@ class NowPlayingTitleRow extends StatelessWidget {
             ),
           ),
           if (trackId != null)
-            // Centred vertically on the three-line block; never sets the height.
+            // Centred vertically on the two-line block; never sets the height.
             KPanelFade(
               progress: panelProgress,
               fadeInStart: KPanelFeel.detailFadeInStart,
@@ -175,44 +153,28 @@ class NowPlayingTitleRow extends StatelessWidget {
 }
 
 /// One line of text in a box of exactly [height]; a long text scrolls while
-/// [active]. An optional leading [icon] stays still while the text scrolls and
-/// is ignored by screen readers.
+/// [active].
 class _OneLine extends StatelessWidget {
   const _OneLine({
     required this.text,
     required this.style,
     required this.height,
     required this.active,
-    this.icon,
   });
 
   final String text;
   final TextStyle? style;
   final double height;
   final bool active;
-  final IconData? icon;
 
   @override
-  Widget build(BuildContext context) {
-    final label = Align(
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
+    child: Align(
       alignment: AlignmentDirectional.centerStart,
       child: KMarqueeText(text, style: style, active: active),
-    );
-    return SizedBox(
-      height: height,
-      child: icon == null
-          ? label
-          : Row(
-              children: [
-                ExcludeSemantics(
-                  child: Icon(icon, size: KIconSize.xs, color: style?.color),
-                ),
-                const SizedBox(width: KSpace.x1),
-                Expanded(child: label),
-              ],
-            ),
-    );
-  }
+    ),
+  );
 }
 
 /// Tells its builder whether the enclosing route has finished its transition

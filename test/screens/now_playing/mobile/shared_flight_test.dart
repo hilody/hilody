@@ -155,7 +155,6 @@ void main() {
               artist: KMediaCardMetrics.lineStyle(text),
               coverRadius: MiniPlayerBody.coverRadius,
               prominentNext: false,
-              artistIcon: false,
               maxTextScale: MiniPlayerBody.maxTextScale(MiniPlayer.height),
             );
             return Center(

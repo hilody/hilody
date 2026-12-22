@@ -97,7 +97,7 @@ void _checkFold(WidgetTester tester, double bottom) {
   final cut = tiles.bottom - bottom;
   final extent = _page(tester).maxScrollExtent;
   if (cut < .999999) {
-    expect(extent, 0);
+    expect(extent, closeTo(0, .000001));
   } else {
     expect(extent, closeTo(cut + 16, .000001));
   }
@@ -106,19 +106,19 @@ void _checkFold(WidgetTester tester, double bottom) {
 void main() {
   for (final (size, bars, scale, line, side) in [
     (const Size(412, 915), (24.0, 24.0), 1.0, true, 348.0),
-    (const Size(360, 800), (24.0, 24.0), 1.0, true, 256.0),
-    (const Size(390, 844), (47.0, 34.0), 1.0, true, 267.0),
-    (const Size(375, 667), (20.0, 0.0), 1.0, false, 183.0),
-    (const Size(360, 640), (24.0, 24.0), 1.0, false, 140.0),
+    (const Size(360, 800), (24.0, 24.0), 1.0, true, 272.0),
+    (const Size(390, 844), (47.0, 34.0), 1.0, true, 283.0),
+    (const Size(375, 667), (20.0, 0.0), 1.0, false, 199.0),
+    (const Size(360, 640), (24.0, 24.0), 1.0, false, 144.0),
     (const Size(393, 873), (24.0, 24.0), 1.0, true, 329.0),
-    (const Size(412, 915), (24.0, 24.0), 2.0, true, 204.0),
-    (const Size(393, 873), (24.0, 24.0), 2.0, false, 282.0),
-    (const Size(393, 873), (24.0, 13.5), 2.0, false, 293.0),
-    (const Size(360, 800), (24.0, 24.0), 2.0, false, 209.0),
+    (const Size(412, 915), (24.0, 24.0), 2.0, true, 236.0),
+    (const Size(393, 873), (24.0, 24.0), 2.0, true, 194.0),
+    (const Size(393, 873), (24.0, 13.5), 2.0, true, 205.0),
+    (const Size(360, 800), (24.0, 24.0), 2.0, false, 241.0),
     (const Size(360, 640), (24.0, 24.0), 2.0, false, 140.0),
-    (const Size(600, 960), (24.0, 24.0), 1.0, true, 416.0),
+    (const Size(600, 960), (24.0, 24.0), 1.0, true, 420.0),
     (const Size(800, 1280), (24.0, 24.0), 1.0, true, 420.0),
-    (const Size(900, 700), (0.0, 0.0), 1.0, true, 204.0),
+    (const Size(900, 700), (0.0, 0.0), 1.0, true, 220.0),
     (const Size(800, 360), (24.0, 0.0), 1.0, false, 140.0),
   ]) {
     testWidgets('${size.width} x ${size.height}, bars $bars, text ×$scale: '

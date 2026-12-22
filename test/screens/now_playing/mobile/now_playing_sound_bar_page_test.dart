@@ -162,7 +162,7 @@ void main() {
         final host = await _open(tester, size: size, bars: (0, 0));
         final page = _page(tester);
         final fits = size.width == 800;
-        expect(page.maxScrollExtent, closeTo(fits ? 0 : 41.2, .001));
+        expect(page.maxScrollExtent, closeTo(fits ? 0 : 25.2, .001));
         if (name == 'down') {
           page.jumpTo(page.maxScrollExtent);
           await tester.pump();
@@ -292,10 +292,10 @@ void main() {
 
   group('window sizes', () {
     testWidgets(
-      '360 x 640: the four tiles are on the first screen, cover 140',
+      '360 x 640: the four tiles are on the first screen, cover 144',
       (tester) async {
         await _open(tester, size: const Size(360, 640));
-        expect(_cover(tester).width, 140);
+        expect(_cover(tester).width, 144);
         expect(_tiles(tester).bottom, lessThanOrEqualTo(640 - 24));
         expect(find.byType(LyricsCard), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -309,15 +309,15 @@ void main() {
       expect(_hasLine(tester), isTrue);
       expect(_cover(tester).width, 348);
       expect(_bar(tester).bottom, lessThanOrEqualTo(915 - 24));
-      expect(_page(tester).maxScrollExtent, closeTo(40.2, .001));
+      expect(_page(tester).maxScrollExtent, closeTo(24.2, .001));
     });
 
-    testWidgets('360 x 800 with gesture bars: the line and a cover of 256', (
+    testWidgets('360 x 800 with gesture bars: the line and a cover of 272', (
       tester,
     ) async {
       await _open(tester, size: const Size(360, 800));
       expect(_hasLine(tester), isTrue);
-      expect(_cover(tester).width, 256);
+      expect(_cover(tester).width, 272);
       expect(_bar(tester).bottom, lessThanOrEqualTo(800 - 24));
       expect(_tiles(tester).top, lessThanOrEqualTo(800 - 24 - 8));
       expect(tester.takeException(), isNull);

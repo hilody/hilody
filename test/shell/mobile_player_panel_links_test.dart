@@ -156,7 +156,7 @@ void main() {
     await openNowPlaying(tester);
 
     // Tapping the title block opens Song info.
-    await tester.tap(find.text(_albumName));
+    await tester.tap(find.text('T0'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     await settleIo(tester);
@@ -244,7 +244,7 @@ void main() {
       final host = await _pumpLinksHost(tester);
       await openNowPlaying(tester);
 
-      await tester.tap(find.text(_albumName));
+      await tester.tap(find.text('T0'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await settleIo(tester);

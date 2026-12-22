@@ -187,7 +187,6 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                             panelProgress: widget.panelProgress,
                             title: info?.title ?? '',
                             artist: info?.artist,
-                            album: info?.album,
                             trackId: trackId,
                             onTap: info == null
                                 ? null

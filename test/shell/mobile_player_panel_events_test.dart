@@ -526,7 +526,7 @@ void main() {
   testWidgets(
     'scrolled 40 dp: hard downward fling stays open, drag past top by commitDistance + 1 closes; at top: short fast fling closes',
     (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await pumpPlayerPanel(tester, size: const Size(390, 828));
       await openNowPlaying(tester);
 
       ScrollPosition pagePos() =>
