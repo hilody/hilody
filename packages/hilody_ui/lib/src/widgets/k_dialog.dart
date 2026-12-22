@@ -212,17 +212,14 @@ Future<T?> showKFullScreenDialog<T>(
   return Navigator.of(context, rootNavigator: true).push<T>(
     MaterialPageRoute<T>(
       fullscreenDialog: true,
-      // Esc goes through maybePop, so PopScope holds it while busy.
-      builder: (context) => KModalEscScope(
-        child: _FullScreenDialog(
-          title: title,
-          closeTooltip: closeTooltip,
-          actionLabel: actionLabel,
-          onAction: onAction,
-          actionEnabled: actionEnabled,
-          actionEnabledListenable: actionEnabledListenable,
-          body: body,
-        ),
+      builder: (context) => _FullScreenDialog(
+        title: title,
+        closeTooltip: closeTooltip,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        actionEnabled: actionEnabled,
+        actionEnabledListenable: actionEnabledListenable,
+        body: body,
       ),
     ),
   );
@@ -294,32 +291,40 @@ class _FullScreenDialogState extends State<_FullScreenDialog> {
   @override
   Widget build(BuildContext context) {
     final listenable = widget.actionEnabledListenable;
-    return PopScope(
-      canPop: !_busy,
-      child: Scaffold(
-        resizeToAvoidBottomInset: true,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          leading: KIconButton(
-            icon: KIcons.close,
-            tooltip: widget.closeTooltip,
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
-          ),
-          title: Text(widget.title),
-          actions: [
-            listenable == null
-                ? _action(widget.actionEnabled)
-                : ValueListenableBuilder<bool>(
-                    valueListenable: listenable,
-                    builder: (context, enabled, _) => _action(enabled),
-                  ),
-          ],
-        ),
-        // The scaffold answers Esc with a disabled drawer action: pass it on.
-        body: KEscForward(
-          from: context,
-          child: SafeArea(
-            child: SingleChildScrollView(child: widget.body(context)),
+    // PopScope learns of [_busy] only at the next frame: Esc asks it here.
+    return KModalEscScope(
+      onDismiss: () {
+        if (!_busy) Navigator.of(context).maybePop();
+      },
+      child: Builder(
+        builder: (scoped) => PopScope(
+          canPop: !_busy,
+          child: Scaffold(
+            resizeToAvoidBottomInset: true,
+            appBar: AppBar(
+              automaticallyImplyLeading: false,
+              leading: KIconButton(
+                icon: KIcons.close,
+                tooltip: widget.closeTooltip,
+                onPressed: _busy ? null : () => Navigator.of(context).pop(),
+              ),
+              title: Text(widget.title),
+              actions: [
+                listenable == null
+                    ? _action(widget.actionEnabled)
+                    : ValueListenableBuilder<bool>(
+                        valueListenable: listenable,
+                        builder: (context, enabled, _) => _action(enabled),
+                      ),
+              ],
+            ),
+            // The scaffold answers Esc with a disabled drawer action: pass it on.
+            body: KEscForward(
+              from: scoped,
+              child: SafeArea(
+                child: SingleChildScrollView(child: widget.body(context)),
+              ),
+            ),
           ),
         ),
       ),

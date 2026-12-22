@@ -483,4 +483,23 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a very low window scrolls the whole panel, "Advanced" too', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    Future<KSortPick<String>?>? result;
+    await tester.pumpWidget(
+      host(_Opener(onResult: (r) => result = r, advanced: 'Nâng cao…')),
+    );
+    await _open(tester);
+    tester.view.physicalSize = const Size(400, 80);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Criterion 2'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Criterion 2'));
+    await tester.pumpAndSettle();
+    expect((await result! as KSortPicked<String>).value, 'c2');
+  });
 }

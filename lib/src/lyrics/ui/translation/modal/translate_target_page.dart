@@ -64,7 +64,7 @@ class _TranslateTargetPageState extends ConsumerState<TranslateTargetPage>
       children: [
         TranslatePageHeader(
           title: l10n.lyricsTranslateTargetTitle,
-          onClose: () => Navigator.of(context).pop(),
+          onClose: requestModalClose,
         ),
         if (_failed)
           TranslateCaption(l10n.lyricsTranslateTargetFailed, error: true),

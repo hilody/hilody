@@ -67,8 +67,9 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
     RepoAddResult result;
     try {
       result = await ops.add(text);
-    } on Object catch (error, stack) {
-      _log.warning('Adding a repository failed', error, stack);
+    } on Object catch (error) {
+      // The type only: the message may hold the address.
+      _log.warning('Adding a repository failed: ${error.runtimeType}');
       result = const RepoAddFailed(RepoError.storageFailed);
     }
     if (!mounted) return;
@@ -82,9 +83,11 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog> {
         RepoView? repo;
         try {
           repo = await ops.describe(repoId);
-        } on Object catch (error, stack) {
+        } on Object catch (error) {
           // It is added: close and name it by its address.
-          _log.warning('Reading the added repository failed', error, stack);
+          _log.warning(
+            'Reading the added repository failed: ${error.runtimeType}',
+          );
         }
         if (!mounted) return;
         Navigator.of(context).pop((

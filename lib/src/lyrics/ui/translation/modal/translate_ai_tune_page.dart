@@ -118,7 +118,7 @@ class _TranslateAiTunePageState extends ConsumerState<TranslateAiTunePage>
       children: [
         TranslatePageHeader(
           title: l10n.lyricsTranslateTuneTitle,
-          onClose: () => Navigator.of(context).pop(),
+          onClose: requestModalClose,
         ),
         Flexible(
           child: SingleChildScrollView(

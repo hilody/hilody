@@ -257,6 +257,47 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('Esc right after Save, before the next frame, does nothing', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final out = <Object?>[];
+      await opened(tester, open(out, onAction: (_) => gate.future));
+      await tester.tap(find.text('Save'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Edit'), findsOneWidget);
+      expect(out, isEmpty);
+      gate.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('Esc while the field composes is left to the input method', (
+      tester,
+    ) async {
+      final out = <Object?>[];
+      await opened(tester, open(out, body: const TextField(autofocus: true)));
+      const draft = TextEditingValue(
+        text: 'draft',
+        selection: TextSelection.collapsed(offset: 5),
+        composing: TextRange(start: 0, end: 5),
+      );
+      tester.testTextInput.updateEditingValue(draft);
+      await tester.pump();
+      final handled = await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(handled, isFalse, reason: 'the input method gets the key');
+      expect(out, isEmpty);
+      tester.testTextInput.updateEditingValue(
+        draft.copyWith(composing: TextRange.empty),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(out, [null]);
+    });
+
     testWidgets('a disabled action cannot be pressed', (tester) async {
       await opened(tester, open([], enabled: false));
       expect(action(tester).onPressed, isNull);

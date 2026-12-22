@@ -68,7 +68,7 @@ class _DuplicateDialogState extends State<_DuplicateDialog> {
       await widget.submit(name, _copyCover.value);
     } on Object {
       // The dialog stays open for another try; on success it closes.
-      _saving.value = false;
+      if (mounted) _saving.value = false;
       rethrow;
     }
   }

@@ -32,6 +32,9 @@ void main() {
         scroll: scroll,
         mounted: () => true,
       );
+      // Every move: a stale jump undone in the same frame still counts.
+      final moves = <double>[];
+      scroll.addListener(() => moves.add(scroll.offset));
       start('old', 90);
       if (end == 'stop') {
         reveal.stop();
@@ -42,7 +45,7 @@ void main() {
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      expect(scroll.offset, 0);
+      expect(moves, isEmpty);
       reveal.stop();
       await tester.pumpAndSettle();
     });

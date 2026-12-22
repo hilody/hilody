@@ -42,6 +42,8 @@ class CoverDialogHead extends StatelessWidget {
               style: IconButton.styleFrom(
                 side: BorderSide(color: theme.colorScheme.outlineVariant),
                 shape: const RoundedRectangleBorder(borderRadius: KRadius.sm),
+                // 48 dp on desktop too: the end padding counts on it.
+                tapTargetSize: MaterialTapTargetSize.padded,
               ),
               onPressed: onPick,
               icon: const Icon(KIcons.imageAdd),

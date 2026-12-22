@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_services_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody/src/plugins/data/store/plugin_config_store.dart'
+    show ConfigWrite;
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'translate_modal_host.dart';
@@ -104,6 +107,114 @@ void main() {
     await tester.pump();
     expect(find.text('Done'), findsOneWidget);
     await expectModalStays(tester, host, 'AI tuning settings');
+    expect(find.text('Done'), findsNothing);
+  });
+
+  Future<TranslateHost> openTune(WidgetTester tester) async {
+    final host = TranslateHost(tune: tuneOf());
+    host.setServices(
+      const TranslateServices(all: [google, gemini], current: gemini),
+    );
+    await host.turnOn();
+    host.setView(
+      const TranslationView(
+        status: TranslationStatus.ready(),
+        installId: 'gemini',
+      ),
+    );
+    await host.open(tester);
+    await tester.ensureVisible(find.text('AI tuning'));
+    await tester.pump();
+    await tester.tap(find.text('AI tuning'));
+    await host.settle(tester);
+    return host;
+  }
+
+  /// The header's Back, delivered after the save has already closed the page
+  /// and before the next frame.
+  Future<void> expectLateBackStays(
+    WidgetTester tester,
+    TranslateHost host,
+    Finder save,
+  ) async {
+    final back = tester
+        .widget<KSheetBackHeader>(find.byType(KSheetBackHeader))
+        .onBack;
+    host.gate = Completer<void>();
+    await tester.ensureVisible(save);
+    await tester.pump();
+    await tester.tap(save);
+    host.gate!.complete();
+    await tester.idle();
+    back();
+    await host.settle(tester);
+    expect(find.byType(KSheetBackHeader), findsNothing);
+    expect(find.text('Translate lyrics'), findsOneWidget);
+  }
+
+  testWidgets('service: a late Back closes nothing more', (tester) async {
+    final host = await openPage(tester, serviceRow());
+    await expectLateBackStays(tester, host, find.text('Gemini Translate'));
+  });
+
+  testWidgets('target: a late Back closes nothing more', (tester) async {
+    final host = await openPage(tester, targetRow());
+    await expectLateBackStays(tester, host, find.text('English'));
+  });
+
+  testWidgets('tuning: a late Back closes nothing more', (tester) async {
+    final host = await openTune(tester);
+    await tester.enterText(find.byType(TextField), 'short lines');
+    await tester.pump();
+    await expectLateBackStays(tester, host, find.text('Done'));
+  });
+
+  testWidgets('tuning: "Done" waits for the write of a note that lost focus; '
+      'a refused one is tried again', (tester) async {
+    final host = await openTune(tester);
+    await tester.enterText(find.byType(TextField), 'short lines');
+    await tester.pump();
+    host.gate = Completer<void>();
+    host.write = ConfigWrite.failed;
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    expect(host.calls, ['note:short lines']);
+    await tester.ensureVisible(find.text('Done'));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await host.settle(tester);
+    expect(find.text('Done'), findsOneWidget);
+    host.gate!.complete();
+    await host.settle(tester);
+    expect(find.text('Done'), findsOneWidget, reason: 'the note is not saved');
+    host.write = ConfigWrite.written;
+    await tester.tap(find.text('Done'));
+    await host.settle(tester);
+    expect(host.calls.last, 'note:short lines');
+    expect(host.calls.length, greaterThan(1));
+    expect(find.text('Done'), findsNothing);
+  });
+
+  testWidgets('tuning: "Done" also writes what was typed during a write', (
+    tester,
+  ) async {
+    final host = await openTune(tester);
+    final first = host.gate = Completer<void>();
+    await tester.enterText(find.byType(TextField), 'a');
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    final second = host.gate = Completer<void>();
+    await tester.enterText(find.byType(TextField), 'ab');
+    await tester.pump();
+    await tester.ensureVisible(find.text('Done'));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    first.complete();
+    await host.settle(tester);
+    expect(host.calls, ['note:a', 'note:ab']);
+    expect(find.text('Done'), findsOneWidget);
+    second.complete();
+    await host.settle(tester);
     expect(find.text('Done'), findsNothing);
   });
 }

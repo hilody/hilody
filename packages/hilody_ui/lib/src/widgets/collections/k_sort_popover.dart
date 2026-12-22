@@ -21,6 +21,10 @@ export 'k_sort_pick.dart';
 /// Share of a short screen the dropdown may take.
 const double _maxHeightShare = 0.7;
 
+/// Under this height at 100 % text, "Nâng cao…", the divider and two rows do
+/// not fit: the whole panel scrolls, not the criteria alone.
+const double _shortHeight = 160;
+
 /// Sort dropdown anchored under [anchor] on both shells (never a sheet).
 ///
 /// Content: the "Nâng cao…" row ([advancedLabel], left out when null), a
@@ -64,11 +68,16 @@ Future<KSortPick<T>?> showKSortPopover<T>(
           delegate: _PopoverLayout(rect),
           child: kAnchoredPanelMaterial(
             context,
-            IntrinsicWidth(
-              child: _PopoverBody<T>(
-                criteria: criteria,
-                selected: selected,
-                advancedLabel: advancedLabel,
+            LayoutBuilder(
+              builder: (context, constraints) => IntrinsicWidth(
+                child: _PopoverBody<T>(
+                  criteria: criteria,
+                  selected: selected,
+                  advancedLabel: advancedLabel,
+                  short:
+                      constraints.maxHeight <
+                      MediaQuery.textScalerOf(context).scale(_shortHeight),
+                ),
               ),
             ),
           ),
@@ -138,11 +147,13 @@ class _PopoverBody<T> extends StatefulWidget {
     required this.criteria,
     required this.selected,
     required this.advancedLabel,
+    required this.short,
   });
 
   final List<KSortCriterion<T>> criteria;
   final T selected;
   final String? advancedLabel;
+  final bool short;
 
   @override
   State<_PopoverBody<T>> createState() => _PopoverBodyState<T>();
@@ -153,11 +164,34 @@ class _PopoverBodyState<T> extends State<_PopoverBody<T>>
     with KModalCloseOnce<_PopoverBody<T>> {
   @override
   Widget build(BuildContext context) {
-    final _PopoverBody(:criteria, :selected, :advancedLabel) = widget;
+    final _PopoverBody(:criteria, :selected, :advancedLabel, :short) = widget;
     final scheme = Theme.of(context).colorScheme;
     // The chosen row takes keyboard focus; the first row when none is chosen.
     final hasSelected = criteria.any((c) => c.value == selected);
-    return Column(
+    final listPadding = EdgeInsets.only(
+      top: advancedLabel == null ? KSpace.x2 : 0,
+      bottom: KSpace.x2,
+    );
+    final rows = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < criteria.length; i++) ...[
+          SelectionRow(
+            dense: true,
+            autofocus:
+                criteria[i].value == selected ||
+                (!hasSelected && advancedLabel == null && i == 0),
+            leading: criteria[i].icon == null
+                ? null
+                : Icon(criteria[i].icon, size: KIconSize.sm),
+            title: _RowText(criteria[i].label),
+            selected: criteria[i].value == selected,
+            onTap: () => requestModalClose(KSortPicked<T>(criteria[i].value)),
+          ),
+        ],
+      ],
+    );
+    final panel = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -187,36 +221,15 @@ class _PopoverBodyState<T> extends State<_PopoverBody<T>>
         ],
         // SingleChildScrollView (not a ListView) so the dropdown can size to
         // its content: a viewport has no intrinsic width.
-        Flexible(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.only(
-              top: advancedLabel == null ? KSpace.x2 : 0,
-              bottom: KSpace.x2,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < criteria.length; i++) ...[
-                  SelectionRow(
-                    dense: true,
-                    autofocus:
-                        criteria[i].value == selected ||
-                        (!hasSelected && advancedLabel == null && i == 0),
-                    leading: criteria[i].icon == null
-                        ? null
-                        : Icon(criteria[i].icon, size: KIconSize.sm),
-                    title: _RowText(criteria[i].label),
-                    selected: criteria[i].value == selected,
-                    onTap: () =>
-                        requestModalClose(KSortPicked<T>(criteria[i].value)),
-                  ),
-                ],
-              ],
-            ),
+        if (short)
+          Padding(padding: listPadding, child: rows)
+        else
+          Flexible(
+            child: SingleChildScrollView(padding: listPadding, child: rows),
           ),
-        ),
       ],
     );
+    return short ? SingleChildScrollView(child: panel) : panel;
   }
 }
 

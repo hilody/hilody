@@ -5,6 +5,7 @@ import 'package:hilody/src/database/custom_covers_store.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/ui/playlists/dialogs/duplicate_playlist_dialog.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/playlist_ui_harness.dart';
@@ -213,6 +214,30 @@ void main() {
     );
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(await storedPlaylists(t, h), hasLength(1));
+  });
+
+  uiTest('a save that fails after the dialog left reports its own error', (
+    t,
+  ) async {
+    final h = await PlaylistUiHarness.pump(t);
+    final l10n = h.l10n(t);
+    final src = await seedPlaylist(t, h);
+    final gate = h.store.duplicateGate = Completer<void>();
+    h.store.duplicateError = StateError('boom');
+    final errors = <Object?>[];
+    final logs = Logger.root.onRecord.listen((r) {
+      if (r.error != null) errors.add(r.error);
+    });
+    addTearDown(logs.cancel);
+    await _open(t, h, src);
+    await t.tap(_confirm(l10n.plScreensDuplicateConfirm));
+    await t.pump();
+    final route = ModalRoute.of(t.element(find.byType(AlertDialog)))!;
+    route.navigator!.removeRoute(route);
+    await t.pumpAndSettle();
+    gate.complete();
+    await pumpLiveUntil(t, () => errors.isNotEmpty, what: 'the save error');
+    expect(errors.single, h.store.duplicateError);
   });
 
   uiTest('double tap makes one copy', (t) async {

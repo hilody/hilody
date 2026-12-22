@@ -60,7 +60,7 @@ class _TranslateServicePageState extends ConsumerState<TranslateServicePage>
         TranslatePageHeader(
           title: l10n.lyricsTranslateServicePageTitle,
           hint: l10n.lyricsTranslateServiceSent,
-          onClose: () => Navigator.of(context).pop(),
+          onClose: requestModalClose,
         ),
         Flexible(
           child: SingleChildScrollView(

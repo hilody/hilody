@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/list_view_prefs.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
@@ -7,6 +8,7 @@ import 'package:hilody/src/library/state/browse/list_prefs_providers.dart';
 import 'package:hilody/src/library/ui/browse/library_labels.dart';
 import 'package:hilody/src/library/ui/playlists/list/playlist_card.dart';
 import 'package:hilody/src/library/ui/playlists/list/playlist_tile.dart';
+import 'package:hilody/src/library/ui/playlists/list/playlists_list_bar.dart';
 import 'package:hilody/src/library/ui/playlists/playlists_page.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +22,35 @@ const _names = ['Banana', 'Apple', 'Cherry'];
 
 SortOrder _sortOf(ProviderContainer c) =>
     c.read(libraryListViewsProvider).of(BrowseList.playlists).sort;
+
+/// Android 14's non-linear font scaling: the 1.15, 1.3 and 2.0 tables of
+/// `FontScaleConverterFactory` (Android SDK sources,
+/// `android/content/res/`), linear between two points.
+class _Android14 extends TextScaler {
+  const _Android14(this.textScaleFactor);
+
+  @override
+  final double textScaleFactor;
+
+  static const _sp = [0.0, 8, 10, 12, 14, 18, 20, 24, 30, 100];
+  static final _dp = {
+    1.15: [0.0, 9.2, 11.5, 13.8, 16.4, 19.8, 21.8, 25.2, 30, 100],
+    1.3: [0.0, 10.4, 13, 15.6, 18.8, 21.6, 23.6, 26.4, 30, 100],
+    2.0: [0.0, 16, 20, 24, 26, 30, 34, 36, 38, 100],
+  };
+
+  @override
+  double scale(double fontSize) {
+    final dp = _dp[textScaleFactor]!;
+    for (var i = 1; i < _sp.length; i++) {
+      if (fontSize <= _sp[i]) {
+        final t = (fontSize - _sp[i - 1]) / (_sp[i] - _sp[i - 1]);
+        return dp[i - 1] + t * (dp[i] - dp[i - 1]);
+      }
+    }
+    return fontSize;
+  }
+}
 
 void main() {
   pageTest('covering PlaylistsPage skips row builds', (t) async {
@@ -222,4 +253,57 @@ void main() {
       expect(t.takeException(), isNull);
     });
   });
+
+  // The bar alone: the hub tiles above it have their own limits at these sizes.
+  for (final factor in [1.15, 1.3, 2.0]) {
+    testWidgets('Android 14 text at $factor: the open filter field fits the '
+        'pinned bar', (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(400, 800);
+      addTearDown(t.view.reset);
+      final scaler = _Android14(factor);
+      final filter = TextEditingController();
+      addTearDown(filter.dispose);
+      await t.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: buildHilodyTheme(brightness: Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, app) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: scaler),
+              child: app!,
+            ),
+            home: Scaffold(
+              body: CustomScrollView(
+                slivers: [
+                  KStickyBarSliver(
+                    height: playlistsBarHeight(scaler, filterOpen: true),
+                    child: PlaylistsListBar(
+                      countText: '3 playlists',
+                      view: CollectionView.grid,
+                      sort: defaultSortOf(BrowseList.playlists),
+                      onSortPressed: (_) {},
+                      onReverse: () {},
+                      filterOpen: true,
+                      onFilterToggle: () {},
+                      filterController: filter,
+                      onFilterChanged: (_) {},
+                      onFilterClose: () {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(
+        t.getSize(find.byType(KFilterField)).height,
+        KFilterField.heightFor(scaler),
+      );
+    });
+  }
 }

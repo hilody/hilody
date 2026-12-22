@@ -506,16 +506,24 @@ void main() {
       }
     });
 
-    testWidgets('in a sheet the pick button ends at the right edge', (
-      tester,
-    ) async {
-      await open(tester, size: const Size(360, 800));
-      final pick = find.byTooltip('Chọn ảnh từ máy…');
-      expect(
-        tester.getRect(pick).right,
-        closeTo(tester.getRect(find.byType(CoverDialog)).right - KSpace.x6, 1),
-      );
-    });
+    testWidgets(
+      'in a sheet the pick button ends at the right edge',
+      (tester) async {
+        await open(tester, size: const Size(360, 800));
+        final pick = find.byTooltip('Chọn ảnh từ máy…');
+        expect(
+          tester.getRect(pick).right,
+          closeTo(
+            tester.getRect(find.byType(CoverDialog)).right - KSpace.x6,
+            1,
+          ),
+        );
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.linux,
+      }),
+    );
 
     testWidgets('header: outlined pick icon right of the titles, centred on '
         'them; the 36 dp Xem thêm is a text button', (tester) async {
