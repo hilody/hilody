@@ -8,6 +8,7 @@ import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
+import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 import 'package:hilody/src/rust/api/error.dart';
 import 'package:hilody/src/text/data/dict_catalog_client.dart';
 import 'package:hilody/src/text/data/dict_downloader.dart';
@@ -41,6 +42,22 @@ class _CancelAt extends CancelToken {
   int asked = 0;
   @override
   bool get isCancelled => ++asked >= at;
+}
+
+/// A file whose delete lets [meanwhile] run to its end first.
+class _BusyDelete extends Fake implements File {
+  _BusyDelete(this.file, this.meanwhile);
+  final File file;
+  final Future<void> Function() meanwhile;
+  @override
+  String get path => file.path;
+  @override
+  Future<bool> exists() => file.exists();
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) async {
+    await meanwhile();
+    return file.delete();
+  }
 }
 
 class _Fetcher extends FakeFetcher {
@@ -222,6 +239,8 @@ void main() {
         const DictNotDownloaded(estimatedSizeBytes: 123),
       );
       expect(fetch.calls.length, 2);
+      // The queue waits for these, so they keep the short total limit.
+      expect(fetch.calls.map((c) => c.policy), everyElement(NetPolicy.package));
     },
   );
   for (final field in [
@@ -445,6 +464,13 @@ void main() {
     await until(() => !zip.existsSync() && !staging.existsSync());
     expect(reopened.statusOf(ja), isA<DictNotDownloaded>());
     expect(fetch.calls, isEmpty);
+  });
+
+  test('a transfer that ends during a sweep does not break it', () async {
+    await storage.root.create();
+    final zip = storage.newArchive(ja)..createSync();
+    await storage.discard(_BusyDelete(zip, storage.sweep));
+    clean();
   });
 
   test('opening the catalog creates no directory', () async {

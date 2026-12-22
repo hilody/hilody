@@ -30,8 +30,13 @@ class DictStorage {
   }
 
   Future<void> discard(File archive) async {
-    _archives.remove(archive.path);
-    await _delete(archive);
+    // Runs outside the queue: unmarked first, a running sweep would delete the
+    // same file and fail.
+    try {
+      await _delete(archive);
+    } finally {
+      _archives.remove(archive.path);
+    }
   }
 
   File _pointer(ReadingLang lang) => File('${root.path}/${lang.name}.json');

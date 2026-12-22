@@ -173,8 +173,10 @@ fn cancel_while_extracting() {
     let bytes = big_archive(64);
     let job = DictionaryJob::new();
     let started = f.0.join("version.tmp/big");
+    // One MiB short: without the check inside the read loop the entry runs into
+    // the limit and the error is TooLarge.
     let result = std::thread::scope(|s| {
-        let run = s.spawn(|| f.run(&bytes, u32::MAX, false, &job));
+        let run = s.spawn(|| f.run(&bytes, 63 << 20, false, &job));
         while !started.exists() && !run.is_finished() {
             std::thread::yield_now();
         }
