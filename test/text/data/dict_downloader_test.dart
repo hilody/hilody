@@ -107,6 +107,7 @@ void main() {
       install: (zip, dir, e, token) async {
         installs++;
         await installGates[e.language]?.future;
+        expect(zip.existsSync(), isTrue, reason: 'swept while in use');
         if (failure != null) {
           throw NativeError(
             kind: failure == 'checksum'
@@ -462,6 +463,7 @@ void main() {
     extras.add(zhEntry());
     fetch.gates.addAll({ja: Completer(), zh: Completer()});
     final first = catalog.download(ja);
+    await until(() => fetch.downloads == 1);
     final second = catalog.download(zh);
     await until(() => fetch.downloads == 2);
     fetch.gates[zh]!.complete();
@@ -510,9 +512,22 @@ void main() {
     fetch.gates[zh]!.complete();
     await retry;
     expect(catalog.statusOf(zh), isA<DictDownloaded>());
+    await pumpEventQueue();
     await sub.cancel();
-    final restart = events.lastIndexWhere((e) => e is DictNotDownloaded);
-    expect(events.sublist(restart + 1), everyElement(isNot(isA<DictError>())));
+    final phases = [for (final e in events) e.runtimeType];
+    expect(
+      [
+        for (final (i, p) in phases.indexed)
+          if (i == 0 || p != phases[i - 1]) p,
+      ],
+      [
+        DictNotDownloaded,
+        DictDownloading,
+        DictNotDownloaded,
+        DictDownloading,
+        DictDownloaded,
+      ],
+    );
     clean();
   });
 
