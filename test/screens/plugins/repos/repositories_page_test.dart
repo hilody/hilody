@@ -387,6 +387,24 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('Back right after Add, before the next frame, closes nothing', (
+      tester,
+    ) async {
+      final gate = Completer<void>();
+      final ops = FakeStoreOps()..addGate = gate.future;
+      await pumpPlugins(tester, _fixture(ops: ops), location: _path);
+      await _openAdd(tester);
+      await tester.enterText(find.byType(TextField), 'https://a.example/p');
+      await tester.pump();
+      await tester.tap(_addButton);
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(TextField), findsOneWidget);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(RepositoriesPage), findsOneWidget);
+    });
+
     testWidgets('success closes and says what was added', (tester) async {
       final ops = FakeStoreOps();
       await pumpPlugins(tester, _fixture(ops: ops), location: _path);

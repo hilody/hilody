@@ -252,17 +252,18 @@ Future<MenuSpec> artistMenuSpec(
     }
     final allOwn = albums.allOwn;
     final named = await albumArtistName(db, key) ?? allOwn.firstOrNull?.artist;
+    final totals = await groupTotals(db, SongScope.albumArtist(key));
     artist = ArtistSummary(
       key: encoded,
       name: named != null && named.isNotEmpty ? named : key.key,
-      trackCount: 0,
+      trackCount: totals.tracks,
       albumCount: allOwn.length,
-      durationMs: 0,
+      durationMs: totals.durationMs,
       coverKey: allOwn.map((a) => a.coverKey).nonNulls.firstOrNull,
     );
   }
   // An artist with no song of its own plays what its albums hold.
-  final scope = artist.trackCount > 0
+  final scope = found != null
       ? SongScope.artist(key)
       : SongScope.albumArtist(key);
   return buildArtistMenu(
