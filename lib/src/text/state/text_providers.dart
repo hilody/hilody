@@ -28,6 +28,11 @@ class _MemoryPressure with WidgetsBindingObserver {
   void didHaveMemoryPressure() => onPressure();
 }
 
+/// Version of the engine behind [romanizerProvider].
+final textEngineVersionProvider = Provider<String>(
+  (ref) => textEngineVersion(),
+);
+
 /// The bridge calls of the dictionary lifecycle; a seam for tests.
 final dictNativeProvider =
     Provider<

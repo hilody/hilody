@@ -2,6 +2,7 @@ import 'dart:collection';
 
 import '../../foundation/async/cancel_token.dart';
 import '../../rust/api/error.dart';
+import '../../rust/api/native_info.dart';
 import '../../rust/api/text.dart';
 import '../domain/line_reading.dart';
 import '../domain/reading_segment.dart';
@@ -15,6 +16,13 @@ typedef RomanizeLinesFn = Future<ReadingBatchDto> Function(
   TextLangDto lang, {
   CancelToken? cancel,
 });
+
+/// Version of the linked engine crate. The crate version has to move when the
+/// readings it produces change, or stored ones stay in use.
+String textEngineVersion() => nativeVersions()
+    .split(', ')
+    .firstWhere((part) => part.startsWith('text '), orElse: () => 'text ?')
+    .substring(5);
 
 /// [Romanizer] backed by the Rust `hilody_text` engine via `hilody_bridge`.
 class RomanizerNative implements Romanizer {

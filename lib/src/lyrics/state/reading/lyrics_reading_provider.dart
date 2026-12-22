@@ -12,6 +12,7 @@ import '../../../text/domain/reading_script.dart';
 import '../../../text/domain/romanizer.dart';
 import '../../../text/domain/ruby_span.dart';
 import '../../../text/state/text_providers.dart';
+import '../../data/reading/cached_romanizer.dart';
 import '../../data/reading/reading_cache.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_status.dart';
@@ -130,6 +131,29 @@ final readingCacheProvider = Provider<StoredData>(
   ),
 );
 
+/// The engine behind the stored readings. Without a database or the native
+/// library the engine is used as it is.
+final _storedRomanizerProvider =
+    Provider.autoDispose<({Romanizer romanizer, String engineVersion})>((ref) {
+      final engine = ref.watch(romanizerProvider);
+      try {
+        final version = ref.watch(textEngineVersionProvider);
+        return (
+          romanizer: CachedRomanizer(
+            engine: engine,
+            db: ref.watch(appDatabaseProvider),
+            engineVersion: version,
+            dictVersion: (lang) => ref.read(dictEngineProvider).versionOf(lang),
+            now: () => DateTime.now().millisecondsSinceEpoch,
+          ),
+          engineVersion: version,
+        );
+      } on Object catch (e) {
+        _log.warning('readings are not stored: ${e.runtimeType}');
+        return (romanizer: engine, engineVersion: 'unknown');
+      }
+    });
+
 final _rawLyricsReadingProvider = FutureProvider.autoDispose
     .family<LyricsReading?, Lyrics>((ref, lyrics) async {
       final uniqueLines = _uniqueTrimmedLines(lyrics);
@@ -139,7 +163,7 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
       final songLang = detected.songLanguage;
       if (songLang == null) return null;
 
-      final romanizer = ref.watch(romanizerProvider);
+      final (:romanizer, :engineVersion) = ref.watch(_storedRomanizerProvider);
       // A dictionary installed or removed changes what the engine reads.
       for (final lang in detected.lineLanguages.values.toSet()) {
         if (lang.needsDictionary) ref.watch(installedDictProvider(lang));
@@ -162,6 +186,7 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
 
       final engineByLine = <String, LineReading>{};
       var usedEngine = false;
+      String? dictVersion;
 
       for (final entry in byLang.entries) {
         if (cancel.isCancelled) return null;
@@ -179,6 +204,9 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
           continue;
         }
         if (cancel.isCancelled) return null;
+        if (batch.usedDictionary) {
+          dictVersion = ref.read(installedDictProvider(entry.key));
+        }
         for (final (original, query) in entry.value) {
           final found = batch.lines[query] ?? batch.lines[original];
           if (found != null && !found.isEmpty) {
@@ -222,11 +250,12 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
 
       if (byText.isEmpty) return null;
       return LyricsReading(
-        // shortcut: 'on-device' is a placeholder version until Phase 4 wires
-        // the real Rust engine version. Inline-only readings (T10) carry no
-        // external credit.
+        // Inline-only readings (T10) carry no external credit.
         source: usedEngine
-            ? const EngineReadingSource(engineVersion: 'on-device')
+            ? EngineReadingSource(
+                engineVersion: engineVersion,
+                dictVersion: dictVersion,
+              )
             : const InlineReadingSource(),
         language: songLang.bcp47,
         byText: byText,

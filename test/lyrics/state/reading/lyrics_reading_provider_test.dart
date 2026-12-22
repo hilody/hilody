@@ -414,6 +414,42 @@ void main() {
     expect(shown(), 'no');
   });
 
+  test(
+    'the next opening uses the stored reading until it is cleared',
+    () async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      const line = '별이 빛나는 밤';
+      final romanizer = _StubRomanizer({
+        line: const LineReading(text: 'byeori binnaneun bam'),
+      });
+      ProviderContainer open() {
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+            appDatabaseProvider.overrideWithValue(db),
+            textEngineVersionProvider.overrideWithValue('9'),
+            romanizerProvider.overrideWithValue(romanizer),
+          ],
+        );
+        addTearDown(container.dispose);
+        return container;
+      }
+
+      final key = (trackId: null, lyrics: _lyricsOf([line]));
+      final first = await _readEventually(open(), key);
+      final container = open();
+      final again = await _readEventually(container, key);
+      expect(romanizer.calls, 1);
+      expect(again, first);
+      expect(again!.source, const EngineReadingSource(engineVersion: '9'));
+
+      await container.read(readingCacheProvider).clear();
+      await pumpEventQueue();
+      expect(romanizer.calls, 2);
+    },
+  );
+
   group('lyricsDictPromptProvider', () {
     test(
       'prompts once for ja/zh with Han when dictionary not downloaded',
