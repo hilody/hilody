@@ -424,12 +424,13 @@ class _TagFieldState extends State<TagField> {
       style: theme.textTheme.bodyLarge,
     );
     // The line under the field says the error; this says which field it is on.
-    final marked = error == null
-        ? field
-        : Semantics(
-            validationResult: SemanticsValidationResult.invalid,
-            child: field,
-          );
+    // Always wrapped: a change of shape would drop the keyboard connection.
+    final marked = Semantics(
+      validationResult: error == null
+          ? SemanticsValidationResult.none
+          : SemanticsValidationResult.invalid,
+      child: field,
+    );
     if (widget.suggestions == null) return marked;
     return Focus(
       canRequestFocus: false,

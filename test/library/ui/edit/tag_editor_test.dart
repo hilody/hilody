@@ -1462,6 +1462,30 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a year typed digit by digit keeps its keyboard', (tester) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await tester.ensureVisible(_field(.releaseDate));
+    await tester.showKeyboard(_field(.releaseDate));
+    final editable = find.descendant(
+      of: _field(.releaseDate),
+      matching: find.byType(EditableText),
+    );
+    final before = tester.state<EditableTextState>(editable);
+    for (final text in ['2', '20', '202', '2026']) {
+      tester.testTextInput.updateEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+      );
+      await tester.pump();
+      expect(tester.state<EditableTextState>(editable), same(before));
+    }
+    expect(_text(tester, .releaseDate), '2026');
+  });
+
   testWidgets('names already in the field are not offered; five at most', (
     tester,
   ) async {
