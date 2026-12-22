@@ -10,6 +10,9 @@ import 'package:hilody/src/library/data/info/song_details_query.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/data/scan/scan_writer.dart';
+import 'package:hilody/src/library/domain/scan/scan_versions.dart';
+import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
@@ -27,6 +30,7 @@ import 'package:hilody/src/online/state/song_info/compose_song_links.dart';
 import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
 
 import '../../database/support/test_db.dart';
+import '../../library/scan/support/scan_fixtures.dart';
 import '../../plugins/data/store_test_support.dart';
 import '../tracks/tracks_test_support.dart';
 
@@ -335,6 +339,78 @@ void main() {
       (after.albumArtistKey, after.albumTitleKey),
       (t.albumArtistKey, t.albumTitleKey),
     );
+  });
+
+  test('a plugin song joining one of two albums stays in it', () async {
+    await seed();
+    final folder = await addScanFolder(db);
+    var n = 0;
+    for (final id in ['m1', 'm3']) {
+      n++;
+      await writeBatch(db, folder.sourceId, [
+        PendingSnapshotWrite(
+          PendingTrackSnapshot(
+            sourceId: folder.sourceId,
+            sourceUid: folder.sourceUid,
+            locator: '$n.flac',
+            relPath: '$n.flac',
+            mtimeMs: 1,
+            sizeBytes: 1,
+            revision: '1:1',
+            read: TagRead(
+              path: '$n.flac',
+              fields: TagFields(
+                artists: const ['E'],
+                album: 'Al',
+                mbAlbumId: id,
+              ),
+            ),
+            now: 1,
+            tagsVersion: tagsPassVersion,
+          ),
+        ),
+      ]);
+    }
+    await runLibraryPasses(db, grouping: grouping);
+    Future<Track> plugin() => (db.select(
+      db.tracks,
+    )..where((t) => t.locator.equals('t1'))).getSingle();
+    final target = (await (db.select(
+      db.tracks,
+    )..where((t) => t.locator.equals('1.flac'))).getSingle()).albumTitleKey;
+    final id = TrackId((await plugin()).id);
+    final ops = [
+      TrackEditOp(id, set: const {F.album: 'Al', F.albumArtist: 'E'}),
+    ];
+    late AlbumQuestion question;
+    try {
+      await service.save(ops);
+    } on TrackEditNeedsAlbum catch (e) {
+      question = e.questions.single;
+    }
+    await service.save(
+      ops,
+      albums: {
+        question.target: question.candidates
+            .firstWhere((c) => c.key.titleKey == target)
+            .key,
+      },
+    );
+    Future<void> check() async {
+      final t = await plugin();
+      expect((t.albumTitleKey, t.mbAlbumId), (target, 'm1'));
+    }
+
+    await check();
+    await writer.upsertCards(install, [card()]);
+    await check();
+    // Browsing an album page writes album columns only.
+    await writer.refreshAlbums(install, [
+      card(
+        album: const CardRef(id: 'album-2', name: 'Deluxe'),
+      ),
+    ]);
+    await check();
   });
 
   test('a various artists edit has the same key after a refresh', () async {

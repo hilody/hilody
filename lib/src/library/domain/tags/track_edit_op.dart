@@ -89,6 +89,60 @@ class TrackEditRefused implements Exception {
   String toString() => 'TrackEditRefused(${trackId.value}, ${error.name})';
 }
 
+/// An existing album a renamed song could join.
+class AlbumCandidate {
+  const AlbumCandidate({
+    required this.key,
+    required this.title,
+    required this.artist,
+    required this.year,
+    required this.trackCount,
+    required this.duration,
+    required this.coverTrackId,
+    required this.coverKey,
+  });
+
+  final AlbumKey key;
+  final String title;
+
+  /// Null for a various artists album.
+  final String? artist;
+  final int? year;
+  final int trackCount;
+  final Duration duration;
+
+  /// A song of the album to take the cover from, and its song cover.
+  final TrackId coverTrackId;
+  final String? coverKey;
+}
+
+/// Several albums share the name some saved songs now have.
+class AlbumQuestion {
+  const AlbumQuestion({
+    required this.target,
+    required this.trackIds,
+    required this.candidates,
+  });
+
+  /// Answers the question in the next save: its value there is the key of the
+  /// chosen candidate, or null for an album of its own.
+  final AlbumKey target;
+
+  /// The saved songs going there.
+  final List<TrackId> trackIds;
+  final List<AlbumCandidate> candidates;
+}
+
+/// Nothing was written: save again with an answer to each question.
+class TrackEditNeedsAlbum implements Exception {
+  const TrackEditNeedsAlbum(this.questions);
+
+  final List<AlbumQuestion> questions;
+
+  @override
+  String toString() => 'TrackEditNeedsAlbum(${questions.length})';
+}
+
 /// What a save did, for the message shown afterwards.
 class TrackEditsSaved {
   const TrackEditsSaved({

@@ -78,6 +78,9 @@ abstract interface class TrackRebuilder {
   /// The original values of a row that holds no edits.
   TrackSource capture(StoredTags stored);
 
+  /// The base album keys [base] gives without any edit.
+  (String?, String?) albumBaseKeys(StoredTags stored, TrackSource base);
+
   /// Updates the tag columns, name lists and tag details of [items] by id,
   /// inside the caller's transaction. Scan state, status, membership, audio,
   /// covers and lyrics stay as they are.
@@ -216,6 +219,36 @@ class TagTrackRebuilder implements TrackRebuilder {
   }
 
   @override
+  (String?, String?) albumBaseKeys(StoredTags stored, TrackSource base) {
+    final row = _build(stored.track, base.toTagFields(), 0, _readRules()).row;
+    return (row.albumBaseArtistKey.value, row.albumBaseTitleKey.value);
+  }
+
+  BuiltTrack _build(
+    Track t,
+    TagFields fields,
+    int now,
+    LibraryReadRules rules, {
+    bool editedDescription = false,
+  }) => buildSnapshotRow(
+    uid: t.uid,
+    sourceId: t.sourceId,
+    sourceUid: '',
+    locator: t.locator,
+    relPath: t.relPath,
+    mtimeMs: t.mtimeMs,
+    sizeBytes: t.sizeBytes,
+    revision: t.revision,
+    read: TagRead(path: t.locator),
+    now: now,
+    tagsVersion: t.tagsVersion,
+    readRules: rules,
+    overrideFields: fields,
+    forceWriteDetails: true,
+    editedDescription: editedDescription,
+  );
+
+  @override
   Future<void> rebuild(
     AppDatabase db,
     List<TrackRebuild> items, {
@@ -225,21 +258,11 @@ class TagTrackRebuilder implements TrackRebuilder {
     final names = <TrackNamesEntry>[];
     for (final item in items) {
       final t = item.stored.track;
-      final built = buildSnapshotRow(
-        uid: t.uid,
-        sourceId: t.sourceId,
-        sourceUid: '',
-        locator: t.locator,
-        relPath: t.relPath,
-        mtimeMs: t.mtimeMs,
-        sizeBytes: t.sizeBytes,
-        revision: t.revision,
-        read: TagRead(path: t.locator),
-        now: now,
-        tagsVersion: t.tagsVersion,
-        readRules: rules,
-        overrideFields: applyTrackEdits(item.base.toTagFields(), item.edits),
-        forceWriteDetails: true,
+      final built = _build(
+        t,
+        applyTrackEdits(item.base.toTagFields(), item.edits),
+        now,
+        rules,
         editedDescription: item.edits.contains(TrackEditField.description),
       );
       final row = built.row;
@@ -279,6 +302,7 @@ class TagTrackRebuilder implements TrackRebuilder {
           discNo: row.discNo,
           discTotal: row.discTotal,
           year: row.year,
+          mbAlbumId: row.mbAlbumId,
           updatedAt: Value(now),
         ),
         comment: built.details!.comment.value,

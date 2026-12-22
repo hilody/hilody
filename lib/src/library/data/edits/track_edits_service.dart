@@ -4,6 +4,7 @@ import 'package:logging/logging.dart';
 
 import '../../../database/database.dart' hide TrackEdits;
 import '../../../foundation/result.dart';
+import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/scan/album_grouping.dart';
 import '../../domain/tags/extra_tags.dart';
@@ -11,6 +12,7 @@ import '../../domain/tags/track_edit_op.dart';
 import '../../domain/tags/track_edits.dart';
 import '../scan/album_resolve_pass.dart';
 import '../scan/scan_writer.dart' show hasStoredTags;
+import 'edited_albums.dart';
 import 'edited_covers.dart';
 import 'track_edits_store.dart';
 import 'track_rebuilder.dart';
@@ -46,9 +48,16 @@ class TrackEditsService {
   /// creates no edit, but typing the original into an edited field keeps the
   /// field locked: only [TrackEditOp.unlock] gives it back.
   ///
+  /// A song renamed into the name of an existing album joins it. When several
+  /// albums have that name, [albums] answers which (see [AlbumQuestion]).
+  ///
   /// Songs that cannot be edited are skipped and reported. Throws
-  /// [TrackEditRefused], or the database error, with nothing written.
-  Future<TrackEditsSaved> save(List<TrackEditOp> ops) async {
+  /// [TrackEditRefused], [TrackEditNeedsAlbum], or the database error, with
+  /// nothing written.
+  Future<TrackEditsSaved> save(
+    List<TrackEditOp> ops, {
+    Map<AlbumKey, AlbumKey?> albums = const {},
+  }) async {
     final ids = {for (final op in ops) op.trackId.value};
     if (ids.length != ops.length) {
       throw ArgumentError('one operation per song');
@@ -56,6 +65,7 @@ class TrackEditsService {
     if (ops.isEmpty) return const TrackEditsSaved();
     final skipped = <TrackId, TrackEditSkip>{};
     final before = <StoredTags>[];
+    final songs = <EditedSong>[];
     final titles = <String>{};
     late Future<TrackEditsSaved> Function() saved;
     await db.transaction(() async {
@@ -95,6 +105,22 @@ class TrackEditsService {
         );
         if (plan == null) continue;
         await _writeEdits(op.trackId, tags, source.kind, plan, now);
+        songs.add(
+          EditedSong(
+            tags: tags,
+            rebuilder: rebuilder,
+            base: plan.rebuild.base,
+            source: plan.source,
+            albumId: plan.edits.albumId,
+            saveAlbumId: (albumId) => _writeEdits(
+              op.trackId,
+              tags,
+              source.kind,
+              plan.withAlbumId(albumId),
+              now,
+            ),
+          ),
+        );
         (rebuilds[rebuilder] ??= []).add(plan.rebuild);
         if (plan.reread) reread.add(tags.track.id);
         if (plan.refetch) refetch.add(tags.track.id);
@@ -124,6 +150,14 @@ class TrackEditsService {
         titles.addAll([for (final r in await query.get()) ?r.read(title)]);
       }
       final keys = await EditedCoverKeys.read(db, before, titles);
+      await assignAlbumIds(
+        db,
+        songs,
+        grouping: grouping(),
+        titles: titles,
+        choices: albums,
+        now: now,
+      );
       // Inside the transaction: the rows hold base album keys until grouped,
       // and no later scan regroups files that did not change.
       await albumResolvePass(db, grouping: grouping(), baseTitleKeys: titles);
@@ -186,7 +220,7 @@ class TrackEditsService {
         fields[field] = value;
       }
     }
-    final next = TrackEdits(fields);
+    final next = TrackEdits(fields, albumId: edit?.edits.albumId);
     if (next == (edit?.edits ?? const TrackEdits.empty())) return null;
 
     // The row holds no edits before the first save, so its columns are the
@@ -220,7 +254,7 @@ class TrackEditsService {
           for (final f in lost)
             if (f != TrackEditField.title || namedByFile) f: null,
           ...next.fields,
-        }),
+        }, albumId: next.albumId),
       ),
       reread: lost.isNotEmpty && namedByFile,
       refetch: lost.isNotEmpty && kind == SourceKind.subsonic,
@@ -283,6 +317,14 @@ class _Plan {
 
   /// The same for a Subsonic song: only the server has it.
   final bool refetch;
+
+  _Plan withAlbumId(String? albumId) => _Plan(
+    edits: TrackEdits(edits.fields, albumId: albumId),
+    source: source,
+    rebuild: rebuild,
+    reread: reread,
+    refetch: refetch,
+  );
 }
 
 String? _currentValue(StoredTags tags, TrackEditField field) {

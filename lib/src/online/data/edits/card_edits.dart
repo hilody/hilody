@@ -117,6 +117,7 @@ EditedCard applyCardEdits(
       genre: Value(genre),
       genreSearch: Value(genre == null ? null : searchForm(genre)),
       year: Value(f.year),
+      mbAlbumId: Value(f.mbAlbumId),
       trackNo: Value(f.trackNo),
       trackTotal: Value(f.trackTotal),
       discNo: Value(f.discNo),

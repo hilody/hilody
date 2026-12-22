@@ -16,6 +16,12 @@ const int trackEditsCodecVersion = 1;
 /// Maximum UTF-8 byte length for encoded `edits` or `source` JSON blobs.
 const int maxTrackEditsJsonBytes = 16 * 1024;
 
+/// Starts an album id the app made up, so that it is never taken for a
+/// MusicBrainz one (and is never written into a file).
+const String appAlbumIdPrefix = 'hilody:';
+
+const _albumIdKey = 'albumId';
+
 /// Editable metadata fields stored in `track_edits.edits`.
 enum TrackEditField {
   title,
@@ -72,24 +78,31 @@ enum TrackEditsEncodeError {
 /// An absent key means "use source". A key mapped to `null` means "user
 /// explicitly cleared this field".
 class TrackEdits {
-  TrackEdits(Map<TrackEditField, String?> fields)
+  TrackEdits(Map<TrackEditField, String?> fields, {this.albumId})
     : fields = Map<TrackEditField, String?>.unmodifiable(fields);
 
-  const TrackEdits.empty() : fields = const {};
+  const TrackEdits.empty() : fields = const {}, albumId = null;
 
   final Map<TrackEditField, String?> fields;
 
-  bool get isEmpty => fields.isEmpty;
-  bool get isNotEmpty => fields.isNotEmpty;
+  /// Overrides the album id of the tags, chosen by the app when an edit moves
+  /// the song to another album; not a field the user edits. Null: the tag's
+  /// own id. Empty: no id.
+  final String? albumId;
+
+  bool get isEmpty => fields.isEmpty && albumId == null;
+  bool get isNotEmpty => !isEmpty;
   bool contains(TrackEditField field) => fields.containsKey(field);
   String? operator [](TrackEditField field) => fields[field];
 
   @override
   bool operator ==(Object other) =>
-      other is TrackEdits && _mapEq.equals(fields, other.fields);
+      other is TrackEdits &&
+      other.albumId == albumId &&
+      _mapEq.equals(fields, other.fields);
 
   @override
-  int get hashCode => _mapEq.hash(fields);
+  int get hashCode => Object.hash(_mapEq.hash(fields), albumId);
 }
 
 /// Result of decoding `track_edits.edits`.
@@ -389,6 +402,7 @@ Result<String, TrackEditsEncodeError> encodeTrackEdits(
   for (final entry in edits.fields.entries) {
     payload[entry.key.name] = entry.value;
   }
+  if (edits.albumId case final id?) payload[_albumIdKey] = id;
   final encoded = jsonEncode(payload);
   if (utf8.encode(encoded).length > maxTrackEditsJsonBytes) {
     return const Err(TrackEditsEncodeError.tooLarge);
@@ -435,7 +449,11 @@ TrackEditsDecodeResult decodeTrackEdits(String raw) {
           null) {
     return const TrackEditsUnusable('description exceeds extra_tags size cap');
   }
-  return TrackEditsDecoded(TrackEdits(fields));
+  final albumId = parsed[_albumIdKey];
+  if (albumId != null && albumId is! String) {
+    return const TrackEditsUnusable('invalid value type for $_albumIdKey');
+  }
+  return TrackEditsDecoded(TrackEdits(fields, albumId: albumId as String?));
 }
 
 /// Encodes [source] as versioned JSON under [maxTrackEditsJsonBytes].
@@ -766,7 +784,9 @@ TagFields applyTrackEdits(TagFields source, TrackEdits edits) {
     codec: source.codec,
     compilation: source.compilation,
     releaseTypes: source.releaseTypes,
-    mbAlbumId: source.mbAlbumId,
+    mbAlbumId: edits.albumId == null
+        ? source.mbAlbumId
+        : _cleanText(edits.albumId),
     rgTrackGain: source.rgTrackGain,
     rgTrackKind: source.rgTrackKind,
     rgTrackPeak: source.rgTrackPeak,

@@ -4,7 +4,7 @@ import 'package:logging/logging.dart';
 import '../../../database/app_database.dart';
 import '../../../database/playlist_entry_sql.dart';
 import '../../../database/row_uids.dart';
-import '../../../database/tables.dart';
+import '../../../database/tables.dart' hide TrackEdits;
 import '../../../database/track_visibility.dart';
 import '../../../database/track_names_write.dart';
 import '../../../database/track_details_write.dart';
@@ -13,6 +13,7 @@ import '../../../library/data/edits/track_edits_store.dart';
 import '../../../library/data/membership/membership_writes.dart';
 import '../../../library/data/membership/saved_item_writes.dart';
 import '../../../library/data/playlists/playlist_repository.dart';
+import '../../../library/data/scan/album_resolve_pass.dart';
 import '../../../library/data/scan/title_language.dart';
 import '../../../library/domain/membership/library_membership.dart';
 import '../../../library/domain/membership/saved_items.dart';
@@ -166,6 +167,7 @@ class OnlineTrackWriter {
       _useOriginals(states, previous, edits);
       final updates = <int, TracksCompanion>{};
       final names = <TrackNamesEntry>[];
+      final regroup = <String>{};
       for (final MapEntry(key: locator, value: state) in states.entries) {
         final album = _forWrite(albums[locator]!, state).album;
         if (album == null) continue;
@@ -211,6 +213,7 @@ class OnlineTrackWriter {
             locator: locator,
           );
           columns = _albumColumnsOf(edited.row);
+          _noteRegroup(regroup, edit.edits, edited.row);
           owners = edited.names.lists[TrackNameTable.albumArtists]!;
           if (original != null) {
             await _refreshOriginal(
@@ -244,6 +247,7 @@ class OnlineTrackWriter {
         names,
         tables: const [TrackNameTable.albumArtists],
       );
+      await albumResolvePass(_db, grouping: grouping, baseTitleKeys: regroup);
       wroteRefs = await _writeRefs(states, ids, const {});
       changed = true;
     });
