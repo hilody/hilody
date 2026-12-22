@@ -351,6 +351,29 @@ void main() {
     expect(gap(), linked);
   });
 
+  testWidgets('the keyboard ring of the switch is rounded and keeps off its '
+      'words in a panel', (tester) async {
+    await _open(
+      tester,
+      size: _desktop,
+      setup: (s) => s.source = KColorSource.custom,
+    );
+    final row = find.byType(KSwitchRow);
+    final ring = find.descendant(of: row, matching: find.byType(KFocusRing));
+    for (var i = 0; i < 12; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      if (tester.widget<KFocusRing>(ring.first).visible) break;
+    }
+    final drawn = tester.widget<KFocusRing>(ring.first);
+    expect(drawn.visible, isTrue);
+    expect(drawn.radius.topLeft.x, greaterThan(0));
+    final words = tester.getRect(find.text('Màu riêng cho theme tối'));
+    final note = tester.getRect(find.text(_labels.customNote));
+    expect(words.left, note.left);
+    expect(words.left - tester.getRect(row).left, 8);
+  });
+
   testWidgets('custom: linked boxes open the one colour, separate ones their '
       'own', (tester) async {
     final s = await _open(tester, setup: (s) => s.source = KColorSource.custom);

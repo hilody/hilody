@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../icons/k_icons.dart';
 import '../../theme/hilody_theme.dart';
+import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
 import '../k_gap.dart';
 import '../k_modal_title.dart';
@@ -16,6 +17,7 @@ import 'k_color_source_previews.dart';
 import 'k_hex_color_field.dart';
 import 'k_switch_row.dart';
 import 'preview_card.dart';
+import 'setup_row_frame.dart';
 
 export 'k_color_source_labels.dart';
 export 'show_k_color_source_picker.dart';
@@ -83,11 +85,21 @@ class KColorSourcePicker extends StatelessWidget {
     final sheet = kHostIsSheet(context);
     final custom = source == KColorSource.custom;
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(KSpace.x4),
+      // The switch row of a panel reaches [KSpace.x2] further out than the
+      // rest, so its tint and ring keep off the words.
+      padding: const EdgeInsets.symmetric(
+        horizontal: KSpace.x2,
+        vertical: KSpace.x4,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _inset(
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
           kModalTitleRow(
             context,
             Text(
@@ -122,11 +134,22 @@ class KColorSourcePicker extends StatelessWidget {
             },
           ),
           const KGap(KSpace.x4),
-          if (custom) ..._custom(theme, sheet) else ..._image(theme, sheet),
+              ],
+            ),
+          ),
+          if (custom)
+            ..._custom(theme, sheet)
+          else
+            ..._image(theme, sheet).map(_inset),
         ],
       ),
     );
   }
+
+  static Widget _inset(Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+    child: child,
+  );
 
   List<Widget> _image(ThemeData theme, bool sheet) => [
     Semantics(
@@ -175,6 +198,7 @@ class KColorSourcePicker extends StatelessWidget {
       onTap: onTap,
     );
     return [
+      _inset(
       KColorFieldPair(
         icon: separateDark ? null : KIcons.colorLink,
         first: field(labels.light, light, Brightness.light, onPickLight),
@@ -188,16 +212,28 @@ class KColorSourcePicker extends StatelessWidget {
                 follows: true,
               ),
       ),
-      KSwitchRow(
-        title: Text(labels.separateDark),
-        value: separateDark,
-        onChanged: onSeparateDark,
-        horizontalPadding: 0,
-        dense: !sheet,
-        inline: sheet,
       ),
+      _switch(sheet),
       const KGap(KSpace.x2),
-      Text(labels.customNote, style: pickerCaptionStyle(theme)),
+      _inset(Text(labels.customNote, style: pickerCaptionStyle(theme))),
     ];
+  }
+
+  /// In a sheet a plain row; in a panel or dialog its tint and keyboard ring
+  /// are rounded and inset.
+  Widget _switch(bool sheet) {
+    final row = KSwitchRow(
+      title: Text(labels.separateDark),
+      value: separateDark,
+      onChanged: onSeparateDark,
+      horizontalPadding: sheet ? 0 : KSpace.x2,
+      dense: !sheet,
+      inline: sheet,
+    );
+    if (sheet) return _inset(row);
+    return ClipRRect(
+      borderRadius: KRadius.lg,
+      child: SetupRowSlot(first: true, last: true, child: row),
+    );
   }
 }
