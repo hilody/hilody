@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:drift/drift.dart' show QueryExecutor, QueryInterceptor;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/ai/data/conversation_store.dart';
 import 'package:hilody/src/ai/domain/conversation/ai_conversation.dart';
@@ -12,6 +13,20 @@ import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
 
 import 'conversation_store_fixtures.dart';
+
+class _Selects extends QueryInterceptor {
+  final sql = <String>[];
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    sql.add(statement);
+    return executor.runSelect(statement, args);
+  }
+}
 
 void main() {
   late AppDatabase db;
@@ -137,6 +152,49 @@ void main() {
     await addUser(store, a.id, 'hello');
     expect(await store.search('tool_call'), isEmpty);
     expect(await store.search('"t"'), isEmpty);
+  });
+
+  test('search finds a match past the first page of rows', () async {
+    final a = await newChat(store);
+    for (var i = 0; i < 500; i++) {
+      await addUser(store, a.id, 'm$i');
+    }
+    final b = await newChat(store);
+    await addUser(store, b.id, 'needle');
+    expect([for (final c in await store.search('needle')) c.id], [b.id]);
+  });
+
+  test('search never matches the provider blob', () async {
+    final a = await newChat(store);
+    await addUser(store, a.id);
+    await toolRound(store, a.id, callId: 'c1', blob: '{"sig":"needle"}');
+    expect(await store.search('needle'), isEmpty);
+  });
+
+  test('search reads only live text of an undecodable row', () async {
+    final a = await newChat(store);
+    final id = await addStreaming(store, a.id, live: 'shown words');
+    await db.customStatement(
+      'UPDATE ai_messages SET parts_json = ? WHERE id = ?',
+      ['not parts, hidden words', id],
+    );
+    expect(await store.search('hidden'), isEmpty);
+    expect([for (final c in await store.search('shown')) c.id], [a.id]);
+  });
+
+  test('search asks only for the columns and rows it reads', () async {
+    final a = await newChat(store, title: 'Needle');
+    await addUser(store, a.id);
+    final selects = _Selects();
+    await db.runWithInterceptor(
+      () => store.search('needle'),
+      interceptor: selects,
+    );
+    // Every page of the message scan.
+    final scan = selects.sql.where((s) => s.contains('live_text')).join();
+    expect(scan, contains('LIMIT'));
+    expect(scan, isNot(contains('provider_json')));
+    expect(scan, isNot(contains('NOT IN')));
   });
 
   test('paged read returns one page before seq', () async {
