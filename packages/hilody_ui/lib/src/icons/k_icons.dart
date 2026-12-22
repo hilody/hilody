@@ -55,6 +55,9 @@ abstract final class KIcons {
   static const IconData mostPlayed = FluentIcons.data_histogram_24_regular;
   static const IconData rescan = FluentIcons.arrow_sync_24_regular;
 
+  /// Take one change back.
+  static const IconData undo = FluentIcons.arrow_undo_24_regular;
+
   /// Restore defaults (not [history], which means listening history).
   static const IconData reset = FluentIcons.arrow_reset_24_regular;
   static const IconData keymap = FluentIcons.keyboard_24_regular;

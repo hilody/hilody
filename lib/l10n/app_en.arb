@@ -3201,6 +3201,768 @@
   "@coverLinuxDialogLabel": {
     "description": "Filter label of the Linux file dialog."
   },
+  "tagEditTitle": "Edit song info",
+  "@tagEditTitle": {
+    "description": "Song info edit screen: Title"
+  },
+  "tagEditTitleAlbum": "Edit album info",
+  "@tagEditTitleAlbum": {
+    "description": "Song info edit screen: TitleAlbum"
+  },
+  "tagEditTitleMany": "Edit {count} songs",
+  "@tagEditTitleMany": {
+    "description": "Song info edit screen: TitleMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSubtitleMany": "{count} songs selected",
+  "@tagEditSubtitleMany": {
+    "description": "Song info edit screen: SubtitleMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSubtitleAlbum": "{album} · {count} songs",
+  "@tagEditSubtitleAlbum": {
+    "description": "Song info edit screen: SubtitleAlbum",
+    "placeholders": {
+      "album": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSongs": "{count} songs",
+  "@tagEditSongs": {
+    "description": "Song info edit screen: Songs",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSave": "Save",
+  "@tagEditSave": {
+    "description": "Song info edit screen: Save"
+  },
+  "tagEditSaving": "Saving",
+  "@tagEditSaving": {
+    "description": "Song info edit screen: Saving"
+  },
+  "tagEditSavingStatus": "Saving…",
+  "@tagEditSavingStatus": {
+    "description": "Song info edit screen: SavingStatus"
+  },
+  "tagEditSaveShortcut": "Save (Ctrl+S)",
+  "@tagEditSaveShortcut": {
+    "description": "Song info edit screen: SaveShortcut"
+  },
+  "tagEditCancel": "Cancel",
+  "@tagEditCancel": {
+    "description": "Song info edit screen: Cancel"
+  },
+  "tagEditBack": "Back",
+  "@tagEditBack": {
+    "description": "Song info edit screen: Back"
+  },
+  "tagEditNothing": "No song left to edit.",
+  "@tagEditNothing": {
+    "description": "Song info edit screen: Nothing"
+  },
+  "tagEditLoadFailed": "Could not open the editor.",
+  "@tagEditLoadFailed": {
+    "description": "Song info edit screen: LoadFailed"
+  },
+  "tagEditSkipped": "Skipped {count} songs: {reasons}",
+  "@tagEditSkipped": {
+    "description": "Song info edit screen: Skipped",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "reasons": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSkipMissing": "{count} songs with a missing file",
+  "@tagEditSkipMissing": {
+    "description": "Song info edit screen: SkipMissing",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSkipOutside": "{count} songs not in the Library",
+  "@tagEditSkipOutside": {
+    "description": "Song info edit screen: SkipOutside",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSkipGone": "{count} songs no longer in the library",
+  "@tagEditSkipGone": {
+    "description": "Song info edit screen: SkipGone",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSkipUnreadable": "{count} songs with unreadable edits",
+  "@tagEditSkipUnreadable": {
+    "description": "Song info edit screen: SkipUnreadable",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditGroupSong": "Song",
+  "@tagEditGroupSong": {
+    "description": "Song info edit screen: GroupSong"
+  },
+  "tagEditGroupAlbum": "Album",
+  "@tagEditGroupAlbum": {
+    "description": "Song info edit screen: GroupAlbum"
+  },
+  "tagEditGroupClass": "Classification",
+  "@tagEditGroupClass": {
+    "description": "Song info edit screen: GroupClass"
+  },
+  "tagEditGroupFile": "File",
+  "@tagEditGroupFile": {
+    "description": "Song info edit screen: GroupFile"
+  },
+  "tagEditGroupSource": "Source",
+  "@tagEditGroupSource": {
+    "description": "Song info edit screen: GroupSource"
+  },
+  "tagEditGroupSongs": "Songs ({count})",
+  "@tagEditGroupSongs": {
+    "description": "Song info edit screen: GroupSongs",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditFieldTitle": "Title",
+  "@tagEditFieldTitle": {
+    "description": "Song info edit screen: FieldTitle"
+  },
+  "tagEditFieldArtist": "Artist",
+  "@tagEditFieldArtist": {
+    "description": "Song info edit screen: FieldArtist"
+  },
+  "tagEditFieldComposer": "Composer",
+  "@tagEditFieldComposer": {
+    "description": "Song info edit screen: FieldComposer"
+  },
+  "tagEditFieldAlbum": "Album",
+  "@tagEditFieldAlbum": {
+    "description": "Song info edit screen: FieldAlbum"
+  },
+  "tagEditFieldAlbumArtist": "Album artist",
+  "@tagEditFieldAlbumArtist": {
+    "description": "Song info edit screen: FieldAlbumArtist"
+  },
+  "tagEditFieldYear": "Year",
+  "@tagEditFieldYear": {
+    "description": "Song info edit screen: FieldYear"
+  },
+  "tagEditFieldTrack": "Track",
+  "@tagEditFieldTrack": {
+    "description": "Song info edit screen: FieldTrack"
+  },
+  "tagEditFieldDisc": "Disc",
+  "@tagEditFieldDisc": {
+    "description": "Song info edit screen: FieldDisc"
+  },
+  "tagEditFieldTrackTotal": "Total tracks",
+  "@tagEditFieldTrackTotal": {
+    "description": "Song info edit screen: FieldTrackTotal"
+  },
+  "tagEditFieldDiscTotal": "Total discs",
+  "@tagEditFieldDiscTotal": {
+    "description": "Song info edit screen: FieldDiscTotal"
+  },
+  "tagEditTotal": "Total",
+  "@tagEditTotal": {
+    "description": "Song info edit screen: Total"
+  },
+  "tagEditFieldGenre": "Genre",
+  "@tagEditFieldGenre": {
+    "description": "Song info edit screen: FieldGenre"
+  },
+  "tagEditFieldLanguage": "Language",
+  "@tagEditFieldLanguage": {
+    "description": "Song info edit screen: FieldLanguage"
+  },
+  "tagEditFieldComment": "Comment",
+  "@tagEditFieldComment": {
+    "description": "Song info edit screen: FieldComment"
+  },
+  "tagEditFieldDescription": "Description",
+  "@tagEditFieldDescription": {
+    "description": "Song info edit screen: FieldDescription"
+  },
+  "tagEditMultiple": "Multiple values",
+  "@tagEditMultiple": {
+    "description": "Song info edit screen: Multiple"
+  },
+  "tagEditChanged": "(changed)",
+  "@tagEditChanged": {
+    "description": "Song info edit screen: Changed"
+  },
+  "tagEditUndoSource": "Restore the original value",
+  "@tagEditUndoSource": {
+    "description": "Song info edit screen: UndoSource"
+  },
+  "tagEditUndoKeep": "Keep the edited value",
+  "@tagEditUndoKeep": {
+    "description": "Song info edit screen: UndoKeep"
+  },
+  "tagEditUndoEach": "Keep each song's own value",
+  "@tagEditUndoEach": {
+    "description": "Song info edit screen: UndoEach"
+  },
+  "tagEditUndo": "Restore the previous value",
+  "@tagEditUndo": {
+    "description": "Song info edit screen: Undo"
+  },
+  "tagEditWriteTo": "Writes to {count} songs",
+  "@tagEditWriteTo": {
+    "description": "Song info edit screen: WriteTo",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditClearIn": "Clears it in {count} songs",
+  "@tagEditClearIn": {
+    "description": "Song info edit screen: ClearIn",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditKeepEach": "Each song keeps its own value",
+  "@tagEditKeepEach": {
+    "description": "Song info edit screen: KeepEach"
+  },
+  "tagEditTitleHint": "Leave empty: Hilody shows the file name",
+  "@tagEditTitleHint": {
+    "description": "Song info edit screen: TitleHint"
+  },
+  "tagEditAlbumArtistHint": "Leave empty: the album goes under the song's artist",
+  "@tagEditAlbumArtistHint": {
+    "description": "Song info edit screen: AlbumArtistHint"
+  },
+  "tagEditOriginFile": "In the file: {value}",
+  "@tagEditOriginFile": {
+    "description": "Song info edit screen: OriginFile",
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditOriginCloud": "On {source}: {value}",
+  "@tagEditOriginCloud": {
+    "description": "Song info edit screen: OriginCloud",
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditOriginPlugin": "From {source}: {value}",
+  "@tagEditOriginPlugin": {
+    "description": "Song info edit screen: OriginPlugin",
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditOriginMixed": "Original: {value}",
+  "@tagEditOriginMixed": {
+    "description": "Song info edit screen: OriginMixed",
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditOriginMany": "multiple values",
+  "@tagEditOriginMany": {
+    "description": "Song info edit screen: OriginMany"
+  },
+  "tagEditOriginEmpty": "(empty)",
+  "@tagEditOriginEmpty": {
+    "description": "Song info edit screen: OriginEmpty"
+  },
+  "tagEditErrorDate": "Enter a year (2017) or a date (2017-05-12)",
+  "@tagEditErrorDate": {
+    "description": "Song info edit screen: ErrorDate"
+  },
+  "tagEditErrorNumber": "Numbers from 1 to 999 only",
+  "@tagEditErrorNumber": {
+    "description": "Song info edit screen: ErrorNumber"
+  },
+  "tagEditErrorOverTrack": "Track number is above the total ({total})",
+  "@tagEditErrorOverTrack": {
+    "description": "Song info edit screen: ErrorOverTrack",
+    "placeholders": {
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditErrorOverDisc": "Disc number is above the total ({total})",
+  "@tagEditErrorOverDisc": {
+    "description": "Song info edit screen: ErrorOverDisc",
+    "placeholders": {
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditErrorTooLong": "The description is too long",
+  "@tagEditErrorTooLong": {
+    "description": "Song info edit screen: ErrorTooLong"
+  },
+  "tagEditSplitArtists": "Shows as {count} artists",
+  "@tagEditSplitArtists": {
+    "description": "Song info edit screen: SplitArtists",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSplitAlbumArtists": "Shows as {count} album artists",
+  "@tagEditSplitAlbumArtists": {
+    "description": "Song info edit screen: SplitAlbumArtists",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSplitComposers": "Shows as {count} composers",
+  "@tagEditSplitComposers": {
+    "description": "Song info edit screen: SplitComposers",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSplitGenres": "Shows as {count} genres",
+  "@tagEditSplitGenres": {
+    "description": "Song info edit screen: SplitGenres",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSeparators": "Separators",
+  "@tagEditSeparators": {
+    "description": "Song info edit screen: Separators"
+  },
+  "tagEditSplitNote": "“,” and “&” do not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.",
+  "@tagEditSplitNote": {
+    "description": "Song info edit screen: SplitNote"
+  },
+  "tagEditInLibraryArtist": "Artists in the library",
+  "@tagEditInLibraryArtist": {
+    "description": "Song info edit screen: InLibraryArtist"
+  },
+  "tagEditInLibraryAlbumArtist": "Album artists in the library",
+  "@tagEditInLibraryAlbumArtist": {
+    "description": "Song info edit screen: InLibraryAlbumArtist"
+  },
+  "tagEditInLibraryComposer": "Composers in the library",
+  "@tagEditInLibraryComposer": {
+    "description": "Song info edit screen: InLibraryComposer"
+  },
+  "tagEditInLibraryAlbum": "Albums in the library",
+  "@tagEditInLibraryAlbum": {
+    "description": "Song info edit screen: InLibraryAlbum"
+  },
+  "tagEditInLibraryGenre": "Genres in the library",
+  "@tagEditInLibraryGenre": {
+    "description": "Song info edit screen: InLibraryGenre"
+  },
+  "tagEditTopArtist": "Artists with the most songs",
+  "@tagEditTopArtist": {
+    "description": "Song info edit screen: TopArtist"
+  },
+  "tagEditTopAlbumArtist": "Album artists with the most songs",
+  "@tagEditTopAlbumArtist": {
+    "description": "Song info edit screen: TopAlbumArtist"
+  },
+  "tagEditTopComposer": "Composers with the most songs",
+  "@tagEditTopComposer": {
+    "description": "Song info edit screen: TopComposer"
+  },
+  "tagEditTopAlbum": "Albums with the most songs",
+  "@tagEditTopAlbum": {
+    "description": "Song info edit screen: TopAlbum"
+  },
+  "tagEditTopGenre": "Genres with the most songs",
+  "@tagEditTopGenre": {
+    "description": "Song info edit screen: TopGenre"
+  },
+  "tagEditLangUnset": "Not set",
+  "@tagEditLangUnset": {
+    "description": "Song info edit screen: LangUnset"
+  },
+  "tagEditLangGuess": "Hilody guesses: {language}",
+  "@tagEditLangGuess": {
+    "description": "Song info edit screen: LangGuess",
+    "placeholders": {
+      "language": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditLangUnsetSub": "Hilody detects it from the title and lyrics",
+  "@tagEditLangUnsetSub": {
+    "description": "Song info edit screen: LangUnsetSub"
+  },
+  "tagEditLangUnsetGuessSub": "Hilody detects it (now guessing: {language})",
+  "@tagEditLangUnsetGuessSub": {
+    "description": "Song info edit screen: LangUnsetGuessSub",
+    "placeholders": {
+      "language": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditLangNone": "Instrumental",
+  "@tagEditLangNone": {
+    "description": "Song info edit screen: LangNone"
+  },
+  "tagEditLangNoneSub": "zxx · instrumental, no more guessing",
+  "@tagEditLangNoneSub": {
+    "description": "Song info edit screen: LangNoneSub"
+  },
+  "tagEditLangKeep": "Keep each song's own language",
+  "@tagEditLangKeep": {
+    "description": "Song info edit screen: LangKeep"
+  },
+  "tagEditNoteMany": "Saved in Hilody for {count} songs. “Multiple values” fields keep each song's own value; only the fields you edit are saved.",
+  "@tagEditNoteMany": {
+    "description": "Song info edit screen: NoteMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditNoteAlbum": "Saved in Hilody for all {count} songs of the album. “Multiple values” fields keep each song's own value; only the fields you edit are saved.",
+  "@tagEditNoteAlbum": {
+    "description": "Song info edit screen: NoteAlbum",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditNoteUnread": "Waiting to read the info from {source}",
+  "@tagEditNoteUnread": {
+    "description": "Song info edit screen: NoteUnread",
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditNoteUnreadBody": "The title comes from the file name. You can still edit; your fields stay when Hilody has read it.",
+  "@tagEditNoteUnreadBody": {
+    "description": "Song info edit screen: NoteUnreadBody"
+  },
+  "tagEditNoCover": "No cover yet",
+  "@tagEditNoCover": {
+    "description": "Song info edit screen: NoCover"
+  },
+  "tagEditFootFiles": "Saved in Hilody. Music files are not changed.",
+  "@tagEditFootFiles": {
+    "description": "Song info edit screen: FootFiles"
+  },
+  "tagEditFootPlugin": "Saved in Hilody. The song on {source} is not changed.",
+  "@tagEditFootPlugin": {
+    "description": "Song info edit screen: FootPlugin",
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditStatusClean": "No changes yet",
+  "@tagEditStatusClean": {
+    "description": "Song info edit screen: StatusClean"
+  },
+  "tagEditStatusDirty": "{count} changed · saved in Hilody · Ctrl+S",
+  "@tagEditStatusDirty": {
+    "description": "Song info edit screen: StatusDirty",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditStatusDirtyMany": "{count} changed · saved for {songs} songs · Ctrl+S",
+  "@tagEditStatusDirtyMany": {
+    "description": "Song info edit screen: StatusDirtyMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "songs": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditStatusErrors": "Fix {count} fields with errors first",
+  "@tagEditStatusErrors": {
+    "description": "Song info edit screen: StatusErrors",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditDiscardTitle": "Discard changes?",
+  "@tagEditDiscardTitle": {
+    "description": "Song info edit screen: DiscardTitle"
+  },
+  "tagEditDiscardBody": "You changed {count} fields. These changes are not saved.",
+  "@tagEditDiscardBody": {
+    "description": "Song info edit screen: DiscardBody",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditDiscardKeep": "Keep editing",
+  "@tagEditDiscardKeep": {
+    "description": "Song info edit screen: DiscardKeep"
+  },
+  "tagEditDiscardConfirm": "Discard",
+  "@tagEditDiscardConfirm": {
+    "description": "Song info edit screen: DiscardConfirm"
+  },
+  "tagEditFailedTitle": "Could not save",
+  "@tagEditFailedTitle": {
+    "description": "Song info edit screen: FailedTitle"
+  },
+  "tagEditFailedBody": "Hilody hit an error while saving, so nothing changed. Your edits are still here.",
+  "@tagEditFailedBody": {
+    "description": "Song info edit screen: FailedBody"
+  },
+  "tagEditFailedBodyMany": "Hilody hit an error while saving, so none of the {count} songs changed. Your edits are still here.",
+  "@tagEditFailedBodyMany": {
+    "description": "Song info edit screen: FailedBodyMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditClose": "Close",
+  "@tagEditClose": {
+    "description": "Song info edit screen: Close"
+  },
+  "tagEditRetry": "Try again",
+  "@tagEditRetry": {
+    "description": "Song info edit screen: Retry"
+  },
+  "tagEditSaved": "Song info saved",
+  "@tagEditSaved": {
+    "description": "Song info edit screen: Saved"
+  },
+  "tagEditSavedMany": "Info of {count} songs saved",
+  "@tagEditSavedMany": {
+    "description": "Song info edit screen: SavedMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditMerged": "Saved · The song joined the existing album “{album}” ({count} songs)",
+  "@tagEditMerged": {
+    "description": "Song info edit screen: Merged",
+    "placeholders": {
+      "album": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditMergedMany": "Saved · {songs} songs joined the existing album “{album}” ({count} songs)",
+  "@tagEditMergedMany": {
+    "description": "Song info edit screen: MergedMany",
+    "placeholders": {
+      "songs": {
+        "type": "Object"
+      },
+      "album": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditCoverMoved": "{message} · The custom album cover moved to the new name",
+  "@tagEditCoverMoved": {
+    "description": "Song info edit screen: CoverMoved",
+    "placeholders": {
+      "message": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditCoverKept": "{message} · The album split in 2; the custom cover stays on the old name",
+  "@tagEditCoverKept": {
+    "description": "Song info edit screen: CoverKept",
+    "placeholders": {
+      "message": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSavedNone": "No song was saved",
+  "@tagEditSavedNone": {
+    "description": "Song info edit screen: SavedNone"
+  },
+  "tagEditAlbumPickTitle": "Choose an album",
+  "@tagEditAlbumPickTitle": {
+    "description": "Song info edit screen: AlbumPickTitle"
+  },
+  "tagEditAlbumPickBody": "The library has {count} albums named “{album}”. Choose the one to join.",
+  "@tagEditAlbumPickBody": {
+    "description": "Song info edit screen: AlbumPickBody",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "album": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditAlbumPickBodyMany": "The library has {count} albums named “{album}”. Choose the one for the {songs} songs.",
+  "@tagEditAlbumPickBodyMany": {
+    "description": "Song info edit screen: AlbumPickBodyMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "album": {
+        "type": "Object"
+      },
+      "songs": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditAlbumOwn": "Another album of the same name",
+  "@tagEditAlbumOwn": {
+    "description": "Song info edit screen: AlbumOwn"
+  },
+  "tagEditAlbumOwnSub": "The song becomes its own album",
+  "@tagEditAlbumOwnSub": {
+    "description": "Song info edit screen: AlbumOwnSub"
+  },
+  "tagEditAlbumOwnSubMany": "The {count} songs become their own album",
+  "@tagEditAlbumOwnSubMany": {
+    "description": "Song info edit screen: AlbumOwnSubMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditRowPlugin": "Plugin",
+  "@tagEditRowPlugin": {
+    "description": "Song info edit screen: RowPlugin"
+  },
+  "tagEditRowSongCode": "Song ID",
+  "@tagEditRowSongCode": {
+    "description": "Song info edit screen: RowSongCode"
+  },
+  "tagEditRowSource": "Source",
+  "@tagEditRowSource": {
+    "description": "Song info edit screen: RowSource"
+  },
+  "tagEditRowPath": "Path",
+  "@tagEditRowPath": {
+    "description": "Song info edit screen: RowPath"
+  },
+  "tagEditRowFormat": "Format",
+  "@tagEditRowFormat": {
+    "description": "Song info edit screen: RowFormat"
+  },
+  "tagEditRowBitrate": "Bitrate",
+  "@tagEditRowBitrate": {
+    "description": "Song info edit screen: RowBitrate"
+  },
+  "tagEditRowSampleRate": "Sample rate",
+  "@tagEditRowSampleRate": {
+    "description": "Song info edit screen: RowSampleRate"
+  },
+  "tagEditRowBitDepth": "Bit depth",
+  "@tagEditRowBitDepth": {
+    "description": "Song info edit screen: RowBitDepth"
+  },
+  "tagEditRowSize": "Size",
+  "@tagEditRowSize": {
+    "description": "Song info edit screen: RowSize"
+  },
+  "tagEditRowFile": "File",
+  "@tagEditRowFile": {
+    "description": "Song info edit screen: RowFile"
+  },
+  "tagEditUnknown": "Unknown",
+  "@tagEditUnknown": {
+    "description": "Song info edit screen: Unknown"
+  },
+  "tagEditCopyPath": "Copy path",
+  "@tagEditCopyPath": {
+    "description": "Song info edit screen: CopyPath"
+  },
+  "tagEditCopied": "Path copied",
+  "@tagEditCopied": {
+    "description": "Song info edit screen: Copied"
+  },
   "settingsAbout": "About",
   "settingsNativeVersions": "Native libraries",
   "settingsSaveFailed": "Couldn't save settings. Changes last until the app closes.",

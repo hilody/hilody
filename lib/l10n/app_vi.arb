@@ -3157,6 +3157,768 @@
   "@coverLinuxDialogLabel": {
     "description": "Filter label of the Linux file dialog."
   },
+  "tagEditTitle": "Sửa thông tin bài",
+  "@tagEditTitle": {
+    "description": "Song info edit screen: Title"
+  },
+  "tagEditTitleAlbum": "Sửa thông tin album",
+  "@tagEditTitleAlbum": {
+    "description": "Song info edit screen: TitleAlbum"
+  },
+  "tagEditTitleMany": "Sửa {count} bài",
+  "@tagEditTitleMany": {
+    "description": "Song info edit screen: TitleMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSubtitleMany": "{count} bài đã chọn",
+  "@tagEditSubtitleMany": {
+    "description": "Song info edit screen: SubtitleMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSubtitleAlbum": "{album} · {count} bài",
+  "@tagEditSubtitleAlbum": {
+    "description": "Song info edit screen: SubtitleAlbum",
+    "placeholders": {
+      "album": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSongs": "{count} bài",
+  "@tagEditSongs": {
+    "description": "Song info edit screen: Songs",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSave": "Lưu",
+  "@tagEditSave": {
+    "description": "Song info edit screen: Save"
+  },
+  "tagEditSaving": "Đang lưu",
+  "@tagEditSaving": {
+    "description": "Song info edit screen: Saving"
+  },
+  "tagEditSavingStatus": "Đang lưu…",
+  "@tagEditSavingStatus": {
+    "description": "Song info edit screen: SavingStatus"
+  },
+  "tagEditSaveShortcut": "Lưu (Ctrl+S)",
+  "@tagEditSaveShortcut": {
+    "description": "Song info edit screen: SaveShortcut"
+  },
+  "tagEditCancel": "Huỷ",
+  "@tagEditCancel": {
+    "description": "Song info edit screen: Cancel"
+  },
+  "tagEditBack": "Quay lại",
+  "@tagEditBack": {
+    "description": "Song info edit screen: Back"
+  },
+  "tagEditNothing": "Không còn bài nào sửa được.",
+  "@tagEditNothing": {
+    "description": "Song info edit screen: Nothing"
+  },
+  "tagEditLoadFailed": "Không mở được màn sửa thông tin.",
+  "@tagEditLoadFailed": {
+    "description": "Song info edit screen: LoadFailed"
+  },
+  "tagEditSkipped": "Bỏ qua {count} bài: {reasons}",
+  "@tagEditSkipped": {
+    "description": "Song info edit screen: Skipped",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "reasons": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSkipMissing": "{count} bài không tìm thấy tệp",
+  "@tagEditSkipMissing": {
+    "description": "Song info edit screen: SkipMissing",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSkipOutside": "{count} bài chưa ở Thư viện",
+  "@tagEditSkipOutside": {
+    "description": "Song info edit screen: SkipOutside",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSkipGone": "{count} bài không còn trong thư viện",
+  "@tagEditSkipGone": {
+    "description": "Song info edit screen: SkipGone",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSkipUnreadable": "{count} bài có chỗ sửa không đọc được",
+  "@tagEditSkipUnreadable": {
+    "description": "Song info edit screen: SkipUnreadable",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditGroupSong": "Bài",
+  "@tagEditGroupSong": {
+    "description": "Song info edit screen: GroupSong"
+  },
+  "tagEditGroupAlbum": "Album",
+  "@tagEditGroupAlbum": {
+    "description": "Song info edit screen: GroupAlbum"
+  },
+  "tagEditGroupClass": "Phân loại",
+  "@tagEditGroupClass": {
+    "description": "Song info edit screen: GroupClass"
+  },
+  "tagEditGroupFile": "Tệp",
+  "@tagEditGroupFile": {
+    "description": "Song info edit screen: GroupFile"
+  },
+  "tagEditGroupSource": "Nguồn",
+  "@tagEditGroupSource": {
+    "description": "Song info edit screen: GroupSource"
+  },
+  "tagEditGroupSongs": "Các bài ({count})",
+  "@tagEditGroupSongs": {
+    "description": "Song info edit screen: GroupSongs",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditFieldTitle": "Tên bài",
+  "@tagEditFieldTitle": {
+    "description": "Song info edit screen: FieldTitle"
+  },
+  "tagEditFieldArtist": "Nghệ sĩ",
+  "@tagEditFieldArtist": {
+    "description": "Song info edit screen: FieldArtist"
+  },
+  "tagEditFieldComposer": "Nhà soạn nhạc",
+  "@tagEditFieldComposer": {
+    "description": "Song info edit screen: FieldComposer"
+  },
+  "tagEditFieldAlbum": "Album",
+  "@tagEditFieldAlbum": {
+    "description": "Song info edit screen: FieldAlbum"
+  },
+  "tagEditFieldAlbumArtist": "Nghệ sĩ album",
+  "@tagEditFieldAlbumArtist": {
+    "description": "Song info edit screen: FieldAlbumArtist"
+  },
+  "tagEditFieldYear": "Năm",
+  "@tagEditFieldYear": {
+    "description": "Song info edit screen: FieldYear"
+  },
+  "tagEditFieldTrack": "Bài số",
+  "@tagEditFieldTrack": {
+    "description": "Song info edit screen: FieldTrack"
+  },
+  "tagEditFieldDisc": "Đĩa số",
+  "@tagEditFieldDisc": {
+    "description": "Song info edit screen: FieldDisc"
+  },
+  "tagEditFieldTrackTotal": "Tổng số bài",
+  "@tagEditFieldTrackTotal": {
+    "description": "Song info edit screen: FieldTrackTotal"
+  },
+  "tagEditFieldDiscTotal": "Tổng số đĩa",
+  "@tagEditFieldDiscTotal": {
+    "description": "Song info edit screen: FieldDiscTotal"
+  },
+  "tagEditTotal": "Tổng",
+  "@tagEditTotal": {
+    "description": "Song info edit screen: Total"
+  },
+  "tagEditFieldGenre": "Thể loại",
+  "@tagEditFieldGenre": {
+    "description": "Song info edit screen: FieldGenre"
+  },
+  "tagEditFieldLanguage": "Ngôn ngữ",
+  "@tagEditFieldLanguage": {
+    "description": "Song info edit screen: FieldLanguage"
+  },
+  "tagEditFieldComment": "Bình luận",
+  "@tagEditFieldComment": {
+    "description": "Song info edit screen: FieldComment"
+  },
+  "tagEditFieldDescription": "Mô tả",
+  "@tagEditFieldDescription": {
+    "description": "Song info edit screen: FieldDescription"
+  },
+  "tagEditMultiple": "Nhiều giá trị",
+  "@tagEditMultiple": {
+    "description": "Song info edit screen: Multiple"
+  },
+  "tagEditChanged": "(đã thay đổi)",
+  "@tagEditChanged": {
+    "description": "Song info edit screen: Changed"
+  },
+  "tagEditUndoSource": "Trả về giá trị gốc",
+  "@tagEditUndoSource": {
+    "description": "Song info edit screen: UndoSource"
+  },
+  "tagEditUndoKeep": "Giữ giá trị đã sửa",
+  "@tagEditUndoKeep": {
+    "description": "Song info edit screen: UndoKeep"
+  },
+  "tagEditUndoEach": "Giữ giá trị riêng của từng bài",
+  "@tagEditUndoEach": {
+    "description": "Song info edit screen: UndoEach"
+  },
+  "tagEditUndo": "Trả lại giá trị cũ",
+  "@tagEditUndo": {
+    "description": "Song info edit screen: Undo"
+  },
+  "tagEditWriteTo": "Ghi vào {count} bài",
+  "@tagEditWriteTo": {
+    "description": "Song info edit screen: WriteTo",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditClearIn": "Sẽ xoá ở {count} bài",
+  "@tagEditClearIn": {
+    "description": "Song info edit screen: ClearIn",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditKeepEach": "Giữ giá trị riêng của từng bài",
+  "@tagEditKeepEach": {
+    "description": "Song info edit screen: KeepEach"
+  },
+  "tagEditTitleHint": "Để trống: Hilody hiện tên tệp",
+  "@tagEditTitleHint": {
+    "description": "Song info edit screen: TitleHint"
+  },
+  "tagEditAlbumArtistHint": "Để trống: album đứng tên nghệ sĩ của bài",
+  "@tagEditAlbumArtistHint": {
+    "description": "Song info edit screen: AlbumArtistHint"
+  },
+  "tagEditOriginFile": "Trong tệp: {value}",
+  "@tagEditOriginFile": {
+    "description": "Song info edit screen: OriginFile",
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditOriginCloud": "Trên {source}: {value}",
+  "@tagEditOriginCloud": {
+    "description": "Song info edit screen: OriginCloud",
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditOriginPlugin": "Từ {source}: {value}",
+  "@tagEditOriginPlugin": {
+    "description": "Song info edit screen: OriginPlugin",
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditOriginMixed": "Gốc: {value}",
+  "@tagEditOriginMixed": {
+    "description": "Song info edit screen: OriginMixed",
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditOriginMany": "nhiều giá trị",
+  "@tagEditOriginMany": {
+    "description": "Song info edit screen: OriginMany"
+  },
+  "tagEditOriginEmpty": "(trống)",
+  "@tagEditOriginEmpty": {
+    "description": "Song info edit screen: OriginEmpty"
+  },
+  "tagEditErrorDate": "Nhập năm (2017) hoặc ngày (2017-05-12)",
+  "@tagEditErrorDate": {
+    "description": "Song info edit screen: ErrorDate"
+  },
+  "tagEditErrorNumber": "Chỉ nhập số từ 1 đến 999",
+  "@tagEditErrorNumber": {
+    "description": "Song info edit screen: ErrorNumber"
+  },
+  "tagEditErrorOverTrack": "Số bài lớn hơn tổng ({total})",
+  "@tagEditErrorOverTrack": {
+    "description": "Song info edit screen: ErrorOverTrack",
+    "placeholders": {
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditErrorOverDisc": "Số đĩa lớn hơn tổng ({total})",
+  "@tagEditErrorOverDisc": {
+    "description": "Song info edit screen: ErrorOverDisc",
+    "placeholders": {
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditErrorTooLong": "Mô tả quá dài",
+  "@tagEditErrorTooLong": {
+    "description": "Song info edit screen: ErrorTooLong"
+  },
+  "tagEditSplitArtists": "Hiện thành {count} nghệ sĩ",
+  "@tagEditSplitArtists": {
+    "description": "Song info edit screen: SplitArtists",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSplitAlbumArtists": "Hiện thành {count} nghệ sĩ album",
+  "@tagEditSplitAlbumArtists": {
+    "description": "Song info edit screen: SplitAlbumArtists",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSplitComposers": "Hiện thành {count} nhà soạn nhạc",
+  "@tagEditSplitComposers": {
+    "description": "Song info edit screen: SplitComposers",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSplitGenres": "Hiện thành {count} thể loại",
+  "@tagEditSplitGenres": {
+    "description": "Song info edit screen: SplitGenres",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSeparators": "Dấu tách",
+  "@tagEditSeparators": {
+    "description": "Song info edit screen: Separators"
+  },
+  "tagEditSplitNote": "Dấu “,” và “&” không tách tên (tên nhóm như “Simon & Garfunkel” giữ nguyên). Thêm dấu trong Cài đặt nếu cần.",
+  "@tagEditSplitNote": {
+    "description": "Song info edit screen: SplitNote"
+  },
+  "tagEditInLibraryArtist": "Nghệ sĩ trong thư viện",
+  "@tagEditInLibraryArtist": {
+    "description": "Song info edit screen: InLibraryArtist"
+  },
+  "tagEditInLibraryAlbumArtist": "Nghệ sĩ album trong thư viện",
+  "@tagEditInLibraryAlbumArtist": {
+    "description": "Song info edit screen: InLibraryAlbumArtist"
+  },
+  "tagEditInLibraryComposer": "Nhà soạn nhạc trong thư viện",
+  "@tagEditInLibraryComposer": {
+    "description": "Song info edit screen: InLibraryComposer"
+  },
+  "tagEditInLibraryAlbum": "Album trong thư viện",
+  "@tagEditInLibraryAlbum": {
+    "description": "Song info edit screen: InLibraryAlbum"
+  },
+  "tagEditInLibraryGenre": "Thể loại trong thư viện",
+  "@tagEditInLibraryGenre": {
+    "description": "Song info edit screen: InLibraryGenre"
+  },
+  "tagEditTopArtist": "Nghệ sĩ nhiều bài nhất",
+  "@tagEditTopArtist": {
+    "description": "Song info edit screen: TopArtist"
+  },
+  "tagEditTopAlbumArtist": "Nghệ sĩ album nhiều bài nhất",
+  "@tagEditTopAlbumArtist": {
+    "description": "Song info edit screen: TopAlbumArtist"
+  },
+  "tagEditTopComposer": "Nhà soạn nhạc nhiều bài nhất",
+  "@tagEditTopComposer": {
+    "description": "Song info edit screen: TopComposer"
+  },
+  "tagEditTopAlbum": "Album nhiều bài nhất",
+  "@tagEditTopAlbum": {
+    "description": "Song info edit screen: TopAlbum"
+  },
+  "tagEditTopGenre": "Thể loại nhiều bài nhất",
+  "@tagEditTopGenre": {
+    "description": "Song info edit screen: TopGenre"
+  },
+  "tagEditLangUnset": "Không đặt",
+  "@tagEditLangUnset": {
+    "description": "Song info edit screen: LangUnset"
+  },
+  "tagEditLangGuess": "Hilody đoán: {language}",
+  "@tagEditLangGuess": {
+    "description": "Song info edit screen: LangGuess",
+    "placeholders": {
+      "language": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditLangUnsetSub": "Hilody tự nhận diện từ tên bài và lời",
+  "@tagEditLangUnsetSub": {
+    "description": "Song info edit screen: LangUnsetSub"
+  },
+  "tagEditLangUnsetGuessSub": "Hilody tự nhận diện (đang đoán: {language})",
+  "@tagEditLangUnsetGuessSub": {
+    "description": "Song info edit screen: LangUnsetGuessSub",
+    "placeholders": {
+      "language": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditLangNone": "Không lời",
+  "@tagEditLangNone": {
+    "description": "Song info edit screen: LangNone"
+  },
+  "tagEditLangNoneSub": "zxx · nhạc không lời, không đoán ngôn ngữ nữa",
+  "@tagEditLangNoneSub": {
+    "description": "Song info edit screen: LangNoneSub"
+  },
+  "tagEditLangKeep": "Giữ ngôn ngữ riêng của từng bài",
+  "@tagEditLangKeep": {
+    "description": "Song info edit screen: LangKeep"
+  },
+  "tagEditNoteMany": "Lưu trong Hilody cho {count} bài. Ô “Nhiều giá trị” giữ nguyên giá trị riêng của từng bài; chỉ ô bạn sửa được lưu.",
+  "@tagEditNoteMany": {
+    "description": "Song info edit screen: NoteMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditNoteAlbum": "Lưu trong Hilody cho cả {count} bài của album. Ô “Nhiều giá trị” giữ nguyên giá trị riêng của từng bài; chỉ ô bạn sửa được lưu.",
+  "@tagEditNoteAlbum": {
+    "description": "Song info edit screen: NoteAlbum",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditNoteUnread": "Đang chờ đọc thông tin từ {source}",
+  "@tagEditNoteUnread": {
+    "description": "Song info edit screen: NoteUnread",
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditNoteUnreadBody": "Tên bài lấy từ tên tệp. Bạn vẫn sửa được; ô bạn sửa giữ nguyên khi Hilody đọc xong.",
+  "@tagEditNoteUnreadBody": {
+    "description": "Song info edit screen: NoteUnreadBody"
+  },
+  "tagEditNoCover": "Chưa có ảnh bìa",
+  "@tagEditNoCover": {
+    "description": "Song info edit screen: NoCover"
+  },
+  "tagEditFootFiles": "Lưu trong Hilody. Tệp nhạc không đổi.",
+  "@tagEditFootFiles": {
+    "description": "Song info edit screen: FootFiles"
+  },
+  "tagEditFootPlugin": "Lưu trong Hilody. Bài trên {source} không đổi.",
+  "@tagEditFootPlugin": {
+    "description": "Song info edit screen: FootPlugin",
+    "placeholders": {
+      "source": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditStatusClean": "Chưa có thay đổi",
+  "@tagEditStatusClean": {
+    "description": "Song info edit screen: StatusClean"
+  },
+  "tagEditStatusDirty": "Đã sửa {count} mục · lưu trong Hilody · Ctrl+S",
+  "@tagEditStatusDirty": {
+    "description": "Song info edit screen: StatusDirty",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditStatusDirtyMany": "Đã sửa {count} mục · lưu cho {songs} bài · Ctrl+S",
+  "@tagEditStatusDirtyMany": {
+    "description": "Song info edit screen: StatusDirtyMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "songs": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditStatusErrors": "Sửa {count} ô báo lỗi trước khi lưu",
+  "@tagEditStatusErrors": {
+    "description": "Song info edit screen: StatusErrors",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditDiscardTitle": "Bỏ các thay đổi?",
+  "@tagEditDiscardTitle": {
+    "description": "Song info edit screen: DiscardTitle"
+  },
+  "tagEditDiscardBody": "Bạn đã sửa {count} mục. Các thay đổi này chưa được lưu.",
+  "@tagEditDiscardBody": {
+    "description": "Song info edit screen: DiscardBody",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditDiscardKeep": "Tiếp tục sửa",
+  "@tagEditDiscardKeep": {
+    "description": "Song info edit screen: DiscardKeep"
+  },
+  "tagEditDiscardConfirm": "Bỏ thay đổi",
+  "@tagEditDiscardConfirm": {
+    "description": "Song info edit screen: DiscardConfirm"
+  },
+  "tagEditFailedTitle": "Không lưu được",
+  "@tagEditFailedTitle": {
+    "description": "Song info edit screen: FailedTitle"
+  },
+  "tagEditFailedBody": "Hilody gặp lỗi khi lưu nên chưa đổi gì. Các ô bạn sửa vẫn còn.",
+  "@tagEditFailedBody": {
+    "description": "Song info edit screen: FailedBody"
+  },
+  "tagEditFailedBodyMany": "Hilody gặp lỗi khi lưu nên chưa đổi bài nào trong {count} bài. Các ô bạn sửa vẫn còn.",
+  "@tagEditFailedBodyMany": {
+    "description": "Song info edit screen: FailedBodyMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditClose": "Đóng",
+  "@tagEditClose": {
+    "description": "Song info edit screen: Close"
+  },
+  "tagEditRetry": "Thử lại",
+  "@tagEditRetry": {
+    "description": "Song info edit screen: Retry"
+  },
+  "tagEditSaved": "Đã lưu thông tin bài",
+  "@tagEditSaved": {
+    "description": "Song info edit screen: Saved"
+  },
+  "tagEditSavedMany": "Đã lưu thông tin {count} bài",
+  "@tagEditSavedMany": {
+    "description": "Song info edit screen: SavedMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditMerged": "Đã lưu · Bài đã gộp vào album có sẵn “{album}” ({count} bài)",
+  "@tagEditMerged": {
+    "description": "Song info edit screen: Merged",
+    "placeholders": {
+      "album": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditMergedMany": "Đã lưu · {songs} bài đã gộp vào album có sẵn “{album}” ({count} bài)",
+  "@tagEditMergedMany": {
+    "description": "Song info edit screen: MergedMany",
+    "placeholders": {
+      "songs": {
+        "type": "Object"
+      },
+      "album": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditCoverMoved": "{message} · Bìa riêng của album đi theo tên mới",
+  "@tagEditCoverMoved": {
+    "description": "Song info edit screen: CoverMoved",
+    "placeholders": {
+      "message": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditCoverKept": "{message} · Album tách thành 2; bìa riêng giữ ở tên cũ",
+  "@tagEditCoverKept": {
+    "description": "Song info edit screen: CoverKept",
+    "placeholders": {
+      "message": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditSavedNone": "Không lưu được bài nào",
+  "@tagEditSavedNone": {
+    "description": "Song info edit screen: SavedNone"
+  },
+  "tagEditAlbumPickTitle": "Chọn album",
+  "@tagEditAlbumPickTitle": {
+    "description": "Song info edit screen: AlbumPickTitle"
+  },
+  "tagEditAlbumPickBody": "Thư viện có {count} album tên “{album}”. Chọn album để gộp bài vào.",
+  "@tagEditAlbumPickBody": {
+    "description": "Song info edit screen: AlbumPickBody",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "album": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditAlbumPickBodyMany": "Thư viện có {count} album tên “{album}”. Chọn album để gộp {songs} bài vào.",
+  "@tagEditAlbumPickBodyMany": {
+    "description": "Song info edit screen: AlbumPickBodyMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "album": {
+        "type": "Object"
+      },
+      "songs": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditAlbumOwn": "Album khác cùng tên",
+  "@tagEditAlbumOwn": {
+    "description": "Song info edit screen: AlbumOwn"
+  },
+  "tagEditAlbumOwnSub": "Bài thành một album riêng, không gộp",
+  "@tagEditAlbumOwnSub": {
+    "description": "Song info edit screen: AlbumOwnSub"
+  },
+  "tagEditAlbumOwnSubMany": "{count} bài thành một album riêng, không gộp",
+  "@tagEditAlbumOwnSubMany": {
+    "description": "Song info edit screen: AlbumOwnSubMany",
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "tagEditRowPlugin": "Plugin",
+  "@tagEditRowPlugin": {
+    "description": "Song info edit screen: RowPlugin"
+  },
+  "tagEditRowSongCode": "Mã bài",
+  "@tagEditRowSongCode": {
+    "description": "Song info edit screen: RowSongCode"
+  },
+  "tagEditRowSource": "Nguồn",
+  "@tagEditRowSource": {
+    "description": "Song info edit screen: RowSource"
+  },
+  "tagEditRowPath": "Đường dẫn",
+  "@tagEditRowPath": {
+    "description": "Song info edit screen: RowPath"
+  },
+  "tagEditRowFormat": "Định dạng",
+  "@tagEditRowFormat": {
+    "description": "Song info edit screen: RowFormat"
+  },
+  "tagEditRowBitrate": "Bitrate",
+  "@tagEditRowBitrate": {
+    "description": "Song info edit screen: RowBitrate"
+  },
+  "tagEditRowSampleRate": "Tần số lấy mẫu",
+  "@tagEditRowSampleRate": {
+    "description": "Song info edit screen: RowSampleRate"
+  },
+  "tagEditRowBitDepth": "Độ sâu bit",
+  "@tagEditRowBitDepth": {
+    "description": "Song info edit screen: RowBitDepth"
+  },
+  "tagEditRowSize": "Kích thước",
+  "@tagEditRowSize": {
+    "description": "Song info edit screen: RowSize"
+  },
+  "tagEditRowFile": "Tệp",
+  "@tagEditRowFile": {
+    "description": "Song info edit screen: RowFile"
+  },
+  "tagEditUnknown": "Không rõ",
+  "@tagEditUnknown": {
+    "description": "Song info edit screen: Unknown"
+  },
+  "tagEditCopyPath": "Sao chép đường dẫn",
+  "@tagEditCopyPath": {
+    "description": "Song info edit screen: CopyPath"
+  },
+  "tagEditCopied": "Đã chép đường dẫn",
+  "@tagEditCopied": {
+    "description": "Song info edit screen: Copied"
+  },
   "settingsAbout": "Giới thiệu",
   "settingsNativeVersions": "Thư viện native",
   "settingsSaveFailed": "Không lưu được cài đặt. Thay đổi chỉ giữ tới khi đóng app.",

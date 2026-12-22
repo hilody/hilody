@@ -4735,6 +4735,487 @@ class AppLocalizationsEn extends AppLocalizations {
   String get coverLinuxDialogLabel => 'Images';
 
   @override
+  String get tagEditTitle => 'Edit song info';
+
+  @override
+  String get tagEditTitleAlbum => 'Edit album info';
+
+  @override
+  String tagEditTitleMany(Object count) {
+    return 'Edit $count songs';
+  }
+
+  @override
+  String tagEditSubtitleMany(Object count) {
+    return '$count songs selected';
+  }
+
+  @override
+  String tagEditSubtitleAlbum(Object album, Object count) {
+    return '$album · $count songs';
+  }
+
+  @override
+  String tagEditSongs(Object count) {
+    return '$count songs';
+  }
+
+  @override
+  String get tagEditSave => 'Save';
+
+  @override
+  String get tagEditSaving => 'Saving';
+
+  @override
+  String get tagEditSavingStatus => 'Saving…';
+
+  @override
+  String get tagEditSaveShortcut => 'Save (Ctrl+S)';
+
+  @override
+  String get tagEditCancel => 'Cancel';
+
+  @override
+  String get tagEditBack => 'Back';
+
+  @override
+  String get tagEditNothing => 'No song left to edit.';
+
+  @override
+  String get tagEditLoadFailed => 'Could not open the editor.';
+
+  @override
+  String tagEditSkipped(Object count, Object reasons) {
+    return 'Skipped $count songs: $reasons';
+  }
+
+  @override
+  String tagEditSkipMissing(Object count) {
+    return '$count songs with a missing file';
+  }
+
+  @override
+  String tagEditSkipOutside(Object count) {
+    return '$count songs not in the Library';
+  }
+
+  @override
+  String tagEditSkipGone(Object count) {
+    return '$count songs no longer in the library';
+  }
+
+  @override
+  String tagEditSkipUnreadable(Object count) {
+    return '$count songs with unreadable edits';
+  }
+
+  @override
+  String get tagEditGroupSong => 'Song';
+
+  @override
+  String get tagEditGroupAlbum => 'Album';
+
+  @override
+  String get tagEditGroupClass => 'Classification';
+
+  @override
+  String get tagEditGroupFile => 'File';
+
+  @override
+  String get tagEditGroupSource => 'Source';
+
+  @override
+  String tagEditGroupSongs(Object count) {
+    return 'Songs ($count)';
+  }
+
+  @override
+  String get tagEditFieldTitle => 'Title';
+
+  @override
+  String get tagEditFieldArtist => 'Artist';
+
+  @override
+  String get tagEditFieldComposer => 'Composer';
+
+  @override
+  String get tagEditFieldAlbum => 'Album';
+
+  @override
+  String get tagEditFieldAlbumArtist => 'Album artist';
+
+  @override
+  String get tagEditFieldYear => 'Year';
+
+  @override
+  String get tagEditFieldTrack => 'Track';
+
+  @override
+  String get tagEditFieldDisc => 'Disc';
+
+  @override
+  String get tagEditFieldTrackTotal => 'Total tracks';
+
+  @override
+  String get tagEditFieldDiscTotal => 'Total discs';
+
+  @override
+  String get tagEditTotal => 'Total';
+
+  @override
+  String get tagEditFieldGenre => 'Genre';
+
+  @override
+  String get tagEditFieldLanguage => 'Language';
+
+  @override
+  String get tagEditFieldComment => 'Comment';
+
+  @override
+  String get tagEditFieldDescription => 'Description';
+
+  @override
+  String get tagEditMultiple => 'Multiple values';
+
+  @override
+  String get tagEditChanged => '(changed)';
+
+  @override
+  String get tagEditUndoSource => 'Restore the original value';
+
+  @override
+  String get tagEditUndoKeep => 'Keep the edited value';
+
+  @override
+  String get tagEditUndoEach => 'Keep each song\'s own value';
+
+  @override
+  String get tagEditUndo => 'Restore the previous value';
+
+  @override
+  String tagEditWriteTo(Object count) {
+    return 'Writes to $count songs';
+  }
+
+  @override
+  String tagEditClearIn(Object count) {
+    return 'Clears it in $count songs';
+  }
+
+  @override
+  String get tagEditKeepEach => 'Each song keeps its own value';
+
+  @override
+  String get tagEditTitleHint => 'Leave empty: Hilody shows the file name';
+
+  @override
+  String get tagEditAlbumArtistHint =>
+      'Leave empty: the album goes under the song\'s artist';
+
+  @override
+  String tagEditOriginFile(Object value) {
+    return 'In the file: $value';
+  }
+
+  @override
+  String tagEditOriginCloud(Object source, Object value) {
+    return 'On $source: $value';
+  }
+
+  @override
+  String tagEditOriginPlugin(Object source, Object value) {
+    return 'From $source: $value';
+  }
+
+  @override
+  String tagEditOriginMixed(Object value) {
+    return 'Original: $value';
+  }
+
+  @override
+  String get tagEditOriginMany => 'multiple values';
+
+  @override
+  String get tagEditOriginEmpty => '(empty)';
+
+  @override
+  String get tagEditErrorDate => 'Enter a year (2017) or a date (2017-05-12)';
+
+  @override
+  String get tagEditErrorNumber => 'Numbers from 1 to 999 only';
+
+  @override
+  String tagEditErrorOverTrack(Object total) {
+    return 'Track number is above the total ($total)';
+  }
+
+  @override
+  String tagEditErrorOverDisc(Object total) {
+    return 'Disc number is above the total ($total)';
+  }
+
+  @override
+  String get tagEditErrorTooLong => 'The description is too long';
+
+  @override
+  String tagEditSplitArtists(Object count) {
+    return 'Shows as $count artists';
+  }
+
+  @override
+  String tagEditSplitAlbumArtists(Object count) {
+    return 'Shows as $count album artists';
+  }
+
+  @override
+  String tagEditSplitComposers(Object count) {
+    return 'Shows as $count composers';
+  }
+
+  @override
+  String tagEditSplitGenres(Object count) {
+    return 'Shows as $count genres';
+  }
+
+  @override
+  String get tagEditSeparators => 'Separators';
+
+  @override
+  String get tagEditSplitNote =>
+      '“,” and “&” do not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.';
+
+  @override
+  String get tagEditInLibraryArtist => 'Artists in the library';
+
+  @override
+  String get tagEditInLibraryAlbumArtist => 'Album artists in the library';
+
+  @override
+  String get tagEditInLibraryComposer => 'Composers in the library';
+
+  @override
+  String get tagEditInLibraryAlbum => 'Albums in the library';
+
+  @override
+  String get tagEditInLibraryGenre => 'Genres in the library';
+
+  @override
+  String get tagEditTopArtist => 'Artists with the most songs';
+
+  @override
+  String get tagEditTopAlbumArtist => 'Album artists with the most songs';
+
+  @override
+  String get tagEditTopComposer => 'Composers with the most songs';
+
+  @override
+  String get tagEditTopAlbum => 'Albums with the most songs';
+
+  @override
+  String get tagEditTopGenre => 'Genres with the most songs';
+
+  @override
+  String get tagEditLangUnset => 'Not set';
+
+  @override
+  String tagEditLangGuess(Object language) {
+    return 'Hilody guesses: $language';
+  }
+
+  @override
+  String get tagEditLangUnsetSub =>
+      'Hilody detects it from the title and lyrics';
+
+  @override
+  String tagEditLangUnsetGuessSub(Object language) {
+    return 'Hilody detects it (now guessing: $language)';
+  }
+
+  @override
+  String get tagEditLangNone => 'Instrumental';
+
+  @override
+  String get tagEditLangNoneSub => 'zxx · instrumental, no more guessing';
+
+  @override
+  String get tagEditLangKeep => 'Keep each song\'s own language';
+
+  @override
+  String tagEditNoteMany(Object count) {
+    return 'Saved in Hilody for $count songs. “Multiple values” fields keep each song\'s own value; only the fields you edit are saved.';
+  }
+
+  @override
+  String tagEditNoteAlbum(Object count) {
+    return 'Saved in Hilody for all $count songs of the album. “Multiple values” fields keep each song\'s own value; only the fields you edit are saved.';
+  }
+
+  @override
+  String tagEditNoteUnread(Object source) {
+    return 'Waiting to read the info from $source';
+  }
+
+  @override
+  String get tagEditNoteUnreadBody =>
+      'The title comes from the file name. You can still edit; your fields stay when Hilody has read it.';
+
+  @override
+  String get tagEditNoCover => 'No cover yet';
+
+  @override
+  String get tagEditFootFiles =>
+      'Saved in Hilody. Music files are not changed.';
+
+  @override
+  String tagEditFootPlugin(Object source) {
+    return 'Saved in Hilody. The song on $source is not changed.';
+  }
+
+  @override
+  String get tagEditStatusClean => 'No changes yet';
+
+  @override
+  String tagEditStatusDirty(Object count) {
+    return '$count changed · saved in Hilody · Ctrl+S';
+  }
+
+  @override
+  String tagEditStatusDirtyMany(Object count, Object songs) {
+    return '$count changed · saved for $songs songs · Ctrl+S';
+  }
+
+  @override
+  String tagEditStatusErrors(Object count) {
+    return 'Fix $count fields with errors first';
+  }
+
+  @override
+  String get tagEditDiscardTitle => 'Discard changes?';
+
+  @override
+  String tagEditDiscardBody(Object count) {
+    return 'You changed $count fields. These changes are not saved.';
+  }
+
+  @override
+  String get tagEditDiscardKeep => 'Keep editing';
+
+  @override
+  String get tagEditDiscardConfirm => 'Discard';
+
+  @override
+  String get tagEditFailedTitle => 'Could not save';
+
+  @override
+  String get tagEditFailedBody =>
+      'Hilody hit an error while saving, so nothing changed. Your edits are still here.';
+
+  @override
+  String tagEditFailedBodyMany(Object count) {
+    return 'Hilody hit an error while saving, so none of the $count songs changed. Your edits are still here.';
+  }
+
+  @override
+  String get tagEditClose => 'Close';
+
+  @override
+  String get tagEditRetry => 'Try again';
+
+  @override
+  String get tagEditSaved => 'Song info saved';
+
+  @override
+  String tagEditSavedMany(Object count) {
+    return 'Info of $count songs saved';
+  }
+
+  @override
+  String tagEditMerged(Object album, Object count) {
+    return 'Saved · The song joined the existing album “$album” ($count songs)';
+  }
+
+  @override
+  String tagEditMergedMany(Object songs, Object album, Object count) {
+    return 'Saved · $songs songs joined the existing album “$album” ($count songs)';
+  }
+
+  @override
+  String tagEditCoverMoved(Object message) {
+    return '$message · The custom album cover moved to the new name';
+  }
+
+  @override
+  String tagEditCoverKept(Object message) {
+    return '$message · The album split in 2; the custom cover stays on the old name';
+  }
+
+  @override
+  String get tagEditSavedNone => 'No song was saved';
+
+  @override
+  String get tagEditAlbumPickTitle => 'Choose an album';
+
+  @override
+  String tagEditAlbumPickBody(Object count, Object album) {
+    return 'The library has $count albums named “$album”. Choose the one to join.';
+  }
+
+  @override
+  String tagEditAlbumPickBodyMany(Object count, Object album, Object songs) {
+    return 'The library has $count albums named “$album”. Choose the one for the $songs songs.';
+  }
+
+  @override
+  String get tagEditAlbumOwn => 'Another album of the same name';
+
+  @override
+  String get tagEditAlbumOwnSub => 'The song becomes its own album';
+
+  @override
+  String tagEditAlbumOwnSubMany(Object count) {
+    return 'The $count songs become their own album';
+  }
+
+  @override
+  String get tagEditRowPlugin => 'Plugin';
+
+  @override
+  String get tagEditRowSongCode => 'Song ID';
+
+  @override
+  String get tagEditRowSource => 'Source';
+
+  @override
+  String get tagEditRowPath => 'Path';
+
+  @override
+  String get tagEditRowFormat => 'Format';
+
+  @override
+  String get tagEditRowBitrate => 'Bitrate';
+
+  @override
+  String get tagEditRowSampleRate => 'Sample rate';
+
+  @override
+  String get tagEditRowBitDepth => 'Bit depth';
+
+  @override
+  String get tagEditRowSize => 'Size';
+
+  @override
+  String get tagEditRowFile => 'File';
+
+  @override
+  String get tagEditUnknown => 'Unknown';
+
+  @override
+  String get tagEditCopyPath => 'Copy path';
+
+  @override
+  String get tagEditCopied => 'Path copied';
+
+  @override
   String get settingsAbout => 'About';
 
   @override
