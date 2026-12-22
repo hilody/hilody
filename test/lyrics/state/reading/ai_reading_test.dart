@@ -636,6 +636,43 @@ void main() {
       expect(row.linesJson, contains(aiText(_long.first)));
     });
 
+    for (final before in ['in this run', 'by an earlier run']) {
+      test('lines read with the old model $before stay marked as such after '
+          'the cache is cleared mid run', () async {
+        final small = await t.install(3, maxLines: 10);
+        await t.useAi(small);
+        t.show(id, _long);
+        final hand = HandRuns();
+        t.h.runner.on(small.installId, 'romanize', hand.call);
+        final sub = watch();
+        final view = t.open(id);
+        await t.run();
+        if (before == 'by an earlier run') {
+          view.close();
+          await t.settle();
+          hand.answer(romanized);
+          await t.settle();
+        }
+        await t.c
+            .read(pluginConfigStoreProvider)
+            .addCustomChoice(small.installId, 'model', 'm2');
+        await t.settle();
+        if (before == 'by an earlier run') {
+          t.open(id);
+          await t.run();
+        } else {
+          hand.answer(romanized);
+          await t.settle();
+        }
+        await t.db.delete(t.db.lyricsReadings).go();
+        hand.answer(romanized);
+        await t.run();
+        expect(t.runs, hasLength(2));
+        expect(sub.read().map.keys, _long);
+        expect(sub.read().settingsDiffer, isTrue);
+      });
+    }
+
     test(
       'a cleared cache then another model only reads as differing',
       () async {

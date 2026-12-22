@@ -88,10 +88,19 @@ class TranslationJobWork {
           job.dropPartial();
         }
         // A read failure is an error of this job (B1), never "no cache".
-        var have = job.forced
-            ? job.forcedLines
-            : (await cache.lookup(job.cacheKey))?.lines ?? const {};
-        if (keepSent && !job.forced) have = job.received..addAll(have);
+        var have = job.forcedLines;
+        if (!job.forced) {
+          final row = await cache.lookup(job.cacheKey);
+          have = row?.lines ?? const {};
+          if (keepSent) {
+            // Kept lines stay marked with their own settings, also after the
+            // row is cleared and written again.
+            if (row != null && have.isNotEmpty) {
+              job.partialSettings ??= row.settingsJson;
+            }
+            have = job.received..addAll(have);
+          }
+        }
         if (!alive()) return const JobDropped();
         final missing = [
           for (final line in lines)
@@ -209,7 +218,9 @@ class TranslationJobWork {
     final write = await cache.mergeChunk(
       job.cacheKey,
       keepSent ? job.received : texts,
-      settingsJson: snap.settingsJson,
+      settingsJson: keepSent
+          ? job.partialSettings ?? snap.settingsJson
+          : snap.settingsJson,
       now: now(),
     );
     return _failureOf(write, snap);
