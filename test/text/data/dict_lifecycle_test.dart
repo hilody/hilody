@@ -7,7 +7,6 @@ import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
-import 'package:hilody/src/plugins/domain/net/net_policy.dart';
 import 'package:hilody/src/text/data/dict_catalog_client.dart';
 import 'package:hilody/src/text/data/dict_downloader.dart';
 import 'package:hilody/src/text/data/dict_engine.dart';
