@@ -436,20 +436,19 @@ void main() {
     testWidgets('a cover change does not rebuild the theme on ${kind.name}', (
       tester,
     ) async {
-      final observer = _ThemeBuilds();
       final settings = MemorySettingsStore()
         ..write('app.color_source', {'kind': kind.name});
       final c = await _pump(
         tester,
         settings: settings,
         firstRun: false,
-        observer: observer,
         overrides: [
           playingCoverColorsProvider.overrideWith((ref) => ref.watch(_cover)),
         ],
       );
-      expect(observer.built, isNotEmpty);
-      observer.built.clear();
+      // A rebuild that gives an equal theme notifies no observer, but it is
+      // a new instance.
+      final theme = c.read(appThemeProvider(Brightness.light));
       c.read(_cover.notifier).state = const PlayingCoverColorsFound(
         CoverColors(seed: stored, palette: [stored]),
       );
@@ -457,7 +456,7 @@ void main() {
       await tester.pump();
       // Still stored, for the way back to the cover.
       expect(settings.read('app.coverSeed'), stored);
-      expect(observer.built, isEmpty);
+      expect(c.read(appThemeProvider(Brightness.light)), same(theme));
     });
   }
 
