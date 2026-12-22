@@ -4,6 +4,7 @@ use crate::guard::guarded;
 use flutter_rust_bridge::frb;
 use hilody_text::Cancel;
 use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 use std::fs::{self, File};
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -95,6 +96,8 @@ pub fn install_dictionary(
         fs::create_dir(&tmp)?;
         let staging = Staging(tmp);
         let mut size = 0;
+        // Names that differ only by case are one file on some disks.
+        let mut names = HashSet::new();
         for i in 0..zip.len() {
             active(&job.stop)?;
             let mut entry = zip.by_index(i).map_err(corrupt)?;
@@ -105,6 +108,7 @@ pub fn install_dictionary(
                     .is_some_and(|m| !matches!(m & 0o170000, 0 | 0o100000))
                 || name.contains(['\\', ':', '\0'])
                 || name.split('/').any(|p| matches!(p, "" | "." | ".."))
+                || !names.insert(name.to_lowercase())
             {
                 return Err(corrupt("path"));
             }
@@ -126,6 +130,8 @@ pub fn install_dictionary(
             out.sync_all()?;
         }
         active(&job.stop)?;
+        #[cfg(unix)]
+        File::open(&staging.0)?.sync_all()?;
         fs::rename(&staging.0, dest)?;
         Ok(size)
     })

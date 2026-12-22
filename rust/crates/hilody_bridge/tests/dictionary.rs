@@ -144,6 +144,59 @@ fn reject_duplicate() {
 }
 
 #[test]
+fn reject_names_that_differ_by_case() {
+    let f = Fixture::new("case");
+    let bytes = archive(&["Data", "data"]);
+    assert_eq!(
+        f.run(&bytes, u32::MAX, false, &DictionaryJob::new())
+            .unwrap_err()
+            .kind,
+        Kind::Corrupt
+    );
+}
+
+/// One entry of `mib` MiB of zeros.
+fn big_archive(mib: usize) -> Vec<u8> {
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    zip.start_file("big", SimpleFileOptions::default())
+        .expect("start entry");
+    let block = vec![0; 1 << 20];
+    for _ in 0..mib {
+        zip.write_all(&block).expect("write entry");
+    }
+    zip.finish().expect("finish archive").into_inner()
+}
+
+#[test]
+fn cancel_while_extracting() {
+    let f = Fixture::new("cancel-extract");
+    let bytes = big_archive(64);
+    let job = DictionaryJob::new();
+    let started = f.0.join("version.tmp/big");
+    let result = std::thread::scope(|s| {
+        let run = s.spawn(|| f.run(&bytes, u32::MAX, false, &job));
+        while !started.exists() && !run.is_finished() {
+            std::thread::yield_now();
+        }
+        job.cancel();
+        run.join().expect("join installer")
+    });
+    assert_eq!(result.unwrap_err().kind, Kind::Cancelled);
+    assert!(!f.0.join("version").exists());
+}
+
+#[test]
+fn hard_unpacked_ceiling() {
+    let f = Fixture::new("ceiling");
+    assert_eq!(
+        f.run(&big_archive(257), u32::MAX, false, &DictionaryJob::new())
+            .unwrap_err()
+            .kind,
+        Kind::TooLarge
+    );
+}
+
+#[test]
 fn entry_count() {
     let f = Fixture::new("limits");
     let names: Vec<_> = (0..65).map(|n| n.to_string()).collect();
