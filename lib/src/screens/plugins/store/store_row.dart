@@ -20,6 +20,7 @@ class StoreRowFrame extends ConsumerWidget {
     this.trailing,
     this.onTap,
     this.errorLine,
+    this.status,
     this.showSetupStatus = false,
   });
 
@@ -27,8 +28,11 @@ class StoreRowFrame extends ConsumerWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
 
-  /// A red line under the tags (a failed update).
+  /// A red line in place of the tags (a failed update).
   final String? errorLine;
+
+  /// In place of the tags while there is no [errorLine] (a running update).
+  final Widget? status;
 
   /// Shows what the plugin still needs ("Cần API key"); only the Đã cài
   /// block asks for it.
@@ -39,7 +43,8 @@ class StoreRowFrame extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final kind = kindLabel(l10n, row.kind);
-    final status = _chatStatus(l10n, ref);
+    final setup = _chatStatus(l10n, ref);
+    final error = errorLine;
     return SetupRowFrame(
       leading: PluginIcon(
         installId: row.installId,
@@ -51,32 +56,45 @@ class StoreRowFrame extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const KGap(KSpace.x1),
-          KTagRow(
-            fixed: [if (kind != null) KChip.tag(label: Text(kind))],
-            shrinking: [
-              KChip.tag(
-                label: Text(
-                  row.author.isEmpty ? l10n.pluginsAuthorUnknown : row.author,
+          // One thing only: the error, else the status, else the tags.
+          if (error != null)
+            Semantics(
+              liveRegion: true,
+              child: Text(error, style: TextStyle(color: scheme.error)),
+            )
+          else
+            status ??
+                KTagRow(
+                  fixed: [if (kind != null) KChip.tag(label: Text(kind))],
+                  shrinking: [
+                    KChip.tag(
+                      label: Text(
+                        row.author.isEmpty
+                            ? l10n.pluginsAuthorUnknown
+                            : row.author,
+                      ),
+                      outlined: true,
+                    ),
+                    if (setup != null)
+                      Text(
+                        setup,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                  ],
                 ),
-                outlined: true,
-              ),
-              if (status != null)
-                Text(
-                  status,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-            ],
-          ),
-          if (errorLine != null)
-            Padding(
-              padding: const EdgeInsets.only(top: KSpace.x1),
-              child: Text(errorLine!, style: TextStyle(color: scheme.error)),
-            ),
         ],
       ),
+      contentPadding: trailing == null
+          ? null
+          : const EdgeInsets.fromLTRB(
+              KSpace.x4,
+              KSpace.x2,
+              KSpace.x2,
+              KSpace.x2,
+            ),
       trailing: trailing,
       onTap: onTap,
     );

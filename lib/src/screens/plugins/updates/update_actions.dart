@@ -1,14 +1,15 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../plugins/domain/install/install_result.dart';
+import '../../../plugins/domain/install/prepare_result.dart';
 import '../../../plugins/state/install_ops.dart';
 import 'update_failures.dart';
 import 'update_reasons.dart';
 
-/// [Cập nhật] of a row: updates in place. The row spins (the services mark
-/// it), a failure puts the red line on the row and the same sentence in a
+/// [Cập nhật] of a row: updates in place. The row shows the progress, a failure puts the red line on the row and the same sentence in a
 /// SnackBar, a new version that adds hosts turns the row into [Xem]. Returns
 /// what the update said, for a page that shows more than the row does.
 Future<InstallResult> updatePlugin(
@@ -34,9 +35,8 @@ Future<InstallResult> updatePlugin(
   } else if (needsReviewResult(result)) {
     showAppSnackBarOn(messenger, l10n.pluginsUpdateNeedsReview(name));
   } else {
-    final line = l10n.pluginsUpdateFailedLine(updateReason(l10n, result));
-    failures.set(installId, line);
-    showAppSnackBarOn(messenger, line);
+    final line = _recordFailure(failures, l10n, installId, result);
+    if (line != null) showAppSnackBarOn(messenger, line);
   }
   return result;
 }
@@ -46,7 +46,16 @@ Future<InstallResult> updatePlugin(
 Future<void> updateAllPlugins(BuildContext context, InstallOps ops) async {
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
-  final state = await ops.updateAll();
+  // Taken before the wait: each row is written as its item ends, also when the
+  // page is gone by then.
+  final failures = ProviderScope.containerOf(
+    context,
+    listen: false,
+  ).read(updateFailuresProvider.notifier);
+  final state = await ops.updateAll(
+    onStart: failures.clear,
+    onDone: (id, result) => _recordFailure(failures, l10n, id, result),
+  );
   var updated = 0;
   var review = 0;
   var failed = 0;
@@ -56,7 +65,7 @@ Future<void> updateAllPlugins(BuildContext context, InstallOps ops) async {
       updated++;
     } else if (needsReviewResult(result)) {
       review++;
-    } else {
+    } else if (!_cancelled(result)) {
       failed++;
     }
   }
@@ -67,4 +76,23 @@ Future<void> updateAllPlugins(BuildContext context, InstallOps ops) async {
   ];
   if (parts.isEmpty) return;
   showAppSnackBarOn(messenger, parts.join(' · '));
+}
+
+bool _cancelled(InstallResult result) =>
+    result is InstallPrepareFailed && result.failure is PrepareCancelled;
+
+/// Puts the red line on the row of a real failure and returns it; null for a
+/// write, a review wait or a cancel.
+String? _recordFailure(
+  UpdateFailures failures,
+  AppLocalizations l10n,
+  String installId,
+  InstallResult result,
+) {
+  if (result is Installed || needsReviewResult(result) || _cancelled(result)) {
+    return null;
+  }
+  final line = l10n.pluginsUpdateFailedLine(updateReason(l10n, result));
+  failures.set(installId, line);
+  return line;
 }

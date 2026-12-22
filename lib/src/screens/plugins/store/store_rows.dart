@@ -3,17 +3,21 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../foundation/async/download_progress.dart';
+import '../../../library/ui/downloads/download_status.dart';
 import '../../../plugins/domain/install/free_rule.dart';
 import '../../../plugins/state/store_filter.dart';
 import '../../../plugins/state/store_view_models.dart';
+import '../../../plugins/state/update_downloads_provider.dart';
 import '../../../plugins/state/updates_provider.dart';
 import '../updates/update_failures.dart';
 import 'store_actions.dart';
 import 'store_row.dart';
 
-/// A row of the Cập nhật block: one icon button, an eye (Xem bản cập nhật)
-/// when the update adds hosts or permissions, else an upload arrow (Cập
-/// nhật), a spinner in the same slot while it runs. A tap on the row opens the update screen.
+/// A row of the Cập nhật block: one button, an eye (Xem bản cập nhật) when the
+/// update adds hosts or permissions, else an upload arrow (Cập nhật) or retry,
+/// and the progress ring while it runs. A tap on the row opens the update
+/// screen.
 class UpdateRow extends ConsumerWidget {
   const UpdateRow({super.key, required this.row, required this.actions});
 
@@ -23,30 +27,43 @@ class UpdateRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final id = row.installId;
     final review = row.needsReview;
     final run = review ? actions.onReview : actions.onUpdate;
-    final busy = ref.watch(updatingIdsProvider).contains(row.installId);
-    final failure = ref.watch(updateFailuresProvider)[row.installId];
+    // Marked as updating without a download (a repair, or only the write left).
+    final writing = ref.watch(updatingIdsProvider).contains(id);
+    final progress =
+        ref.watch(updateProgressProvider.select((s) => s.value?[id])) ??
+        (writing ? const DownloadProgress.installing() : null);
+    final failure = ref.watch(updateFailuresProvider)[id];
+    final retry = failure != null && !review;
     return StoreRowFrame(
       row: row,
-      errorLine: failure,
+      errorLine: progress == null ? failure : null,
+      status: progress == null ? null : DownloadStatusText(progress),
       onTap: actions.onReview == null
           ? null
           : () => actions.onReview!(context, row),
-      trailing: KIconButton(
-        icon: busy ? null : (review ? KIcons.eye : KIcons.upload),
-        emphasis: KIconEmphasis.primary,
-        tooltip: review
-            ? l10n.pluginsReviewTooltip(row.name)
-            : l10n.pluginsUpdateTooltip(row.name),
-        onPressed: run == null || busy ? null : () => run(context, row),
-        child: busy
-            ? const SizedBox.square(
-                dimension: KIconSize.sm,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : null,
-      ),
+      trailing: progress != null
+          ? downloadRunningButton(
+              l10n,
+              progress,
+              name: row.name,
+              onCancel: () => ref.read(updateDownloadsProvider).cancel(id),
+            )
+          : KDownloadButton(
+              icon: review
+                  ? KIcons.eye
+                  : retry
+                  ? KIcons.refresh
+                  : KIcons.upload,
+              tooltip: review
+                  ? l10n.pluginsReviewTooltip(row.name)
+                  : retry
+                  ? l10n.downloadRetry(row.name)
+                  : l10n.pluginsUpdateTooltip(row.name),
+              onPressed: () => run?.call(context, row),
+            ),
     );
   }
 }
@@ -69,11 +86,11 @@ class InstalledRow extends StatelessWidget {
       onTap: actions.onOpenPlugin == null
           ? null
           : () => actions.onOpenPlugin!(context, row),
-      trailing: KIconButton(
+      trailing: KDownloadButton(
         icon: KIcons.delete,
         emphasis: KIconEmphasis.critical,
         tooltip: l10n.pluginsRemoveTooltip(row.name),
-        onPressed: remove == null ? null : () => remove(context, row),
+        onPressed: () => remove?.call(context, row),
       ),
     );
   }
@@ -103,11 +120,10 @@ class AvailableRow extends StatelessWidget {
     return StoreRowFrame(
       row: row,
       onTap: run,
-      trailing: KIconButton(
+      trailing: KDownloadButton(
         icon: KIcons.download,
-        emphasis: KIconEmphasis.primary,
         tooltip: l10n.pluginsInstallTooltip(row.name),
-        onPressed: run,
+        onPressed: () => run?.call(),
       ),
     );
   }

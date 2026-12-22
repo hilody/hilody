@@ -66,6 +66,8 @@ class FakeInstallOps implements InstallOps {
   final removed = <String>[];
   var updateCalls = <String>[];
   var updateAllCalls = 0;
+  void Function(String installId)? onItemStart;
+  void Function(String installId, InstallResult result)? onItemDone;
   final repairCalls = <String>[];
   Future<InstallResult> Function(String id) onRepair = (_) async =>
       const Installed('id-demo', InstallOutcome.repaired);
@@ -128,8 +130,13 @@ class FakeInstallOps implements InstallOps {
   }
 
   @override
-  Future<UpdateAllState> updateAll() {
+  Future<UpdateAllState> updateAll({
+    void Function(String installId)? onStart,
+    void Function(String installId, InstallResult result)? onDone,
+  }) {
     updateAllCalls++;
+    onItemStart = onStart;
+    onItemDone = onDone;
     return onUpdateAll();
   }
 

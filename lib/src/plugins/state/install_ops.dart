@@ -88,8 +88,12 @@ abstract interface class InstallOps {
   /// Updates [installId] in place; a package that adds hosts is not written.
   Future<UpdateRun> update(String installId);
 
-  /// Updates every plugin without new hosts, one after the other.
-  Future<UpdateAllState> updateAll();
+  /// Updates every plugin without new hosts, one after the other; [onStart]
+  /// and [onDone] follow each one.
+  Future<UpdateAllState> updateAll({
+    void Function(String installId)? onStart,
+    void Function(String installId, InstallResult result)? onDone,
+  });
 
   /// Brings the package folder of [installId] back from its own origin (a
   /// repository or link). The same version is written again only when its
@@ -171,7 +175,10 @@ class _ServiceInstallOps implements InstallOps {
   }
 
   @override
-  Future<UpdateAllState> updateAll() => _actions.updateAll.run();
+  Future<UpdateAllState> updateAll({
+    void Function(String installId)? onStart,
+    void Function(String installId, InstallResult result)? onDone,
+  }) => _actions.updateAll.run(onStart: onStart, onDone: onDone);
 
   @override
   Future<InstallResult> repair(String installId) async {
