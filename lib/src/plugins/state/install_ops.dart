@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../foundation/result.dart';
 import '../../platform/domain/document_picker.dart';
@@ -23,6 +24,8 @@ import 'updates_provider.dart';
 export '../data/install/plugin_activity.dart'
     show UpdateAllState, UpdateOutcome;
 export '../data/install/remover.dart' show RemoveResult;
+
+final _log = Logger('plugin_install_ops');
 
 /// What the remove dialog says about a plugin.
 class RemovePreview {
@@ -157,8 +160,14 @@ class _ServiceInstallOps implements InstallOps {
       keepForReview: false,
     );
     if (result is! Installed) return UpdateRun(result);
-    final row = await _ref.read(pluginRowsProvider).liveById(installId);
-    return UpdateRun(result, version: row?.version);
+    try {
+      final row = await _ref.read(pluginRowsProvider).liveById(installId);
+      return UpdateRun(result, version: row?.version);
+    } on Object catch (error) {
+      // The new version is written; only its number is unknown.
+      _log.warning('Reading the updated version failed: ${error.runtimeType}');
+      return UpdateRun(result);
+    }
   }
 
   @override
