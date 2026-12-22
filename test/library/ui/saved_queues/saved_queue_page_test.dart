@@ -1,15 +1,44 @@
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
+import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/ui/saved_queues/saved_queue_hero.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../support/blocked_source_support.dart';
 import '../../../support/fake_playback_commands.dart';
 import '../../../support/icon_button_finders.dart';
 import 'support/fake_saved_queue_store.dart';
 import 'support/saved_queue_harness.dart';
+
+/// The player saves the queue it replaces, and the store keeps the newest 20.
+class _SavingPlayback extends FakePlaybackCommands {
+  _SavingPlayback(this.store);
+
+  final FakeSavedQueueStore store;
+
+  @override
+  Future<bool> playTracks(
+    List<TrackId> tracks, {
+    int startIndex = 0,
+    bool shuffle = false,
+    required PlayContext context,
+  }) {
+    store.set([_q(uid: 'replaced'), ...store.queues].take(20).toList());
+    return super.playTracks(
+      tracks,
+      startIndex: startIndex,
+      shuffle: shuffle,
+      context: context,
+    );
+  }
+}
 
 final _saved = DateTime(2026, 11, 21, 21, 17).millisecondsSinceEpoch;
 
@@ -131,6 +160,97 @@ void main() {
       expect(find.text(l10n.historyMissingTap), findsOneWidget);
       expect(playback.calls, isEmpty);
     });
+
+    testWidgets('a tap in the oldest of 20 queues keeps it and the page open', (
+      t,
+    ) async {
+      final store = FakeSavedQueueStore([
+        for (var i = 0; i < 19; i++) _q(uid: 'q$i'),
+        _q(kind: 'genre', label: 'Indie'),
+      ]);
+      final playback = _SavingPlayback(store);
+      final h = await _pump(t, _q(), store: store, playback: playback);
+      await t.tap(find.text('Song 3'));
+      await settle(t);
+      expect(h.store.touched, ['a']);
+      expect(store.queues.map((q) => q.summary.uid).take(2), ['replaced', 'a']);
+      expect(find.byType(SavedQueueHero), findsOneWidget);
+      final call = playback.calls.single as PlayTracksCall;
+      expect(call.tracks.map((i) => i.value), [1, 2, 3, 4, 5]);
+      expect(call.startIndex, 2);
+      expect(
+        call.context,
+        const PlayContext(PlayContextKind.genre, label: 'Indie'),
+      );
+      // A tap on a song says nothing; only ▶ and ⤮ do.
+      expect(find.textContaining('Đang phát hàng đợi'), findsNothing);
+    });
+
+    testWidgets('a song listed twice: a tap starts at the tapped line', (
+      t,
+    ) async {
+      final playback = FakePlaybackCommands();
+      await _pump(
+        t,
+        _q(ids: [1, 2, 3, 2], missing: {1}),
+        playback: playback,
+      );
+      await t.tap(find.text('Song 2').last);
+      await settle(t);
+      final call = playback.calls.single as PlayTracksCall;
+      expect(call.tracks.map((i) => i.value), [2, 3, 2]);
+      expect(call.startIndex, 2);
+    });
+
+    testWidgets('Enter on a row goes the same way', (t) async {
+      final playback = FakePlaybackCommands();
+      final h = await _pump(t, _q(), playback: playback);
+      final focus = Focus.of(t.element(find.text('Song 2')));
+      focus.requestFocus();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(t);
+      expect(h.store.touched, ['a']);
+      expect((playback.calls.single as PlayTracksCall).startIndex, 1);
+    });
+
+    testWidgets('while selecting, a tap selects and plays nothing', (t) async {
+      final playback = FakePlaybackCommands();
+      final h = await _pump(t, _q(), playback: playback);
+      await t.longPress(find.text('Song 1'), kind: PointerDeviceKind.touch);
+      await settle(t);
+      await t.tap(find.text('Song 3'));
+      await settle(t);
+      expect(h.container.read(librarySelectionProvider).ids, hasLength(2));
+      expect(h.store.touched, isEmpty);
+      expect(playback.calls, isEmpty);
+    });
+
+    testWidgets(
+      'a song its source cannot play: a tap says why, moves nothing',
+      (t) async {
+        final playback = FakePlaybackCommands();
+        final base = _q(ids: [1]);
+        final queue = PlaylistDetail(
+          summary: base.summary,
+          entries: [PlaylistEntryView(id: 0, uid: 'a-e0', info: onlineSong())],
+        );
+        final h = await pumpSavedQueues(
+          t,
+          store: FakeSavedQueueStore([queue]),
+          start: '/playlists/queues/a',
+          playback: playback,
+          overrides: [
+            remoteSourcesProvider.overrideWithValue(removedSources()),
+          ],
+        );
+        await t.tap(find.text('Shape of You'));
+        await settle(t);
+        expect(find.text('Plugin Audius đã gỡ.'), findsOneWidget);
+        expect(h.store.touched, isEmpty);
+        expect(playback.calls, isEmpty);
+      },
+    );
 
     testWidgets('a tap starts the playable songs from that one', (t) async {
       final playback = FakePlaybackCommands();
