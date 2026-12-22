@@ -88,6 +88,8 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   void _start(DragStartDetails _) {
+    // Stopping the slide-out now would leave the cover wherever it is.
+    if (_leftTo != 0) return;
     final width = context.size?.width ?? 1;
     _side = NowPlayingCoverBox.sideWithin(
       width,
@@ -119,18 +121,18 @@ class _CoverSwiperState extends State<CoverSwiper>
       return;
     }
     _leftTo = sign;
+    // No new track after a while (the change failed): come back.
+    _giveUp = Timer(KMotion.fast + KMotion.slow * 2, () {
+      if (!mounted || _leftTo == 0) return;
+      _leftTo = 0;
+      animateSpringTo(context, _x, 0, KSpring.snappy);
+    });
     sign < 0 ? widget.onNext() : widget.onPrevious();
     await _x.animateTo(
       sign * (_side + _gap),
       duration: KMotion.fast,
       curve: Curves.easeOut,
     );
-    // No new track after a while (the change failed): come back.
-    _giveUp = Timer(KMotion.slow * 2, () {
-      if (!mounted || _leftTo == 0) return;
-      _leftTo = 0;
-      animateSpringTo(context, _x, 0, KSpring.snappy);
-    });
   }
 
   @override

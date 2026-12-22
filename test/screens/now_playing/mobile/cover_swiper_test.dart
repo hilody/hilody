@@ -230,4 +230,26 @@ void main() {
     await _settle(tester);
     expect(_x(tester), closeTo(resting, 0.5));
   });
+
+  testWidgets('a second swipe while a skip is failing does not strand the '
+      'cover', (tester) async {
+    final events = <String>[];
+    await _pumpApp(tester, _swiper(entry: 1, events: events));
+    Future<void> swipe() =>
+        tester.drag(find.byKey(const ValueKey('cover')), const Offset(-120, 0));
+    await swipe();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 30));
+    // Still sliding out, and the track never changes.
+    await swipe();
+    await tester.pump(const Duration(seconds: 2));
+    await _settle(tester);
+    expect(events, ['next']);
+    expect(_x(tester), closeTo(resting, 0.5));
+    await swipe();
+    await tester.pump();
+    expect(events, ['next', 'next']);
+    await tester.pump(const Duration(seconds: 2));
+    await _settle(tester);
+  });
 }
