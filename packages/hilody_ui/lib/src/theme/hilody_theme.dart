@@ -6,8 +6,9 @@ import '../tokens/k_modal.dart';
 import '../tokens/k_shape.dart';
 import 'k_page_transitions.dart';
 
-/// Default brand seed colour.
-const Color hilodySeed = Color(0xFFFFB4A2);
+/// Default brand seed colour, as ARGB and as a [Color].
+const int hilodySeedArgb = 0xFFFFB4A2;
+const Color hilodySeed = Color(hilodySeedArgb);
 
 final _noAnimation = ButtonStyle(animationDuration: Duration.zero);
 

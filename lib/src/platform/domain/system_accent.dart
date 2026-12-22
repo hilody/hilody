@@ -2,6 +2,15 @@
 /// normalizing both signed 32-bit native ints and unsigned values.
 int normalizeOpaqueArgb(int argb) => 0xFF000000 | (argb & 0x00FFFFFF);
 
+/// A stored 32-bit ARGB colour, made opaque. Throws [FormatException] on
+/// anything else, so a `Setting.decode` using it falls back to the default.
+int decodeOpaqueArgb(Object? json) {
+  if (json is int && json >= 0 && json <= 0xFFFFFFFF) {
+    return normalizeOpaqueArgb(json);
+  }
+  throw FormatException('Not an ARGB colour: $json');
+}
+
 /// Definitive reason why the running platform does not expose a system accent.
 enum SystemAccentUnavailableReason {
   /// Android version is older than Android 12 (API 31).
