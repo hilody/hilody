@@ -525,6 +525,17 @@ void main() {
       expect((await row(a)).year, 1999);
     });
 
+    test('a merge is counted when the target changes its key', () async {
+      final a = await add('d/x.flac', song('x', album: 'Old'));
+      await add('d/y.flac', song('y', artist: 'B'));
+      await passes();
+      final result = await service().save([
+        op(a, {F.album: 'Al'}),
+      ]);
+      expect(keyOf(await row(a)).isVa, isTrue);
+      expect(result.mergedInto, {keyOf(await row(a)): 1});
+    });
+
     for (final (state, sql, follows) in [
       ('missing', "status = 'missing', missing_since = 5", false),
       ('a hidden duplicate', 'dup_hidden = 1', false),

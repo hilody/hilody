@@ -123,14 +123,19 @@ class EditedCoverKeys {
   >
   settle(AppDatabase db) => db.transaction(() async {
     final albumsNow = await _albumKeys(db, 'id', {..._albums.keys, ..._edited});
-    final others = {
-      for (final e in _albums.entries)
-        if (!_edited.contains(e.key)) e.value,
-    };
+    // Where the other songs are now, with the albums they came from: a merge
+    // is an edited song joining songs it did not share an album with.
+    final others = <AlbumKey, Set<AlbumKey?>>{};
+    for (final e in albumsNow.entries) {
+      if (_edited.contains(e.key)) continue;
+      (others[e.value] ??= {}).add(_albums[e.key]);
+    }
     final merged = <AlbumKey, int>{};
     for (final id in _edited) {
       final now = albumsNow[id];
-      if (now != null && now != _albums[id] && others.contains(now)) {
+      if (now == null || now == _albums[id]) continue;
+      final from = others[now];
+      if (from != null && (from.length > 1 || from.single != _albums[id])) {
         merged[now] = (merged[now] ?? 0) + 1;
       }
     }
