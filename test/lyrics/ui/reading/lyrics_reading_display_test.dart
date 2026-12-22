@@ -529,6 +529,29 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('a download that does not load is told', (tester) async {
+      final catalog = await pumpPrompt(tester);
+      await tester.tap(find.text('Download'));
+      await tester.pump();
+      catalog.end(const DictDownloaded(sizeBytes: 1, version: 'a'));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing);
+      // The engine refuses the files at the first read.
+      catalog.set(const DictError(DictErrorKind.loadFailed));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          lookupAppLocalizations(const Locale('en')).lyricsReadingDictError,
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(catalog.downloaded, [ReadingLang.ja, ReadingLang.ja]);
+      catalog.end(const DictDownloaded(sizeBytes: 1, version: 'b'));
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('a dismissed LyricsDictPrompt stays gone while downloading', (
       tester,
     ) async {

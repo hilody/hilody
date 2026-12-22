@@ -26,10 +26,20 @@ Future<void> _downloadAndReport(
 ) async {
   await catalog.download(lang);
   final status = catalog.statusOf(lang);
-  if (status is! DictError || !messenger.mounted) return;
+  if (status is DictError) _report(catalog, lang, status.kind, messenger, l);
+}
+
+void _report(
+  DictCatalog catalog,
+  ReadingLang lang,
+  DictErrorKind kind,
+  ScaffoldMessengerState messenger,
+  AppLocalizations l,
+) {
+  if (!messenger.mounted) return;
   showAppSnackBarOn(
     messenger,
-    readingDictErrorLabel(l, status.kind),
+    readingDictErrorLabel(l, kind),
     actionLabel: l.lyricsStateRetry,
     onAction: () => unawaited(_downloadAndReport(catalog, lang, messenger, l)),
   );
@@ -87,6 +97,27 @@ class LyricsDictPrompt extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A dictionary that loads for the first time only when these lyrics are
+    // read again fails after its download has ended.
+    final read = ref.watch(lyricsReadingLangProvider(readingKey));
+    if (read != null &&
+        read.needsDictionary &&
+        ref.watch(dictionariesPublishedProvider)) {
+      ref.listen(dictStatusProvider(read), (previous, next) {
+        final before = previous?.asData?.value;
+        if (before == null || before is DictError) return;
+        if (next.asData?.value case DictError(kind: DictErrorKind.loadFailed)) {
+          _report(
+            ref.read(dictCatalogProvider),
+            read,
+            DictErrorKind.loadFailed,
+            ScaffoldMessenger.of(context),
+            AppLocalizations.of(context),
+          );
+        }
+      });
+    }
+
     final lang = ref.watch(lyricsDictPromptProvider(readingKey));
     if (lang == null) return const SizedBox.shrink();
 
