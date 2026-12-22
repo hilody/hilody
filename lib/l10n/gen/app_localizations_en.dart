@@ -13001,7 +13001,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiSetToolsGroupRead => 'Read';
 
   @override
-  String get aiSetToolsGroupWrite => 'Changes · follow the chat permission';
+  String get aiSetToolsGroupWrite => 'Edits data · follows the chat permission';
 
   @override
   String get aiSetToolsStatsLocked =>
@@ -13212,9 +13212,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String aiSetPromptTap(String label) {
     return '$label, open to edit';
   }
-
-  @override
-  String get aiSetPromptBad => 'Broken variable';
 
   @override
   String aiSetPromptBadLine(String variable) {

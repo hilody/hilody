@@ -9797,7 +9797,7 @@
   "aiSetToolsTitle": "Tools",
   "aiSetToolsHint": "The AI fetches data through the tools that are on. With a tool off, it does not fetch that data by itself.",
   "aiSetToolsGroupRead": "Read",
-  "aiSetToolsGroupWrite": "Changes · follow the chat permission",
+  "aiSetToolsGroupWrite": "Edits data · follows the chat permission",
   "aiSetToolsStatsLocked": "Turn on “Record listening history” in Playback first",
   "aiSetToolNowPlaying": "Now playing",
   "aiSetToolNowPlayingDesc": "Title, artist, album · variables {variables}",
@@ -9933,7 +9933,6 @@
       }
     }
   },
-  "aiSetPromptBad": "Broken variable",
   "aiSetPromptBadLine": "Variable {variable} no longer exists · tap to edit",
   "@aiSetPromptBadLine": {
     "placeholders": {

@@ -23,14 +23,12 @@ void main() {
         'AI services',
         'Permission',
         'General instructions',
-        'Tools',
-        'Prompt templates',
         'Chat history',
       ])
         tester.getTopLeft(find.text(t)).dy,
     ];
     expect(tops, orderedEquals([...tops]..sort()));
-    expect(tops.toSet(), hasLength(6));
+    expect(tops.toSet(), hasLength(4));
     expect(find.text('AI chat'), findsOneWidget);
   });
 
@@ -315,7 +313,7 @@ void main() {
     testWidgets('the always-sent variables row carries the variable icon', (
       tester,
     ) async {
-      await openAiSettings(tester);
+      await openAiSettings(tester, location: SettingsPaths.aiTools);
       final row = find.ancestor(
         of: find.text('Send variables even when a tool is off'),
         matching: find.byType(KSwitchRow),
@@ -328,7 +326,7 @@ void main() {
 
     testWidgets('each tool switch writes its own key', (tester) async {
       final handle = tester.ensureSemantics();
-      final h = await openAiSettings(tester);
+      final h = await openAiSettings(tester, location: SettingsPaths.aiTools);
       const titles = {
         AiToolGroup.nowPlaying: 'Now playing',
         AiToolGroup.queue: 'Queue',
@@ -371,12 +369,13 @@ void main() {
         final handle = tester.ensureSemantics();
         final h = await openAiSettings(
           tester,
+          location: SettingsPaths.aiTools,
           locale: const Locale('vi'),
           size: const Size(360, 1800),
         );
         final playlistsRow = find.text('Danh sách playlist');
         final onlineTitle = find.text('Nguồn nhạc online');
-        final writeGroup = find.text('Thay đổi · theo quyền của cuộc');
+        final writeGroup = find.text('Sửa dữ liệu · theo quyền của cuộc');
         expect(onlineTitle, findsOneWidget);
         expect(
           find.text(
@@ -393,9 +392,9 @@ void main() {
           tester.getTopLeft(onlineTitle).dy,
           lessThan(tester.getTopLeft(writeGroup).dy),
         );
-        // No count text anywhere (Q10 A: inline Công cụ section only).
+        // No count text anywhere (the switches only).
         expect(find.textContaining('/ 12'), findsNothing);
-        expect(find.textContaining('đang bật'), findsNothing);
+        expect(find.textContaining(RegExp(r'\d đang bật')), findsNothing);
 
         final row = find.ancestor(
           of: onlineTitle,
@@ -422,9 +421,12 @@ void main() {
     );
 
     testWidgets('read and write groups are headed', (tester) async {
-      await openAiSettings(tester);
+      await openAiSettings(tester, location: SettingsPaths.aiTools);
       expect(find.text('Read'), findsOneWidget);
-      expect(find.text('Changes · follow the chat permission'), findsOneWidget);
+      expect(
+        find.text('Edits data · follows the chat permission'),
+        findsOneWidget,
+      );
       expect(
         find.textContaining('variables {{now_playing}}, {{title}}'),
         findsOneWidget,
@@ -439,7 +441,11 @@ void main() {
     testWidgets('listening stats locked when history off', (tester) async {
       final store = MemorySettingsStore();
       await store.write('playback.history_enabled', false);
-      await openAiSettings(tester, store: store);
+      await openAiSettings(
+        tester,
+        location: SettingsPaths.aiTools,
+        store: store,
+      );
       const reason = 'Turn on “Record listening history” in Playback first';
       // The desc line stays; the locked reason is added under it.
       expect(find.text('History, most played'), findsOneWidget);
@@ -456,12 +462,12 @@ void main() {
     testWidgets('with the history on, listening stats is a normal switch', (
       tester,
     ) async {
-      await openAiSettings(tester);
+      await openAiSettings(tester, location: SettingsPaths.aiTools);
       expect(find.textContaining('Record listening history'), findsNothing);
     });
 
     testWidgets('varBypass toggles without a dialog', (tester) async {
-      final h = await openAiSettings(tester);
+      final h = await openAiSettings(tester, location: SettingsPaths.aiTools);
       await tester.tap(find.text('Send variables even when a tool is off'));
       await tester.pumpAndSettle();
       expect(h.store.read('ai.var_bypass'), true);

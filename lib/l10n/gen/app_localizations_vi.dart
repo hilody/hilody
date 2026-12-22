@@ -11983,7 +11983,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get aiSetToolsGroupRead => 'Đọc';
 
   @override
-  String get aiSetToolsGroupWrite => 'Thay đổi · theo quyền của cuộc';
+  String get aiSetToolsGroupWrite => 'Sửa dữ liệu · theo quyền của cuộc';
 
   @override
   String get aiSetToolsStatsLocked =>
@@ -12192,9 +12192,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String aiSetPromptTap(String label) {
     return '$label, bấm để sửa';
   }
-
-  @override
-  String get aiSetPromptBad => 'Biến lỗi';
 
   @override
   String aiSetPromptBadLine(String variable) {

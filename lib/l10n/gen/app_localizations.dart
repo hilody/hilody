@@ -17665,7 +17665,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiSetToolsGroupWrite.
   ///
   /// In en, this message translates to:
-  /// **'Changes · follow the chat permission'**
+  /// **'Edits data · follows the chat permission'**
   String get aiSetToolsGroupWrite;
 
   /// No description provided for @aiSetToolsStatsLocked.
@@ -18021,12 +18021,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label}, open to edit'**
   String aiSetPromptTap(String label);
-
-  /// No description provided for @aiSetPromptBad.
-  ///
-  /// In en, this message translates to:
-  /// **'Broken variable'**
-  String get aiSetPromptBad;
 
   /// No description provided for @aiSetPromptBadLine.
   ///
