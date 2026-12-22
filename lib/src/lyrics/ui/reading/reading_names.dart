@@ -1,0 +1,61 @@
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../l10n/gen/app_localizations.dart';
+import '../../../text/domain/romanizer.dart';
+import '../../domain/reading/reading_prefs.dart';
+
+/// Names and choices of the transliteration options, shared by Settings ›
+/// Lyrics › Transliteration and the "Dịch lời" modal.
+String readingLangName(AppLocalizations l, ReadingLang lang) => switch (lang) {
+  ReadingLang.ja => l.lyricsLangJa,
+  ReadingLang.zh => l.lyricsReadingChinese,
+  ReadingLang.ko => l.lyricsLangKo,
+};
+
+/// Every style of [lang], in picker order.
+List<Enum> readingStyles(ReadingLang lang) => switch (lang) {
+  ReadingLang.ja => JaReadingStyle.values,
+  ReadingLang.zh => ZhReadingStyle.values,
+  ReadingLang.ko => KoReadingStyle.values,
+};
+
+/// The style [prefs] uses for [lang].
+Enum readingStyleOf(ReadingPrefs prefs, ReadingLang lang) => switch (lang) {
+  ReadingLang.ja => prefs.jaStyle,
+  ReadingLang.zh => prefs.zhStyle,
+  ReadingLang.ko => prefs.koStyle,
+};
+
+/// [style] is a value of one of the three style enums.
+String readingStyleName(AppLocalizations l, Enum style) => switch (style) {
+  JaReadingStyle.furiganaAndRomaji => l.lyricsReadingBoth,
+  JaReadingStyle.furiganaOnly => l.lyricsReadingFurigana,
+  JaReadingStyle.romajiOnly => l.lyricsReadingRomaji,
+  ZhReadingStyle.pinyinUnder => l.lyricsReadingPinyinUnder,
+  ZhReadingStyle.pinyinAbove => l.lyricsReadingPinyinAbove,
+  ZhReadingStyle.pinyinBoth => l.lyricsReadingPinyinBoth,
+  KoReadingStyle.romaja => l.lyricsReadingRomaja,
+  _ => l.lyricsReadingNone,
+};
+
+String readingSourceName(AppLocalizations l, ReadingSourceMode mode) =>
+    switch (mode) {
+      ReadingSourceMode.auto => l.lyricsReadingAuto,
+      ReadingSourceMode.onDeviceOnly => l.lyricsReadingLocal,
+      ReadingSourceMode.aiPlugin => l.lyricsReadingAi,
+    };
+
+String readingSourceDescription(AppLocalizations l, ReadingSourceMode mode) =>
+    switch (mode) {
+      ReadingSourceMode.auto => l.lyricsReadingAutoDesc,
+      ReadingSourceMode.onDeviceOnly => l.lyricsReadingLocalDesc,
+      ReadingSourceMode.aiPlugin => l.appComingSoon,
+    };
+
+/// The AI plugin source cannot be chosen yet.
+bool readingSourceAvailable(ReadingSourceMode mode) =>
+    mode != ReadingSourceMode.aiPlugin;
+
+IconData readingSourceIcon(ReadingSourceMode mode) =>
+    mode == ReadingSourceMode.onDeviceOnly ? KIcons.phone : KIcons.extension;
