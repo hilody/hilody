@@ -320,6 +320,33 @@ void main() {
       await unmount(tester);
     });
 
+    for (final (line, button, styles) in [
+      (
+        _zh,
+        'Pinyin below lyrics',
+        [
+          'Pinyin below lyrics',
+          'Pinyin above characters',
+          'Above characters and below lyrics',
+        ],
+      ),
+      (_ko, 'Romaja below lyrics', ['Romaja below lyrics']),
+    ]) {
+      testWidgets('lists only the styles of the song, $button', (tester) async {
+        final h = host(line: line);
+        await h.open(tester);
+        await tap(tester, h, find.text(button));
+        expect([
+          for (final row in tester.widgetList<SelectionRow>(
+            find.byType(SelectionRow),
+          ))
+            (row.title as Text).data,
+        ], styles);
+        await h.esc(tester);
+        await unmount(tester);
+      });
+    }
+
     testWidgets('a refused write keeps the page and says so', (tester) async {
       final h = host(store: _RefusingStore(db));
       await h.open(tester);
