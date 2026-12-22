@@ -125,6 +125,11 @@ class _KFilterFieldState extends State<KFilterField> {
         (widget.persistent && widget.controller.text.isEmpty)) {
       return KeyEventResult.ignored;
     }
+    // Mid-composition Esc is the input method's, as in `KModalEscScope`.
+    final composing = widget.controller.value.composing;
+    if (composing.isValid && !composing.isCollapsed) {
+      return KeyEventResult.skipRemainingHandlers;
+    }
     _close();
     return KeyEventResult.handled;
   }

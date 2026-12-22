@@ -29,7 +29,8 @@ const double _shortHeight = 160;
 ///
 /// Content: the "Nâng cao…" row ([advancedLabel], left out when null), a
 /// divider, then the criteria as compact icon rows; the criteria scroll when
-/// they do not fit and "Nâng cao…" stays put. The width follows the content
+/// they do not fit and "Nâng cao…" stays put (in a very low window the whole
+/// panel scrolls). The width follows the content
 /// ([KLayout.dropdownMinWidth] to [KLayout.dropdownMaxWidth], long names are
 /// ellipsized) and the height stops at [KLayout.dropdownMaxHeight] or 70 % of
 /// the screen. The criterion in use ([selected]) is tinted and bold, with no
@@ -162,6 +163,23 @@ class _PopoverBody<T> extends StatefulWidget {
 /// Closes once: a second tap before the next frame must not pop the page.
 class _PopoverBodyState<T> extends State<_PopoverBody<T>>
     with KModalCloseOnce<_PopoverBody<T>> {
+  // Keep the rows, and the focus in them, when [_PopoverBody.short] flips.
+  final _advancedKey = GlobalKey();
+  final _rowsKey = GlobalKey();
+
+  @override
+  void didUpdateWidget(_PopoverBody<T> old) {
+    super.didUpdateWidget(old);
+    if (old.short == widget.short) return;
+    // The scroll view is a new one: bring the focused row back into view.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = FocusManager.instance.primaryFocus?.context;
+      if (!mounted || row == null || !row.mounted) return;
+      if (row.findAncestorStateOfType<_PopoverBodyState<T>>() != this) return;
+      Scrollable.ensureVisible(row, alignment: 0.5);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final _PopoverBody(:criteria, :selected, :advancedLabel, :short) = widget;
@@ -173,6 +191,7 @@ class _PopoverBodyState<T> extends State<_PopoverBody<T>>
       bottom: KSpace.x2,
     );
     final rows = Column(
+      key: _rowsKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < criteria.length; i++) ...[
@@ -197,6 +216,7 @@ class _PopoverBodyState<T> extends State<_PopoverBody<T>>
       children: [
         if (advancedLabel != null) ...[
           Padding(
+            key: _advancedKey,
             padding: const EdgeInsets.only(top: KSpace.x2),
             child: SelectionRow(
               dense: true,

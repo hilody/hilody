@@ -191,7 +191,7 @@ void main() {
     await tester.tap(find.text('Done'));
     await host.settle(tester);
     expect(host.calls.last, 'note:short lines');
-    expect(host.calls.length, greaterThan(1));
+    expect(host.calls, hasLength(2));
     expect(find.text('Done'), findsNothing);
   });
 
@@ -209,6 +209,8 @@ void main() {
     await tester.ensureVisible(find.text('Done'));
     await tester.pump();
     await tester.tap(find.text('Done'));
+    await tester.pump();
+    expect(host.calls, ['note:a'], reason: 'one write at a time');
     first.complete();
     await host.settle(tester);
     expect(host.calls, ['note:a', 'note:ab']);
@@ -216,5 +218,27 @@ void main() {
     second.complete();
     await host.settle(tester);
     expect(find.text('Done'), findsNothing);
+  });
+
+  testWidgets('tuning: the stored note of an earlier write never replaces the '
+      'one being written', (tester) async {
+    final host = await openTune(tester);
+    await tester.enterText(find.byType(TextField), 'ab');
+    await tester.pump();
+    final gate = host.gate = Completer<void>();
+    host.write = ConfigWrite.failed;
+    await tester.ensureVisible(find.text('Done'));
+    await tester.pump();
+    FocusManager.instance.primaryFocus!.unfocus();
+    await tester.pump();
+    host.setTune(tuneOf(note: 'a'));
+    await host.settle(tester);
+    gate.complete();
+    await host.settle(tester);
+    expect(find.text('ab'), findsOneWidget);
+    host.write = ConfigWrite.written;
+    await tester.tap(find.text('Done'));
+    await host.settle(tester);
+    expect(host.calls, ['note:ab', 'note:ab']);
   });
 }

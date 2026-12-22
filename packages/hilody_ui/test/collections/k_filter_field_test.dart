@@ -117,6 +117,21 @@ void main() {
     expect(closed, 1);
   });
 
+  testWidgets('Esc while composing is left to the input method', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(1300, 800));
+    var closed = 0;
+    await tester.pumpWidget(host(field(onClose: () => closed++)));
+    await tester.enterText(find.byType(TextField), 'viet');
+    controller.value = controller.value.copyWith(
+      composing: const TextRange(start: 0, end: 4),
+    );
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.escape), isFalse);
+    expect(controller.text, 'viet');
+    expect(closed, 0);
+  });
+
   testWidgets('autofocus: false leaves the keyboard alone', (tester) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(field(autofocus: false)));

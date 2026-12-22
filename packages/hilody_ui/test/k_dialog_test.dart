@@ -257,21 +257,29 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Esc right after Save, before the next frame, does nothing', (
-      tester,
-    ) async {
-      final gate = Completer<void>();
-      final out = <Object?>[];
-      await opened(tester, open(out, onAction: (_) => gate.future));
-      await tester.tap(find.text('Save'));
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Edit'), findsOneWidget);
-      expect(out, isEmpty);
-      gate.complete();
-      await tester.pumpAndSettle();
-    });
+    for (final (name, close) in <(String, Future<void> Function(WidgetTester))>[
+      ('Esc', (t) => t.sendKeyEvent(LogicalKeyboardKey.escape)),
+      ('Back', (t) => t.binding.handlePopRoute()),
+      ('the cross', (t) => t.tap(byIconButton('Close'))),
+    ]) {
+      testWidgets('$name right after Save, before the next frame, does '
+          'nothing', (tester) async {
+        final gate = Completer<void>();
+        final out = <Object?>[];
+        await opened(tester, open(out, onAction: (_) => gate.future));
+        await tester.tap(find.text('Save'));
+        await close(tester);
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Edit'), findsOneWidget);
+        expect(out, isEmpty);
+        gate.complete();
+        await tester.pumpAndSettle();
+        await close(tester);
+        await tester.pumpAndSettle();
+        expect(out, [null], reason: 'free again once the action ended');
+      });
+    }
 
     testWidgets('Esc while the field composes is left to the input method', (
       tester,

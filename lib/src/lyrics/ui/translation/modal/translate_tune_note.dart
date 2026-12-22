@@ -109,7 +109,9 @@ class TranslateNoteFieldState extends ConsumerState<TranslateNoteField> {
     final l10n = AppLocalizations.of(context);
     ref.listen(translateTuneProvider(widget.installId), (_, next) {
       final stored = next.value?.note;
+      // While a write runs, the store may still report the note before it.
       if (stored != null &&
+          _flushing == null &&
           !_dirty &&
           !_focus.hasFocus &&
           stored != _text.text) {

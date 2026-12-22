@@ -6,6 +6,7 @@ import '../tokens/k_icon_size.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_modal.dart';
 import '../tokens/k_space.dart';
+import 'k_busy_modal_scope.dart';
 import 'k_destructive_button.dart';
 import 'k_dialog_stack.dart';
 import 'k_icon_button.dart';
@@ -249,11 +250,18 @@ class _FullScreenDialog extends StatefulWidget {
 }
 
 class _FullScreenDialogState extends State<_FullScreenDialog> {
-  bool _busy = false;
+  /// Locks the route in the very frame the action starts ([KBusyModalScope]).
+  final _busy = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _busy.dispose();
+    super.dispose();
+  }
 
   Future<void> _run() async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    if (_busy.value) return;
+    setState(() => _busy.value = true);
     try {
       await widget.onAction();
     } catch (error, stack) {
@@ -268,15 +276,15 @@ class _FullScreenDialogState extends State<_FullScreenDialog> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy.value = false);
     }
   }
 
   Widget _action(bool enabled) {
-    final active = enabled && !_busy;
+    final active = enabled && !_busy.value;
     return TextButton(
       onPressed: active ? _run : null,
-      child: _busy
+      child: _busy.value
           ? Semantics(
               label: widget.actionLabel,
               child: const SizedBox.square(
@@ -291,14 +299,10 @@ class _FullScreenDialogState extends State<_FullScreenDialog> {
   @override
   Widget build(BuildContext context) {
     final listenable = widget.actionEnabledListenable;
-    // PopScope learns of [_busy] only at the next frame: Esc asks it here.
     return KModalEscScope(
-      onDismiss: () {
-        if (!_busy) Navigator.of(context).maybePop();
-      },
       child: Builder(
-        builder: (scoped) => PopScope(
-          canPop: !_busy,
+        builder: (scoped) => KBusyModalScope(
+          busy: _busy,
           child: Scaffold(
             resizeToAvoidBottomInset: true,
             appBar: AppBar(
@@ -306,7 +310,9 @@ class _FullScreenDialogState extends State<_FullScreenDialog> {
               leading: KIconButton(
                 icon: KIcons.close,
                 tooltip: widget.closeTooltip,
-                onPressed: _busy ? null : () => Navigator.of(context).pop(),
+                onPressed: _busy.value
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
               ),
               title: Text(widget.title),
               actions: [

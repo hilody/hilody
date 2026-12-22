@@ -255,13 +255,16 @@ void main() {
   });
 
   // The bar alone: the hub tiles above it have their own limits at these sizes.
-  for (final factor in [1.15, 1.3, 2.0]) {
-    testWidgets('Android 14 text at $factor: the open filter field fits the '
+  for (final (name, scaler) in <(String, TextScaler)>[
+    ('text at 0.85', const TextScaler.linear(0.85)),
+    for (final factor in [1.15, 1.3, 2.0])
+      ('Android 14 text at $factor', _Android14(factor)),
+  ]) {
+    testWidgets('$name: the open filter field fits the '
         'pinned bar', (t) async {
       t.view.devicePixelRatio = 1;
       t.view.physicalSize = const Size(400, 800);
       addTearDown(t.view.reset);
-      final scaler = _Android14(factor);
       final filter = TextEditingController();
       addTearDown(filter.dispose);
       await t.pumpWidget(

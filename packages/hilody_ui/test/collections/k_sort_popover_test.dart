@@ -502,4 +502,27 @@ void main() {
     await tester.pumpAndSettle();
     expect((await result! as KSortPicked<String>).value, 'c2');
   });
+
+  testWidgets('a window that turns very low keeps the focused row, in view', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(900, 300));
+    await tester.pumpWidget(host(_Opener(onResult: (_) {}, count: 12)));
+    await _open(tester);
+    for (var i = 0; i < 9; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    bool focused() =>
+        Focus.of(tester.element(find.text('Criterion 9'))).hasPrimaryFocus;
+    expect(focused(), isTrue);
+    for (final height in [200.0, 300.0]) {
+      tester.view.physicalSize = Size(900, height);
+      await tester.pumpAndSettle();
+      expect(focused(), isTrue, reason: 'height $height');
+      final panel = tester.getRect(_panel());
+      final row = tester.getRect(find.text('Criterion 9'));
+      expect(panel.top <= row.top && row.bottom <= panel.bottom, isTrue);
+    }
+  });
 }
