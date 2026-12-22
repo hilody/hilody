@@ -66,7 +66,9 @@ class _KDownloadButtonState extends State<KDownloadButton> {
 
   bool _hovered = false;
 
-  /// What the button stood for when the pointer on it went down.
+  /// The first pointer down on the button, and what it stood for then. Later
+  /// pointers change neither.
+  int? _pointer;
   Object? _pressedRole;
 
   /// What a press does now; the words are translated, so they are left out.
@@ -77,8 +79,18 @@ class _KDownloadButtonState extends State<KDownloadButton> {
     if (pressed == null || pressed == _role) widget.onPressed?.call();
   }
 
+  void _down(PointerEvent event) {
+    if (_pointer != null) return;
+    _pointer = event.pointer;
+    _pressedRole = _role;
+  }
+
   // The tap is recognised after the pointer-up event, in the same turn.
-  void _lift(PointerEvent _) => scheduleMicrotask(() => _pressedRole = null);
+  void _lift(PointerEvent event) => scheduleMicrotask(() {
+    if (_pointer != event.pointer) return;
+    _pointer = null;
+    _pressedRole = null;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +119,7 @@ class _KDownloadButtonState extends State<KDownloadButton> {
                   : null,
             ),
             child: Listener(
-              onPointerDown: (_) => _pressedRole = _role,
+              onPointerDown: _down,
               onPointerUp: _lift,
               onPointerCancel: _lift,
               // A held key repeats: the repeats would run the next state's

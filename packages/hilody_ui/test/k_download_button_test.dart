@@ -176,6 +176,53 @@ void main() {
     });
   }
 
+  for (final (name, from, secondFirst) in [
+    ('a second finger lifted before the change', 2, true),
+    ('a second finger put down after the change', 1, false),
+  ]) {
+    testWidgets('$name does not free the held one', (tester) async {
+      final calls = <String>[];
+      Future<void> show(int i) => tester.pumpWidget(
+        host(Center(child: step(i, calls)), reduceMotion: true),
+      );
+      await show(from);
+      final centre = tester.getCenter(find.byType(KDownloadButton));
+      final a = await tester.startGesture(centre);
+      await tester.pump(const Duration(milliseconds: 50));
+      if (secondFirst) {
+        final b = await tester.startGesture(centre);
+        await b.up();
+        await tester.pump();
+        await show(3);
+      } else {
+        await show(3);
+        await tester.startGesture(centre);
+      }
+      await a.up();
+      await tester.pump();
+      expect(calls, isEmpty);
+    });
+  }
+
+  testWidgets('one new tap after two fingers runs once', (tester) async {
+    final calls = <String>[];
+    Future<void> show(int i) => tester.pumpWidget(
+      host(Center(child: step(i, calls)), reduceMotion: true),
+    );
+    await show(1);
+    final centre = tester.getCenter(find.byType(KDownloadButton));
+    final a = await tester.startGesture(centre);
+    await show(3);
+    final b = await tester.startGesture(centre);
+    await a.up();
+    await b.up();
+    await tester.pump();
+    expect(calls, isEmpty);
+    await tester.tap(find.byType(KDownloadButton));
+    await tester.pump();
+    expect(calls, ['delete']);
+  });
+
   testWidgets('Space still works after a tap that was dragged away', (
     tester,
   ) async {
