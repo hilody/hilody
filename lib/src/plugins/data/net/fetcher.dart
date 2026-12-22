@@ -13,6 +13,8 @@ import 'pinned_http.dart';
 const maxRedirects = 3;
 const connectTimeout = Duration(seconds: 10);
 const totalTimeout = Duration(seconds: 20);
+const dictionaryIdleTimeout = Duration(seconds: 30);
+const dictionaryTotalTimeout = Duration(minutes: 30);
 
 /// Sent when the caller gives no User-Agent. The app passes its own with the
 /// version: `Hilody/<version> (+<repository>)`.
@@ -30,8 +32,10 @@ const defaultUserAgent = 'Hilody (+https://github.com/hilody/hilody)';
 /// narrows to public once any hop is public, so neither a public catalog nor
 /// a public host in the middle of a chain can redirect into the local
 /// network. Each hop uses a new connection, so no keep-alive socket can skip
-/// the check. The whole call (all hops) is limited to [totalTimeout] and the
-/// timeout, like a cancel, destroys the sockets. Proxies are never used.
+/// the check. The whole call (all hops) is limited to [totalTimeout], or for a
+/// dictionary to [dictionaryIdleTimeout] without a byte and
+/// [dictionaryTotalTimeout] in all; the timeout, like a cancel, destroys the
+/// sockets. Proxies are never used.
 ///
 /// Nothing is thrown: every error is a [FetchFailure].
 class HttpFetcher {
@@ -40,6 +44,8 @@ class HttpFetcher {
     this._dialer = systemSocketDialer,
     this._context,
     this._connectLimit = connectTimeout,
+    this._idleLimit = dictionaryIdleTimeout,
+    this._dictionaryLimit = dictionaryTotalTimeout,
     this._totalLimit = totalTimeout,
     this._userAgent = defaultUserAgent,
   });
@@ -48,6 +54,8 @@ class HttpFetcher {
   final SocketDialer _dialer;
   final SecurityContext? _context;
   final Duration _connectLimit;
+  final Duration _idleLimit;
+  final Duration _dictionaryLimit;
   final Duration _totalLimit;
   final String _userAgent;
 
@@ -64,6 +72,57 @@ class HttpFetcher {
     int? expectedSize,
     CancelToken? cancel,
     void Function(int received, int? total)? onProgress,
+  }) => _get(
+    uri,
+    policy,
+    catalogKind: catalogKind,
+    maxBytes: maxBytes,
+    expectedSize: expectedSize,
+    cancel: cancel,
+    onProgress: onProgress,
+  );
+
+  /// Streams into a caller-owned staging file. The caller removes partial
+  /// files. I/O errors propagate separately from network failures.
+  Future<Result<FetchResult, FetchFailure>> getToFile(
+    Uri uri,
+    File file, {
+    int? maxBytes,
+    int? expectedSize,
+    CancelToken? cancel,
+    void Function(int received, int? total)? onProgress,
+  }) async {
+    final output = await file.open(mode: FileMode.write);
+    Future<RandomAccessFile>? pending;
+    try {
+      final result = await _get(
+        uri,
+        NetPolicy.dictionary,
+        maxBytes: maxBytes,
+        expectedSize: expectedSize,
+        cancel: cancel,
+        onProgress: onProgress,
+        write: (bytes) => pending = output.writeFrom(bytes),
+      );
+      return result;
+    } finally {
+      try {
+        await pending;
+      } finally {
+        await output.close();
+      }
+    }
+  }
+
+  Future<Result<FetchResult, FetchFailure>> _get(
+    Uri uri,
+    NetPolicy policy, {
+    AddressKind? catalogKind,
+    int? maxBytes,
+    int? expectedSize,
+    CancelToken? cancel,
+    void Function(int received, int? total)? onProgress,
+    Future<void> Function(List<int>)? write,
   }) {
     final cap = maxBytes != null && maxBytes < policy.maxBytes
         ? maxBytes
@@ -90,10 +149,23 @@ class HttpFetcher {
       call.stop();
     }
 
-    final timer = Timer(_totalLimit, () => abort(FetchFailureKind.timeout));
+    final idle = policy == NetPolicy.dictionary;
+    Timer deadline(Duration limit) =>
+        Timer(limit, () => abort(FetchFailureKind.timeout));
+    final timer = deadline(idle ? _dictionaryLimit : _totalLimit);
+    var idleTimer = idle ? deadline(_idleLimit) : null;
+    void progress(int count, int? total) {
+      if (result.isCompleted) return;
+      if (idle) {
+        idleTimer?.cancel();
+        idleTimer = deadline(_idleLimit);
+      }
+      onProgress?.call(count, total);
+    }
+
     final unlisten = cancel?.listen(() => abort(FetchFailureKind.cancelled));
     if (!result.isCompleted) {
-      _follow(call, uri, cap, expectedSize, onProgress).then(
+      _follow(call, uri, cap, expectedSize, progress, write).then(
         (ok) {
           if (!result.isCompleted) result.complete(Ok(ok));
         },
@@ -104,6 +176,7 @@ class HttpFetcher {
     }
     return result.future.whenComplete(() {
       timer.cancel();
+      idleTimer?.cancel();
       unlisten?.call();
       call.stop();
     });
@@ -115,6 +188,7 @@ class HttpFetcher {
     int cap,
     int? expectedSize,
     void Function(int received, int? total)? onProgress,
+    Future<void> Function(List<int>)? write,
   ) async {
     var url = start;
     for (var redirects = 0; ; redirects++) {
@@ -146,6 +220,7 @@ class HttpFetcher {
       final bytes = await readCappedBody(
         response,
         cap,
+        write: write,
         ensureActive: call.ensureActive,
         total: expectedSize,
         onProgress: onProgress,

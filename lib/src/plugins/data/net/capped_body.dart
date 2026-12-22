@@ -1,13 +1,10 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../../../platform/data/limited_http_body.dart';
 import '../../domain/net/fetch_failure.dart';
 
-/// Closes the connection without reading the body.
-Future<void> discardBody(HttpClientResponse response) async {
-  final sub = response.listen((_) {}, onError: (_) {});
-  await sub.cancel();
-}
+export '../../../platform/data/limited_http_body.dart' show discardBody;
 
 /// Reads the body of [response]. Stops and closes the connection once
 /// [maxBytes] is passed (by the declared length, or as soon as one byte more
@@ -19,24 +16,29 @@ Future<Uint8List> readCappedBody(
   HttpClientResponse response,
   int maxBytes, {
   required void Function() ensureActive,
+  Future<void> Function(List<int>)? write,
   int? total,
   void Function(int received, int? total)? onProgress,
 }) async {
   final declared = response.contentLength;
-  if (declared > maxBytes) {
-    await discardBody(response);
-    throw const FetchFailure(FetchFailureKind.tooLarge);
-  }
+  final body = limitedHttpBody(
+    response,
+    maxBytes,
+    const FetchFailure(FetchFailureKind.tooLarge),
+  );
   final knownTotal = total ?? (declared >= 0 ? declared : null);
   final out = BytesBuilder(copy: false);
+  var received = 0;
   // Leaving the loop cancels the subscription and closes the connection.
-  await for (final chunk in response) {
+  await for (final chunk in body) {
     ensureActive();
-    out.add(chunk);
-    if (out.length > maxBytes) {
-      throw const FetchFailure(FetchFailureKind.tooLarge);
+    received += chunk.length;
+    if (write == null) {
+      out.add(chunk);
+    } else {
+      await write(chunk);
     }
-    onProgress?.call(out.length, knownTotal);
+    onProgress?.call(received, knownTotal);
   }
   return out.takeBytes();
 }

@@ -32,10 +32,11 @@ class RomanizerNative implements Romanizer {
       return ReadingBatch.empty;
     }
 
-    if (lang == ReadingLang.zh) {
-      return ReadingBatch.empty;
-    }
-    final nativeLang = lang == ReadingLang.ja ? TextLangDto.ja : TextLangDto.ko;
+    final nativeLang = switch (lang) {
+      ReadingLang.ja => TextLangDto.ja,
+      ReadingLang.zh => TextLangDto.zh,
+      ReadingLang.ko => TextLangDto.ko,
+    };
 
     // Deduplicate lines while preserving order so repeated chorus lines are
     // romanized once.

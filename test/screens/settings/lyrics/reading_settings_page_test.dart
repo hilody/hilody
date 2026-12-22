@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/domain/stored_data.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
-import 'package:hilody/src/text/data/fake_dict_catalog.dart';
+
+import '../../../text/data/fake_dict_catalog.dart';
+
 import 'package:hilody/src/text/domain/dict_status.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
 import 'package:hilody/src/text/state/text_providers.dart';
@@ -21,6 +23,7 @@ class _Cache implements StoredData {
 }
 
 class _Catalog extends FakeDictCatalog {
+  _Catalog() : super(const {});
   final actions = <String>[];
   @override
   Future<void> download(ReadingLang lang) async {
@@ -48,7 +51,7 @@ Future<SettingsHarness> _open(
   textScale: scale,
   overrides: [
     readingCacheProvider.overrideWithValue(_Cache()),
-    if (catalog != null) dictCatalogProvider.overrideWithValue(catalog),
+    dictCatalogProvider.overrideWithValue(catalog ?? _Catalog()),
     dictStatusProvider.overrideWith(
       (ref, lang) => Stream.value(lang == ReadingLang.ja ? ja : zh),
     ),

@@ -4,7 +4,6 @@ import '../../../database/state/database_providers.dart';
 import '../../../foundation/domain/stored_data.dart';
 import '../../../foundation/async/cancel_token.dart';
 import '../../../media/domain/track_id.dart';
-import '../../../text/data/fake_dict_catalog.dart';
 import '../../../text/domain/dict_status.dart';
 import '../../../text/domain/inline_readings.dart';
 import '../../../text/domain/line_reading.dart';
@@ -82,10 +81,7 @@ final playingLyricsReadingProvider =
 /// [key.lyrics], or `null` when no prompt should appear.
 final lyricsDictPromptProvider = Provider.autoDispose
     .family<ReadingLang?, LyricsReadingKey>((ref, key) {
-      // shortcut: hide the download prompt while dictCatalogProvider still
-      // points to FakeDictCatalog so dev builds never show a no-op [Tải]
-      // button. Phase 3 replaces dictCatalogProvider with the real catalog.
-      if (ref.watch(dictCatalogProvider) is FakeDictCatalog) return null;
+      if (!ref.watch(dictionariesPublishedProvider)) return null;
 
       final uniqueLines = _uniqueTrimmedLines(key.lyrics);
       if (uniqueLines.isEmpty) return null;
