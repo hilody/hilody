@@ -580,4 +580,23 @@ void main() {
     expect(panel.bottom, lessThanOrEqualTo(390 - 24));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a cutout at the side: the panel keeps clear of it', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(800, 390));
+    tester.view.viewPadding = const FakeViewPadding(left: 48);
+    addTearDown(tester.view.resetViewPadding);
+    await tester.pumpWidget(
+      host(
+        _Opener(
+          onResult: (_) {},
+          firstLabel: 'A rather long criterion name',
+          align: Alignment.topLeft,
+        ),
+      ),
+    );
+    await _open(tester);
+    expect(tester.getRect(_panel()).left, greaterThanOrEqualTo(48));
+  });
 }

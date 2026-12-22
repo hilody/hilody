@@ -104,10 +104,12 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
 
   double get _top => math.max(KSpace.x4, system.top + KSpace.x1);
   double get _bottom => math.max(KSpace.x4, system.bottom + KSpace.x1);
+  double get _left => math.max(KSpace.x4, system.left + KSpace.x1);
+  double get _right => math.max(KSpace.x4, system.right + KSpace.x1);
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
-    final maxWidth = math.max(0.0, constraints.maxWidth - 2 * KSpace.x4);
+    final maxWidth = math.max(0.0, constraints.maxWidth - _left - _right);
     return BoxConstraints(
       minWidth: math.min(KLayout.dropdownMinWidth, maxWidth),
       maxWidth: math.min(KLayout.dropdownMaxWidth, maxWidth),
@@ -135,16 +137,17 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
     }
     // A window smaller than the margins (being resized) must not turn a
     // clamp's bounds round.
-    final edgeX = math.min(KSpace.x4, size.width / 2);
+    final left = math.min(_left, size.width / 2);
+    final right = math.min(_right, size.width / 2);
     final top = math.min(_top, size.height / 2);
     final bottom = math.min(_bottom, size.height / 2);
-    final maxX = math.max(edgeX, size.width - childSize.width - edgeX);
-    final x = (rect.center.dx - childSize.width / 2).clamp(edgeX, maxX);
+    final maxX = math.max(left, size.width - childSize.width - right);
+    final x = (rect.center.dx - childSize.width / 2).clamp(left, maxX);
     final below = rect.bottom + KSpace.x1;
     // The anchor was read at open time: the window may have shrunk since.
     final maxY = math.max(top, size.height - childSize.height - bottom);
     final y = below + childSize.height <= size.height - bottom
-        ? below
+        ? math.max(below, top)
         : (rect.top - KSpace.x1 - childSize.height).clamp(top, maxY);
     return Offset(x.toDouble(), y.toDouble());
   }

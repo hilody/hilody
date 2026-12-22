@@ -69,9 +69,8 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
   /// query; once shown, the page keeps its data while another page covers it.
   bool _shown = false;
 
-  /// The on-screen keyboard is up. Read from the view: the shell's scaffold
-  /// takes the inset away from its body.
-  bool _keyboard = false;
+  /// The filter field is typed in with the on-screen keyboard up.
+  bool _typing = false;
 
   @override
   void initState() {
@@ -79,6 +78,7 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
     WidgetsBinding.instance.addObserver(this);
     _shortcut.attach();
     _filterState.addListener(_onFilterChanged);
+    _fieldScope.addListener(_syncTyping);
   }
 
   @override
@@ -96,9 +96,15 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
   }
 
   @override
-  void didChangeMetrics() {
-    final keyboard = View.of(context).viewInsets.bottom > 0;
-    if (keyboard != _keyboard) setState(() => _keyboard = keyboard);
+  void didChangeMetrics() => _syncTyping();
+
+  /// The inset is read from the view: the shell's scaffold takes it away from
+  /// its body.
+  void _syncTyping() {
+    if (!mounted) return;
+    final typing =
+        _fieldScope.hasFocus && View.of(context).viewInsets.bottom > 0;
+    if (typing != _typing) setState(() => _typing = typing);
   }
 
   /// Opens the create dialog; the FAB menu closes first.
@@ -173,7 +179,7 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
       child: KFabMenu(
         controller: _fab,
         // While typing it would cover the field's ✕ at large text sizes.
-        hidden: filterOpen && _keyboard,
+        hidden: filterOpen && _typing,
         openTooltip: l10n.playlistFabOpen,
         closeTooltip: l10n.playlistFabClose,
         items: [

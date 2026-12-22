@@ -35,6 +35,7 @@ import 'package:material_ui/material_ui.dart'
         ListView,
         Locale,
         Material,
+        ModalRoute,
         MaterialApp,
         Scaffold,
         TextButton,
@@ -387,23 +388,31 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('Back right after Add, before the next frame, closes nothing', (
-      tester,
-    ) async {
-      final gate = Completer<void>();
-      final ops = FakeStoreOps()..addGate = gate.future;
-      await pumpPlugins(tester, _fixture(ops: ops), location: _path);
-      await _openAdd(tester);
-      await tester.enterText(find.byType(TextField), 'https://a.example/p');
-      await tester.pump();
-      await tester.tap(_addButton);
-      await tester.binding.handlePopRoute();
-      await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(TextField), findsOneWidget);
-      gate.complete();
-      await tester.pumpAndSettle();
-      expect(find.byType(RepositoriesPage), findsOneWidget);
-    });
+    for (final (name, close) in <(String, Future<void> Function(WidgetTester))>[
+      ('Back', (t) => t.binding.handlePopRoute()),
+      ('Cancel', (t) => t.tap(find.widgetWithText(TextButton, 'Cancel'))),
+    ]) {
+      testWidgets('$name right after Add, before the next frame, closes '
+          'nothing', (tester) async {
+        final gate = Completer<void>();
+        final ops = FakeStoreOps()..addGate = gate.future;
+        await pumpPlugins(tester, _fixture(ops: ops), location: _path);
+        await _openAdd(tester);
+        await tester.enterText(find.byType(TextField), 'https://a.example/p');
+        await tester.pump();
+        await tester.tap(_addButton);
+        await close(tester);
+        final route = ModalRoute.of(tester.element(find.byType(TextField)))!;
+        expect(route.isCurrent, isTrue);
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Added Nhạc Việt Plugins · 6 plugins'),
+          findsOneWidget,
+        );
+        expect(find.byType(RepositoriesPage), findsOneWidget);
+      });
+    }
 
     testWidgets('success closes and says what was added', (tester) async {
       final ops = FakeStoreOps();

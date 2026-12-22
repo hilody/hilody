@@ -194,11 +194,18 @@ void main() {
         expect(plus, findsOneWidget, reason: 'no filter is open');
         await keyboard(0);
         await t.tap(byIconButton(l10n.libraryFilter));
-        await t.pump();
+        await t.pumpAndSettle();
         expect(plus, findsOneWidget);
         await keyboard(300);
         expect(plus, findsNothing);
         await keyboard(0);
+        expect(plus, findsOneWidget);
+
+        // The keyboard of another field (a dialog over the page) hides nothing.
+        await keyboard(300);
+        FocusManager.instance.primaryFocus!.unfocus();
+        await t.pump();
+        await t.pump();
         expect(plus, findsOneWidget);
       },
     );

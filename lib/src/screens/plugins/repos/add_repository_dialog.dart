@@ -124,7 +124,7 @@ class _AddDialogState extends ConsumerState<_AddRepositoryDialog>
         ),
         actions: [
           TextButton(
-            onPressed: loading ? null : () => Navigator.of(context).pop(),
+            onPressed: loading ? null : () => Navigator.of(context).maybePop(),
             child: Text(l10n.pluginsCancel),
           ),
           ListenableBuilder(
