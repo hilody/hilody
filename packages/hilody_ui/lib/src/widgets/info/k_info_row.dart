@@ -139,11 +139,12 @@ class _KInfoRowState extends State<KInfoRow> {
     );
     final showButton = copyable && _hover;
     final edit = widget.edit;
-    // With an edit button the row aligns to the top, so that the first line
-    // of the value sits in the middle of the button's target.
+    // With an edit button the row aligns to the top, the first line of the
+    // value where a one-line row without a button has it. The bottom padding
+    // goes with the text, so the button does not make the row taller.
     final target = desktop ? 40.0 : KLayout.minTarget;
     final line = MediaQuery.textScalerOf(context).scale(20);
-    final top = math.max(KSpace.x2, (target - line) / 2);
+    final top = math.max(KSpace.x2, (KLayout.minTarget - line) / 2);
     Widget atFirstLine(double height, double offset, Widget child) =>
         edit == null
         ? child
@@ -178,7 +179,6 @@ class _KInfoRowState extends State<KInfoRow> {
               : EdgeInsets.only(
                   left: KSpace.x4,
                   right: desktop ? KSpace.x2 : KSpace.x1,
-                  bottom: KSpace.x2,
                 ),
           child: Opacity(
             opacity: widget.soon != null ? 0.5 : 1,
@@ -189,7 +189,9 @@ class _KInfoRowState extends State<KInfoRow> {
               children: [
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(top: edit == null ? 0 : top),
+                    padding: edit == null
+                        ? EdgeInsets.zero
+                        : EdgeInsets.only(top: top, bottom: KSpace.x2),
                     child: Semantics(
                       container: true,
                       label: spoken == null ? null : '${widget.label}: $spoken',
