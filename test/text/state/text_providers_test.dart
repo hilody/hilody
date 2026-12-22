@@ -18,17 +18,24 @@ void main() {
     late ProviderContainer container;
     late Directory data;
     late List<String> bridge;
+    late bool loadFails;
 
     setUp(() async {
       final root = await Directory.systemTemp.createTemp();
       addTearDown(() => root.delete(recursive: true));
       data = TestAppPaths.single(root).dataDir;
       bridge = [];
+      loadFails = false;
       container = ProviderContainer(
         overrides: [
           appPathsProvider.overrideWithValue(TestAppPaths.single(root)),
           dictNativeProvider.overrideWithValue((
-            loaders: {ReadingLang.ja: (_) async => bridge.add('load')},
+            loaders: {
+              ReadingLang.ja: (_) async {
+                bridge.add('load');
+                if (loadFails) throw StateError('corrupt');
+              },
+            },
             unload: (_) async => bridge.add('unload'),
           )),
         ],
@@ -83,6 +90,17 @@ void main() {
       // The catalog already sees the marker; the engine must not load over it.
       await engine.read(ReadingLang.ja, () async {});
       expect(bridge, isEmpty);
+      expect(
+        catalog.statusOf(ReadingLang.ja),
+        const DictError(DictErrorKind.loadFailed),
+      );
+    });
+
+    test('a load the engine refuses reaches the catalog', () async {
+      install();
+      loadFails = true;
+      final catalog = container.read(dictCatalogProvider);
+      await container.read(dictEngineProvider).read(ReadingLang.ja, () async {});
       expect(
         catalog.statusOf(ReadingLang.ja),
         const DictError(DictErrorKind.loadFailed),
