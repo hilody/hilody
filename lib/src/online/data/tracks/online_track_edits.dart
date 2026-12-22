@@ -17,7 +17,6 @@ TracksCompanion _albumColumnsOf(TracksCompanion row) => TracksCompanion(
   albumArtistKey: row.albumArtistKey,
   albumBaseTitleKey: row.albumBaseTitleKey,
   albumBaseArtistKey: row.albumBaseArtistKey,
-  mbAlbumId: row.mbAlbumId,
 );
 
 /// [applyCardEdits] cannot tell whether albums of one name are split by their
