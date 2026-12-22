@@ -143,31 +143,31 @@ ChatInputResult buildChatInput({
   final savings = [
     for (final id in elidable) elisionSaving(turns[current], id),
   ];
-  int estimate() {
-    var n = base;
-    for (var i = 0; i < turns.length; i++) {
-      n += sizeOf(i, modes[i]);
-    }
-    for (var k = 0; k < elideCount; k++) {
-      n -= savings[k];
-    }
-    return n;
+  // Kept up to date by the difference of each step: summing every turn again
+  // per step would be quadratic in the length of the chat.
+  var total = base;
+  for (var i = 0; i < turns.length; i++) {
+    total += sizeOf(i, modes[i]);
+  }
+  void setMode(int i, _Mode mode) {
+    total += sizeOf(i, mode) - sizeOf(i, modes[i]);
+    modes[i] = mode;
   }
 
-  bool fits() => estimate() <= limit;
+  bool fits() => total <= limit;
 
   // 1. Flatten the oldest older turns that still carry tool data.
   for (var i = 0; i < current && !fits(); i++) {
-    if (modes[i] == _Mode.whole && turns[i].hasToolData) modes[i] = _Mode.flat;
+    if (modes[i] == _Mode.whole && turns[i].hasToolData) setMode(i, _Mode.flat);
   }
   // 2. Drop the oldest turns, keeping the first user message.
   for (var i = 1; i < current && !fits(); i++) {
-    modes[i] = _Mode.dropped;
+    setMode(i, _Mode.dropped);
   }
-  if (!fits() && current > 0) modes[0] = _Mode.userOnly;
+  if (!fits() && current > 0) setMode(0, _Mode.userOnly);
   // 3. Elide the oldest tool results of the current turn.
   while (!fits() && elideCount < elidable.length) {
-    elideCount++;
+    total -= savings[elideCount++];
   }
 
   input = assemble();

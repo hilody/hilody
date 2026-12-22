@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -42,7 +43,101 @@ List<String> roles(ChatInputResult r) => [
   for (final m in messagesOf(r)) m['role']! as String,
 ];
 
+/// Counts how often a list is walked. A turn's user parts are walked once
+/// each time the turn is turned into wire messages.
+class _WalkedParts extends ListBase<AiPart> {
+  _WalkedParts(this._parts);
+
+  final List<AiPart> _parts;
+  int walks = 0;
+
+  @override
+  Iterator<AiPart> get iterator {
+    walks++;
+    return _parts.iterator;
+  }
+
+  @override
+  int get length => _parts.length;
+  @override
+  set length(int value) => _parts.length = value;
+  @override
+  AiPart operator [](int index) => _parts[index];
+  @override
+  void operator []=(int index, AiPart value) => _parts[index] = value;
+}
+
+/// Two older turns with tool data and a current turn with two results.
+List<HistoryRow> _ladder(List<List<AiPart>> userParts) => [
+  for (var i = 0; i < 3; i++) ...[
+    row(AiMessageRole.user, userParts[i]),
+    ...round('$i', 1, 'a$i ${'.' * 100}', [
+      'r ${'.' * 400}',
+      if (i == 2) 's ${'.' * 400}',
+    ]),
+  ],
+];
+
+/// One word per message: who, its turn texts, `*` with a blob, `-` per
+/// elided result.
+String _shape(ChatInputResult r) {
+  if (r is! ChatInputBuilt) return 'too large';
+  return [
+    for (final m in messagesOf(r))
+      [
+        (m['role']! as String)[0],
+        for (final p in (m['parts']! as List).cast<Map<String, Object?>>())
+          if (p['type'] == 'text') (p['text']! as String).split(' ').first,
+        if (m.containsKey('provider')) '*',
+        if (m['role'] == 'tool')
+          '-' * elidedResultText.allMatches(jsonEncode(m)).length,
+      ].join(),
+  ].join(' ');
+}
+
 void main() {
+  test('trimming flattens, drops, then elides, one step at a time', () {
+    final history = _ladder([
+      for (var i = 0; i < 3; i++) [TextPart('q$i ${'.' * 100}')],
+    ]);
+    final shapes = <String>[];
+    for (var context = 4000; context >= 0; context--) {
+      final shape = _shape(
+        build(history, caps: ChatCapabilities(tools: true, context: context)),
+      );
+      if (shapes.isEmpty || shapes.last != shape) shapes.add(shape);
+    }
+    expect(shapes, [
+      'uq0 aa0* t uq1 aa1* t uq2 aa2* t',
+      'uq0 aa0 uq1 aa1* t uq2 aa2* t',
+      'uq0 aa0 uq1 aa1 uq2 aa2* t',
+      'uq0 aa0 uq2 aa2* t',
+      'uq0q2 aa2* t',
+      'uq0q2 aa2* t-',
+      'uq0q2 aa2* t--',
+      'too large',
+    ]);
+  });
+
+  test('trimming measures each turn once per mode', () {
+    final parts = [
+      for (var i = 0; i < 3; i++) _WalkedParts([TextPart('q$i')]),
+    ];
+    build(
+      _ladder(parts),
+      caps: const ChatCapabilities(tools: true, context: 0),
+    );
+    // The first try and the final request, plus one measure per mode.
+    expect(
+      [for (final p in parts) p.walks],
+      [
+        5, // whole, flat, user only
+        3, // whole, flat (dropped costs nothing and is not sent)
+        3, // whole
+      ],
+    );
+  });
+
   test('a failed round with partial text never ends the request', () {
     final r = build([
       user('q'),
