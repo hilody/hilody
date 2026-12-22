@@ -17,6 +17,7 @@ import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
+import 'package:hilody/src/library/domain/scan/artist_split_rules.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
@@ -25,6 +26,7 @@ import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/state/browse/song_list_providers.dart';
 import 'package:hilody/src/playback/data/track_info_rows.dart';
 import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
+import 'package:hilody/src/library/state/scan/read_rules_settings.dart';
 import 'package:hilody/src/library/ui/edit/tag_editor.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1511,6 +1513,24 @@ void main() {
     expect(find.textContaining('“&” does not split'), findsOneWidget);
     await _type(tester, .artist, 'A, B & C');
     expect(find.textContaining('“,” and “&” do not split'), findsOneWidget);
+  });
+
+  testWidgets('a mark inside a longer separator is not said to keep', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(
+      tester,
+      overrides: [
+        currentReadRulesProvider.overrideWithValue(
+          LibraryReadRules(separators: [...defaultArtistSeparators, '&&']),
+        ),
+      ],
+    );
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .artist, 'A && B');
+    expect(find.text('Shows as 2 artists'), findsOneWidget);
+    expect(find.textContaining('does not split'), findsNothing);
   });
 
   testWidgets('a field in error says so to a screen reader', (tester) async {

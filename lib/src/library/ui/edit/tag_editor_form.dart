@@ -324,11 +324,14 @@ class TagForm extends ConsumerWidget {
       for (final n in artistsForRow([raw], rules: split)) n.name,
     ];
     // Only the marks the running rules really leave alone are explained.
+    // A longer separator ("&&") can use a mark that splits nothing alone.
+    final used = split.segments(raw).where((s) => s.separator).toList();
     final kept = [
       if (!genre)
         for (final mark in [',', '&'])
           if (raw.contains(mark) &&
-              !split.segments('a $mark b').any((s) => s.separator))
+              !split.segments('a $mark b').any((s) => s.separator) &&
+              !used.any((s) => s.text.contains(mark)))
             mark,
     ];
     final odd = kept.isNotEmpty;
