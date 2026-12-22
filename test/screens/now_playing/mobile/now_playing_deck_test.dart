@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/media/domain/track_art.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -14,6 +15,7 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/playback/state/up_next_provider.dart';
 import 'package:hilody/src/playback/ui/track_cover.dart';
+import 'package:hilody/src/plugins/data/store/plugin_row_types.dart';
 import 'package:hilody/src/plugins/state/remote_sources_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -43,13 +45,16 @@ Neighbour _known(int id) =>
     KnownNeighbour(QueueItem(entryId: id, trackId: TrackId(id), sortKey: 'a'));
 
 class _World {
-  const _World(this.current, this.next, this.infos);
+  const _World(this.current, this.next, this.infos, [this.failing = const {}]);
 
   final int current;
   final Neighbour next;
 
-  /// A song missing here is still being read.
-  final Map<int, TrackInfo> infos;
+  /// A song missing here is still being read; a null one is gone.
+  final Map<int, TrackInfo?> infos;
+
+  /// Songs whose read fails.
+  final Set<int> failing;
 }
 
 class _Live extends Notifier<_World> {
@@ -83,15 +88,19 @@ class _Deck {
 Future<_Deck> _pump(
   WidgetTester tester, {
   Neighbour? next,
-  Map<int, TrackInfo>? infos,
+  Map<int, TrackInfo?>? infos,
+  Set<int> failing = const {},
+  RemoteSources? sources,
   double inset = 0,
   bool settle = true,
 }) async {
   final world = NotifierProvider<_Live, _World>(
-    () =>
-        _Live(_World(1, next ?? _known(2), infos ?? {1: _shape, 2: _blinding})),
+    () => _Live(
+      _World(1, next ?? _known(2), infos ?? {1: _shape, 2: _blinding}, failing),
+    ),
   );
   final container = ProviderContainer(
+    retry: (_, _) => null,
     overrides: [
       nowPlayingProvider.overrideWith(
         (ref) => Stream.value(
@@ -102,22 +111,35 @@ Future<_Deck> _pump(
         ),
       ),
       trackInfoProvider.overrideWith((ref, id) {
-        final info = ref.watch(world.select((w) => w.infos[id.value]));
-        if (info != null) return Stream.value(info);
+        final (read, info, fails) = ref.watch(
+          world.select(
+            (w) => (
+              w.infos.containsKey(id.value),
+              w.infos[id.value],
+              w.failing.contains(id.value),
+            ),
+          ),
+        );
+        if (fails) return Stream.error(StateError('read failed'));
+        if (read) return Stream.value(info);
         final never = StreamController<TrackInfo?>();
         ref.onDispose(never.close);
         return never.stream;
       }),
       upNextProvider.overrideWith((ref) => ref.watch(world).next),
       remoteSourcesProvider.overrideWithValue(
-        RemoteSources(const {
-          'audius': RemoteSourceEntry(
-            name: 'Audius',
-            live: true,
-            account: null,
-            locked: false,
-          ),
-        }),
+        sources ??
+            RemoteSources(const {
+              'audius': RemoteSourceEntry(
+                name: 'Audius',
+                live: true,
+                account: null,
+                locked: false,
+              ),
+            }),
+      ),
+      streamingPluginRowsProvider.overrideWith(
+        (ref) => StreamController<List<StreamingPluginRow>>().stream,
       ),
     ],
   );
@@ -245,6 +267,80 @@ void main() {
     await deck.set(tester, _World(1, _known(2), {1: _shape, 2: _blinding}));
     expect(find.byType(KSkeletonLine), findsNothing);
     expect(tester.getSize(find.byType(KBottomDeck)), size);
+  });
+
+  testWidgets('a song without an artist shows its title alone', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      infos: {1: _shape, 2: _info(2, 'Blinding Lights', artist: null)},
+    );
+    expect(_shows('Bài tiếp theo, Blinding Lights'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('neither album nor listens: unknown', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      infos: {1: _info(1, 'Perfect', album: null), 2: _blinding},
+    );
+    await _toInfo(tester);
+    expect(_shows('Thông tin bài, Không rõ'), findsOneWidget);
+    handle.dispose();
+  });
+
+  for (final (name, failing, infos) in [
+    ('a failed read', {1, 2}, <int, TrackInfo?>{}),
+    ('a song that is gone', <int>{}, <int, TrackInfo?>{1: null, 2: null}),
+  ]) {
+    testWidgets('$name shows unknown, opens, and recovers', (tester) async {
+      final handle = tester.ensureSemantics();
+      final deck = await _pump(tester, infos: infos, failing: failing);
+      expect(find.byType(KSkeletonLine), findsNothing);
+      expect(_shows('Bài tiếp theo, Không rõ'), findsOneWidget);
+      await tester.tap(find.byType(KPressable));
+      await _toInfo(tester);
+      expect(_shows('Thông tin bài, Không rõ'), findsOneWidget);
+      await tester.tap(find.byType(KPressable));
+      await tester.pumpAndSettle();
+      expect((deck.queue, deck.info), (1, 1));
+      await deck.set(tester, _World(1, _known(2), {1: _shape, 2: _blinding}));
+      expect(_shows('Thông tin bài, Divide · đã nghe 42 lần'), findsOneWidget);
+      handle.dispose();
+    });
+  }
+
+  testWidgets('a plugin whose name is not known: unknown once the sources are '
+      'read', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      infos: {1: _info(1, 'Perfect', plugin: true), 2: _blinding},
+      sources: RemoteSources(const {}),
+    );
+    await _toInfo(tester);
+    expect(_shows('Thông tin bài, Không rõ'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('a plugin song while the sources load: a skeleton', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      infos: {1: _info(1, 'Perfect', plugin: true), 2: _blinding},
+      sources: RemoteSources.unknown,
+      settle: false,
+    );
+    expect(find.byType(KSkeletonLine), findsOneWidget);
+  });
+
+  testWidgets('the next page shows the art of the next song', (tester) async {
+    await _pump(tester);
+    final art = tester.widget<TrackCover>(find.byType(TrackCover)).art;
+    expect(art, TrackArt.of(_blinding));
+    expect(art, isNot(TrackArt.of(_shape)));
   });
 
   testWidgets('a song change keeps the Thông tin page', (tester) async {

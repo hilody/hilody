@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../media/domain/cover_files.dart';
+import '../../../../media/domain/remote_sources.dart';
 import '../../../../media/domain/track_art.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../../playback/domain/queue_neighbours.dart';
@@ -58,32 +59,46 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
     );
   }
 
-  /// Null while the song is not read yet.
+  /// Null only while a read is pending: a failed read or a song that is gone
+  /// reads as unknown.
   String? _infoText(AppLocalizations l10n) {
     final id = ref.watch(nowPlayingProvider.select((n) => n.value?.trackId));
     if (id == null) return null;
-    final (loaded, album, plays, remote) = ref.watch(
+    final (pending, known, album, plays, remote) = ref.watch(
       trackInfoProvider(id).select(
         (a) => (
-          a.hasValue,
+          !a.hasValue && !a.hasError,
+          a.value != null,
           a.value?.album,
           a.value?.playCount ?? 0,
           a.value?.remote,
         ),
       ),
     );
-    if (!loaded) return null;
+    if (pending) return null;
+    if (!known) return l10n.libraryInfoUnknown;
     // The app counts no listens of a plugin's source: its name only.
-    if (remote != null) {
-      return ref.watch(
-        remoteSourcesProvider.select((s) => s.nameOf(remote.installId)),
-      );
-    }
+    if (remote != null) return _sourceName(l10n, remote.installId);
     final parts = [
       if (album != null && album.isNotEmpty) album,
       if (plays > 0) l10n.playbackDeckPlays(plays),
     ];
     return parts.isEmpty ? l10n.libraryInfoUnknown : parts.join(' · ');
+  }
+
+  String? _sourceName(AppLocalizations l10n, String installId) {
+    final (name, unread) = ref.watch(
+      remoteSourcesProvider.select(
+        (s) => (s.nameOf(installId), s == RemoteSources.unknown),
+      ),
+    );
+    if (name != null) return name;
+    // Rows that cannot be read stay unknown for good: no skeleton then.
+    if (unread &&
+        !ref.watch(streamingPluginRowsProvider.select((a) => a.hasError))) {
+      return null;
+    }
+    return l10n.libraryInfoUnknown;
   }
 
   KDeckPage _upNext(AppLocalizations l10n) {
@@ -98,20 +113,28 @@ class _NowPlayingDeckState extends ConsumerState<NowPlayingDeck> {
     return switch (ref.watch(upNextProvider)) {
       NoNeighbour() => page(l10n.playbackNoticeQueueEnd),
       UnknownNeighbour() => page(l10n.playbackDeckReshuffle),
-      KnownNeighbour(:final item) => _song(item.trackId, page),
+      KnownNeighbour(:final item) => _song(l10n, item.trackId, page),
     };
   }
 
   KDeckPage _song(
+    AppLocalizations l10n,
     TrackId id,
     KDeckPage Function(String?, {Widget? cover}) page,
   ) {
-    final (title, artist, art) = ref.watch(
+    final (pending, title, artist, art) = ref.watch(
       trackInfoProvider(id).select(
-        (a) => (a.value?.title, a.value?.artist, TrackArt.ofOrNone(a.value)),
+        (a) => (
+          !a.hasValue && !a.hasError,
+          a.value?.title,
+          a.value?.artist,
+          TrackArt.ofOrNone(a.value),
+        ),
       ),
     );
-    if (title == null) return page(null);
+    if (title == null) {
+      return page(pending ? null : l10n.libraryInfoUnknown);
+    }
     return page(
       artist == null || artist.isEmpty ? title : '$title – $artist',
       cover: TrackCover(
