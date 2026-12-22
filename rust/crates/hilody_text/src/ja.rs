@@ -112,7 +112,6 @@ fn annotate(surface: &str, reading: &str, start: u32) -> Option<Vec<RubyOut>> {
 // IPADIC parts of speech written as one word with what they follow.
 fn attaches(surface: &str, pos: &str, sub: &str, base: &str) -> bool {
     match (pos, sub) {
-        ("助動詞", _) => true,
         ("助詞", "接続助詞") => matches!(surface, "て" | "で" | "ば" | "ちゃ" | "じゃ"),
         ("動詞" | "形容詞" | "名詞", "接尾") => true,
         // Contracted auxiliaries after て, in any of their forms.
@@ -122,6 +121,34 @@ fn attaches(surface: &str, pos: &str, sub: &str, base: &str) -> bool {
         ),
         _ => false,
     }
+}
+
+// What a token's neighbour needs to know about it.
+#[derive(Default)]
+struct Pos {
+    pos: String,
+    sub: String,
+    form: String,
+}
+
+// Whether `token` is written as one word with the `last` one. `kind` is the
+// conjugation type: the copula (特殊・ダ) is a word, the past だ of 読んだ
+// (特殊・タ) is not.
+fn joins(last: &Pos, surface: &str, pos: &str, sub: &str, kind: &str, base: &str) -> bool {
+    if last.pos == "接頭詞" {
+        return surface.chars().any(japanese);
+    }
+    if pos == "助動詞" {
+        return matches!(last.pos.as_str(), "動詞" | "形容詞" | "助動詞")
+            && kind != "特殊・ダ"
+            && !matches!(base, "です" | "らしい" | "べし");
+    }
+    // Compound verbs, numbers, and particles that are part of a form.
+    (last.pos == "動詞" && last.form == "連用形" && pos == "動詞" && base != "ござる")
+        || (last.sub == "数" && sub == "数")
+        || (sub == "並立助詞" && matches!(surface, "たり" | "だり"))
+        || (sub == "接続助詞" && matches!(surface, "ながら" | "つつ" | "たって"))
+        || attaches(surface, pos, sub, base)
 }
 
 // Whether a space goes between the romaji of `prev` and of `next`.
@@ -156,6 +183,7 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
     let mut words = Vec::new();
     let mut cursor = 0;
     let mut offset = 0;
+    let mut last = Pos::default();
     if let Some(engine) = engine {
         for mut token in engine.segment(Cow::Borrowed(line)).ok()? {
             // Preserve any gaps left by the segmenter.
@@ -163,6 +191,7 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
                 let gap = line.get(cursor..token.byte_start)?;
                 words.push((gap, Cow::Borrowed(gap), false, false));
                 offset += utf16_len(gap);
+                last = Pos::default();
             }
             let surface = line.get(token.byte_start..token.byte_end)?;
             let pos = token.get_detail(0).unwrap_or_default().to_owned();
@@ -171,7 +200,10 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
             let base = token.get_detail(6).unwrap_or_default();
             // 歩いてく is split as て + く.
             let teku = base == "く" && sub == "非自立" && after_te;
-            let attach = teku || attaches(surface, &pos, &sub, base);
+            let kind = token.get_detail(4).unwrap_or_default().to_owned();
+            let form = token.get_detail(5).unwrap_or_default().to_owned();
+            let base = token.get_detail(6).unwrap_or_default();
+            let attach = teku || joins(&last, surface, &pos, &sub, &kind, base);
             let particle = pos == "助詞";
             let mut reading = Cow::Borrowed(surface);
             if surface.chars().any(japanese) {
@@ -203,6 +235,7 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
                     reading = Cow::Owned(romaji_input);
                 }
             }
+            last = Pos { pos, sub, form };
             let wa = particle && matches!(surface, "は" | "へ");
             words.push((surface, reading, wa, attach));
             cursor = token.byte_end;
