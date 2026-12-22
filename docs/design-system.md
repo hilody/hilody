@@ -237,6 +237,8 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 | Single or multi choice row / picker | `SelectionRow`, `SelectionRow.media`, `KCheckMark`, `showSelectionPicker`, `showMultiSelectionPicker` |
 | 2-4 always-visible mutually exclusive values | `KSegmented`, `KSegmentedOutlined` |
 | Wrapping filter chips | `KChip`, `KChipLine`, `KChipEditor` |
+| Context or skill chip of a chat message | `KContextChip` (`tone: context` or `skill`) |
+| Suggestions while typing, above a field | `KSuggestionList` inside `KSuggestionAnchor` |
 | Preview card choice (theme, seek style) | `showPreviewCardPicker`, `KSeekStyleCard` |
 | Generic list row / settings rows | `KListRow`, `SetupSection`, `SetupPathRow`, `SetupRowFrame`, `KLockedRow`, `KDependentRows`, `KRevealScope` / `KRevealTarget` |
 | Library media row / grid / shelf | `KMediaCard`, `KMiniMediaRow`, `KGridCard`, `KCollectionGrid`, `KShelf`, `KShelfBlock` |

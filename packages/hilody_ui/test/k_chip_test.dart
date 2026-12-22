@@ -289,21 +289,17 @@ void main() {
         );
         final chip = find.byType(KChip);
         expect(tester.getSize(chip).height, 28);
-        final material = tester.widget<Material>(
-          find.descendant(of: chip, matching: find.byType(Material)),
+        final box = find.descendant(
+          of: chip,
+          matching: find.byType(DecoratedBox),
         );
-        final shape = material.shape! as RoundedRectangleBorder;
+        final outline =
+            (tester.widget<DecoratedBox>(box).decoration as ShapeDecoration);
+        final shape = outline.shape as RoundedRectangleBorder;
         expect(shape.borderRadius, BorderRadius.circular(8));
         expect(shape.side.width, 1);
-        expect(material.type, MaterialType.transparency);
-        expect(
-          tester
-              .getSize(
-                find.descendant(of: chip, matching: find.byType(Material)),
-              )
-              .height,
-          28,
-        );
+        expect(outline.color, isNull);
+        expect(tester.getSize(box).height, 28);
         final style = tester.widget<DefaultTextStyle>(
           find
               .ancestor(
@@ -319,6 +315,30 @@ void main() {
       },
     );
   }
+
+  testWidgets('a token has one tap handler, and its corners react', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      host(
+        Center(
+          child: KChip.token(label: const Text('{title}'), onTap: () => taps++),
+        ),
+      ),
+    );
+    final handlers = find.descendant(
+      of: find.byType(KChip),
+      matching: find.byWidgetPredicate(
+        (w) => w is GestureDetector && w.onTap != null,
+      ),
+    );
+    expect(handlers, findsOneWidget);
+    final box = tester.getRect(find.byType(KChip));
+    await tester.tapAt(box.topLeft + const Offset(0.5, 0.5));
+    await tester.tapAt(box.bottomRight - const Offset(0.5, 0.5));
+    expect(taps, 2);
+  });
 }
 
 void _noop() {}

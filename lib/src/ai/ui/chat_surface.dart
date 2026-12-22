@@ -89,13 +89,17 @@ class _ChatSurfaceState extends ConsumerState<ChatSurface> {
     // The no-plugin guide has no composer (nothing to send through).
     final guide =
         messages != null && !hasMessages && plugins != null && plugins.isEmpty;
-    return Column(
-      children: [
-        const ChatSuggestionsSync(),
-        Expanded(child: historyOpen ? const ChatHistoryPage() : _body()),
-        if (!historyOpen && id != null && !guide)
-          Composer(showPromptChips: hasMessages),
-      ],
+    // The lists of the composer float in this overlay: inside the chat, never
+    // over the rest of the app.
+    return Overlay.wrap(
+      child: Column(
+        children: [
+          const ChatSuggestionsSync(),
+          Expanded(child: historyOpen ? const ChatHistoryPage() : _body()),
+          if (!historyOpen && id != null && !guide)
+            Composer(showPromptChips: hasMessages),
+        ],
+      ),
     );
   }
 
