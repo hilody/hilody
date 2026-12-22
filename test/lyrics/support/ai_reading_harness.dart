@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:flutter_test/flutter_test.dart' show TestWidgetsFlutterBinding, pumpEventQueue;
+import 'package:flutter_test/flutter_test.dart'
+    show TestWidgetsFlutterBinding, pumpEventQueue;
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';

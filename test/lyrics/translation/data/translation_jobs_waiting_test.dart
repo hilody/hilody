@@ -124,87 +124,84 @@ void main() {
     ('dropped: nothing is sent', null),
     ('without the language: nothing is sent', ['ko']),
   ]) {
-    test(
-      'an update while the run waits for a slot, romanize $name',
-      () async {
-        final keeps = languages?.contains('ja') ?? false;
-        Map<String, Object?> manifest(int version, List<String>? romanize) =>
-            translateManifest((json) {
-              final meta = json['metadata']! as Map;
-              meta['name'] = 'Reader';
-              meta['type'] = 'ai-translate';
-              meta['version'] = version;
-              json['script'] = {
-                'translate': 'translate.js',
-                'romanize': 'romanize.js',
-              };
-              if (romanize != null) {
-                json['romanize'] = {'languages': romanize};
-              }
-              json['config'] = {
-                for (final key in ['model', 'style'])
-                  key: {
-                    'title': key,
-                    'mode': 'select',
-                    'custom': true,
-                    'required': true,
-                    'options': [
-                      {'value': 'm', 'title': 'M'},
-                    ],
-                    'default': 'm',
-                  },
-                'customInstruction': {'title': 'Note', 'mode': 'input'},
-              };
-            });
-        const scripts = {
-          'src/translate.js': 'function execute(i) { return []; }',
-          'src/romanize.js': 'function execute(i) { return []; }',
-        };
-        await r.install(manifest: manifest(1, ['ja']), extra: scripts);
-        final reader = fileInstallId('Reader', '');
-        final readerKey = (hash: 'h', installId: reader, target: 'ja');
-        final reading = TranslationJobs(
-          runner: TranslateRunner(
-            r.runner,
-            r.pauses,
-            script: const RomanizeScript(),
-          ),
-          cache: store,
-          services: PluginTranslationServices(
-            rows: h.rows,
-            config: h.config,
-            reading: true,
-          ),
-          mayRun: (_, _) => true,
-          now: () => 1,
-          onChange: () {},
+    test('an update while the run waits for a slot, romanize $name', () async {
+      final keeps = languages?.contains('ja') ?? false;
+      Map<String, Object?> manifest(int version, List<String>? romanize) =>
+          translateManifest((json) {
+            final meta = json['metadata']! as Map;
+            meta['name'] = 'Reader';
+            meta['type'] = 'ai-translate';
+            meta['version'] = version;
+            json['script'] = {
+              'translate': 'translate.js',
+              'romanize': 'romanize.js',
+            };
+            if (romanize != null) {
+              json['romanize'] = {'languages': romanize};
+            }
+            json['config'] = {
+              for (final key in ['model', 'style'])
+                key: {
+                  'title': key,
+                  'mode': 'select',
+                  'custom': true,
+                  'required': true,
+                  'options': [
+                    {'value': 'm', 'title': 'M'},
+                  ],
+                  'default': 'm',
+                },
+              'customInstruction': {'title': 'Note', 'mode': 'input'},
+            };
+          });
+      const scripts = {
+        'src/translate.js': 'function execute(i) { return []; }',
+        'src/romanize.js': 'function execute(i) { return []; }',
+      };
+      await r.install(manifest: manifest(1, ['ja']), extra: scripts);
+      final reader = fileInstallId('Reader', '');
+      final readerKey = (hash: 'h', installId: reader, target: 'ja');
+      final reading = TranslationJobs(
+        runner: TranslateRunner(
+          r.runner,
+          r.pauses,
+          script: const RomanizeScript(),
+        ),
+        cache: store,
+        services: PluginTranslationServices(
+          rows: h.rows,
+          config: h.config,
+          reading: true,
+        ),
+        mayRun: (_, _) => true,
+        now: () => 1,
+        onChange: () {},
+      );
+      addTearDown(reading.dispose);
+      final blocker = r.runner.run(
+        runRequest(installId: id, script: 'translate'),
+      );
+      await until(() => running.length == 1);
+      reading.request(readerKey, const JobRequest(lines: ['夜']), view);
+      await until(() => r.admission.waiting == 1);
+      await r.install(manifest: manifest(2, languages), extra: scripts);
+      answer();
+      await blocker;
+      await reading.whenIdle();
+      expect(running, hasLength(keeps ? 2 : 1));
+      expect(r.admission.inUse, 0);
+      if (!keeps) {
+        expect(
+          reading.statuses[readerKey],
+          languages == null
+              ? const JobFailed(TranslationFailure.pluginGone())
+              : const JobFailed(
+                  TranslationFailure.unsupportedLanguage('ja'),
+                  version: 2,
+                ),
         );
-        addTearDown(reading.dispose);
-        final blocker = r.runner.run(
-          runRequest(installId: id, script: 'translate'),
-        );
-        await until(() => running.length == 1);
-        reading.request(readerKey, const JobRequest(lines: ['夜']), view);
-        await until(() => r.admission.waiting == 1);
-        await r.install(manifest: manifest(2, languages), extra: scripts);
-        answer();
-        await blocker;
-        await reading.whenIdle();
-        expect(running, hasLength(keeps ? 2 : 1));
-        expect(r.admission.inUse, 0);
-        if (!keeps) {
-          expect(
-            reading.statuses[readerKey],
-            languages == null
-                ? const JobFailed(TranslationFailure.pluginGone())
-                : const JobFailed(
-                    TranslationFailure.unsupportedLanguage('ja'),
-                    version: 2,
-                  ),
-          );
-        }
-      },
-    );
+      }
+    });
   }
 
   test('a reinstall while the run waits for a slot: nothing is sent', () async {

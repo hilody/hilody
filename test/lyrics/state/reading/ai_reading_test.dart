@@ -17,7 +17,6 @@ import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
-import 'package:hilody/src/plugins/state/plugin_page_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../support/ai_reading_harness.dart';
@@ -263,20 +262,23 @@ void main() {
       expect(sub.read().map.keys, _lines);
     });
 
-    test('a retry the user asked for finishes though the lyrics close', () async {
-      final (_, view) = await inFlight();
-      hand.answer((_) => const RunOk('not json'));
-      await t.settle();
-      t.c.read(trackAiReadingProvider(id).notifier).retry();
-      await t.settle();
-      view.close();
-      await t.settle();
-      hand.answer(romanized);
-      await t.settle();
-      hand.answer(romanized);
-      await t.settle();
-      expect(t.runs, hasLength(3));
-    });
+    test(
+      'a retry the user asked for finishes though the lyrics close',
+      () async {
+        final (_, view) = await inFlight();
+        hand.answer((_) => const RunOk('not json'));
+        await t.settle();
+        t.c.read(trackAiReadingProvider(id).notifier).retry();
+        await t.settle();
+        view.close();
+        await t.settle();
+        hand.answer(romanized);
+        await t.settle();
+        hand.answer(romanized);
+        await t.settle();
+        expect(t.runs, hasLength(3));
+      },
+    );
   });
 
   for (final input in ['the choices of the song', 'the plugin list']) {
@@ -527,34 +529,37 @@ void main() {
     });
 
     for (final midRun in [false, true]) {
-      test('reinstalled and chosen again, ${midRun ? 'mid run' : 'after a '
-          'failure'}: it runs without a retry', () async {
-        final small = await t.install(3, maxLines: 10);
-        await t.useAi(small);
-        t.show(id, _long);
-        final hand = HandRuns();
-        t.h.runner.on(small.installId, 'romanize', hand.call);
-        final sub = watch();
-        t.open(id);
-        await t.run();
-        if (!midRun) {
-          hand.answer((_) => const RunOk('not json'));
-          await t.settle();
-        }
-        await t.c.read(pluginRowsProvider).remove(small.installId);
-        final again = await t.install(3, maxLines: 10);
-        t.h.runner.on(small.installId, 'romanize', (r, _) => romanized(r));
-        await t.useAi(again);
-        await t.run();
-        if (midRun) {
-          hand.answer(romanized);
+      test(
+        'reinstalled and chosen again, ${midRun ? 'mid run' : 'after a '
+                  'failure'}: it runs without a retry',
+        () async {
+          final small = await t.install(3, maxLines: 10);
+          await t.useAi(small);
+          t.show(id, _long);
+          final hand = HandRuns();
+          t.h.runner.on(small.installId, 'romanize', hand.call);
+          final sub = watch();
+          t.open(id);
           await t.run();
-        }
-        expect(sub.read().map.keys, _long);
-        // The old install's chunk, then the new one's two: it was planned
-        // while the old chunk was still in flight.
-        expect(t.runs, hasLength(3));
-      });
+          if (!midRun) {
+            hand.answer((_) => const RunOk('not json'));
+            await t.settle();
+          }
+          await t.c.read(pluginRowsProvider).remove(small.installId);
+          final again = await t.install(3, maxLines: 10);
+          t.h.runner.on(small.installId, 'romanize', (r, _) => romanized(r));
+          await t.useAi(again);
+          await t.run();
+          if (midRun) {
+            hand.answer(romanized);
+            await t.run();
+          }
+          expect(sub.read().map.keys, _long);
+          // The old install's chunk, then the new one's two: it was planned
+          // while the old chunk was still in flight.
+          expect(t.runs, hasLength(3));
+        },
+      );
     }
 
     test('a failure does not try again by itself', () async {
@@ -631,19 +636,22 @@ void main() {
       expect(row.linesJson, contains(aiText(_long.first)));
     });
 
-    test('a cleared cache then another model only reads as differing', () async {
-      final sub = watch();
-      t.open(id);
-      await t.run();
-      await t.db.delete(t.db.lyricsReadings).go();
-      await t.c
-          .read(pluginConfigStoreProvider)
-          .addCustomChoice(plugin.installId, 'model', 'm2');
-      await t.run();
-      expect(t.runs, hasLength(1));
-      expect(sub.read().settingsDiffer, isTrue);
-      expect(sub.read().map.keys, _lines);
-    });
+    test(
+      'a cleared cache then another model only reads as differing',
+      () async {
+        final sub = watch();
+        t.open(id);
+        await t.run();
+        await t.db.delete(t.db.lyricsReadings).go();
+        await t.c
+            .read(pluginConfigStoreProvider)
+            .addCustomChoice(plugin.installId, 'model', 'm2');
+        await t.run();
+        expect(t.runs, hasLength(1));
+        expect(sub.read().settingsDiffer, isTrue);
+        expect(sub.read().map.keys, _lines);
+      },
+    );
 
     test('a cleared cache then a new style or size asks nothing', () async {
       watch();

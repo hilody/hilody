@@ -150,14 +150,13 @@ final aiReadingPlanProvider = Provider.autoDispose
       final lyrics = shown.lyrics;
       // Waited for even without Han: a Cantonese song is never sent.
       final facts = ref.watch(
-        lyricsFactsProvider(id)
-            .select(
-              (f) => (
-                ready: f.hasValue,
-                fresh: !f.isLoading && !f.hasError,
-                tag: f.value?.languageTag,
-              ),
-            ),
+        lyricsFactsProvider(id).select(
+          (f) => (
+            ready: f.hasValue,
+            fresh: !f.isLoading && !f.hasError,
+            tag: f.value?.languageTag,
+          ),
+        ),
       );
       if (!facts.ready) return null;
       if (effectiveReadingTag(facts.tag, lyrics) == 'yue') return null;
@@ -236,9 +235,7 @@ class ReadingJobsNotifier extends TranslationJobsNotifier {
       return true;
     }
     return ref.read(appShownProvider) &&
-        ref
-            .read(openLyricsProvider)
-            .any((id) => planFor(id)?.settled ?? false);
+        ref.read(openLyricsProvider).any((id) => planFor(id)?.settled ?? false);
   }
 
   @override
@@ -384,7 +381,10 @@ class TrackAiReading extends TrackTranslation {
     final shown = state;
     try {
       final snap = await services.snapshot(service);
-      if (snap == null || !ref.mounted || state != shown || readPlan() != plan) {
+      if (snap == null ||
+          !ref.mounted ||
+          state != shown ||
+          readPlan() != plan) {
         return;
       }
       showOnly(
