@@ -525,6 +525,38 @@ void main() {
       expect((await row(a)).year, 1999);
     });
 
+    for (final (state, sql, follows) in [
+      ('missing', "status = 'missing', missing_since = 5", false),
+      ('a hidden duplicate', 'dup_hidden = 1', false),
+      ('excluded', 'excluded_at = 5', true),
+      ('removed', "status = 'hidden'", true),
+    ]) {
+      test('covers and a song that is $state', () async {
+        final ids = [
+          for (final n in ['1', '2', '3']) await add('d/$n.flac', song(n)),
+        ];
+        await passes();
+        final old = keyOf(await row(ids.first));
+        await cover(old);
+        final artist = ArtistKey('a').encode();
+        await setCustomCover(db, CustomCoverKinds.artist, artist, 'art');
+        await db.customUpdate(
+          'UPDATE tracks SET $sql WHERE id = ${ids.last}',
+          updates: {db.tracks},
+        );
+        final result = await service().save([
+          for (final id in ids.take(2)) op(id, {F.album: 'New', F.artist: 'Z'}),
+        ]);
+        expect(result.albumCoversMoved.keys, follows ? [old] : isEmpty);
+        expect(await coverOf(old), follows ? isNull : isNotNull);
+        expect(result.artistCoversMoved.keys, follows ? hasLength(1) : isEmpty);
+        expect(
+          await customCoverKey(db, CustomCoverKinds.artist, artist),
+          follows ? isNull : 'art',
+        );
+      });
+    }
+
     test('grouping by year and without album artists', () async {
       final a = await add('d/1.flac', song('1', year: 2000));
       final b = await add('e/2.flac', song('2', artist: 'B', year: 2000));

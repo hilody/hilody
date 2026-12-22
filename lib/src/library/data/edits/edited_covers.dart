@@ -5,6 +5,14 @@ import '../../../database/database.dart';
 import '../../../media/domain/library_keys.dart';
 import 'track_rebuilder.dart';
 
+/// Songs that still use their album and artist keys: the ones in the Library,
+/// files that are missing and duplicates hidden for now. Excluded and removed
+/// files and online songs outside the Library do not count.
+String _keepsKeys(String t) =>
+    "$t.excluded_at IS NULL AND ($t.status IN ('${TrackStatus.present}', "
+    "'${TrackStatus.missing}') OR ($t.status = '${TrackStatus.remote}' "
+    'AND $t.in_library = 1))';
+
 /// The names of a song that open an artist page and so can carry a cover.
 const _artistTables = [
   TrackNameTable.artists,
@@ -21,8 +29,8 @@ Future<Map<int, AlbumKey>> _albumKeys(
   for (final part in values.slices(500)) {
     final rows = await db
         .customSelect(
-          'SELECT id, album_artist_key, album_title_key FROM tracks '
-          'WHERE +lib = 1 AND album_title_key IS NOT NULL '
+          'SELECT id, album_artist_key, album_title_key FROM tracks t '
+          'WHERE ${_keepsKeys('t')} AND album_title_key IS NOT NULL '
           'AND $column IN (${List.filled(part.length, '?').join(', ')})',
           variables: [for (final v in part) Variable<Object>(v)],
         )
@@ -192,7 +200,7 @@ Future<bool> _artistInUse(AppDatabase db, String key) async {
   final rows = await db
       .customSelect(
         '${[for (final t in _artistTables) 'SELECT 1 FROM ${t.table} n JOIN tracks t ON t.id = n.track_id '
-              'WHERE n.${t.keyColumn} = ?1 AND +t.lib = 1'].join(' UNION ALL ')} LIMIT 1',
+              'WHERE n.${t.keyColumn} = ?1 AND ${_keepsKeys('t')}'].join(' UNION ALL ')} LIMIT 1',
         variables: [Variable.withString(key)],
       )
       .get();

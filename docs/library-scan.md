@@ -44,6 +44,10 @@ non-Library songs are skipped with a reason.
   `EditedCoverKeys` moves a custom album or artist cover only when all its
   songs went to one new key that has no cover. Other covers stay and are
   reported. History and saved queues keep the old keys.
+- Songs that still use an old key: those in the Library, missing files and
+  duplicates hidden for now. Excluded or removed files and online songs outside
+  the Library do not count. A missing or hidden file of a folder-grouped
+  various artists album holds its own base key, not the folder album's.
 - An artist is renamed when one name table (artists, album artists,
   composers) of a song lost exactly that name and gained exactly one. Tables
   that disagree, and several names becoming one, keep the covers.
