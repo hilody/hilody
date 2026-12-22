@@ -204,6 +204,37 @@ Online keys (`lyrics.auto_search`, `lyrics.online_sources`) live in
 [lyrics-online.md](lyrics-online.md); translation keys live in
 [lyrics-translation.md](lyrics-translation.md).
 
+## Readings (furigana, pinyin, romanization)
+
+`lyricsReadingProvider` (`lib/src/lyrics/state/reading/`) gives the reading of
+some lyrics under the effective preferences. `lyrics/` sees only the
+`Romanizer` interface (text and language in, readings out, not tied to a song);
+`romanizerProvider` is `RomanizerNative` over `hilody_text`.
+
+- The words are split by language (T7) and read per language. An engine error
+  leaves the lyrics without that reading; only the error type is logged and the
+  batch is not retried. Leaving the song cancels the batch. While a song is
+  read again, the reading already shown stays.
+- A plugin's reading (cached or kept copy) wins part by part, ruby and
+  romanized line separately, and the engine fills the rest
+  (`mergeLyricsReadings`, compared by primary language subtag). The "on-device
+  only" source drops the plugin part.
+- `CachedRomanizer` keeps engine batches in `lyrics_readings`, keyed by the
+  hash of the texts, `engine` and the language, with the engine crate version
+  and the dictionary version. A row of other versions is read again only when
+  its dictionary is still usable and the read succeeds. Japanese or Chinese
+  read without a dictionary, cancelled and failed batches are not stored;
+  Korean is. A damaged row is read again. **Changing what the engine produces
+  requires a new `hilody_text` crate version.**
+
+`DictEngine` (`lib/src/text/data/`) loads an installed dictionary before the
+first read of its language; reads waiting together share the load. It unloads
+after 60 idle seconds or on memory pressure, never during a read.
+`DictStorage.release` waits for running reads and the unload, and holds later
+reads until the files are settled. A dictionary that does not load, or has a
+leftover load marker, is not loaded again and shows `DictError(loadFailed)`.
+Installing or removing one recomputes the open song (`installedDictProvider`).
+
 ## Offline reading dictionaries
 
 Opening lyrics or settings reads local state only. A download action calls
@@ -243,7 +274,7 @@ catalog. A verified catalog with a lower `sequence` than the cached one is a
 replay: it is refused with the signature error and the cache stays.
 
 Languages are `ja` and `zh`. The engine supplies the supported format version
-through the client constructor. Extra fields are ignored. Malformed entries,
+(`dictionary_format_version()`), asked only while a catalog is read. Extra fields are ignored. Malformed entries,
 incompatible formats and URLs outside the above repository's
 `releases/download/dicts-` prefix are skipped. `sizeBytes` bounds the ZIP and
 `unpackedBytes` bounds the total extracted data. The network layer applies
