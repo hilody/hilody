@@ -405,6 +405,18 @@ void main() {
     expect(opts.automaticCovers.single.remote, _remote);
   });
 
+  test('an album artist whose photo cannot be read still loads', () async {
+    final opts = await load(item(CustomCoverKind.artist, artist.encode()), [
+      ...albumArtistOnly(
+        ArtistAlbums(own: [remoteAlbum('o1')], appears: const []),
+      ).take(3),
+      albumArtistPhotoProvider.overrideWith(
+        (ref, k) => Stream.error(StateError('photo')),
+      ),
+    ]);
+    expect(opts.automaticCovers, isEmpty);
+  });
+
   test('a plugin album and artist keep their online cover', () async {
     final album = await load(item(CustomCoverKind.album, _albumKey('x')), [
       albumDetailProvider.overrideWith(

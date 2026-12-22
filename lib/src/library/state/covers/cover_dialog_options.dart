@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/remote_covers.dart';
@@ -18,6 +19,8 @@ import 'cover_options_waiters.dart';
 
 export 'cover_dialog_models.dart';
 
+final _log = Logger('library.cover_dialog');
+
 /// Options of the cover dialog of one item. A snapshot: later scan or cover
 /// changes do not move rows under the user's finger.
 final coverDialogOptionsProvider = FutureProvider.autoDispose
@@ -31,6 +34,16 @@ List<TrackArt> _autoArt(String? coverKey, RemoteCoverRef? remote) => [
   else if (remote != null)
     TrackArt.remote(remote, seed: ''),
 ];
+
+/// [read], or null when it fails: the dialog works without a name or a photo.
+Future<T?> _orNull<T>(Future<T?> read) async {
+  try {
+    return await read;
+  } on Object catch (e, s) {
+    _log.warning('reading an album artist failed', e, s);
+    return null;
+  }
+}
 
 /// [coverKey] is the album's own cover (the automatic one under a custom
 /// cover); null when it has none.
@@ -56,7 +69,9 @@ Future<CoverDialogOptions> _load(Ref ref, CustomCoverItem item) async {
       // An album artist with no song of its own has no summary: the name and
       // the photo come from where the artist page takes them.
       name =
-          artist?.name ?? await firstAsync(ref, artistNameProvider(key)) ?? '';
+          artist?.name ??
+          await _orNull(firstAsync(ref, artistNameProvider(key))) ??
+          '';
       final coverKey =
           artist?.coverKey ??
           albums.allOwn.map((a) => a.coverKey).nonNulls.firstOrNull;
@@ -64,7 +79,7 @@ Future<CoverDialogOptions> _load(Ref ref, CustomCoverItem item) async {
       if (artist == null &&
           coverKey == null &&
           albums.allOwn.any((a) => a.remoteCover != null)) {
-        remote = await firstAsync(ref, albumArtistPhotoProvider(key));
+        remote = await _orNull(firstAsync(ref, albumArtistPhotoProvider(key)));
       }
       auto = _autoArt(coverKey, remote);
       final seen = <String>{};

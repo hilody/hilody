@@ -5,6 +5,7 @@ import 'package:hilody/src/library/data/browse/genre_language_queries.dart';
 import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
+import 'package:hilody/src/library/data/browse/detail_queries.dart';
 import 'package:hilody/src/media/domain/remote_covers.dart';
 
 import '../../database/support/test_db.dart';
@@ -86,6 +87,20 @@ void main() {
         [visible ? 1 : 0, url, id],
       );
     }
+
+    test(
+      'an artist page album with a release type keeps its online cover',
+      () async {
+        await online('only', 'https://art/only');
+        await db.customStatement("UPDATE tracks SET release_type = 'single'");
+        final single = (await artistAlbums(
+          db,
+          ArtistKey('the weeknd'),
+        )).singles.single;
+        expect(single.releaseType, 'single');
+        expect(single.remoteCover?.itemId, 'only');
+      },
+    );
 
     test('Home artist cards omit online covers', () async {
       await online('only', 'https://art/only');

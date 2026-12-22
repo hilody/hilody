@@ -134,6 +134,11 @@ class KGridCard extends StatelessWidget {
   static const BorderRadius _filledRadius = KRadius.sm;
   static const double _badgeInset = 6;
 
+  /// Height of one text line, a whole dp as the paragraph's own: in a shorter
+  /// box it is clipped, and the marks on Vietnamese capitals go first.
+  static double _lineExtent(TextScaler scaler, double size, double height) =>
+      (scaler.scale(size) * height).ceilToDouble();
+
   /// Height of the tile beyond its width for [scaler]: gap, title line,
   /// subtitle line; when [filled], also the card's padding (its cover is
   /// `2 * filledInset` narrower than the tile, so that part is subtracted).
@@ -144,13 +149,14 @@ class KGridCard extends StatelessWidget {
   }) {
     if (!filled) {
       return _gap +
-          scaler.scale(_titleSize) * _lineHeight +
-          scaler.scale(_subtitleSize) * _lineHeight;
+          _lineExtent(scaler, _titleSize, _lineHeight) +
+          _lineExtent(scaler, _subtitleSize, _lineHeight);
     }
     // Top inset + cover = tile width - filledInset; then gap, lines, bottom.
     return _gap +
-        scaler.scale(_titleSize) * _filledTitleHeight +
-        scaler.scale(_subtitleSize) * _filledSubtitleHeight * (detail ? 2 : 1) +
+        _lineExtent(scaler, _titleSize, _filledTitleHeight) +
+        _lineExtent(scaler, _subtitleSize, _filledSubtitleHeight) *
+            (detail ? 2 : 1) +
         _filledBottom -
         filledInset;
   }
@@ -362,7 +368,7 @@ class KGridCard extends StatelessWidget {
     );
   }
 
-  /// One text line, exactly `fontSize * height` tall: a fallback font (CJK
+  /// One text line, exactly [_lineExtent] tall: a fallback font (CJK
   /// titles on Android) has taller metrics than the theme font and would
   /// make the line, and so the card, taller than [footerExtent]. The box is
   /// sized too: the paragraph rounds its strut to a whole dp.
@@ -375,8 +381,11 @@ class KGridCard extends StatelessWidget {
     width: double.infinity,
     height: style == null
         ? null
-        : MediaQuery.textScalerOf(context).scale(style.fontSize!) *
-              style.height!,
+        : _lineExtent(
+            MediaQuery.textScalerOf(context),
+            style.fontSize!,
+            style.height!,
+          ),
     child: Text(
       text,
       maxLines: 1,

@@ -57,6 +57,18 @@ void main() {
     expect(find.byType(PlaylistNameDialog), findsOneWidget);
   });
 
+  testWidgets('Enter still held after opening does not press the row', (
+    tester,
+  ) async {
+    final env = await FlowEnv.open(tester);
+    await env.start(tester, byKeyboard: true, holdKey: true);
+    expect(onNewRow(tester), isTrue);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(PlaylistNameDialog), findsNothing);
+  });
+
   testWidgets('opened by a tap: no row takes the focus', (tester) async {
     final env = await FlowEnv.open(tester);
     await env.start(tester);

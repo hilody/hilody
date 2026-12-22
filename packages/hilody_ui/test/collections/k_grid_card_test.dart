@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -81,6 +82,36 @@ void main() {
       );
     }
   });
+
+  for (final filled in [false, true]) {
+    testWidgets('no line box is shorter than its text: marks on Vietnamese '
+        'capitals are not clipped (${filled ? 'filled' : 'plain'})', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      for (final scale in [0.85, 1.0, 1.15, 1.3, 2.0]) {
+        await tester.pumpWidget(
+          host(
+            _grid(scale: scale, filled: filled),
+            textScale: scale,
+          ),
+        );
+        for (final text in tester.renderObjectList<RenderParagraph>(
+          find.descendant(
+            of: find.byType(KGridCard).first,
+            matching: find.byType(RichText),
+          ),
+        )) {
+          expect(
+            text.size.height,
+            greaterThanOrEqualTo(text.textSize.height),
+            reason: '$scale',
+          );
+        }
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
 
   for (final (name, brightness, scale) in hostVariants) {
     testWidgets('a filled card insets its cover, no overflow ($name)', (

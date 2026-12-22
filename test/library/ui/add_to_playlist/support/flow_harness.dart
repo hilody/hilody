@@ -110,6 +110,7 @@ class FlowEnv {
     bool waitForPicker = true,
     double textScale = 1,
     bool byKeyboard = false,
+    bool holdKey = false,
   }) async {
     await pumpOpener(
       tester,
@@ -131,7 +132,7 @@ class FlowEnv {
       Focus.of(tester.element(find.text('open'))).requestFocus();
       await tester.pump();
       await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      if (!holdKey) await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
     } else {
       await tester.tap(find.text('open'));
     }
