@@ -296,6 +296,36 @@ abstract class AppLocalizations {
   /// **'Technical details copied.'**
   String get appDbRefusedCopied;
 
+  /// No description provided for @downloadWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting…'**
+  String get downloadWaiting;
+
+  /// No description provided for @downloadUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading…'**
+  String get downloadUnknown;
+
+  /// No description provided for @downloadRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {percent} % · {amount}'**
+  String downloadRunning(int percent, String amount);
+
+  /// No description provided for @downloadInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing…'**
+  String get downloadInstalling;
+
+  /// No description provided for @downloadCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel download of {name}'**
+  String downloadCancel(String name);
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:

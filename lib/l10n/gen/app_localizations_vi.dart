@@ -116,6 +116,25 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appDbRefusedCopied => 'Đã sao chép chi tiết kỹ thuật.';
 
   @override
+  String get downloadWaiting => 'Đang chờ…';
+
+  @override
+  String get downloadUnknown => 'Đang tải…';
+
+  @override
+  String downloadRunning(int percent, String amount) {
+    return 'Đang tải $percent % · $amount';
+  }
+
+  @override
+  String get downloadInstalling => 'Đang cài…';
+
+  @override
+  String downloadCancel(String name) {
+    return 'Huỷ tải $name';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override

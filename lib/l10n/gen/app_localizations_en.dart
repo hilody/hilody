@@ -117,6 +117,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appDbRefusedCopied => 'Technical details copied.';
 
   @override
+  String get downloadWaiting => 'Waiting…';
+
+  @override
+  String get downloadUnknown => 'Downloading…';
+
+  @override
+  String downloadRunning(int percent, String amount) {
+    return 'Downloading $percent % · $amount';
+  }
+
+  @override
+  String get downloadInstalling => 'Installing…';
+
+  @override
+  String downloadCancel(String name) {
+    return 'Cancel download of $name';
+  }
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override

@@ -44,6 +44,28 @@
   "appDbRefusedTechTitle": "Technical details",
   "appDbRefusedCopyButton": "Copy",
   "appDbRefusedCopied": "Technical details copied.",
+  "downloadWaiting": "Waiting…",
+  "downloadUnknown": "Downloading…",
+  "downloadRunning": "Downloading {percent} % · {amount}",
+  "@downloadRunning": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadInstalling": "Installing…",
+  "downloadCancel": "Cancel download of {name}",
+  "@downloadCancel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
