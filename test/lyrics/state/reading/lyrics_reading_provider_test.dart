@@ -7,6 +7,9 @@ import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/lyrics/data/reading/reading_cache.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/online_resolution.dart';
+import 'package:hilody/src/lyrics/domain/online/online_rows.dart';
+import 'package:hilody/src/lyrics/domain/online/online_text.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
@@ -449,6 +452,78 @@ void main() {
       expect(romanizer.calls, 2);
     },
   );
+
+  group('plugin readings', () {
+    const line = '夜空の星';
+    const other = '海の風';
+    const engineRuby = RubySpan(start: 0, end: 2, text: 'よぞら');
+
+    Future<LyricsReading?> read(
+      Lyrics lyrics, {
+      ReadingSourceMode source = ReadingSourceMode.auto,
+    }) async {
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          romanizerProvider.overrideWithValue(
+            _StubRomanizer({
+              line: const LineReading(ruby: [engineRuby], text: 'engine'),
+              other: const LineReading(text: 'umi no kaze'),
+            }),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(readingSourceProvider.notifier).set(source);
+      return _readEventually(container, (trackId: null, lyrics: lyrics));
+    }
+
+    // A kept copy, resolved the way the app resolves it.
+    Lyrics pinned() {
+      final text = OnlineText(
+        _lyricsOf([line, other]).lines,
+        synced: true,
+        reading: LyricsReading(
+          source: const PluginReadingSource(installId: 'p'),
+          language: 'ja-Latn',
+          byText: const {line: LineReading(text: 'plugin')},
+        ),
+      );
+      final resolution = resolveTrackLyrics(
+        choice: null,
+        pin: OnlinePick(
+          providerId: 'p',
+          providerName: 'Plugin',
+          remoteId: 'r',
+          text: text,
+        ),
+        local: null,
+        cache: const [],
+        sources: const [],
+        autoOn: false,
+        autoSearchable: false,
+        now: DateTime(2026),
+      );
+      return (resolution.state as LyricsShown).lyrics;
+    }
+
+    test('win per part, the engine fills the rest', () async {
+      final reading = (await read(pinned()))!;
+      expect(reading.readingForText(line)!.text, 'plugin');
+      expect(reading.readingForText(line)!.ruby, const [engineRuby]);
+      expect(reading.readingForText(other)!.text, 'umi no kaze');
+      expect(reading.source, isA<CombinedReadingSource>());
+    });
+
+    test('are left out for on-device only', () async {
+      final reading = (await read(
+        pinned(),
+        source: ReadingSourceMode.onDeviceOnly,
+      ))!;
+      expect(reading.readingForText(line)!.text, 'engine');
+      expect(reading.source, isA<EngineReadingSource>());
+    });
+  });
 
   group('lyricsDictPromptProvider', () {
     test(

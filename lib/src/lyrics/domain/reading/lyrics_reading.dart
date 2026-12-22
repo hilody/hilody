@@ -262,8 +262,8 @@ LineReading? mergeLineReading({
 /// when only one source is provided), and whitespace-only parts are treated as
 /// absent. Returns `null` when no valid line remains.
 ///
-/// Part-by-part merging happens only when both sources share the same
-/// [LyricsReading.language]. When languages differ, the higher-priority source
+/// Part-by-part merging happens only when both sources share the same primary
+/// language subtag (`ja-Latn` is `ja`). When languages differ, the higher-priority source
 /// ([plugin]) is returned as-is without mixing parts from [engine]. The
 /// resulting [LyricsReading.language] always comes from the source actually
 /// used.
@@ -431,9 +431,14 @@ LineReading? _rebaseToTrimmed(
 }
 
 bool _sameLanguage(String a, String b) {
-  final normA = a.trim().toLowerCase();
-  final normB = b.trim().toLowerCase();
-  return normA.isNotEmpty && normA == normB;
+  final normA = _primaryLanguage(a);
+  return normA.isNotEmpty && normA == _primaryLanguage(b);
+}
+
+/// Primary subtag, with the three-letter codes plugins may send shortened.
+String _primaryLanguage(String tag) {
+  final primary = tag.trim().toLowerCase().split(RegExp('[-_]')).first;
+  return const {'jpn': 'ja', 'zho': 'zh', 'kor': 'ko'}[primary] ?? primary;
 }
 
 PluginReadingSource? _pluginSourceOf(ReadingSource source) => switch (source) {

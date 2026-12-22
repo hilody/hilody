@@ -37,6 +37,7 @@ final lyricsDetectedLangProvider = Provider.autoDispose
 
 /// Resolved phonetic readings for [key.lyrics] (applying per-track preferences
 /// when [key.trackId] is provided), filtered by the effective [ReadingPrefs].
+/// A plugin's reading wins part by part over the on-device one (T6).
 ///
 /// Emits `AsyncData(null)` when transliteration is disabled, no transliterable
 /// script is detected, or no line has a reading under the active style.
@@ -64,7 +65,11 @@ final lyricsReadingProvider = Provider.autoDispose
           }
           final rawAsync = ref.watch(_rawLyricsReadingProvider(key.lyrics));
           return rawAsync.whenData(
-            (raw) => _applyReadingPrefs(raw, prefs, detected),
+            (raw) => _applyReadingPrefs(
+              _withPluginReading(raw, key.lyrics, prefs),
+              prefs,
+              detected,
+            ),
           );
         },
       );
@@ -116,7 +121,8 @@ final lyricsDictPromptProvider = Provider.autoDispose
       final rawAsync = ref.watch(_rawLyricsReadingProvider(key.lyrics));
       if (rawAsync.isLoading) return null;
       final raw = rawAsync.asData?.value;
-      return _hasUncoveredHan(uniqueLines, raw, prefs, detected, lang)
+      final merged = _withPluginReading(raw, key.lyrics, prefs);
+      return _hasUncoveredHan(uniqueLines, merged, prefs, detected, lang)
           ? lang
           : null;
     });
@@ -261,6 +267,16 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
         byText: byText,
       );
     });
+
+/// [onDevice] with what the lyrics' plugin sent, unless the user asked for
+/// on-device readings only.
+LyricsReading? _withPluginReading(
+  LyricsReading? onDevice,
+  Lyrics lyrics,
+  ReadingPrefs prefs,
+) => prefs.source == ReadingSourceMode.onDeviceOnly
+    ? onDevice
+    : mergeLyricsReadings(plugin: lyrics.online?.reading, engine: onDevice);
 
 LyricsReading? _applyReadingPrefs(
   LyricsReading? raw,
