@@ -716,10 +716,46 @@ void main() {
       },
     );
 
-    test('hides prompt until the signed release is published', () async {
+    test('prompts once for lyrics with Han, also after reopening', () async {
+      final store = MemorySettingsStore();
+      ProviderContainer open() {
+        final container = ProviderContainer(
+          overrides: [
+            settingsStoreProvider.overrideWithValue(store),
+            dictCatalogProvider.overrideWithValue(FakeDictCatalog(const {})),
+          ],
+        );
+        addTearDown(container.dispose);
+        return container;
+      }
+
+      Future<ReadingLang?> prompt(ProviderContainer container) async {
+        final sub = container.listen(
+          lyricsDictPromptProvider((
+            trackId: null,
+            lyrics: _lyricsOf(['月亮照亮小路']),
+          )),
+          (_, _) {},
+        );
+        addTearDown(sub.close);
+        await pumpEventQueue();
+        return sub.read();
+      }
+
+      final first = open();
+      expect(await prompt(first), ReadingLang.zh);
+      await first
+          .read(readingZhDictPromptDismissedProvider.notifier)
+          .set(true);
+      expect(await prompt(first), isNull);
+      expect(await prompt(open()), isNull);
+    });
+
+    test('hides prompt while dictionaries are unpublished', () async {
       final container = ProviderContainer(
         overrides: [
           settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          dictionariesPublishedProvider.overrideWithValue(false),
           dictCatalogProvider.overrideWithValue(FakeDictCatalog(const {})),
         ],
       );

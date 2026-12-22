@@ -68,8 +68,8 @@ final dictEngineProvider = Provider<DictEngine>(
   (ref) => ref.watch(_dictRuntimeProvider).engine,
 );
 
-// shortcut: enable once the signed dicts-v1 release and its packages are live.
-const dictionariesPublished = false;
+/// The signed `dicts-v1` release and its packages are live.
+const dictionariesPublished = true;
 final dictionariesPublishedProvider = Provider<bool>(
   (ref) => dictionariesPublished,
 );

@@ -240,8 +240,8 @@ Installing or removing one recomputes the open song (`installedDictProvider`).
 Opening lyrics or settings reads local state only. A download action calls
 `DictDownloader.download` in `lib/src/text/data/`. Before the first verified
 catalog the Japanese and Chinese estimates are 10 MB and 5 MB. Later estimates
-come from the cached catalog. Korean needs no package. The lyrics prompt stays
-off until `dictionariesPublished` is enabled after publication.
+come from the cached catalog. Korean needs no package. The lyrics prompt asks
+once per language (`dictionariesPublished`).
 
 The catalog lives at
 `https://github.com/hilody/hilody/releases/download/dicts-v1/dicts.json`.

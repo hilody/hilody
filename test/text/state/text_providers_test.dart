@@ -112,10 +112,10 @@ void main() {
       });
     }
 
-    test('disk catalog is available before prompt publication', () async {
+    test('disk catalog reports every language without a download', () async {
       final catalog = container.read(dictCatalogProvider);
       expect(catalog, isA<DictDownloader>());
-      expect(container.read(dictionariesPublishedProvider), isFalse);
+      expect(container.read(dictionariesPublishedProvider), isTrue);
       for (final lang in ReadingLang.values) {
         final provider = dictStatusProvider(lang);
         final subscription = container.listen(provider, (_, _) {});
