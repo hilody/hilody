@@ -81,7 +81,7 @@ log = "=0.4.35"
 # runtime crate turns it on for Android and iOS, where rquickjs-sys ships no
 # bindings), no `loader`/`parallel`/`futures`. Exact pin: its sys crate bundles
 # the engine and the API changes between minors.
-rquickjs = { version = "=0.14.0", default-features = false, features = ["std"] }
+rquickjs = { version = "=0.15.0", default-features = false, features = ["std"] }
 # Charset decoding for `Response.text(charset)` in plugin scripts (phase of the
 # fetch natives). Exact pin: matches the version the old app shipped.
 encoding_rs = "=0.8.42"
