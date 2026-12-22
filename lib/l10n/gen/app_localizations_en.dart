@@ -1229,6 +1229,32 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get playbackDeckInfo => 'Song info';
+
+  @override
+  String get playbackDeckNext => 'Next up';
+
+  @override
+  String playbackDeckPlays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'played $count times',
+      one: 'played once',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get playbackDeckReshuffle => 'Reshuffles from the start';
+
+  @override
+  String get playbackDeckPreviousPage => 'Previous page';
+
+  @override
+  String get playbackDeckNextPage => 'Next page';
+
+  @override
   String get libraryTabSongs => 'Songs';
 
   @override

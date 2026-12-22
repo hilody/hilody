@@ -508,5 +508,18 @@
         "type": "String"
       }
     }
-  }
+  },
+  "playbackDeckInfo": "Song info",
+  "playbackDeckNext": "Next up",
+  "playbackDeckPlays": "{count, plural, =1{played once} other{played {count} times}}",
+  "@playbackDeckPlays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackDeckReshuffle": "Reshuffles from the start",
+  "playbackDeckPreviousPage": "Previous page",
+  "playbackDeckNextPage": "Next page"
 }

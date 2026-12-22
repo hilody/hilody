@@ -1141,6 +1141,26 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get playbackDeckInfo => 'Thông tin bài';
+
+  @override
+  String get playbackDeckNext => 'Bài tiếp theo';
+
+  @override
+  String playbackDeckPlays(int count) {
+    return 'đã nghe $count lần';
+  }
+
+  @override
+  String get playbackDeckReshuffle => 'Trộn lại từ đầu';
+
+  @override
+  String get playbackDeckPreviousPage => 'Trang trước';
+
+  @override
+  String get playbackDeckNextPage => 'Trang sau';
+
+  @override
   String get libraryTabSongs => 'Bài hát';
 
   @override

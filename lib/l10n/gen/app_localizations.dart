@@ -1852,6 +1852,42 @@ abstract class AppLocalizations {
   /// **'Open Sound, speed {speed}'**
   String playbackSoundOpenSpeed(String speed);
 
+  /// No description provided for @playbackDeckInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Song info'**
+  String get playbackDeckInfo;
+
+  /// No description provided for @playbackDeckNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next up'**
+  String get playbackDeckNext;
+
+  /// No description provided for @playbackDeckPlays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{played once} other{played {count} times}}'**
+  String playbackDeckPlays(int count);
+
+  /// No description provided for @playbackDeckReshuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reshuffles from the start'**
+  String get playbackDeckReshuffle;
+
+  /// No description provided for @playbackDeckPreviousPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous page'**
+  String get playbackDeckPreviousPage;
+
+  /// No description provided for @playbackDeckNextPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Next page'**
+  String get playbackDeckNextPage;
+
   /// No description provided for @libraryTabSongs.
   ///
   /// In en, this message translates to:

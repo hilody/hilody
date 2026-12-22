@@ -508,5 +508,18 @@
         "type": "String"
       }
     }
-  }
+  },
+  "playbackDeckInfo": "Thông tin bài",
+  "playbackDeckNext": "Bài tiếp theo",
+  "playbackDeckPlays": "đã nghe {count} lần",
+  "@playbackDeckPlays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playbackDeckReshuffle": "Trộn lại từ đầu",
+  "playbackDeckPreviousPage": "Trang trước",
+  "playbackDeckNextPage": "Trang sau"
 }
