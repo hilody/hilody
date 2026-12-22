@@ -12629,6 +12629,12 @@ abstract class AppLocalizations {
   /// **'Add an AI plugin'**
   String get lyricsReadingPluginAdd;
 
+  /// No description provided for @lyricsReadingPluginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a plugin to transliterate this song. Until then the lyrics use on-device transliteration.'**
+  String get lyricsReadingPluginHint;
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:

@@ -1310,5 +1310,6 @@
   "lyricsReadingAiDesc": "Lyrics are sent to an AI plugin to transliterate",
   "lyricsReadingPlugin": "AI transliteration plugin",
   "lyricsReadingPluginSent": "The lyrics are sent to this plugin to transliterate them.",
-  "lyricsReadingPluginAdd": "Add an AI plugin"
+  "lyricsReadingPluginAdd": "Add an AI plugin",
+  "lyricsReadingPluginHint": "Choose a plugin to transliterate this song. Until then the lyrics use on-device transliteration."
 }

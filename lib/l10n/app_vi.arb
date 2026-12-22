@@ -6163,6 +6163,7 @@
   "lyricsReadingPlugin": "Plugin AI phiên âm",
   "lyricsReadingPluginSent": "Lời bài được gửi tới plugin này khi phiên âm.",
   "lyricsReadingPluginAdd": "Thêm plugin AI",
+  "lyricsReadingPluginHint": "Chọn plugin để phiên âm bài này. Tới lúc đó lời dùng phiên âm trên máy.",
   "pluginsStoreTitle": "Kho plugin",
   "pluginsFilterTooltip": "Lọc",
   "pluginsFilterDiffersLabel": "đang lọc khác mặc định",

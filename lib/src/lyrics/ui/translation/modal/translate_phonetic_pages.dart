@@ -5,12 +5,27 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../text/domain/romanizer.dart';
 import '../../../domain/reading/reading_prefs.dart';
+import '../../../state/reading/ai_reading_providers.dart';
 import '../../../state/reading/reading_commands.dart';
 import '../../../state/reading/reading_prefs_provider.dart';
 import '../../reading/reading_names.dart';
 import '../../lyrics_plain_rows.dart';
 import 'translate_frame.dart';
+import 'translate_links.dart';
 import 'translate_page_parts.dart';
+import 'translate_service_row.dart';
+
+/// The source of every song as the rows name it: the chosen AI plugin's name,
+/// else the short name of the source.
+String globalSourceName(
+  AppLocalizations l,
+  ReadingPrefs global,
+  List<ReadingPlugin>? plugins,
+) =>
+    (global.source == ReadingSourceMode.aiPlugin
+        ? plugins?.where((p) => p.choice == global.aiPlugin).firstOrNull?.name
+        : null) ??
+    readingSourceShortName(l, global.source);
 
 /// Writes one choice and closes its page; a refused write keeps the page open
 /// with [failed] set.
@@ -18,7 +33,10 @@ mixin _SaveAndClose<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool failed = false;
   bool _saving = false;
 
-  Future<void> save(Future<bool> Function(ReadingCommands) write) async {
+  Future<void> save(
+    Future<bool> Function(ReadingCommands) write, {
+    bool close = true,
+  }) async {
     if (_saving) return;
     _saving = true;
     final navigator = Navigator.of(context);
@@ -27,10 +45,10 @@ mixin _SaveAndClose<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     _saving = false;
     // Already closing: popping again would take the page underneath.
     if (!mounted || route?.isCurrent == false) return;
-    if (saved) {
+    if (saved && close) {
       navigator.pop();
     } else {
-      setState(() => failed = true);
+      setState(() => failed = !saved);
     }
   }
 
@@ -144,6 +162,9 @@ class _TranslatePhoneticSourcePageState
         ref.watch(trackReadingOverrideProvider(id)).value ??
         TrackReadingOverride.empty;
     final chosen = own.source ?? global.source;
+    final plugins = ref.watch(readingPluginsProvider).value;
+    final choice = own.aiPlugin ?? global.aiPlugin;
+    final plugin = plugins?.where((p) => p.choice == choice).firstOrNull;
     return page(l.lyricsTranslatePhoneticSourceTitle, [
       TranslateCaption(l.lyricsReadingSourceHint),
       for (final mode in ReadingSourceMode.values)
@@ -151,11 +172,36 @@ class _TranslatePhoneticSourcePageState
           title: Text(readingSourceName(l, mode)),
           subtitle: Text(readingSourceDescription(l, mode)),
           selected: mode == chosen,
-          onTap: () => save((c) => c.setTrackSource(id, mode)),
+          // The AI source stays: its plugins show right below.
+          onTap: () => save(
+            (c) => c.setTrackSource(id, mode),
+            close: mode != ReadingSourceMode.aiPlugin,
+          ),
         ),
-      if (own.source != null)
+      if (chosen == ReadingSourceMode.aiPlugin && plugins != null) ...[
+        TranslateSectionTitle(l.lyricsReadingAi),
+        if (plugin == null) TranslateCaption(l.lyricsReadingPluginHint),
+        for (final p in plugins)
+          SelectionRow(
+            leading: TranslateServiceIcon(service: p),
+            title: Text(p.name),
+            selected: p == plugin,
+            // The plugin in use is not written again: nothing to run.
+            onTap: p == plugin
+                ? () => Navigator.of(context).pop()
+                : () => save((c) => c.setTrackAiPlugin(id, p.choice)),
+          ),
+        LyricsPlainRows(
+          child: KListRow(
+            leading: const Icon(KIcons.add),
+            title: Text(l.lyricsReadingPluginAdd),
+            onTap: () => openTranslateStore(context, ref, widget.control),
+          ),
+        ),
+      ],
+      if (own.source != null || own.aiPlugin != null)
         resetRow(
-          readingSourceShortName(l, global.source),
+          globalSourceName(l, global, plugins),
           () => save((c) => c.setTrackSource(id, null)),
         ),
     ]);

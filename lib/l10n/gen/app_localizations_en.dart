@@ -9320,6 +9320,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsReadingPluginAdd => 'Add an AI plugin';
 
   @override
+  String get lyricsReadingPluginHint =>
+      'Choose a plugin to transliterate this song. Until then the lyrics use on-device transliteration.';
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override

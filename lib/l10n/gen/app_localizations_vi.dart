@@ -8636,6 +8636,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsReadingPluginAdd => 'Thêm plugin AI';
 
   @override
+  String get lyricsReadingPluginHint =>
+      'Chọn plugin để phiên âm bài này. Tới lúc đó lời dùng phiên âm trên máy.';
+
+  @override
   String get pluginsStoreTitle => 'Kho plugin';
 
   @override
