@@ -100,6 +100,7 @@ void main() {
   late MediaSessionBridge bridge;
   late Directory dir;
   var artExists = false;
+  var infoFails = false;
   Completer<void>? infoGate;
 
   Future<void> make({
@@ -120,6 +121,7 @@ void main() {
       controls: controls,
       infoOf: (id) async {
         await infoGate?.future;
+        if (infoFails) throw StateError('no database');
         return (await loadTrackInfos(h.db, [id])).firstOrNull;
       },
       artPathOf: (key) {
@@ -137,6 +139,7 @@ void main() {
   setUp(() {
     artExists = false;
     infoGate = null;
+    infoFails = false;
   });
   tearDown(() async {
     bridge.dispose();
@@ -1188,6 +1191,35 @@ void main() {
       for (final (item, _) in controls.updates) {
         expect(item?.artUri?.scheme ?? 'file', 'file');
       }
+    });
+
+    test('reading the same entry again keeps its name and cover', () async {
+      await make(remoteTracks: 2, remoteArtOf: ask);
+      await h.play();
+      await settleAll();
+      covers.loads.single.complete(files('a'));
+      await settleAll();
+      final art = Uri.file(files('a').fullPath);
+      expect(controls.updates.last.$1!.artUri, art);
+
+      // Renamed: the new item carries the cover on while it is asked again.
+      await h.db.customStatement(
+        "UPDATE tracks SET title = 'Renamed' WHERE id = ?",
+        [h.tracks.first.value],
+      );
+      final before = controls.updates.length;
+      bridge.tracksChanged();
+      await settleAll();
+      final after = controls.updates.skip(before).map((u) => u.$1!);
+      expect(after.first.title, 'Renamed');
+      expect(after.map((i) => i.artUri), everyElement(art));
+
+      // A read that fails leaves what is shown.
+      infoFails = true;
+      bridge.tracksChanged();
+      await settleAll();
+      expect(controls.updates.last.$1!.title, 'Renamed');
+      expect(controls.updates.last.$1!.artUri, art);
     });
 
     test('entry A art never shows for entry B', () async {
