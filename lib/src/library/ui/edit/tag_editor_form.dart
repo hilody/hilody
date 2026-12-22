@@ -58,8 +58,17 @@ class TagForm extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
-    // Plugin cards have no track or disc numbers.
-    final numbers = !draft.songs.every((s) => s.type == .plugin);
+    // Plugin cards have no track or disc numbers, unless an edit of several
+    // songs gave them one: it has to stay reachable.
+    const numberFields = <TrackEditField>[
+      .trackNo,
+      .trackTotal,
+      .discNo,
+      .discTotal,
+    ];
+    final numbers = draft.songs.any(
+      (s) => s.type != .plugin || numberFields.any(s.saved.containsKey),
+    );
     Widget text(TrackEditField f, String label, {int lines = 1}) =>
         _field(context, ref, f, label, lines: lines);
     Widget names(TrackEditField f, String label, NameField source) => Column(

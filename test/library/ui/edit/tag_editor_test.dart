@@ -746,6 +746,32 @@ void main() {
     );
   });
 
+  testWidgets('a plugin song keeps the number fields it has an edit on', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final plugin = await addSource(
+      h.db,
+      kind: SourceKind.plugin,
+      name: 'Audius',
+    );
+    final id = await _add(tester, h, 'D7KyD', _song, sourceId: plugin);
+    await (h.db.update(h.db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(inLibrary: Value(1)),
+    );
+    await pumpFuture(
+      tester,
+      _realService(h.db).save([
+        TrackEditOp(TrackId(id), set: {TrackEditField.discTotal: '2'}),
+      ]),
+    );
+    await _open(tester, h, [id]);
+    expect(
+      find.byKey(const ValueKey(TrackEditField.discTotal)),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('no editable song: a message and no screen', (tester) async {
     final h = await pumpLibrary(tester);
     await _open(tester, h, [999]);
