@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,6 +124,8 @@ class _AppColorPicker extends ConsumerWidget {
           ? l10n.settingsAppearanceColorNoTrack
           : track?.title,
       coverSeed: Color(ref.watch(appCoverSeedProvider) ?? hilodySeedArgb),
+      // iOS never gives apps a wallpaper colour; elsewhere a newer system can.
+      showWallpaper: defaultTargetPlatform != TargetPlatform.iOS,
       wallpaperSeed: wallpaper == null ? null : Color(wallpaper),
       wallpaperCaption: appWallpaperCaption(
         l10n,

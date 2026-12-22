@@ -184,6 +184,19 @@ void main() {
     expect(_picker(tester).wallpaperCaption, 'System accent color');
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+  testWidgets('iOS never has a wallpaper colour: no card for it', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      accent: const SystemAccentUnavailable(
+        SystemAccentUnavailableReason.unsupported,
+      ),
+    );
+    expect(find.text('Cover art'), findsOneWidget);
+    expect(find.text('Device wallpaper'), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
   testWidgets('custom starts from the colour in use', (tester) async {
     final h = await _open(
       tester,

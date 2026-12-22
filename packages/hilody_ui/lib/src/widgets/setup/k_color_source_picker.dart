@@ -43,6 +43,7 @@ class KColorSourcePicker extends StatelessWidget {
     required this.onPickDark,
     required this.onSeparateDark,
     this.imageSource = KColorSource.cover,
+    this.showWallpaper = true,
     this.compact = false,
   });
 
@@ -60,6 +61,9 @@ class KColorSourcePicker extends StatelessWidget {
   /// Null while the playing track's name is not known yet.
   final String? coverCaption;
   final Color coverSeed;
+
+  /// False on a system that never has a wallpaper colour: no card for it.
+  final bool showWallpaper;
 
   /// What the wallpaper card says; the reason when [wallpaperSeed] is null.
   final String? wallpaperCaption;
@@ -165,14 +169,15 @@ class KColorSourcePicker extends StatelessWidget {
             fullPicture: true,
             preview: KColorCoverPreview(cover: cover, seed: coverSeed),
           ),
-          KPreviewOption(
-            value: KColorSource.wallpaper,
-            title: labels.wallpaper,
-            caption: wallpaperCaption,
-            fullPicture: true,
-            enabled: wallpaperSeed != null,
-            preview: KColorWallpaperPreview(seed: wallpaperSeed),
-          ),
+          if (showWallpaper)
+            KPreviewOption(
+              value: KColorSource.wallpaper,
+              title: labels.wallpaper,
+              caption: wallpaperCaption,
+              fullPicture: true,
+              enabled: wallpaperSeed != null,
+              preview: KColorWallpaperPreview(seed: wallpaperSeed),
+            ),
         ],
       ),
     ),
