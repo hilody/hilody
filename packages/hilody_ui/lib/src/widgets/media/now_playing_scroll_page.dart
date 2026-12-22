@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
+import '../pull/k_pull_area.dart';
+import '../pull/k_pull_controller.dart';
 import '../pull/k_pull_scope.dart';
 import 'now_playing_cover_box.dart';
 
@@ -231,7 +233,14 @@ class NowPlayingScrollPage extends StatelessWidget {
       return Column(
         children: [
           Expanded(child: scrollView),
-          if (layout.deckPinned) deck,
+          // Pinned, the deck is outside the scroll view, so it pulls the
+          // panel itself; scrolled, the page's own pull covers it.
+          if (layout.deckPinned)
+            KPullArea(
+              onStart: () =>
+                  KPullScope.maybeOf(context)?.start() ?? KPullDrag.dead,
+              child: deck,
+            ),
         ],
       );
     },

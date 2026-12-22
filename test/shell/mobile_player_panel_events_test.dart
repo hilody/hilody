@@ -3,6 +3,7 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
@@ -301,12 +302,16 @@ void main() {
     },
   );
 
-  testWidgets('393x873: pull on cover and title block closes from top', (
+  testWidgets('393x873: pull on cover, title block and deck closes from top', (
     tester,
   ) async {
     await pumpPlayerPanel(tester, size: const Size(393, 873));
 
-    for (final finder in [find.byType(CoverSwiper), find.text('T0')]) {
+    for (final finder in [
+      find.byType(CoverSwiper),
+      find.text('T0'),
+      find.byType(NowPlayingDeck),
+    ]) {
       await openNowPlaying(tester);
       final g = await tester.startGesture(tester.getCenter(finder.first));
       for (var i = 1; i <= 6; i++) {
@@ -323,6 +328,44 @@ void main() {
     }
   });
 
+  testWidgets('a pull up on the deck opens the queue; a sideways drag turns '
+      'its page and leaves the panel', (tester) async {
+    await pumpPlayerPanel(tester, size: const Size(393, 873));
+    await openNowPlaying(tester);
+    final deck = find.byType(NowPlayingDeck);
+    String shown() => tester.widget<KBottomDeck>(find.byType(KBottomDeck)).page;
+    expect(shown(), 'next');
+
+    await tester.drag(deck, const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(shown(), 'info');
+    expect(panelState(tester).value, 1);
+
+    await tester.drag(deck, const Offset(0, -200));
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 2);
+    await tester.binding.handlePopRoute();
+    await settlePanel(tester);
+    // The vertical pull turned nothing.
+    expect(shown(), 'info');
+  });
+
+  testWidgets('on a page not at its end, a pull up on the deck does nothing; '
+      'a tap still opens the queue', (tester) async {
+    await pumpPlayerPanel(tester, size: const Size(360, 584));
+    await openNowPlaying(tester);
+    final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
+        .position;
+    expect(page.maxScrollExtent, greaterThan(0));
+    await tester.drag(find.byType(NowPlayingDeck), const Offset(0, -200));
+    await settlePanel(tester);
+    expect(panelState(tester).value, 1);
+    expect(page.pixels, 0);
+    await tester.tap(byQueueCard());
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 2);
+  });
+
   testWidgets(
     'scrolled halfway, one drag down past top closes; next opening starts at top; swipe up at end opens the queue',
     (tester) async {
@@ -336,10 +379,7 @@ void main() {
       // A fresh swipe at the end opens the queue.
       page.jumpTo(page.maxScrollExtent);
       await tester.pump();
-      await tester.dragFrom(
-        const Offset(180, 300),
-        const Offset(0, -150),
-      );
+      await tester.dragFrom(const Offset(180, 300), const Offset(0, -150));
       await settlePanel(tester);
       expect(panelState(tester).stage, 2);
       await tester.binding.handlePopRoute();
