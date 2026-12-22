@@ -120,7 +120,7 @@ class PackageController extends ChangeNotifier {
       blocked = await ops.streamingBlocked(package);
     } on Object catch (error) {
       _log.warning('Checking the streaming rule failed: ${error.runtimeType}');
-      if (_disposed || !identical(held, package)) return;
+      if (_disposed || _op == null || !identical(held, package)) return;
       ops.discard(package.token);
       held = null;
       writeFailure = InstallFailure.unexpected;
@@ -128,7 +128,7 @@ class PackageController extends ChangeNotifier {
       _changed();
       return;
     }
-    if (_disposed || !identical(held, package)) return;
+    if (_disposed || _op == null || !identical(held, package)) return;
     proBlocked = blocked;
     phase = PackagePhase.ready;
     _changed();
@@ -217,11 +217,18 @@ class PackageController extends ChangeNotifier {
     _changed();
   }
 
-  void _release() {
+  /// Stops the running preparation; its answer is dropped. Called on the way
+  /// out, before the close animation ends and [dispose] runs. A write in
+  /// flight is not touched.
+  void cancelPrepare() {
     _sub?.cancel();
     _sub = null;
     _op?.cancel();
     _op = null;
+  }
+
+  void _release() {
+    cancelPrepare();
     final token = held?.token;
     if (token != null) ops.discard(token);
   }
