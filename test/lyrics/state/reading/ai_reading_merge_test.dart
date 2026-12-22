@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/state/reading/lyrics_reading_provider.dart';
@@ -151,6 +153,32 @@ void main() {
       aiText(_lines[0]),
     );
     expect(t.runs, hasLength(1));
+  });
+
+  test('the AI source never uses a reading that came with the words', () async {
+    final shown = keyOf().lyrics;
+    final online = Lyrics(
+      lines: shown.lines,
+      synced: shown.synced,
+      origin: LyricsOrigin.online,
+      online: OnlineLyricsRef(
+        providerId: 'p',
+        providerName: 'Plugin',
+        remoteId: 'r',
+        how: OnlineHow.values.first,
+        reading: LyricsReading(
+          source: const PluginReadingSource(installId: 'p'),
+          language: 'ja',
+          byText: {_lines.first: const LineReading(text: 'sent')},
+        ),
+      ),
+    );
+    final sub = t.c.listen(
+      lyricsReadingProvider((trackId: id, lyrics: online)),
+      (_, _) {},
+    );
+    await t.run();
+    expect(sub.read().value!.readingForText(_lines.first)!.text, 'engine');
   });
 
   test('the dictionary notice waits while the AI reads', () async {

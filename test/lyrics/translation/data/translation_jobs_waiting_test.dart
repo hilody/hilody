@@ -119,12 +119,16 @@ void main() {
     });
   }
 
-  for (final keeps in [false, true]) {
+  for (final (name, languages) in <(String, List<String>?)>[
+    ('kept: the new version runs', ['ja']),
+    ('dropped: nothing is sent', null),
+    ('without the language: nothing is sent', ['ko']),
+  ]) {
     test(
-      'an update while the run waits for a slot, romanize '
-      '${keeps ? 'kept: the new version runs' : 'dropped: nothing is sent'}',
+      'an update while the run waits for a slot, romanize $name',
       () async {
-        Map<String, Object?> manifest(int version, {required bool romanize}) =>
+        final keeps = languages?.contains('ja') ?? false;
+        Map<String, Object?> manifest(int version, List<String>? romanize) =>
             translateManifest((json) {
               final meta = json['metadata']! as Map;
               meta['name'] = 'Reader';
@@ -134,10 +138,8 @@ void main() {
                 'translate': 'translate.js',
                 'romanize': 'romanize.js',
               };
-              if (romanize) {
-                json['romanize'] = {
-                  'languages': ['ja'],
-                };
+              if (romanize != null) {
+                json['romanize'] = {'languages': romanize};
               }
               json['config'] = {
                 for (final key in ['model', 'style'])
@@ -158,7 +160,7 @@ void main() {
           'src/translate.js': 'function execute(i) { return []; }',
           'src/romanize.js': 'function execute(i) { return []; }',
         };
-        await r.install(manifest: manifest(1, romanize: true), extra: scripts);
+        await r.install(manifest: manifest(1, ['ja']), extra: scripts);
         final reader = fileInstallId('Reader', '');
         final readerKey = (hash: 'h', installId: reader, target: 'ja');
         final reading = TranslationJobs(
@@ -184,10 +186,7 @@ void main() {
         await until(() => running.length == 1);
         reading.request(readerKey, const JobRequest(lines: ['夜']), view);
         await until(() => r.admission.waiting == 1);
-        await r.install(
-          manifest: manifest(2, romanize: keeps),
-          extra: scripts,
-        );
+        await r.install(manifest: manifest(2, languages), extra: scripts);
         answer();
         await blocker;
         await reading.whenIdle();
@@ -196,7 +195,12 @@ void main() {
         if (!keeps) {
           expect(
             reading.statuses[readerKey],
-            const JobFailed(TranslationFailure.pluginGone()),
+            languages == null
+                ? const JobFailed(TranslationFailure.pluginGone())
+                : const JobFailed(
+                    TranslationFailure.unsupportedLanguage('ja'),
+                    version: 2,
+                  ),
           );
         }
       },

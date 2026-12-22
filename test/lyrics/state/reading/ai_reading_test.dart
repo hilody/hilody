@@ -312,6 +312,8 @@ void main() {
     t.open(id);
     await t.run();
     expect(t.runs, isEmpty);
+    // No plan at all: nothing saved shows for a song that may be Cantonese.
+    expect(t.c.read(aiReadingPlanProvider(id)), isNull);
   });
 
   group('a run', () {
