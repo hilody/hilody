@@ -55,7 +55,9 @@ non-Library songs are skipped with a reason.
   various artists album holds its own base key, not the folder album's.
 - An artist is renamed when one name table (artists, album artists,
   composers) of a song lost exactly that name and gained exactly one. Tables
-  that disagree, and several names becoming one, keep the covers.
+  that disagree, and several names becoming one, keep the covers. An album
+  artist list only derived from the artists (no album artist tag) says nothing
+  when it empties.
 - Plugin rows have their own rebuilder in `lib/src/online/data/edits/`, handed
   over in `lib/hilody.dart` (`pluginTrackRebuilderProvider`).
 

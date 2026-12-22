@@ -831,6 +831,29 @@ void main() {
       });
     }
 
+    for (final (what, set) in <(String, Map<F, String?>)>[
+      ('a folder grouped album', {F.album: 'Mix'}),
+      ('a cleared album', {F.album: null}),
+      ('a various artists album artist', {F.albumArtist: 'Various Artists'}),
+    ]) {
+      test('artist covers: a rename together with $what follows', () async {
+        final id = await add('d/1.flac', song('1'));
+        await add('d/2.flac', song('2', artist: 'B', album: 'Mix'));
+        await add('d/3.flac', song('3', artist: 'C', album: 'Mix'));
+        await passes();
+        await artistCover('a');
+        final result = await service().save([
+          op(id, {...set, F.artist: 'Z'}),
+        ]);
+        expect(
+          (await tagsOf(id)).namesOf(TrackNameTable.albumArtists),
+          isEmpty,
+        );
+        expect(result.artistCoversMoved, {ArtistKey('a'): ArtistKey('z')});
+        expect(await artistCoverOf('z'), 'c-a');
+      });
+    }
+
     test('artist covers: a rename in each table moves both', () async {
       final id = await add('d/1.flac', credit(['A'], ['C']));
       await artistCover('a');

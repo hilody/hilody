@@ -67,13 +67,22 @@ Future<Map<int, _ArtistKeys>> _artistKeys(
 /// covers can follow their songs. The keys of other songs count as well: the
 /// library passes regroup a folder when one of its songs changes.
 class EditedCoverKeys {
-  EditedCoverKeys._(this._edited, this._albums, this._artists);
+  EditedCoverKeys._(
+    this._edited,
+    this._albums,
+    this._artists,
+    this._derivedOwners,
+  );
 
   final Set<int> _edited;
 
   /// Final album key per song that shares a base album title with the save.
   final Map<int, AlbumKey> _albums;
   final Map<int, _ArtistKeys> _artists;
+
+  /// Edited songs without an album artist tag: their album artists only
+  /// repeat the artists.
+  final Set<int> _derivedOwners;
 
   /// Call inside the save's transaction, after the rows were rebuilt and
   /// before the albums are grouped again.
@@ -102,6 +111,10 @@ class EditedCoverKeys {
             for (final t in _artistTables)
               t: {for (final n in s.namesOf(t)) n.key},
           },
+      },
+      {
+        for (final s in before)
+          if (s.track.albumArtist?.trim().isEmpty ?? true) s.track.id,
       },
     );
   }
@@ -162,11 +175,15 @@ class EditedCoverKeys {
         final now = artistsNow[id]![table] ?? const <String>{};
         final gone = before.difference(now);
         final added = now.difference(before);
+        // A derived list that empties says nothing about the name.
+        if (table == TrackNameTable.albumArtists &&
+            now.isEmpty &&
+            _derivedOwners.contains(id)) {
+          continue;
+        }
         for (final key in gone) {
           (artistTargets[ArtistKey(key)] ??= {}).add(
-            gone.length == 1 && added.length == 1
-                ? ArtistKey(added.single)
-                : null,
+            added.length == 1 ? ArtistKey(added.single) : null,
           );
         }
       }
