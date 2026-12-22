@@ -24,6 +24,9 @@ Future<void> loadZhDictionary({required String path}) =>
 Future<void> unloadText({required TextLangDto lang}) =>
     RustLib.instance.api.crateApiTextUnloadText(lang: lang);
 
+/// Version of the readings [`romanize_lines`] produces.
+int readingVersion() => RustLib.instance.api.crateApiTextReadingVersion();
+
 /// On-disk format accepted by this version of lindera.
 int dictionaryFormatVersion() =>
     RustLib.instance.api.crateApiTextDictionaryFormatVersion();

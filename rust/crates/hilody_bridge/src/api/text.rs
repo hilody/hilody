@@ -170,6 +170,12 @@ pub fn unload_text(lang: TextLangDto) -> Result<(), NativeError> {
     })
 }
 
+/// Version of the readings [`romanize_lines`] produces.
+#[frb(sync)]
+pub fn reading_version() -> u32 {
+    hilody_text::READING_VERSION
+}
+
 /// On-disk format accepted by this version of lindera.
 #[frb(sync)]
 pub fn dictionary_format_version() -> u32 {
