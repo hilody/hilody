@@ -49,17 +49,65 @@ final class ChunkCancelled extends ChunkResult {
   const ChunkCancelled();
 }
 
-const _translateKinds = {PluginKind.translate, PluginKind.aiTranslate};
+/// What differs between the scripts that answer lyrics chunk by chunk.
+abstract interface class ChunkScript {
+  /// The manifest script key: `translate` or `romanize`.
+  String get name;
 
-/// The only code that calls the plugin runner for translation: builds the
-/// `translate` request and maps every [RunOutcome] to a [ChunkResult]
+  /// The plugin kinds that may run it.
+  Set<PluginKind> get kinds;
+
+  Map<String, Object?> input(
+    List<String> lines,
+    String to, {
+    SongContext? song,
+    List<String>? allLines,
+  });
+
+  TranslateOutput read(String json, List<String> sent, String to);
+}
+
+/// The `translate` script.
+class TranslateScript implements ChunkScript {
+  const TranslateScript();
+
+  @override
+  String get name => 'translate';
+
+  @override
+  Set<PluginKind> get kinds => const {
+    PluginKind.translate,
+    PluginKind.aiTranslate,
+  };
+
+  @override
+  Map<String, Object?> input(
+    List<String> lines,
+    String to, {
+    SongContext? song,
+    List<String>? allLines,
+  }) => buildTranslateInput(lines, to, song: song, allLines: allLines);
+
+  @override
+  TranslateOutput read(String json, List<String> sent, String to) =>
+      readTranslateOutput(json, sent, to: to);
+}
+
+/// The only code that calls the plugin runner for lyrics chunks: builds the
+/// [ChunkScript]'s request and maps every [RunOutcome] to a [ChunkResult]
 /// (PLUG-02 run contract C3, Translation column).
 ///
 /// No `configAppend` is ever sent: the model, style and note are the plugin's
 /// own stored settings. Nothing here logs lyric text.
 class TranslateRunner {
-  TranslateRunner(this._runner, this._pauses, {DateTime Function()? now})
-    : _now = now ?? DateTime.now;
+  TranslateRunner(
+    this._runner,
+    this._pauses, {
+    DateTime Function()? now,
+    this.script = const TranslateScript(),
+  }) : _now = now ?? DateTime.now;
+
+  final ChunkScript script;
 
   final PluginRunner _runner;
   final PluginPauses _pauses;
@@ -80,10 +128,10 @@ class TranslateRunner {
     final outcome = await _runner.run(
       PluginRunRequest(
         installId: installId,
-        script: 'translate',
-        input: buildTranslateInput(lines, to, song: song, allLines: allLines),
+        script: script.name,
+        input: script.input(lines, to, song: song, allLines: allLines),
         timeout: timeout,
-        kinds: _translateKinds,
+        kinds: script.kinds,
         logInput: false,
       ),
       cancel: cancel,
@@ -124,9 +172,9 @@ class TranslateRunner {
     // the source with such a failure behind it is that failure.
     final fault = classifyFault(ok);
     final sticky = fault == null ? null : _fromFault(fault, installId);
-    switch (readTranslateOutput(ok.outputJson, lines, to: to)) {
+    switch (script.read(ok.outputJson, lines, to)) {
       case TranslateRejected(:final reason):
-        _runner.reportRejectedOutput(installId, 'translate', reason);
+        _runner.reportRejectedOutput(installId, script.name, reason);
         return ChunkFailed(
           sticky ?? const TranslationFailure.invalidResponse(),
         );
