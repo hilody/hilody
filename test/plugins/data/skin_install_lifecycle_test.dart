@@ -18,6 +18,7 @@ import 'package:hilody/src/plugins/data/repos/repo_address_guard.dart';
 import 'package:hilody/src/plugins/data/skins/skin_actions.dart';
 import 'package:hilody/src/plugins/data/skins/skin_asset_decoder.dart';
 import 'package:hilody/src/plugins/data/skins/skin_files.dart';
+import 'package:hilody/src/plugins/data/install/held_token_store.dart';
 import 'package:hilody/src/plugins/data/skins/skin_held_packages.dart';
 import 'package:hilody/src/plugins/data/skins/skin_installer.dart';
 import 'package:hilody/src/plugins/data/skins/skin_rows.dart';
@@ -139,7 +140,7 @@ void main() {
   late PluginRepoRows repoRows;
   late SkinFiles files;
   late CatalogCache catalogs;
-  late SkinTokenStore tokens;
+  late HeldTokenStore<HeldSkinPackage> tokens;
   late FakeFetcher fetcher;
   late FakeDocumentPicker picker;
   late _PassDecoder decoder;
@@ -221,7 +222,7 @@ void main() {
     repoRows = PluginRepoRows(db);
     files = SkinFiles(dir, clock: () => ++now);
     catalogs = CatalogCache();
-    tokens = SkinTokenStore();
+    tokens = HeldTokenStore();
     picker = FakeDocumentPicker.inMemory();
     decoder = _PassDecoder();
     resolver = (_) async => [publicIp()];

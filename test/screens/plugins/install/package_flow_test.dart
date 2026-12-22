@@ -199,15 +199,17 @@ void main() {
         ]) {
           testWidgets('after $way, $what arriving while the screen closes is '
               'dropped', (tester) async {
-            final store = HeldTokenStore()
-              ..put(heldOf(token: 'other-1'))
-              ..put(heldOf(token: 'other-2'));
+            final store = HeldTokenStore<HeldPackage>()
+              ..put('other-1', heldOf(token: 'other-1'))
+              ..put('other-2', heldOf(token: 'other-2'));
             final (ops, _, gate) = await _openLoading(tester, size);
             await leave(tester);
             await tester.pump();
             // Like the real builder: nothing is held once cancelled.
             if (answer case Ok(:final value)) {
-              if (!ops.cancels.single.isCancelled) store.put(value);
+              if (!ops.cancels.single.isCancelled) {
+                store.put(value.token, value);
+              }
             }
             gate.complete(answer);
             await tester.pump();

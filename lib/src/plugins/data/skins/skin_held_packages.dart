@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:isolate';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:logging/logging.dart';
@@ -20,7 +19,7 @@ import '../../domain/skins/skin_install_rules.dart';
 import '../../domain/skins/skin_limits.dart';
 import '../../domain/skins/skin_package.dart';
 import '../../domain/skins/skin_package_reader.dart';
-import '../install/held_token_store.dart' show heldTokenTtl, maxHeldPackages;
+import '../install/held_token_store.dart';
 import '../install/package_sources.dart' show ProgressCallback, fileReadTimeout;
 import '../net/fetcher.dart';
 import '../repos/catalog_cache.dart';
@@ -37,52 +36,6 @@ Future<Result<SkinPackage, PackageProblem>> readSkinPackageInIsolate(
 
 typedef _Emit = void Function(PrepareProgress progress);
 
-/// In-memory bounded store for held skin packages (10 min TTL, max 2 held).
-class SkinTokenStore {
-  SkinTokenStore({DateTime Function()? clock, Random? random})
-    : _clock = clock ?? DateTime.now,
-      _random = random ?? Random.secure();
-
-  final DateTime Function() _clock;
-  final Random _random;
-  final _held = <String, ({HeldSkinPackage package, DateTime at})>{};
-
-  String newToken() => [
-    for (var i = 0; i < 16; i++)
-      _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
-  ].join();
-
-  void put(HeldSkinPackage package) {
-    _expire();
-    _held[package.token] = (package: package, at: _clock());
-    while (_held.length > maxHeldPackages) {
-      _held.remove(_held.keys.first);
-    }
-  }
-
-  HeldSkinPackage? peek(String token) {
-    _expire();
-    return _held[token]?.package;
-  }
-
-  HeldSkinPackage? take(String token) {
-    _expire();
-    return _held.remove(token)?.package;
-  }
-
-  void discard(String token) => _held.remove(token);
-
-  int get length {
-    _expire();
-    return _held.length;
-  }
-
-  void _expire() {
-    final now = _clock();
-    _held.removeWhere((_, v) => now.difference(v.at) >= heldTokenTtl);
-  }
-}
-
 /// Downloads or reads a skin `.zip`, validates its manifest/assets/previews in
 /// an isolate, runs SKINDEC (D7) on every referenced image and Lottie asset,
 /// verifies catalog `size` + `sha256` (for repository installs), and holds it
@@ -96,10 +49,10 @@ class SkinHeldPackages {
     required this._rows,
     required this._repoRows,
     required this._catalogs,
-    SkinTokenStore? tokens,
+    HeldTokenStore<HeldSkinPackage>? tokens,
     Future<Result<SkinPackage, PackageProblem>> Function(Uint8List)? reader,
     this._fileTimeout = fileReadTimeout,
-  }) : _tokens = tokens ?? SkinTokenStore(),
+  }) : _tokens = tokens ?? HeldTokenStore(),
        _reader = reader ?? readSkinPackageInIsolate;
 
   final HttpFetcher _fetcher;
@@ -109,7 +62,7 @@ class SkinHeldPackages {
   final SkinRows _rows;
   final PluginRepoRows _repoRows;
   final CatalogCache _catalogs;
-  final SkinTokenStore _tokens;
+  final HeldTokenStore<HeldSkinPackage> _tokens;
   final Future<Result<SkinPackage, PackageProblem>> Function(Uint8List) _reader;
   final Duration _fileTimeout;
 
@@ -325,7 +278,7 @@ class SkinHeldPackages {
       repoGeneration: repoGeneration,
       problems: List.unmodifiable(problems),
     );
-    _tokens.put(held);
+    _tokens.put(held.token, held);
     return Ok(held);
   }
 

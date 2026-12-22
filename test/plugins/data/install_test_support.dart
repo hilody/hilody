@@ -153,7 +153,7 @@ class InstallHarness {
   late final PluginStorageStore storage;
   late final PluginRunLog logs;
   late final HeldPackages held;
-  final tokens = HeldTokenStore();
+  final tokens = HeldTokenStore<HeldPackage>();
   late final guard = RepoAddressGuard(resolver: (host) => resolver(host));
   final downloads = UpdateDownloads();
 
