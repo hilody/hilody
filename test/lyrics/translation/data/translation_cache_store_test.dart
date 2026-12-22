@@ -160,6 +160,36 @@ void main() {
     });
   });
 
+  group('a damaged row', () {
+    for (final json in ['not json', '{}', '{"a":1}', '{"a":"A","b":null}']) {
+      test('$json: not complete, skipped, nothing of it inherited', () async {
+        await addPlugin('plugin-b');
+        await addComplete('plugin-b', 10);
+        await db.customStatement(
+          'UPDATE lyrics_translations SET lines_json = ?, '
+          "settings_json = 'OLD', source_lang = 'en'",
+          [json],
+        );
+        final key = _key(install: 'plugin-b');
+        final read = await store.lookup(key);
+        expect(read!.complete, isFalse);
+        expect(read.lines, isEmpty);
+        expect(
+          await store.newestOther('h1', 'vi', excluding: 'plugin-a'),
+          isNull,
+        );
+        await store.mergeChunk(key, {'c': ''}, settingsJson: 'NEW', now: 50);
+        await store.markComplete(key);
+        final again = (await store.lookup(key))!;
+        expect(again.lines, {'c': ''});
+        expect(again.complete, isTrue);
+        expect(again.settingsJson, 'NEW');
+        expect(again.sourceLang, isNull);
+        expect(again.createdAt, 50);
+      });
+    }
+  });
+
   group('newestOther', () {
     test('skips a damaged row and takes the next good one', () async {
       await addPlugin('plugin-b');

@@ -76,17 +76,15 @@ TranslationCacheRow _fromRow(LyricsTranslationRow r) {
   );
 }
 
-/// Null for a damaged `lines_json`, never an error: the cache is safe to drop
-/// and the engine translates again.
+/// Null for a damaged `lines_json` (not a map of strings, or empty), never an
+/// error: the cache is safe to drop and the engine translates again.
 Map<String, String>? _decodeLines(String json) {
   try {
     final raw = jsonDecode(json);
-    if (raw is! Map) return null;
-    return {
-      for (final e in raw.entries)
-        if (e.key is String && e.value is String)
-          e.key as String: e.value as String,
-    };
+    if (raw is! Map || raw.isEmpty || raw.values.any((v) => v is! String)) {
+      return null;
+    }
+    return raw.cast<String, String>();
   } on FormatException {
     return null;
   }
@@ -173,10 +171,10 @@ class TranslationCacheStore {
         final existing = await (_db.select(
           _t,
         )..where((t) => _isKey(key))).getSingleOrNull();
-        final merged = {
-          if (existing != null) ...?_decodeLines(existing.linesJson),
-          ...lines,
-        };
+        final old = existing == null ? null : _decodeLines(existing.linesJson);
+        // Nothing of a damaged row is inherited.
+        final kept = old == null ? null : existing;
+        final merged = {...?old, ...lines};
         final json = jsonEncode(merged);
         if (json.length > TranslationLimits.maxLinesJsonLength) {
           return TranslationWrite.tooLarge;
@@ -188,13 +186,13 @@ class TranslationCacheStore {
                 contentHash: key.contentHash,
                 installId: key.installId,
                 targetLang: key.targetLang,
-                sourceLang: Value(existing?.sourceLang),
+                sourceLang: Value(kept?.sourceLang),
                 linesJson: json,
                 // The first chunk's settings stay: a row whose chunks span a
                 // settings save reads as differing, so "Dịch lại" is offered.
-                settingsJson: existing?.settingsJson ?? settingsJson,
+                settingsJson: kept?.settingsJson ?? settingsJson,
                 complete: const Value(false),
-                createdAt: existing?.createdAt ?? now,
+                createdAt: kept?.createdAt ?? now,
               ),
             );
         return TranslationWrite.stored;
