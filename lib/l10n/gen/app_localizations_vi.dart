@@ -640,9 +640,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get playbackSleepTimer => 'Hẹn giờ ngủ';
 
   @override
-  String get playbackSleepCaption => 'Hẹn giờ';
-
-  @override
   String get playbackLyrics => 'Lời bài';
 
   @override
@@ -842,14 +839,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get playbackAddToPlaylist => 'Thêm vào playlist';
-
-  @override
-  String get playbackPlaylistCaption => 'Playlist';
-
-  @override
-  String playbackQueuePosition(int index, int total) {
-    return 'Hàng đợi, bài $index trên $total';
-  }
 
   @override
   String get playbackLyricsSource => 'Nguồn lời bài';

@@ -708,9 +708,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackSleepTimer => 'Sleep timer';
 
   @override
-  String get playbackSleepCaption => 'Sleep';
-
-  @override
   String get playbackLyrics => 'Lyrics';
 
   @override
@@ -916,14 +913,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playbackAddToPlaylist => 'Add to playlist';
-
-  @override
-  String get playbackPlaylistCaption => 'Playlist';
-
-  @override
-  String playbackQueuePosition(int index, int total) {
-    return 'Queue, song $index of $total';
-  }
 
   @override
   String get playbackLyricsSource => 'Lyrics source';

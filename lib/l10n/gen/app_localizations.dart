@@ -1106,12 +1106,6 @@ abstract class AppLocalizations {
   /// **'Sleep timer'**
   String get playbackSleepTimer;
 
-  /// No description provided for @playbackSleepCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Sleep'**
-  String get playbackSleepCaption;
-
   /// No description provided for @playbackLyrics.
   ///
   /// In en, this message translates to:
@@ -1453,18 +1447,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add to playlist'**
   String get playbackAddToPlaylist;
-
-  /// No description provided for @playbackPlaylistCaption.
-  ///
-  /// In en, this message translates to:
-  /// **'Playlist'**
-  String get playbackPlaylistCaption;
-
-  /// No description provided for @playbackQueuePosition.
-  ///
-  /// In en, this message translates to:
-  /// **'Queue, song {index} of {total}'**
-  String playbackQueuePosition(int index, int total);
 
   /// No description provided for @playbackLyricsSource.
   ///

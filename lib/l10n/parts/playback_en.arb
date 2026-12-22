@@ -34,7 +34,6 @@
   "playbackFavoriteAdd": "Add to favorites",
   "playbackFavoriteRemove": "Remove from favorites",
   "playbackSleepTimer": "Sleep timer",
-  "playbackSleepCaption": "Sleep",
   "playbackLyrics": "Lyrics",
   "playbackVolume": "Volume",
   "playbackMute": "Mute",
@@ -173,18 +172,6 @@
   "playbackPickArtist": "Choose an artist",
   "playbackLyricsCard": "Lyrics",
   "playbackAddToPlaylist": "Add to playlist",
-  "playbackPlaylistCaption": "Playlist",
-  "playbackQueuePosition": "Queue, song {index} of {total}",
-  "@playbackQueuePosition": {
-    "placeholders": {
-      "index": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "playbackLyricsSource": "Lyrics source",
   "playbackTranslateLyrics": "Translate lyrics…",
   "playbackVisualEffects": "Visual effects",
