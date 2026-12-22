@@ -155,13 +155,16 @@ void main() {
   });
 
   test('search finds a match past the first page of rows', () async {
-    final a = await newChat(store);
+    // A whole page of a chat its title already matched, then another chat.
+    final a = await newChat(store, title: 'Needle');
     for (var i = 0; i < 500; i++) {
-      await addUser(store, a.id, 'm$i');
+      await addUser(store, a.id, 'needle $i');
     }
     final b = await newChat(store);
     await addUser(store, b.id, 'needle');
-    expect([for (final c in await store.search('needle')) c.id], [b.id]);
+    expect([
+      for (final c in await store.search('needle')) c.id,
+    ], unorderedEquals([a.id, b.id]));
   });
 
   test('search never matches the provider blob', () async {
