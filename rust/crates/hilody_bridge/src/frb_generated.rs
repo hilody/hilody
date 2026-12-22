@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1764831985;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1731759210;
 
 // Section: executor
 
@@ -541,6 +541,39 @@ fn wire__crate__api__text__load_ja_dictionary_impl(
             move |context| {
                 transform_result_sse::<_, crate::api::error::NativeError>((move || {
                     let output_ok = crate::api::text::load_ja_dictionary(api_path)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__text__load_zh_dictionary_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "load_zh_dictionary",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::error::NativeError>((move || {
+                    let output_ok = crate::api::text::load_zh_dictionary(api_path)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2257,29 +2290,30 @@ fn pde_ffi_dispatcher_primary_impl(
         12 => wire__crate__api__covers__import_cover_file_impl(port, ptr, rust_vec_len, data_len),
         13 => wire__crate__api__native_info__init_app_impl(port, ptr, rust_vec_len, data_len),
         14 => wire__crate__api__text__load_ja_dictionary_impl(port, ptr, rust_vec_len, data_len),
-        17 => {
+        15 => wire__crate__api__text__load_zh_dictionary_impl(port, ptr, rust_vec_len, data_len),
+        18 => {
             wire__crate__api__covers__prepare_cover_preview_impl(port, ptr, rust_vec_len, data_len)
         }
-        18 => {
+        19 => {
             wire__crate__api__lyrics__read_embedded_lyrics_impl(port, ptr, rust_vec_len, data_len)
         }
-        19 => wire__crate__api__tags__read_tags_batch_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__text__romanize_lines_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__plugin_runtime__run_plugin_script_impl(
+        20 => wire__crate__api__tags__read_tags_batch_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__text__romanize_lines_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__plugin_runtime__run_plugin_script_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        23 => wire__crate__api__plugin_stream__run_plugin_stream_script_impl(
+        24 => wire__crate__api__plugin_stream__run_plugin_stream_script_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        24 => wire__crate__api__text__unload_text_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__text__verify_catalog_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__waveform__waveform_levels_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__text__unload_text_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__text__verify_catalog_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__waveform__waveform_levels_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2299,9 +2333,9 @@ fn pde_ffi_dispatcher_sync_impl(
         5 => wire__crate__api__plugin_runtime__begin_plugin_job_impl(ptr, rust_vec_len, data_len),
         6 => wire__crate__api__plugin_runtime__cancel_plugin_job_impl(ptr, rust_vec_len, data_len),
         10 => wire__crate__api__text__dictionary_format_version_impl(ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__native_info__native_versions_impl(ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__plugin_stream__plugin_job_events_impl(ptr, rust_vec_len, data_len),
-        20 => {
+        16 => wire__crate__api__native_info__native_versions_impl(ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__plugin_stream__plugin_job_events_impl(ptr, rust_vec_len, data_len),
+        21 => {
             wire__crate__api__plugin_runtime__reset_plugin_runtime_impl(ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
