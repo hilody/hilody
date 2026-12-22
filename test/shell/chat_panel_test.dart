@@ -547,7 +547,7 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      for (final under in ['/settings', '/settings/ai/prompt/new']) {
+      for (final under in ['/settings', '/settings/ai/prompts/new']) {
         testWidgets('chat opened over $under returns to it promptly', (
           tester,
         ) async {
@@ -592,7 +592,7 @@ void main() {
         tester,
       ) async {
         final c = await open(tester);
-        unawaited(c.read(routerProvider).push('/settings/ai/prompt/new'));
+        unawaited(c.read(routerProvider).push('/settings/ai/prompts/new'));
         await tester.pumpAndSettle();
         expect(await tester.binding.handlePopRoute(), isTrue);
         await tester.pumpAndSettle();
