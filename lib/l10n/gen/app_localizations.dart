@@ -12572,7 +12572,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsReadingClearDesc.
   ///
   /// In en, this message translates to:
-  /// **'On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.'**
+  /// **'On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics. The AI plugin has to be asked again for its own.'**
   String get lyricsReadingClearDesc;
 
   /// No description provided for @lyricsReadingClearTitle.
@@ -12584,7 +12584,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsReadingClearMessage.
   ///
   /// In en, this message translates to:
-  /// **'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.'**
+  /// **'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again. AI plugin transliterations need the plugin to be asked again.'**
   String get lyricsReadingClearMessage;
 
   /// No description provided for @lyricsDiscardTitle.

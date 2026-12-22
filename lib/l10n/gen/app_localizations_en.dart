@@ -9287,14 +9287,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lyricsReadingClearDesc =>
-      'On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.';
+      'On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics. The AI plugin has to be asked again for its own.';
 
   @override
   String get lyricsReadingClearTitle => 'Clear transliterations?';
 
   @override
   String get lyricsReadingClearMessage =>
-      'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.';
+      'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again. AI plugin transliterations need the plugin to be asked again.';
 
   @override
   String get lyricsDiscardTitle => 'Discard search results?';

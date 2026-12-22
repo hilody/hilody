@@ -227,3 +227,17 @@ part the user touched, inside one transaction. Turning the switch on while the
 style of every song is "off" also stores the language's default style.
 Option names live in `ui/reading/reading_names.dart`, shared with the settings
 page.
+
+With the AI plugin as source:
+
+- The source row (`translate_reading_row.dart`) shows the chosen plugin and
+  what it is doing: not chosen (also a removed plugin), running, or ↻ (retry
+  after a failure, else a background re-run). Nothing to run shows no ↻; a
+  `yue` song says the AI cannot read Cantonese yet. A failure adds the strip
+  under the row (`readingFailureText`).
+- The source page stays open on "AI plugin" and lists the plugins that can
+  read. Tapping one writes this song's source and plugin together.
+- A background re-run is reported done only when a new row was written
+  (`TranslationView.madeAt`), so "Cancel" says nothing.
+- The bottom bar offers to transliterate again when the model or plugin version
+  differs, also with translation off; the translation's bar comes first.

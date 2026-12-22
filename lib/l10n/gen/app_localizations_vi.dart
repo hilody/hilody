@@ -8604,14 +8604,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lyricsReadingClearDesc =>
-      'Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời.';
+      'Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời. Bản của plugin AI phải gọi lại plugin.';
 
   @override
   String get lyricsReadingClearTitle => 'Xoá bản phiên âm?';
 
   @override
   String get lyricsReadingClearMessage =>
-      'Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời.';
+      'Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời. Bản của plugin AI phải gọi lại plugin.';
 
   @override
   String get lyricsDiscardTitle => 'Bỏ kết quả tìm?';
