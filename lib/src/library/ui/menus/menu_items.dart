@@ -41,8 +41,7 @@ MenuItemSpec editSongRow(
 }) {
   final reason = switch (info.status) {
     TrackAvailability.missing => l10n.libraryInfoMissingTitle,
-    TrackAvailability.remote when !inLibrary =>
-      l10n.libraryMenuEditNotInLibrary,
+    _ when !inLibrary => l10n.libraryMenuEditNotInLibrary,
     _ => null,
   };
   return MenuItemSpec(

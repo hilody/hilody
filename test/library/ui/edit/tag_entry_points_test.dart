@@ -130,6 +130,23 @@ void main() {
     expect(find.text(reason), findsOneWidget);
   });
 
+  testWidgets('a local song taken out of the library cannot be edited', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester, height: 900);
+    final id = await _song(h, 'Perfect');
+    await pumpFuture(
+      tester,
+      h.db
+          .update(h.db.tracks)
+          .write(const TracksCompanion(excludedAt: Value(1))),
+    );
+    await _songMenu(tester, h, id);
+    expect(find.text('Add to Library to edit'), findsOneWidget);
+    await _tap(tester, find.text('Edit song info'));
+    expect(_saveButton, findsNothing);
+  });
+
   for (final (name, kinds, count) in const [
     ('mixed', [SourceKind.local, SourceKind.webdav, SourceKind.plugin], 3),
     ('online only', [SourceKind.plugin, SourceKind.plugin], 2),

@@ -204,7 +204,7 @@ MenuSpec buildSongMenu(
   final advanced = <List<MenuItemSpec>>[
     if (ownFolder) [revealRow(env, links.filePath ?? env.pathOf(folder))],
     [
-      editSongRow(l10n, info, inLibrary: true),
+      editSongRow(l10n, info, inLibrary: links.inLibrary),
       if (lyricsRow.soon) lyricsRow,
       if (aiRow.soon) aiRow,
     ],
