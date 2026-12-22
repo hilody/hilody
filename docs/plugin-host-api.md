@@ -414,22 +414,27 @@ Checks (`lyrics/domain/reading/romanize_script_io.dart`):
 
 1. Not JSON, not an array, or another item count: the chunk is refused.
 2. `text`: line breaks and tabs become a space, control and bidi characters are
-   dropped. The line is unusable with a lone surrogate, over
-   `8 x source + 200` UTF-16 units, without any Latin letter, with a letter
-   outside the Latin script (except `ʻ` `ʼ`, and a letter the source line holds
-   itself that is not Han, kana or Hangul), or with a digit the source line does
-   not hold (`ye4`).
+   dropped. The line is unusable with a lone surrogate (checked before that
+   cleaning), over `8 x source + 200` UTF-16 units, without any Latin letter,
+   with `〆` or `〇`, with a letter outside the Latin script (except `ʻ` `ʼ`, and
+   a letter the source line holds itself, in either case, that is not Han, kana
+   or Hangul), or with a digit the source line does not hold (`ye4`).
 3. `segments` that are present but do not join back to the source line, or have
    a wrong shape: the whole line is unusable.
 4. `ruby`: each base holds only Han, 々, 〇, 〆, ヶ, ヵ and digits, with at least
-   one Han, 〇 or 〆; a label is at most `8 x base + 8` UTF-16 units, kana for
-   Japanese, Latin (rule 2) for Chinese; the spans together cover every Han of
-   the line. One failure drops the ruby of the line and keeps `text`. For `ko`,
+   one Han, 〇 or 〆 (`々` does not count as that one); a label is at most
+   `8 x base + 8` UTF-16 units (Japanese and Chinese alike), without a lone
+   surrogate, kana for Japanese (a combining voice mark only after a kana), Latin
+   (rule 2) for Chinese; the spans together cover every Han of the line. One
+   failure drops the ruby of the line and keeps `text`. For `ko`,
    `segments` are not read.
 5. Without `segments`, `text` is kept and the on-device engine gives the ruby.
 6. In a chunk of 4 lines or more, more than half unusable refuses the chunk. An
-   unusable line of an accepted chunk is recorded as answered and not sent again.
-7. The logged reason is a fixed text with no lyrics.
+   unusable line of an accepted chunk is recorded as answered and not sent again,
+   except when no line of the answer is usable and a fetch failure or rate limit
+   came with it: the chunk then fails with that and nothing is recorded.
+7. The reason the app logs for a refused chunk is a fixed text with no lyrics.
+   What the script itself writes with `console.log` is the plugin's own log.
 
 These are checks of shape: they cannot tell every translation into a
 Latin-script language from a transliteration.

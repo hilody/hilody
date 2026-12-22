@@ -155,14 +155,18 @@ cache table, state or UI yet.
 
 Behaviour of the engine, for both scripts:
 
-- A run still waiting for the plugin gate or a runtime slot is dropped, unsent,
-  when nobody wants the job any more (`PluginRunRequest.stillWanted`); a sent run
-  finishes and is cached. Closing the engine cancels forced runs.
+- A run waiting for the plugin gate or a runtime slot keeps its place in the
+  queue. Once it has both, just before the engine starts, it is dropped unsent if
+  nobody wants the job any more (`PluginRunRequest.stillWanted`; a view that came
+  back in time keeps it), or ends as `pluginChanged` if the installed version is
+  no longer the planned one (`expectedVersion`) and the job re-reads the plugin.
+  A sent run finishes and is cached. Closing the engine cancels forced runs.
 - At most 20 failed jobs nobody watches keep their lyrics; older ones keep only
   the failure, so showing the song again does not run it. "Thử lại" rebuilds the
   job from the current lines; a settings save clears the mark.
-- A cache row with a damaged `lines_json` is never complete, and `newestOther`
-  skips it.
+- A cache row with a damaged `lines_json` (not a map of strings, or an empty
+  one) is never complete, `newestOther` skips it, and the next write inherits
+  nothing from it.
 
 ## UI contracts, entry points, and Free vs Pro
 
