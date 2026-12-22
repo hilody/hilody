@@ -31,7 +31,7 @@ class AiSettingsSubPageRows extends ConsumerWidget {
           onTap: () => context.push(SettingsPaths.aiTools),
         ),
         SetupValueRow(
-          icon: KIcons.list,
+          icon: KIcons.promptTemplates,
           title: Text(l10n.aiSetPromptsTitle),
           value: Text.rich(
             TextSpan(
