@@ -6,7 +6,14 @@ import '../../platform/data/atomic_file.dart';
 import '../domain/romanizer.dart';
 import 'dict_catalog_client.dart';
 
-typedef InstalledDict = ({Directory dir, int size, String version});
+/// [cacheVersion] also tells one install of a [version] from the next, so what
+/// was read with a damaged copy is not kept after it is downloaded again.
+typedef InstalledDict = ({
+  Directory dir,
+  int size,
+  String version,
+  String cacheVersion,
+});
 typedef ReleaseDictionary = Future<void> Function(ReadingLang);
 final _version = RegExp(r'^[a-f0-9]{8}$');
 
@@ -64,14 +71,21 @@ class DictStorage {
     try {
       // Bytes first: reading a non-UTF-8 file as a string throws an IO error,
       // which no repair could get past.
-      if (jsonDecode(utf8.decode(file.readAsBytesSync())) case {
+      final json = jsonDecode(utf8.decode(file.readAsBytesSync()));
+      if (json case {
         'id': final String id,
         'version': final String version,
         'size': final int size,
       }) {
         if (validDictId(id) && _version.hasMatch(version)) {
           final dir = Directory('${root.path}/$id/$version');
-          return (dir: dir, size: size, version: version);
+          final installed = json['installed'];
+          return (
+            dir: dir,
+            size: size,
+            version: version,
+            cacheVersion: installed == null ? version : '$version.$installed',
+          );
         }
       }
     } on FormatException {
@@ -146,6 +160,7 @@ class DictStorage {
           'id': entry.id,
           'version': entry.sha256.substring(0, 8),
           'size': size,
+          'installed': DateTime.now().microsecondsSinceEpoch,
         }),
       );
     } on Object {

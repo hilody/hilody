@@ -182,6 +182,18 @@ void main() {
     expect(catalog.statusOf(ja), isA<DictDownloaded>());
   });
 
+  test('a repair of the same version drops what was read before', () async {
+    await catalog.download(ja);
+    final before = engine.versionOf(ja);
+    native.fails = true;
+    await used();
+    native.fails = false;
+    await catalog.download(ja);
+    // Stored readings are keyed by this.
+    expect(engine.versionOf(ja), isNot(before));
+    expect(engine.versionOf(ja), startsWith('aaaaaaaa.'));
+  });
+
   test('a pointer that is not UTF-8 can be repaired', () async {
     await catalog.download(ja);
     File('${storage.root.path}/ja.json').writeAsBytesSync([0xff, 0xfe, 0x80]);

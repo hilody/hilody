@@ -69,14 +69,14 @@ class DictEngine {
     }
   }
 
-  /// Version of the dictionary a read of [lang] would use now; null without a
-  /// usable one.
+  /// [InstalledDict.cacheVersion] of the dictionary a read of [lang] would use
+  /// now; null without a usable one.
   String? versionOf(ReadingLang lang) {
     final slot = _slots[lang];
     if (slot == null || slot.held != null) return null;
     final dict = _installed(lang);
     if (dict == null) return null;
-    return _broken(slot, dict) ? null : dict.version;
+    return _broken(slot, dict) ? null : dict.cacheVersion;
   }
 
   /// Whether the installed dictionary of [lang] cannot be used. A marker of a
