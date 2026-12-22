@@ -114,6 +114,9 @@ class _KBottomDeckState extends State<KBottomDeck>
   /// Null when no drag moves the strip.
   ({double from, double moved})? _drag;
 
+  /// Flutter ends an accepted drag whose pointer is cancelled as a normal end.
+  bool _cancelled = false;
+
   static int _indexIn(KBottomDeck deck) {
     var i = deck.pages.indexWhere((p) => p.id == deck.page);
     if (i < 0) i = deck.pages.indexWhere((p) => p.id == deck.fallback);
@@ -185,10 +188,15 @@ class _KBottomDeckState extends State<KBottomDeck>
     final drag = _drag;
     if (drag == null) return;
     _drag = null;
+    if (_cancelled) {
+      _settle();
+      return;
+    }
     final velocity = (details.primaryVelocity ?? 0) * _towardNext;
     final flick = velocity.abs() > kMinFlingVelocity * 10;
-    final step = flick && velocity.sign == drag.moved.sign
-        ? velocity.sign.toInt()
+    // A flick back against the drag takes it back.
+    final step = flick
+        ? (velocity.sign == drag.moved.sign ? velocity.sign.toInt() : 0)
         : drag.moved.abs() > KBottomDeck._threshold
         ? drag.moved.sign.toInt()
         : 0;
@@ -210,7 +218,9 @@ class _KBottomDeckState extends State<KBottomDeck>
               scaler,
               text.titleSmall!,
               KBottomDeck._textHeight,
-            ) <=
+            ) +
+            // At least 2 above and below, clear of the card's top line.
+            KSpace.x1 <=
         row;
     final index = _index;
     final page = widget.pages[index];
@@ -224,89 +234,97 @@ class _KBottomDeckState extends State<KBottomDeck>
         ExcludeSemantics(child: _dots(context, ink, index)),
         ExcludeSemantics(child: _behind(ink)),
         LayoutBuilder(
-          builder: (context, constraints) => GestureDetector(
-            // Horizontal only: a vertical drag belongs to the parent.
-            dragStartBehavior: DragStartBehavior.down,
-            excludeFromSemantics: true,
-            onHorizontalDragStart: _onDragStart,
-            onHorizontalDragUpdate: (d) =>
-                _onDragUpdate(d, constraints.maxWidth),
-            onHorizontalDragEnd: _onDragEnd,
-            onHorizontalDragCancel: () {
-              if (_drag == null) return;
-              _drag = null;
-              _settle();
-            },
-            child: SizedBox(
-              height: row + widget.bottomInset,
-              width: double.infinity,
-              child: Stack(
-                clipBehavior: Clip.hardEdge,
-                children: [
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    // Past the edge, so no bottom line or corner shows.
-                    bottom: -KRadius.floating.topLeft.y,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: ink.withValues(alpha: 0.04),
-                        borderRadius: KRadius.floating,
-                        border: Border.all(color: ink.withValues(alpha: 0.12)),
+          builder: (context, constraints) => Listener(
+            onPointerDown: (_) => _cancelled = false,
+            onPointerCancel: (_) => _cancelled = true,
+            child: GestureDetector(
+              // Horizontal only: a vertical drag belongs to the parent.
+              dragStartBehavior: DragStartBehavior.down,
+              excludeFromSemantics: true,
+              onHorizontalDragStart: _onDragStart,
+              onHorizontalDragUpdate: (d) =>
+                  _onDragUpdate(d, constraints.maxWidth),
+              onHorizontalDragEnd: _onDragEnd,
+              child: SizedBox(
+                height: row + widget.bottomInset,
+                width: double.infinity,
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: [
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      // Past the edge, so no bottom line or corner shows.
+                      bottom: -KRadius.floating.topLeft.y,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: ink.withValues(alpha: 0.04),
+                          borderRadius: KRadius.floating,
+                          border: Border.all(
+                            color: ink.withValues(alpha: 0.12),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: row,
-                    child: CallbackShortcuts(
-                      bindings: {
-                        const SingleActivator(
-                          LogicalKeyboardKey.arrowLeft,
-                        ): () =>
-                            _go(_index + (rtl ? 1 : -1)),
-                        const SingleActivator(
-                          LogicalKeyboardKey.arrowRight,
-                        ): () =>
-                            _go(_index + (rtl ? -1 : 1)),
-                      },
-                      // One button: the other pages are out of reach of a
-                      // screen reader and of focus.
-                      child: MergeSemantics(
-                        child: Semantics(
-                          button: true,
-                          label: page.text == null
-                              ? page.label
-                              : '${page.label}, ${page.text}',
-                          customSemanticsActions: {
-                            if (previous)
-                              CustomSemanticsAction(
-                                label: widget.previousLabel,
-                              ): () =>
-                                  _go(_index - 1),
-                            if (next)
-                              CustomSemanticsAction(
-                                label: widget.nextLabel,
-                              ): () =>
-                                  _go(_index + 1),
-                          },
-                          child: KPressable(
-                            radius: KRadius.floating,
-                            onTap: page.onOpen,
-                            child: ExcludeSemantics(
-                              child: ClipRect(
-                                child: _strip(rtl, twoLines, ink),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: row,
+                      child: CallbackShortcuts(
+                        bindings: {
+                          const SingleActivator(
+                            LogicalKeyboardKey.arrowLeft,
+                          ): () =>
+                              _go(_index + (rtl ? 1 : -1)),
+                          const SingleActivator(
+                            LogicalKeyboardKey.arrowRight,
+                          ): () =>
+                              _go(_index + (rtl ? -1 : 1)),
+                        },
+                        // One button: the other pages are out of reach of a
+                        // screen reader and of focus.
+                        child: MergeSemantics(
+                          child: Semantics(
+                            button: true,
+                            label: page.text == null
+                                ? page.label
+                                : '${page.label}, ${page.text}',
+                            customSemanticsActions: {
+                              if (previous)
+                                CustomSemanticsAction(
+                                  label: widget.previousLabel,
+                                ): () =>
+                                    _go(_index - 1),
+                              if (next)
+                                CustomSemanticsAction(
+                                  label: widget.nextLabel,
+                                ): () =>
+                                    _go(_index + 1),
+                            },
+                            child: KPressable(
+                              radius: KRadius.floating,
+                              onTap: page.onOpen,
+                              child: ExcludeSemantics(
+                                child: ExcludeFocus(
+                                  child: ClipRect(
+                                    child: _strip(
+                                      rtl,
+                                      twoLines,
+                                      ink,
+                                      theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -322,19 +340,32 @@ class _KBottomDeckState extends State<KBottomDeck>
     );
   }
 
-  Widget _strip(bool rtl, bool twoLines, Color ink) => AnimatedBuilder(
-    animation: _position,
-    builder: (context, _) => Stack(
-      fit: StackFit.expand,
-      children: [
-        for (final (i, page) in widget.pages.indexed)
-          FractionalTranslation(
-            translation: Offset((i - _position.value) * (rtl ? -1 : 1), 0),
-            child: _DeckRow(page: page, twoLines: twoLines, ink: ink),
-          ),
-      ],
-    ),
-  );
+  Widget _strip(bool rtl, bool twoLines, Color ink, Color labelColor) {
+    // Built here, not per frame: a swipe only moves them.
+    final rows = [
+      for (final page in widget.pages)
+        _DeckRow(
+          page: page,
+          twoLines: twoLines,
+          ink: ink,
+          labelColor: labelColor,
+        ),
+    ];
+    return AnimatedBuilder(
+      animation: _position,
+      builder: (context, _) => Stack(
+        fit: StackFit.expand,
+        children: [
+          for (final (i, row) in rows.indexed)
+            FractionalTranslation(
+              key: ValueKey(row.page.id),
+              translation: Offset((i - _position.value) * (rtl ? -1 : 1), 0),
+              child: row,
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _dots(BuildContext context, Color ink, int index) => SizedBox(
     height: KBottomDeck._dotsHeight,
@@ -399,11 +430,13 @@ class _DeckRow extends StatelessWidget {
     required this.page,
     required this.twoLines,
     required this.ink,
+    required this.labelColor,
   });
 
   final KDeckPage page;
   final bool twoLines;
   final Color ink;
+  final Color labelColor;
 
   @override
   Widget build(BuildContext context) {
@@ -443,7 +476,7 @@ class _DeckRow extends StatelessWidget {
                     overflow: TextOverflow.fade,
                     style: theme.labelSmall!.copyWith(
                       height: KBottomDeck._labelHeight,
-                      color: ink.withValues(alpha: 0.5),
+                      color: labelColor,
                     ),
                   ),
                 if (page.text case final text?)
