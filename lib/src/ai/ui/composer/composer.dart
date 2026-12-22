@@ -153,48 +153,49 @@ class _ComposerBoxState extends ConsumerState<_ComposerBox> {
     final scheme = Theme.of(context).colorScheme;
     final view = ref.watch(composerViewProvider);
     final notice = view.notice;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: KRadius.lg,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          KSpace.x3,
-          KSpace.x3,
-          KSpace.x2,
-          KSpace.x1,
+    return ComposerField(
+      controller: widget.controller,
+      focusNode: widget.focusNode,
+      editable: view.fieldEditable,
+      missing: missingVariableNames(notice),
+      onSubmit: _send,
+      frame: (field) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: KRadius.lg,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (notice != null) ...[
-              ComposerNoticeView(
-                notice: notice,
-                model: view.model,
-                onPickPlugin: () => showPluginPicker(context, ref),
-                // The button row opens it, anchored to the model button.
-                onPickModel: () =>
-                    ref.read(modelPickerRequestProvider.notifier).request(),
-                onSendShort: () => _send(shortVersion: true),
-              ),
-              const SizedBox(height: KSpace.x2),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x3,
+            KSpace.x3,
+            KSpace.x2,
+            KSpace.x1,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (notice != null) ...[
+                ComposerNoticeView(
+                  notice: notice,
+                  model: view.model,
+                  onPickPlugin: () => showPluginPicker(context, ref),
+                  // The button row opens it, anchored to the model button.
+                  onPickModel: () =>
+                      ref.read(modelPickerRequestProvider.notifier).request(),
+                  onSendShort: () => _send(shortVersion: true),
+                ),
+                const SizedBox(height: KSpace.x2),
+              ],
+              if (view.fieldEditable) ...[
+                ContextChips(struck: view.struckChips),
+                const SizedBox(height: KSpace.x2),
+              ],
+              field,
+              const SizedBox(height: KSpace.x1),
+              ComposerButtons(view: view, onSend: _send, onStop: _stop),
             ],
-            if (view.fieldEditable) ...[
-              ContextChips(struck: view.struckChips),
-              const SizedBox(height: KSpace.x2),
-            ],
-            ComposerField(
-              controller: widget.controller,
-              focusNode: widget.focusNode,
-              editable: view.fieldEditable,
-              missing: missingVariableNames(notice),
-              onSubmit: _send,
-            ),
-            const SizedBox(height: KSpace.x1),
-            ComposerButtons(view: view, onSend: _send, onStop: _stop),
-          ],
+          ),
         ),
       ),
     );

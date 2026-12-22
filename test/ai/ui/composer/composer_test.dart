@@ -161,7 +161,8 @@ void main() {
       expect(find.text('{{title}}'), findsNothing);
 
       await tester.tap(find.text('{{now_playing}}'));
-      await tester.pump();
+      // The list fades out.
+      await tester.pumpAndSettle();
       expect(setup.controller.text, 'ask {{now_playing}}');
       expect(find.text('{{now_playing}}'), findsNothing);
     });

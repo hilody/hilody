@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show TextField;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
@@ -237,9 +238,11 @@ void main() {
         'the keyboard leaves pull distance and composer focus intact until pop',
         (t) async {
           final c = await _open(t, width);
-          final field = find.byType(ComposerField);
-          final focus = t.widget<ComposerField>(field).focusNode;
-          await t.tap(field);
+          final focus = t
+              .widget<ComposerField>(find.byType(ComposerField))
+              .focusNode;
+          // ComposerField is the whole message box; the tap goes to the field.
+          await t.tap(find.byType(TextField));
           t.view.viewInsets = FakeViewPadding(
             bottom: 300 * t.view.devicePixelRatio,
           );
