@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsValidationResult;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -416,6 +417,9 @@ class TagForm extends ConsumerWidget {
     Widget input(TrackEditField f, String name) => Expanded(
       child: Semantics(
         label: '$name${draft.changed(f) ? ' ${l10n.tagEditChanged}' : ''}',
+        validationResult: error == null
+            ? SemanticsValidationResult.none
+            : SemanticsValidationResult.invalid,
         child: TextField(
           key: ValueKey(f),
           controller: controllers[f],
@@ -438,15 +442,13 @@ class TagForm extends ConsumerWidget {
       ),
     );
     // The ring goes round the whole pair, as round any other field.
-    var focused = false;
-    return StatefulBuilder(
-      builder: (context, setFocused) => Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        onFocusChange: (value) => setFocused(() => focused = value),
-        child: InputDecorator(
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      child: Builder(
+        builder: (context) => InputDecorator(
           isEmpty: false,
-          isFocused: focused,
+          isFocused: Focus.of(context).hasFocus,
           decoration: tagFieldDecoration(
             context,
             label: tagFieldLabel(

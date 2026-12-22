@@ -1554,6 +1554,49 @@ void main() {
     expect(_text(tester, .releaseDate), '2026');
   });
 
+  testWidgets('a number pair keeps its ring while typing', (tester) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    bool ring() => tester
+        .widget<InputDecorator>(
+          find
+              .ancestor(
+                of: _field(.trackNo),
+                matching: find.byType(InputDecorator),
+              )
+              .last,
+        )
+        .isFocused;
+    await tester.ensureVisible(_field(.trackNo));
+    await tester.pump();
+    await tester.tap(_field(.trackNo));
+    await tester.pump();
+    expect(ring(), isTrue);
+    await _type(tester, .trackNo, '2');
+    expect(ring(), isTrue);
+    await blur(tester);
+    expect(ring(), isFalse);
+  });
+
+  testWidgets('both numbers of a wrong pair say they are invalid', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .trackNo, '14');
+    for (final f in [TrackEditField.trackNo, TrackEditField.trackTotal]) {
+      expect(
+        tester.getSemantics(_field(f)).validationResult,
+        SemanticsValidationResult.invalid,
+        reason: f.name,
+      );
+    }
+    handle.dispose();
+  });
+
   testWidgets('names already in the field are not offered; five at most', (
     tester,
   ) async {
