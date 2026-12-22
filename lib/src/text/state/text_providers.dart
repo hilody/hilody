@@ -22,7 +22,8 @@ final dictionariesPublishedProvider = Provider<bool>(
 /// Only the prompt is gated by publication. Settings always use disk state.
 final dictCatalogProvider = Provider<DictCatalog>((ref) {
   // shortcut: Phase 4 connects unload(lang) and dictionary_format_version()
-  // from the engine bridge. The engine is still a fake on this branch.
+  // from the engine bridge. Until then nothing maps the files, so the empty
+  // release callback is safe.
   final storage = DictStorage(
     ref.watch(appPathsProvider).dataDir,
     (_) async {},

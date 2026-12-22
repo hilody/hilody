@@ -18,7 +18,22 @@ class DictStorage {
   final Directory root;
   final ReleaseDictionary release;
   File get cache => File('${root.path}/dicts.json');
-  File get archive => File('${root.path}/download.tmp');
+  final _archives = <String>{};
+  int _attempts = 0;
+
+  /// A ZIP path of its own per attempt, so a cancelled transfer that ends late
+  /// cannot touch the file of the retry. [sweep] skips it until [discard].
+  File newArchive(ReadingLang lang) {
+    final file = File('${root.path}/download-${lang.name}-${_attempts++}.tmp');
+    _archives.add(file.path);
+    return file;
+  }
+
+  Future<void> discard(File archive) async {
+    _archives.remove(archive.path);
+    await _delete(archive);
+  }
+
   File _pointer(ReadingLang lang) => File('${root.path}/${lang.name}.json');
   File marker(Directory dir) => File('${dir.path}.loading');
   Directory destination(DictEntry entry) =>
@@ -58,16 +73,18 @@ class DictStorage {
     if (await file.exists()) await file.delete();
   }
 
+  /// The pointer goes first: a crash or disk error halfway then leaves an
+  /// orphan for [sweep], never a pointer to a partial dictionary.
   Future<void> remove(ReadingLang lang) async {
     final installed = _pointed(lang);
+    if (installed != null) await release(lang);
+    await _delete(_pointer(lang));
     if (installed != null) {
-      await release(lang);
       await _delete(marker(installed.dir));
       if (await installed.dir.exists()) {
         await installed.dir.delete(recursive: true);
       }
     }
-    await _delete(_pointer(lang));
   }
 
   Future<void> publish(
@@ -110,7 +127,6 @@ class DictStorage {
   }
 
   Future<void> cleanTemps() async {
-    await _delete(archive);
     for (final f in [
       cache,
       for (final lang in ReadingLang.values) _pointer(lang),
@@ -130,6 +146,11 @@ class DictStorage {
       if (installed != null) live[installed.dir.path] = lang;
     }
     await for (final parent in root.list(followLinks: false)) {
+      if (parent is File &&
+          RegExp(r'/download[^/]*\.tmp$').hasMatch(parent.path) &&
+          !_archives.contains(parent.path)) {
+        await _delete(parent);
+      }
       if (parent is! Directory) continue;
       await for (final item in parent.list(followLinks: false)) {
         final path = item.path;

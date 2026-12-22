@@ -224,6 +224,7 @@ Illustrative schema with a placeholder digest and example sizes (no live asset)
 ```json
 {
   "version": 1,
+  "sequence": 1,
   "dicts": [{
     "id": "ja-ipadic",
     "language": "ja",
@@ -237,21 +238,26 @@ Illustrative schema with a placeholder digest and example sizes (no live asset)
 }
 ```
 
+`sequence` is a required positive integer that grows with every published
+catalog. A verified catalog with a lower `sequence` than the cached one is a
+replay: it is refused with the signature error and the cache stays.
+
 Languages are `ja` and `zh`. The engine supplies the supported format version
 through the client constructor. Extra fields are ignored. Malformed entries,
 incompatible formats and URLs outside the above repository's
 `releases/download/dicts-` prefix are skipped. `sizeBytes` bounds the ZIP and
 `unpackedBytes` bounds the total extracted data. The network layer applies
-public address checks at each hop, a 64 MiB cap and a 30-second idle deadline.
+public address checks at each hop, a 64 MiB cap, a 30-second idle deadline and
+a 30-minute total deadline.
 Rust hashes the ZIP in chunks, then extracts up to 64 regular files with a
-combined ceiling of 256 MiB. Unsafe paths and duplicate names fail the install.
+combined ceiling of 256 MiB. Unsafe paths and names that repeat (ignoring case) fail the install.
 
 Under `AppPaths.dataDir/dicts/` the layout is
 
 ```text
 dicts.json                 last verified catalog for size estimates
 ja.json, zh.json           current {id, version, size} by language
-download.tmp               in-flight ZIP
+download-<lang>-<n>.tmp    in-flight ZIP of one attempt
 <id>/<sha8>.tmp/           Rust extraction in progress
 <id>/<sha8>.new/           verified and synced files awaiting publication
 <id>/<sha8>/               immutable files, potentially memory mapped
@@ -261,9 +267,11 @@ download.tmp               in-flight ZIP
 
 The version is the first eight lowercase SHA-256 hex digits. A missing version
 directory means the dictionary is unavailable. Installation renames the staged
-directory before replacing the pointer via a flushed temporary file. The next
-download sweeps abandoned staging files and unreferenced versions, waiting for
-the engine release callback before deletion. A leftover load marker reports a
+directory before replacing the pointer via a flushed temporary file. Opening
+the catalog and every download sweep abandoned staging files and unreferenced
+versions, waiting for the engine release callback before deletion. Removal
+deletes the pointer first. ZIP transfers run in parallel; catalog refresh,
+installation and removal run one at a time. A leftover load marker reports a
 load failure. Retry downloads and extracts a fresh copy even for the same hash.
 Repair and removal clear the marker. Cancellation before publication restores
 the previous availability. Errors are reported through `DictStatus`.

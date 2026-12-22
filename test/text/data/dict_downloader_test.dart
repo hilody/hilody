@@ -33,11 +33,25 @@ Result<FetchResult, FetchFailure> response(Uri uri, List<int> bytes) => Ok(
   ),
 );
 
+/// Says "cancelled" from the [at]th question on: a cancel at an exact point.
+class _CancelAt extends CancelToken {
+  _CancelAt(this.at);
+  final int at;
+  int asked = 0;
+  @override
+  bool get isCancelled => ++asked >= at;
+}
+
 class _Fetcher extends FakeFetcher {
   _Fetcher() : super((_) async => network);
   int downloads = 0;
   String? stop;
   bool offline = false;
+  FetchFailureKind? fails;
+  final caps = <int?>[];
+
+  /// Holds the transfer of a language open until completed or cancelled.
+  final gates = <ReadingLang, Completer<void>>{};
   @override
   Future<Result<FetchResult, FetchFailure>> getToFile(
     Uri uri,
@@ -48,10 +62,19 @@ class _Fetcher extends FakeFetcher {
     void Function(int, int?)? onProgress,
   }) async {
     downloads++;
+    caps.add(maxBytes);
     await file.writeAsBytes([1]);
     onProgress?.call(1, expectedSize);
     if (stop == 'zip') cancel!.cancel();
     if (offline) return network;
+    if (fails case final kind?) return Err(FetchFailure(kind));
+    for (final MapEntry(key: lang, value: gate) in gates.entries) {
+      if (!file.path.contains('-${lang.name}-')) continue;
+      final cancelled = Completer<void>();
+      cancel!.listen(cancelled.complete);
+      await Future.any([gate.future, cancelled.future]);
+      if (cancel.isCancelled) return network;
+    }
     return response(uri, []);
   }
 }
@@ -70,8 +93,11 @@ void main() {
   bool valid = true;
   bool tamper = false;
   int installs = 0;
-  String json() => jsonEncode({
+  Object? sequence = 5;
+  final installGates = <ReadingLang, Completer<void>>{};
+  String jsonString() => jsonEncode({
     'version': 1,
+    'sequence': ?sequence,
     'dicts': [...extras, entry],
   });
   DictDownloader open() {
@@ -80,6 +106,7 @@ void main() {
       storage,
       install: (zip, dir, e, token) async {
         installs++;
+        await installGates[e.language]?.future;
         if (failure != null) {
           throw NativeError(
             kind: failure == 'checksum'
@@ -128,11 +155,13 @@ void main() {
     valid = true;
     tamper = false;
     installs = 0;
+    sequence = 5;
+    installGates.clear();
     fetch = _Fetcher();
     fetch.answer = (uri) async {
       final sig = uri.path.endsWith('.sig');
       if (stop == (sig ? 'signature' : 'catalog')) await catalog.cancel(ja);
-      final raw = utf8.encode(json());
+      final raw = utf8.encode(jsonString());
       if (tamper) raw[0] ^= 1;
       return response(uri, sig ? List.filled(64, 1) : raw);
     };
@@ -141,14 +170,9 @@ void main() {
       cache: storage.cache,
       formatVersion: 42,
       verify: ({required json, required sig}) async {
+        final expected = jsonString();
         if (stop == 'verify') await catalog.cancel(ja);
-        return valid &&
-            sig.length == 64 &&
-            utf8.decode(json) ==
-                jsonEncode({
-                  'version': 1,
-                  'dicts': [...extras, entry],
-                });
+        return valid && sig.length == 64 && utf8.decode(json) == expected;
       },
     );
     catalog = open();
@@ -156,6 +180,20 @@ void main() {
   tearDown(() async {
     await data.delete(recursive: true);
   });
+  Map<String, Object> zhEntry() => {
+    ...entry,
+    'language': 'zh',
+    'id': 'zh-jieba',
+    'sha256': 'c' * 64,
+  };
+  Future<void> until(bool Function() done) async {
+    for (var i = 0; !done() && i < 2000; i++) {
+      // reuse-ok: test-real-sleep: waits for real disk work, polling a condition.
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    expect(done(), isTrue);
+  }
+
   void clean() {
     expect(
       storage.root
@@ -244,7 +282,7 @@ void main() {
     expect(released, isEmpty);
     expect(storage.current(ja)!.version, 'bbbbbbbb');
     await Directory('${old.path}.tmp').create();
-    await storage.archive.create();
+    await File('${storage.root.path}/download-ja-9.tmp').create();
     await open().download(zh);
     expect(released, [ja]);
     expect(old.existsSync(), isFalse);
@@ -319,6 +357,215 @@ void main() {
       clean();
     },
   );
+
+  for (final bad in [
+    'https://github.com/hilody/hilody/releases/download/dicts-v1/../../../x/y/ja.zip',
+    'https://github.com/hilody/hilody/releases/download/dicts-v1/%2e%2e/%2e%2e/ja.zip',
+    'https://github.com/hilody/hilody/releases/download/dicts-v1/..%2fja.zip',
+    'https://github.com/hilody/hilody/releases/download/dicts-v1/..',
+    'https://github.com/hilody/hilody/releases/download/dicts-v1/ja.zip?x=1',
+    'https://github.com/hilody/hilody/releases/download/dicts-v1/ja.zip#x',
+  ]) {
+    test('skip package url $bad', () async {
+      entry['url'] = bad;
+      await catalog.download(ja);
+      expect(fetch.downloads, 0);
+      expect(catalog.statusOf(ja), const DictError(DictErrorKind.corrupt));
+    });
+  }
+
+  test('unpacked size above 256 MiB is skipped, at it is accepted', () async {
+    entry['unpackedBytes'] = 256 * 1024 * 1024 + 1;
+    await catalog.download(ja);
+    expect(fetch.downloads, 0);
+    expect(catalog.statusOf(ja), const DictError(DictErrorKind.corrupt));
+    entry['unpackedBytes'] = 256 * 1024 * 1024;
+    await catalog.download(ja);
+    expect(catalog.statusOf(ja), isA<DictDownloaded>());
+  });
+
+  test(
+    'the declared size caps the transfer; a larger zip is corrupt',
+    () async {
+      fetch.fails = FetchFailureKind.tooLarge;
+      await catalog.download(ja);
+      expect(fetch.caps, [123]);
+      expect(catalog.statusOf(ja), const DictError(DictErrorKind.corrupt));
+      clean();
+    },
+  );
+
+  test('two languages cannot share one package id', () async {
+    extras.add({...zhEntry(), 'id': entry['id']!});
+    await catalog.download(ja);
+    await catalog.download(zh);
+    expect(catalog.statusOf(zh), const DictError(DictErrorKind.corrupt));
+    expect(catalog.statusOf(ja), isA<DictDownloaded>());
+    expect(storage.current(ja), isNotNull);
+    clean();
+  });
+
+  test('an older signed catalog is refused, an equal one is not', () async {
+    await catalog.download(ja);
+    final before = await storage.cache.readAsBytes();
+    sequence = 4;
+    await catalog.download(ja);
+    expect(catalog.statusOf(ja), const DictError(DictErrorKind.signature));
+    expect(await storage.cache.readAsBytes(), before);
+    sequence = 5;
+    await catalog.download(ja);
+    expect(catalog.statusOf(ja), isA<DictDownloaded>());
+    await storage.cache.writeAsString('broken');
+    sequence = 1;
+    await catalog.download(ja);
+    expect(catalog.statusOf(ja), isA<DictDownloaded>());
+  });
+  for (final bad in [null, 0, -1, '5', 1.5]) {
+    test('a catalog with sequence $bad is corrupt', () async {
+      sequence = bad;
+      await catalog.download(ja);
+      expect(fetch.downloads, 0);
+      expect(catalog.statusOf(ja), const DictError(DictErrorKind.corrupt));
+    });
+  }
+
+  test('a removal that fails halfway reopens as not downloaded', () async {
+    await catalog.download(ja);
+    final dir = storage.current(ja)!.dir;
+    await Process.run('chmod', ['555', dir.path]);
+    addTearDown(() => Process.run('chmod', ['-R', '755', dir.path]));
+    await catalog.remove(ja);
+    expect(dir.existsSync(), isTrue, reason: 'the delete must have failed');
+    expect(catalog.statusOf(ja), const DictError(DictErrorKind.storage));
+    expect(open().statusOf(ja), isA<DictNotDownloaded>());
+    await Process.run('chmod', ['755', dir.path]);
+  });
+
+  test('opening the catalog sweeps leftovers, offline', () async {
+    await storage.root.create();
+    final zip = File('${storage.root.path}/download-ja-0.tmp');
+    await zip.create();
+    final staging = Directory('${storage.root.path}/ja-ipadic/aaaaaaaa.tmp');
+    await staging.create(recursive: true);
+    final reopened = open();
+    await until(() => !zip.existsSync() && !staging.existsSync());
+    expect(reopened.statusOf(ja), isA<DictNotDownloaded>());
+    expect(fetch.calls, isEmpty);
+  });
+
+  test('opening the catalog creates no directory', () async {
+    await catalog.remove(ja); // queued behind the sweep
+    expect(storage.root.existsSync(), isFalse);
+  });
+
+  test('two transfers run side by side and both install', () async {
+    extras.add(zhEntry());
+    fetch.gates.addAll({ja: Completer(), zh: Completer()});
+    final first = catalog.download(ja);
+    final second = catalog.download(zh);
+    await until(() => fetch.downloads == 2);
+    fetch.gates[zh]!.complete();
+    await second;
+    expect(storage.current(zh)!.version, 'cccccccc');
+    expect(catalog.statusOf(ja), isA<DictDownloading>());
+    fetch.gates[ja]!.complete();
+    await first;
+    expect(storage.current(ja)!.version, 'aaaaaaaa');
+    expect(storage.current(zh)!.version, 'cccccccc');
+    clean();
+  });
+
+  test('a language can be removed while the other one downloads', () async {
+    extras.add(zhEntry());
+    await catalog.download(zh);
+    fetch.gates[ja] = Completer();
+    final pending = catalog.download(ja);
+    await until(() => fetch.downloads == 2);
+    await catalog.remove(zh);
+    expect(catalog.statusOf(zh), isA<DictNotDownloaded>());
+    expect(catalog.statusOf(ja), isA<DictDownloading>());
+    fetch.gates[ja]!.complete();
+    await pending;
+    expect(catalog.statusOf(ja), isA<DictDownloaded>());
+  });
+
+  test('a queued job cancels at once and can start again', () async {
+    extras.add(zhEntry());
+    fetch.gates[zh] = Completer();
+    installGates[ja] = Completer();
+    final first = catalog.download(ja);
+    await until(() => installs == 1);
+    // The queue is held by the ja installation, so zh waits for its turn.
+    final events = <DictStatus>[];
+    final sub = catalog.watch(zh).listen(events.add);
+    final dropped = catalog.download(zh);
+    await catalog.cancel(zh);
+    expect(catalog.statusOf(zh), isA<DictNotDownloaded>());
+    final retry = catalog.download(zh);
+    expect(catalog.statusOf(zh), isA<DictDownloading>());
+    installGates[ja]!.complete();
+    await Future.wait([first, dropped]);
+    await until(() => fetch.downloads == 2);
+    expect(catalog.statusOf(zh), isA<DictDownloading>());
+    fetch.gates[zh]!.complete();
+    await retry;
+    expect(catalog.statusOf(zh), isA<DictDownloaded>());
+    await sub.cancel();
+    final restart = events.lastIndexWhere((e) => e is DictNotDownloaded);
+    expect(events.sublist(restart + 1), everyElement(isNot(isA<DictError>())));
+    clean();
+  });
+
+  test('cancel while a finished transfer waits to install', () async {
+    extras.add(zhEntry());
+    installGates[ja] = Completer();
+    fetch.gates[ja] = Completer();
+    final first = catalog.download(ja);
+    fetch.gates[zh] = Completer();
+    final dropped = catalog.download(zh);
+    await until(() => fetch.downloads == 2);
+    fetch.gates[ja]!.complete();
+    await until(() => installs == 1);
+    fetch.gates[zh]!.complete();
+    await pumpEventQueue();
+    await catalog.cancel(zh);
+    expect(catalog.statusOf(zh), isA<DictNotDownloaded>());
+    final retry = catalog.download(zh);
+    installGates[ja]!.complete();
+    await Future.wait([first, dropped, retry]);
+    expect(installs, 2);
+    expect(storage.current(zh)!.version, 'cccccccc');
+    expect(storage.current(ja)!.version, 'aaaaaaaa');
+    clean();
+  });
+
+  test('a pointer that cannot be written keeps the old installation', () async {
+    await catalog.download(ja);
+    final old = storage.current(ja)!.dir;
+    final block = Directory('${storage.root.path}/ja.json.tmp');
+    await block.create();
+    await catalog.download(ja);
+    expect(installs, 2);
+    expect(catalog.statusOf(ja), const DictError(DictErrorKind.storage));
+    expect(await File('${old.path}/data').readAsString(), '1');
+    expect(storage.current(ja), isNotNull);
+    await block.delete();
+    clean();
+  });
+
+  test('cancel right after the rename puts the old version back', () async {
+    await catalog.download(ja);
+    final old = storage.current(ja)!.dir;
+    final fresh = (await client.refresh(CancelToken()))[ja]!;
+    final staged = Directory('${old.path}.new');
+    await staged.create();
+    final token = _CancelAt(3); // before release, after release, after rename
+    await storage.publish(fresh, staged, 7, token);
+    expect(token.asked, 3);
+    expect(await File('${old.path}/data').readAsString(), '1');
+    expect(storage.current(ja)!.size, 100);
+    expect(staged.existsSync(), isTrue);
+  });
 
   test('network failure and disposal while awaiting catalog', () async {
     fetch.answer = (_) async => network;

@@ -3,6 +3,8 @@ import 'dart:io';
 
 import '../../foundation/async/cancel_token.dart';
 import '../../foundation/async/serial_chain.dart';
+import '../../foundation/result.dart';
+import '../../plugins/domain/net/fetch_failure.dart';
 import '../../rust/api/dictionary.dart' as native;
 import '../../rust/api/error.dart';
 import '../domain/dict_status.dart';
@@ -39,13 +41,16 @@ Future<int> _install(
   }
 }
 
-/// One writer for the shared catalog, staging area and version pointers.
+/// One writer for the shared catalog, staging area and version pointers. Only
+/// the ZIP transfer runs outside the queue, so languages do not wait for each
+/// other's network.
 class DictDownloader implements DictCatalog {
   DictDownloader(this.client, this.storage, {this.install = _install})
     : _entries = client.cached() {
     for (final lang in ReadingLang.values) {
       _states[lang] = _read(lang);
     }
+    unawaited(_sweepLeftovers());
   }
   final DictCatalogClient client;
   final DictStorage storage;
@@ -54,7 +59,35 @@ class DictDownloader implements DictCatalog {
   final _states = <ReadingLang, DictStatus>{};
   final _events = StreamController<(ReadingLang, DictStatus)>.broadcast();
   final _jobs = <ReadingLang, CancelToken>{};
+  final _waiting = <CancelToken>{};
   final _queue = SerialChain();
+
+  /// Removes what a killed process left behind, without waiting for a download.
+  Future<void> _sweepLeftovers() async {
+    try {
+      await _queue.run(() async {
+        if (!_events.isClosed && await storage.root.exists()) {
+          await storage.sweep();
+        }
+      });
+    } on Object {
+      // Housekeeping only: the next download sweeps again and reports errors.
+    }
+  }
+
+  /// Runs [action] alone; a job cancelled while it waits does nothing.
+  Future<void> _exclusive(CancelToken token, Future<void> Function() action) {
+    _waiting.add(token);
+    return _queue.run(() async {
+      _waiting.remove(token);
+      if (token.isCancelled) return;
+      try {
+        await action();
+      } finally {
+        await storage.cleanTemps();
+      }
+    });
+  }
 
   DictStatus _read(ReadingLang lang) {
     try {
@@ -107,7 +140,15 @@ class DictDownloader implements DictCatalog {
 
   @override
   Future<void> cancel(ReadingLang lang) async {
-    _jobs[lang]?.cancel();
+    final token = _jobs[lang];
+    if (token == null || statusOf(lang) is! DictDownloading) return;
+    token.cancel();
+    // A waiting job owns nothing on the final paths, so the language is free
+    // now. A running one stops by itself and then reports the disk state.
+    if (_waiting.contains(token)) {
+      _jobs.remove(lang);
+      _emit(lang, _read(lang));
+    }
   }
 
   @override
@@ -122,32 +163,14 @@ class DictDownloader implements DictCatalog {
     final token = _jobs[lang] = CancelToken();
     if (!removing) _emit(lang, const DictDownloading());
     try {
-      await _queue.run(() async {
-        if (token.isCancelled) return;
-        if (removing) {
-          await storage.remove(lang);
-          return;
-        }
-        try {
-          await storage.sweep();
-          final refreshed = await client.refresh(token);
-          if (token.isCancelled) return;
-          _entries = refreshed;
-          for (final other in ReadingLang.values) {
-            if (statusOf(other) is DictNotDownloaded) {
-              _emit(other, _read(other));
-            }
-          }
-          final entry = _entries[lang];
-          if (entry == null) throw DictErrorKind.corrupt;
-          await _download(entry, token);
-        } finally {
-          await storage.cleanTemps();
-        }
-      });
-      if (!_events.isClosed) _emit(lang, _read(lang));
+      if (removing) {
+        await _exclusive(token, () => storage.remove(lang));
+      } else {
+        await _download(lang, token);
+      }
+      if (_owns(lang, token)) _emit(lang, _read(lang));
     } on Object catch (e) {
-      if (_events.isClosed) return;
+      if (!_owns(lang, token)) return;
       final kind = switch (e) {
         DictErrorKind k => k,
         FileSystemException() => DictErrorKind.storage,
@@ -170,11 +193,57 @@ class DictDownloader implements DictCatalog {
             : DictError(kind),
       );
     } finally {
-      _jobs.remove(lang);
+      if (identical(_jobs[lang], token)) _jobs.remove(lang);
     }
   }
 
-  Future<void> _download(DictEntry entry, CancelToken token) async {
+  /// False once disposed, or once a cancelled job gave up its language.
+  bool _owns(ReadingLang lang, CancelToken token) =>
+      !_events.isClosed && identical(_jobs[lang], token);
+
+  Future<void> _download(ReadingLang lang, CancelToken token) async {
+    late DictEntry entry;
+    await _exclusive(token, () async {
+      await storage.sweep();
+      final refreshed = await client.refresh(token);
+      if (token.isCancelled) return;
+      _entries = refreshed;
+      for (final other in ReadingLang.values) {
+        if (statusOf(other) is DictNotDownloaded) _emit(other, _read(other));
+      }
+      entry = _entries[lang] ?? (throw DictErrorKind.corrupt);
+    });
+    if (token.isCancelled) return;
+    final archive = storage.newArchive(lang);
+    try {
+      final result = await client.fetcher.getToFile(
+        entry.url,
+        archive,
+        expectedSize: entry.sizeBytes,
+        maxBytes: entry.sizeBytes,
+        cancel: token,
+        onProgress: (n, _) => _emit(
+          lang,
+          DictDownloading(progress: (n / entry.sizeBytes).clamp(0, 1)),
+        ),
+      );
+      if (token.isCancelled) return;
+      if (result case Err(:final error)) {
+        throw error.kind == FetchFailureKind.tooLarge
+            ? DictErrorKind.corrupt
+            : DictErrorKind.network;
+      }
+      await _exclusive(token, () => _installArchive(entry, archive, token));
+    } finally {
+      await storage.discard(archive);
+    }
+  }
+
+  Future<void> _installArchive(
+    DictEntry entry,
+    File archive,
+    CancelToken token,
+  ) async {
     final dir = storage.destination(entry);
     for (final other in ReadingLang.values) {
       if (other != entry.language &&
@@ -182,25 +251,11 @@ class DictDownloader implements DictCatalog {
         throw DictErrorKind.corrupt;
       }
     }
-    if (token.isCancelled) return;
-    final result = await client.fetcher.getToFile(
-      entry.url,
-      storage.archive,
-      expectedSize: entry.sizeBytes,
-      maxBytes: entry.sizeBytes,
-      cancel: token,
-      onProgress: (n, _) => _emit(
-        entry.language,
-        DictDownloading(progress: (n / entry.sizeBytes).clamp(0, 1)),
-      ),
-    );
-    if (token.isCancelled) return;
-    if (!result.isOk) throw DictErrorKind.network;
     await dir.parent.create(recursive: true);
     if (token.isCancelled) return;
     final staged = Directory('${dir.path}.new');
     try {
-      final size = await install(storage.archive, staged, entry, token);
+      final size = await install(archive, staged, entry, token);
       if (token.isCancelled) return;
       await storage.publish(entry, staged, size, token);
     } finally {

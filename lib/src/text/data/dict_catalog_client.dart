@@ -16,8 +16,13 @@ const _catalog = '${_prefix}v1/dicts.json';
 final _id = RegExp(r'^[a-zA-Z0-9_-]{1,80}$');
 final _hash = RegExp(r'^[a-fA-F0-9]{64}$');
 
+// The rest of a package URL: `<tag suffix>/<file>`, nothing that a server or
+// client could read as another path.
+final _asset = RegExp(r'^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$');
+
 bool validDictId(String value) => _id.hasMatch(value);
 
+typedef _Catalog = ({int sequence, Map<ReadingLang, DictEntry> entries});
 typedef DictEntry = ({
   String id,
   ReadingLang language,
@@ -47,13 +52,15 @@ class DictCatalogClient {
   final int formatVersion;
   final VerifyCatalog verify;
 
-  Map<ReadingLang, DictEntry> cached() {
+  Map<ReadingLang, DictEntry> cached() => _cached()?.entries ?? {};
+
+  _Catalog? _cached() {
     try {
       return _parse(cache.readAsBytesSync());
     } on FileSystemException {
-      return {};
+      return null;
     } on FormatException {
-      return {};
+      return null;
     }
   }
 
@@ -61,7 +68,8 @@ class DictCatalogClient {
     if (token.isCancelled) throw DictErrorKind.cancelled;
     final result = await fetcher.get(
       Uri.parse(url),
-      NetPolicy.dictionary,
+      // Small files under the 20 s total limit: this runs inside the queue.
+      NetPolicy.package,
       maxBytes: cap,
       cancel: token,
     );
@@ -81,14 +89,22 @@ class DictCatalogClient {
       throw DictErrorKind.signature;
     }
     if (token.isCancelled) throw DictErrorKind.cancelled;
-    final entries = _parse(bytes);
+    final fresh = _parse(bytes);
+    // An old catalog keeps a valid signature; replaying it must not downgrade.
+    if (fresh.sequence < (_cached()?.sequence ?? 0)) {
+      throw DictErrorKind.signature;
+    }
     await writeFileAtomic(cache, utf8.decode(bytes));
-    return entries;
+    return fresh.entries;
   }
 
-  Map<ReadingLang, DictEntry> _parse(Uint8List bytes) {
+  _Catalog _parse(Uint8List bytes) {
     final data = jsonDecode(utf8.decode(bytes));
-    if (data case {'version': 1, 'dicts': final List<dynamic> items}) {
+    if (data case {
+      'version': 1,
+      'sequence': final int sequence && > 0,
+      'dicts': final List<dynamic> items,
+    }) {
       final entries = <ReadingLang, DictEntry>{};
       for (final item in items) {
         if (item case {
@@ -111,9 +127,10 @@ class DictCatalogClient {
               version != formatVersion ||
               !validDictId(id) ||
               !_hash.hasMatch(sha) ||
-              !url.startsWith(_prefix) ||
               uri == null ||
-              !uri.toString().startsWith(_prefix) ||
+              !url.startsWith(_prefix) ||
+              !_asset.hasMatch(url.substring(_prefix.length)) ||
+              url.contains('..') ||
               size <= 0 ||
               size > NetPolicy.dictionary.maxBytes ||
               unpacked <= 0 ||
@@ -131,7 +148,7 @@ class DictCatalogClient {
           );
         }
       }
-      return entries;
+      return (sequence: sequence, entries: entries);
     }
     throw const FormatException('dictionary catalog');
   }
