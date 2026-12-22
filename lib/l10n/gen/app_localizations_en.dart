@@ -4741,23 +4741,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagEditTitleAlbum => 'Edit album info';
 
   @override
-  String tagEditTitleMany(Object count) {
-    return 'Edit $count songs';
+  String tagEditTitleMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Edit $count songs',
+      one: 'Edit 1 song',
+    );
+    return '$_temp0';
   }
 
   @override
-  String tagEditSubtitleMany(Object count) {
-    return '$count songs selected';
+  String tagEditSubtitleMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs selected',
+      one: '1 song selected',
+    );
+    return '$_temp0';
   }
 
   @override
-  String tagEditSubtitleAlbum(Object album, Object count) {
-    return '$album · $count songs';
+  String tagEditSubtitleAlbum(Object album, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs',
+      one: '1 song',
+    );
+    return '$album · $_temp0';
   }
 
   @override
-  String tagEditSongs(Object count) {
-    return '$count songs';
+  String tagEditSongs(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs',
+      one: '1 song',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4785,28 +4809,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagEditLoadFailed => 'Could not open the editor.';
 
   @override
-  String tagEditSkipped(Object count, Object reasons) {
-    return 'Skipped $count songs: $reasons';
+  String tagEditSkipped(int count, Object reasons) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skipped $count songs',
+      one: 'Skipped 1 song',
+    );
+    return '$_temp0: $reasons';
   }
 
   @override
-  String tagEditSkipMissing(Object count) {
-    return '$count songs with a missing file';
+  String tagEditSkipMissing(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs with a missing file',
+      one: '1 song with a missing file',
+    );
+    return '$_temp0';
   }
 
   @override
-  String tagEditSkipOutside(Object count) {
-    return '$count songs not in the Library';
+  String tagEditSkipOutside(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs not in the Library',
+      one: '1 song not in the Library',
+    );
+    return '$_temp0';
   }
 
   @override
-  String tagEditSkipGone(Object count) {
-    return '$count songs no longer in the library';
+  String tagEditSkipGone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs no longer in the library',
+      one: '1 song no longer in the library',
+    );
+    return '$_temp0';
   }
 
   @override
-  String tagEditSkipUnreadable(Object count) {
-    return '$count songs with unreadable edits';
+  String tagEditSkipUnreadable(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs with unreadable edits',
+      one: '1 song with unreadable edits',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4893,13 +4947,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagEditUndo => 'Restore the previous value';
 
   @override
-  String tagEditWriteTo(Object count) {
-    return 'Writes to $count songs';
+  String tagEditWriteTo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Writes to $count songs',
+      one: 'Writes to 1 song',
+    );
+    return '$_temp0';
   }
 
   @override
-  String tagEditClearIn(Object count) {
-    return 'Clears it in $count songs';
+  String tagEditClearIn(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Clears it in $count songs',
+      one: 'Clears it in 1 song',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -4958,31 +5024,62 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagEditErrorTooLong => 'The description is too long';
 
   @override
-  String tagEditSplitArtists(Object count) {
-    return 'Shows as $count artists';
+  String tagEditSplitArtists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Shows as $count artists',
+      one: 'Shows as 1 artist',
+    );
+    return '$_temp0';
   }
 
   @override
-  String tagEditSplitAlbumArtists(Object count) {
-    return 'Shows as $count album artists';
+  String tagEditSplitAlbumArtists(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Shows as $count album artists',
+      one: 'Shows as 1 album artist',
+    );
+    return '$_temp0';
   }
 
   @override
-  String tagEditSplitComposers(Object count) {
-    return 'Shows as $count composers';
+  String tagEditSplitComposers(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Shows as $count composers',
+      one: 'Shows as 1 composer',
+    );
+    return '$_temp0';
   }
 
   @override
-  String tagEditSplitGenres(Object count) {
-    return 'Shows as $count genres';
+  String tagEditSplitGenres(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Shows as $count genres',
+      one: 'Shows as 1 genre',
+    );
+    return '$_temp0';
   }
 
   @override
   String get tagEditSeparators => 'Separators';
 
   @override
-  String get tagEditSplitNote =>
-      '“,” and “&” do not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.';
+  String tagEditSplitNote(String marks) {
+    String _temp0 = intl.Intl.selectLogic(marks, {
+      'comma':
+          '“,” does not split names. Add separators in Settings if needed.',
+      'amp': '“&” does not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.',
+      'other': '“,” and “&” do not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get tagEditInLibraryArtist => 'Artists in the library';
@@ -5085,16 +5182,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String tagEditStatusErrors(Object count) {
-    return 'Fix $count fields with errors first';
+  String tagEditStatusErrors(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Fix $count fields with errors first',
+      one: 'Fix 1 field with errors first',
+    );
+    return '$_temp0';
   }
 
   @override
   String get tagEditDiscardTitle => 'Discard changes?';
 
   @override
-  String tagEditDiscardBody(Object count) {
-    return 'You changed $count fields. These changes are not saved.';
+  String tagEditDiscardBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You changed $count fields. These changes are not saved.',
+      one: 'You changed 1 field. This change is not saved.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -5130,13 +5239,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String tagEditMerged(Object album, Object count) {
-    return 'Saved · The song joined the existing album “$album” ($count songs)';
+  String tagEditMerged(Object album, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '($count songs)',
+      one: '(1 song)',
+    );
+    return 'Saved · The song joined the existing album “$album” $_temp0';
   }
 
   @override
-  String tagEditMergedMany(Object songs, Object album, Object count) {
-    return 'Saved · $songs songs joined the existing album “$album” ($count songs)';
+  String tagEditMergedMany(Object songs, Object album, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '($count songs)',
+      one: '(1 song)',
+    );
+    return 'Saved · $songs songs joined the existing album “$album” $_temp0';
   }
 
   @override
@@ -5151,6 +5272,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tagEditSavedNone => 'No song was saved';
+
+  @override
+  String tagEditUnchanged(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs were already like that',
+      one: '1 song was already like that',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String tagEditMergedPart(int songs, Object album, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songs songs',
+      one: '1 song',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '($count songs)',
+      one: '(1 song)',
+    );
+    return '$_temp0 joined the existing album “$album” $_temp1';
+  }
 
   @override
   String get tagEditAlbumPickTitle => 'Choose an album';

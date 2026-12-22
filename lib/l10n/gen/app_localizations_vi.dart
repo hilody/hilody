@@ -4265,22 +4265,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditTitleAlbum => 'Sửa thông tin album';
 
   @override
-  String tagEditTitleMany(Object count) {
+  String tagEditTitleMany(int count) {
     return 'Sửa $count bài';
   }
 
   @override
-  String tagEditSubtitleMany(Object count) {
+  String tagEditSubtitleMany(int count) {
     return '$count bài đã chọn';
   }
 
   @override
-  String tagEditSubtitleAlbum(Object album, Object count) {
+  String tagEditSubtitleAlbum(Object album, int count) {
     return '$album · $count bài';
   }
 
   @override
-  String tagEditSongs(Object count) {
+  String tagEditSongs(int count) {
     return '$count bài';
   }
 
@@ -4309,27 +4309,27 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditLoadFailed => 'Không mở được màn sửa thông tin.';
 
   @override
-  String tagEditSkipped(Object count, Object reasons) {
+  String tagEditSkipped(int count, Object reasons) {
     return 'Bỏ qua $count bài: $reasons';
   }
 
   @override
-  String tagEditSkipMissing(Object count) {
+  String tagEditSkipMissing(int count) {
     return '$count bài không tìm thấy tệp';
   }
 
   @override
-  String tagEditSkipOutside(Object count) {
+  String tagEditSkipOutside(int count) {
     return '$count bài chưa ở Thư viện';
   }
 
   @override
-  String tagEditSkipGone(Object count) {
+  String tagEditSkipGone(int count) {
     return '$count bài không còn trong thư viện';
   }
 
   @override
-  String tagEditSkipUnreadable(Object count) {
+  String tagEditSkipUnreadable(int count) {
     return '$count bài có chỗ sửa không đọc được';
   }
 
@@ -4417,12 +4417,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditUndo => 'Trả lại giá trị cũ';
 
   @override
-  String tagEditWriteTo(Object count) {
+  String tagEditWriteTo(int count) {
     return 'Ghi vào $count bài';
   }
 
   @override
-  String tagEditClearIn(Object count) {
+  String tagEditClearIn(int count) {
     return 'Sẽ xoá ở $count bài';
   }
 
@@ -4482,22 +4482,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditErrorTooLong => 'Mô tả quá dài';
 
   @override
-  String tagEditSplitArtists(Object count) {
+  String tagEditSplitArtists(int count) {
     return 'Hiện thành $count nghệ sĩ';
   }
 
   @override
-  String tagEditSplitAlbumArtists(Object count) {
+  String tagEditSplitAlbumArtists(int count) {
     return 'Hiện thành $count nghệ sĩ album';
   }
 
   @override
-  String tagEditSplitComposers(Object count) {
+  String tagEditSplitComposers(int count) {
     return 'Hiện thành $count nhà soạn nhạc';
   }
 
   @override
-  String tagEditSplitGenres(Object count) {
+  String tagEditSplitGenres(int count) {
     return 'Hiện thành $count thể loại';
   }
 
@@ -4505,8 +4505,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditSeparators => 'Dấu tách';
 
   @override
-  String get tagEditSplitNote =>
-      'Dấu “,” và “&” không tách tên (tên nhóm như “Simon & Garfunkel” giữ nguyên). Thêm dấu trong Cài đặt nếu cần.';
+  String tagEditSplitNote(String marks) {
+    String _temp0 = intl.Intl.selectLogic(marks, {
+      'comma': 'Dấu “,” không tách tên. Thêm dấu trong Cài đặt nếu cần.',
+      'amp': 'Dấu “&” không tách tên (tên nhóm như “Simon & Garfunkel” giữ nguyên). Thêm dấu trong Cài đặt nếu cần.',
+      'other': 'Dấu “,” và “&” không tách tên (tên nhóm như “Simon & Garfunkel” giữ nguyên). Thêm dấu trong Cài đặt nếu cần.',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get tagEditInLibraryArtist => 'Nghệ sĩ trong thư viện';
@@ -4608,7 +4614,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String tagEditStatusErrors(Object count) {
+  String tagEditStatusErrors(int count) {
     return 'Sửa $count ô báo lỗi trước khi lưu';
   }
 
@@ -4616,7 +4622,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get tagEditDiscardTitle => 'Bỏ các thay đổi?';
 
   @override
-  String tagEditDiscardBody(Object count) {
+  String tagEditDiscardBody(int count) {
     return 'Bạn đã sửa $count mục. Các thay đổi này chưa được lưu.';
   }
 
@@ -4653,12 +4659,12 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String tagEditMerged(Object album, Object count) {
+  String tagEditMerged(Object album, int count) {
     return 'Đã lưu · Bài đã gộp vào album có sẵn “$album” ($count bài)';
   }
 
   @override
-  String tagEditMergedMany(Object songs, Object album, Object count) {
+  String tagEditMergedMany(Object songs, Object album, int count) {
     return 'Đã lưu · $songs bài đã gộp vào album có sẵn “$album” ($count bài)';
   }
 
@@ -4674,6 +4680,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get tagEditSavedNone => 'Không lưu được bài nào';
+
+  @override
+  String tagEditUnchanged(int count) {
+    return '$count bài không đổi';
+  }
+
+  @override
+  String tagEditMergedPart(int songs, Object album, int count) {
+    return '$songs bài đã gộp vào album có sẵn “$album” ($count bài)';
+  }
 
   @override
   String get tagEditAlbumPickTitle => 'Chọn album';

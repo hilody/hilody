@@ -171,7 +171,7 @@ class TrackEditsService {
       for (final MapEntry(key: id, value: (:kind, :albumId))
           in unknownIds.entries) {
         if (albumId != null) continue;
-        if (!_noFileName.contains(kind)) reread.add(id);
+        if (!noFileNameKinds.contains(kind)) reread.add(id);
         if (kind == SourceKind.subsonic) refetch.add(id);
       }
       for (final part in reread.slices(500)) {
@@ -229,7 +229,7 @@ class TrackEditsService {
 
     op.unlock.forEach(unlock);
     // Without a title a file shows its name; other songs have none to show.
-    final namedByFile = !_noFileName.contains(kind);
+    final namedByFile = !noFileNameKinds.contains(kind);
     for (final MapEntry(key: field, :value) in op.set.entries) {
       if (field == TrackEditField.title && value == null && !namedByFile) {
         unlock(field);
@@ -336,13 +336,6 @@ TrackEditSkip? trackEditSkipOf(
   return e is UnusableTrackEdit ? TrackEditSkip.unreadableEdits : null;
 }
 
-/// Kinds whose locator is a server or plugin id, never a file name.
-const _noFileName = {
-  SourceKind.plugin,
-  SourceKind.subsonic,
-  SourceKind.jellyfin,
-};
-
 class _Plan {
   const _Plan({
     required this.edits,
@@ -398,7 +391,8 @@ String? currentTrackValue(StoredTags tags, TrackEditField field) {
     TrackEditField.trackTotal => t.trackTotal?.toString(),
     TrackEditField.discNo => t.discNo?.toString(),
     TrackEditField.discTotal => t.discTotal?.toString(),
-    TrackEditField.language => t.language,
+    // A guess is not a tag.
+    TrackEditField.language => t.languageDetected == 1 ? null : t.language,
     TrackEditField.comment => tags.details?.comment,
     TrackEditField.description => extra.description,
   };

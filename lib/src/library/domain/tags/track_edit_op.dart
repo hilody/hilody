@@ -3,6 +3,9 @@ import '../../../media/domain/track_id.dart';
 import '../scan/tag_read.dart';
 import 'track_edits.dart';
 
+/// `sources.kind`s whose locator is a server or plugin id, never a file name.
+const noFileNameKinds = {'plugin', 'subsonic', 'jellyfin'};
+
 /// What the edit screen changed on one song, applied by `TrackEditsService`.
 class TrackEditOp {
   /// Throws [ArgumentError] for a value its field cannot hold (`abc` as a

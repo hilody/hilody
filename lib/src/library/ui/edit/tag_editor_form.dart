@@ -13,6 +13,7 @@ import '../../../media/domain/track_info.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../../domain/scan/artist_split.dart';
 import '../../domain/tags/tag_editor.dart';
+import '../../domain/tags/track_edit_op.dart';
 import '../../domain/tags/track_edits.dart';
 import '../../state/edit/track_edits_providers.dart';
 import '../../state/scan/read_rules_settings.dart';
@@ -45,7 +46,7 @@ class TagForm extends ConsumerWidget {
   final Map<TrackEditField, TextEditingController> controllers;
   final bool enabled;
   final bool albumFirst;
-  final void Function(TrackEditField field, String text) onType;
+  final void Function(TrackEditField field, String text, {bool picked}) onType;
   final void Function(TrackEditField field) onUndo;
   final ValueNotifier<DockedSuggestions?>? dock;
   final TrackEditField? focus;
@@ -143,49 +144,62 @@ class TagForm extends ConsumerWidget {
         );
 
   String? _error(AppLocalizations l10n, TrackEditField f, FieldError? e) {
-    String total(TrackEditField t) => draft.shown(t)?.trim() ?? '';
+    String below(TrackEditField no, TrackEditField total) =>
+        '${draft.totalBelow(no, total)}';
     return switch (e) {
       null => null,
       .date => l10n.tagEditErrorDate,
       .number => l10n.tagEditErrorNumber,
-      .overTrackTotal => l10n.tagEditErrorOverTrack(total(.trackTotal)),
-      .overDiscTotal => l10n.tagEditErrorOverDisc(total(.discTotal)),
+      .overTrackTotal => l10n.tagEditErrorOverTrack(
+        below(.trackNo, .trackTotal),
+      ),
+      .overDiscTotal => l10n.tagEditErrorOverDisc(below(.discNo, .discTotal)),
       .tooLong => l10n.tagEditErrorTooLong,
     };
   }
 
-  /// The line under a field: what a change does, a hint, the original.
-  String? _support(AppLocalizations l10n, TrackEditField f) {
-    final count = draft.songs.length;
+  /// A change that empties the field, as a save would store it.
+  bool _clears(TrackEditField f) => cleanTagText(draft.shown(f)) == null;
+
+  String? _originLine(AppLocalizations l10n, TrackEditField f) {
     final origin = draft.origin(f);
-    String? originLine;
-    if (origin != null) {
-      final raw = origin.value;
-      final value = raw == null
-          ? l10n.tagEditOriginMany
-          : raw.isEmpty
-          ? l10n.tagEditOriginEmpty
-          : (f == .language ? tagLanguageName(l10n, raw) : raw);
-      final song = origin.song;
-      originLine = switch (song?.type) {
-        null => l10n.tagEditOriginMixed(value),
-        .file => l10n.tagEditOriginFile(value),
-        .cloud => l10n.tagEditOriginCloud(song!.sourceName, value),
-        .plugin => l10n.tagEditOriginPlugin(song!.sourceName, value),
-      };
-    }
+    if (origin == null) return null;
+    final raw = origin.value;
+    final value = raw == null
+        ? l10n.tagEditOriginMany
+        : raw.isEmpty
+        ? l10n.tagEditOriginEmpty
+        : (f == .language ? tagLanguageName(l10n, raw) : raw);
+    final song = origin.song;
+    return switch (song?.type) {
+      null => l10n.tagEditOriginMixed(value),
+      .file => l10n.tagEditOriginFile(value),
+      .cloud => l10n.tagEditOriginCloud(song!.sourceName, value),
+      .plugin => l10n.tagEditOriginPlugin(song!.sourceName, value),
+    };
+  }
+
+  /// The line under a field: what a change does, a hint, the original. A
+  /// number pair has one line for its [fields].
+  String? _support(AppLocalizations l10n, List<TrackEditField> fields) {
+    final count = draft.songs.length;
+    final f = fields.first;
+    final typed = fields.where(draft.isTyped).toList();
     final parts = [
-      if (draft.multi && draft.isTyped(f))
-        draft.shown(f)!.isEmpty
+      if (draft.multi && typed.isNotEmpty)
+        typed.every(_clears)
             ? l10n.tagEditClearIn(count)
             : l10n.tagEditWriteTo(count)
-      else if (draft.multi && draft.shown(f) == null)
+      else if (draft.multi && fields.any((f) => draft.shown(f) == null))
         l10n.tagEditKeepEach
-      else if (!draft.multi && f == .title && draft.shown(f) == '')
+      else if (!draft.multi &&
+          f == .title &&
+          _clears(f) &&
+          !noFileNameKinds.contains(draft.songs.first.sourceKind))
         l10n.tagEditTitleHint
       else if (f == .albumArtist)
         l10n.tagEditAlbumArtistHint,
-      ?originLine,
+      ?fields.map((f) => _originLine(l10n, f)).nonNulls.firstOrNull,
     ];
     return parts.isEmpty ? null : parts.join(' · ');
   }
@@ -216,7 +230,7 @@ class TagForm extends ConsumerWidget {
       label: label,
       changedMark: draft.changed(f) ? l10n.tagEditChanged : null,
       hint: draft.shown(f) == null ? l10n.tagEditMultiple : null,
-      support: _support(l10n, f),
+      support: _support(l10n, [f]),
       error: _error(l10n, f, draft.errors[f]),
       undoLabel: undoLabel,
       undoIcon: undoIcon,
@@ -251,12 +265,12 @@ class TagForm extends ConsumerWidget {
       .albumArtist => (
         l10n.tagEditInLibraryAlbumArtist,
         l10n.tagEditTopAlbumArtist,
-        KIcons.artists,
+        KIcons.albumArtist,
       ),
       .composer => (
         l10n.tagEditInLibraryComposer,
         l10n.tagEditTopComposer,
-        KIcons.albumArtist,
+        KIcons.artists,
       ),
       .album => (
         l10n.tagEditInLibraryAlbum,
@@ -304,13 +318,19 @@ class TagForm extends ConsumerWidget {
     final rules = ref.watch(currentReadRulesProvider);
     if (raw.isEmpty) return const SizedBox.shrink();
     final genre = f == .genre;
+    final split = genre ? rules.genreSplit : rules.artistSplit;
     final names = [
-      for (final n in artistsForRow([
-        raw,
-      ], rules: genre ? rules.genreSplit : rules.artistSplit))
-        n.name,
+      for (final n in artistsForRow([raw], rules: split)) n.name,
     ];
-    final odd = !genre && RegExp('[,&]').hasMatch(raw);
+    // Only the marks the running rules really leave alone are explained.
+    final kept = [
+      if (!genre)
+        for (final mark in [',', '&'])
+          if (raw.contains(mark) &&
+              !split.segments('a $mark b').any((s) => s.separator))
+            mark,
+    ];
+    final odd = kept.isNotEmpty;
     if (names.length < 2 && !odd) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
@@ -367,7 +387,11 @@ class TagForm extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: KSpace.x1),
               child: Text(
-                l10n.tagEditSplitNote,
+                l10n.tagEditSplitNote(switch (kept) {
+                  [','] => 'comma',
+                  ['&'] => 'amp',
+                  _ => 'both',
+                }),
                 style: theme.textTheme.bodySmall,
               ),
             ),
@@ -376,7 +400,8 @@ class TagForm extends ConsumerWidget {
     );
   }
 
-  /// "Track 3 / 12": number and total in one field.
+  /// "Track 3 / 12": number and total in one field. With [totalOnly] the
+  /// number is hidden, and nothing here reads or changes it.
   Widget _pair(
     BuildContext context,
     TrackEditField no,
@@ -386,9 +411,8 @@ class TagForm extends ConsumerWidget {
     bool totalOnly = false,
   }) {
     final l10n = AppLocalizations.of(context);
+    final fields = [if (!totalOnly) no, total];
     final error = draft.errors[no];
-    final changed = draft.changed(no) || draft.changed(total);
-    final mark = changed ? ' ${l10n.tagEditChanged}' : '';
     Widget input(TrackEditField f, String name) => Expanded(
       child: Semantics(
         label: '$name${draft.changed(f) ? ' ${l10n.tagEditChanged}' : ''}',
@@ -400,57 +424,65 @@ class TagForm extends ConsumerWidget {
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           onChanged: (text) => onType(f, text),
+          style: Theme.of(context).textTheme.bodyLarge,
           decoration: InputDecoration(
-            isDense: true,
+            isCollapsed: true,
             filled: false,
             border: InputBorder.none,
-            focusedBorder: const UnderlineInputBorder(),
+            focusedBorder: InputBorder.none,
             enabledBorder: InputBorder.none,
             disabledBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: KSpace.x3),
             hintText: draft.shown(f) == null ? '…' : '–',
           ),
         ),
       ),
     );
-    return InputDecorator(
-      isEmpty: false,
-      decoration: tagFieldDecoration(
-        context,
-        label: Text('$label$mark'),
-        error: _error(l10n, no, error),
-        helper: draft.multi && (draft.isTyped(no) || draft.isTyped(total))
-            ? l10n.tagEditWriteTo(draft.songs.length)
-            : null,
-        suffix: changed || draft.locked(no) || draft.locked(total)
-            ? _pairUndo(l10n, no, total)
-            : null,
-      ).copyWith(contentPadding: const EdgeInsets.only(left: KSpace.x3)),
-      child: Row(
-        spacing: KSpace.x2,
-        children: [
-          if (totalOnly)
-            Text(l10n.tagEditTotal)
-          else ...[
-            input(no, label),
-            const Text('/'),
-          ],
-          input(total, totalLabel),
-        ],
+    // The ring goes round the whole pair, as round any other field.
+    var focused = false;
+    return StatefulBuilder(
+      builder: (context, setFocused) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (value) => setFocused(() => focused = value),
+        child: InputDecorator(
+          isEmpty: false,
+          isFocused: focused,
+          decoration: tagFieldDecoration(
+            context,
+            label: tagFieldLabel(
+              label,
+              fields.any(draft.changed) ? l10n.tagEditChanged : null,
+            ),
+            error: _error(l10n, no, error),
+            helper: _support(l10n, fields),
+            suffix: fields.any((f) => draft.changed(f) || draft.locked(f))
+                ? _pairUndo(l10n, fields)
+                : null,
+          ),
+          child: Row(
+            spacing: KSpace.x2,
+            children: [
+              if (totalOnly)
+                Text(l10n.tagEditTotal)
+              else ...[
+                input(no, label),
+                const Text('/'),
+              ],
+              input(total, totalLabel),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  /// One button for the two numbers of a pair.
-  Widget _pairUndo(
-    AppLocalizations l10n,
-    TrackEditField no,
-    TrackEditField total,
-  ) {
-    final changed = [no, total].where(draft.changed).toList();
+  /// One button for the numbers of a pair.
+  Widget _pairUndo(AppLocalizations l10n, List<TrackEditField> fields) {
+    final changed = fields.where(draft.changed).toList();
     final (label, icon) = _undo(
       l10n,
-      changed.firstOrNull ?? (draft.locked(no) ? no : total),
+      changed.firstOrNull ??
+          fields.firstWhere(draft.locked, orElse: () => fields.first),
     );
     return KIconButton(
       icon: icon ?? KIcons.undo,
@@ -458,8 +490,9 @@ class TagForm extends ConsumerWidget {
       onPressed: !enabled
           ? null
           : () {
-              for (final f in changed.isEmpty ? [no, total] : changed) {
-                if (changed.isNotEmpty || draft.locked(f)) onUndo(f);
+              for (final f
+                  in changed.isEmpty ? fields.where(draft.locked) : changed) {
+                onUndo(f);
               }
             },
     );
@@ -480,7 +513,6 @@ class TagForm extends ConsumerWidget {
       ].join(' · '),
       final code => '${tagLanguageName(l10n, code)} · $code',
     };
-    final mark = draft.changed(f) ? ' ${l10n.tagEditChanged}' : '';
     return Semantics(
       button: true,
       child: InkWell(
@@ -489,8 +521,11 @@ class TagForm extends ConsumerWidget {
         child: InputDecorator(
           decoration: tagFieldDecoration(
             context,
-            label: Text('${l10n.tagEditFieldLanguage}$mark'),
-            helper: _support(l10n, f),
+            label: tagFieldLabel(
+              l10n.tagEditFieldLanguage,
+              draft.changed(f) ? l10n.tagEditChanged : null,
+            ),
+            helper: _support(l10n, [f]),
             suffix: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -502,7 +537,7 @@ class TagForm extends ConsumerWidget {
                   ),
                 const Padding(
                   padding: EdgeInsets.only(right: KSpace.x3),
-                  child: Icon(KIcons.expand),
+                  child: Icon(KIcons.collapse),
                 ),
               ],
             ),
@@ -564,7 +599,7 @@ class TagForm extends ConsumerWidget {
     if (picked == _keep) {
       if (draft.changed(f)) onUndo(f);
     } else {
-      onType(f, picked);
+      onType(f, picked, picked: true);
     }
   }
 }
@@ -638,19 +673,38 @@ class TagCovers extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (songs.length == 1) return _cover(context, songs.first.info, size);
-    final side = size * 0.75;
+    final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final scheme = Theme.of(context).colorScheme;
+    // Mockup: the first song at the back, top right.
+    final side = size * (desktop ? 104 / 200 : 76 / 104);
+    final dx = desktop ? size * 48 / 200 : (size - side) / 2;
+    final dy = desktop ? size * 14 / 200 : (size - side) / 2;
     final shown = songs.take(3).toList();
     return ExcludeSemantics(
       child: SizedBox(
         width: size,
-        height: size,
+        height: side + 2 * dy,
         child: Stack(
+          clipBehavior: Clip.none,
           children: [
-            for (var i = shown.length - 1; i >= 0; i--)
+            for (var i = 0; i < shown.length; i++)
               Positioned(
-                left: i * (size - side) / 2,
-                top: i * (size - side) / 2,
-                child: _cover(context, shown[i].info, side),
+                left: (2 - i) * dx,
+                top: i * dy,
+                child: DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: BoxDecoration(
+                    borderRadius: KRadius.sm,
+                    border: Border.all(
+                      color: desktop
+                          ? scheme.surfaceContainerHigh
+                          : scheme.surface,
+                      width: 2,
+                      strokeAlign: BorderSide.strokeAlignOutside,
+                    ),
+                  ),
+                  child: _cover(context, shown[i].info, side),
+                ),
               ),
           ],
         ),
@@ -712,7 +766,7 @@ class TagFileRows extends StatelessWidget {
               ? l10n.tagEditUnknown
               : formatBytes(song.sizeBytes!, l10n.localeName),
         ),
-        (KIcons.folders, l10n.tagEditRowFile, song.relPath),
+        (KIcons.folders, l10n.tagEditRowFile, song.filePath ?? song.relPath),
       ],
     };
     return Column(

@@ -3209,25 +3209,25 @@
   "@tagEditTitleAlbum": {
     "description": "Song info edit screen: TitleAlbum"
   },
-  "tagEditTitleMany": "Edit {count} songs",
+  "tagEditTitleMany": "{count, plural, one{Edit 1 song} other{Edit {count} songs}}",
   "@tagEditTitleMany": {
     "description": "Song info edit screen: TitleMany",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditSubtitleMany": "{count} songs selected",
+  "tagEditSubtitleMany": "{count, plural, one{1 song selected} other{{count} songs selected}}",
   "@tagEditSubtitleMany": {
     "description": "Song info edit screen: SubtitleMany",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditSubtitleAlbum": "{album} · {count} songs",
+  "tagEditSubtitleAlbum": "{album} · {count, plural, one{1 song} other{{count} songs}}",
   "@tagEditSubtitleAlbum": {
     "description": "Song info edit screen: SubtitleAlbum",
     "placeholders": {
@@ -3235,16 +3235,16 @@
         "type": "Object"
       },
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditSongs": "{count} songs",
+  "tagEditSongs": "{count, plural, one{1 song} other{{count} songs}}",
   "@tagEditSongs": {
     "description": "Song info edit screen: Songs",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -3280,51 +3280,51 @@
   "@tagEditLoadFailed": {
     "description": "Song info edit screen: LoadFailed"
   },
-  "tagEditSkipped": "Skipped {count} songs: {reasons}",
+  "tagEditSkipped": "{count, plural, one{Skipped 1 song} other{Skipped {count} songs}}: {reasons}",
   "@tagEditSkipped": {
     "description": "Song info edit screen: Skipped",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       },
       "reasons": {
         "type": "Object"
       }
     }
   },
-  "tagEditSkipMissing": "{count} songs with a missing file",
+  "tagEditSkipMissing": "{count, plural, one{1 song with a missing file} other{{count} songs with a missing file}}",
   "@tagEditSkipMissing": {
     "description": "Song info edit screen: SkipMissing",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditSkipOutside": "{count} songs not in the Library",
+  "tagEditSkipOutside": "{count, plural, one{1 song not in the Library} other{{count} songs not in the Library}}",
   "@tagEditSkipOutside": {
     "description": "Song info edit screen: SkipOutside",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditSkipGone": "{count} songs no longer in the library",
+  "tagEditSkipGone": "{count, plural, one{1 song no longer in the library} other{{count} songs no longer in the library}}",
   "@tagEditSkipGone": {
     "description": "Song info edit screen: SkipGone",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditSkipUnreadable": "{count} songs with unreadable edits",
+  "tagEditSkipUnreadable": "{count, plural, one{1 song with unreadable edits} other{{count} songs with unreadable edits}}",
   "@tagEditSkipUnreadable": {
     "description": "Song info edit screen: SkipUnreadable",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -3441,21 +3441,21 @@
   "@tagEditUndo": {
     "description": "Song info edit screen: Undo"
   },
-  "tagEditWriteTo": "Writes to {count} songs",
+  "tagEditWriteTo": "{count, plural, one{Writes to 1 song} other{Writes to {count} songs}}",
   "@tagEditWriteTo": {
     "description": "Song info edit screen: WriteTo",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditClearIn": "Clears it in {count} songs",
+  "tagEditClearIn": "{count, plural, one{Clears it in 1 song} other{Clears it in {count} songs}}",
   "@tagEditClearIn": {
     "description": "Song info edit screen: ClearIn",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -3551,39 +3551,39 @@
   "@tagEditErrorTooLong": {
     "description": "Song info edit screen: ErrorTooLong"
   },
-  "tagEditSplitArtists": "Shows as {count} artists",
+  "tagEditSplitArtists": "{count, plural, one{Shows as 1 artist} other{Shows as {count} artists}}",
   "@tagEditSplitArtists": {
     "description": "Song info edit screen: SplitArtists",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditSplitAlbumArtists": "Shows as {count} album artists",
+  "tagEditSplitAlbumArtists": "{count, plural, one{Shows as 1 album artist} other{Shows as {count} album artists}}",
   "@tagEditSplitAlbumArtists": {
     "description": "Song info edit screen: SplitAlbumArtists",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditSplitComposers": "Shows as {count} composers",
+  "tagEditSplitComposers": "{count, plural, one{Shows as 1 composer} other{Shows as {count} composers}}",
   "@tagEditSplitComposers": {
     "description": "Song info edit screen: SplitComposers",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditSplitGenres": "Shows as {count} genres",
+  "tagEditSplitGenres": "{count, plural, one{Shows as 1 genre} other{Shows as {count} genres}}",
   "@tagEditSplitGenres": {
     "description": "Song info edit screen: SplitGenres",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -3591,9 +3591,14 @@
   "@tagEditSeparators": {
     "description": "Song info edit screen: Separators"
   },
-  "tagEditSplitNote": "“,” and “&” do not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.",
+  "tagEditSplitNote": "{marks, select, comma{“,” does not split names. Add separators in Settings if needed.} amp{“&” does not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.} other{“,” and “&” do not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.}}",
   "@tagEditSplitNote": {
-    "description": "Song info edit screen: SplitNote"
+    "description": "Song info edit screen: SplitNote",
+    "placeholders": {
+      "marks": {
+        "type": "String"
+      }
+    }
   },
   "tagEditInLibraryArtist": "Artists in the library",
   "@tagEditInLibraryArtist": {
@@ -3746,12 +3751,12 @@
       }
     }
   },
-  "tagEditStatusErrors": "Fix {count} fields with errors first",
+  "tagEditStatusErrors": "{count, plural, one{Fix 1 field with errors first} other{Fix {count} fields with errors first}}",
   "@tagEditStatusErrors": {
     "description": "Song info edit screen: StatusErrors",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -3759,12 +3764,12 @@
   "@tagEditDiscardTitle": {
     "description": "Song info edit screen: DiscardTitle"
   },
-  "tagEditDiscardBody": "You changed {count} fields. These changes are not saved.",
+  "tagEditDiscardBody": "{count, plural, one{You changed 1 field. This change is not saved.} other{You changed {count} fields. These changes are not saved.}}",
   "@tagEditDiscardBody": {
     "description": "Song info edit screen: DiscardBody",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -3814,7 +3819,7 @@
       }
     }
   },
-  "tagEditMerged": "Saved · The song joined the existing album “{album}” ({count} songs)",
+  "tagEditMerged": "Saved · The song joined the existing album “{album}” {count, plural, one{(1 song)} other{({count} songs)}}",
   "@tagEditMerged": {
     "description": "Song info edit screen: Merged",
     "placeholders": {
@@ -3822,11 +3827,11 @@
         "type": "Object"
       },
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
-  "tagEditMergedMany": "Saved · {songs} songs joined the existing album “{album}” ({count} songs)",
+  "tagEditMergedMany": "Saved · {songs} songs joined the existing album “{album}” {count, plural, one{(1 song)} other{({count} songs)}}",
   "@tagEditMergedMany": {
     "description": "Song info edit screen: MergedMany",
     "placeholders": {
@@ -3837,7 +3842,7 @@
         "type": "Object"
       },
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -3862,6 +3867,30 @@
   "tagEditSavedNone": "No song was saved",
   "@tagEditSavedNone": {
     "description": "Song info edit screen: SavedNone"
+  },
+  "tagEditUnchanged": "{count, plural, one{1 song was already like that} other{{count} songs were already like that}}",
+  "@tagEditUnchanged": {
+    "description": "Song info edit screen: Unchanged",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditMergedPart": "{songs, plural, one{1 song} other{{songs} songs}} joined the existing album “{album}” {count, plural, one{(1 song)} other{({count} songs)}}",
+  "@tagEditMergedPart": {
+    "description": "Song info edit screen: MergedPart",
+    "placeholders": {
+      "songs": {
+        "type": "int"
+      },
+      "album": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "tagEditAlbumPickTitle": "Choose an album",
   "@tagEditAlbumPickTitle": {

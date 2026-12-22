@@ -47,7 +47,8 @@ final Map<String, TrackEditField> _fieldsByName = {
 const _mapEq = MapEquality<TrackEditField, String?>();
 const _listEq = ListEquality<String>();
 
-String? _cleanText(String? value) {
+/// [value] as a save stores it: trimmed, null when nothing visible is left.
+String? cleanTagText(String? value) {
   final trimmed = value?.trim();
   return trimmed == null || stripInvisible(trimmed).trim().isEmpty
       ? null
@@ -55,10 +56,10 @@ String? _cleanText(String? value) {
 }
 
 List<String> _cleanList(List<String> values) =>
-    List<String>.unmodifiable([for (final v in values) ?_cleanText(v)]);
+    List<String>.unmodifiable([for (final v in values) ?cleanTagText(v)]);
 
 int? _parsePositiveInt(String? raw) {
-  final text = _cleanText(raw);
+  final text = cleanTagText(raw);
   if (text == null) return null;
   final parsed = int.tryParse(text);
   return parsed != null && parsed > 0 ? parsed : null;
@@ -166,33 +167,33 @@ class TrackSource {
 
   /// Captures a normalized raw tag snapshot from an authoritative [TagFields].
   factory TrackSource.fromTagFields(TagFields f) {
-    final title = _cleanText(f.title);
+    final title = cleanTagText(f.title);
     final trackGain = normalizeReplayGainDb(f.rgTrackGain);
     final albumGain = normalizeReplayGainDb(f.rgAlbumGain);
     return TrackSource(
       title: title,
       titleFromFilename: title == null,
       artists: _cleanList(f.artists),
-      album: _cleanText(f.album),
+      album: cleanTagText(f.album),
       albumArtists: _cleanList(f.albumArtists),
       genres: _cleanList(f.genres),
       composers: _cleanList(f.composers),
       year: f.year,
-      releaseDate: _cleanText(f.releaseDate),
+      releaseDate: cleanTagText(f.releaseDate),
       trackNo: f.trackNo,
       trackTotal: f.trackTotal,
       discNo: f.discNo,
       discTotal: f.discTotal,
-      titleSort: _cleanText(f.titleSort),
-      artistSort: _cleanText(f.artistSort),
-      albumSort: _cleanText(f.albumSort),
-      languageTag: _cleanText(f.languageTag),
-      detectedLanguage: _cleanText(f.detectedLanguage),
-      comment: _cleanText(f.comment),
-      description: _cleanText(f.description),
+      titleSort: cleanTagText(f.titleSort),
+      artistSort: cleanTagText(f.artistSort),
+      albumSort: cleanTagText(f.albumSort),
+      languageTag: cleanTagText(f.languageTag),
+      detectedLanguage: cleanTagText(f.detectedLanguage),
+      comment: cleanTagText(f.comment),
+      description: cleanTagText(f.description),
       compilation: f.compilation,
       releaseTypes: _cleanList(f.releaseTypes),
-      mbAlbumId: _cleanText(f.mbAlbumId),
+      mbAlbumId: cleanTagText(f.mbAlbumId),
       rgTrackGain: trackGain,
       rgTrackKind: trackGain == null
           ? null
@@ -443,7 +444,7 @@ TrackEditsDecodeResult decodeTrackEdits(String raw) {
     fields[field] = value as String?;
   }
   // A legacy override may predate the reserve but must fit on its own.
-  final description = _cleanText(fields[TrackEditField.description]);
+  final description = cleanTagText(fields[TrackEditField.description]);
   if (description != null &&
       encodeExtraTags(description: description, editedDescription: true) ==
           null) {
@@ -716,14 +717,14 @@ TagFields applyTrackEdits(TagFields source, TrackEdits edits) {
   final hasLanguage = edits.contains(TrackEditField.language);
 
   List<String> singleOrEmpty(String? raw) {
-    final cleaned = _cleanText(raw);
+    final cleaned = cleanTagText(raw);
     return cleaned == null ? const [] : [cleaned];
   }
 
   int? year = source.year;
   String? releaseDate = source.releaseDate;
   if (hasReleaseDate) {
-    final raw = _cleanText(edits[TrackEditField.releaseDate]);
+    final raw = cleanTagText(edits[TrackEditField.releaseDate]);
     if (raw == null) {
       year = null;
       releaseDate = null;
@@ -735,11 +736,11 @@ TagFields applyTrackEdits(TagFields source, TrackEdits edits) {
   }
 
   return TagFields(
-    title: hasTitle ? _cleanText(edits[TrackEditField.title]) : source.title,
+    title: hasTitle ? cleanTagText(edits[TrackEditField.title]) : source.title,
     artists: hasArtist
         ? singleOrEmpty(edits[TrackEditField.artist])
         : source.artists,
-    album: hasAlbum ? _cleanText(edits[TrackEditField.album]) : source.album,
+    album: hasAlbum ? cleanTagText(edits[TrackEditField.album]) : source.album,
     albumArtists: hasAlbumArtist
         ? singleOrEmpty(edits[TrackEditField.albumArtist])
         : source.albumArtists,
@@ -767,14 +768,14 @@ TagFields applyTrackEdits(TagFields source, TrackEdits edits) {
     artistSort: hasArtist ? null : source.artistSort,
     albumSort: hasAlbum ? null : source.albumSort,
     languageTag: hasLanguage
-        ? _cleanText(edits[TrackEditField.language])
+        ? cleanTagText(edits[TrackEditField.language])
         : source.languageTag,
     detectedLanguage: hasLanguage ? null : source.detectedLanguage,
     comment: edits.contains(TrackEditField.comment)
-        ? _cleanText(edits[TrackEditField.comment])
+        ? cleanTagText(edits[TrackEditField.comment])
         : source.comment,
     description: edits.contains(TrackEditField.description)
-        ? _cleanText(edits[TrackEditField.description])
+        ? cleanTagText(edits[TrackEditField.description])
         : source.description,
     durationMs: source.durationMs,
     bitrate: source.bitrate,
@@ -786,7 +787,7 @@ TagFields applyTrackEdits(TagFields source, TrackEdits edits) {
     releaseTypes: source.releaseTypes,
     mbAlbumId: edits.albumId == null
         ? source.mbAlbumId
-        : _cleanText(edits.albumId),
+        : cleanTagText(edits.albumId),
     rgTrackGain: source.rgTrackGain,
     rgTrackKind: source.rgTrackKind,
     rgTrackPeak: source.rgTrackPeak,

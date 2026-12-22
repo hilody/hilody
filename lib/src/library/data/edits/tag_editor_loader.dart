@@ -10,6 +10,7 @@ import '../../domain/tags/tag_editor.dart';
 import '../../domain/tags/track_edit_op.dart';
 import '../../domain/tags/track_edits.dart';
 import '../scan/scan_writer.dart' show hasStoredTags;
+import '../track_path_sql.dart';
 import 'track_edits_service.dart';
 import 'track_edits_store.dart';
 import 'track_rebuilder.dart';
@@ -17,9 +18,10 @@ import 'track_rebuilder.dart';
 /// Reads what the edit screen shows. Every read is batched: thousands of songs
 /// open with a handful of queries.
 class DriftTagEditorStore implements TagEditorStore {
-  const DriftTagEditorStore(this.db);
+  const DriftTagEditorStore(this.db, {this.infos = loadTrackInfos});
 
   final AppDatabase db;
+  final Future<List<TrackInfo>> Function(AppDatabase, List<TrackId>) infos;
 
   @override
   Future<TagEditorData> load(List<TrackId> ids) async {
@@ -53,22 +55,29 @@ class DriftTagEditorStore implements TagEditorStore {
         skipped[TrackId(id)] = reason;
       }
     }
-    final infos = {
-      for (final i in await loadTrackInfos(db, [
-        for (final id in editable) TrackId(id),
-      ]))
+    final shown = {
+      for (final i in await infos(db, [for (final id in editable) TrackId(id)]))
         i.id.value: i,
+    };
+    // A row that left the library between the two reads.
+    for (final id in editable) {
+      if (!shown.containsKey(id)) skipped[TrackId(id)] = TrackEditSkip.gone;
+    }
+    final mounts = {
+      for (final m in await db.select(db.sourceMounts).get())
+        m.sourceId: m.root,
     };
     return TagEditorData(
       skipped: skipped,
       songs: [
         for (final id in editable)
-          if (infos[id] case final info?)
+          if (shown[id] case final info?)
             _song(
               stored[id]!,
               sources[stored[id]!.track.sourceId]!,
               edits[stored[id]!.track.uid] as UsableTrackEdit?,
               info,
+              mounts[stored[id]!.track.sourceId],
             ),
       ],
     );
@@ -79,14 +88,13 @@ class DriftTagEditorStore implements TagEditorStore {
     Source source,
     UsableTrackEdit? edit,
     TrackInfo info,
+    String? root,
   ) {
     final t = tags.track;
     final detected = t.languageDetected == 1;
     final values = {
       for (final f in TrackEditField.values) f: currentTrackValue(tags, f),
     };
-    // A guess is not a tag: the field shows "not set".
-    if (detected) values[TrackEditField.language] = null;
     final kind = source.kind;
     return EditorSong(
       info: info,
@@ -96,6 +104,9 @@ class DriftTagEditorStore implements TagEditorStore {
       sourceKind: kind,
       sourceName: source.name,
       relPath: t.relPath,
+      filePath: kind == SourceKind.local
+          ? trackFilePath(root, t.relPath)
+          : null,
       locator: t.locator,
       values: values,
       saved: {

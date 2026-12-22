@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show SemanticsValidationResult;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
@@ -21,6 +22,8 @@ import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/library/state/browse/song_list_providers.dart';
+import 'package:hilody/src/playback/data/track_info_rows.dart';
 import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/library/ui/edit/tag_editor.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -165,6 +168,39 @@ class _Service implements TrackEditsService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Reports a finished save the test describes.
+class _Fixed implements TrackEditsService {
+  _Fixed(this.result);
+
+  final TrackEditsSaved result;
+
+  @override
+  Future<TrackEditsSaved> save(
+    List<TrackEditOp> ops, {
+    Map<Object?, String?> albums = const {},
+  }) async => result;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// The real reads, with an album lookup of the test's choosing.
+class _Albums implements TagEditorStore {
+  _Albums(this.real, this.lookup);
+
+  final TagEditorStore Function() real;
+  final Future<AlbumTitleCount?> Function(AlbumKey key) lookup;
+
+  @override
+  Future<TagEditorData> load(List<TrackId> ids) => real().load(ids);
+
+  @override
+  Future<List<NameCount>> names(NameField field) => real().names(field);
+
+  @override
+  Future<AlbumTitleCount?> album(AlbumKey key) => lookup(key);
 }
 
 /// Holds the names back until the test says so.
@@ -567,9 +603,7 @@ void main() {
     await _io(tester);
     expect(await _editsOf(tester, h, id), {TrackEditField.album: 'Weezer'});
     expect(
-      find.text(
-        'Saved · The song joined the existing album “Weezer” (2 songs)',
-      ),
+      find.text('Saved · The song joined the existing album “Weezer” (1 song)'),
       findsOneWidget,
     );
   });
@@ -638,16 +672,14 @@ void main() {
     await lose(c);
     await _open(tester, h, [a, b, c]);
     expect(
-      find.text('Skipped 1 songs: 1 songs with a missing file'),
+      find.text('Skipped 1 song: 1 song with a missing file'),
       findsOneWidget,
     );
     await _type(tester, .genre, 'Folk');
     await lose(b);
     await _tapSave(tester, h);
     expect(
-      find.text(
-        'Song info saved. Skipped 1 songs: 1 songs with a missing file',
-      ),
+      find.text('Song info saved. Skipped 1 song: 1 song with a missing file'),
       findsOneWidget,
     );
   });
@@ -696,5 +728,743 @@ void main() {
     await _open(tester, h, [999]);
     expect(find.textContaining('No song left to edit.'), findsOneWidget);
     expect(_save, findsNothing);
+  });
+
+  Finder undoIn(TrackEditField f) => find.descendant(
+    of: find.byKey(ValueKey(f)),
+    matching: find.byType(KIconButton),
+  );
+
+  Future<void> blur(WidgetTester tester) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> suggest(WidgetTester tester, LibraryHarness h) async {
+    await tester.pump(const Duration(milliseconds: 200));
+    await h.settle(tester);
+  }
+
+  Future<void> saveEdit(
+    LibraryHarness h,
+    int id,
+    Map<TrackEditField, String?> set,
+  ) => _realService(h.db).save([TrackEditOp(TrackId(id), set: set)]);
+
+  Future<(LibraryHarness, int, int)> mixedGenres(WidgetTester tester) async {
+    final h = await pumpLibrary(tester);
+    final a = await _add(tester, h, 'a.mp3', _song);
+    final b = await _add(
+      tester,
+      h,
+      'b.mp3',
+      const TagFields(title: 'B', genres: ['Folk']),
+    );
+    await _open(tester, h, [a, b]);
+    return (h, a, b);
+  }
+
+  testWidgets('album covers that cannot be read still ask, then unlock', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(
+      tester,
+      overrides: [
+        trackRowLoaderProvider.overrideWithValue(
+          (ids) async => throw StateError('no rows'),
+        ),
+      ],
+    );
+    for (final year in [1994, 2001]) {
+      await _add(
+        tester,
+        h,
+        '$year/a.mp3',
+        TagFields(
+          title: 'Old $year',
+          artists: const ['Weezer'],
+          album: 'Weezer',
+          year: year,
+          mbAlbumId: 'mb-$year',
+        ),
+      );
+    }
+    final id = await _add(
+      tester,
+      h,
+      'n.mp3',
+      const TagFields(title: 'New', artists: ['Weezer'], album: 'Single'),
+    );
+    await _open(tester, h, [id]);
+    await _type(tester, .album, 'Weezer');
+    await _tapSave(tester, h);
+    expect(find.text('Choose an album'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await h.settle(tester);
+    expect(tester.widget<TextField>(_field(.album)).enabled, isTrue);
+    expect(_canSave(tester), isTrue);
+  });
+
+  testWidgets('a failing read after the write never says nothing changed', (
+    tester,
+  ) async {
+    late LibraryHarness h;
+    h = await pumpLibrary(
+      tester,
+      overrides: [
+        trackEditsServiceProvider.overrideWithValue(
+          _Fixed(
+            TrackEditsSaved(
+              saved: [TrackId(1)],
+              mergedInto: {AlbumKey('a', 'b'): 1},
+            ),
+          ),
+        ),
+        tagEditorStoreProvider.overrideWith(
+          (ref) => _Albums(
+            () => DriftTagEditorStore(h.db),
+            (key) async => throw StateError('busy'),
+          ),
+        ),
+      ],
+    );
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .genre, 'Folk');
+    await _tapSave(tester, h);
+    expect(find.text('Could not save'), findsNothing);
+    expect(find.text('Song info saved'), findsOneWidget);
+  });
+
+  testWidgets('several albums joined: every saved song is counted', (
+    tester,
+  ) async {
+    late LibraryHarness h;
+    h = await pumpLibrary(
+      tester,
+      overrides: [
+        trackEditsServiceProvider.overrideWithValue(
+          _Fixed(
+            TrackEditsSaved(
+              saved: [TrackId(1), TrackId(2), TrackId(3)],
+              mergedInto: {AlbumKey('a', 'hits'): 1, AlbumKey('b', 'hits'): 1},
+            ),
+          ),
+        ),
+        tagEditorStoreProvider.overrideWith(
+          (ref) => _Albums(
+            () => DriftTagEditorStore(h.db),
+            (key) async => (title: 'Hits', songs: key.artistKey == 'a' ? 3 : 2),
+          ),
+        ),
+      ],
+    );
+    final ids = [
+      for (final n in ['a', 'b', 'c'])
+        await _add(tester, h, '$n.mp3', TagFields(title: n)),
+    ];
+    await _open(tester, h, ids);
+    await _type(tester, .album, 'Hits');
+    await _tapSave(tester, h);
+    expect(
+      find.text(
+        'Info of 3 songs saved'
+        ' · 1 song joined the existing album “Hits” (2 songs)'
+        ' · 1 song joined the existing album “Hits” (1 song)',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  for (final (moved, line) in [
+    (true, 'Song info saved · The custom album cover moved to the new name'),
+    (
+      false,
+      'Song info saved · The album split in 2; the custom cover stays on the '
+          'old name',
+    ),
+  ]) {
+    testWidgets('a custom cover ${moved ? 'moves' : 'stays'}: said', (
+      tester,
+    ) async {
+      final h = await pumpLibrary(
+        tester,
+        overrides: [
+          trackEditsServiceProvider.overrideWithValue(
+            _Fixed(
+              TrackEditsSaved(
+                saved: [TrackId(1)],
+                albumCoversMoved: moved
+                    ? {AlbumKey('a', 'b'): AlbumKey('a', 'c')}
+                    : const {},
+                albumCoversKept: moved ? const {} : {AlbumKey('a', 'b')},
+              ),
+            ),
+          ),
+        ],
+      );
+      final id = await _add(tester, h, 'a.mp3', _song);
+      await _open(tester, h, [id]);
+      await _type(tester, .album, 'Other');
+      await _tapSave(tester, h);
+      expect(find.text(line), findsOneWidget);
+    });
+  }
+
+  testWidgets('blanks do not touch a mixed field; emptying it clears', (
+    tester,
+  ) async {
+    final (h, a, b) = await mixedGenres(tester);
+    await _type(tester, .genre, '  ');
+    expect(_canSave(tester), isFalse);
+    expect(find.textContaining('Writes to'), findsNothing);
+    await _type(tester, .genre, 'x');
+    await _type(tester, .genre, ' ');
+    expect(find.text('Clears it in 2 songs'), findsOneWidget);
+    await _tapSave(tester, h);
+    for (final id in [a, b]) {
+      expect(await _editsOf(tester, h, id), {TrackEditField.genre: null});
+    }
+  });
+
+  testWidgets('blanks at the ends are no change and go on leaving', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .title, 'Riptide ');
+    expect(_text(tester, .title), 'Riptide ');
+    expect(_canSave(tester), isFalse);
+    expect(find.textContaining('(changed)'), findsNothing);
+    await blur(tester);
+    expect(_text(tester, .title), 'Riptide');
+  });
+
+  testWidgets('a song already holding the value is not counted as saved', (
+    tester,
+  ) async {
+    final (h, _, _) = await mixedGenres(tester);
+    await _type(tester, .genre, 'Folk');
+    await _tapSave(tester, h);
+    expect(
+      find.text('Song info saved. 1 song was already like that'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('nothing to change closes without a message', (tester) async {
+    final h = await pumpLibrary(tester);
+    final plugin = await addSource(
+      h.db,
+      kind: SourceKind.plugin,
+      name: 'Audius',
+    );
+    final id = await _add(tester, h, 'D7KyD', _song, sourceId: plugin);
+    await (h.db.update(h.db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(inLibrary: Value(1)),
+    );
+    await _open(tester, h, [id]);
+    await _type(tester, .title, '');
+    // A plugin song has no file name to show instead.
+    expect(find.textContaining('file name'), findsNothing);
+    await _tapSave(tester, h);
+    expect(_save, findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('desktop: a list made for older text picks nothing', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester, width: _desktop);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _add(
+      tester,
+      h,
+      'b.mp3',
+      const TagFields(title: 'B', artists: ['Adam Lambert']),
+    );
+    await _open(tester, h, [id]);
+    await tester.tap(_field(.artist));
+    await _type(tester, .artist, 'Ad');
+    await suggest(tester, h);
+    await _type(tester, .artist, 'Adele; ');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(_text(tester, .artist), 'Adele; ');
+  });
+
+  testWidgets('a stale row is not picked, and ↶ closes the list', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _add(
+      tester,
+      h,
+      'b.mp3',
+      const TagFields(title: 'B', artists: ['Adam Lambert']),
+    );
+    await _open(tester, h, [id]);
+    final row = find.text('Adam Lambert', findRichText: true);
+    await _type(tester, .artist, 'Ad');
+    await suggest(tester, h);
+    await _type(tester, .artist, 'Adele; Ada');
+    await tester.tap(row);
+    await tester.pump();
+    expect(_text(tester, .artist), 'Adele; Ada');
+    await suggest(tester, h);
+    expect(row, findsOneWidget);
+    await tester.tap(undoIn(.artist));
+    await tester.pump();
+    expect(row, findsNothing);
+    expect(_text(tester, .artist), 'Vance Joy');
+  });
+
+  testWidgets('several songs: ↶ on Total never touches a track number', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final a = await _add(tester, h, 'a.mp3', _song);
+    final b = await _add(tester, h, 'b.mp3', _song);
+    await saveEdit(h, a, {TrackEditField.trackNo: '3'});
+    await _open(tester, h, [a, b]);
+    // Only the hidden number is edited: nothing to take back here.
+    expect(undoIn(.trackTotal), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is KIconButton && w.tooltip == 'Restore the original value',
+      ),
+      findsNothing,
+    );
+    Navigator.of(tester.element(_save)).pop();
+    await tester.pumpAndSettle();
+    await saveEdit(h, a, {TrackEditField.trackTotal: '12'});
+    await _open(tester, h, [a, b]);
+    final undo = find.byWidgetPredicate(
+      (w) => w is KIconButton && w.tooltip == 'Restore the original value',
+    );
+    await tester.ensureVisible(undo);
+    await tester.pump();
+    await tester.tap(undo);
+    await tester.pump();
+    await _tapSave(tester, h);
+    expect(await _editsOf(tester, h, a), {TrackEditField.trackNo: '3'});
+  });
+
+  testWidgets('choosing the guessed language saves it', (tester) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await (h.db.update(h.db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(language: Value('eng'), languageDetected: Value(1)),
+    );
+    await _open(tester, h, [id]);
+    await tester.ensureVisible(find.text('Language'));
+    await tester.pump();
+    await tester.tap(find.text('Language'));
+    await _io(tester);
+    await tester.tap(find.text('English'));
+    await _io(tester);
+    await _tapSave(tester, h);
+    expect(await _editsOf(tester, h, id), {TrackEditField.language: 'eng'});
+    final row = await (h.db.select(
+      h.db.tracks,
+    )..where((t) => t.id.equals(id))).getSingle();
+    expect(row.languageDetected, 0);
+  });
+
+  testWidgets('a total below any song number is refused', (tester) async {
+    final h = await pumpLibrary(tester);
+    final ids = [
+      for (final n in [3, 10])
+        await _add(
+          tester,
+          h,
+          '$n.mp3',
+          TagFields(title: '$n', trackNo: n, trackTotal: 12),
+        ),
+    ];
+    await _open(tester, h, ids);
+    await _type(tester, .trackTotal, '5');
+    expect(find.text('Track number is above the total (5)'), findsOneWidget);
+    expect(_canSave(tester), isFalse);
+    await _type(tester, .trackTotal, '10');
+    expect(_canSave(tester), isTrue);
+    await _type(tester, .trackTotal, '');
+    expect(_canSave(tester), isTrue);
+  });
+
+  testWidgets('a ↶ that puts a number above its total is refused', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await saveEdit(h, id, {
+      TrackEditField.trackNo: '9',
+      TrackEditField.trackTotal: '9',
+    });
+    await _open(tester, h, [id]);
+    // Both go back together: 1 of 4.
+    final undo = find.byWidgetPredicate(
+      (w) => w is KIconButton && w.tooltip == 'Restore the original value',
+    );
+    await tester.ensureVisible(undo);
+    await tester.pump();
+    expect(find.text('In the file: 1'), findsOneWidget);
+    await _type(tester, .trackNo, '7');
+    await _type(tester, .trackTotal, '5');
+    expect(find.text('Track number is above the total (5)'), findsOneWidget);
+  });
+
+  testWidgets('the original line reads every song', (tester) async {
+    final h = await pumpLibrary(tester);
+    final a = await _add(
+      tester,
+      h,
+      'a.mp3',
+      const TagFields(title: 'A', genres: ['Rock']),
+    );
+    final b = await _add(
+      tester,
+      h,
+      'b.mp3',
+      const TagFields(title: 'B', genres: ['Pop']),
+    );
+    await saveEdit(h, b, {TrackEditField.genre: 'Rock'});
+    await _open(tester, h, [a, b]);
+    expect(find.text('In the file: multiple values'), findsOneWidget);
+  });
+
+  testWidgets('songs of two sources say "Original"; a number pair too', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final server = await addSource(
+      h.db,
+      kind: SourceKind.subsonic,
+      name: 'Server',
+    );
+    final a = await _add(tester, h, 'a.mp3', _song);
+    final b = await _add(tester, h, 'song-2', _song, sourceId: server);
+    await saveEdit(h, a, {
+      TrackEditField.genre: 'Folk',
+      TrackEditField.discNo: '2',
+    });
+    await _open(tester, h, [a, b]);
+    expect(
+      find.text('Each song keeps its own value · Original: Indie'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Each song keeps its own value · Original: (empty)'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a song gone between the two reads is said', (tester) async {
+    late LibraryHarness h;
+    h = await pumpLibrary(
+      tester,
+      overrides: [
+        tagEditorStoreProvider.overrideWith(
+          (ref) => DriftTagEditorStore(
+            h.db,
+            infos: (db, ids) async => [
+              for (final i in await loadTrackInfos(db, ids))
+                if (i.id != ids.last) i,
+            ],
+          ),
+        ),
+      ],
+    );
+    final a = await _add(tester, h, 'a.mp3', _song);
+    final b = await _add(tester, h, 'b.mp3', const TagFields(title: 'B'));
+    await _open(tester, h, [a, b]);
+    expect(
+      find.text('Skipped 1 song: 1 song no longer in the library'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a short mobile screen keeps the typed field above the list', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester, width: 915, height: 412);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    for (final n in ['Ad One', 'Ad Two', 'Ad Three', 'Ad Four', 'Ad Five']) {
+      await _add(tester, h, '$n.mp3', TagFields(title: n, artists: [n]));
+    }
+    await _open(tester, h, [id]);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 200);
+    await tester.pumpAndSettle();
+    await tester.tap(_field(.artist));
+    await _type(tester, .artist, 'Ad');
+    await suggest(tester, h);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final list = tester.getTopLeft(find.text('Artists in the library'));
+    final field = tester.getRect(_field(.artist));
+    expect(field.top, greaterThanOrEqualTo(64));
+    expect(field.bottom, lessThanOrEqualTo(list.dy + 1));
+  });
+
+  testWidgets('desktop: the list stays in the window and follows ↓', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester, width: _desktop, height: 900);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    for (var i = 1; i <= 6; i++) {
+      await _add(tester, h, '$i.mp3', TagFields(title: '$i', genres: ['G$i']));
+    }
+    await _open(tester, h, [id]);
+    await tester.ensureVisible(_field(.genre));
+    await tester.pump();
+    await _type(tester, .genre, '');
+    await blur(tester);
+    await tester.tap(_field(.genre));
+    await suggest(tester, h);
+    final list = find.ancestor(
+      of: find.text('G1', findRichText: true),
+      matching: find.byType(ListView),
+    );
+    final rect = tester.getRect(list);
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.bottom, lessThanOrEqualTo(900));
+    for (var i = 0; i < 6; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    final row = tester.getRect(find.text('G6', findRichText: true));
+    expect(row.bottom, lessThanOrEqualTo(rect.bottom));
+  });
+
+  testWidgets('a long album name never pushes the album rows out', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final h = await pumpLibrary(tester);
+    final name = 'A very long album name ' * 12;
+    for (final year in [1994, 2001]) {
+      await _add(
+        tester,
+        h,
+        '$year/a.mp3',
+        TagFields(
+          title: 'Old $year',
+          artists: const ['Weezer'],
+          album: name.trim(),
+          year: year,
+          mbAlbumId: 'mb-$year',
+        ),
+      );
+    }
+    final id = await _add(
+      tester,
+      h,
+      'n.mp3',
+      const TagFields(title: 'New', artists: ['Weezer'], album: 'Single'),
+    );
+    await _open(tester, h, [id]);
+    await _type(tester, .album, name.trim());
+    await _tapSave(tester, h);
+    final own = find.text('Another album of the same name');
+    await tester.scrollUntilVisible(
+      own,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(own);
+    await _io(tester);
+    expect(await _editsOf(tester, h, id), isNotNull);
+  });
+
+  testWidgets('labels sit inside their fields; full path; down arrow', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await _open(tester, h, [id]);
+    for (final f in [TrackEditField.title, TrackEditField.comment]) {
+      final label = f == .title ? 'Title' : 'Comment';
+      final top = tester.getTopLeft(find.text(label, findRichText: true)).dy;
+      final box = tester.getTopLeft(
+        find.descendant(
+          of: find.byKey(ValueKey(f)),
+          matching: find.byType(InputDecorator),
+        ),
+      );
+      expect(top, greaterThanOrEqualTo(box.dy), reason: label);
+    }
+    // The number pair is as high as the year.
+    Size box(TrackEditField f) => tester.getSize(
+      find
+          .ancestor(
+            of: find.byKey(ValueKey(f)),
+            matching: find.byType(InputDecorator),
+          )
+          .last,
+    );
+    expect(
+      box(.trackNo).height,
+      tester
+          .getSize(
+            find.descendant(
+              of: find.byKey(const ValueKey(TrackEditField.releaseDate)),
+              matching: find.byType(InputDecorator),
+            ),
+          )
+          .height,
+    );
+    expect(find.byIcon(KIcons.expand), findsNothing);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(KIcons.copy));
+    await tester.pump();
+    expect(copied, '/music/${h.sourceId}/a.mp3');
+  });
+
+  testWidgets('the split note names only the marks that do not split', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .artist, 'A & B');
+    expect(find.textContaining('“&” does not split'), findsOneWidget);
+    await _type(tester, .artist, 'A, B & C');
+    expect(find.textContaining('“,” and “&” do not split'), findsOneWidget);
+  });
+
+  testWidgets('a field in error says so to a screen reader', (tester) async {
+    final handle = tester.ensureSemantics();
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id]);
+    await _type(tester, .releaseDate, '1');
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Semantics &&
+            w.properties.validationResult == SemanticsValidationResult.invalid,
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('names already in the field are not offered; five at most', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    for (var i = 1; i <= 7; i++) {
+      await _add(tester, h, '$i.mp3', TagFields(title: '$i', artists: ['N$i']));
+    }
+    await _open(tester, h, [id]);
+    await _type(tester, .artist, 'N1; ');
+    await suggest(tester, h);
+    expect(find.text('N1', findRichText: true), findsNothing);
+    int rows() => [
+      for (var i = 2; i <= 7; i++)
+        if (find.text('N$i', findRichText: true).evaluate().isNotEmpty) i,
+    ].length;
+    expect(rows(), 5);
+  });
+
+  testWidgets('desktop: six suggestions at most', (tester) async {
+    final h = await pumpLibrary(tester, width: _desktop);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    for (var i = 1; i <= 8; i++) {
+      await _add(tester, h, '$i.mp3', TagFields(title: '$i', artists: ['N$i']));
+    }
+    await _open(tester, h, [id]);
+    await tester.tap(_field(.artist));
+    await _type(tester, .artist, 'N');
+    await suggest(tester, h);
+    expect(
+      [
+        for (var i = 1; i <= 8; i++)
+          if (find
+              .descendant(
+                of: find.byType(TextFieldTapRegion),
+                matching: find.text('N$i', findRichText: true),
+              )
+              .evaluate()
+              .isNotEmpty)
+            i,
+      ].length,
+      6,
+    );
+  });
+
+  testWidgets('from an album the Album group comes first', (tester) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await _open(tester, h, [id], albumTitle: 'Dream Your Life Away');
+    double top(TrackEditField f) =>
+        tester.getTopLeft(find.byKey(ValueKey(f))).dy;
+    expect(top(.album), lessThan(top(.artist)));
+  });
+
+  testWidgets('a cloud song not read yet says so', (tester) async {
+    final h = await pumpLibrary(tester);
+    final dav = await addSource(h.db, kind: SourceKind.webdav, name: 'Cloud');
+    final id = await _add(
+      tester,
+      h,
+      '01.m4a',
+      const TagFields(title: '01'),
+      sourceId: dav,
+    );
+    await (h.db.update(h.db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(tagsVersion: Value(0)),
+    );
+    await _open(tester, h, [id]);
+    expect(find.text('Waiting to read the info from Cloud'), findsOneWidget);
+  });
+
+  testWidgets('the screen opens in the field asked for', (tester) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    unawaited(
+      openTagEditor(
+        h.router.routerDelegate.navigatorKey.currentContext!,
+        trackIds: [TrackId(id)],
+        focus: .genre,
+      ),
+    );
+    await _io(tester);
+    expect(
+      tester
+          .widget<EditableText>(
+            find.descendant(
+              of: _field(.genre),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
+  });
+
+  test('a match at a word start beats an earlier one inside a word', () {
+    final found = suggestNames(const [
+      NameCount('Candy', 9),
+      NameCount('Ban An', 1),
+    ], 'an');
+    expect([for (final m in found) m.name.name], ['Ban An', 'Candy']);
+    expect(found.first.start, 4);
   });
 }

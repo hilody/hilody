@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -111,8 +112,8 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     super.dispose();
   }
 
-  void _type(TrackEditField f, String text) {
-    setState(() => _draft.type(f, text));
+  void _type(TrackEditField f, String text, {bool picked = false}) {
+    setState(() => _draft.type(f, text, picked: picked));
     // The language field and picker write here, not into a text box.
     if (_controllers[f]!.text != text) _controllers[f]!.text = text;
   }
@@ -143,12 +144,16 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     final ops = _draft.ops();
     setState(() => _saving = true);
     _dock.value = null;
-    final message = await _write(ops);
-    if (!mounted) return;
-    if (message == null) {
-      setState(() => _saving = false);
-    } else {
-      Navigator.of(context).pop(message);
+    String? message;
+    try {
+      message = await _write(ops);
+    } finally {
+      // Whatever went wrong, the form never stays locked.
+      if (mounted && message == null) setState(() => _saving = false);
+    }
+    // Empty: there was nothing to change, so nothing to say.
+    if (mounted && message != null) {
+      Navigator.of(context).pop(message.isEmpty ? null : message);
     }
   }
 
@@ -158,16 +163,23 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     final service = ref.read(trackEditsServiceProvider);
     final albumName = _draft.shown(.album);
     final answers = <AlbumKey, String?>{};
-    while (true) {
+    TrackEditsSaved? result;
+    while (result == null) {
+      // Only the write is in here: what fails after it must not say that
+      // nothing changed.
       try {
-        final result = await service.save(ops, albums: {...answers});
-        return await _message(l10n, ops, result);
+        result = await service.save(ops, albums: {...answers});
       } on TrackEditNeedsAlbum catch (e) {
         if (!mounted) return null;
         for (final question in e.questions) {
-          final covers = await ref.read(trackRowLoaderProvider)([
-            for (final c in question.candidates) c.coverTrackId,
-          ]);
+          var covers = const <TrackInfo>[];
+          try {
+            covers = await ref.read(trackRowLoaderProvider)([
+              for (final c in question.candidates) c.coverTrackId,
+            ]);
+          } on Object catch (e, st) {
+            _log.warning('reading the album covers failed', e, st);
+          }
           if (!mounted) return null;
           final answer = await askTagAlbum(
             context,
@@ -190,6 +202,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
         if (!mounted || !await _retry(l10n)) return null;
       }
     }
+    return _message(l10n, ops, result);
   }
 
   Future<bool> _retry(AppLocalizations l10n) => confirmAction(
@@ -202,30 +215,58 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     confirmLabel: l10n.tagEditRetry,
   );
 
-  /// What the save did; a song it left out is said, never counted as saved.
+  /// What the save did: changed, unchanged and left out songs apart, so none
+  /// counts as saved that was not. Empty when there is nothing to say.
   Future<String> _message(
     AppLocalizations l10n,
     List<TrackEditOp> ops,
     TrackEditsSaved result,
   ) async {
     final skipped = tagSkippedLine(l10n, result.skipped.values);
-    final count = ops.length - result.skipped.length;
-    if (count == 0) return '${l10n.tagEditSavedNone}. ${skipped ?? ''}';
-    var message = count > 1 ? l10n.tagEditSavedMany(count) : l10n.tagEditSaved;
-    final merged = result.mergedInto.entries.firstOrNull;
-    final album = merged == null
-        ? null
-        : await ref.read(tagEditorStoreProvider).album(merged.key);
-    if (album != null) {
-      message = merged!.value > 1
-          ? l10n.tagEditMergedMany(merged.value, album.title, album.songs)
-          : l10n.tagEditMerged(album.title, album.songs);
+    final count = result.saved.length;
+    if (count == 0) {
+      return skipped == null ? '' : '${l10n.tagEditSavedNone}. $skipped';
+    }
+    final plain = count > 1 ? l10n.tagEditSavedMany(count) : l10n.tagEditSaved;
+    var message = plain;
+    final merged = <({String title, int joined, int there})>[];
+    try {
+      for (final MapEntry(:key, :value) in result.mergedInto.entries) {
+        final album = await ref.read(tagEditorStoreProvider).album(key);
+        // The number in brackets: the songs the album had before.
+        if (album != null) {
+          merged.add((
+            title: album.title,
+            joined: value,
+            there: album.songs - value,
+          ));
+        }
+      }
+    } on Object catch (e, st) {
+      _log.warning('reading the joined album failed', e, st);
+      merged.clear();
+    }
+    if (merged case [final one] when one.joined == count) {
+      message = one.joined > 1
+          ? l10n.tagEditMergedMany(one.joined, one.title, one.there)
+          : l10n.tagEditMerged(one.title, one.there);
+    } else if (merged.isNotEmpty) {
+      message = [
+        plain,
+        for (final m in merged)
+          l10n.tagEditMergedPart(m.joined, m.title, m.there),
+      ].join(' · ');
     } else if (result.albumCoversMoved.isNotEmpty) {
       message = l10n.tagEditCoverMoved(message);
     } else if (result.albumCoversKept.isNotEmpty) {
       message = l10n.tagEditCoverKept(message);
     }
-    return skipped == null ? message : '$message. $skipped';
+    final same = ops.length - count - result.skipped.length;
+    return [
+      message,
+      if (same > 0) l10n.tagEditUnchanged(same),
+      ?skipped,
+    ].join('. ');
   }
 
   String get _title {
@@ -296,7 +337,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
               children: [
                 if (title != null)
                   Text(title, style: theme.textTheme.titleSmall),
-                Text(body, style: theme.textTheme.bodySmall),
+                Text(body, style: theme.textTheme.bodyMedium),
               ],
             ),
           ),
@@ -310,7 +351,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
           child: Row(
             spacing: KSpace.x4,
             children: [
-              TagCovers(songs: _songs, size: 96),
+              TagCovers(songs: _songs, size: 104),
               Expanded(child: _coverText(l10n)),
             ],
           ),
@@ -374,7 +415,12 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: theme.textTheme.titleSmall),
+        Text(
+          title,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
         Text(
           line,
           style: theme.textTheme.bodySmall,
@@ -514,13 +560,20 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
       ),
       body: SafeArea(
         top: false,
-        child: Column(
+        // The list only takes what the field being typed in leaves.
+        child: CustomMultiChildLayout(
+          delegate: _AboveKeyboard(
+            MediaQuery.textScalerOf(context).scale(40) + KSpace.x8,
+          ),
           children: [
-            Expanded(child: _scroll(l10n, cover: true)),
-            ValueListenableBuilder(
-              valueListenable: _dock,
-              builder: (context, docked, _) =>
-                  docked?.panel ?? const SizedBox.shrink(),
+            LayoutId(id: 0, child: _scroll(l10n, cover: true)),
+            LayoutId(
+              id: 1,
+              child: ValueListenableBuilder(
+                valueListenable: _dock,
+                builder: (context, docked, _) =>
+                    docked?.panel ?? const SizedBox.shrink(),
+              ),
             ),
           ],
         ),
@@ -599,7 +652,27 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
                 children: [
                   Semantics(
                     liveRegion: true,
-                    child: Text(status, style: theme.textTheme.bodySmall),
+                    child: !_saving && errors > 0
+                        ? Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: KSpace.x2,
+                            children: [
+                              Icon(
+                                KIcons.errorCircle,
+                                size: KIconSize.sm,
+                                color: theme.colorScheme.error,
+                              ),
+                              Flexible(
+                                child: Text(
+                                  status,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.error,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Text(status, style: theme.textTheme.bodySmall),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
@@ -648,4 +721,36 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
       ),
     );
   }
+}
+
+/// The form above the docked suggestions; the list is cut before the form has
+/// less than [field] left.
+class _AboveKeyboard extends MultiChildLayoutDelegate {
+  _AboveKeyboard(this.field);
+
+  final double field;
+
+  @override
+  void performLayout(Size size) {
+    final list = layoutChild(
+      1,
+      BoxConstraints(
+        minWidth: size.width,
+        maxWidth: size.width,
+        maxHeight: math.max(0, size.height - field),
+      ),
+    );
+    layoutChild(
+      0,
+      BoxConstraints.tightFor(
+        width: size.width,
+        height: size.height - list.height,
+      ),
+    );
+    positionChild(0, Offset.zero);
+    positionChild(1, Offset(0, size.height - list.height));
+  }
+
+  @override
+  bool shouldRelayout(_AboveKeyboard old) => old.field != field;
 }

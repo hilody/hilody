@@ -39,34 +39,38 @@ Future<AlbumAnswer?> askTagAlbum(
               KSpace.x4,
               KSpace.x2,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: KSpace.x1,
-              children: [
-                kModalTitleRow(
-                  context,
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      l10n.tagEditAlbumPickTitle,
-                      style: pickerTitleStyle(theme.textTheme),
-                    ),
-                  ),
+            child: kModalTitleRow(
+              context,
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.tagEditAlbumPickTitle,
+                  style: pickerTitleStyle(theme.textTheme),
                 ),
-                Text(
-                  songs > 1
-                      ? l10n.tagEditAlbumPickBodyMany(count, album, songs)
-                      : l10n.tagEditAlbumPickBody(count, album),
-                  style: theme.textTheme.bodyMedium,
-                ),
-              ],
+              ),
             ),
           ),
+          // The sentence holds the album name: it scrolls with the rows, so a
+          // long one never pushes them out.
           Flexible(
             child: ListView(
               shrinkWrap: true,
               padding: const EdgeInsets.only(bottom: KSpace.x2),
               children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    KSpace.x6,
+                    0,
+                    KSpace.x6,
+                    KSpace.x2,
+                  ),
+                  child: Text(
+                    songs > 1
+                        ? l10n.tagEditAlbumPickBodyMany(count, album, songs)
+                        : l10n.tagEditAlbumPickBody(count, album),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
                 for (final c in question.candidates)
                   _AlbumRow(candidate: c, info: covers[c.coverTrackId.value]),
                 SelectionRow.action(

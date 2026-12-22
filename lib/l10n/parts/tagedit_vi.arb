@@ -12,7 +12,7 @@
     "description": "Song info edit screen: TitleMany",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -21,7 +21,7 @@
     "description": "Song info edit screen: SubtitleMany",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -33,7 +33,7 @@
         "type": "Object"
       },
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -42,7 +42,7 @@
     "description": "Song info edit screen: Songs",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -83,7 +83,7 @@
     "description": "Song info edit screen: Skipped",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       },
       "reasons": {
         "type": "Object"
@@ -95,7 +95,7 @@
     "description": "Song info edit screen: SkipMissing",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -104,7 +104,7 @@
     "description": "Song info edit screen: SkipOutside",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -113,7 +113,7 @@
     "description": "Song info edit screen: SkipGone",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -122,7 +122,7 @@
     "description": "Song info edit screen: SkipUnreadable",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -244,7 +244,7 @@
     "description": "Song info edit screen: WriteTo",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -253,7 +253,7 @@
     "description": "Song info edit screen: ClearIn",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -354,7 +354,7 @@
     "description": "Song info edit screen: SplitArtists",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -363,7 +363,7 @@
     "description": "Song info edit screen: SplitAlbumArtists",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -372,7 +372,7 @@
     "description": "Song info edit screen: SplitComposers",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -381,7 +381,7 @@
     "description": "Song info edit screen: SplitGenres",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -389,9 +389,14 @@
   "@tagEditSeparators": {
     "description": "Song info edit screen: Separators"
   },
-  "tagEditSplitNote": "Dấu “,” và “&” không tách tên (tên nhóm như “Simon & Garfunkel” giữ nguyên). Thêm dấu trong Cài đặt nếu cần.",
+  "tagEditSplitNote": "{marks, select, comma{Dấu “,” không tách tên. Thêm dấu trong Cài đặt nếu cần.} amp{Dấu “&” không tách tên (tên nhóm như “Simon & Garfunkel” giữ nguyên). Thêm dấu trong Cài đặt nếu cần.} other{Dấu “,” và “&” không tách tên (tên nhóm như “Simon & Garfunkel” giữ nguyên). Thêm dấu trong Cài đặt nếu cần.}}",
   "@tagEditSplitNote": {
-    "description": "Song info edit screen: SplitNote"
+    "description": "Song info edit screen: SplitNote",
+    "placeholders": {
+      "marks": {
+        "type": "String"
+      }
+    }
   },
   "tagEditInLibraryArtist": "Nghệ sĩ trong thư viện",
   "@tagEditInLibraryArtist": {
@@ -549,7 +554,7 @@
     "description": "Song info edit screen: StatusErrors",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -562,7 +567,7 @@
     "description": "Song info edit screen: DiscardBody",
     "placeholders": {
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -620,7 +625,7 @@
         "type": "Object"
       },
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -635,7 +640,7 @@
         "type": "Object"
       },
       "count": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -660,6 +665,30 @@
   "tagEditSavedNone": "Không lưu được bài nào",
   "@tagEditSavedNone": {
     "description": "Song info edit screen: SavedNone"
+  },
+  "tagEditUnchanged": "{count} bài không đổi",
+  "@tagEditUnchanged": {
+    "description": "Song info edit screen: Unchanged",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tagEditMergedPart": "{songs} bài đã gộp vào album có sẵn “{album}” ({count} bài)",
+  "@tagEditMergedPart": {
+    "description": "Song info edit screen: MergedPart",
+    "placeholders": {
+      "songs": {
+        "type": "int"
+      },
+      "album": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "tagEditAlbumPickTitle": "Chọn album",
   "@tagEditAlbumPickTitle": {

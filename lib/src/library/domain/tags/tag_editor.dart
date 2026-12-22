@@ -17,6 +17,7 @@ class EditorSong {
     required this.sourceName,
     required this.relPath,
     required this.locator,
+    this.filePath,
     required this.values,
     this.saved = const {},
     this.detectedLanguage,
@@ -34,6 +35,9 @@ class EditorSong {
   final String sourceName;
   final String relPath;
   final String locator;
+
+  /// The full path of a file on this device.
+  final String? filePath;
 
   /// Current value per field; null and absent are empty.
   final Map<TrackEditField, String?> values;
@@ -113,10 +117,14 @@ List<NameMatch> suggestNames(
       found.add((0, n, 0));
       continue;
     }
-    final at = f.indexOf(q);
-    if (at < 0) continue;
-    final word = at > 0 && ' .(-'.contains(f[at - 1]);
-    found.add((at == 0 ? 0 : (word ? 1 : 2), n, at));
+    // The best place of all: "an" marks the word of "Candy An".
+    int rank(int at) => at == 0 ? 0 : (' .(-'.contains(f[at - 1]) ? 1 : 2);
+    var best = f.indexOf(q);
+    if (best < 0) continue;
+    for (var at = best; at >= 0; at = f.indexOf(q, at + 1)) {
+      if (rank(at) < rank(best)) best = at;
+    }
+    found.add((rank(best), n, best));
   }
   found.sort((a, b) {
     if (a.$1 != b.$1) return a.$1 - b.$1;
@@ -194,10 +202,22 @@ class TagDraft {
   bool locked(TrackEditField f) =>
       !changed(f) && songs.any((s) => s.saved.containsKey(f));
 
-  void type(TrackEditField f, String text) {
+  static String _clean(String text) => cleanTagText(text) ?? '';
+
+  /// [text] as typed; it counts as a change only as a save would store it.
+  /// Blanks alone leave a "several values" field untouched, unless the value
+  /// was [picked] from a list.
+  void type(TrackEditField f, String text, {bool picked = false}) {
+    final initial = _initial(f);
+    if (!picked &&
+        initial == null &&
+        !_typed.containsKey(f) &&
+        _clean(text).isEmpty) {
+      return;
+    }
     _reverted.remove(f);
     refused.remove(f);
-    if (text == _initial(f)) {
+    if (initial != null && _clean(text) == _clean(initial)) {
       _typed.remove(f);
     } else {
       _typed[f] = text;
@@ -216,21 +236,20 @@ class TagDraft {
     }
   }
 
-  /// The line of the originals; null without a saved edit, after a ↶, or
-  /// while an original is unknown.
+  /// The line of the originals, over every song; null without a saved edit,
+  /// after a ↶, or while an original is unknown.
   FieldOrigin? origin(TrackEditField f) {
     if (_reverted.contains(f)) return null;
-    final locked = [
-      for (final s in songs)
-        if (s.saved.containsKey(f)) s,
-    ];
-    if (locked.isEmpty || locked.any((s) => s.saved[f] == null)) return null;
-    final oneSource = locked
+    if (!songs.any((s) => s.saved.containsKey(f))) return null;
+    if (songs.any((s) => s.saved.containsKey(f) && s.saved[f] == null)) {
+      return null;
+    }
+    final oneSource = songs
         .map((s) => (s.type, s.type == .file ? '' : s.sourceName))
         .toSet();
     return FieldOrigin(
-      song: oneSource.length == 1 ? locked.first : null,
-      value: _shared(locked.map((s) => s.saved[f]!)),
+      song: oneSource.length == 1 ? songs.first : null,
+      value: _shared(_afterRevert(f)),
     );
   }
 
@@ -269,15 +288,31 @@ class TagDraft {
         return v.isNotEmpty && (n == null || n < 1 || n > 999);
       }
 
-      final a = int.tryParse(shown(no)?.trim() ?? '');
-      final b = int.tryParse(shown(total)?.trim() ?? '');
       if (bad(no) || bad(total)) {
         out[no] = FieldError.number;
-      } else if (a != null && b != null && a > b) {
+      } else if (totalBelow(no, total) != null) {
         out[no] = over;
       }
     }
     return out;
+  }
+
+  /// The value [song] would hold after a save.
+  String _after(EditorSong song, TrackEditField f) {
+    if (_reverted.contains(f) && song.saved.containsKey(f)) {
+      return song.saved[f] ?? '';
+    }
+    return _typed[f] ?? song.value(f);
+  }
+
+  /// The total of the first song whose number would be above it.
+  int? totalBelow(TrackEditField no, TrackEditField total) {
+    for (final song in songs) {
+      final a = int.tryParse(_after(song, no).trim());
+      final b = int.tryParse(_after(song, total).trim());
+      if (a != null && b != null && a > b) return b;
+    }
+    return null;
   }
 
   static bool _validDate(String text) {

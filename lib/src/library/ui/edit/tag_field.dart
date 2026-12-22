@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show SemanticsValidationResult;
 
 import 'package:flutter/services.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -81,7 +83,11 @@ class _TagFieldState extends State<TagField> {
   Timer? _timer;
   Future<List<NameCount>>? _names;
   List<NameMatch> _matches = const [];
-  String _prefix = '';
+
+  /// The text the list was made for: once it differs, no row can be picked.
+  String _listed = '';
+  final _scroll = ScrollController();
+  final _highlighted = GlobalKey();
   bool _top = false;
   int _highlight = -1;
 
@@ -97,19 +103,29 @@ class _TagFieldState extends State<TagField> {
   void dispose() {
     _timer?.cancel();
     _focus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   void _onFocus() {
-    if (widget.suggestions == null) return;
     if (!_focus.hasFocus) {
       _close();
+      _trim();
       return;
     }
+    if (widget.suggestions == null) return;
     // Only an empty field or a place right after a separator offers names
     // before anything is typed.
     final (_, part) = widget.suggestions!.split(widget.controller.text);
     if (part.isEmpty) unawaited(_show());
+  }
+
+  /// Blanks at both ends go when the field is left, never while typing.
+  void _trim() {
+    final text = widget.controller.text.trim();
+    if (text == widget.controller.text) return;
+    widget.controller.text = text;
+    widget.onChanged(text);
   }
 
   void _typed(String text) {
@@ -131,7 +147,8 @@ class _TagFieldState extends State<TagField> {
       return;
     }
     if (!mounted || !_focus.hasFocus) return;
-    final (prefix, part) = source.split(widget.controller.text);
+    final text = widget.controller.text;
+    final (prefix, part) = source.split(text);
     final matches = suggestNames(
       names,
       part.trim(),
@@ -139,7 +156,7 @@ class _TagFieldState extends State<TagField> {
       limit: _desktop ? 6 : 5,
     );
     setState(() {
-      _prefix = prefix;
+      _listed = text;
       _matches = matches;
       _top = part.trim().isEmpty;
       // Nothing typed, nothing selected: Enter must not fill a name in.
@@ -174,8 +191,12 @@ class _TagFieldState extends State<TagField> {
     _publish();
   }
 
+  bool get _stale => widget.controller.text != _listed;
+
   void _pick(NameCount name) {
-    final text = '$_prefix${name.name}';
+    if (_stale) return;
+    final (prefix, _) = widget.suggestions!.split(widget.controller.text);
+    final text = '$prefix${name.name}';
     widget.controller.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
@@ -191,12 +212,14 @@ class _TagFieldState extends State<TagField> {
     if (key == LogicalKeyboardKey.arrowDown ||
         key == LogicalKeyboardKey.arrowUp) {
       final step = key == LogicalKeyboardKey.arrowDown ? 1 : -1;
+      final before = _highlight;
       setState(
         () => _highlight = _highlight < 0
             ? (step > 0 ? 0 : count - 1)
             : (_highlight + step) % count,
       );
-    } else if (key == LogicalKeyboardKey.enter && _highlight >= 0) {
+      _reveal(down: _highlight > before);
+    } else if (key == LogicalKeyboardKey.enter && _highlight >= 0 && !_stale) {
       _pick(_matches[_highlight].name);
     } else if (key == LogicalKeyboardKey.escape) {
       // The list only, not the dialog.
@@ -206,6 +229,54 @@ class _TagFieldState extends State<TagField> {
     }
     return KeyEventResult.handled;
   }
+
+  /// Scrolls the list alone, never the form behind it.
+  void _reveal({required bool down}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _highlighted.currentContext?.findRenderObject();
+      if (row == null || !_scroll.hasClients) return;
+      unawaited(
+        _scroll.position.ensureVisible(
+          row,
+          alignmentPolicy: down
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+              : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        ),
+      );
+    });
+  }
+
+  /// Under the field, or above it when there is more room there.
+  Widget _floating(BuildContext context) {
+    // Laid out by now.
+    final box = this.context.findRenderObject()! as RenderBox;
+    final window =
+        Overlay.of(this.context, rootOverlay: true).context.findRenderObject()!
+            as RenderBox;
+    final top = box.localToGlobal(Offset.zero, ancestor: window).dy;
+    final below = window.size.height - top - box.size.height - KSpace.x2;
+    final above = top - KSpace.x2;
+    final up = below < _maxList && above > below;
+    return Align(
+      alignment: Alignment.topLeft,
+      child: CompositedTransformFollower(
+        link: _link,
+        targetAnchor: up ? Alignment.topLeft : Alignment.bottomLeft,
+        followerAnchor: up ? Alignment.bottomLeft : Alignment.topLeft,
+        showWhenUnlinked: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: box.size.width,
+            minWidth: box.size.width,
+            maxHeight: math.max(0, up ? above : below),
+          ),
+          child: _panel(context),
+        ),
+      ),
+    );
+  }
+
+  static const _maxList = 232.0;
 
   Widget _panel(BuildContext context) {
     final source = widget.suggestions!;
@@ -227,8 +298,9 @@ class _TagFieldState extends State<TagField> {
                 : const BorderRadius.vertical(top: Radius.circular(16)),
           ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 232),
+            constraints: const BoxConstraints(maxHeight: _maxList),
             child: ListView(
+              controller: _scroll,
               shrinkWrap: true,
               padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
               children: [
@@ -251,6 +323,7 @@ class _TagFieldState extends State<TagField> {
     final theme = Theme.of(context);
     final name = m.name.name;
     return Semantics(
+      key: i == _highlight ? _highlighted : null,
       button: true,
       selected: i == _highlight,
       child: InkWell(
@@ -331,18 +404,7 @@ class _TagFieldState extends State<TagField> {
       onTapOutside: _matches.isEmpty ? null : (_) => _close(),
       decoration: tagFieldDecoration(
         context,
-        label: Text.rich(
-          TextSpan(
-            text: widget.label,
-            children: [
-              if (mark != null)
-                TextSpan(
-                  text: ' $mark',
-                  style: const TextStyle(fontStyle: FontStyle.italic),
-                ),
-            ],
-          ),
-        ),
+        label: tagFieldLabel(widget.label, mark),
         hint: widget.hint,
         helper: widget.support,
         error: error,
@@ -351,12 +413,24 @@ class _TagFieldState extends State<TagField> {
             : KIconButton(
                 icon: widget.undoIcon!,
                 tooltip: widget.undoLabel!,
-                onPressed: widget.enabled ? widget.onUndo : null,
+                onPressed: widget.enabled
+                    ? () {
+                        _close();
+                        widget.onUndo?.call();
+                      }
+                    : null,
               ),
       ),
       style: theme.textTheme.bodyLarge,
     );
-    if (widget.suggestions == null) return field;
+    // The line under the field says the error; this says which field it is on.
+    final marked = error == null
+        ? field
+        : Semantics(
+            validationResult: SemanticsValidationResult.invalid,
+            child: field,
+          );
+    if (widget.suggestions == null) return marked;
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
@@ -366,26 +440,68 @@ class _TagFieldState extends State<TagField> {
               link: _link,
               child: OverlayPortal(
                 controller: _overlay,
-                overlayChildBuilder: (_) => Align(
-                  alignment: Alignment.topLeft,
-                  child: CompositedTransformFollower(
-                    link: _link,
-                    targetAnchor: Alignment.bottomLeft,
-                    showWhenUnlinked: false,
-                    // As wide as the field, which is laid out by now.
-                    child: SizedBox(
-                      width:
-                          (context.findRenderObject()! as RenderBox).size.width,
-                      child: _panel(context),
-                    ),
-                  ),
-                ),
-                child: field,
+                overlayChildBuilder: _floating,
+                child: marked,
               ),
             )
-          : field,
+          : marked,
     );
   }
+}
+
+/// A field's label, with "(changed)" in italics after it.
+Widget tagFieldLabel(String label, String? mark) => Text.rich(
+  TextSpan(
+    text: label,
+    children: [
+      if (mark != null)
+        TextSpan(
+          text: ' $mark',
+          style: const TextStyle(fontStyle: FontStyle.italic),
+        ),
+    ],
+  ),
+  // One line, cut like the mockup's: a second one would cover the value.
+  maxLines: 1,
+  overflow: TextOverflow.ellipsis,
+);
+
+/// A rounded ring that is not an outline border to the decorator: the label
+/// floats inside the field, as in the mockup, not across its top edge.
+class _FieldBorder extends OutlineInputBorder {
+  const _FieldBorder({super.borderSide = BorderSide.none})
+    : super(borderRadius: KRadius.md);
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  _FieldBorder copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => _FieldBorder(borderSide: borderSide ?? this.borderSide);
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is _FieldBorder
+      ? _FieldBorder(borderSide: BorderSide.lerp(a.borderSide, borderSide, t))
+      : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is _FieldBorder
+      ? _FieldBorder(borderSide: BorderSide.lerp(borderSide, b.borderSide, t))
+      : super.lerpTo(b, t);
+
+  // No gap for the label.
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
 }
 
 /// The filled look every field of the screen shares.
@@ -398,10 +514,8 @@ InputDecoration tagFieldDecoration(
   Widget? suffix,
 }) {
   final scheme = Theme.of(context).colorScheme;
-  OutlineInputBorder ring(Color color) => OutlineInputBorder(
-    borderRadius: KRadius.md,
-    borderSide: BorderSide(color: color, width: 2),
-  );
+  _FieldBorder ring(Color color) =>
+      _FieldBorder(borderSide: BorderSide(color: color, width: 2));
   return InputDecoration(
     label: label,
     hintText: hint,
@@ -429,6 +543,15 @@ InputDecoration tagFieldDecoration(
     fillColor: FormFactor.of(context) == FormFactor.desktop
         ? scheme.surfaceContainerHighest
         : null,
+    border: const _FieldBorder(),
+    enabledBorder: const _FieldBorder(),
+    disabledBorder: const _FieldBorder(),
+    contentPadding: const EdgeInsets.fromLTRB(
+      KSpace.x4,
+      KSpace.x2,
+      KSpace.x3,
+      KSpace.x2,
+    ),
     focusedBorder: ring(scheme.primary),
     errorBorder: ring(scheme.error),
     focusedErrorBorder: ring(scheme.error),

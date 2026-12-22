@@ -5739,26 +5739,26 @@ abstract class AppLocalizations {
   /// Song info edit screen: TitleMany
   ///
   /// In en, this message translates to:
-  /// **'Edit {count} songs'**
-  String tagEditTitleMany(Object count);
+  /// **'{count, plural, one{Edit 1 song} other{Edit {count} songs}}'**
+  String tagEditTitleMany(int count);
 
   /// Song info edit screen: SubtitleMany
   ///
   /// In en, this message translates to:
-  /// **'{count} songs selected'**
-  String tagEditSubtitleMany(Object count);
+  /// **'{count, plural, one{1 song selected} other{{count} songs selected}}'**
+  String tagEditSubtitleMany(int count);
 
   /// Song info edit screen: SubtitleAlbum
   ///
   /// In en, this message translates to:
-  /// **'{album} · {count} songs'**
-  String tagEditSubtitleAlbum(Object album, Object count);
+  /// **'{album} · {count, plural, one{1 song} other{{count} songs}}'**
+  String tagEditSubtitleAlbum(Object album, int count);
 
   /// Song info edit screen: Songs
   ///
   /// In en, this message translates to:
-  /// **'{count} songs'**
-  String tagEditSongs(Object count);
+  /// **'{count, plural, one{1 song} other{{count} songs}}'**
+  String tagEditSongs(int count);
 
   /// Song info edit screen: Save
   ///
@@ -5811,32 +5811,32 @@ abstract class AppLocalizations {
   /// Song info edit screen: Skipped
   ///
   /// In en, this message translates to:
-  /// **'Skipped {count} songs: {reasons}'**
-  String tagEditSkipped(Object count, Object reasons);
+  /// **'{count, plural, one{Skipped 1 song} other{Skipped {count} songs}}: {reasons}'**
+  String tagEditSkipped(int count, Object reasons);
 
   /// Song info edit screen: SkipMissing
   ///
   /// In en, this message translates to:
-  /// **'{count} songs with a missing file'**
-  String tagEditSkipMissing(Object count);
+  /// **'{count, plural, one{1 song with a missing file} other{{count} songs with a missing file}}'**
+  String tagEditSkipMissing(int count);
 
   /// Song info edit screen: SkipOutside
   ///
   /// In en, this message translates to:
-  /// **'{count} songs not in the Library'**
-  String tagEditSkipOutside(Object count);
+  /// **'{count, plural, one{1 song not in the Library} other{{count} songs not in the Library}}'**
+  String tagEditSkipOutside(int count);
 
   /// Song info edit screen: SkipGone
   ///
   /// In en, this message translates to:
-  /// **'{count} songs no longer in the library'**
-  String tagEditSkipGone(Object count);
+  /// **'{count, plural, one{1 song no longer in the library} other{{count} songs no longer in the library}}'**
+  String tagEditSkipGone(int count);
 
   /// Song info edit screen: SkipUnreadable
   ///
   /// In en, this message translates to:
-  /// **'{count} songs with unreadable edits'**
-  String tagEditSkipUnreadable(Object count);
+  /// **'{count, plural, one{1 song with unreadable edits} other{{count} songs with unreadable edits}}'**
+  String tagEditSkipUnreadable(int count);
 
   /// Song info edit screen: GroupSong
   ///
@@ -6003,14 +6003,14 @@ abstract class AppLocalizations {
   /// Song info edit screen: WriteTo
   ///
   /// In en, this message translates to:
-  /// **'Writes to {count} songs'**
-  String tagEditWriteTo(Object count);
+  /// **'{count, plural, one{Writes to 1 song} other{Writes to {count} songs}}'**
+  String tagEditWriteTo(int count);
 
   /// Song info edit screen: ClearIn
   ///
   /// In en, this message translates to:
-  /// **'Clears it in {count} songs'**
-  String tagEditClearIn(Object count);
+  /// **'{count, plural, one{Clears it in 1 song} other{Clears it in {count} songs}}'**
+  String tagEditClearIn(int count);
 
   /// Song info edit screen: KeepEach
   ///
@@ -6099,26 +6099,26 @@ abstract class AppLocalizations {
   /// Song info edit screen: SplitArtists
   ///
   /// In en, this message translates to:
-  /// **'Shows as {count} artists'**
-  String tagEditSplitArtists(Object count);
+  /// **'{count, plural, one{Shows as 1 artist} other{Shows as {count} artists}}'**
+  String tagEditSplitArtists(int count);
 
   /// Song info edit screen: SplitAlbumArtists
   ///
   /// In en, this message translates to:
-  /// **'Shows as {count} album artists'**
-  String tagEditSplitAlbumArtists(Object count);
+  /// **'{count, plural, one{Shows as 1 album artist} other{Shows as {count} album artists}}'**
+  String tagEditSplitAlbumArtists(int count);
 
   /// Song info edit screen: SplitComposers
   ///
   /// In en, this message translates to:
-  /// **'Shows as {count} composers'**
-  String tagEditSplitComposers(Object count);
+  /// **'{count, plural, one{Shows as 1 composer} other{Shows as {count} composers}}'**
+  String tagEditSplitComposers(int count);
 
   /// Song info edit screen: SplitGenres
   ///
   /// In en, this message translates to:
-  /// **'Shows as {count} genres'**
-  String tagEditSplitGenres(Object count);
+  /// **'{count, plural, one{Shows as 1 genre} other{Shows as {count} genres}}'**
+  String tagEditSplitGenres(int count);
 
   /// Song info edit screen: Separators
   ///
@@ -6129,8 +6129,8 @@ abstract class AppLocalizations {
   /// Song info edit screen: SplitNote
   ///
   /// In en, this message translates to:
-  /// **'“,” and “&” do not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.'**
-  String get tagEditSplitNote;
+  /// **'{marks, select, comma{“,” does not split names. Add separators in Settings if needed.} amp{“&” does not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.} other{“,” and “&” do not split names (group names like “Simon & Garfunkel” stay whole). Add separators in Settings if needed.}}'**
+  String tagEditSplitNote(String marks);
 
   /// Song info edit screen: InLibraryArtist
   ///
@@ -6297,8 +6297,8 @@ abstract class AppLocalizations {
   /// Song info edit screen: StatusErrors
   ///
   /// In en, this message translates to:
-  /// **'Fix {count} fields with errors first'**
-  String tagEditStatusErrors(Object count);
+  /// **'{count, plural, one{Fix 1 field with errors first} other{Fix {count} fields with errors first}}'**
+  String tagEditStatusErrors(int count);
 
   /// Song info edit screen: DiscardTitle
   ///
@@ -6309,8 +6309,8 @@ abstract class AppLocalizations {
   /// Song info edit screen: DiscardBody
   ///
   /// In en, this message translates to:
-  /// **'You changed {count} fields. These changes are not saved.'**
-  String tagEditDiscardBody(Object count);
+  /// **'{count, plural, one{You changed 1 field. This change is not saved.} other{You changed {count} fields. These changes are not saved.}}'**
+  String tagEditDiscardBody(int count);
 
   /// Song info edit screen: DiscardKeep
   ///
@@ -6369,14 +6369,14 @@ abstract class AppLocalizations {
   /// Song info edit screen: Merged
   ///
   /// In en, this message translates to:
-  /// **'Saved · The song joined the existing album “{album}” ({count} songs)'**
-  String tagEditMerged(Object album, Object count);
+  /// **'Saved · The song joined the existing album “{album}” {count, plural, one{(1 song)} other{({count} songs)}}'**
+  String tagEditMerged(Object album, int count);
 
   /// Song info edit screen: MergedMany
   ///
   /// In en, this message translates to:
-  /// **'Saved · {songs} songs joined the existing album “{album}” ({count} songs)'**
-  String tagEditMergedMany(Object songs, Object album, Object count);
+  /// **'Saved · {songs} songs joined the existing album “{album}” {count, plural, one{(1 song)} other{({count} songs)}}'**
+  String tagEditMergedMany(Object songs, Object album, int count);
 
   /// Song info edit screen: CoverMoved
   ///
@@ -6395,6 +6395,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No song was saved'**
   String get tagEditSavedNone;
+
+  /// Song info edit screen: Unchanged
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 song was already like that} other{{count} songs were already like that}}'**
+  String tagEditUnchanged(int count);
+
+  /// Song info edit screen: MergedPart
+  ///
+  /// In en, this message translates to:
+  /// **'{songs, plural, one{1 song} other{{songs} songs}} joined the existing album “{album}” {count, plural, one{(1 song)} other{({count} songs)}}'**
+  String tagEditMergedPart(int songs, Object album, int count);
 
   /// Song info edit screen: AlbumPickTitle
   ///
