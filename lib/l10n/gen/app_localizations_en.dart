@@ -4799,6 +4799,82 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAppearanceColorMotionTitle => 'Color and motion';
 
   @override
+  String get settingsAppearanceColor => 'Color';
+
+  @override
+  String get settingsAppearanceColorDesc =>
+      'Color of buttons, selected items and the Now Playing background.';
+
+  @override
+  String get settingsAppearanceColorSourceGroup => 'Color source';
+
+  @override
+  String get settingsAppearanceColorImage => 'From an image';
+
+  @override
+  String get settingsAppearanceColorCustom => 'Custom';
+
+  @override
+  String get settingsAppearanceColorImageGroup => 'Take the color from';
+
+  @override
+  String get settingsAppearanceColorCover => 'Cover art';
+
+  @override
+  String get settingsAppearanceColorWallpaper => 'Device wallpaper';
+
+  @override
+  String get settingsAppearanceColorFromCover => 'From cover art';
+
+  @override
+  String get settingsAppearanceColorFromWallpaper => 'From device wallpaper';
+
+  @override
+  String get settingsAppearanceColorNoTrack =>
+      'Nothing playing · default color';
+
+  @override
+  String get settingsAppearanceColorWallpaperAndroid => 'Material You color';
+
+  @override
+  String get settingsAppearanceColorWallpaperAccent => 'System accent color';
+
+  @override
+  String get settingsAppearanceColorWallpaperNeedsAndroid12 =>
+      'Needs Android 12 or later';
+
+  @override
+  String get settingsAppearanceColorWallpaperUnsupported =>
+      'The system gives no color';
+
+  @override
+  String get settingsAppearanceColorImageNote =>
+      'Hilody\'s default color is used when nothing plays or the image gives no color.';
+
+  @override
+  String get settingsAppearanceColorLight => 'Light';
+
+  @override
+  String get settingsAppearanceColorDark => 'Dark';
+
+  @override
+  String get settingsAppearanceColorFollowsLight => 'Follows Light';
+
+  @override
+  String get settingsAppearanceColorSeparateDark =>
+      'Separate color for the dark theme';
+
+  @override
+  String get settingsAppearanceColorToneNote =>
+      'Your color is made darker or lighter by the theme so it stays easy to read.';
+
+  @override
+  String get settingsAppearanceColorDialogLight => 'Color · Light';
+
+  @override
+  String get settingsAppearanceColorDialogDark => 'Color · Dark';
+
+  @override
   String get settingsAppearancePureBlack => 'Pure black';
 
   @override
@@ -5073,7 +5149,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSeekBarDialogHigh => 'High colour';
 
   @override
-  String get settingsSeekBarColourFromApp => 'App colour · From the cover';
+  String get settingsSeekBarColourFromApp => 'App colour · From cover art';
+
+  @override
+  String get settingsSeekBarColourFromAppWallpaper =>
+      'App colour · From device wallpaper';
+
+  @override
+  String get settingsSeekBarColourFromAppCustom => 'App colour · Custom';
 
   @override
   String get settingsSeekBarColourNoteLighter =>
@@ -5095,6 +5178,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsColourPickerCover => 'Cover';
+
+  @override
+  String get settingsColourPickerWallpaper => 'Wallpaper';
 
   @override
   String get settingsColourPickerWheel => 'Hue and shade';

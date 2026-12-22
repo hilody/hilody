@@ -11,12 +11,15 @@ import 'package:hilody/src/playback/domain/seek_paint.dart';
 import 'package:hilody/src/playback/domain/waveform.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
+import 'package:hilody/src/platform/domain/system_accent.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/platform/state/system_accent_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_colour_section.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_system_accent.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
 import 'support/settings_host.dart';
@@ -33,6 +36,7 @@ class _Call {
     required this.initial,
     required this.appColor,
     required this.followsApp,
+    required this.wallpaperColor,
     required this.toned,
   });
 
@@ -40,6 +44,7 @@ class _Call {
   final Color initial;
   final Color? appColor;
   final bool followsApp;
+  final Color? wallpaperColor;
   final Color Function(Color)? toned;
 }
 
@@ -57,6 +62,7 @@ class _FakePicker {
     Color? appColor,
     bool followsApp = false,
     List<Color> suggestions = const [],
+    Color? wallpaperColor,
     Color Function(Color)? toned,
     required KColorPickerLabels labels,
   }) async {
@@ -66,6 +72,7 @@ class _FakePicker {
         initial: initial,
         appColor: appColor,
         followsApp: followsApp,
+        wallpaperColor: wallpaperColor,
         toned: toned,
       ),
     );
@@ -143,7 +150,7 @@ void main() {
         expect(find.text(label), findsOneWidget);
       }
       expect(_box('Colour'), findsOneWidget);
-      expect(find.text('App colour · From the cover'), findsOneWidget);
+      expect(find.text('App colour · From cover art'), findsOneWidget);
       expect(_box('Start'), findsNothing);
       expect(_resetButton(), findsNothing);
       expect(find.textContaining('Your colour is made'), findsNothing);
@@ -311,6 +318,7 @@ void main() {
           appColor,
           followsApp = false,
           suggestions = const [],
+          wallpaperColor,
           toned,
           required labels,
         }) => pending.future,
@@ -326,7 +334,52 @@ void main() {
     });
   });
 
+  for (final (kind, line) in [
+    ('wallpaper', 'App colour · From device wallpaper'),
+    ('custom', 'App colour · Custom'),
+  ]) {
+    testWidgets('a box on the app colour names its source: $kind', (
+      tester,
+    ) async {
+      await _pumpSection(
+        tester,
+        stored: {
+          'app.color_source': {'kind': kind},
+        },
+      );
+      expect(find.text(line), findsOneWidget);
+    });
+  }
+
   group('colour dialog', () {
+    for (final (name, accent, colour) in [
+      ('given', SystemAccentAvailable(0xFF4F7FC4), const Color(0xFF4F7FC4)),
+      (
+        'none',
+        const SystemAccentUnavailable(
+          SystemAccentUnavailableReason.unsupported,
+        ),
+        null,
+      ),
+    ]) {
+      testWidgets('the wallpaper colour is suggested: $name', (tester) async {
+        final semantics = tester.ensureSemantics();
+        final source = FakeSystemAccent(accent);
+        addTearDown(source.dispose);
+        final picker = _FakePicker(null);
+        await _pumpSection(
+          tester,
+          picker: picker.call,
+          // A colour stored by an earlier launch is not offered.
+          stored: {'app.wallpaperSeed': 0xFF112233},
+          overrides: [systemAccentSourceProvider.overrideWithValue(source)],
+        );
+        await _tapBox(tester, 'Colour');
+        expect(picker.calls.single.wallpaperColor, colour);
+        semantics.dispose();
+      });
+    }
+
     testWidgets('opens on the app colour with the app tile chosen', (
       tester,
     ) async {
@@ -446,7 +499,7 @@ void main() {
       await tester.tap(find.text('Choose'));
       await tester.pumpAndSettle();
       expect(store.read(_key), _paint('solid'));
-      expect(find.text('App colour · From the cover'), findsOneWidget);
+      expect(find.text('App colour · From cover art'), findsOneWidget);
       semantics.dispose();
     });
   });

@@ -5850,6 +5850,144 @@ abstract class AppLocalizations {
   /// **'Color and motion'**
   String get settingsAppearanceColorMotionTitle;
 
+  /// No description provided for @settingsAppearanceColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get settingsAppearanceColor;
+
+  /// No description provided for @settingsAppearanceColorDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Color of buttons, selected items and the Now Playing background.'**
+  String get settingsAppearanceColorDesc;
+
+  /// No description provided for @settingsAppearanceColorSourceGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Color source'**
+  String get settingsAppearanceColorSourceGroup;
+
+  /// No description provided for @settingsAppearanceColorImage.
+  ///
+  /// In en, this message translates to:
+  /// **'From an image'**
+  String get settingsAppearanceColorImage;
+
+  /// No description provided for @settingsAppearanceColorCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get settingsAppearanceColorCustom;
+
+  /// No description provided for @settingsAppearanceColorImageGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Take the color from'**
+  String get settingsAppearanceColorImageGroup;
+
+  /// No description provided for @settingsAppearanceColorCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover art'**
+  String get settingsAppearanceColorCover;
+
+  /// No description provided for @settingsAppearanceColorWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Device wallpaper'**
+  String get settingsAppearanceColorWallpaper;
+
+  /// No description provided for @settingsAppearanceColorFromCover.
+  ///
+  /// In en, this message translates to:
+  /// **'From cover art'**
+  String get settingsAppearanceColorFromCover;
+
+  /// No description provided for @settingsAppearanceColorFromWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'From device wallpaper'**
+  String get settingsAppearanceColorFromWallpaper;
+
+  /// No description provided for @settingsAppearanceColorNoTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing playing · default color'**
+  String get settingsAppearanceColorNoTrack;
+
+  /// No description provided for @settingsAppearanceColorWallpaperAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Material You color'**
+  String get settingsAppearanceColorWallpaperAndroid;
+
+  /// No description provided for @settingsAppearanceColorWallpaperAccent.
+  ///
+  /// In en, this message translates to:
+  /// **'System accent color'**
+  String get settingsAppearanceColorWallpaperAccent;
+
+  /// No description provided for @settingsAppearanceColorWallpaperNeedsAndroid12.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Android 12 or later'**
+  String get settingsAppearanceColorWallpaperNeedsAndroid12;
+
+  /// No description provided for @settingsAppearanceColorWallpaperUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'The system gives no color'**
+  String get settingsAppearanceColorWallpaperUnsupported;
+
+  /// No description provided for @settingsAppearanceColorImageNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Hilody\'s default color is used when nothing plays or the image gives no color.'**
+  String get settingsAppearanceColorImageNote;
+
+  /// No description provided for @settingsAppearanceColorLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get settingsAppearanceColorLight;
+
+  /// No description provided for @settingsAppearanceColorDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get settingsAppearanceColorDark;
+
+  /// No description provided for @settingsAppearanceColorFollowsLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows Light'**
+  String get settingsAppearanceColorFollowsLight;
+
+  /// No description provided for @settingsAppearanceColorSeparateDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate color for the dark theme'**
+  String get settingsAppearanceColorSeparateDark;
+
+  /// No description provided for @settingsAppearanceColorToneNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your color is made darker or lighter by the theme so it stays easy to read.'**
+  String get settingsAppearanceColorToneNote;
+
+  /// No description provided for @settingsAppearanceColorDialogLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Color · Light'**
+  String get settingsAppearanceColorDialogLight;
+
+  /// No description provided for @settingsAppearanceColorDialogDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Color · Dark'**
+  String get settingsAppearanceColorDialogDark;
+
   /// No description provided for @settingsAppearancePureBlack.
   ///
   /// In en, this message translates to:
@@ -6321,8 +6459,20 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSeekBarColourFromApp.
   ///
   /// In en, this message translates to:
-  /// **'App colour · From the cover'**
+  /// **'App colour · From cover art'**
   String get settingsSeekBarColourFromApp;
+
+  /// No description provided for @settingsSeekBarColourFromAppWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'App colour · From device wallpaper'**
+  String get settingsSeekBarColourFromAppWallpaper;
+
+  /// No description provided for @settingsSeekBarColourFromAppCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'App colour · Custom'**
+  String get settingsSeekBarColourFromAppCustom;
 
   /// No description provided for @settingsSeekBarColourNoteLighter.
   ///
@@ -6359,6 +6509,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cover'**
   String get settingsColourPickerCover;
+
+  /// No description provided for @settingsColourPickerWallpaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Wallpaper'**
+  String get settingsColourPickerWallpaper;
 
   /// No description provided for @settingsColourPickerWheel.
   ///

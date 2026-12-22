@@ -7,11 +7,13 @@ import 'package:hilody_ui/src/widgets/setup/k_hex_color_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
+import '../support/scaled_host.dart';
 
 const _labels = KColorPickerLabels(
   suggestions: 'Gợi ý',
   app: 'Màu app',
   cover: 'Bìa',
+  wallpaper: 'Hình nền',
   wheel: 'Vòng sắc độ và ô đậm / sáng',
   code: 'Mã màu',
   codeIncomplete: 'Mã chưa đủ 6 ký tự: màu chưa đổi.',
@@ -35,6 +37,7 @@ Future<_Outcome> _open(
   Color? appColor = _app,
   bool followsApp = false,
   List<Color> suggestions = const [_red, _green],
+  Color? wallpaperColor,
   Color Function(Color)? toned,
   double textScale = 1,
   Size size = const Size(412, 900),
@@ -42,7 +45,8 @@ Future<_Outcome> _open(
   useWindow(tester, size);
   final outcome = _Outcome();
   await tester.pumpWidget(
-    host(
+    // The scale sits above the navigator, so the dialog has it (12-06).
+    scaledHost(
       Builder(
         builder: (context) => TextButton(
           onPressed: () async {
@@ -53,6 +57,7 @@ Future<_Outcome> _open(
               appColor: appColor,
               followsApp: followsApp,
               suggestions: suggestions,
+              wallpaperColor: wallpaperColor,
               toned: toned,
               labels: _labels,
             );
@@ -418,5 +423,40 @@ void main() {
     await _open(tester, textScale: 2, size: const Size(360, 480));
     expect(tester.takeException(), isNull);
     expect(find.text('Chọn'), findsOneWidget);
+  });
+
+  testWidgets('the wallpaper tile gives its colour as a picked one', (
+    tester,
+  ) async {
+    const wallpaper = Color(0xFF4F7FC4);
+    final outcome = await _open(tester, wallpaperColor: wallpaper);
+    expect(find.text('Hình nền'), findsOneWidget);
+    await tester.tap(_tile('Hình nền #4F7FC4'));
+    await tester.pump();
+    expect(_codeText(tester), '4F7FC4');
+    await tester.tap(find.text('Chọn'));
+    await tester.pumpAndSettle();
+    expect(outcome.result, const KColorChoice.custom(wallpaper));
+  });
+
+  testWidgets('no suggestion at all: no heading and no gap for one', (
+    tester,
+  ) async {
+    await _open(tester, appColor: null, suggestions: const []);
+    expect(find.text('Gợi ý'), findsNothing);
+    final title = tester.getBottomLeft(find.text('Màu đầu')).dy;
+    expect(tester.getTopLeft(find.byType(ColorPicker)).dy, title + KSpace.x3);
+  });
+
+  testWidgets('every group of suggestions fits at 200 % text', (tester) async {
+    await _open(
+      tester,
+      suggestions: const [_red, _green, Color(0xFF1E88E5)],
+      wallpaperColor: const Color(0xFF4F7FC4),
+      textScale: 2,
+      size: const Size(360, 640),
+    );
+    expect(find.text('Hình nền'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
