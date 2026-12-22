@@ -64,6 +64,7 @@ void main() {
     service = TrackEditsService(
       db: db,
       rebuilderOf: (_) => rebuilder,
+      grouping: () => grouping,
       runLibraryPasses: (titles) =>
           runLibraryPasses(db, grouping: grouping, baseTitleKeys: titles),
       now: () => 2000,

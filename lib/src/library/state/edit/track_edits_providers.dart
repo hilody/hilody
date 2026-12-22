@@ -24,6 +24,7 @@ final trackEditsServiceProvider = Provider<TrackEditsService>((ref) {
     rebuilderOf: (kind) => kind == SourceKind.plugin
         ? ref.read(pluginTrackRebuilderProvider)
         : tags,
+    grouping: () => ref.read(currentAlbumGroupingProvider),
     runLibraryPasses: (titles) => passes.run(baseTitleKeys: titles),
   );
 });

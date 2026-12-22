@@ -5,9 +5,11 @@ import 'package:logging/logging.dart';
 import '../../../database/database.dart' hide TrackEdits;
 import '../../../foundation/result.dart';
 import '../../../media/domain/track_id.dart';
+import '../../domain/scan/album_grouping.dart';
 import '../../domain/tags/extra_tags.dart';
 import '../../domain/tags/track_edit_op.dart';
 import '../../domain/tags/track_edits.dart';
+import '../scan/album_resolve_pass.dart';
 import '../scan/scan_writer.dart' show hasStoredTags;
 import 'edited_covers.dart';
 import 'track_edits_store.dart';
@@ -15,13 +17,14 @@ import 'track_rebuilder.dart';
 
 final _log = Logger('library.edits');
 
-/// Saves the edits of the edit screen: one transaction for every song, then
-/// the album passes and the custom covers that follow a renamed album or
-/// artist. Files, servers and plugins are never written.
+/// Saves the edits of the edit screen: one transaction for every song, their
+/// album grouping and the custom covers that follow a renamed album or artist.
+/// Files, servers and plugins are never written.
 class TrackEditsService {
   TrackEditsService({
     required this.db,
     required this.rebuilderOf,
+    required this.grouping,
     required this.runLibraryPasses,
     int Function()? now,
   }) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
@@ -31,8 +34,11 @@ class TrackEditsService {
   /// The rebuilder of a `sources.kind`.
   final TrackRebuilder Function(String sourceKind) rebuilderOf;
 
+  final AlbumGrouping Function() grouping;
+
   /// Regroups the albums of the given base titles, one run at a time with
-  /// the scanner's.
+  /// the scanner's. Runs after the commit, to win over a pass that was already
+  /// running and read the rows as they were.
   final Future<void> Function(Set<String> baseTitleKeys) runLibraryPasses;
   final int Function() _now;
 
@@ -51,7 +57,7 @@ class TrackEditsService {
     final skipped = <TrackId, TrackEditSkip>{};
     final before = <StoredTags>[];
     final titles = <String>{};
-    late EditedCoverKeys keys;
+    late Future<TrackEditsSaved> Function() saved;
     await db.transaction(() async {
       final now = _now();
       final stored = await readStoredTags(db, ids);
@@ -109,27 +115,31 @@ class TrackEditsService {
           ..where(db.tracks.id.isIn([for (final t in part) t.track.id]));
         titles.addAll([for (final r in await query.get()) ?r.read(title)]);
       }
-      keys = await EditedCoverKeys.read(db, before, titles);
-    });
-    final saved = [for (final t in before) TrackId(t.track.id)];
-    if (before.isEmpty) return TrackEditsSaved(skipped: skipped);
-    try {
-      if (titles.isNotEmpty) await runLibraryPasses(titles);
+      final keys = await EditedCoverKeys.read(db, before, titles);
+      // Inside the transaction: the rows hold base album keys until grouped,
+      // and no later scan regroups files that did not change.
+      await albumResolvePass(db, grouping: grouping(), baseTitleKeys: titles);
       final covers = await keys.settle(db);
-      return TrackEditsSaved(
-        saved: saved,
-        skipped: skipped,
-        mergedInto: covers.mergedInto,
-        albumCoversMoved: covers.albumsMoved,
-        albumCoversKept: covers.albumsKept,
-        artistCoversMoved: covers.artistsMoved,
-        artistCoversKept: covers.artistsKept,
-      );
-    } on Object catch (e, st) {
-      // The edits are saved; the next scan of these albums groups them again.
-      _log.warning('regrouping after a tag save failed', e, st);
-      return TrackEditsSaved(saved: saved, skipped: skipped);
-    }
+      saved = () async {
+        try {
+          if (titles.isNotEmpty) await runLibraryPasses(titles);
+        } on Object catch (e, st) {
+          // The rows were already grouped when they were saved.
+          _log.warning('regrouping after a tag save failed', e, st);
+        }
+        return TrackEditsSaved(
+          saved: [for (final t in before) TrackId(t.track.id)],
+          skipped: skipped,
+          mergedInto: covers.mergedInto,
+          albumCoversMoved: covers.albumsMoved,
+          albumCoversKept: covers.albumsKept,
+          artistCoversMoved: covers.artistsMoved,
+          artistCoversKept: covers.artistsKept,
+        );
+      };
+    });
+    if (before.isEmpty) return TrackEditsSaved(skipped: skipped);
+    return saved();
   }
 
   TrackEditSkip? _skipOf(StoredTags? tags, Source? source, StoredTrackEdit? e) {

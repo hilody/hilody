@@ -40,10 +40,14 @@ non-Library songs are skipped with a reason.
 - A rebuild touches tag columns, name lists, comment and `extra_tags` only.
   Scan versions and errors, status, membership, audio, covers and lyrics links
   stay.
-- Afterwards `AlbumGroupingRunner` regroups the old and new base titles, then
-  `EditedCoverKeys` moves a custom album or artist cover only when all its
-  songs went to one new key that has no cover. Other covers stay and are
-  reported. History and saved queues keep the old keys.
+- The same transaction regroups the old and new base titles, so no commit
+  leaves a row on its base album keys (a later scan does not regroup unchanged
+  files). `AlbumGroupingRunner` runs the pass once more after the commit, over
+  a pass that was already running with the old rows.
+- `EditedCoverKeys` (also inside the transaction) moves a custom album or
+  artist cover only when all its songs went to one new key that has no cover.
+  Other covers stay and are reported. History and saved queues keep the old
+  keys.
 - Songs that still use an old key: those in the Library, missing files and
   duplicates hidden for now. Excluded or removed files and online songs outside
   the Library do not count. A missing or hidden file of a folder-grouped

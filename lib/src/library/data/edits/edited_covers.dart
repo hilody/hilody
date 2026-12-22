@@ -75,7 +75,8 @@ class EditedCoverKeys {
   final Map<int, AlbumKey> _albums;
   final Map<int, _ArtistKeys> _artists;
 
-  /// Call inside the save's transaction, after the rows were rebuilt.
+  /// Call inside the save's transaction, after the rows were rebuilt and
+  /// before the albums are grouped again.
   /// [before] is what the edited rows held; [baseTitles] the base album titles
   /// they had and now have.
   static Future<EditedCoverKeys> read(

@@ -65,6 +65,7 @@ void main() {
     return TrackEditsService(
       db: db,
       rebuilderOf: (_) => tags,
+      grouping: () => grouping,
       runLibraryPasses: run ?? passes,
       now: () => 9000,
     );
@@ -523,6 +524,30 @@ void main() {
       expect([keyOf(await row(a)), keyOf(await row(b))], [key, key]);
       expect((await tagsOf(a)).namesOf(TrackNameTable.albumArtists), isEmpty);
       expect((await row(a)).year, 1999);
+    });
+
+    test('a folder album is grouped even when the later pass fails', () async {
+      final a = await add('d/1.flac', song('1'));
+      final b = await add('d/2.flac', song('2', artist: 'B'));
+      await passes();
+      final key = keyOf(await row(a));
+      TrackEditsService failing() =>
+          service(run: (_) => throw StateError('killed after commit'));
+      final noted = await failing().save([
+        op(a, {F.comment: 'c'}),
+      ]);
+      expect(noted.mergedInto, isEmpty);
+      expect([keyOf(await row(a)), keyOf(await row(b))], [key, key]);
+      expect((await tagsOf(a)).namesOf(TrackNameTable.albumArtists), isEmpty);
+
+      // A change that regroups is final at commit as well.
+      await failing().save([
+        for (final id in [a, b]) op(id, {F.album: 'New'}),
+      ]);
+      expect(
+        [keyOf(await row(a)), keyOf(await row(b))],
+        [AlbumKey(key.artistKey, 'new'), AlbumKey(key.artistKey, 'new')],
+      );
     });
 
     test('a merge is counted when the target changes its key', () async {
