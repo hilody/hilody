@@ -26,6 +26,7 @@ import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
+import 'package:hilody/src/library/state/scan/album_grouping_settings.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 
@@ -685,6 +686,8 @@ void main() {
         op(a, {F.artist: 'B'}),
       ]);
       expect(result.albumCoversMoved, {old: AlbumKey('b', 'al')});
+      // The song that moved along shared the album before: not a merge.
+      expect(result.mergedInto, isEmpty);
     });
 
     test('a split album keeps its cover on the old name', () async {
@@ -920,6 +923,27 @@ void main() {
       expect(result.saved, [TrackId(a)]);
       expect((await row(a)).album, 'New');
     });
+  });
+
+  test('albums are grouped again after the commit', () async {
+    final a = await add('d/1.flac', full);
+    final runs = <Set<String>>[];
+    await service(run: (titles) async => runs.add(titles)).save([
+      op(a, {F.album: 'New'}),
+    ]);
+    expect(runs.single, contains('new'));
+  });
+
+  test('the app groups saved albums by the current settings', () {
+    const wanted = AlbumGrouping(byAlbumArtist: false, byYear: true);
+    final container = ProviderContainer(
+      overrides: [
+        appDatabaseProvider.overrideWithValue(db),
+        currentAlbumGroupingProvider.overrideWithValue(wanted),
+      ],
+    );
+    addTearDown(container.dispose);
+    expect(container.read(trackEditsServiceProvider).grouping(), wanted);
   });
 
   test('a save tells the watchers of the name lists', () async {
