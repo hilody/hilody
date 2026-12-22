@@ -1,17 +1,41 @@
 import '../../../database/database.dart';
+import '../../../database/playlist_entry_sql.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/browse/song_scope.dart';
 import '../../domain/membership/library_membership.dart';
+import '../../domain/scan/album_grouping.dart';
+import '../scan/album_resolve_pass.dart';
 import 'membership_reads.dart';
 import 'membership_writes.dart';
 
 class MembershipRepository implements LibraryMembership {
-  MembershipRepository(this._db);
+  MembershipRepository(this._db, {this._grouping});
   final AppDatabase _db;
+  final AlbumGrouping Function()? _grouping;
 
   @override
   Future<RemoteAdd> addRemote(Iterable<TrackId> ids, int now) =>
-      _db.transaction(() => addRemoteWrite(_db, ids, now));
+      _db.transaction(() async {
+        final added = await addRemoteWrite(_db, ids, now);
+        // Only shown songs split albums by id: one with an id, now shown, may
+        // change the keys of its name.
+        final titles = await _db
+            .customSelect(
+              'SELECT DISTINCT album_base_title_key AS title FROM tracks '
+              'WHERE id IN $jsonEach AND mb_album_id IS NOT NULL '
+              'AND album_base_title_key IS NOT NULL',
+              variables: [jsonList(ids.map((id) => id.value))],
+            )
+            .get();
+        if (titles.isNotEmpty) {
+          await albumResolvePass(
+            _db,
+            grouping: _grouping?.call() ?? AlbumGrouping.defaults,
+            baseTitleKeys: {for (final r in titles) r.read<String>('title')},
+          );
+        }
+        return added;
+      });
 
   @override
   Future<RemoteRemoval> removeRemote(Iterable<TrackId> ids, int now) =>

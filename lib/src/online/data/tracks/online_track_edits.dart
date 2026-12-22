@@ -189,10 +189,5 @@ extension _EditedWrites on OnlineTrackWriter {
       const TableUpdate('track_composers'),
       const TableUpdate('track_genres'),
     });
-    await albumResolvePass(
-      _db,
-      grouping: overlay.grouping,
-      baseTitleKeys: overlay.regroup,
-    );
   }
 }

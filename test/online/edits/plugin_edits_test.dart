@@ -7,6 +7,7 @@ import 'package:hilody/src/library/data/edits/track_edits_service.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
 import 'package:hilody/src/library/data/info/song_details_query.dart';
+import 'package:hilody/src/library/data/membership/membership_repository.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
@@ -18,6 +19,7 @@ import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/ui/info/song_info_source_specs.dart';
 import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -418,6 +420,89 @@ void main() {
     await writer.upsertCards(install, [card()]);
     await check();
   });
+
+  for (final viaMembership in [false, true]) {
+    test(
+      'a removed plugin song with an album of its own stays apart when added '
+      'again (membership: $viaMembership)',
+      () async {
+        await seed();
+        final folder = await addScanFolder(db);
+        for (final id in ['m1', 'm3']) {
+          await writeBatch(db, folder.sourceId, [
+            PendingSnapshotWrite(
+              PendingTrackSnapshot(
+                sourceId: folder.sourceId,
+                sourceUid: folder.sourceUid,
+                locator: '$id.flac',
+                relPath: '$id.flac',
+                mtimeMs: 1,
+                sizeBytes: 1,
+                revision: '1:1',
+                read: TagRead(
+                  path: '$id.flac',
+                  fields: TagFields(
+                    artists: const ['E'],
+                    album: 'Al',
+                    mbAlbumId: id,
+                  ),
+                ),
+                now: 1,
+                tagsVersion: tagsPassVersion,
+              ),
+            ),
+          ]);
+        }
+        await runLibraryPasses(db, grouping: grouping);
+        Future<Track> at(String locator) => (db.select(
+          db.tracks,
+        )..where((t) => t.locator.equals(locator))).getSingle();
+        final ops = [
+          TrackEditOp(
+            TrackId((await at('t1')).id),
+            set: const {F.album: 'Al', F.albumArtist: 'E'},
+          ),
+        ];
+        late AlbumQuestion question;
+        try {
+          await service.save(ops);
+        } on TrackEditNeedsAlbum catch (e) {
+          question = e.questions.single;
+        }
+        await service.save(ops, albums: {question.target: null});
+        final own = (await at('t1')).albumTitleKey!;
+        // The song goes and only one other album of the name is left.
+        await db.customStatement('PRAGMA foreign_keys = OFF');
+        for (final table in [
+          'track_details',
+          for (final t in TrackNameTable.values) t.table,
+          'tracks',
+        ]) {
+          await db.customStatement(
+            'DELETE FROM $table WHERE ${table == 'tracks' ? 'id' : 'track_id'} '
+            "IN (SELECT id FROM tracks WHERE locator IN ('t1', 'm3.flac'))",
+          );
+        }
+        await db.customStatement('PRAGMA foreign_keys = ON');
+        await runLibraryPasses(db, grouping: grouping);
+        expect((await at('m1.flac')).albumTitleKey, 'al');
+
+        if (viaMembership) {
+          final ids = await writer.insertMissingCards(install, [card()]);
+          await MembershipRepository(
+            db,
+            grouping: () => grouping,
+          ).addRemote(ids, 3000);
+        } else {
+          await writer.addToLibrary(install, [card()]);
+        }
+        expect(
+          [(await at('m1.flac')).albumTitleKey, (await at('t1')).albumTitleKey],
+          ['al${albumKeySeparator}mm1', own],
+        );
+      },
+    );
+  }
 
   test('a various artists edit has the same key after a refresh', () async {
     // The key of such an album also holds the folder part of the id.

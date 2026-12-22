@@ -514,7 +514,15 @@ class OnlineTrackWriter {
       ]);
       wroteRefs = await _writeRefs(states, trackIds, edits);
       await _writeEdited(overlay, trackIds, comments, stamp);
-      return finish(_db, source, ids, stamp);
+      final result = await finish(_db, source, ids, stamp);
+      // After [finish], which may put songs into the Library: only shown
+      // songs split albums by id.
+      await albumResolvePass(
+        _db,
+        grouping: grouping,
+        baseTitleKeys: overlay.regroup,
+      );
+      return result;
     });
     // After this writer's own transaction: drift forwards the notifications
     // of a rolled-back transaction as well, so none is sent from inside it.
