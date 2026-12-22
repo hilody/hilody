@@ -20,6 +20,7 @@ import '../../domain/lyrics.dart';
 import '../../domain/lyrics_status.dart';
 import '../../domain/reading/lyrics_reading.dart';
 import '../../domain/reading/reading_prefs.dart';
+import '../../domain/reading/ruby_coverage.dart';
 import '../lyrics_facts_provider.dart';
 import '../playing_lyrics_providers.dart';
 import 'reading_prefs_provider.dart';
@@ -320,7 +321,7 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
         for (final (original, query) in entry.value) {
           // Without its dictionary the engine copies Han through: half a
           // reading is shown as none.
-          if (noDictionary && _containsHanInLine(query)) continue;
+          if (noDictionary && containsHan(query)) continue;
           final found = batch.lines[query] ?? batch.lines[original];
           if (found != null && !found.isEmpty) {
             engineByLine[original] = found;
@@ -434,14 +435,7 @@ List<String> _uniqueTrimmedLines(Lyrics lyrics) {
 
 bool _containsHan(Iterable<String> lines) {
   for (final line in lines) {
-    if (_containsHanInLine(line)) return true;
-  }
-  return false;
-}
-
-bool _containsHanInLine(String line) {
-  for (final rune in line.runes) {
-    if (isHanCodePoint(rune)) return true;
+    if (containsHan(line)) return true;
   }
   return false;
 }
@@ -456,29 +450,13 @@ bool _hasUncoveredHan(
   for (final line in lines) {
     final lr = raw?.readingForText(line);
     final shown = lr?.shownText(line) ?? line;
-    if (!_containsHanInLine(shown)) continue;
+    if (!containsHan(shown)) continue;
     if (lr != null) {
-      if (_allHanCoveredByRuby(shown, lr.ruby)) continue;
+      if (allHanCoveredByRuby(shown, lr.ruby)) continue;
       final lineLang = detected.languageFor(line) ?? fallbackLang;
       if (!prefs.showsRuby(lineLang) && lr.hasText) continue;
     }
     return true;
   }
   return false;
-}
-
-bool _allHanCoveredByRuby(String shown, List<RubySpan> ruby) {
-  if (ruby.isEmpty) return !_containsHanInLine(shown);
-  var offset = 0;
-  for (final rune in shown.runes) {
-    final len = rune > 0xFFFF ? 2 : 1;
-    if (isHanCodePoint(rune)) {
-      final covered = ruby.any(
-        (span) => span.start <= offset && offset + len <= span.end,
-      );
-      if (!covered) return false;
-    }
-    offset += len;
-  }
-  return true;
 }
