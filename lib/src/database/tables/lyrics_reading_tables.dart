@@ -57,8 +57,11 @@ class LyricsReadings extends Table {
   /// for plugin rows.
   TextColumn get dictVersion => text().nullable()();
 
-  /// Plugin version for plugin-backed readings; null for on-device rows.
-  TextColumn get pluginVersion => text().nullable()();
+  /// `{pluginVersion, model}` of an AI plugin run; null for on-device rows.
+  TextColumn get settingsJson => text().nullable()();
+
+  /// False while the chunks of an AI run are still arriving.
+  BoolColumn get complete => boolean().withDefault(const Constant(true))();
 
   IntColumn get updatedAt => integer()();
 
@@ -90,6 +93,12 @@ class TrackReadingPrefs extends Table {
       .check(source.isIn(ReadingSourceModeValues.values))();
 
   IntColumn get updatedAt => integer()();
+
+  /// The AI plugin chosen for this song: its `install_id` (no foreign key)
+  /// and that install's `installed_at`, so another package that takes over
+  /// the id is not the chosen one. Added by `ALTER TABLE`: keep them last.
+  TextColumn get aiPlugin => text().nullable()();
+  IntColumn get aiPluginInstalledAt => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {trackId};
