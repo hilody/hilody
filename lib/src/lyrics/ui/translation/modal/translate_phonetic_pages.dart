@@ -156,7 +156,7 @@ class _TranslatePhoneticSourcePageState
         ),
       if (own.source != null)
         resetRow(
-          readingSourceName(l, global.source),
+          readingSourceShortName(l, global.source),
           () => save((c) => c.setTrackSource(id, null)),
         ),
     ]);

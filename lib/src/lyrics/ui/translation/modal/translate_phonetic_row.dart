@@ -114,15 +114,11 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
           LyricsPlainRows(
             child: KListRow(
               leading: Icon(readingSourceIcon(source)),
-              title: Text(
-                source == ReadingSourceMode.onDeviceOnly
-                    ? l.lyricsTranslatePhoneticOnDevice
-                    : readingSourceName(l, source),
-              ),
+              title: Text(readingSourceShortName(l, source)),
               subtitle: Text(
                 own.source != null
                     ? l.lyricsTranslatePhoneticPerSong(
-                        readingSourceName(l, global.source),
+                        readingSourceShortName(l, global.source),
                       )
                     : l.lyricsTranslatePhoneticGlobal,
               ),

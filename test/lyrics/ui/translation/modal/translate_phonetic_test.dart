@@ -393,6 +393,21 @@ void main() {
     });
   });
 
+  testWidgets('a default of on device only is named short', (tester) async {
+    final h = host();
+    await h.container
+        .read(readingSourceProvider.notifier)
+        .set(ReadingSourceMode.onDeviceOnly);
+    await h.open(tester);
+    await tap(tester, h, find.text('On device'));
+    await tap(tester, h, find.text('Automatic'));
+    expect(find.text('This song only · default: On device'), findsOneWidget);
+    await tap(tester, h, find.text('Automatic'));
+    expect(find.text('Back to On device'), findsOneWidget);
+    await h.esc(tester);
+    await unmount(tester);
+  });
+
   group('preview', () {
     testWidgets('shows the reading in the chosen style', (tester) async {
       final h = host();

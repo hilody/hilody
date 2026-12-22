@@ -55,6 +55,12 @@ String readingSourceName(AppLocalizations l, ReadingSourceMode mode) =>
       ReadingSourceMode.aiPlugin => l.lyricsReadingAi,
     };
 
+/// The name on the source row of "Dịch lời" and in its "default: …".
+String readingSourceShortName(AppLocalizations l, ReadingSourceMode mode) =>
+    mode == ReadingSourceMode.onDeviceOnly
+    ? l.lyricsTranslatePhoneticOnDevice
+    : readingSourceName(l, mode);
+
 String readingSourceDescription(AppLocalizations l, ReadingSourceMode mode) =>
     switch (mode) {
       ReadingSourceMode.auto => l.lyricsReadingAutoDesc,
