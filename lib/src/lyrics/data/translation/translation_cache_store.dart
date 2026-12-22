@@ -61,7 +61,7 @@ class TranslationCacheRow {
 }
 
 TranslationCacheRow _fromRow(LyricsTranslationRow r) {
-  final lines = _decodeLines(r.linesJson);
+  final lines = decodeCachedLines(r.linesJson);
   return TranslationCacheRow(
     key: (
       contentHash: r.contentHash,
@@ -78,7 +78,7 @@ TranslationCacheRow _fromRow(LyricsTranslationRow r) {
 
 /// Null for a damaged `lines_json` (not a map of strings, or empty), never an
 /// error: the cache is safe to drop and the engine translates again.
-Map<String, String>? _decodeLines(String json) {
+Map<String, String>? decodeCachedLines(String json) {
   try {
     final raw = jsonDecode(json);
     if (raw is! Map || raw.isEmpty || raw.values.any((v) => v is! String)) {
@@ -171,7 +171,9 @@ class TranslationCacheStore {
         final existing = await (_db.select(
           _t,
         )..where((t) => _isKey(key))).getSingleOrNull();
-        final old = existing == null ? null : _decodeLines(existing.linesJson);
+        final old = existing == null
+            ? null
+            : decodeCachedLines(existing.linesJson);
         // Nothing of a damaged row is inherited.
         final kept = old == null ? null : existing;
         final merged = {...?old, ...lines};
