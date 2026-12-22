@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
+import '../../foundation/async/cancel_token.dart';
+import '../../foundation/async/download_progress.dart';
 import '../../plugins/state/plugin_services_provider.dart';
 import '../data/font_downloader.dart';
 import '../domain/font_catalog.dart';
@@ -25,35 +27,84 @@ enum FontDownloadResult {
   /// Nothing was installed; the user may try again.
   failed,
 
+  /// The user cancelled; nothing was installed.
+  cancelled,
+
   /// The font is already downloading or installed; nothing was started.
   ignored,
 }
 
-/// Ids of the catalog fonts being downloaded. Kept alive, so a download goes
-/// on when the page is closed.
-class FontDownloads extends Notifier<Set<String>> {
+/// The catalog fonts being downloaded, and those whose last try failed.
+typedef FontDownloadState = ({
+  Map<String, DownloadProgress> running,
+  Set<String> failed,
+});
+
+/// Kept alive, so a download goes on when the page is closed.
+class FontDownloads extends Notifier<FontDownloadState> {
+  final _tokens = <String, CancelToken>{};
+
   @override
-  Set<String> build() => const {};
+  FontDownloadState build() {
+    ref.onDispose(() {
+      for (final token in _tokens.values.toList()) {
+        token.cancel();
+      }
+    });
+    return (running: const {}, failed: const {});
+  }
 
   Future<FontDownloadResult> download(CatalogFont font) async {
-    if (state.contains(font.id) ||
-        ref.read(installedCatalogFontsProvider).contains(font.id)) {
+    final id = font.id;
+    if (state.running.containsKey(id) ||
+        ref.read(installedCatalogFontsProvider).contains(id)) {
       return FontDownloadResult.ignored;
     }
-    state = {...state, font.id};
+    final token = _tokens[id] = CancelToken();
+    state = (
+      running: {...state.running, id: const DownloadProgress.waiting()},
+      failed: {...state.failed}..remove(id),
+    );
+    var failed = false;
     try {
-      await ref.read(fontDownloaderProvider).download(font);
+      await ref
+          .read(fontDownloaderProvider)
+          .download(
+            font,
+            cancel: token,
+            onProgress: (progress) {
+              if (!ref.mounted) return;
+              state = (
+                running: {...state.running, id: progress},
+                failed: state.failed,
+              );
+            },
+          );
       return FontDownloadResult.done;
     } on FontDownloadException catch (e) {
-      _log.warning('Download of "${font.id}" failed: ${e.message}');
+      if (token.isCancelled) return FontDownloadResult.cancelled;
+      _log.warning('Download of "$id" failed: ${e.message}');
+      failed = true;
       return FontDownloadResult.failed;
     } finally {
-      state = {...state}..remove(font.id);
-      ref.read(installedCatalogFontsProvider.notifier).refresh();
+      _tokens.remove(id);
+      // The container may be gone by now.
+      if (ref.mounted) {
+        state = (
+          running: {...state.running}..remove(id),
+          failed: {...state.failed, if (failed) id},
+        );
+        ref.read(installedCatalogFontsProvider.notifier).refresh();
+      }
     }
+  }
+
+  /// Stops the download of [id]. Does nothing when it is not running or is
+  /// already installing.
+  void cancel(String id) {
+    if (state.running[id]?.canCancel ?? false) _tokens[id]?.cancel();
   }
 }
 
-final fontDownloadsProvider = NotifierProvider<FontDownloads, Set<String>>(
-  FontDownloads.new,
-);
+final fontDownloadsProvider =
+    NotifierProvider<FontDownloads, FontDownloadState>(FontDownloads.new);

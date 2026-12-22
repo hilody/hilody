@@ -296,6 +296,54 @@ abstract class AppLocalizations {
   /// **'Technical details copied.'**
   String get appDbRefusedCopied;
 
+  /// No description provided for @downloadWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting…'**
+  String get downloadWaiting;
+
+  /// No description provided for @downloadUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading…'**
+  String get downloadUnknown;
+
+  /// No description provided for @downloadRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading {percent} % · {amount}'**
+  String downloadRunning(int percent, String amount);
+
+  /// No description provided for @downloadInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing…'**
+  String get downloadInstalling;
+
+  /// No description provided for @downloadInstallingNamed.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing {name}'**
+  String downloadInstallingNamed(String name);
+
+  /// No description provided for @downloadCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel download of {name}'**
+  String downloadCancel(String name);
+
+  /// No description provided for @downloadRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again: {name}'**
+  String downloadRetry(String name);
+
+  /// No description provided for @downloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed. Check your network and try again.'**
+  String get downloadFailed;
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:
@@ -12515,18 +12563,6 @@ abstract class AppLocalizations {
   /// **'Chinese dictionary'**
   String get lyricsReadingDictZh;
 
-  /// No description provided for @lyricsReadingDictMissing.
-  ///
-  /// In en, this message translates to:
-  /// **'Not downloaded'**
-  String get lyricsReadingDictMissing;
-
-  /// No description provided for @lyricsReadingDictEstimate.
-  ///
-  /// In en, this message translates to:
-  /// **'about {size}'**
-  String lyricsReadingDictEstimate(String size);
-
   /// No description provided for @lyricsReadingDictKana.
   ///
   /// In en, this message translates to:
@@ -12539,11 +12575,29 @@ abstract class AppLocalizations {
   /// **'Chinese lyrics have no transliteration'**
   String get lyricsReadingDictChinese;
 
-  /// No description provided for @lyricsReadingDictBusy.
+  /// No description provided for @lyricsReadingDictPromptWaiting.
   ///
   /// In en, this message translates to:
-  /// **'Downloading…'**
-  String get lyricsReadingDictBusy;
+  /// **'Waiting to download the {lang, select, ja{Japanese} other{Chinese}} dictionary…'**
+  String lyricsReadingDictPromptWaiting(String lang);
+
+  /// No description provided for @lyricsReadingDictPromptRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the {lang, select, ja{Japanese} other{Chinese}} dictionary {percent} %'**
+  String lyricsReadingDictPromptRunning(String lang, int percent);
+
+  /// No description provided for @lyricsReadingDictPromptInstalling.
+  ///
+  /// In en, this message translates to:
+  /// **'Installing the {lang, select, ja{Japanese} other{Chinese}} dictionary…'**
+  String lyricsReadingDictPromptInstalling(String lang);
+
+  /// No description provided for @lyricsReadingDictPromptNetworkError.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t download the dictionary. Check your network and try again.'**
+  String get lyricsReadingDictPromptNetworkError;
 
   /// No description provided for @lyricsReadingDictReady.
   ///
@@ -12556,12 +12610,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dictionary unavailable. Try downloading again.'**
   String get lyricsReadingDictError;
-
-  /// No description provided for @lyricsReadingDictNetworkError.
-  ///
-  /// In en, this message translates to:
-  /// **'Download failed. Check your network and try again.'**
-  String get lyricsReadingDictNetworkError;
 
   /// No description provided for @lyricsReadingClear.
   ///
@@ -15310,12 +15358,6 @@ abstract class AppLocalizations {
   /// **'Fonts'**
   String get fontsImportFileTypes;
 
-  /// Screen-reader label of the progress spinner on a font that is downloading.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloading {name}'**
-  String fontsDownloading(String name);
-
   /// Title of the confirmation before deleting an imported font.
   ///
   /// In en, this message translates to:
@@ -15339,6 +15381,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Font deleted'**
   String get fontsRemoved;
+
+  /// Snack bar when a font could not be removed from disk.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the font {name}'**
+  String fontsDeleteFailed(String name);
 
   /// Name of the play context when the AI assistant starts a queue.
   ///

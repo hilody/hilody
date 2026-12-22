@@ -97,7 +97,7 @@ void main() {
     expect(find.textContaining('Nunito'), findsOneWidget);
     expect(find.text('Inter'), findsOneWidget);
     expect(find.text('System font'), findsOneWidget);
-    expect(find.text('Aa Bb Cc Gg Qq Rr Yy 0123456789'), findsNWidgets(10));
+    expect(find.text('Aa Bb Cc Gg Qq Rr Yy 0123456789'), findsNWidgets(3));
     _expectSelected(tester, 'Nunito', true);
     _expectSelected(tester, 'Inter', false);
     _expectSelected(tester, 'System font', false);

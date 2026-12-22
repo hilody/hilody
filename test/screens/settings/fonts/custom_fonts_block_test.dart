@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/fonts/domain/app_font.dart';
 import 'package:hilody/src/fonts/data/custom_font_store.dart';
 import 'package:hilody/src/fonts/data/font_registrar.dart';
 import 'package:hilody/src/fonts/data/font_storage.dart';
@@ -27,6 +28,16 @@ final _notFont = find.text('This file is not a .ttf or .otf font.');
 
 PickedDocument _doc(String name) =>
     PickedDocument(name: name, handle: '/x/$name', localPath: '/x/$name');
+
+/// A delete that ends when the test says so.
+class _HeldStore extends CustomFontStore {
+  _HeldStore(super.storage, this.gate);
+
+  final Completer<void> gate;
+
+  @override
+  Future<void> delete(String id) => gate.future;
+}
 
 void main() {
   late Directory tmp;
@@ -101,6 +112,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(400, 900),
     Map<String, Object?> settings = const {},
+    CustomFontStore? store,
   }) async {
     final registrar = FontRegistrar(
       registrar: (family, _) async {
@@ -115,6 +127,7 @@ void main() {
       scaffold: true,
       overrides: [
         fontStorageProvider.overrideWithValue(storage),
+        if (store != null) customFontStoreProvider.overrideWithValue(store),
         fontLoaderProvider.overrideWithValue(registrar),
         documentPickerProvider.overrideWithValue(picker),
       ],
@@ -300,8 +313,53 @@ void main() {
     await tester.tap(find.text('Delete'));
     await settle(tester);
     expect(find.text('Font deleted'), findsNothing);
+    expect(find.text("Couldn't delete the font Alpha"), findsOneWidget);
     expect(row('Alpha'), findsOneWidget);
   }, skip: Process.runSync('id', ['-u']).stdout.toString().trim() == '0');
+
+  /// Takes the whole app away, then lets the work still in flight end.
+  Future<void> closeApp(WidgetTester tester, {void Function()? then}) async {
+    await tester.pumpWidget(const SizedBox());
+    then?.call();
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+  }
+
+  for (final fails in [false, true]) {
+    testWidgets(
+      'closing the app during a delete that ${fails ? 'fails' : 'works'} '
+      'throws nothing',
+      (tester) async {
+        final fonts = await seed(tester, ['Alpha']);
+        final held = Completer<void>();
+        await pump(tester, store: _HeldStore(storage, held));
+        await tester.tap(byIconButton('Delete Alpha'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));
+        await tester.pumpAndSettle();
+        await closeApp(
+          tester,
+          then: () => fails
+              ? held.completeError(FontDeleteException(fonts.single.id, 'x'))
+              : held.complete(),
+        );
+      },
+    );
+  }
+
+  testWidgets('closing the app during an import throws nothing', (
+    tester,
+  ) async {
+    final read = Completer<Result<Uint8List, DocumentError>>();
+    picker.onRead = (_, _) => read.future;
+    doc = _doc('big.ttf');
+    await pump(tester);
+    await importThroughDialog(tester);
+    await closeApp(
+      tester,
+      then: () => read.complete(const Err(DocumentError.tooLarge)),
+    );
+  });
 
   testWidgets('confirming deletes the font and its folder', (tester) async {
     final fonts = await seed(tester, ['Alpha', 'Beta']);

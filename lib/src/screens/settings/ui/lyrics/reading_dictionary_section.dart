@@ -3,6 +3,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../library/ui/downloads/download_status.dart';
 import '../../../../library/ui/info/song_info_formats.dart';
 import '../../../../lyrics/ui/reading/reading_names.dart';
 import '../../../../text/domain/dict_status.dart';
@@ -44,39 +45,67 @@ class _DictionaryRow extends ConsumerWidget {
         ? const DictNotDownloaded()
         : current;
     final japanese = lang == ReadingLang.ja;
-    final description = switch (status) {
-      DictNotDownloaded(:final estimatedSizeBytes) => [
-        l.lyricsReadingDictMissing,
-        if (estimatedSizeBytes != null)
-          l.lyricsReadingDictEstimate(
-            formatBytes(estimatedSizeBytes, l.localeName),
-          ),
-        japanese ? l.lyricsReadingDictKana : l.lyricsReadingDictChinese,
-      ].join(' · '),
-      DictDownloading(:final progress) => readingDictBusyLabel(l, progress),
-      DictDownloaded(:final sizeBytes) =>
-        '${l.lyricsReadingDictReady} · ${formatBytes(sizeBytes, l.localeName)}',
-      DictError(:final kind) => readingDictErrorLabel(l, kind),
-    };
-    final ready = status is DictDownloaded;
     final title = japanese ? l.lyricsReadingDictJa : l.lyricsReadingDictZh;
-    final action = ready ? l.settingsDataClear : l.lyricsReadingDictDownload;
+    final Widget description;
+    final Widget button;
+    switch (status) {
+      case DictNotDownloaded(:final estimatedSizeBytes):
+        description = Text(
+          [
+            if (estimatedSizeBytes != null)
+              formatBytes(estimatedSizeBytes, l.localeName),
+            japanese ? l.lyricsReadingDictKana : l.lyricsReadingDictChinese,
+          ].join(' · '),
+        );
+        button = KDownloadButton(
+          icon: KIcons.download,
+          tooltip: '${l.lyricsReadingDictDownload} $title',
+          onPressed: () => catalog.download(lang),
+        );
+      case DictDownloading(:final progress):
+        description = DownloadStatusText(progress);
+        button = downloadRunningButton(
+          l,
+          progress,
+          name: title,
+          onCancel: () => catalog.cancel(lang),
+        );
+      case DictDownloaded(:final sizeBytes):
+        description = Text(
+          '${l.lyricsReadingDictReady} · '
+          '${formatBytes(sizeBytes, l.localeName)}',
+        );
+        button = KDownloadButton(
+          icon: KIcons.delete,
+          tooltip: '${l.settingsDataClear} $title',
+          emphasis: KIconEmphasis.normal,
+          onPressed: () => catalog.remove(lang),
+        );
+      case DictError(:final kind):
+        description = Semantics(
+          liveRegion: true,
+          child: Text(
+            readingDictErrorLabel(l, kind),
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        );
+        button = KDownloadButton(
+          icon: KIcons.refresh,
+          tooltip: l.downloadRetry(title),
+          onPressed: () => catalog.download(lang),
+        );
+    }
     return SetupRowFrame(
       leading: const Icon(KIcons.dictionary),
       title: Text(title),
-      subtitle: Text(
-        description,
-        style: status is DictError
-            ? TextStyle(color: Theme.of(context).colorScheme.error)
-            : null,
+      subtitle: description,
+      contentPadding: const EdgeInsets.fromLTRB(
+        KSpace.x4,
+        KSpace.x2,
+        KSpace.x2,
+        KSpace.x2,
       ),
-      trailing: status is DictDownloading
-          ? null
-          : FilledButton.tonal(
-              onPressed: () =>
-                  ready ? catalog.remove(lang) : catalog.download(lang),
-              child: Text(action, semanticsLabel: '$action $title'),
-            ),
+      trailing: button,
     );
   }
 }

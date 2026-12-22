@@ -14,7 +14,7 @@ class FakeDictCatalog implements DictCatalog {
   Stream<DictStatus> watch(ReadingLang lang) => Stream.value(statusOf(lang));
 
   @override
-  Future<void> download(ReadingLang lang) async {}
+  Future<bool> download(ReadingLang lang) async => false;
 
   @override
   Future<void> cancel(ReadingLang lang) async {}

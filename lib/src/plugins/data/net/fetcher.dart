@@ -21,7 +21,8 @@ const dictionaryTotalTimeout = Duration(minutes: 30);
 const defaultUserAgent = 'Hilody (+https://github.com/hilody/hilody)';
 
 /// The only way the plugin feature reaches the network: GET of a catalog, a
-/// plugin zip or an icon. It sends no user data and uses no credentials.
+/// plugin zip or an icon; reading dictionaries and catalog fonts come the
+/// same way. It sends no user data and uses no credentials.
 ///
 /// Every call builds a fresh `HttpClient` and every connection is pinned: the
 /// host is resolved once, every resolved address is judged by [judgeAddress]
@@ -32,10 +33,10 @@ const defaultUserAgent = 'Hilody (+https://github.com/hilody/hilody)';
 /// narrows to public once any hop is public, so neither a public catalog nor
 /// a public host in the middle of a chain can redirect into the local
 /// network. Each hop uses a new connection, so no keep-alive socket can skip
-/// the check. The whole call (all hops) is limited to [totalTimeout], or for a
-/// dictionary to [dictionaryIdleTimeout] without a byte and
-/// [dictionaryTotalTimeout] in all; the timeout, like a cancel, destroys the
-/// sockets. Proxies are never used.
+/// the check. The whole call (all hops) is limited to [totalTimeout], or under
+/// [NetPolicy.dictionary] (dictionaries, fonts) to [dictionaryIdleTimeout]
+/// without a byte and [dictionaryTotalTimeout] in all; the timeout, like a
+/// cancel, destroys the sockets. Proxies are never used.
 ///
 /// Nothing is thrown: every error is a [FetchFailure].
 class HttpFetcher {

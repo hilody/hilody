@@ -25,7 +25,7 @@ class InstalledCatalogFonts extends Notifier<Set<String>> {
     if (ref.read(activeFontIdProvider) == id) {
       throw StateError('"$id" is the font in use');
     }
-    if (ref.read(fontDownloadsProvider).contains(id)) {
+    if (ref.read(fontDownloadsProvider).running.containsKey(id)) {
       throw StateError('"$id" is downloading');
     }
     try {

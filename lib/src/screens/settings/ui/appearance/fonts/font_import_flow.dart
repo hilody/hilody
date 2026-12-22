@@ -32,6 +32,11 @@ Future<void> importCustomFont(BuildContext context, WidgetRef ref) async {
     withMimeTypes: defaultTargetPlatform == TargetPlatform.android,
   );
 
+  // The app may close while a dialog, the file or the import is awaited.
+  void tell(String message) {
+    if (messenger.mounted) showAppSnackBarOn(messenger, message);
+  }
+
   final agreed = await confirmAction(
     context,
     title: l10n.fontsImportTitle,
@@ -45,12 +50,12 @@ Future<void> importCustomFont(BuildContext context, WidgetRef ref) async {
     doc = await picker.openDocument(filter);
   } on DocumentPickerException catch (e) {
     _log.warning('Font picker failed', e);
-    showAppSnackBarOn(messenger, l10n.fontsImportInvalid);
+    tell(l10n.fontsImportInvalid);
     return;
   }
   if (doc == null) return;
   if (!filter.matchesName(doc.name)) {
-    showAppSnackBarOn(messenger, l10n.fontsImportInvalid);
+    tell(l10n.fontsImportInvalid);
     return;
   }
 
@@ -60,8 +65,7 @@ Future<void> importCustomFont(BuildContext context, WidgetRef ref) async {
     case Ok(:final value):
       bytes = value;
     case Err(:final error):
-      showAppSnackBarOn(
-        messenger,
+      tell(
         error == DocumentError.tooLarge
             ? l10n.fontsImportTooLarge
             : l10n.fontsImportInvalid,
@@ -71,11 +75,10 @@ Future<void> importCustomFont(BuildContext context, WidgetRef ref) async {
 
   try {
     final font = await fonts.importFromBytes(doc.name, bytes);
-    showAppSnackBarOn(messenger, l10n.fontsImported(font.label));
+    tell(l10n.fontsImported(font.label));
   } on CustomFontException catch (e) {
     _log.info('Import of "${doc.name}" refused: $e');
-    showAppSnackBarOn(
-      messenger,
+    tell(
       e.error == CustomFontError.tooLarge
           ? l10n.fontsImportTooLarge
           : l10n.fontsImportInvalid,
@@ -108,7 +111,10 @@ Future<void> deleteCustomFont(
     return;
   } on FontDeleteException catch (e) {
     _log.warning('Delete of "${font.id}" failed: $e');
+    if (!messenger.mounted) return;
+    showAppSnackBarOn(messenger, l10n.fontsDeleteFailed(font.label));
     return;
   }
+  if (!messenger.mounted) return;
   showAppSnackBarOn(messenger, l10n.fontsRemoved);
 }

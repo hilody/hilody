@@ -1285,21 +1285,17 @@
   "lyricsReadingDictHint": "Japanese and Chinese characters need a one-time dictionary download for on-device transliteration. Korean and kana need no dictionary. Download one when Japanese or Chinese lyrics lack transliteration. Hilody prompts you once on the lyrics screen. If you dismiss it, download here when needed.",
   "lyricsReadingDictJa": "Japanese dictionary",
   "lyricsReadingDictZh": "Chinese dictionary",
-  "lyricsReadingDictMissing": "Not downloaded",
-  "lyricsReadingDictEstimate": "about {size}",
-  "@lyricsReadingDictEstimate": {
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsReadingDictKana": "only kana can be transliterated",
   "lyricsReadingDictChinese": "Chinese lyrics have no transliteration",
-  "lyricsReadingDictBusy": "Downloading…",
+  "lyricsReadingDictPromptWaiting": "Waiting to download the {lang, select, ja{Japanese} other{Chinese}} dictionary…",
+  "@lyricsReadingDictPromptWaiting": {"placeholders": {"lang": {"type": "String"}}},
+  "lyricsReadingDictPromptRunning": "Downloading the {lang, select, ja{Japanese} other{Chinese}} dictionary {percent} %",
+  "@lyricsReadingDictPromptRunning": {"placeholders": {"lang": {"type": "String"}, "percent": {"type": "int"}}},
+  "lyricsReadingDictPromptInstalling": "Installing the {lang, select, ja{Japanese} other{Chinese}} dictionary…",
+  "@lyricsReadingDictPromptInstalling": {"placeholders": {"lang": {"type": "String"}}},
+  "lyricsReadingDictPromptNetworkError": "Couldn't download the dictionary. Check your network and try again.",
   "lyricsReadingDictReady": "Downloaded",
   "lyricsReadingDictError": "Dictionary unavailable. Try downloading again.",
-  "lyricsReadingDictNetworkError": "Download failed. Check your network and try again.",
   "lyricsReadingClear": "Clear saved transliterations",
   "lyricsReadingClearDesc": "On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics. The AI plugin has to be asked again for its own.",
   "lyricsReadingClearTitle": "Clear transliterations?",

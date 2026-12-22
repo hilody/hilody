@@ -1,3 +1,4 @@
+import '../../foundation/async/download_progress.dart';
 import 'romanizer.dart';
 
 /// Reason a dictionary download, verification, or load failed.
@@ -39,10 +40,9 @@ final class DictNotDownloaded extends DictStatus {
 
 /// Dictionary is currently downloading or unpacking.
 final class DictDownloading extends DictStatus {
-  const DictDownloading({this.progress});
+  const DictDownloading([this.progress = const DownloadProgress.waiting()]);
 
-  /// Completion fraction in `0.0..1.0`, or `null` when indeterminate.
-  final double? progress;
+  final DownloadProgress progress;
 
   @override
   bool operator ==(Object other) =>
@@ -52,7 +52,8 @@ final class DictDownloading extends DictStatus {
   int get hashCode => Object.hash(DictDownloading, progress);
 
   @override
-  String toString() => 'DictDownloading(progress: $progress)';
+  String toString() =>
+      'DictDownloading(${progress.stage.name} ${progress.received})';
 }
 
 /// Dictionary is installed on disk and ready to load.
@@ -107,8 +108,9 @@ abstract interface class DictCatalog {
   /// Stream of status updates for [lang]'s dictionary.
   Stream<DictStatus> watch(ReadingLang lang);
 
-  /// Downloads and installs the dictionary for [lang].
-  Future<void> download(ReadingLang lang);
+  /// Downloads and installs the dictionary for [lang]. True when it was
+  /// cancelled, so the state it left behind is not a new failure.
+  Future<bool> download(ReadingLang lang);
 
   /// Cancels an active download for [lang], if any.
   Future<void> cancel(ReadingLang lang);

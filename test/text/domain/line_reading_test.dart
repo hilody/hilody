@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/text/domain/dict_status.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/reading_segment.dart';
@@ -215,7 +216,7 @@ void main() {
       () {
         const statuses = <DictStatus>[
           DictNotDownloaded(estimatedSizeBytes: 10000),
-          DictDownloading(progress: 0.4),
+          DictDownloading(DownloadProgress.downloading(4, 10)),
           DictDownloaded(sizeBytes: 12345, version: 'v1'),
           DictError(DictErrorKind.checksum),
         ];
@@ -224,7 +225,7 @@ void main() {
             switch (s) {
               DictNotDownloaded(:final estimatedSizeBytes) =>
                 'none:$estimatedSizeBytes',
-              DictDownloading(:final progress) => 'dl:$progress',
+              DictDownloading(:final progress) => 'dl:${progress.fraction}',
               DictDownloaded(:final sizeBytes, :final version) =>
                 'ok:$sizeBytes:$version',
               DictError(:final kind) => 'err:${kind.name}',
