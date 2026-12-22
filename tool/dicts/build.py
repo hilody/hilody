@@ -65,6 +65,10 @@ SOURCES = {
         _OPENCC + "data/dictionary/TSPhrases.txt",
         "1b1e60a3d50492bc088bcd4372152570b5f0ccbe2ded0b66c90b6b8eeb5f849f",
     ),
+    "TWVariantsRevPhrases.txt": (
+        _OPENCC + "data/dictionary/TWVariantsRevPhrases.txt",
+        "222cb0ad3088bedf95ebafb7e21ac15a8290c0b591731d654499a2db7308e536",
+    ),
     "OpenCC-LICENSE": (
         _OPENCC + "LICENSE",
         "b534e465949558eec2597b04f5092b5e161236a68dfbfd04d547592ac3964308",
@@ -215,6 +219,33 @@ def opencc_table(path, keep_identity):
     return out
 
 
+# Taiwan writes the particle 着 as 著, so ts_chars maps 著 to 着 and these words
+# keep 著 (zhù). The scan is greedy from the left: a phrase starting with 著
+# would also take 看著白雲 or 拿著書, so those OpenCC entries are dropped, and a
+# suffix word that is common as verb + 著 (夾雜著) is not listed.
+ZHU_DROPPED = {"著白", "著書", "著於", "著式", "著志"}
+ZHU_EXTRA = (
+    "原著 土著 專著 論著 編著 譯著 遺著 拙著 撰著 卓著 彰著 新著 見微知著 彰明較著 著書立說"
+).split()
+# Longer than a protected word, so the particle wins.
+ZHE_OVERRIDES = "著名字 議論著 翻譯著 合著眼 合著雙眼".split()
+
+
+def zhu_phrases(tw_rev, ts_chars, ts_phrases):
+    """Phrase entries around 著, keyed in both scripts. Values are simplified
+    here because the engine converts in one pass."""
+    def simplified(word):
+        return ts_phrases.get(word) or "".join(ts_chars.get(c, c) for c in word)
+
+    words = {k: v for k, v in tw_rev.items() if "著" in k and k not in ZHU_DROPPED}
+    words.update((w, w) for w in ZHU_EXTRA)
+    words.update((w, w.replace("著", "着")) for w in ZHE_OVERRIDES)
+    out = {}
+    for key, value in words.items():
+        out[key] = out[simplified(key)] = simplified(value)
+    return out
+
+
 def write_csv(path, rows):
     with open(path, "w", encoding="utf-8", newline="") as f:
         csv.writer(f, lineterminator="\n").writerows(rows)
@@ -265,6 +296,16 @@ def package(dict_dir, out, dict_id, language, licence):
     return entry
 
 
+def utf8_notice(notice):
+    """COPYING ends in two stray bytes; the app reads the notice as UTF-8."""
+    notice = notice.replace(b"\xf7\xf7", b"")
+    try:
+        notice.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise BuildError(f"mecab-ipadic COPYING is not UTF-8: {error}") from None
+    return notice
+
+
 def build_ja(out, cache):
     archive = source("mecab-ipadic-2.7.0-20250920.tar.gz", cache)
     with tempfile.TemporaryDirectory() as tmp:
@@ -283,6 +324,7 @@ def build_ja(out, cache):
                     (src / name).write_bytes(tar.extractfile(member).read())
         if notice is None:
             raise BuildError("mecab-ipadic has no COPYING")
+        notice = utf8_notice(notice)
         (src / "metadata.json").write_bytes((HERE / "ipadic-metadata.json").read_bytes())
         mkdict(src, built)
         (built / "NOTICE.txt").write_bytes(notice)
@@ -295,6 +337,11 @@ def zh_data(cache):
     chars = char_pinyin(source("pinyin.txt", cache))
     ts_chars = opencc_table(source("TSCharacters.txt", cache), False)
     ts_phrases = opencc_table(source("TSPhrases.txt", cache), True)
+    # 嗰 would become 𠮶, which has no reading.
+    ts_chars = {k: v for k, v in ts_chars.items() if v in chars or k not in chars}
+    tw_rev = opencc_table(source("TWVariantsRevPhrases.txt", cache), True)
+    ts_phrases.update(zhu_phrases(tw_rev, ts_chars, ts_phrases))
+    ts_chars["著"] = "着"
     return jieba, phrases, chars, ts_chars, ts_phrases
 
 
@@ -323,16 +370,27 @@ def build_zh(out, cache):
         return package(built, out, "zh-jieba", "zh", "MIT AND Apache-2.0")
 
 
+def catalog_entry(out, dict_id):
+    """The entry of a pack whose zip is beside it and still matches."""
+    path = out / f"{dict_id}.json"
+    if not path.exists():
+        raise BuildError(f"no {dict_id} pack in {out}: the catalog needs every pack")
+    entry = json.loads(path.read_bytes())
+    zipped = out / entry["url"].rsplit("/", 1)[1]
+    if not zipped.is_file():
+        raise BuildError(f"missing {zipped}")
+    if zipped.stat().st_size != entry["sizeBytes"] or sha256(zipped) != entry["sha256"]:
+        raise BuildError(f"{zipped} does not match {path}")
+    return entry
+
+
 def build_catalog(out, sequence):
     if sequence <= 0:
         raise BuildError("--sequence must be a positive integer")
     target = out / "dicts.json"
     if target.exists() and json.loads(target.read_bytes())["sequence"] >= sequence:
         raise BuildError(f"--sequence must be above the one in {target}")
-    entries = [json.loads((out / f"{i}.json").read_bytes())
-               for i in ("ja-ipadic", "zh-jieba") if (out / f"{i}.json").exists()]
-    if not entries:
-        raise BuildError(f"no packs in {out}")
+    entries = [catalog_entry(out, i) for i in ("ja-ipadic", "zh-jieba")]
     catalog = {"version": 1, "sequence": sequence, "dicts": entries}
     # A signature of the previous bytes must not survive.
     (out / "dicts.json.sig").unlink(missing_ok=True)

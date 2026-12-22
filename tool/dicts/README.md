@@ -12,6 +12,9 @@ tool/dicts/build.py catalog --out "$OUT" --sequence 1   # higher at every releas
 tool/dicts/sign.sh <private key file> "$OUT/dicts.json"  # the key holder only
 ```
 
+`catalog` needs both packs, with zips that match their entries. `sign.sh`
+refuses a key other than the one the app pins.
+
 Upload the two zips, `dicts.json` and `dicts.json.sig` to the `dicts-v1`
 release of `hilody/hilody`. Zip names carry their hash: keep old ones for apps
 that still hold an older catalog. The same sources, tool and zlib give the same
