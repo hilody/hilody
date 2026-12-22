@@ -259,10 +259,21 @@ script and `AiReadingStore`.
   nothing.
 - **When.** Only while the lyrics are open: `LyricsBody` (mobile lyrics screen,
   desktop lyrics column) and the translate modal mark the track
-  (`watchLyricsOpen`; a hidden subtree marks nothing). The sung line, the
-  lyrics card and Song info only read what is saved. Closing drops the unsent
-  chunks. A re-run or retry the user asked for runs to its end. A failure does
-  not retry by itself (a saved plugin config does, while open).
+  (`watchLyricsOpen`; a hidden subtree marks nothing, a popped route lets go at
+  the pop). The sung line, the lyrics card and Song info only read what is
+  saved. An app that is `hidden`, `paused` or `detached` has nothing open
+  (`inactive`, such as a window without focus, still counts); coming back sends
+  only the missing lines. Limit: on Wayland a minimised window may not be
+  reported to the app, so it then still counts as shown. A re-run or retry the
+  user pressed runs to its end; once it ends it gives no further right. A
+  failure does not retry by itself (a saved plugin config does, while open).
+- **One gate.** `ReadingJobsNotifier` answers from the state of the moment, at
+  the start of a job, before each chunk, once a slot is held and on an automatic
+  retry: the open lyrics of a track ask for exactly this job, with every input
+  loaded (not loading again, no error), or the user pressed it, it still runs
+  and its plugin is still the chosen install. The runner also refuses another
+  install than the planned one (`expectedInstalledAt`). Reinstalling a plugin
+  drops the old install's job and failure.
 - **What.** The unique lines of the song's own language, bracketed readings
   taken out; lines holding both kana and Hangul are left to the engine; no
   title or artist. Nothing for reading off, the style "off", or a `yue` tag of
@@ -272,7 +283,9 @@ script and `AiReadingStore`.
   is a line answered unusably and is not asked again; a value that does not
   decode is dropped and asked again. A saved reading made with another model or
   plugin version reads as differing (style and note are translation's).
-  Clearing the reading cache leaves the open lyrics as shown.
+  Clearing the reading cache leaves the open lyrics as shown: a run keeps the
+  lines it already has, and a complete reading only reads as differing after a
+  model change or update until the lyrics are closed.
 
 ## Offline reading dictionaries
 

@@ -150,8 +150,9 @@ output reader); the default is `TranslateScript`. `RomanizeScript`
 ([plugin-host-api.md](plugin-host-api.md#romanize-scripts)) runs on the same
 jobs, chunking, retries and cancellation: its `texts` hold one JSON reading per
 line (`''` for an unusable one), and `PluginTranslationServices(reading: true)`
-reads the `romanize` block and compares only model and plugin version. It has no
-cache table, state or UI yet.
+reads the `romanize` block and compares only model and plugin version. Its cache,
+state and rules for when lyrics are sent are in
+[lyrics.md](lyrics.md#ai-plugin-readings); it has no settings UI yet.
 
 Behaviour of the engine, for both scripts:
 
