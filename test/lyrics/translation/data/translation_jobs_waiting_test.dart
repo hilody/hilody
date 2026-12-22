@@ -13,6 +13,7 @@ import '../../../plugins/data/install_test_support.dart';
 import '../../../plugins/domain/plugin_test_support.dart';
 import '../../../plugins/run/support/fake_plugin_engine.dart';
 import '../../../plugins/run/support/runner_support.dart';
+import '../../../support/async_settle.dart';
 
 /// A job whose run is still waiting for a runtime slot, against the real
 /// runner.
@@ -61,9 +62,6 @@ void main() {
     await h.dispose();
   });
 
-  Future<void> settle() =>
-      Future<void>.delayed(const Duration(milliseconds: 200));
-
   void answer() =>
       running.last.complete(FakePluginEngine.okResult('[{"text":"T:a"}]'));
 
@@ -78,10 +76,9 @@ void main() {
       final blocker = r.runner.run(
         runRequest(installId: id, script: 'translate'),
       );
-      await settle();
+      await until(() => running.length == 1);
       jobs.request(key, const JobRequest(lines: ['a']), view);
-      await settle();
-      expect(running, hasLength(1));
+      await until(() => r.admission.waiting == 1);
       drop();
       answer();
       await blocker;
@@ -96,8 +93,7 @@ void main() {
     'a view that leaves after the run started still gets it saved',
     () async {
       jobs.request(key, const JobRequest(lines: ['a']), view);
-      await settle();
-      expect(running, hasLength(1));
+      await until(() => running.length == 1);
       jobs.release(key, view);
       answer();
       await jobs.whenIdle();

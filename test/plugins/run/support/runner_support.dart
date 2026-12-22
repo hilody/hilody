@@ -73,6 +73,7 @@ class RunnerHarness {
   }) : engine = engine ?? FakePluginEngine(),
        handler = handler ?? RecordingFetchHandler(),
        pauses = PluginPauses(),
+       admission = RunAdmission(slots: slots),
        streamAdmission = streamAdmission ?? RunAdmission(slots: 1) {
     runner = PluginRunner(
       engine: this.engine,
@@ -90,7 +91,7 @@ class RunnerHarness {
         storage: storage ?? h.storage,
         clock: clock,
       ),
-      admission: RunAdmission(slots: slots),
+      admission: admission,
       streamAdmission: this.streamAdmission,
       streamHandler: streamHandler ?? FakeStreamHandler(),
       streamTables: (cancel) {
@@ -110,6 +111,7 @@ class RunnerHarness {
   final FakePluginEngine engine;
   final RecordingFetchHandler handler;
   final PluginPauses pauses;
+  final RunAdmission admission;
   final RunAdmission streamAdmission;
 
   /// The stream table of every streaming dispatch, in order.
