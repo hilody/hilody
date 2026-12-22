@@ -36,6 +36,26 @@ class ReadingPrefsStore {
             ),
           );
 
+  /// Applies [change] to the stored override of [id] in one transaction, so
+  /// two quick edits cannot undo each other. Returns `false` when not saved.
+  Future<bool> update(
+    TrackId id,
+    TrackReadingOverride Function(TrackReadingOverride current) change, {
+    required int now,
+  }) async {
+    try {
+      return await _db.transaction(() async {
+        final row = await (_db.select(
+          _db.trackReadingPrefs,
+        )..where((t) => t.trackId.equals(id.value))).getSingleOrNull();
+        return setOverride(id, change(_fromRow(row)), now: now);
+      });
+    } on Object catch (e) {
+      _log.warning('Reading pref update failed: ${e.runtimeType}');
+      return false;
+    }
+  }
+
   /// Persists [override] for [id]; an empty override removes the row.
   /// Throws [ArgumentError] for an unknown non-null [TrackReadingOverride.style].
   /// Returns `false` if the database rejects the write (logged, type only).
@@ -77,7 +97,8 @@ class ReadingPrefsStore {
     if (row == null) return TrackReadingOverride.empty;
     return TrackReadingOverride(
       enabled: row.enabled,
-      style: row.style,
+      // A name this build does not know would make every later write throw.
+      style: readingStyleNames.contains(row.style) ? row.style : null,
       source: _parseSource(row.source),
     );
   }

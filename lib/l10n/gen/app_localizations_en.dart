@@ -8556,20 +8556,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslateDisplayReplace => 'Replace line';
 
   @override
-  String lyricsTranslateBy(String by) {
-    return 'Translated by $by';
-  }
-
-  @override
-  String lyricsTranslateByPartial(String by, int done, int total) {
-    return 'Translated by $by · $done/$total lines only';
-  }
-
-  @override
-  String get lyricsTranslateRedoing =>
-      'Translating again, the old translation stays';
-
-  @override
   String get lyricsTranslateRetranslate => 'Translate again';
 
   @override
@@ -8628,14 +8614,58 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslatePhoneticSection => 'Transliteration';
 
   @override
-  String get lyricsTranslatePhoneticTitle => 'Furigana, Romaji';
+  String get lyricsTranslatePhoneticLanguageHint => 'Language of the lyrics';
 
   @override
-  String get lyricsTranslatePhoneticDesc =>
-      'Transliteration of Japanese, Chinese and Korean lyrics';
+  String get lyricsTranslatePhoneticForSong => 'Transliteration for this song';
 
   @override
-  String get lyricsTranslateSoonTag => 'Coming soon';
+  String get lyricsTranslatePhoneticBothShort => 'Furigana + Romaji';
+
+  @override
+  String get lyricsTranslatePhoneticFuriganaShort => 'Furigana';
+
+  @override
+  String get lyricsTranslatePhoneticRomajiShort => 'Romaji';
+
+  @override
+  String get lyricsTranslatePhoneticPinyinBothShort => 'Above and below';
+
+  @override
+  String get lyricsTranslatePhoneticOnDevice => 'On device';
+
+  @override
+  String get lyricsTranslatePhoneticOff => 'Transliteration is off';
+
+  @override
+  String get lyricsTranslatePhoneticOffDesc =>
+      'Turn it on again in Settings › Lyrics › Transliteration';
+
+  @override
+  String get lyricsTranslatePhoneticGlobal => 'Default for every song';
+
+  @override
+  String lyricsTranslatePhoneticPerSong(String value) {
+    return 'This song only · default: $value';
+  }
+
+  @override
+  String get lyricsTranslatePhoneticStyleTitle => 'Transliteration style';
+
+  @override
+  String get lyricsTranslatePhoneticSourceTitle => 'Transliteration source';
+
+  @override
+  String get lyricsTranslatePhoneticReset => 'Use the default for this song';
+
+  @override
+  String lyricsTranslatePhoneticResetDesc(String value) {
+    return 'Back to $value';
+  }
+
+  @override
+  String get lyricsTranslatePhoneticSaveFailed =>
+      'Could not save transliteration choice';
 
   @override
   String get lyricsTranslateWorking => 'Translating…';

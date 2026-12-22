@@ -160,6 +160,10 @@ and `PluginKind.aiTranslate`).
   `translationCreditText` (`lib/src/lyrics/ui/translation/translation_credit.dart`)
   only when `translatedTrack != null` (when translation is off it watches
   nothing).
+- **Translate again in the modal (`translate_service_row.dart`):** the preview
+  holds lyrics only. ↻ sits on the service row while a whole translation of
+  the chosen service is shown (not for another service's copy or a half-done
+  run), and is a spinner while that runs in the background.
 - **Passive entry-point invariant (`shown_translation.dart`, `translate_entry_state.dart`):**
   `TranslateButton`, `TranslatePill`, and `MenuItemId.translate` watch
   `translateEntryProvider`, which reads the passive board
@@ -181,3 +185,19 @@ and `PluginKind.aiTranslate`).
 - **Free vs Pro:** Per-track target language (`track_translation_prefs`) and
   global AI model/style/note tuning are public. Per-song translation note and
   per-song service override remain in `hilody-pro`.
+
+### Transliteration in the Translate lyrics modal
+
+The Transliteration block (`translate_phonetic_row.dart`, sub-pages in
+`translate_phonetic_pages.dart`) is shown for lyrics detected as Japanese,
+Chinese or Korean, whether or not they were ever translated. It has this song's
+switch and style, then the source row while the switch is on. The preview shows
+the reading of its line in that style; the song's script locale is set on the
+lyric text only. With transliteration off globally, one row links to Settings ›
+Lyrics › Transliteration.
+
+Per-song choices are written through `ReadingCommands`, which changes only the
+part the user touched, inside one transaction. Turning the switch on while the
+style of every song is "off" also stores the language's default style.
+Option names live in `ui/reading/reading_names.dart`, shared with the settings
+page.

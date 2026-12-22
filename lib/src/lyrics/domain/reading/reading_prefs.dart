@@ -205,7 +205,8 @@ class TrackReadingOverride {
     }
 
     return ReadingPrefs(
-      enabled: enabled ?? global.enabled,
+      // Off in Settings is off for every song; a song can only opt out.
+      enabled: global.enabled && (enabled ?? true),
       jaStyle: ja,
       zhStyle: zh,
       koStyle: ko,
