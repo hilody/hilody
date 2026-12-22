@@ -94,6 +94,35 @@ void main() {
     );
   });
 
+  testWidgets('a popped page closes the lyrics before it has left', (
+    tester,
+  ) async {
+    final host = LyricsUiHost(lyrics: LyricsShown(lyrics), line: 0);
+    await host.pump(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const Scaffold(
+                body: LyricsBody(surface: KLyricsSurface.screen),
+              ),
+            ),
+          ),
+          child: const Text('open'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(host.container.read(openLyricsProvider), {id});
+    tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(find.byType(LyricsBody), findsOneWidget);
+    expect(host.container.read(openLyricsProvider), isEmpty);
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('closing the lyrics screen closes the lyrics', (tester) async {
     final host = LyricsUiHost(lyrics: LyricsShown(lyrics), line: 0);
     final shown = ValueNotifier(true);

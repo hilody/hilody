@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
@@ -9,9 +10,11 @@ import 'package:hilody/src/lyrics/state/reading/open_lyrics.dart';
 import 'package:hilody/src/lyrics/state/reading/reading_commands.dart';
 import 'package:hilody/src/lyrics/state/reading/reading_prefs_provider.dart';
 import 'package:hilody/src/lyrics/state/reading/reading_settings.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/plugins/domain/run/run_outcome.dart';
+import 'package:hilody/src/plugins/state/plugin_page_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_store_providers.dart';
 
 import '../../support/ai_reading_harness.dart';
@@ -150,6 +153,167 @@ void main() {
     });
   });
 
+  group('the send is asked for again at the last moment', () {
+    void app(List<AppLifecycleState> states) => states.forEach(
+      TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged,
+    );
+    const hidden = [AppLifecycleState.inactive, AppLifecycleState.hidden];
+    const shown = [AppLifecycleState.inactive, AppLifecycleState.resumed];
+    tearDown(() => TestWidgetsFlutterBinding.instance.resetInternalState());
+
+    late AiPluginChoice small;
+    late HandRuns hand;
+
+    /// The first of two chunks is in flight.
+    Future<(ProviderSubscription<TranslationView>, ProviderSubscription<void>)>
+    inFlight() async {
+      small = await t.install(3, maxLines: 10);
+      await t.useAi(small);
+      t.show(id, _long);
+      hand = HandRuns();
+      t.h.runner.on(small.installId, 'romanize', hand.call);
+      final sub = watch();
+      final view = t.open(id);
+      await t.run();
+      return (sub, view);
+    }
+
+    test('a hidden app sends no further chunk; back, only what is missing '
+        'goes', () async {
+      final (sub, _) = await inFlight();
+      app(hidden);
+      await t.settle();
+      hand.answer(romanized);
+      await t.run();
+      expect(t.runs, hasLength(1));
+      app(shown);
+      await t.run();
+      hand.answer(romanized);
+      await t.run();
+      expect(t.runs.map(sentLines), [_long.sublist(0, 10), _long.sublist(10)]);
+      expect(sub.read().map.keys, _long);
+    });
+
+    test('a window without focus still counts as open', () async {
+      app([AppLifecycleState.inactive]);
+      watch();
+      t.open(id);
+      await t.run();
+      expect(t.runs, hasLength(1));
+    });
+
+    test('a song that comes up while the app is hidden is not sent', () async {
+      app(hidden);
+      await expectNoRun();
+    });
+
+    for (final change in ['hidden', 'on another plugin', 'closed']) {
+      test('the run in hand is not wanted the moment it is $change', () async {
+        final (_, view) = await inFlight();
+        final wanted = t.runs.single.stillWanted!;
+        expect(wanted(), isTrue);
+        switch (change) {
+          case 'hidden':
+            app(hidden);
+          case 'on another plugin':
+            await t.c.read(readingAiPluginProvider.notifier).set(plugin);
+          default:
+            view.close();
+            await t.settle();
+        }
+        expect(wanted(), isFalse);
+      });
+    }
+
+    test('a re-run that failed has no right left: a saved config asks '
+        'nothing once the lyrics closed', () async {
+      final sub = watch();
+      final view = t.open(id);
+      await t.run();
+      final hand = HandRuns();
+      t.h.runner.on(plugin.installId, 'romanize', hand.call);
+      t.c.read(readingCommandsProvider).rerun(id);
+      await t.settle();
+      view.close();
+      await t.settle();
+      hand.answer((_) => const RunOk('not json'));
+      await t.settle();
+      t.h.runner.on(plugin.installId, 'romanize', (r, _) => romanized(r));
+      await t.c
+          .read(pluginConfigStoreProvider)
+          .addCustomChoice(plugin.installId, 'model', 'm2');
+      await t.run();
+      expect(t.runs, hasLength(2));
+      expect(sub.read().map.keys, _lines);
+    });
+
+    test('a retry the user asked for finishes though the lyrics close', () async {
+      final (_, view) = await inFlight();
+      hand.answer((_) => const RunOk('not json'));
+      await t.settle();
+      t.c.read(trackAiReadingProvider(id).notifier).retry();
+      await t.settle();
+      view.close();
+      await t.settle();
+      hand.answer(romanized);
+      await t.settle();
+      hand.answer(romanized);
+      await t.settle();
+      expect(t.runs, hasLength(3));
+    });
+  });
+
+  for (final input in ['the choices of the song', 'the plugin list']) {
+    test('$input loading again over old data sends nothing', () async {
+      await t.dispose();
+      var held = false;
+      t = AiReadingHarness(
+        extra: [
+          if (input == 'the plugin list')
+            installedPluginsProvider.overrideWith(
+              (ref) => held
+                  ? const Stream.empty()
+                  : ref.watch(pluginRowsProvider).watchLive(),
+            )
+          else
+            trackReadingOverrideProvider.overrideWith(
+              (ref, id) => held
+                  ? const Stream.empty()
+                  : ref.watch(readingPrefsStoreProvider).watch(id),
+            ),
+        ],
+      );
+      await t.useAi(await t.install(1));
+      id = await t.song('a.flac', _lines);
+      watch();
+      t.open(id);
+      await t.settle();
+      held = true;
+      t.c.invalidate(
+        input == 'the plugin list'
+            ? installedPluginsProvider
+            : trackReadingOverrideProvider,
+      );
+      await t.run();
+      expect(t.runs, isEmpty);
+    });
+  }
+
+  test('kana only, the language tag of the song not read yet', () async {
+    await t.dispose();
+    t = AiReadingHarness(
+      extra: [
+        lyricsFactsProvider.overrideWith((ref, id) => const Stream.empty()),
+      ],
+    );
+    await t.useAi(await t.install(1));
+    id = await t.song('k.flac', ['かな']);
+    watch();
+    t.open(id);
+    await t.run();
+    expect(t.runs, isEmpty);
+  });
+
   group('a run', () {
     test(
       'open lyrics show loading at once and run after the debounce',
@@ -205,7 +369,7 @@ void main() {
       addTearDown(later.dispose);
       later.read(lyricsBoxProvider.notifier).show(id, _lines);
       final sub = later.listen(trackAiReadingProvider(id), (_, _) {});
-      later.listen(lyricsOpenMarkProvider(id), (_, _) {});
+      later.listen(lyricsOpenMarkProvider((id, null)), (_, _) {});
       await t.run();
       expect(sub.read().map.keys, _lines);
       expect(t.runs, hasLength(1));

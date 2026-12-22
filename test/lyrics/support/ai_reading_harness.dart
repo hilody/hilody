@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
-import 'package:flutter_test/flutter_test.dart' show pumpEventQueue;
+import 'package:flutter_test/flutter_test.dart' show TestWidgetsFlutterBinding, pumpEventQueue;
 import 'package:hilody/src/database/app_database.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
@@ -46,6 +46,8 @@ class AiReadingHarness {
     List<Override> extra = const [],
     bool dictionaries = false,
   }) {
+    // The reading follows the app lifecycle.
+    TestWidgetsFlutterBinding.ensureInitialized();
     h = LyricsHarness(
       extra: [
         trackLyricsProvider.overrideWith(
@@ -166,7 +168,7 @@ class AiReadingHarness {
 
   /// What an open lyrics view does; close the subscription to close it.
   ProviderSubscription<void> open(TrackId id) =>
-      c.listen(lyricsOpenMarkProvider(id), (_, _) {});
+      c.listen(lyricsOpenMarkProvider((id, null)), (_, _) {});
 
   Future<void> settle() async {
     for (var i = 0; i < 6; i++) {

@@ -145,7 +145,7 @@ class EngineRig {
     runner: TranslateRunner(runner, pauses, now: () => clock, script: script),
     cache: store,
     services: services,
-    mayRun: (id) => on && service == id,
+    mayRun: (key, _) => on && service == key.installId,
     now: () => clock.millisecondsSinceEpoch,
     onChange: () {
       changes++;

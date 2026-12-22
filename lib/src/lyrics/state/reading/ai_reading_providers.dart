@@ -91,7 +91,12 @@ class AiReadingPlan extends TranslationPlan {
     required super.target,
     required super.service,
     required this.installedAt,
+    this.settled = true,
   }) : super(song: const SongContext());
+
+  /// False while an input is loading again or failed: what was saved still
+  /// shows, nothing is sent.
+  final bool settled;
 
   /// Of the chosen install; null when [service] is.
   final int? installedAt;
@@ -107,10 +112,12 @@ class AiReadingPlan extends TranslationPlan {
       other.hash == hash &&
       other.target == target &&
       other.service == service &&
-      other.installedAt == installedAt;
+      other.installedAt == installedAt &&
+      other.settled == settled;
 
   @override
-  int get hashCode => Object.hash(hash, target, service, installedAt);
+  int get hashCode =>
+      Object.hash(hash, target, service, installedAt, settled);
 }
 
 /// The text the AI is asked about for [line], and the key of its answer.
@@ -135,7 +142,13 @@ final aiReadingPlanProvider = Provider.autoDispose
       // Waited for even without Han: a Cantonese song is never sent.
       final facts = ref.watch(
         lyricsFactsProvider(id)
-            .select((f) => (ready: f.hasValue, tag: f.value?.languageTag)),
+            .select(
+              (f) => (
+                ready: f.hasValue,
+                fresh: !f.isLoading && !f.hasError,
+                tag: f.value?.languageTag,
+              ),
+            ),
       );
       if (!facts.ready) return null;
       if (effectiveReadingTag(facts.tag, lyrics) == 'yue') return null;
@@ -144,16 +157,15 @@ final aiReadingPlanProvider = Provider.autoDispose
       );
       final lang = script?.detected.songLanguage;
       if (script == null || lang == null) return null;
-      final prefs = ref
-          .watch(readingPrefsProvider((id, lang.bcp47)))
-          .asData
-          ?.value;
+      final read = ref.watch(readingPrefsProvider((id, lang.bcp47)));
+      final prefs = read.value;
       if (prefs == null ||
           !prefs.isActiveFor(lang) ||
           prefs.source != ReadingSourceMode.aiPlugin) {
         return null;
       }
-      final plugins = ref.watch(readingPluginsProvider).asData?.value;
+      final listed = ref.watch(readingPluginsProvider);
+      final plugins = listed.value;
       if (plugins == null) return null;
       final lines = {
         for (final line in uniqueTrimmedLines(lyrics))
@@ -168,6 +180,12 @@ final aiReadingPlanProvider = Provider.autoDispose
         target: lang.bcp47,
         service: installed ? chosen!.installId : null,
         installedAt: installed ? chosen!.installedAt : null,
+        settled:
+            facts.fresh &&
+            !read.isLoading &&
+            !read.hasError &&
+            !listed.isLoading &&
+            !listed.hasError,
       );
     });
 
@@ -185,6 +203,34 @@ final readingServicesProvider = Provider<TranslationServices>(
 
 /// The second job engine: its own gate, so a translation never waits for it.
 class ReadingJobsNotifier extends TranslationJobsNotifier {
+  /// The runs the user asked for, and of which track.
+  final asked = <JobKey, TrackId>{};
+
+  /// The one door to a send, answered from the state of this moment: the
+  /// lyrics on screen ask for exactly this job, or the user asked for it, it
+  /// still runs and its plugin is still the chosen install.
+  bool _maySend(JobKey key, JobRequest request) {
+    AiReadingPlan? planFor(TrackId id) {
+      final plan = ref.read(aiReadingPlanProvider(id));
+      return plan != null &&
+              plan.service == key.installId &&
+              plan.installedAt == request.installedAt &&
+              plan.hash == key.hash &&
+              plan.target == key.target
+          ? plan
+          : null;
+    }
+
+    final asker = asked[key];
+    if (asker != null && state[key] is JobRunning && planFor(asker) != null) {
+      return true;
+    }
+    return ref.read(appShownProvider) &&
+        ref
+            .read(openLyricsProvider)
+            .any((id) => planFor(id)?.settled ?? false);
+  }
+
   @override
   TranslationJobs createEngine(void Function() onChange) => TranslationJobs(
     runner: TranslateRunner(
@@ -194,8 +240,7 @@ class ReadingJobsNotifier extends TranslationJobsNotifier {
     ),
     cache: ref.read(aiReadingStoreProvider),
     services: ref.read(readingServicesProvider),
-    // The plugin choice is per song: the views let go when it changes.
-    mayRun: (_) => ref.read(readingEnabledProvider),
+    mayRun: _maySend,
     keepSent: true,
     now: ref.read(lyricsClockProvider),
     onChange: onChange,
@@ -208,7 +253,7 @@ final readingJobsProvider =
     );
 
 /// The AI reading of one track. Watching it shows what is saved; a run starts
-/// only while the lyrics are open ([openLyricsProvider]) or the user asked.
+/// only while the lyrics are open and the app is shown, or the user asked.
 class TrackAiReading extends TrackTranslation {
   TrackAiReading(super.trackId);
 
@@ -219,7 +264,15 @@ class TrackAiReading extends TrackTranslation {
   /// What was shown complete since these lyrics were last closed.
   JobKey? _complete;
 
-  bool get _open => ref.read(openLyricsProvider).contains(trackId);
+  bool get _open =>
+      ref.read(appShownProvider) &&
+      ref.read(openLyricsProvider).contains(trackId);
+
+  /// The open lyrics of a fully loaded [plan] start a run by themselves.
+  bool _starts(AiReadingPlan? plan) => _open && (plan?.settled ?? false);
+
+  ReadingJobsNotifier get _jobs =>
+      ref.read(readingJobsProvider.notifier) as ReadingJobsNotifier;
 
   @override
   NotifierProvider<TranslationJobsNotifier, Map<JobKey, JobStatus>>
@@ -246,6 +299,7 @@ class TrackAiReading extends TrackTranslation {
       if (!on) _complete = null;
       refresh();
     });
+    ref.listen(appShownProvider, (_, _) => refresh());
     ref.listen(readingJobsProvider, _onRunEnd);
   }
 
@@ -267,6 +321,8 @@ class TrackAiReading extends TrackTranslation {
     if (plan == null || service == null) return;
     final key = plan.keyFor(service);
     if (ref.read(readingJobsProvider)[key] is! JobRunning) return;
+    _jobs.asked.remove(_asked);
+    _jobs.asked[key] = trackId;
     _asked = key;
     _alive ??= ref.keepAlive();
   }
@@ -277,6 +333,7 @@ class TrackAiReading extends TrackTranslation {
   ) {
     final asked = _asked;
     if (asked != null && next[asked] is! JobRunning) {
+      _jobs.asked.remove(asked);
       _asked = null;
       _alive?.close();
       _alive = null;
@@ -303,7 +360,8 @@ class TrackAiReading extends TrackTranslation {
       unawaited(_markDiffering(plan, service));
       return;
     }
-    if (_open || (_asked == key && job is JobRunning)) {
+    if (_starts(plan as AiReadingPlan) ||
+        (_asked == key && job is JobRunning)) {
       super.startJob(plan, service);
       return;
     }
@@ -341,7 +399,7 @@ class TrackAiReading extends TrackTranslation {
         installId: key.installId,
         targetLang: key.target,
       ));
-      if (!ref.mounted || _open || readPlan() != plan) return;
+      if (!ref.mounted || _starts(readPlan()) || readPlan() != plan) return;
       showOnly(
         row == null || row.lines.isEmpty
             ? TranslationView.idle

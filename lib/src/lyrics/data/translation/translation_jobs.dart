@@ -27,7 +27,7 @@ class TranslationJobs {
     required TranslateRunner runner,
     required TranslationCacheStore cache,
     required this.services,
-    required bool Function(String installId) mayRun,
+    required bool Function(JobKey key, JobRequest request) mayRun,
     required int Function() now,
     required this.onChange,
     bool keepSent = false,

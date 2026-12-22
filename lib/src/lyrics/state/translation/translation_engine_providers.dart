@@ -74,11 +74,11 @@ class TranslationJobsNotifier extends Notifier<Map<JobKey, JobStatus>> {
     onChange: onChange,
   );
 
-  /// Translation is on and [installId] is the live, chosen service. Asked
+  /// Translation is on and the job's plugin is the live, chosen service. Asked
   /// before every send, so a switch-off or a service change stops unsent work.
-  bool _mayRun(String installId) =>
+  bool _mayRun(JobKey key, JobRequest _) =>
       ref.read(translationOnProvider) &&
-      ref.read(effectiveTranslationServiceProvider).value == installId;
+      ref.read(effectiveTranslationServiceProvider).value == key.installId;
 }
 
 final translationJobsProvider =

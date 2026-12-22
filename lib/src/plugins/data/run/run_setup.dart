@@ -85,7 +85,9 @@ Future<RunSetup> prepareRun(
     );
   }
   final expected = request.expectedVersion;
-  if (expected != null && row.version != expected) {
+  final install = request.expectedInstalledAt;
+  if (expected != null && row.version != expected ||
+      install != null && row.installedAt != install) {
     return const RunSetup.refused(RunCancelled(RunCancelReason.pluginChanged));
   }
   if (request.kinds.isNotEmpty && !request.kinds.contains(row.pluginKind)) {

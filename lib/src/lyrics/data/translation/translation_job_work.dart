@@ -41,14 +41,15 @@ class TranslationJobWork {
   /// Milliseconds since the epoch.
   final int Function() now;
 
-  /// Whether translation is on and [installId] is the chosen service.
-  final bool Function(String installId) mayRun;
+  /// Whether this job may send now. Asked at its start, before each chunk,
+  /// once it holds a slot and on an automatic retry.
+  final bool Function(JobKey key, JobRequest request) mayRun;
 
   /// False once the engine is disposed: nothing is written after that.
   final bool Function() alive;
 
   bool _wanted(JobState job) =>
-      alive() && job.wanted && mayRun(job.key.installId);
+      alive() && job.wanted && mayRun(job.key, job.request);
 
   /// Runs [job]; [onProgress] gets the running status before each chunk.
   Future<JobEnd> run(JobState job, void Function(JobStatus) onProgress) async {
@@ -189,6 +190,7 @@ class TranslationJobWork {
       cancel: job.cancel,
       stillWanted: () => _wanted(job),
       version: snap.version,
+      installedAt: chosen,
     );
   }
 

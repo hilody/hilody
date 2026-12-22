@@ -36,6 +36,7 @@ class PluginRunRequest {
     this.pausesOnRateLimit = true,
     this.stillWanted,
     this.expectedVersion,
+    this.expectedInstalledAt,
   }) : logInput = logInput ?? _loggedInputScripts.contains(script);
 
   final String installId;
@@ -93,4 +94,8 @@ class PluginRunRequest {
   /// The plugin version the caller planned this run for. Another installed
   /// version ends it `RunCancelled(pluginChanged)`, nothing sent. Null: any.
   final int? expectedVersion;
+
+  /// The install it planned for: another one under the same id ends the same
+  /// way. Null: any.
+  final int? expectedInstalledAt;
 }

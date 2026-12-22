@@ -62,7 +62,7 @@ void main() {
       runner: TranslateRunner(r.runner, r.pauses),
       cache: store,
       services: PluginTranslationServices(rows: h.rows, config: h.config),
-      mayRun: (_) => on,
+      mayRun: (_, _) => on,
       now: () => 1,
       onChange: () {},
     );
@@ -173,7 +173,7 @@ void main() {
             config: h.config,
             reading: true,
           ),
-          mayRun: (_) => true,
+          mayRun: (_, _) => true,
           now: () => 1,
           onChange: () {},
         );
@@ -202,6 +202,27 @@ void main() {
       },
     );
   }
+
+  test('a reinstall while the run waits for a slot: nothing is sent', () async {
+    final blocker = r.runner.run(
+      runRequest(installId: id, script: 'translate'),
+    );
+    await until(() => running.length == 1);
+    final chosen = (await h.rows.byId(id))!.installedAt;
+    jobs.request(key, JobRequest(lines: ['a'], installedAt: chosen), view);
+    await until(() => r.admission.waiting == 1);
+    await h.rows.remove(id);
+    await r.install(
+      manifest: translateManifest(),
+      extra: {'src/translate.js': 'function execute(i) { return []; }'},
+    );
+    expect((await h.rows.byId(id))!.installedAt, isNot(chosen));
+    answer();
+    await blocker;
+    await jobs.whenIdle();
+    expect(running, hasLength(1));
+    expect(r.admission.inUse, 0);
+  });
 
   test('a translate plugin with a romanize script never runs it', () async {
     holdFirst = false;
