@@ -326,6 +326,18 @@ abstract class AppLocalizations {
   /// **'Cancel download of {name}'**
   String downloadCancel(String name);
 
+  /// No description provided for @downloadRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again: {name}'**
+  String downloadRetry(String name);
+
+  /// No description provided for @downloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed. Check your network and try again.'**
+  String get downloadFailed;
+
   /// No description provided for @scanSetupWelcomeTitle.
   ///
   /// In en, this message translates to:
@@ -15208,12 +15220,6 @@ abstract class AppLocalizations {
   /// **'Fonts'**
   String get fontsImportFileTypes;
 
-  /// Screen-reader label of the progress spinner on a font that is downloading.
-  ///
-  /// In en, this message translates to:
-  /// **'Downloading {name}'**
-  String fontsDownloading(String name);
-
   /// Title of the confirmation before deleting an imported font.
   ///
   /// In en, this message translates to:
@@ -15237,6 +15243,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Font deleted'**
   String get fontsRemoved;
+
+  /// Snack bar when a font could not be removed from disk.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the font {name}'**
+  String fontsDeleteFailed(String name);
 
   /// Name of the play context when the AI assistant starts a queue.
   ///

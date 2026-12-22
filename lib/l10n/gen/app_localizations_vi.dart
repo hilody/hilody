@@ -135,6 +135,14 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String downloadRetry(String name) {
+    return 'Thử lại $name';
+  }
+
+  @override
+  String get downloadFailed => 'Không tải được. Kiểm tra mạng rồi thử lại.';
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override
@@ -10308,11 +10316,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get fontsImportFileTypes => 'Phông chữ';
 
   @override
-  String fontsDownloading(String name) {
-    return 'Đang tải $name';
-  }
-
-  @override
   String fontsRemoveTitle(String name) {
     return 'Xoá phông “$name”?';
   }
@@ -10326,6 +10329,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get fontsRemoved => 'Đã xoá phông';
+
+  @override
+  String fontsDeleteFailed(String name) {
+    return 'Không xoá được phông $name';
+  }
 
   @override
   String get aiChatPlayContextLabel => 'Trợ lý AI';

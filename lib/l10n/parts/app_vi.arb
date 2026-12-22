@@ -46,5 +46,7 @@
   "downloadUnknown": "Đang tải…",
   "downloadRunning": "Đang tải {percent} % · {amount}",
   "downloadInstalling": "Đang cài…",
-  "downloadCancel": "Huỷ tải {name}"
+  "downloadCancel": "Huỷ tải {name}",
+  "downloadRetry": "Thử lại {name}",
+  "downloadFailed": "Không tải được. Kiểm tra mạng rồi thử lại."
 }

@@ -96,7 +96,7 @@ void main() {
     expect(find.text(l10n.fontsCustomTitle), findsOneWidget);
     await shot('02-fonts-page');
 
-    // 3. Live download of one catalog font: spinner, then delete button and
+    // 3. Live download of one catalog font: progress ring, then delete button and
     // the row in its own face.
     final download = tooltipWith(l10n.fontsDownloadTooltip(font.label));
     expect(download, findsOneWidget);
@@ -106,11 +106,11 @@ void main() {
     await app.pumpUntil(
       () =>
           find
-              .bySemanticsLabel(l10n.fontsDownloading(font.label))
+              .bySemanticsLabel(l10n.downloadCancel(font.label))
               .evaluate()
               .isNotEmpty ||
           container.read(installedCatalogFontsProvider).contains(font.id),
-      what: 'download spinner (or the font already done)',
+      what: 'download ring (or the font already done)',
       timeout: const Duration(seconds: 5),
     );
     await shot('03-downloading');

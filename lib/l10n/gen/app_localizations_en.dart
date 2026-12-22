@@ -136,6 +136,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String downloadRetry(String name) {
+    return 'Try again: $name';
+  }
+
+  @override
+  String get downloadFailed =>
+      'Download failed. Check your network and try again.';
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override
@@ -11075,11 +11084,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fontsImportFileTypes => 'Fonts';
 
   @override
-  String fontsDownloading(String name) {
-    return 'Downloading $name';
-  }
-
-  @override
   String fontsRemoveTitle(String name) {
     return 'Delete the font “$name”?';
   }
@@ -11093,6 +11097,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fontsRemoved => 'Font deleted';
+
+  @override
+  String fontsDeleteFailed(String name) {
+    return 'Couldn\'t delete the font $name';
+  }
 
   @override
   String get aiChatPlayContextLabel => 'AI assistant';

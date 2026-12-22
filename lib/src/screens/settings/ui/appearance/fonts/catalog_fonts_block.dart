@@ -9,6 +9,8 @@ import '../../../../../fonts/state/font_downloads.dart';
 import '../../../../../fonts/state/font_providers.dart';
 import '../../../../../fonts/state/font_selector.dart';
 import '../../../../../fonts/state/installed_catalog_fonts.dart';
+import '../../../../../foundation/async/download_progress.dart';
+import '../../../../../library/ui/downloads/download_status.dart';
 import 'builtin_fonts_block.dart' show fontSampleText;
 import 'catalog_font_actions.dart';
 import 'font_choice_row.dart';
@@ -27,6 +29,10 @@ class CatalogFontsBlock extends ConsumerStatefulWidget {
 }
 
 class _CatalogFontsBlockState extends ConsumerState<CatalogFontsBlock> {
+  // A downloaded row becomes tappable, which rebuilds its subtree: the key
+  // carries the button, and the keyboard focus on it, across.
+  final _buttonKeys = <String, GlobalKey>{};
+
   @override
   void initState() {
     super.initState();
@@ -46,7 +52,7 @@ class _CatalogFontsBlockState extends ConsumerState<CatalogFontsBlock> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final installed = ref.watch(installedCatalogFontsProvider);
-    final downloading = ref.watch(fontDownloadsProvider).running;
+    final downloads = ref.watch(fontDownloadsProvider);
     final activeId = ref.watch(activeFontProvider).id;
     final registrar = ref.watch(fontLoaderProvider);
     final ordered = [
@@ -67,7 +73,8 @@ class _CatalogFontsBlockState extends ConsumerState<CatalogFontsBlock> {
             font,
             have: installed.contains(font.id),
             loaded: registrar.isFamilyLoaded(font.family),
-            busy: downloading.containsKey(font.id),
+            progress: downloads.running[font.id],
+            failed: downloads.failed.contains(font.id),
             active: font.id == activeId,
           ),
       ],
@@ -79,50 +86,61 @@ class _CatalogFontsBlockState extends ConsumerState<CatalogFontsBlock> {
     CatalogFont font, {
     required bool have,
     required bool loaded,
-    required bool busy,
+    required DownloadProgress? progress,
+    required bool failed,
     required bool active,
   }) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
+    Widget? status;
     Widget? trailing;
-    if (busy) {
-      trailing = Semantics(
-        label: l10n.fontsDownloading(font.label),
+    if (progress != null) {
+      status = DownloadStatusText(progress);
+      trailing = downloadRunningButton(
+        l10n,
+        progress,
+        name: font.label,
+        onCancel: () =>
+            ref.read(fontDownloadsProvider.notifier).cancel(font.id),
+      );
+    } else if (!have && failed) {
+      status = Semantics(
         liveRegion: true,
-        child: const SizedBox.square(
-          dimension: 20,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
+        child: Text(l10n.downloadFailed, style: TextStyle(color: scheme.error)),
+      );
+      trailing = KDownloadButton(
+        icon: KIcons.refresh,
+        tooltip: l10n.downloadRetry(font.label),
+        onPressed: () => downloadCatalogFont(context, ref, font),
       );
     } else if (!have) {
-      trailing = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            font.formattedSize,
-            style: Theme.of(context).textTheme.bodySmall!
-                .copyWith(color: scheme.onSurfaceVariant),
-          ),
-          KIconButton(
-            icon: KIcons.download,
-            tooltip: l10n.fontsDownloadTooltip(font.label),
-            onPressed: () => downloadCatalogFont(context, ref, font),
-          ),
-        ],
+      status = Text(font.formattedSize, maxLines: 1);
+      trailing = KDownloadButton(
+        icon: KIcons.download,
+        tooltip: l10n.fontsDownloadTooltip(font.label),
+        onPressed: () => downloadCatalogFont(context, ref, font),
       );
     } else if (!active) {
-      trailing = KIconButton(
+      trailing = KDownloadButton(
         icon: KIcons.delete,
         tooltip: l10n.fontsDeleteTooltip(font.label),
+        emphasis: KIconEmphasis.normal,
         onPressed: () => deleteCatalogFont(context, ref, font),
       );
     }
     return FontChoiceRow(
+      key: ValueKey(font.id),
       title: font.label,
       sample: fontSampleText,
       family: have && loaded ? font.family : null,
       selected: active,
-      trailing: trailing,
+      status: status,
+      trailing: trailing == null
+          ? null
+          : KeyedSubtree(
+              key: _buttonKeys.putIfAbsent(font.id, GlobalKey.new),
+              child: trailing,
+            ),
       onTap: have && !active
           ? () => selectFont(context, ref, font.asAppFont)
           : null,

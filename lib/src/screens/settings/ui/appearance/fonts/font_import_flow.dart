@@ -108,6 +108,7 @@ Future<void> deleteCustomFont(
     return;
   } on FontDeleteException catch (e) {
     _log.warning('Delete of "${font.id}" failed: $e');
+    showAppSnackBarOn(messenger, l10n.fontsDeleteFailed(font.label));
     return;
   }
   showAppSnackBarOn(messenger, l10n.fontsRemoved);

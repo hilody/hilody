@@ -43,6 +43,7 @@ void deleteCatalogFont(BuildContext context, WidgetRef ref, CatalogFont font) {
     return; // in use or downloading: the row offers no delete anyway
   } on FontDeleteException catch (e) {
     _log.warning('Delete of "${font.id}" failed: $e');
+    showAppSnackBarOn(messenger, l10n.fontsDeleteFailed(font.label));
     return;
   }
   showAppSnackBarOn(messenger, l10n.fontsDeleted);

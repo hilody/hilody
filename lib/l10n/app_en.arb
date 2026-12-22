@@ -66,6 +66,15 @@
       }
     }
   },
+  "downloadRetry": "Try again: {name}",
+  "@downloadRetry": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadFailed": "Download failed. Check your network and try again.",
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
@@ -7718,15 +7727,6 @@
   "@fontsImportFileTypes": {
     "description": "Name of the file type in the system dialog that picks a font."
   },
-  "fontsDownloading": "Downloading {name}",
-  "@fontsDownloading": {
-    "description": "Screen-reader label of the progress spinner on a font that is downloading.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "fontsRemoveTitle": "Delete the font “{name}”?",
   "@fontsRemoveTitle": {
     "description": "Title of the confirmation before deleting an imported font.",
@@ -7747,6 +7747,15 @@
   "fontsRemoved": "Font deleted",
   "@fontsRemoved": {
     "description": "Snack bar after an imported font was deleted."
+  },
+  "fontsDeleteFailed": "Couldn't delete the font {name}",
+  "@fontsDeleteFailed": {
+    "description": "Snack bar when a font could not be removed from disk.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "aiChatPlayContextLabel": "AI assistant",
   "@aiChatPlayContextLabel": {

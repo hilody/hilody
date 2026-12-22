@@ -63,5 +63,14 @@
         "type": "String"
       }
     }
-  }
+  },
+  "downloadRetry": "Try again: {name}",
+  "@downloadRetry": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadFailed": "Download failed. Check your network and try again."
 }
