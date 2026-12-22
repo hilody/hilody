@@ -4,7 +4,7 @@ import 'package:hilody_ui/hilody_ui.dart' show KIcons;
 
 import 'package:flutter/widgets.dart' show BuildContext, Size;
 import 'package:material_ui/material_ui.dart'
-    show Dialog, Material, TextButton;
+    show Dialog, Material, TextButton, Tooltip;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
@@ -247,6 +247,42 @@ void main() {
         expect(find.text('Sends data to'), findsNothing);
         await tester.pumpAndSettle();
         expect(ops.discarded, ['token-1']);
+      });
+
+      testWidgets('Cancel in the frame names what it stops', (tester) async {
+        await _openLoading(tester, size);
+        final tip = find.ancestor(
+          of: _frameCancel,
+          matching: find.byType(Tooltip),
+        );
+        expect(tester.widget<Tooltip>(tip).message, 'Cancel download of Demo');
+        expect(
+          tester.getSemantics(_frameCancel).label,
+          'Cancel download of Demo',
+        );
+      });
+
+      testWidgets('Cancel of a link install names no plugin', (tester) async {
+        final gate = Completer<Prepared>();
+        final ops = FakeInstallOps()..onPrepare = () => gate.future;
+        await pumpFlowHost(
+          tester,
+          ops: ops,
+          size: size,
+          settle: false,
+          onTap: (c) => runPackageFlow(
+            c,
+            ops: ops,
+            start: () => ops.prepareLink('https://x.example/p.zip'),
+            subject: const PackageSubject('p.zip', named: false),
+          ),
+        );
+        final tip = find.ancestor(
+          of: _frameCancel,
+          matching: find.byType(Tooltip),
+        );
+        expect(tester.widget<Tooltip>(tip).message, 'Cancel');
+        expect(find.textContaining('Cancel download'), findsNothing);
       });
 
       testWidgets('the checking step has no Cancel in the frame', (

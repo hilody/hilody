@@ -32,7 +32,7 @@ import 'package:hilody/src/shell/state/nav_history.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, Navigator, TextButton;
+    show FilledButton, Navigator, TextButton, Tooltip;
 
 import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
@@ -699,6 +699,38 @@ void main() {
       expect(find.text('24 / 38 KB'), findsOneWidget);
     });
 
+    testWidgets('Cancel names the skin it stops', (tester) async {
+      await _pumpLoading(tester);
+      final tip = find.ancestor(
+        of: find.widgetWithText(TextButton, 'Cancel'),
+        matching: find.byType(Tooltip),
+      );
+      expect(tester.widget<Tooltip>(tip).message, 'Cancel download of Aurora');
+      expect(
+        tester.getSemantics(find.widgetWithText(TextButton, 'Cancel')).label,
+        'Cancel download of Aurora',
+      );
+    });
+
+    testWidgets('a picked file is never waiting or downloading', (
+      tester,
+    ) async {
+      final gate = Completer<_Prepared>();
+      final fixture = SkinStoreFixture(repos: const [_hilodyRepo]);
+      fixture.skinOps.onPrepareFile = (_) => gate.future;
+      await pumpSkinPreview(
+        tester,
+        fixture,
+        target: const FileSkinPreviewTarget(
+          PickedDocument(handle: 'h', name: 'my-skin.zip'),
+        ),
+      );
+      expect(find.text('Checking the package…'), findsOneWidget);
+      expect(find.text('Waiting…'), findsNothing);
+      expect(find.textContaining('Downloading'), findsNothing);
+      expect(find.widgetWithText(TextButton, 'Cancel'), findsNothing);
+    });
+
     testWidgets('Cancel leaves the page and cancels the download', (
       tester,
     ) async {
@@ -762,6 +794,7 @@ void main() {
       run.events.add(download);
       await tester.pump();
       run.ops.onPrepareRepo = (_, _) => Completer<_Prepared>().future;
+      run.ops.progress = const Stream.empty();
       run.gate.complete(
         const Err(DownloadFailed(FetchFailure(FetchFailureKind.network))),
       );
@@ -771,6 +804,11 @@ void main() {
       await tester.pump();
       expect(find.text('Waiting…'), findsOneWidget);
       expect(find.textContaining('63 %'), findsNothing);
+      // The first operation still reports: it no longer reaches the page.
+      run.events.add(download);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Waiting…'), findsOneWidget);
     });
 
     testWidgets('200 % text does not overflow', (tester) async {
