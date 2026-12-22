@@ -131,6 +131,13 @@ class DictDownloader implements DictCatalog {
     _events.add((lang, state));
   }
 
+  /// The engine could not load the installed dictionary; downloading it again
+  /// replaces it.
+  void loadFailed(ReadingLang lang) {
+    if (_jobs.containsKey(lang)) return;
+    _emit(lang, const DictError(DictErrorKind.loadFailed));
+  }
+
   void dispose() {
     for (final job in _jobs.values) {
       job.cancel();

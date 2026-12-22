@@ -187,7 +187,7 @@ void main() {
     client = DictCatalogClient(
       fetcher: fetch,
       cache: storage.cache,
-      formatVersion: 42,
+      formatVersion: () => 42,
       verify: ({required json, required sig}) async {
         final expected = jsonString();
         if (stop == 'verify') await catalog.cancel(ja);

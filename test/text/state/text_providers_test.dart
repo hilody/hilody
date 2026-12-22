@@ -12,15 +12,25 @@ import 'package:hilody/src/text/state/text_providers.dart';
 import '../../support/test_app_paths.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('text providers defaults', () {
     late ProviderContainer container;
+    late Directory data;
+    late List<String> bridge;
 
     setUp(() async {
       final root = await Directory.systemTemp.createTemp();
       addTearDown(() => root.delete(recursive: true));
+      data = TestAppPaths.single(root).dataDir;
+      bridge = [];
       container = ProviderContainer(
         overrides: [
           appPathsProvider.overrideWithValue(TestAppPaths.single(root)),
+          dictNativeProvider.overrideWithValue((
+            loaders: {ReadingLang.ja: (_) async => bridge.add('load')},
+            unload: (_) async => bridge.add('unload'),
+          )),
         ],
       );
     });
@@ -28,6 +38,55 @@ void main() {
 
     test('romanizerProvider is the native engine', () {
       expect(container.read(romanizerProvider), isA<RomanizerNative>());
+    });
+
+    void install() {
+      Directory('${data.path}/dicts/ja-ipadic/aaaaaaaa')
+          .createSync(recursive: true);
+      File(
+        '${data.path}/dicts/ja.json',
+      ).writeAsStringSync('{"id":"ja-ipadic","version":"aaaaaaaa","size":1}');
+    }
+
+    test('memory pressure frees the loaded dictionary', () async {
+      install();
+      await container
+          .read(dictEngineProvider)
+          .read(ReadingLang.ja, () async {});
+      TestWidgetsFlutterBinding.instance.handleMemoryPressure();
+      await pumpEventQueue();
+      expect(bridge, ['load', 'unload']);
+    });
+
+    test('removing a dictionary unloads it and tells its readers', () async {
+      install();
+      final seen = <String?>[];
+      container.listen(
+        installedDictProvider(ReadingLang.ja),
+        (_, version) => seen.add(version),
+        fireImmediately: true,
+      );
+      await container
+          .read(dictEngineProvider)
+          .read(ReadingLang.ja, () async {});
+      await container.read(dictCatalogProvider).remove(ReadingLang.ja);
+      await pumpEventQueue();
+      expect(bridge, ['load', 'unload']);
+      expect(seen, ['aaaaaaaa', null]);
+    });
+
+    test('a dictionary that does not load shows as an error', () async {
+      install();
+      File('${data.path}/dicts/ja-ipadic/aaaaaaaa.loading').createSync();
+      final engine = container.read(dictEngineProvider);
+      final catalog = container.read(dictCatalogProvider);
+      // The catalog already sees the marker; the engine must not load over it.
+      await engine.read(ReadingLang.ja, () async {});
+      expect(bridge, isEmpty);
+      expect(
+        catalog.statusOf(ReadingLang.ja),
+        const DictError(DictErrorKind.loadFailed),
+      );
     });
 
     test('disk catalog is available before prompt publication', () async {

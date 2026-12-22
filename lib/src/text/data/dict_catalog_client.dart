@@ -11,6 +11,9 @@ import '../../rust/api/text.dart' as native;
 import '../domain/dict_status.dart';
 import '../domain/romanizer.dart';
 
+/// On-disk format this build's engine accepts.
+int dictionaryFormatVersion() => native.dictionaryFormatVersion();
+
 const _prefix = 'https://github.com/hilody/hilody/releases/download/dicts-';
 const _catalog = '${_prefix}v1/dicts.json';
 final _id = RegExp(r'^[a-zA-Z0-9_-]{1,80}$');
@@ -49,7 +52,9 @@ class DictCatalogClient {
 
   final HttpFetcher fetcher;
   final File cache;
-  final int formatVersion;
+
+  /// Asked only while reading a catalog: it calls into the native library.
+  final int Function() formatVersion;
   final VerifyCatalog verify;
 
   Map<ReadingLang, DictEntry> cached() => _cached()?.entries ?? {};
@@ -124,7 +129,7 @@ class DictCatalogClient {
           };
           final uri = Uri.tryParse(url);
           if (lang == null ||
-              version != formatVersion ||
+              version != formatVersion() ||
               !validDictId(id) ||
               !_hash.hasMatch(sha) ||
               uri == null ||

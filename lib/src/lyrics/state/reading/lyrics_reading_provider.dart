@@ -140,6 +140,10 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
       if (songLang == null) return null;
 
       final romanizer = ref.watch(romanizerProvider);
+      // A dictionary installed or removed changes what the engine reads.
+      for (final lang in detected.lineLanguages.values.toSet()) {
+        if (lang.needsDictionary) ref.watch(installedDictProvider(lang));
+      }
       final cancel = CancelToken();
       ref.onDispose(cancel.cancel);
 

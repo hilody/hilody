@@ -7,6 +7,7 @@ import '../domain/line_reading.dart';
 import '../domain/reading_segment.dart';
 import '../domain/romanizer.dart';
 import '../domain/ruby_span.dart';
+import 'dict_engine.dart';
 
 /// Native bridge call behind [RomanizerNative], injectable for unit tests.
 typedef RomanizeLinesFn = Future<ReadingBatchDto> Function(
@@ -17,10 +18,14 @@ typedef RomanizeLinesFn = Future<ReadingBatchDto> Function(
 
 /// [Romanizer] backed by the Rust `hilody_text` engine via `hilody_bridge`.
 class RomanizerNative implements Romanizer {
-  RomanizerNative({RomanizeLinesFn? romanizeLinesFn})
+  RomanizerNative({RomanizeLinesFn? romanizeLinesFn, this.dictionaries})
     : _romanize = romanizeLinesFn ?? _callBridge;
 
   final RomanizeLinesFn _romanize;
+
+  /// Loads dictionaries before a batch that can use one. Looked up per read:
+  /// Korean never needs it.
+  final DictEngine Function()? dictionaries;
 
   @override
   Future<ReadingBatch> read(
@@ -43,7 +48,11 @@ class RomanizerNative implements Romanizer {
 
     final ReadingBatchDto batch;
     try {
-      batch = await _romanize(unique, nativeLang, cancel: cancel);
+      Future<ReadingBatchDto> call() async => (cancel?.isCancelled ?? false)
+          ? const ReadingBatchDto(lines: [], usedDictionary: false)
+          : await _romanize(unique, nativeLang, cancel: cancel);
+      final engine = lang.needsDictionary ? dictionaries?.call() : null;
+      batch = engine == null ? await call() : await engine.read(lang, call);
     } on NativeError catch (e) {
       if (e.kind == NativeErrorKind.cancelled) {
         return ReadingBatch.empty;

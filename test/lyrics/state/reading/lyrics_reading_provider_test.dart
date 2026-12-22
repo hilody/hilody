@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/state/database_providers.dart';
@@ -42,6 +44,44 @@ class _StubRomanizer implements Romanizer {
           if (map.containsKey(t)) t: map[t]!,
       },
       usedDictionary: true,
+    );
+  }
+}
+
+/// A catalog whose Japanese dictionary a test installs and removes.
+class _Catalog extends FakeDictCatalog {
+  _Catalog() : super({});
+
+  final _changes = StreamController<DictStatus>.broadcast();
+
+  @override
+  Stream<DictStatus> watch(ReadingLang lang) => _changes.stream;
+
+  void setJa(DictStatus status) {
+    statuses[ReadingLang.ja] = status;
+    _changes.add(status);
+  }
+}
+
+/// Reads kanji only while [catalog] has the dictionary.
+class _DictRomanizer implements Romanizer {
+  _DictRomanizer(this.catalog);
+
+  final _Catalog catalog;
+
+  @override
+  Future<ReadingBatch> read(
+    List<String> texts,
+    ReadingLang lang, {
+    CancelToken? cancel,
+  }) async {
+    final installed = catalog.statusOf(ReadingLang.ja) is DictDownloaded;
+    return ReadingBatch(
+      lines: {
+        for (final t in texts)
+          t: LineReading(text: installed ? 'yozora no hoshi' : 'no'),
+      },
+      usedDictionary: installed,
     );
   }
 }
@@ -346,6 +386,32 @@ void main() {
         expect(reading.readingForText(jaLine)!.displayText, '夜空に光る');
       },
     );
+  });
+
+  test('an open song recomputes when its dictionary changes', () async {
+    const line = '夜空の星';
+    final catalog = _Catalog();
+    final container = ProviderContainer(
+      overrides: [
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        dictCatalogProvider.overrideWithValue(catalog),
+        romanizerProvider.overrideWithValue(_DictRomanizer(catalog)),
+      ],
+    );
+    addTearDown(container.dispose);
+    final key = (trackId: null, lyrics: _lyricsOf([line]));
+    final sub = container.listen(lyricsReadingProvider(key), (_, _) {});
+    addTearDown(sub.close);
+    String? shown() => sub.read().asData?.value?.readingForText(line)?.text;
+
+    await pumpEventQueue();
+    expect(shown(), 'no');
+    catalog.setJa(const DictDownloaded(sizeBytes: 1, version: 'aaaaaaaa'));
+    await pumpEventQueue();
+    expect(shown(), 'yozora no hoshi');
+    catalog.setJa(const DictNotDownloaded());
+    await pumpEventQueue();
+    expect(shown(), 'no');
   });
 
   group('lyricsDictPromptProvider', () {

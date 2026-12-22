@@ -13,10 +13,14 @@ final _version = RegExp(r'^[a-f0-9]{8}$');
 /// All mutations are serialized by the catalog. Version files are immutable,
 /// including during repair of a load failure with the very same hash.
 class DictStorage {
-  DictStorage(Directory dataDir, this.release)
+  DictStorage(Directory dataDir, this.release, {this.resume = _keepReleased})
     : root = Directory('${dataDir.path}/dicts');
   final Directory root;
   final ReleaseDictionary release;
+
+  /// Ends a [release], once the files are settled (also when that failed).
+  final void Function(ReadingLang) resume;
+  static void _keepReleased(ReadingLang _) {}
   File get cache => File('${root.path}/dicts.json');
   final _archives = <String>{};
   int _attempts = 0;
@@ -82,17 +86,34 @@ class DictStorage {
   /// orphan for [sweep], never a pointer to a partial dictionary.
   Future<void> remove(ReadingLang lang) async {
     final installed = _pointed(lang);
-    if (installed != null) await release(lang);
-    await _delete(_pointer(lang));
-    if (installed != null) {
-      await _delete(marker(installed.dir));
-      if (await installed.dir.exists()) {
-        await installed.dir.delete(recursive: true);
+    try {
+      if (installed != null) await release(lang);
+      await _delete(_pointer(lang));
+      if (installed != null) {
+        await _delete(marker(installed.dir));
+        if (await installed.dir.exists()) {
+          await installed.dir.delete(recursive: true);
+        }
       }
+    } finally {
+      resume(lang);
     }
   }
 
   Future<void> publish(
+    DictEntry entry,
+    Directory staged,
+    int size,
+    CancelToken token,
+  ) async {
+    try {
+      await _publish(entry, staged, size, token);
+    } finally {
+      resume(entry.language);
+    }
+  }
+
+  Future<void> _publish(
     DictEntry entry,
     Directory staged,
     int size,
@@ -178,11 +199,17 @@ class DictStorage {
         final owners = live.entries
             .where((e) => Directory(e.key).parent.path == parent.path)
             .map((e) => e.value);
-        for (final lang
-            in owners.isEmpty ? [ReadingLang.ja, ReadingLang.zh] : owners) {
-          await release(lang);
+        final readers = owners.isEmpty
+            ? [ReadingLang.ja, ReadingLang.zh]
+            : owners.toList();
+        try {
+          for (final lang in readers) {
+            await release(lang);
+          }
+          await item.delete(recursive: true);
+        } finally {
+          readers.forEach(resume);
         }
-        await item.delete(recursive: true);
       }
     }
   }
