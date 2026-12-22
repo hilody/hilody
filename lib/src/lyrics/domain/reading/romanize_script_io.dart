@@ -74,7 +74,7 @@ final _breaks = RegExp(r'[\r\n\t\u0085\u2028\u2029]+');
 LineReading? _readLine(Object? item, String source, String from) {
   if (item is! Map) return null;
   final raw = item['text'];
-  if (raw is! String || hasUnpairedSurrogate(raw)) return null;
+  if (raw is! String) return null;
   final text = raw
       .replaceAll(_breaks, ' ')
       .replaceAll(unsafeControlAndBidiChars, '')
