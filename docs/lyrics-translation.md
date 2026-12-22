@@ -160,6 +160,10 @@ and `PluginKind.aiTranslate`).
   `translationCreditText` (`lib/src/lyrics/ui/translation/translation_credit.dart`)
   only when `translatedTrack != null` (when translation is off it watches
   nothing).
+- **Translate again in the modal (`translate_service_row.dart`):** the preview
+  holds lyrics only. ↻ sits on the service row while a whole translation of
+  the chosen service is shown (not for another service's copy or a half-done
+  run), and is a spinner while that runs in the background.
 - **Passive entry-point invariant (`shown_translation.dart`, `translate_entry_state.dart`):**
   `TranslateButton`, `TranslatePill`, and `MenuItemId.translate` watch
   `translateEntryProvider`, which reads the passive board

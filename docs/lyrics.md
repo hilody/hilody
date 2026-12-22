@@ -252,7 +252,10 @@ Online keys (`lyrics.auto_search`, `lyrics.online_sources`) live in
     [lyrics-translation.md](lyrics-translation.md)), `lyricsSpeechSection`
     (`SoonRow` speech-to-lyrics).
   - `ReadingSettingsPage` at `/settings/lyrics/reading` controls transliteration
-    by language, text size, source and on-device dictionaries. Its data row
+    by language, text size, source and on-device dictionaries. Off there is off
+    for every song; one song's own choice (style, source, switched off) is made
+    in the Translate lyrics modal (see
+    [lyrics-translation.md](lyrics-translation.md)). Its data row
     uses the `StoredData` interface to measure and clear `ReadingCache`.
     Clearing removes generated readings and plugin readings from cached online
     lyrics in one transaction. Kept lyrics retain their own copies. On-device
