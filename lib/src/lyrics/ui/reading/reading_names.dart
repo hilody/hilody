@@ -27,16 +27,33 @@ Enum readingStyleOf(ReadingPrefs prefs, ReadingLang lang) => switch (lang) {
   ReadingLang.ko => prefs.koStyle,
 };
 
+/// The "no transliteration" value of each language; the modal's switch does
+/// that, so its style page leaves them out.
+const Set<Enum> offReadingStyles = {
+  JaReadingStyle.off,
+  ZhReadingStyle.off,
+  KoReadingStyle.off,
+};
+
 /// [style] is a value of one of the three style enums.
 String readingStyleName(AppLocalizations l, Enum style) => switch (style) {
-  JaReadingStyle.furiganaAndRomaji => l.lyricsReadingBoth,
-  JaReadingStyle.furiganaOnly => l.lyricsReadingFurigana,
-  JaReadingStyle.romajiOnly => l.lyricsReadingRomaji,
-  ZhReadingStyle.pinyinUnder => l.lyricsReadingPinyinUnder,
-  ZhReadingStyle.pinyinAbove => l.lyricsReadingPinyinAbove,
-  ZhReadingStyle.pinyinBoth => l.lyricsReadingPinyinBoth,
-  KoReadingStyle.romaja => l.lyricsReadingRomaja,
-  _ => l.lyricsReadingNone,
+  final JaReadingStyle ja => switch (ja) {
+    JaReadingStyle.furiganaAndRomaji => l.lyricsReadingBoth,
+    JaReadingStyle.furiganaOnly => l.lyricsReadingFurigana,
+    JaReadingStyle.romajiOnly => l.lyricsReadingRomaji,
+    JaReadingStyle.off => l.lyricsReadingNone,
+  },
+  final ZhReadingStyle zh => switch (zh) {
+    ZhReadingStyle.pinyinUnder => l.lyricsReadingPinyinUnder,
+    ZhReadingStyle.pinyinAbove => l.lyricsReadingPinyinAbove,
+    ZhReadingStyle.pinyinBoth => l.lyricsReadingPinyinBoth,
+    ZhReadingStyle.off => l.lyricsReadingNone,
+  },
+  final KoReadingStyle ko => switch (ko) {
+    KoReadingStyle.romaja => l.lyricsReadingRomaja,
+    KoReadingStyle.off => l.lyricsReadingNone,
+  },
+  _ => throw ArgumentError.value(style, 'style', 'not a reading style'),
 };
 
 /// The shorter name on the style button of "Dịch lời".

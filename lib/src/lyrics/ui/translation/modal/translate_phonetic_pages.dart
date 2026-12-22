@@ -106,7 +106,7 @@ class _TranslatePhoneticStylePageState
     return page(l.lyricsTranslatePhoneticStyleTitle, [
       TranslateSectionTitle(readingLangName(l, lang)),
       for (final style in readingStyles(lang))
-        if (style.name != 'off')
+        if (!offReadingStyles.contains(style))
           SelectionRow(
             title: Text(readingStyleName(l, style)),
             selected: style == chosen,
