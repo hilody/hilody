@@ -25,7 +25,8 @@ final _remade = TranslationView(
   status: _ready.status,
   map: _ready.map,
   installId: _ready.installId,
-  madeAt: 2,
+  // Written after any tap of a test.
+  madeAt: DateTime(2100).millisecondsSinceEpoch,
 );
 
 Finder _button(String tooltip) => find.byWidgetPredicate(
@@ -281,6 +282,36 @@ void main() {
         await tester.pump();
         // "Huỷ": the old row is back.
         host.setView(_ready);
+        await tester.pump();
+        await tester.pump();
+        expect(find.textContaining('Translated again'), findsNothing);
+      });
+
+      testWidgets('a saved translation of another service picked mid run is '
+          'not reported done', (tester) async {
+        TranslationView at(
+          TranslationStatus status,
+          String installId,
+          int madeAt,
+        ) => TranslationView(
+          status: status,
+          map: _map,
+          installId: installId,
+          madeAt: madeAt,
+        );
+        const running = TranslationStatus.loading(0, 1, background: true);
+        final host = TranslateHost();
+        await host.turnOn();
+        host.setView(at(const TranslationStatus.ready(), 'google', 1));
+        host.setCredit(
+          const TranslationCredit(plugin: 'Google Translate', target: 'vi'),
+        );
+        await host.open(tester, size: size);
+        await tester.tap(_button('Translate again'));
+        await host.settle(tester);
+        host.setView(at(running, 'google', 1));
+        await tester.pump();
+        host.setView(at(const TranslationStatus.ready(), 'gemini', 2));
         await tester.pump();
         await tester.pump();
         expect(find.textContaining('Translated again'), findsNothing);

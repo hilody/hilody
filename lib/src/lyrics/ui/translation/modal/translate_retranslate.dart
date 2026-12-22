@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../media/domain/track_id.dart';
 import '../../../domain/translation/translation_status.dart';
+import '../../../state/lyrics_choice_commands.dart' show lyricsClockProvider;
 import '../../../state/reading/ai_reading_providers.dart';
 import '../../../state/reading/reading_commands.dart';
 import '../../../state/translation/translation_commands.dart';
@@ -74,7 +75,9 @@ void _runAgain(
 }) {
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.of(context);
-  final before = container.read(view).madeAt;
+  // A plugin or language picked mid-run shows an older saved row: only one
+  // written since the tap means the run made something.
+  final asked = container.read(lyricsClockProvider)();
   var started = false;
   Timer? guard;
   late final ProviderSubscription<TranslationView> sub;
@@ -92,7 +95,7 @@ void _runAgain(
     if (!started) return;
     end();
     // "Huỷ" brings the old row back: nothing was made.
-    if (status is StatusReady && next.madeAt != before && messenger.mounted) {
+    if (status is StatusReady && (next.madeAt ?? 0) >= asked && messenger.mounted) {
       showAppSnackBarOn(messenger, done(container, next));
     }
   });

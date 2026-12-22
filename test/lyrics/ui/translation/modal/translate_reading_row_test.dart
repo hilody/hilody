@@ -104,9 +104,11 @@ void main() {
     });
   }
 
+  // The rig's clock reads 4242.
   for (final (name, madeAt, toast) in [
-    ('done, even with the same words', 2, findsOneWidget),
+    ('done, even with the same words', 4242, findsOneWidget),
     ('cancelled', 1, findsNothing),
+    ('replaced by an older saved reading', 2, findsNothing),
   ]) {
     testWidgets('a re-run $name', (tester) async {
       TranslationView at(TranslationStatus status, int madeAt) =>
