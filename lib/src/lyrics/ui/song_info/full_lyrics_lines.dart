@@ -53,7 +53,7 @@ class FullLyricsLines extends ConsumerWidget {
         ?.value;
     final readingSize = ref.watch(readingSizeProvider);
     final lyricsLocale = readingLangLocale(
-      ref.watch(lyricsDetectedLangProvider(lyrics)),
+      ref.watch(lyricsDetectedLangProvider((trackId: trackId, lyrics: lyrics))),
     );
     final lineStyle = lyricsLocale == null
         ? style

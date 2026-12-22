@@ -46,7 +46,7 @@ class TranslatePreviewLine extends ConsumerWidget {
     // Picks the glyphs of the song's script for the lyric text only; labels
     // and semantics stay in the app language.
     final locale = readingLangLocale(
-      ref.watch(lyricsDetectedLangProvider(lyrics)),
+      ref.watch(lyricsDetectedLangProvider((trackId: trackId, lyrics: lyrics))),
     );
     Widget text(LineTranslation t) => TranslatedLineText(
       original: line.text,

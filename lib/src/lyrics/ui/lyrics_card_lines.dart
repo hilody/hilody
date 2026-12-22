@@ -54,7 +54,7 @@ class CardSyncedLines extends ConsumerWidget {
         ?.value;
     final readingSize = ref.watch(readingSizeProvider);
     final lyricsLocale = readingLangLocale(
-      ref.watch(lyricsDetectedLangProvider(lyrics)),
+      ref.watch(lyricsDetectedLangProvider((trackId: id, lyrics: lyrics))),
     );
     final hasReadingLine =
         reading != null && reading.byText.values.any((r) => r.hasText);

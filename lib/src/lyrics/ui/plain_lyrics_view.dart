@@ -67,7 +67,7 @@ class PlainLyricsView extends ConsumerWidget {
     final reading = ref.watch(lyricsReadingProvider(readingKey)).asData?.value;
     final readingSize = ref.watch(readingSizeProvider);
     final lyricsLocale = readingLangLocale(
-      ref.watch(lyricsDetectedLangProvider(lyrics)),
+      ref.watch(lyricsDetectedLangProvider(readingKey)),
     );
     final lineStyle = lyricsLocale == null
         ? style

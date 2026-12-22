@@ -51,6 +51,21 @@ class _StubRomanizer implements Romanizer {
   }
 }
 
+/// Reads nothing, noting the languages it was asked for.
+class _LangRomanizer implements Romanizer {
+  final asked = <ReadingLang>[];
+
+  @override
+  Future<ReadingBatch> read(
+    List<String> texts,
+    ReadingLang lang, {
+    CancelToken? cancel,
+  }) async {
+    asked.add(lang);
+    return ReadingBatch.empty;
+  }
+}
+
 /// A catalog whose Japanese dictionary a test installs and removes.
 class _Catalog extends FakeDictCatalog {
   _Catalog() : super({});
@@ -581,6 +596,66 @@ void main() {
       final now = container.listen(lyricsReadingProvider(reloaded), (_, _) {});
       expect(now.read().asData?.value?.readingForText(line)?.text, 'read');
       expect(romanizer.tokens, hasLength(2));
+    });
+  });
+
+  group('the track language tag', () {
+    const line = '星空';
+    Future<(ReadingLang?, ReadingLang?, List<ReadingLang>)> read(
+      String? language, {
+      int guessed = 0,
+    }) async {
+      final db = openTestDb();
+      addTearDown(db.close);
+      final track = await addTrack(
+        db,
+        await addSource(db),
+        locator: 'song.flac',
+      );
+      await db.customStatement(
+        'UPDATE tracks SET language = ?, language_detected = ? WHERE id = ?',
+        [language, guessed, track],
+      );
+      final romanizer = _LangRomanizer();
+      final container = ProviderContainer(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          dictionariesPublishedProvider.overrideWithValue(true),
+          dictCatalogProvider.overrideWithValue(FakeDictCatalog(const {})),
+          romanizerProvider.overrideWithValue(romanizer),
+        ],
+      );
+      addTearDown(container.dispose);
+      final key = (trackId: TrackId(track), lyrics: _lyricsOf([line]));
+      final prompt = container.listen(lyricsDictPromptProvider(key), (_, _) {});
+      addTearDown(prompt.close);
+      final shown = container.listen(lyricsDetectedLangProvider(key), (_, _) {});
+      addTearDown(shown.close);
+      await _readEventually(container, key);
+      await pumpEventQueue();
+      return (shown.read(), prompt.read(), romanizer.asked);
+    }
+
+    test('jpn reads Han as Japanese, in the block and the prompt too', () async {
+      final (lang, prompt, asked) = await read('jpn');
+      expect(lang, ReadingLang.ja);
+      expect(prompt, ReadingLang.ja);
+      expect(asked, [ReadingLang.ja]);
+    });
+
+    test('yue is not read on the device', () async {
+      final (lang, prompt, asked) = await read('yue');
+      expect(lang, isNull);
+      expect(prompt, isNull);
+      expect(asked, isEmpty);
+    });
+
+    test('a language the app only guessed is not trusted', () async {
+      final (lang, prompt, asked) = await read('jpn', guessed: 1);
+      expect(lang, ReadingLang.zh);
+      expect(prompt, ReadingLang.zh);
+      expect(asked, [ReadingLang.zh]);
     });
   });
 

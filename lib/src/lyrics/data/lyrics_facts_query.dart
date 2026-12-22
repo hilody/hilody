@@ -19,6 +19,7 @@ Stream<LyricsFacts?> watchLyricsFacts(AppDatabase db, TrackId id) {
         'd.lrc_revision AS lrc_revision, c.mode AS mode, '
         't.title AS title, t.artist AS artist, t.album AS album, '
         't.duration_ms AS duration_ms, t.status AS status, '
+        'CASE WHEN t.language_detected = 0 THEN t.language END AS language_tag, '
         't.locator AS locator, s.uid AS source_uid, s.kind AS source_kind, '
         's.root AS source_root, s.account AS source_account, '
         's.deleted_at AS source_deleted_at, '
@@ -60,6 +61,7 @@ Stream<LyricsFacts?> watchLyricsFacts(AppDatabase db, TrackId id) {
                   final ms? when ms > 0 => Duration(milliseconds: ms),
                   _ => null,
                 },
+                languageTag: row.readNullable<String>('language_tag'),
                 item: _itemOf(row),
                 cloudItem: _cloudItemOf(row),
               ),

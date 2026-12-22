@@ -18,6 +18,7 @@ import '../../domain/lyrics.dart';
 import '../../domain/lyrics_status.dart';
 import '../../domain/reading/lyrics_reading.dart';
 import '../../domain/reading/reading_prefs.dart';
+import '../lyrics_facts_provider.dart';
 import '../playing_lyrics_providers.dart';
 import 'reading_prefs_provider.dart';
 import 'reading_settings.dart';
@@ -27,12 +28,41 @@ final _log = Logger('hilody.lyrics.reading');
 /// Identifies the lyrics and optional track whose transliteration is requested.
 typedef LyricsReadingKey = ({TrackId? trackId, Lyrics lyrics});
 
-/// Detected CJK/Hangul reading language of [lyrics], or `null` for non-CJK
-/// lyrics. Cached per [Lyrics] so lyric views can set a matching `Locale` for
-/// CJK font selection even when transliteration is off or pending.
+/// The reading languages of [key], from its words and the track's language tag
+/// (T7); `null` while that tag is read. [tag] is what the engine is told.
+final _readingScriptProvider = Provider.autoDispose
+    .family<({String? tag, DetectedReadingScript detected})?, LyricsReadingKey>(
+      (ref, key) {
+        final lines = _uniqueTrimmedLines(key.lyrics);
+        final id = key.trackId;
+        // Only Han-only lines depend on the tag: nothing else waits for it.
+        String? tag;
+        if (id != null && _containsHan(lines)) {
+          final facts = ref.watch(
+            lyricsFactsProvider(id).select(
+              (f) => (
+                ready: f.hasValue || f.hasError,
+                tag: f.value?.languageTag,
+              ),
+            ),
+          );
+          if (!facts.ready) return null;
+          tag = facts.tag;
+        }
+        return (
+          tag: tag,
+          detected: detectReadingScript(lines, trackLanguage: tag),
+        );
+      },
+    );
+
+/// Reading language of the song, or `null` for one the device does not read.
+/// Lyric views also set a matching `Locale` from it for CJK font selection,
+/// even when transliteration is off or pending.
 final lyricsDetectedLangProvider = Provider.autoDispose
-    .family<ReadingLang?, Lyrics>(
-      (ref, lyrics) => detectSongReadingLang(_uniqueTrimmedLines(lyrics)),
+    .family<ReadingLang?, LyricsReadingKey>(
+      (ref, key) =>
+          ref.watch(_readingScriptProvider(key))?.detected.songLanguage,
     );
 
 /// Resolved phonetic readings for [key.lyrics] (applying per-track preferences
@@ -46,7 +76,9 @@ final lyricsReadingProvider = Provider.autoDispose
       final uniqueLines = _uniqueTrimmedLines(key.lyrics);
       if (uniqueLines.isEmpty) return const AsyncData<LyricsReading?>(null);
 
-      final detected = detectReadingScript(uniqueLines);
+      final script = ref.watch(_readingScriptProvider(key));
+      if (script == null) return const AsyncLoading<LyricsReading?>();
+      final (:tag, :detected) = script;
       final songLang = detected.songLanguage;
       if (songLang == null) return const AsyncData<LyricsReading?>(null);
 
@@ -64,7 +96,7 @@ final lyricsReadingProvider = Provider.autoDispose
             return const AsyncData<LyricsReading?>(null);
           }
           final rawAsync = ref.watch(
-            _rawLyricsReadingProvider(uniqueLines.join('\n')),
+            _rawLyricsReadingProvider((words: uniqueLines.join('\n'), tag: tag)),
           );
           LyricsReading? shown(LyricsReading? raw) => _applyReadingPrefs(
             _withPluginReading(raw, key.lyrics, prefs),
@@ -99,7 +131,9 @@ final lyricsDictPromptProvider = Provider.autoDispose
       final uniqueLines = _uniqueTrimmedLines(key.lyrics);
       if (uniqueLines.isEmpty) return null;
 
-      final detected = detectReadingScript(uniqueLines);
+      final script = ref.watch(_readingScriptProvider(key));
+      if (script == null) return null;
+      final (:tag, :detected) = script;
       final lang = detected.songLanguage;
       if (lang == null || !lang.needsDictionary) return null;
       if (!_containsHan(uniqueLines)) return null;
@@ -123,7 +157,7 @@ final lyricsDictPromptProvider = Provider.autoDispose
       if (status is! DictNotDownloaded) return null;
 
       final rawAsync = ref.watch(
-        _rawLyricsReadingProvider(uniqueLines.join('\n')),
+        _rawLyricsReadingProvider((words: uniqueLines.join('\n'), tag: tag)),
       );
       if (rawAsync.isLoading) return null;
       final raw = rawAsync.asData?.value;
@@ -166,13 +200,16 @@ final _storedRomanizerProvider =
       }
     });
 
-/// Keyed by the words, newline separated: lyrics loaded again with the same
-/// text keep their reading.
+/// Keyed by the words (newline separated) and the language tag: lyrics loaded
+/// again with the same text keep their reading.
 final _rawLyricsReadingProvider = FutureProvider.autoDispose
-    .family<LyricsReading?, String>((ref, words) async {
-      final uniqueLines = words.split('\n');
+    .family<LyricsReading?, ({String words, String? tag})>((ref, key) async {
+      final uniqueLines = key.words.split('\n');
 
-      final detected = detectReadingScript(uniqueLines);
+      final detected = detectReadingScript(
+        uniqueLines,
+        trackLanguage: key.tag,
+      );
       final songLang = detected.songLanguage;
       if (songLang == null) return null;
 

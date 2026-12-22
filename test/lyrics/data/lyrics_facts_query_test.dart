@@ -44,6 +44,24 @@ void main() {
     ]);
   });
 
+  test('carries the language tag unless the app guessed it', () async {
+    Future<String?> tag(String language, int guessed) async {
+      await db.customUpdate(
+        'UPDATE tracks SET language = ?, language_detected = ? WHERE id = ?',
+        variables: [
+          Variable.withString(language),
+          Variable.withInt(guessed),
+          Variable.withInt(track.value),
+        ],
+        updates: {db.tracks},
+      );
+      return (await watchLyricsFacts(db, track).first)!.languageTag;
+    }
+
+    expect(await tag('jpn', 0), 'jpn');
+    expect(await tag('jpn', 1), isNull);
+  });
+
   test('is null for an unknown track', () async {
     final (seen, stop) = collect(const TrackId(4242));
     await pumpEventQueue();

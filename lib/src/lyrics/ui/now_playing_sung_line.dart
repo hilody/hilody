@@ -107,7 +107,7 @@ class SungLine extends ConsumerWidget {
         .asData
         ?.value;
     final lyricsLocale = readingLangLocale(
-      ref.watch(lyricsDetectedLangProvider(lyrics)),
+      ref.watch(lyricsDetectedLangProvider((trackId: trackId, lyrics: lyrics))),
     );
     final lines = lyrics.lines;
     final line = index < 0 || index >= lines.length ? null : lines[index];

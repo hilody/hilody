@@ -67,7 +67,12 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
     final control = widget.control;
     final shown = ref.watch(trackLyricsProvider(control.trackId));
     final lang = shown is LyricsShown
-        ? ref.watch(lyricsDetectedLangProvider(shown.lyrics))
+        ? ref.watch(
+            lyricsDetectedLangProvider((
+              trackId: control.trackId,
+              lyrics: shown.lyrics,
+            )),
+          )
         : null;
     if (lang == null) return const SizedBox.shrink();
     final global = ref.watch(globalReadingPrefsProvider);
