@@ -25,6 +25,7 @@ class SetupValueRow extends StatelessWidget {
     required this.value,
     required this.onTap,
     this.valueLeading,
+    this.trailing,
     this.anchorKey,
     this.enabled = true,
     this.disabledReason,
@@ -45,6 +46,9 @@ class SetupValueRow extends StatelessWidget {
 
   /// Small icon (16 dp) before the value, for example a plugin's logo.
   final IconData? valueLeading;
+
+  /// A small picture of the value before the chevron (a colour swatch).
+  final Widget? trailing;
   final GlobalKey? anchorKey;
   final bool enabled;
 
@@ -59,6 +63,7 @@ class SetupValueRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final reason = !enabled ? disabledReason : null;
+    final chevron = Icon(KIcons.chevronRight, color: scheme.onSurfaceVariant);
     return KeyedSubtree(
       key: anchorKey,
       child: SetupRowFrame(
@@ -69,7 +74,13 @@ class SetupValueRow extends StatelessWidget {
         soonLabel: soonLabel,
         onTap: onTap,
         subtitle: reason ?? _valueLine(),
-        trailing: Icon(KIcons.chevronRight, color: scheme.onSurfaceVariant),
+        trailing: trailing == null
+            ? chevron
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: KSpace.x2,
+                children: [trailing!, chevron],
+              ),
       ),
     );
   }

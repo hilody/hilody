@@ -40,6 +40,12 @@ void main() {
     }
   });
 
+  test('the colours of a seed are the ones its theme uses', () {
+    for (final b in Brightness.values) {
+      expect(hilodyColorScheme(hilodySeed, b), _theme(b));
+    }
+  });
+
   const red = Color(0xFFC62828);
   const blue = Color(0xFF1E88E5);
 

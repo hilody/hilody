@@ -12,6 +12,17 @@ const Color hilodySeed = Color(hilodySeedArgb);
 
 final _noAnimation = ButtonStyle(animationDuration: Duration.zero);
 
+/// The app's colours for a [seed]: what a theme built from it uses, so a
+/// preview or a swatch shows the real result.
+ColorScheme hilodyColorScheme(Color seed, Brightness brightness) =>
+    _withDistinctError(
+      ColorScheme.fromSeed(
+        seedColor: seed,
+        brightness: brightness,
+        dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+      ),
+    );
+
 /// Soft Material 3 theme. Font assets are declared or loaded by the app; the
 /// theme only names the [fontFamily].
 ThemeData buildHilodyTheme({
@@ -19,13 +30,7 @@ ThemeData buildHilodyTheme({
   Color seed = hilodySeed,
   String fontFamily = 'Nunito',
 }) {
-  final scheme = _withDistinctError(
-    ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: brightness,
-      dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
-    ),
-  );
+  final scheme = hilodyColorScheme(seed, brightness);
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
