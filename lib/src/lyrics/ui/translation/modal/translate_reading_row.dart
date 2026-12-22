@@ -48,9 +48,16 @@ class TranslateAiReadingRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
-    final plugins = ref.watch(readingPluginsProvider).value;
-    // "Unknown" never reads as "none".
-    if (plugins == null) return _row(title: Text(l.lyricsReadingAi));
+    final list = ref.watch(readingPluginsProvider);
+    final plugins = list.value;
+    // "Unknown" never reads as "none". A list that failed still leaves the
+    // source page reachable.
+    if (plugins == null) {
+      return _row(
+        title: Text(l.lyricsReadingAi),
+        onTap: list.hasError ? onTap : null,
+      );
+    }
     final plugin = plugins.where((p) => p.choice == choice).firstOrNull;
     final id = control.trackId;
     final view = plugin == null ? null : ref.watch(trackAiReadingProvider(id));

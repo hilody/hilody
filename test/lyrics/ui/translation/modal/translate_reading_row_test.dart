@@ -180,6 +180,49 @@ void main() {
     expect(find.text(_unset), findsNothing);
     expect(find.text(_scope), findsNothing);
     expect(refresh(), findsNothing);
+    await rig.tap(tester, h, find.text('AI plugin'));
+    expect(find.text('Transliteration source'), findsNothing);
+    await rig.unmount(tester);
+  });
+
+  testWidgets('a plugin list that failed still opens the source page', (
+    tester,
+  ) async {
+    final h = rig.host();
+    await rig.useAi(h, gemini);
+    h.container
+        .read(rig.plugins.notifier)
+        .set(AsyncError(StateError('read failed'), StackTrace.empty));
+    await h.open(tester);
+    await h.settle(tester);
+    await rig.tap(tester, h, find.text('AI plugin'));
+    expect(find.text('Transliteration source'), findsOneWidget);
+    await rig.unmount(tester);
+  });
+
+  testWidgets('a reinstalled plugin is not the chosen one until it is picked '
+      'again', (tester) async {
+    final h = rig.host();
+    await rig.useAi(h, gemini);
+    h.container
+        .read(rig.plugins.notifier)
+        .set(
+          const AsyncData([
+            ReadingPlugin(
+              installId: 'gemini',
+              name: 'Gemini',
+              installedAt: 8,
+              version: 1,
+            ),
+          ]),
+        );
+    await h.open(tester);
+    await h.settle(tester);
+    await rig.tap(tester, h, find.text(_unset));
+    expect(isSelectedRow(tester, 'Gemini'), isFalse);
+    // Picking it writes the new install, not only closes the page.
+    await rig.tap(tester, h, find.text('Gemini'));
+    expect(find.text(_unset), findsNothing);
     await rig.unmount(tester);
   });
 
