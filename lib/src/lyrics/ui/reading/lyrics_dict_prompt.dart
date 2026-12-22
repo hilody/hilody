@@ -39,6 +39,8 @@ void _report(
   AppLocalizations l,
 ) {
   if (!messenger.mounted) return;
+  // A download started on the prompt ends both in its caller and in the
+  // listener; the later note replaces the earlier one in the same frame.
   showAppSnackBarOn(
     messenger,
     readingDictErrorLabel(l, kind),
@@ -107,11 +109,12 @@ class LyricsDictPrompt extends ConsumerWidget {
         ref.watch(dictionariesPublishedProvider)) {
       ref.listen(dictStatusProvider(read), (previous, next) {
         final before = previous?.asData?.value;
-        // A download that ends in a load failure was cancelled over an older
-        // one (not news), or was started here and is told by its caller.
+        // A cancel, offered only before installing, can leave an older load
+        // failure: not news.
         if (before == null ||
             before is DictError ||
-            before is DictDownloading) {
+            before is DictDownloading &&
+                before.progress.stage != DownloadStage.installing) {
           return;
         }
         if (next.asData?.value case DictError(kind: DictErrorKind.loadFailed)) {

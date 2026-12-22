@@ -613,6 +613,38 @@ void main() {
       await _frames(tester);
     });
 
+    for (final (name, fromPrompt) in [
+      ('started elsewhere', false),
+      ('started on the prompt', true),
+    ]) {
+      testWidgets('a download $name that fails to load is told once', (
+        tester,
+      ) async {
+        final catalog = await pumpPrompt(tester);
+        if (fromPrompt) {
+          await tester.tap(_downloadButton);
+        } else {
+          catalog.set(at(90));
+        }
+        await _frames(tester);
+        catalog.set(const DictDownloading(DownloadProgress.installing()));
+        await _frames(tester);
+        const broken = DictError(DictErrorKind.loadFailed);
+        fromPrompt ? catalog.end(broken) : catalog.set(broken);
+        // A second note would replace the first, so every one is collected.
+        final notes = <Widget>{};
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+          notes.addAll(
+            tester
+                .widgetList<SnackBar>(find.byType(SnackBar))
+                .map((s) => s.content),
+          );
+        }
+        expect(notes, hasLength(1));
+      });
+    }
+
     testWidgets('a Cantonese song says nothing of the Chinese dictionary', (
       tester,
     ) async {
