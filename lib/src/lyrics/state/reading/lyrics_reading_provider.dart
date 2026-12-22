@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logging/logging.dart';
 
@@ -111,7 +113,7 @@ final lyricsReadingProvider = Provider.autoDispose
             return const AsyncData<LyricsReading?>(null);
           }
           final rawAsync = ref.watch(
-            _rawLyricsReadingProvider((words: uniqueLines.join('\n'), tag: tag)),
+            _rawLyricsReadingProvider((words: jsonEncode(uniqueLines), tag: tag)),
           );
           LyricsReading? shown(LyricsReading? raw) => _applyReadingPrefs(
             _withPluginReading(raw, key.lyrics, prefs),
@@ -172,7 +174,7 @@ final lyricsDictPromptProvider = Provider.autoDispose
       if (status is! DictNotDownloaded) return null;
 
       final rawAsync = ref.watch(
-        _rawLyricsReadingProvider((words: uniqueLines.join('\n'), tag: tag)),
+        _rawLyricsReadingProvider((words: jsonEncode(uniqueLines), tag: tag)),
       );
       if (rawAsync.isLoading) return null;
       final raw = rawAsync.asData?.value;
@@ -215,11 +217,11 @@ final _storedRomanizerProvider =
       }
     });
 
-/// Keyed by the words (newline separated) and the language tag: lyrics loaded
+/// Keyed by the words (JSON: a line may hold a newline) and the language tag: lyrics loaded
 /// again with the same text keep their reading.
 final _rawLyricsReadingProvider = FutureProvider.autoDispose
     .family<LyricsReading?, ({String words, String? tag})>((ref, key) async {
-      final uniqueLines = key.words.split('\n');
+      final uniqueLines = (jsonDecode(key.words) as List).cast<String>();
 
       final detected = detectReadingScript(
         uniqueLines,

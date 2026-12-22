@@ -95,6 +95,19 @@ void main() {
     expect(await rows(), hasLength(3));
   });
 
+  test('a newline inside a text is not two texts', () async {
+    Future<ReadingBatch> of(List<String> texts) => CachedRomanizer(
+      engine: engine,
+      db: db,
+      engineVersion: '1',
+      dictVersion: (_) => 'aaaaaaaa',
+      now: () => 1,
+    ).read(texts, ja);
+    await of(['空\n海']);
+    expect((await of(['空', '海'])).lines.keys, ['空', '海']);
+    expect(engine.calls, 2);
+  });
+
   for (final change in ['engine', 'dictionary']) {
     test('a new $change version reads again', () async {
       await read();

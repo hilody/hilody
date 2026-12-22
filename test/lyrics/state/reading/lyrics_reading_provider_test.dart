@@ -524,6 +524,21 @@ void main() {
     },
   );
 
+  test('a line holding a newline is not read as two lines', () async {
+    final container = ProviderContainer(
+      overrides: [
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        romanizerProvider.overrideWithValue(
+          _StubRomanizer(const {'よる\nそら': LineReading(text: 'yoru sora')}),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final key = (trackId: null, lyrics: _lyricsOf(['よる\nそら']));
+    final reading = await _readEventually(container, key);
+    expect(reading!.readingForText('よる\nそら')!.text, 'yoru sora');
+  });
+
   group('errors, cancel and reload', () {
     ProviderContainer open(Romanizer romanizer) {
       final container = ProviderContainer(

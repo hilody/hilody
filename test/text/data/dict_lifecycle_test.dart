@@ -79,7 +79,14 @@ class _Native {
     mapped = path;
   }
 
-  Future<void> unload() async => mapped = null;
+  bool unloadFails = false;
+  int unloads = 0;
+
+  Future<void> unload() async {
+    unloads++;
+    if (unloadFails) throw StateError('busy');
+    mapped = null;
+  }
 }
 
 void main() {
@@ -192,6 +199,19 @@ void main() {
     // Stored readings are keyed by this.
     expect(engine.versionOf(ja), isNot(before));
     expect(engine.versionOf(ja), startsWith('aaaaaaaa.'));
+  });
+
+  test('a dictionary that will not unload is not deleted', () async {
+    await catalog.download(ja);
+    expect(await used(), isTrue);
+    final dir = storage.current(ja)!.dir;
+    native.unloadFails = true;
+    await engine.releaseUnused(); // idle: the failure is only logged
+    expect(native.unloads, 1);
+    await catalog.remove(ja);
+    expect(native.unloads, 2);
+    expect(dir.existsSync(), isTrue);
+    expect(catalog.statusOf(ja), isA<DictError>());
   });
 
   test('a pointer that is not UTF-8 can be repaired', () async {

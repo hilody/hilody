@@ -44,7 +44,8 @@ class CachedRomanizer implements Romanizer {
     ReadingLang lang, {
     CancelToken? cancel,
   }) async {
-    final hash = sha256.convert(utf8.encode(texts.join('\n'))).toString();
+    // Encoded, not joined: a text may hold a newline itself.
+    final hash = sha256.convert(utf8.encode(jsonEncode(texts))).toString();
     final dict = lang.needsDictionary ? dictVersion(lang) : null;
     final row = await _row(hash, lang);
     final lines = row == null ? null : decodeReadingLines(row.linesJson);
