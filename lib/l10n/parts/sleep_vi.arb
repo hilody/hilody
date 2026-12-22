@@ -38,6 +38,7 @@
   "sleepTimerEndOfAlbum": "Hết album này",
   "sleepTimerEndOfQueue": "Hết hàng đợi",
   "sleepTimerAfterTracks": "Sau số bài…",
+  "sleepTimerAfterTracksTitle": "Sau số bài",
   "sleepTimerAfterTracksRange": "{min}–{max} bài, tính cả bài này",
   "@sleepTimerAfterTracksRange": {
     "placeholders": {

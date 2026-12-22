@@ -928,7 +928,8 @@ void main() {
         env(),
       );
       expect(rowOf(composerSpec, MenuItemId.copy).icon, KIcons.copy);
-      expect(composerSpec.header.subtitle, 'Composer • 3 songs • 10 min');
+      expect(composerSpec.header.subtitle, 'Composer');
+      expect(composerSpec.header.note, '3 songs • 10 min');
     });
 
     test('Selection (0 fields) has no Copy row', () {

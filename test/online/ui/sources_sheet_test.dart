@@ -37,6 +37,27 @@ class _RefusingPrefs extends OnlineSourcePrefsNotifier {
 }
 
 void main() {
+  for (final width in [400.0, 1400.0]) {
+    testWidgets('plain close button at $width', (tester) async {
+      final env = await pumpSheet(
+        tester,
+        sources: [audius],
+        preferred: audius.id,
+        width: width,
+      );
+      await env.open(tester);
+      final close = find.ancestor(
+        of: find.byIcon(KIcons.close),
+        matching: find.byType(KIconButton),
+      );
+      final button = tester.widget<KIconButton>(close);
+      expect(button.shape, KIconButtonShape.standard);
+      expect(button.autofocus, isFalse);
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(find.byType(SourcesSheetHeader), findsNothing);
+    });
+  }
   final brokenTitle = lookupAppLocalizations(const Locale('vi'))
       .pluginsPageBrokenTitle;
 

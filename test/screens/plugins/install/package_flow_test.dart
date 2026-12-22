@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:hilody_ui/hilody_ui.dart' show KIcons;
+
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:material_ui/material_ui.dart' show Dialog, Material;
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +83,7 @@ void main() {
           size: size,
           onTap: (c) => _open(c, ops),
         );
+        expect(find.byIcon(KIcons.close), findsNothing);
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(ops.discarded, contains('token-1'));

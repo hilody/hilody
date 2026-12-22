@@ -75,11 +75,11 @@ void main() {
       await tester.tap(_firstMore());
       await pumpMenu(tester);
       final sheet = find.byType(BottomSheet);
-      // Its content needs 408: opens at 60 %, a pull shows all of it.
+      // Its content needs 392: opens at 60 %, a pull shows all of it.
       expect(tester.getSize(sheet).height, 384);
       await tester.fling(find.byType(KSheetGrip), const Offset(0, -60), 1500);
       await tester.pumpAndSettle();
-      expect(tester.getSize(sheet).height, 408);
+      expect(tester.getSize(sheet).height, 392);
       tester.view.physicalSize = const Size(873, 393);
       await tester.pumpAndSettle();
       expect(tester.getSize(sheet).height, 361);

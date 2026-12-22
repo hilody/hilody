@@ -103,17 +103,25 @@ class _KPressSurfaceState extends State<KPressSurface> {
           },
           onFocusChange: (v) => setState(() => _hasFocus = v),
           onShowFocusHighlight: (v) => setState(() => _focused = v),
-          onShowHoverHighlight: (v) => setState(() => _hovered = v),
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
-            onTapUp: (_) => setState(() => _pressed = false),
-            onTapCancel: () => setState(() => _pressed = false),
-            onTap: widget.onPressed,
-            child: KFocusRing(
-              focused: _focused,
-              radius: widget.radius,
-              child: widget.builder(context, overlay, pressed),
+
+          // Not onShowHoverHighlight: it stays silent in a dialog opened with the
+          // mouse, where ModalFocusPolicy hides the focus highlight.
+          child: MouseRegion(
+            onEnter: (_) => setState(() => _hovered = true),
+            onExit: (_) => setState(() => _hovered = false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: enabled
+                  ? (_) => setState(() => _pressed = true)
+                  : null,
+              onTapUp: (_) => setState(() => _pressed = false),
+              onTapCancel: () => setState(() => _pressed = false),
+              onTap: widget.onPressed,
+              child: KFocusRing(
+                focused: _focused,
+                radius: widget.radius,
+                child: widget.builder(context, overlay, pressed),
+              ),
             ),
           ),
         ),

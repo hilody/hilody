@@ -27,8 +27,7 @@ class HistoryRangeDialogHeader extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final first = start;
     final last = end;
-    final strong = theme.textTheme.titleMedium?.copyWith(
-      fontWeight: FontWeight.w700,
+    final strong = pickerTitleStyle(theme.textTheme)?.copyWith(
       color: scheme.onPrimaryContainer,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
@@ -69,10 +68,13 @@ class HistoryRangeDialogHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l10n.historyRangeDialogCaption,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
+        kModalTitleRow(
+          context,
+          Text(
+            l10n.historyRangeDialogCaption,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ),
         const SizedBox(height: KSpace.x1),

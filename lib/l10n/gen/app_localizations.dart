@@ -8148,6 +8148,12 @@ abstract class AppLocalizations {
   /// **'After a number of tracks…'**
   String get sleepTimerAfterTracks;
 
+  /// No description provided for @sleepTimerAfterTracksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'After a number of tracks'**
+  String get sleepTimerAfterTracksTitle;
+
   /// No description provided for @sleepTimerAfterTracksRange.
   ///
   /// In en, this message translates to:

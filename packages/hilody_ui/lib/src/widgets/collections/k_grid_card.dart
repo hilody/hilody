@@ -5,7 +5,8 @@ import '../../theme/k_row_colors.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
-import 'k_media_card_frame.dart' show KMediaCardCoverCheck;
+import 'k_media_card_frame.dart'
+    show KMediaCardCoverCheck, KMediaPlayingStripe, kMediaTitle;
 
 /// Tile of an album or artist grid: a square cover (or a round photo) as wide
 /// as the tile, a title and a subtitle under it. Both texts take one line, so
@@ -18,7 +19,7 @@ import 'k_media_card_frame.dart' show KMediaCardCoverCheck;
 /// indented and the title bolder. Tap and hover ink cover the whole card.
 /// Only a filled card takes a third line ([detail]), the playing / selected
 /// states and a [coverBadge] (song grid): those look like the song rows
-/// (playing gradient, selected tint, the cover check of `KMediaCard`).
+/// (playing stripe, selected tint, the cover check of `KMediaCard`).
 ///
 /// The cover is drawn by [coverBuilder] with the side it may use, so the
 /// caller keeps the music types (cover files, seeds) and this widget the
@@ -73,7 +74,7 @@ class KGridCard extends StatelessWidget {
   /// `album • length`). Give the same to [footerExtent].
   final String? detail;
 
-  /// The item is the one playing: the playing gradient and its ink.
+  /// The item is the one playing: stripe beside the text and primary title unless selected.
   final bool current;
 
   /// Screen-reader text for [current] (for example "Now playing").
@@ -223,116 +224,125 @@ class KGridCard extends StatelessWidget {
     const shape = RoundedRectangleBorder(borderRadius: _filledRadius);
     final dim = dimmed || broken;
     // Same colours as a song row in the same state.
-    final ink = current
-        ? scheme.onPrimaryContainer
-        : dim
-        ? KRowColors.disabledTitle(scheme, brightness, selected: selected)
-        : selected
-        ? KRowColors.onSelected(scheme, brightness)
-        : scheme.onSurface;
-    final soft = dim && !current
-        ? KRowColors.disabledSubtitle(scheme, brightness, selected: selected)
-        : current || selected
-        ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
-        : scheme.onSurfaceVariant;
+    final colors = KRowColors.mediaInk(
+      scheme,
+      brightness,
+      current: current,
+      selected: selected,
+      dimmed: dim,
+    );
     final detail = this.detail;
     final badge = coverBadge;
-    final card = Material(
-      color: current
-          ? Colors.transparent
-          : selected
-          ? KRowColors.selected(scheme, brightness)
-          : scheme.onSurface.withValues(alpha: 0.06),
+    final fill = selected
+        ? KRowColors.selected(scheme, brightness)
+        : scheme.onSurface.withValues(alpha: 0.06);
+    return Material(
+      color: fill,
       shape: shape,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
         customBorder: shape,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            filledInset,
-            filledInset,
-            filledInset,
-            _filledBottom,
+          padding: const EdgeInsets.only(
+            top: filledInset,
+            bottom: _filledBottom,
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final side = constraints.maxWidth;
+              final side = constraints.maxWidth - 2 * filledInset;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox.square(
-                    dimension: side,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: AnimatedOpacity(
-                            opacity: dim ? .5 : 1,
-                            duration: MediaQuery.disableAnimationsOf(context)
-                                ? Duration.zero
-                                : KMotion.fast,
-                            child: coverBuilder(context, side),
-                          ),
-                        ),
-                        if (selected || selecting)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: filledInset,
+                    ),
+                    child: SizedBox.square(
+                      dimension: side,
+                      child: Stack(
+                        children: [
                           Positioned.fill(
-                            child: KMediaCardCoverCheck(
-                              circle: false,
-                              selected: selected,
-                              selecting: selecting,
-                              radius: filledCoverRadius,
+                            child: AnimatedOpacity(
+                              opacity: dim ? .5 : 1,
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : KMotion.fast,
+                              child: coverBuilder(context, side),
                             ),
                           ),
-                        if (badge != null)
-                          PositionedDirectional(
-                            end: _badgeInset,
-                            bottom: _badgeInset,
-                            child: Opacity(
-                              opacity: dim ? .5 : 1,
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: scheme.surface.withValues(alpha: 0.78),
-                                ),
-                                child: badge,
+                          if (selected || selecting)
+                            Positioned.fill(
+                              child: KMediaCardCoverCheck(
+                                circle: false,
+                                selected: selected,
+                                selecting: selecting,
+                                radius: filledCoverRadius,
                               ),
                             ),
-                          ),
-                      ],
+                          if (badge != null)
+                            PositionedDirectional(
+                              end: _badgeInset,
+                              bottom: _badgeInset,
+                              child: Opacity(
+                                opacity: dim ? .5 : 1,
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: scheme.surface.withValues(
+                                      alpha: 0.78,
+                                    ),
+                                  ),
+                                  child: badge,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: _gap),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: _filledTextInset,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _line(
-                          title,
-                          TextAlign.start,
-                          textTheme.titleSmall?.copyWith(
-                            fontSize: _titleSize,
-                            height: _filledTitleHeight,
-                            fontWeight: FontWeight.w700,
-                            color: ink,
-                          ),
+                  Stack(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: filledInset + _filledTextInset,
                         ),
-                        for (final line in [subtitle ?? '', ?detail])
-                          _line(
-                            line,
-                            TextAlign.start,
-                            textTheme.bodySmall?.copyWith(
-                              fontSize: _subtitleSize,
-                              height: _filledSubtitleHeight,
-                              color: broken && line == detail
-                                  ? scheme.error
-                                  : soft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            kMediaTitle(
+                              context,
+                              color: colors.title,
+                              fill: fill,
+                              builder: (titleInk) => _line(
+                                title,
+                                TextAlign.start,
+                                textTheme.titleSmall?.copyWith(
+                                  fontSize: _titleSize,
+                                  height: _filledTitleHeight,
+                                  fontWeight: FontWeight.w700,
+                                  color: titleInk,
+                                ),
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
+                            for (final line in [subtitle ?? '', ?detail])
+                              _line(
+                                line,
+                                TextAlign.start,
+                                textTheme.bodySmall?.copyWith(
+                                  fontSize: _subtitleSize,
+                                  height: _filledSubtitleHeight,
+                                  color: broken && line == detail
+                                      ? scheme.error
+                                      : colors.soft,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (current) const KMediaPlayingStripe(footer: true),
+                    ],
                   ),
                 ],
               );
@@ -341,16 +351,6 @@ class KGridCard extends StatelessWidget {
         ),
       ),
     );
-    final shown = !current
-        ? card
-        : DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: KRowColors.playingGradient(scheme),
-              borderRadius: _filledRadius,
-            ),
-            child: card,
-          );
-    return shown;
   }
 
   /// One text line, exactly `fontSize * height` tall: a fallback font (CJK

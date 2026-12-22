@@ -26,6 +26,7 @@ Future<SourcesSheetResult> showOnlineSourcesSheet(BuildContext context) async {
   final result = await showKSideSheet<SourcesSheetResult>(
     context,
     rowArrows: true,
+    focusSheet: true,
     builder: (_) => const _SheetFrame(),
   );
   return result ?? SourcesSheetResult.closed;

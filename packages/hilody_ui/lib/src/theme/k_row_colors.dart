@@ -2,9 +2,7 @@ import 'package:material_color_utilities/material_color_utilities.dart'
     show Hct;
 import 'package:material_ui/material_ui.dart';
 
-/// Colours of a list row (`KMediaCard`): the neutral fill every row draws and
-/// the gradient of the row that is playing. Theme-only: neither follows a
-/// cover.
+/// Row fills and foreground colours for the active theme.
 abstract final class KRowColors {
   /// Ink of a disabled two-line row; [selected] when it sits on the
   /// [KRowColors.selected] fill. These are opaque tones so the title and
@@ -50,22 +48,6 @@ abstract final class KRowColors {
       ? Colors.white.withValues(alpha: 0.05)
       : Colors.black.withValues(alpha: 0.045);
 
-  /// Left-to-right (start to end) gradient of the playing row:
-  /// `primaryContainer`, solid to 25 %, then `tertiaryContainer`.
-  static LinearGradient playingGradient(ColorScheme scheme) => LinearGradient(
-    begin: AlignmentDirectional.centerStart,
-    end: AlignmentDirectional.centerEnd,
-    colors: [
-      scheme.primaryContainer,
-      scheme.primaryContainer,
-      scheme.tertiaryContainer,
-    ],
-    stops: const [0, 0.25, 1],
-  );
-
-  /// Text and icon colour on the playing row ([playingGradient]).
-  static Color playingInk(ColorScheme scheme) => scheme.onPrimaryContainer;
-
   /// Tone of the dark-theme selected fill: with white text the tone distance
   /// (60) keeps the contrast at 4.5:1 or more by construction.
   static const double _darkSelectedTone = 40;
@@ -84,7 +66,37 @@ abstract final class KRowColors {
   static Color onSelected(ColorScheme scheme, Brightness brightness) =>
       brightness == Brightness.dark ? Colors.white : scheme.onSecondaryFixed;
 
-  /// Alpha of the secondary text and icons on a playing or selected row.
+  /// Only the title changes for playback. Selected rows keep their own ink,
+  /// including the separate secondary-container pair used by pickers.
+  static ({Color title, Color ink, Color soft}) mediaInk(
+    ColorScheme scheme,
+    Brightness brightness, {
+    required bool current,
+    required bool selected,
+    required bool dimmed,
+    bool picker = false,
+  }) {
+    final dimOnFill = selected && !picker;
+    final ink = dimmed
+        ? disabledTitle(scheme, brightness, selected: dimOnFill)
+        : !selected
+        ? scheme.onSurface
+        : picker
+        ? scheme.onSecondaryContainer
+        : onSelected(scheme, brightness);
+    final soft = dimmed
+        ? disabledSubtitle(scheme, brightness, selected: dimOnFill)
+        : selected
+        ? ink.withValues(alpha: containerSoftAlpha)
+        : scheme.onSurfaceVariant;
+    return (
+      title: current && !selected ? scheme.primary : ink,
+      ink: ink,
+      soft: soft,
+    );
+  }
+
+  /// Alpha of the secondary text and icons on a selected row.
   static const double containerSoftAlpha = 0.85;
 
   /// Alpha of the `onSurface` state layer over a row.

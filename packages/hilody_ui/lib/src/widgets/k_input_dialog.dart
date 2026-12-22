@@ -4,6 +4,8 @@ import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_space.dart';
 import 'form/k_text_field_row.dart';
+import 'k_modal_title.dart';
+import 'picker_frame.dart';
 
 /// A question with text input, inside showKDialog. When the keyboard leaves
 /// too little room for a card, share one line between title and actions and
@@ -15,12 +17,16 @@ class KInputDialog extends StatefulWidget {
     required this.content,
     required this.actions,
     this.scrollable = false,
+    this.busy = false,
   });
 
   final Widget title;
   final Widget content;
   final List<Widget> actions;
   final bool scrollable;
+
+  /// The dialog is saving and cannot close: its close button is off.
+  final bool busy;
 
   @override
   State<KInputDialog> createState() => _KInputDialogState();
@@ -55,7 +61,8 @@ class _KInputDialogState extends State<KInputDialog> {
             keyboard == 0 ||
             bounds.maxHeight - keyboard >= _cardHeight) {
           return AlertDialog(
-            title: widget.title,
+            title: kModalTitleRow(context, widget.title, busy: widget.busy),
+            titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
             content: edit,
             actions: widget.actions,
             scrollable: widget.scrollable,
@@ -75,7 +82,7 @@ class _KInputDialogState extends State<KInputDialog> {
                         header: true,
                         namesRoute: true,
                         child: DefaultTextStyle(
-                          style: Theme.of(context).textTheme.titleMedium!,
+                          style: pickerTitleStyle(Theme.of(context).textTheme)!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           child: widget.title,

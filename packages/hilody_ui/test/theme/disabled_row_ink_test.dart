@@ -209,6 +209,27 @@ void main() {
     });
   }
 
+  for (final (size, title) in [
+    (const Size(400, 800), 16.0),
+    (const Size(1300, 800), 14.0),
+  ]) {
+    testWidgets('menu row at $size: title $title, line 2 is 12 and softer', (
+      tester,
+    ) async {
+      useWindow(tester, size);
+      await tester.pumpWidget(host(_rows['KMenuRow danger false']!(true)));
+      final scheme = Theme.of(tester.element(find.text('T'))).colorScheme;
+      expect(ink(tester, find.text('T'), scheme.surface), (
+        scheme.onSurface,
+        title,
+      ));
+      expect(ink(tester, find.text('S'), scheme.surface), (
+        scheme.onSurfaceVariant,
+        12.0,
+      ));
+    });
+  }
+
   testWidgets('pictures, badges, marks and controls fade once and keep their '
       'state when the row turns off', (tester) async {
     useWindow(tester, const Size(400, 800));

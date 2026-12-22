@@ -97,6 +97,7 @@ class KMenuPanelState extends State<KMenuPanel> {
       children: [
         if (widget.onBack != null)
           KSheetBackHeader(
+            compact: true,
             title: page.title ?? '',
             backTooltip: widget.backTooltip,
             onBack: widget.onBack!,

@@ -674,6 +674,9 @@ class MobilePlayerPanelState extends ConsumerState<MobilePlayerPanel>
                                   PanelCoveredLayer(
                                     up: _showQueue,
                                     covered: _stage == 2 && isSettled,
+                                    showsAround:
+                                        _geometry().window.width >
+                                        KLayout.sheet,
                                     child: _page ??= _buildPage(),
                                   ),
                                   if (_queueMounted) _queueStage(),

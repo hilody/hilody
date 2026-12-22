@@ -26,7 +26,6 @@ void main() {
       expect(h.title, 'So What');
       expect(h.subtitle, 'Miles');
       expect(h.note, '9:22');
-      expect(h.fixedThreeLines, isTrue);
       expect(h.noteDanger, isFalse);
     },
   );
@@ -37,7 +36,6 @@ void main() {
       final h = songMenuHeader(l10n, title: 'T', art: art);
       expect(h.subtitle, '');
       expect(h.note, '');
-      expect(h.fixedThreeLines, isTrue);
     },
   );
 
@@ -55,7 +53,6 @@ void main() {
       );
       expect(h.subtitle, 'The Weeknd');
       expect(h.note, '3:20 · Audius');
-      expect(h.fixedThreeLines, isTrue);
       expect(h.noteDanger, isFalse);
     },
   );
@@ -246,7 +243,6 @@ void main() {
       expect(h.title, 'Gone');
       expect(h.subtitle, 'Miles');
       expect(h.note, l10n.historyMenuMissing);
-      expect(h.fixedThreeLines, isTrue);
       expect(h.noteDanger, isFalse);
     },
   );

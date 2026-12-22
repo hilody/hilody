@@ -392,7 +392,10 @@ void main() {
       final switchRect = tester.getRect(
         find.descendant(of: sheet, matching: find.byType(KSwitch)),
       );
-      expect(fallbackTitle.left, moreOrLessEquals(optionTitle.left, epsilon: 1));
+      expect(
+        fallbackTitle.left,
+        moreOrLessEquals(optionTitle.left, epsilon: 1),
+      );
       expect(
         switchRect.right,
         moreOrLessEquals(sheetRect.right - KSpace.x6, epsilon: 1),
@@ -533,7 +536,7 @@ void main() {
   });
 
   testWidgets('the close button closes the sheet', (tester) async {
-    await _open(tester, 'Bars');
+    await _open(tester, 'Bars', size: const Size(1400, 900));
     await tester.tap(byIconButton('Close'));
     await tester.pumpAndSettle();
     expect(find.text('Customise · Bars'), findsNothing);

@@ -49,7 +49,8 @@ class M3uImportReportDialog extends StatelessWidget {
     final notIndexed = _linesOf(const {M3uProblemKind.notIndexed});
     final noBase = _linesOf(const {M3uProblemKind.noBaseFolder});
     return AlertDialog(
-      title: Text(l10n.playlistM3uReportTitle),
+      titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
+      title: kModalTitleRow(context, Text(l10n.playlistM3uReportTitle)),
       content: SingleChildScrollView(
         child: SelectionArea(
           child: Column(

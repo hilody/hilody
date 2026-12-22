@@ -5,7 +5,7 @@ import 'sound_body.dart';
 import 'sound_density.dart';
 
 /// Opens the sound sheet: a bottom sheet on the mobile shell or a dialog on
-/// desktop, over the whole window. It has no close button; it closes by drag,
+/// desktop, over the whole window. A mobile sheet closes by drag,
 /// Back, Esc or a tap on the scrim. [returnFocus] gets focus back when it
 /// closes.
 Future<void> showSoundSheet(BuildContext context, {FocusNode? returnFocus}) =>

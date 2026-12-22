@@ -184,11 +184,11 @@ MenuSpec buildFolderMenu(FolderMenuData data, MenuOrigin origin, MenuEnv env) {
       image: MenuImage.folder,
       title: data.name,
       subtitle: data.flat
-          ? songsAndLength
+          ? ''
           : data.subfolders == 0
           ? l10n.libraryFolderNoSubfolders
           : l10n.libraryFolderCount(data.subfolders),
-      note: data.flat ? null : songsAndLength,
+      note: songsAndLength,
     ),
     groups: withAdvanced(
       [contextGroup, saveGroup, goCopyGroup],

@@ -262,8 +262,7 @@ class SelectionRow extends StatelessWidget {
   /// keys and Tab, and this text replaces its detail.
   final String? disabledReason;
 
-  /// An action row that opens a further screen ("Sau số bài…"): outlined on
-  /// touch shells, `primary` bold title on desktop.
+  /// Opens a further screen, indicated by a trailing chevron.
   final bool opensMore;
 
   /// A tonal `primaryContainer` card with a trailing `›`: the way back to

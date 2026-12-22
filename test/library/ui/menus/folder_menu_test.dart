@@ -102,8 +102,8 @@ void main() {
     expect(hasRow(spec, MenuItemId.playDirect), isFalse);
     expect(rowOf(spec, MenuItemId.play).subtitle, isNull);
     expect(spec.queueIds, trackIds(4));
-    expect(spec.header.subtitle, '4 songs • 1 h 30 min');
-    expect(spec.header.note, isNull);
+    expect(spec.header.subtitle, '');
+    expect(spec.header.note, '4 songs • 1 h 30 min');
     expect(
       (rowOf(spec, MenuItemId.goTo).action as GoAction).location,
       contains('view=flat'),

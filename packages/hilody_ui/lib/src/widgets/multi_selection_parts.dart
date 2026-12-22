@@ -7,7 +7,9 @@ import '../tokens/k_layout.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_gap.dart';
+import 'k_modal_title.dart';
 import 'k_row_edges.dart';
+import 'picker_frame.dart';
 import 'selection_picker.dart';
 
 /// Top row of a multi picker, e.g. "Playlist mới…". Not a choice: it has no
@@ -142,8 +144,17 @@ class BusyButtonLabel extends StatelessWidget {
 
 /// Title and optional subtitle above the rows of a multi picker.
 class MultiSelectionHeader extends StatelessWidget {
-  const MultiSelectionHeader({super.key, required this.title, this.subtitle});
+  final bool compact;
+  const MultiSelectionHeader({
+    super.key,
+    this.compact = false,
+    this.busy = false,
+    required this.title,
+    this.subtitle,
+  });
 
+  /// A write runs: the close button is off.
+  final bool busy;
   final Widget title;
   final Widget? subtitle;
 
@@ -161,9 +172,14 @@ class MultiSelectionHeader extends StatelessWidget {
             KSpace.x6,
             KSpace.x1,
           ),
-          child: DefaultTextStyle.merge(
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            child: title,
+          child: kModalTitleRow(
+            context,
+            DefaultTextStyle.merge(
+              style: pickerTitleStyle(textTheme, compact: compact),
+              child: title,
+            ),
+            compact: compact,
+            busy: busy,
           ),
         ),
         if (subtitle != null)

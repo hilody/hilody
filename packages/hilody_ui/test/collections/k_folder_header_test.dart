@@ -58,6 +58,28 @@ bool _ringShown(WidgetTester tester) => tester
     .visible;
 
 void main() {
+  testWidgets('hover shows while focus highlights are off', (tester) async {
+    final old = FocusManager.instance.highlightStrategy;
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTouch;
+    addTearDown(() => FocusManager.instance.highlightStrategy = old);
+    await _pump(tester, _header(onUp: () {}), reduceMotion: true);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.text('After Hours')));
+    await tester.pump();
+    await tester.pump();
+    final icon = find.descendant(
+      of: find.byType(KFolderHeader),
+      matching: find.byType(Icon),
+    );
+    expect(
+      tester.widget<Icon>(icon.first).color,
+      Theme.of(tester.element(icon.first)).colorScheme.onSurface,
+    );
+  });
+
   testWidgets('tap goes up; the row has no fill', (tester) async {
     var up = 0;
     await _pump(tester, _header(onUp: () => up++));
