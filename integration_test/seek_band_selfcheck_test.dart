@@ -285,11 +285,11 @@ void main() {
             );
           }
         }
+        final bar = find.descendant(
+          of: scope,
+          matching: find.byType(NowPlayingSoundBar),
+        );
         if (hasLine) {
-          final bar = find.descendant(
-            of: scope,
-            matching: find.byType(NowPlayingSoundBar),
-          );
           check(
             side >= math.min(NowPlayingCoverBox.lineMinSide, cap) &&
                 bar.evaluate().isNotEmpty &&
@@ -298,6 +298,19 @@ void main() {
                     tester.getRect(bar.first).bottom <=
                         tester.getRect(deck.first).top + 0.5),
             '$label: lyric line with cover ${f1(side)}, scrolls by $extent',
+          );
+        }
+        // A card page too, until the cover is as small as it gets.
+        if (!hasLine &&
+            view.height >= 480 &&
+            side > min + 0.5 &&
+            tester.state<ScrollableState>(scroll.first).position.pixels == 0 &&
+            bar.evaluate().isNotEmpty &&
+            deck.evaluate().isNotEmpty) {
+          check(
+            tester.getRect(bar.first).bottom <=
+                tester.getRect(deck.first).top + 0.5,
+            '$label: the deck covers the sound bar',
           );
         }
         debugPrint(

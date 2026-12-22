@@ -616,24 +616,36 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('a mouse pull from the cover closes the page', (tester) async {
-    await pumpPlayerPanel(tester, size: const Size(390, 844));
-    await openNowPlaying(tester);
-    final g = await tester.startGesture(
-      _coverCentre(tester),
-      kind: PointerDeviceKind.mouse,
-    );
-    for (var i = 1; i <= 6; i++) {
-      await g.moveBy(
-        Offset(0, (KPanelFeel.commitDistance + 30) / 6),
-        timeStamp: Duration(milliseconds: i * 100),
+  // Where the page fits, the scroll view hands the drag over by itself; where
+  // it scrolls, only the cover's own pull does.
+  for (final (size, scrolls) in [
+    (const Size(390, 844), false),
+    (const Size(360, 584), true),
+  ]) {
+    testWidgets('a mouse pull from the cover closes the page at $size', (
+      tester,
+    ) async {
+      await pumpPlayerPanel(tester, size: size);
+      await openNowPlaying(tester);
+      final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
+          .position;
+      expect(page.maxScrollExtent, scrolls ? greaterThan(0) : 0);
+      final g = await tester.startGesture(
+        _coverCentre(tester),
+        kind: PointerDeviceKind.mouse,
       );
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    await g.up(timeStamp: const Duration(milliseconds: 650));
-    await settlePanel(tester);
-    expect(find.byType(MobileNowPlaying), findsNothing);
-  });
+      for (var i = 1; i <= 6; i++) {
+        await g.moveBy(
+          Offset(0, (KPanelFeel.commitDistance + 30) / 6),
+          timeStamp: Duration(milliseconds: i * 100),
+        );
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await g.up(timeStamp: const Duration(milliseconds: 650));
+      await settlePanel(tester);
+      expect(find.byType(MobileNowPlaying), findsNothing);
+    });
+  }
 
   testWidgets('system back closes the page', (tester) async {
     final host = await _open(tester);
@@ -1395,6 +1407,22 @@ void main() {
       expect(find.text(failed), findsNothing);
       await tester.pump(const Duration(minutes: 1));
     });
+  });
+
+  testWidgets('turning the phone and back keeps the deck on its page', (
+    tester,
+  ) async {
+    await _open(tester, size: const Size(393, 873));
+    String shown() => tester.widget<KBottomDeck>(find.byType(KBottomDeck)).page;
+    await tester.drag(find.byType(KBottomDeck), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    expect(shown(), 'info');
+    for (final size in const [Size(873, 393), Size(393, 873)]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      await settleIo(tester);
+    }
+    expect(shown(), 'info');
   });
 
   testWidgets('playback ticks rebuild nothing in the deck', (tester) async {

@@ -328,6 +328,41 @@ void main() {
     }
   });
 
+  testWidgets('from the pinned deck: a pull up at the end opens the queue, a '
+      'pull down halfway closes', (tester) async {
+    await pumpPlayerPanel(tester, size: const Size(360, 584));
+    await openNowPlaying(tester);
+    final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
+        .position;
+    expect(page.maxScrollExtent, greaterThan(0));
+
+    page.jumpTo(page.maxScrollExtent);
+    await tester.pump();
+    await tester.drag(find.byType(NowPlayingDeck), const Offset(0, -150));
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 2);
+    await tester.binding.handlePopRoute();
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 1);
+
+    // Outside the scroll view, the deck pulls the panel whatever the offset.
+    page.jumpTo(page.maxScrollExtent / 2);
+    await tester.pump();
+    final g = await tester.startGesture(
+      tester.getCenter(find.byType(NowPlayingDeck)),
+    );
+    for (var i = 1; i <= 6; i++) {
+      await g.moveBy(
+        Offset(0, (KPanelFeel.commitDistance + 20) / 6),
+        timeStamp: Duration(milliseconds: i * 80),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up(timeStamp: const Duration(milliseconds: 520));
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 0);
+  });
+
   testWidgets('a pull up on the deck opens the queue; a sideways drag turns '
       'its page and leaves the panel', (tester) async {
     await pumpPlayerPanel(tester, size: const Size(393, 873));

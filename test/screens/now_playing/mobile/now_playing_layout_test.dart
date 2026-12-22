@@ -172,8 +172,10 @@ void main() {
   testWidgets('a keyboard opened over the page does not resize it', (
     tester,
   ) async {
-    await _open(tester, size: const Size(393, 873), bars: (24, 24));
+    await _open(tester, size: const Size(360, 800), bars: (24, 24));
+    // Height-limited here: a cover that lost the bottom bar would grow.
     final cover = _cover(tester);
+    expect(cover.width, closeTo(263, 1));
     final title = tester.getRect(find.byType(KMarqueeText).first);
     final controls = tester.getRect(find.byType(PlayPauseButton));
     expect(find.byType(NowPlayingLyricLine), findsOneWidget);

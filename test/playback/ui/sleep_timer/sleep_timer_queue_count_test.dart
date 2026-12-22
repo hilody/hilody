@@ -97,12 +97,11 @@ void main() {
     expect(host.container.read(queueRepeatsOneProvider), isFalse);
   });
 
-  testWidgets('no count known: the end-of-queue word', (tester) async {
+  testWidgets('with no song there is no count and no pill', (tester) async {
     final host = await _pump(tester, play: false);
     _timer(host).set(runningEndOf(SleepTimerMode.endOfQueue));
     await tester.pump();
     expect(host.container.read(queueEndShortProvider)?.left, isNull);
-    // No song, so no entry; the words are the texts' own test.
     expect(find.byType(KPill), findsNothing);
   });
 

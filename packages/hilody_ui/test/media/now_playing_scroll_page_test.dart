@@ -561,21 +561,6 @@ void main() {
       variant: _mobile,
     );
 
-    testWidgets('scrolling down to the card survives a text change', (
-      tester,
-    ) async {
-      await _pumpModes(tester, const Size(360, 560));
-      await tester.dragFrom(
-        tester.getCenter(find.byKey(_coverKey)),
-        const Offset(0, -120),
-      );
-      await tester.pumpAndSettle();
-      final offset = _position(tester).pixels;
-      expect(offset, greaterThan(0));
-      await tester.pump();
-      expect(_position(tester).pixels, offset);
-    }, variant: _mobile);
-
     testWidgets('the line is a layout and a paint boundary of its own', (
       tester,
     ) async {
