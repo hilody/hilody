@@ -203,7 +203,7 @@ Behaviour of the engine, for both scripts:
   `retranslateInBackground` keeps `trackTranslationProvider(id)` listened via
   the container (with a `retranslateStartWait = 5 s` guard) so closing the modal
   mid-run does not drop the forced re-translation, and shows a snackbar on
-  `StatusReady`.
+  `StatusReady` only when the shown row was written since the tap (`madeAt`).
 - **Commands (`translation_commands.dart`):** `TranslationCommands` exposes 10
   methods (`toggle`, `setService`, `setDisplay`, `setTarget`, `retranslate`,
   `retry`, `cancelRetranslate`, plus `setModel`, `setStyle`, `setNote` writing
