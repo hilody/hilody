@@ -1,9 +1,11 @@
 import 'package:hilody_ui/hilody_ui.dart';
 
 import '../../../media/domain/play_context.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_id.dart';
 import '../../domain/ask_ai_target.dart';
 import '../../domain/membership/library_membership.dart';
+import '../../domain/playlists/playlist_models.dart';
 import '../browse/library_labels.dart';
 import 'menu_items.dart';
 import 'menu_model.dart';
@@ -16,6 +18,7 @@ class SelectionMenuData {
     required this.allFavorite,
     this.kinds,
     this.titles = const [],
+    this.covers = const [],
   });
 
   final List<TrackId> ids;
@@ -29,12 +32,16 @@ class SelectionMenuData {
 
   /// Track titles in selection order, loaded for the header preview.
   final List<String> titles;
+
+  /// Pictures of the first selected tracks, in selection order (at most 4).
+  final List<TrackArt> covers;
 }
 
 /// Menu of the selected songs in the fixed group order.
 ///
-/// No "Go to" and no "Copy" row (0 copyable fields). The 4-slot action bar
-/// keeps Playlist in place, dimmed with "In the selection bar".
+/// No "Go to" and no "Copy" row (0 copyable fields). The 4-slot action bar's
+/// Playlist opens the picker over the menu and ends the selection once songs
+/// were added.
 MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
   final l10n = env.l10n;
   final count = data.ids.length;
@@ -56,7 +63,13 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
   final bar = collectionActionBar(
     ids: data.ids,
     favoriteOn: data.allFavorite,
-    playlistDisabledReason: l10n.libraryMenuBarInSelectionBar,
+    playlistAction: MenuAction.addToPlaylist(
+      AddToPlaylistRequest(
+        tracks: data.ids,
+        sourceLabel: '',
+        fromSelection: true,
+      ),
+    ),
   );
 
   // Root groups: 1 Context (Shuffle) · 2 Save (only without bar) · 3 This item (Ask AI) · 4 Advanced.
@@ -98,7 +111,9 @@ MenuSpec buildSelectionMenu(SelectionMenuData data, MenuEnv env) {
       subtitle: formatTotalDuration(l10n, data.durationMs),
       note: '',
       noteNames: (titles: data.titles, total: count),
-      // Theme secondaryContainer tile (no unrelated pastel color).
+      autoCovers: data.covers,
+      // Without covers: a theme secondaryContainer tile (no unrelated pastel
+      // color).
       tileIcon: KIcons.multiSelect,
     ),
     groups: withAdvanced(

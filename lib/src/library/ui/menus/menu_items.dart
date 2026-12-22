@@ -133,7 +133,6 @@ MenuActionBarSpec? collectionActionBar({
   MenuAction? favoriteAddAction,
   String? favoriteDisabledReason,
   MenuAction? playlistAction,
-  String? playlistDisabledReason,
 }) {
   if (ids.isEmpty) return null;
   return MenuActionBarSpec(
@@ -146,7 +145,6 @@ MenuActionBarSpec? collectionActionBar({
         : (on) => on ? MenuAction.favorite(ids, on: false) : favoriteAddAction,
     favoriteDisabledReason: favoriteDisabledReason,
     playlistAction: playlistAction,
-    playlistDisabledReason: playlistDisabledReason,
   );
 }
 

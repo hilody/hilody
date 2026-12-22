@@ -8,6 +8,7 @@ import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
 import 'package:hilody/src/library/domain/membership/library_membership.dart';
+import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/browse/selection_providers.dart';
 import 'package:hilody/src/library/state/membership/membership_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
@@ -77,7 +78,16 @@ void main() {
       MenuItemId.delete,
     ]);
     expect(spec.actionBar?.kind, MenuBarKind.collection);
-    expect(spec.actionBar?.playlistDisabledReason, 'In the selection bar');
+    expect(
+      spec.actionBar?.playlistAction,
+      MenuAction.addToPlaylist(
+        AddToPlaylistRequest(
+          tracks: trackIds(4),
+          sourceLabel: '',
+          fromSelection: true,
+        ),
+      ),
+    );
     expect(spec.queueIds, trackIds(4));
     expect(rowOf(spec, MenuItemId.delete).subtitle, '4 files');
     expect(rowOf(spec, MenuItemId.ai).pro, isFalse);

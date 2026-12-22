@@ -245,8 +245,9 @@ class MenuHeader {
   /// Icon of a [MenuImage.tile].
   final IconData? tileIcon;
 
-  /// Pictures of the first tracks of a playlist ([MenuImage.playlist]): the
-  /// automatic cover when it has no custom one.
+  /// Pictures of the first tracks of a playlist ([MenuImage.playlist]: the
+  /// automatic cover when it has no custom one) or of a selection
+  /// ([MenuImage.tile]: drawn in place of the icon).
   final List<TrackArt> autoCovers;
 
   /// Third line under the subtitle, one line with an ellipsis (e.g. a song's
@@ -290,7 +291,6 @@ class MenuActionBarSpec {
     this.favoriteToggle,
     this.favoriteDisabledReason,
     this.playlistAction,
-    this.playlistDisabledReason,
     this.selectAction,
     this.selected = false,
     this.selectDisabledReason,
@@ -332,7 +332,6 @@ class MenuActionBarSpec {
   final String? favoriteDisabledReason;
 
   final MenuAction? playlistAction;
-  final String? playlistDisabledReason;
 
   final MenuAction? selectAction;
   final bool selected;
@@ -361,7 +360,6 @@ class MenuActionBarSpec {
         ? null
         : favoriteDisabledReason ?? this.favoriteDisabledReason,
     playlistAction: playlistAction,
-    playlistDisabledReason: playlistDisabledReason,
     selectAction: selectAction ?? this.selectAction,
     selected: selected ?? this.selected,
     selectDisabledReason: clearSelectDisabled

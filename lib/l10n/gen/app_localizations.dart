@@ -2974,12 +2974,6 @@ abstract class AppLocalizations {
   /// **'Not available for folders'**
   String get libraryMenuBarNoFavoriteFolder;
 
-  /// No description provided for @libraryMenuBarInSelectionBar.
-  ///
-  /// In en, this message translates to:
-  /// **'In the selection bar'**
-  String get libraryMenuBarInSelectionBar;
-
   /// No description provided for @libraryMenuBarAlreadyFavorites.
   ///
   /// In en, this message translates to:

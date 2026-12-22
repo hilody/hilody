@@ -55,7 +55,7 @@ void main() {
     });
   }
 
-  testWidgets('mobile: as wide as its parent (no margin), radius 20', (
+  testWidgets('mobile: as wide as its parent (no margin), radius 12', (
     tester,
   ) async {
     useWindow(tester, const Size(400, 800));
@@ -73,7 +73,7 @@ void main() {
           .width,
       400,
     );
-    expect(_radius(_frame(tester)), 20);
+    expect(_radius(_frame(tester)), 12);
   });
 
   testWidgets('under a bounded height the body takes what the header leaves', (
@@ -116,14 +116,14 @@ void main() {
     expect(tester.getSize(find.byType(KSelectionPanel)).height, 56);
   });
 
-  testWidgets('docked: full width, radius 24, the shared soft look', (
+  testWidgets('docked: full width, radius 12, the shared soft look', (
     tester,
   ) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(_panel(docked: true)));
     expect(tester.getSize(find.byType(KSelectionPanel)).width, 400);
     expect(find.byType(KFloatingBlock), findsOneWidget);
-    expect(_radius(_frame(tester)), 24);
+    expect(_radius(_frame(tester)), 12);
     expect(_frame(tester).elevation, 0);
     expect(_frame(tester).clipBehavior, Clip.antiAlias);
     final shadow =
@@ -144,17 +144,17 @@ void main() {
     expect(shadow.blurRadius, 10);
   });
 
-  testWidgets('not docked on mobile (queue sheet): radius 20, elevation 3', (
+  testWidgets('not docked on mobile (queue sheet): radius 12, elevation 3', (
     tester,
   ) async {
     useWindow(tester, const Size(400, 800));
     await tester.pumpWidget(host(_panel()));
     expect(find.byType(KFloatingBlock), findsNothing);
-    expect(_radius(_frame(tester)), 20);
+    expect(_radius(_frame(tester)), 12);
     expect(_frame(tester).elevation, 3);
   });
 
-  testWidgets('desktop: 440 wide, centred, radius 22, shadow', (tester) async {
+  testWidgets('desktop: 440 wide, centred, radius 12, shadow', (tester) async {
     useWindow(tester, const Size(1400, 800));
     await tester.pumpWidget(host(_panel()));
     final rect = tester.getRect(
@@ -167,7 +167,7 @@ void main() {
     );
     expect(rect.width, 440);
     expect(rect.center.dx, 700);
-    expect(_radius(_frame(tester)), 22);
+    expect(_radius(_frame(tester)), 12);
     expect(_frame(tester).elevation, greaterThan(3));
   });
 
