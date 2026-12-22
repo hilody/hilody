@@ -5302,6 +5302,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String tagEditMergedTotal(int songs, int albums) {
+    String _temp0 = intl.Intl.pluralLogic(
+      songs,
+      locale: localeName,
+      other: '$songs songs',
+      one: '1 song',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      albums,
+      locale: localeName,
+      other: '$albums existing albums',
+      one: '1 existing album',
+    );
+    return '$_temp0 joined $_temp1';
+  }
+
+  @override
   String get tagEditAlbumPickTitle => 'Choose an album';
 
   @override

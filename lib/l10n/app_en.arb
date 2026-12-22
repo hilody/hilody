@@ -3892,6 +3892,18 @@
       }
     }
   },
+  "tagEditMergedTotal": "{songs, plural, one{1 song} other{{songs} songs}} joined {albums, plural, one{1 existing album} other{{albums} existing albums}}",
+  "@tagEditMergedTotal": {
+    "description": "Song info edit screen: MergedTotal",
+    "placeholders": {
+      "songs": {
+        "type": "int"
+      },
+      "albums": {
+        "type": "int"
+      }
+    }
+  },
   "tagEditAlbumPickTitle": "Choose an album",
   "@tagEditAlbumPickTitle": {
     "description": "Song info edit screen: AlbumPickTitle"

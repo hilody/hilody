@@ -4692,6 +4692,11 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String tagEditMergedTotal(int songs, int albums) {
+    return '$songs bài gộp vào $albums album có sẵn';
+  }
+
+  @override
   String get tagEditAlbumPickTitle => 'Chọn album';
 
   @override

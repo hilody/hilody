@@ -234,8 +234,13 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     final plain = count > 1 ? l10n.tagEditSavedMany(count) : l10n.tagEditSaved;
     var message = plain;
     final merged = <({String title, int joined, int there})>[];
+    // Past this a snack bar cannot name them all: one total, no reads.
+    final many = result.mergedInto.length > 3;
     try {
-      for (final MapEntry(:key, :value) in result.mergedInto.entries) {
+      for (final MapEntry(:key, :value)
+          in many
+              ? const <MapEntry<AlbumKey, int>>[]
+              : result.mergedInto.entries) {
         final album = await ref.read(tagEditorStoreProvider).album(key);
         // The number in brackets: the songs the album had before.
         if (album != null) {
@@ -250,7 +255,12 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
       _log.warning('reading the joined album failed', e, st);
       merged.clear();
     }
-    if (merged case [final one] when one.joined == count) {
+    if (many) {
+      final songs = result.mergedInto.values.fold(0, (a, b) => a + b);
+      message =
+          '$plain · '
+          '${l10n.tagEditMergedTotal(songs, result.mergedInto.length)}';
+    } else if (merged case [final one] when one.joined == count) {
       message = one.joined > 1
           ? l10n.tagEditMergedMany(one.joined, one.title, one.there)
           : l10n.tagEditMerged(one.title, one.there);

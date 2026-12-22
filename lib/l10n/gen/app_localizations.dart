@@ -6408,6 +6408,12 @@ abstract class AppLocalizations {
   /// **'{songs, plural, one{1 song} other{{songs} songs}} joined the existing album “{album}” {count, plural, one{(1 song)} other{({count} songs)}}'**
   String tagEditMergedPart(int songs, Object album, int count);
 
+  /// Song info edit screen: MergedTotal
+  ///
+  /// In en, this message translates to:
+  /// **'{songs, plural, one{1 song} other{{songs} songs}} joined {albums, plural, one{1 existing album} other{{albums} existing albums}}'**
+  String tagEditMergedTotal(int songs, int albums);
+
   /// Song info edit screen: AlbumPickTitle
   ///
   /// In en, this message translates to:

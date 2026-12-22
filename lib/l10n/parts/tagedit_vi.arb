@@ -690,6 +690,18 @@
       }
     }
   },
+  "tagEditMergedTotal": "{songs} bài gộp vào {albums} album có sẵn",
+  "@tagEditMergedTotal": {
+    "description": "Song info edit screen: MergedTotal",
+    "placeholders": {
+      "songs": {
+        "type": "int"
+      },
+      "albums": {
+        "type": "int"
+      }
+    }
+  },
   "tagEditAlbumPickTitle": "Chọn album",
   "@tagEditAlbumPickTitle": {
     "description": "Song info edit screen: AlbumPickTitle"

@@ -917,6 +917,46 @@ void main() {
     );
   });
 
+  testWidgets('more than three albums joined are one total, unread', (
+    tester,
+  ) async {
+    late LibraryHarness h;
+    var reads = 0;
+    h = await pumpLibrary(
+      tester,
+      overrides: [
+        trackEditsServiceProvider.overrideWithValue(
+          _Fixed(
+            TrackEditsSaved(
+              saved: [TrackId(1), TrackId(2), TrackId(3), TrackId(4)],
+              mergedInto: {
+                for (final a in ['a', 'b', 'c', 'd']) AlbumKey(a, 'hits'): 1,
+              },
+            ),
+          ),
+        ),
+        tagEditorStoreProvider.overrideWith(
+          (ref) => _Albums(() => DriftTagEditorStore(h.db), (key) async {
+            reads++;
+            return (title: 'Hits', songs: 2);
+          }),
+        ),
+      ],
+    );
+    final ids = [
+      for (final n in ['a', 'b', 'c', 'd'])
+        await _add(tester, h, '$n.mp3', TagFields(title: n)),
+    ];
+    await _open(tester, h, ids);
+    await _type(tester, .album, 'Hits');
+    await _tapSave(tester, h);
+    expect(
+      find.text('Info of 4 songs saved · 4 songs joined 4 existing albums'),
+      findsOneWidget,
+    );
+    expect(reads, 0);
+  });
+
   for (final (moved, line) in [
     (true, 'Song info saved · The custom album cover moved to the new name'),
     (
