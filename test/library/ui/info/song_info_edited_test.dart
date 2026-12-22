@@ -262,6 +262,17 @@ void main() {
     expect(tester.widget<KIconButton>(_pencilOf('Title')).onPressed, isNull);
   });
 
+  testWidgets('a song out of the library has dimmed pencils', (tester) async {
+    final h = await pumpLibrary(tester, height: 2400);
+    final id = await _song(h);
+    await _edit(tester, h, id, {TrackEditField.title: 'Perfect Duet'});
+    await (h.db.update(h.db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(excludedAt: Value(1)),
+    );
+    await _info(tester, h, id);
+    expect(tester.widget<KIconButton>(_pencilOf('Title')).onPressed, isNull);
+  });
+
   for (final (shell, width, target) in const [
     ('mobile', 390.0, 48.0),
     ('desktop', 1280.0, 40.0),

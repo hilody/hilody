@@ -78,6 +78,7 @@ class SongDetails {
     this.firstPlayedAt,
     this.lastPlayedAt,
     this.editedFields = const {},
+    this.inLibrary = true,
   });
 
   final TrackId id;
@@ -175,6 +176,9 @@ class SongDetails {
   /// Fields holding an edit saved in Hilody.
   final Set<TrackEditField> editedFields;
 
+  /// Whether the track is listed in the Library (`tracks.lib`).
+  final bool inLibrary;
+
   /// Cover placeholder seed; same rule as `TrackInfo.coverSeed`.
   String get coverSeed => albumKey?.encode() ?? title;
 
@@ -232,6 +236,7 @@ class SongDetails {
     mtimeMs,
     addedAt,
     status,
+    inLibrary,
     missingSince,
     scanError,
     rating,

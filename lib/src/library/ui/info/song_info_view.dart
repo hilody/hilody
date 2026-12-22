@@ -266,7 +266,9 @@ class _LoadedState extends ConsumerState<_Loaded> {
                   key: ValueKey(r.id),
                   spec: r,
                   editField: editedFieldOf(r.id, details.editedFields),
-                  missing: details.status == SongFileStatus.missing,
+                  canEdit:
+                      details.status != SongFileStatus.missing &&
+                      details.inLibrary,
                   trackId: details.id,
                   actions: actions,
                 ),

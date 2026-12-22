@@ -262,6 +262,7 @@ SongDetails _build(
       'remote' => SongFileStatus.remote,
       _ => SongFileStatus.present,
     },
+    inLibrary: r.read<int>('lib') == 1,
     missingSince: r.readNullable<int>('missing_since'),
     scanError: r.readNullable<String>('scan_error'),
     rating: r.readNullable<int>('rating'),

@@ -44,14 +44,14 @@ class SongInfoRow extends ConsumerWidget {
     required this.trackId,
     required this.actions,
     this.editField,
-    this.missing = false,
+    this.canEdit = true,
   });
 
   /// The row's edited field the pencil opens; null: no pencil.
   final TrackEditField? editField;
 
-  /// The file is gone: the pencil is dimmed.
-  final bool missing;
+  /// False (file gone, or not in the Library): the pencil is dimmed.
+  final bool canEdit;
 
   final InfoRowSpec spec;
   final TrackId trackId;
@@ -128,7 +128,7 @@ class SongInfoRow extends ConsumerWidget {
       size: KIconSize.sm,
       color: Theme.of(context).colorScheme.primary,
       padding: EdgeInsets.all(((desktop ? 40 : 48) - KIconSize.sm) / 2),
-      onPressed: missing ? null : () => actions.edit(field),
+      onPressed: canEdit ? () => actions.edit(field) : null,
     );
   }
 
