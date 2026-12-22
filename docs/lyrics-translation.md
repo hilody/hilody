@@ -184,10 +184,16 @@ and `PluginKind.aiTranslate`).
 
 ### Transliteration in the Translate lyrics modal
 
-The Transliteration block is shown when the displayed lyrics are detected as
-Japanese, Chinese, or Korean by `lyricsDetectedLangProvider`. It uses the same
-per-song `ReadingPrefs` override store as the lyrics screen. The language row
-contains a per-song switch and style picker, followed by a source row while
-active. Style and source pages are stacked child sheets and offer a reset row
-when a song override exists. If transliteration is disabled globally, the
-block links to Settings › Lyrics › Transliteration.
+The Transliteration block (`translate_phonetic_row.dart`, sub-pages in
+`translate_phonetic_pages.dart`) is shown for lyrics detected as Japanese,
+Chinese or Korean, whether or not they were ever translated. It has this song's
+switch and style, then the source row while the switch is on. The preview shows
+the reading of its line in that style; the song's script locale is set on the
+lyric text only. With transliteration off globally, one row links to Settings ›
+Lyrics › Transliteration.
+
+Per-song choices are written through `ReadingCommands`, which changes only the
+part the user touched, inside one transaction. Turning the switch on while the
+style of every song is "off" also stores the language's default style.
+Option names live in `ui/reading/reading_names.dart`, shared with the settings
+page.
