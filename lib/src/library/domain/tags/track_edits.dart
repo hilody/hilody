@@ -117,6 +117,7 @@ class TrackSource {
     this.title,
     bool? titleFromFilename,
     List<String> artists = const [],
+    this.artistText,
     this.album,
     List<String> albumArtists = const [],
     List<String> genres = const [],
@@ -198,6 +199,11 @@ class TrackSource {
   /// the filename stem.
   final bool titleFromFilename;
   final List<String> artists;
+
+  /// Credit line shown for [artists] when the origin sends both, as a plugin
+  /// card does: its names are already separate and are never split again.
+  /// Null for tags, whose line is [artists] joined.
+  final String? artistText;
   final String? album;
   final List<String> albumArtists;
   final List<String> genres;
@@ -270,6 +276,7 @@ class TrackSource {
       other.title == title &&
       other.titleFromFilename == titleFromFilename &&
       _listEq.equals(other.artists, artists) &&
+      other.artistText == artistText &&
       other.album == album &&
       _listEq.equals(other.albumArtists, albumArtists) &&
       _listEq.equals(other.genres, genres) &&
@@ -302,6 +309,7 @@ class TrackSource {
     title,
     titleFromFilename,
     _listEq.hash(artists),
+    artistText,
     album,
     _listEq.hash(albumArtists),
     _listEq.hash(genres),
@@ -437,6 +445,7 @@ Result<String, TrackEditsEncodeError> encodeTrackSource(TrackSource source) {
     'title': ?source.title,
     if (source.titleFromFilename) 'titleFromFilename': true,
     if (source.artists.isNotEmpty) 'artists': source.artists,
+    'artistText': ?source.artistText,
     'album': ?source.album,
     if (source.albumArtists.isNotEmpty) 'albumArtists': source.albumArtists,
     if (source.genres.isNotEmpty) 'genres': source.genres,
@@ -562,6 +571,7 @@ TrackSourceDecodeResult decodeTrackSource(String raw) {
   final (title, titleOk) = _optString(parsed, 'title');
   final (titleFromFilename, tffOk) = _optBool(parsed, 'titleFromFilename');
   final (artists, artistsOk) = _optStringList(parsed, 'artists');
+  final (artistText, artistTextOk) = _optString(parsed, 'artistText');
   final (album, albumOk) = _optString(parsed, 'album');
   final (albumArtists, albumArtistsOk) = _optStringList(parsed, 'albumArtists');
   final (genres, genresOk) = _optStringList(parsed, 'genres');
@@ -602,6 +612,7 @@ TrackSourceDecodeResult decodeTrackSource(String raw) {
       titleOk &&
       tffOk &&
       artistsOk &&
+      artistTextOk &&
       albumOk &&
       albumArtistsOk &&
       genresOk &&
@@ -634,6 +645,7 @@ TrackSourceDecodeResult decodeTrackSource(String raw) {
       title: title,
       titleFromFilename: titleFromFilename ?? (title == null),
       artists: artists,
+      artistText: artistText,
       album: album,
       albumArtists: albumArtists,
       genres: genres,

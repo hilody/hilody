@@ -144,4 +144,119 @@ void main() {
     const text = 'A•B、C';
     expect(splitArtistText(text, ['A', 'B']).map((s) => s.text).join(), text);
   });
+
+  test('a long run of spaces in an edited credit is cut at once', () {
+    final text = 'Binz, a${' ' * 3000}y';
+    final watch = Stopwatch()..start();
+    final spans = splitEditedArtists(text, [text], ['Binz', 'Karik']);
+    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    expect(spans.map((s) => s.ref), [0, null, 1]);
+  });
+
+  group('an edited credit', () {
+    const ewf = ['Earth, Wind & Fire', 'AC/DC'];
+    const two = ['Binz', 'Karik'];
+    // Text, the library's split of it, the plugin names, the expected spans.
+    for (final (text, shows, plugin, wanted) in [
+      (
+        'Earth, Wind & Fire, AC/DC feat. X',
+        ['Earth, Wind & Fire, AC/DC', 'X'],
+        ewf,
+        ['[Earth, Wind & Fire]#0', ', ', '[AC/DC]#1', ' feat. X'],
+      ),
+      (
+        'Earth, Wind & Fire, AC/DC, X',
+        ['Earth, Wind & Fire, AC/DC, X'],
+        ewf,
+        ['[Earth, Wind & Fire]#0', ', ', '[AC/DC]#1', ', X'],
+      ),
+      (
+        'Earth, Wind & Fire, AC/DC',
+        ['Earth, Wind & Fire, AC/DC'],
+        ewf,
+        ['[Earth, Wind & Fire]#0', ', ', '[AC/DC]#1'],
+      ),
+      (
+        'Earth, Wind & Fire, ACDC',
+        ['Earth, Wind & Fire, ACDC'],
+        ewf,
+        ['[Earth, Wind & Fire]#0', ', ', '[ACDC]#1'],
+      ),
+      ('Ed', ['Ed'], ['Ed Sheeran'], ['[Ed]#0']),
+      (
+        'Binz, Karik VN',
+        ['Binz, Karik VN'],
+        two,
+        ['[Binz]#0', ', ', '[Karik VN]#1'],
+      ),
+      (
+        'Binz, Touliver',
+        ['Binz, Touliver'],
+        ['Binz'],
+        ['[Binz]#0', ', Touliver'],
+      ),
+      ('Touliver', ['Touliver'], two, ['Touliver']),
+      ('Binz', ['Binz'], two, ['[Binz]#0']),
+      ('Karik, Binz', ['Karik, Binz'], two, ['[Karik]#1', ', ', '[Binz]#0']),
+      (
+        'Simon & Garfunkel',
+        ['Simon & Garfunkel'],
+        ['Binz'],
+        ['[Simon & Garfunkel]#0'],
+      ),
+      // Two new names for two artists, cut at the comma.
+      ('A, B', ['A, B'], two, ['[A]#0', ', ', '[B]#1']),
+      // The longer name is not broken by the shorter one.
+      (
+        'Earth, Wind & Fire',
+        ['Earth, Wind & Fire'],
+        ['Earth', 'Earth, Wind & Fire'],
+        ['[Earth, Wind & Fire]#1'],
+      ),
+      // A joiner letter that starts a new name stays in it.
+      (
+        'Binz, X Japan',
+        ['Binz, X Japan'],
+        two,
+        ['[Binz]#0', ', ', '[X Japan]#1'],
+      ),
+      ('binz', ['binz'], two, ['[binz]#0']),
+      // A bracket after a plugin name.
+      (
+        'Binz (feat. X)',
+        ['Binz (feat. X)'],
+        ['Binz'],
+        ['[Binz]#0', ' (feat. X)'],
+      ),
+      (
+        'Binz, Karik [X]',
+        ['Binz, Karik [X]'],
+        two,
+        ['[Binz]#0', ', ', '[Karik]#1', ' [X]'],
+      ),
+      (
+        'Binz (feat. Karik VN)',
+        ['Binz (feat. Karik VN)'],
+        two,
+        ['[Binz]#0', ' (feat. ', '[Karik VN]#1', ')'],
+      ),
+      (
+        'Binz, Rik (Live)',
+        ['Binz, Rik (Live)'],
+        two,
+        ['[Binz]#0', ', ', '[Rik (Live)]#1'],
+      ),
+      ('A & Karik', ['A & Karik'], two, ['[A]#0', ' & ', '[Karik]#1']),
+      ('A; B', ['A', 'B'], <String>[], ['A; B']),
+    ]) {
+      test(text, () {
+        final spans = splitEditedArtists(text, shows, plugin);
+        expect([
+          for (final s in spans)
+            s.ref == null ? s.text : '[${s.text}]#${s.ref}',
+        ], wanted);
+        expect(spans.map((s) => s.text).join(), text);
+      });
+    }
+  });
 }

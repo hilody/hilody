@@ -22,8 +22,45 @@ size with existing extra tags and room for a later date and ReplayGain.
 
 A moved row keeps its UID. Garbage collection can leave edits behind. New
 local files and missing M3U placeholders use the first derived UID free in
-both `tracks` and `track_edits`, adding salt as needed. Returning cloud
-identities recover their edits on the first write.
+both `tracks` and `track_edits`, adding salt as needed. Returning cloud and
+plugin identities recover their edits on the first write.
+
+### Saving edits
+
+`TrackEditsService.save` (`lib/src/library/data/edits/track_edits_service.dart`,
+`trackEditsServiceProvider`) is the only way to save. One transaction writes
+`track_edits` and rebuilds the rows through a `TrackRebuilder`; a refused
+description or a database error undoes every song. Missing, excluded and
+non-Library songs are skipped with a reason.
+
+- The first save has no `source` yet, so it records the row's own columns,
+  which hold no edits then. A row never read, or an original over 16 KiB,
+  records nothing: unlocking such a field empties it, and a file is read again
+  (`tags_version` 0), a Subsonic song at its next server read (`revision`
+  null).
+- A rebuild touches tag columns, name lists, comment and `extra_tags` only.
+  Scan versions and errors, status, membership, audio, covers, lyrics links
+  and ReplayGain stay.
+- The same transaction regroups the old and new base titles, so no commit
+  leaves a row on its base album keys (a later scan does not regroup unchanged
+  files). `AlbumGroupingRunner` runs the pass once more after the commit, over
+  a pass that was already running with the old rows.
+- `EditedCoverKeys` (also inside the transaction) moves a custom album or
+  artist cover only when all its songs went to one new key that has no cover.
+  Other covers stay and are reported. History and saved queues keep the old
+  keys.
+- Songs that still use an old key: those in the Library and missing files.
+  Hidden duplicates, excluded or removed files and online songs outside the
+  Library do not count. A missing file of a folder-grouped various artists
+  album holds its own base key, not the folder album's.
+- A merge is counted only when the target album has a shown song.
+- An artist is renamed when one name table (artists, album artists,
+  composers) of a song lost exactly that name and gained exactly one. Tables
+  that disagree, and several names becoming one, keep the covers. An album
+  artist list only derived from the artists (no album artist tag) says nothing
+  when it empties.
+- Plugin rows have their own rebuilder in `lib/src/online/data/edits/`, handed
+  over in `lib/hilody.dart` (`pluginTrackRebuilderProvider`).
 
 ## Pipeline overview and boundaries
 

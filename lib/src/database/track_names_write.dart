@@ -92,7 +92,7 @@ Future<void> writeTrackNamesBatch(
       for (final e in names.entries)
         e.key: _dedupe(table, e.value.lists[table] ?? const []),
     };
-    final stored = await _readStored(db, table, existing);
+    final stored = await readTrackNames(db, table, existing);
     final rewrite = <int>[];
     final deletes = <int>[];
     for (final e in wanted.entries) {
@@ -139,7 +139,9 @@ Future<void> writeTrackNamesBatch(
   }
 }
 
-Future<Map<int, List<TrackName>>> _readStored(
+/// The names stored in [table] for [ids], in order; a track without names has
+/// no entry.
+Future<Map<int, List<TrackName>>> readTrackNames(
   DatabaseConnectionUser db,
   TrackNameTable table,
   List<int> ids,

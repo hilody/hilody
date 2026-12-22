@@ -9,6 +9,7 @@ import '../../plugins/state/plugin_actions_provider.dart';
 import '../../plugins/state/plugin_run_provider.dart';
 import '../../plugins/state/plugin_services_provider.dart';
 import '../../plugins/state/plugin_store_providers.dart';
+import '../data/edits/plugin_track_rebuilder.dart';
 import '../data/run/install_run_queue.dart';
 import '../data/run/streaming_run_client.dart';
 import '../data/tracks/online_track_writer.dart';
@@ -50,6 +51,14 @@ final onlineTrackWriterProvider = Provider<OnlineTrackWriter>(
     detector: const RustTitleLanguageDetector(),
     readRules: () => ref.read(currentReadRulesProvider),
     albumGrouping: () => ref.read(currentAlbumGroupingProvider),
+  ),
+);
+
+/// Rebuilds plugin songs after a tag save; the app gives it to the library.
+final onlineTrackRebuilderProvider = Provider<PluginTrackRebuilder>(
+  (ref) => PluginTrackRebuilder(
+    () => ref.read(currentReadRulesProvider),
+    () => ref.read(currentAlbumGroupingProvider),
   ),
 );
 

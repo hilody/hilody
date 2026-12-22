@@ -1,5 +1,5 @@
 import 'package:drift/drift.dart'
-    show Expression, TableUpdate, Value, Variable, existsQuery;
+    show Expression, TableUpdate, Value, Variable, existsQuery, leftOuterJoin;
 import 'package:logging/logging.dart';
 
 import '../../../database/database.dart' hide TrackEdits;
@@ -13,15 +13,43 @@ import '../../domain/scan/scan_diff.dart';
 import '../../domain/scan/scan_folder.dart';
 import '../../domain/scan/scan_versions.dart';
 import '../../domain/scan/tag_read.dart';
+import '../../domain/tags/extra_tags.dart';
+import '../../domain/tags/track_edits.dart';
 import '../edits/track_edits_store.dart';
 import 'track_row_builder.dart';
 
 /// Most rows in one write transaction.
 const int writeBatchRows = 64;
 
-/// A pending reread resets the version, but the old tags can still be the
-/// only surviving base for edits. `name_key` still holds the old file name
-/// after a move, so a title taken from it does not count as a tag.
+/// Whether a row still holds tags of an earlier read. A pending reread resets
+/// the version, but the old tags can still be the only surviving base for
+/// edits. `name_key` still holds the old file name after a move, so a title
+/// taken from it does not count as a tag.
+bool hasStoredTags(
+  Track track, {
+  required bool hasArtists,
+  required String? extraTags,
+}) =>
+    track.tagsVersion > 0 ||
+    (track.title != fileStemOf(track.locator) &&
+        groupKey(track.title) != track.nameKey) ||
+    track.artist != null ||
+    track.album != null ||
+    track.albumArtist != null ||
+    track.composer != null ||
+    track.year != null ||
+    track.genre != null ||
+    track.language != null ||
+    track.trackNo != null ||
+    track.trackTotal != null ||
+    track.discNo != null ||
+    track.discTotal != null ||
+    track.compilation != null ||
+    track.releaseType != null ||
+    track.mbAlbumId != null ||
+    hasArtists ||
+    !decodeExtraTags(extraTags).isEmpty;
+
 Future<List<({Track track, bool hasTags})>> readSnapshotTags(
   AppDatabase db,
   Expression<bool> filter,
@@ -29,32 +57,60 @@ Future<List<({Track track, bool hasTags})>> readSnapshotTags(
   final hasArtists = existsQuery(
     db.select(db.trackArtists)..where((a) => a.trackId.equalsExp(db.tracks.id)),
   );
-  final query = db.select(db.tracks).join([])
-    ..addColumns([hasArtists])
-    ..where(filter);
+  final query =
+      db.select(db.tracks).join([
+          leftOuterJoin(
+            db.trackDetails,
+            db.trackDetails.trackId.equalsExp(db.tracks.id),
+          ),
+        ])
+        ..addColumns([hasArtists])
+        ..where(filter);
   return query.map((row) {
     final track = row.readTable(db.tracks);
-    final hasTags =
-        track.tagsVersion > 0 ||
-        (track.title != fileStemOf(track.locator) &&
-            groupKey(track.title) != track.nameKey) ||
-        track.artist != null ||
-        track.album != null ||
-        track.albumArtist != null ||
-        track.composer != null ||
-        track.year != null ||
-        track.genre != null ||
-        track.language != null ||
-        track.trackNo != null ||
-        track.trackTotal != null ||
-        track.discNo != null ||
-        track.discTotal != null ||
-        track.compilation != null ||
-        track.releaseType != null ||
-        track.mbAlbumId != null ||
-        row.read(hasArtists) == true;
-    return (track: track, hasTags: hasTags);
+    return (
+      track: track,
+      hasTags: hasStoredTags(
+        track,
+        hasArtists: row.read(hasArtists) ?? false,
+        extraTags: row.readTableOrNull(db.trackDetails)?.extraTags,
+      ),
+    );
   }).get();
+}
+
+/// The title columns of a kept row after its file was renamed: a title that
+/// only repeated the old file name follows the new one. Null keeps them.
+Future<TracksCompanion?> _movedTitle(
+  AppDatabase db,
+  Track previous,
+  String locator,
+  StoredTrackEdit? edit,
+) async {
+  final stem = fileStemOf(locator);
+  if (groupKey(previous.title) != previous.nameKey ||
+      groupKey(stem) == previous.nameKey ||
+      (edit is UsableTrackEdit && edit.edits.contains(TrackEditField.title))) {
+    return null;
+  }
+  final artists = await readTrackNames(db, TrackNameTable.artists, [
+    previous.id,
+  ]);
+  return TracksCompanion(
+    title: Value(stem),
+    titleSearch: Value(searchForm(stem)),
+    titleSort: previous.titleSort == sortForm(previous.title)
+        ? Value(sortForm(stem))
+        : const Value.absent(),
+    songKey: Value(
+      songKey(
+        title: stem,
+        artists: [
+          for (final a in artists[previous.id] ?? const <TrackName>[]) a.name,
+        ],
+      ),
+    ),
+  );
 }
 
 /// Raw tag-read input queued for [writeBatch] so `track_edits` lookup, source
@@ -289,6 +345,12 @@ Future<WriteOutcome> writeBatch(
           final previous = keep[uid];
           if (previous != null &&
               (input.read.fields == null || input.read.error != null)) {
+            final moved = await _movedTitle(
+              db,
+              previous,
+              input.locator,
+              storedEdit,
+            );
             rows.add(
               TracksCompanion(
                 uid: Value(uid),
@@ -299,8 +361,10 @@ Future<WriteOutcome> writeBatch(
                 sizeBytes: Value(input.sizeBytes),
                 revision: Value(input.revision),
                 nameKey: Value(groupKey(fileStemOf(input.locator))),
-                title: Value(previous.title),
-                titleSearch: Value(previous.titleSearch),
+                title: moved?.title ?? Value(previous.title),
+                titleSearch: moved?.titleSearch ?? Value(previous.titleSearch),
+                titleSort: moved?.titleSort ?? const Value.absent(),
+                songKey: moved?.songKey ?? const Value.absent(),
                 tagsVersion: Value(
                   input.read.error?.transient == false ? input.tagsVersion : 0,
                 ),
@@ -381,13 +445,17 @@ Future<WriteOutcome> writeBatch(
           final row = rows[snapIdx];
           final id = written[snapIdx++];
           if (built == null) {
-            if (item.input.lrc case final lrc?) {
+            final lrc = item.input.lrc;
+            // Without a match the link goes, like on any other local write.
+            if (lrc != null ||
+                (!item.input.preserveLrcOnDetails &&
+                    (item.input.stored?.hasDetails ?? false))) {
               await _writeDetails(
                 db,
                 id,
                 DetailsPatch(
-                  lrcLocator: lrc.locator,
-                  lrcRevision: lrc.revision,
+                  lrcLocator: lrc?.locator,
+                  lrcRevision: lrc?.revision,
                 ),
               );
             }

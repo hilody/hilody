@@ -37,7 +37,9 @@ final onlineSongFactsProvider = Provider.autoDispose
             .select((c) => (c?.artist ?? false, c?.album ?? false)),
       );
       final refs = ref.watch(storedCardRefsProvider(song.id));
+      final edited = ref.watch(editedArtistsProvider(song.id));
       return composeSongLinks(
+        edited: edited.value,
         song: song,
         state: state,
         hasArtistPage: hasArtist,
@@ -86,6 +88,10 @@ class OnlineSongEntryImpl implements OnlineSongEntry {
       container.read(appDatabaseProvider),
       song.id,
     ).first;
+    final edited = await watchEditedArtists(
+      container.read(appDatabaseProvider),
+      song.id,
+    ).first;
     final rule = state == TrackSourceState.removed
         ? null
         : await container.read(linkRuleInputsProvider).read(remote.installId);
@@ -95,6 +101,7 @@ class OnlineSongEntryImpl implements OnlineSongEntry {
       hasArtistPage: capabilities?.artist ?? false,
       hasAlbumPage: capabilities?.album ?? false,
       refs: refs,
+      edited: edited,
       liveRule: rule,
       artistLocation: OnlineLocations.artist,
       albumLocation: OnlineLocations.album,

@@ -211,13 +211,21 @@ String? encodeCardRefs(String? existing, CardRefs refs) =>
 /// Cards are applied in order, so a repeated card follows the same rules as
 /// the first.
 class SongRefsState {
-  SongRefsState({this.artist, this.album, this.raw})
-    : stored = decodeCardRefs(raw),
+  SongRefsState({
+    this.artist,
+    this.album,
+    this.raw,
+    this.artistUnwritten = false,
+  }) : stored = decodeCardRefs(raw),
       refs = decodeCardRefs(raw);
 
   /// `tracks.artist` and `tracks.album` as they are now.
   String? artist;
   String? album;
+
+  /// [artist] is only remembered for a song without a row: until a card
+  /// brings a text, the ids of any card are taken, as for a new song.
+  bool artistUnwritten;
 
   /// `track_details.extra_tags` as read, null when absent.
   final String? raw;
@@ -248,13 +256,16 @@ class SongRefsState {
         [for (final a in fresh) a.name],
         [for (final a in refs.artists) a.name],
       );
-      if (text != null || artist == null || sameNames) {
+      if (text != null || artist == null || artistUnwritten || sameNames) {
         refs = CardRefs(artists: fresh, album: refs.album);
       }
     } else if (text != null && text != artist) {
       refs = CardRefs(album: refs.album);
     }
-    if (text != null) artist = text;
+    if (text != null) {
+      artist = text;
+      artistUnwritten = false;
+    }
     final ref = card.album;
     if (ref != null) {
       final entry = _refEntryOf(ref.id, ref.name);

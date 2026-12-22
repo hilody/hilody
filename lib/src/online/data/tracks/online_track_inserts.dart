@@ -95,38 +95,57 @@ extension _InsertMissingWrites on OnlineTrackWriter {
         return [for (final c in cards) TrackId(existing[c.id]!)];
       }
       final source = await ensurePluginSource(_db, live, now: stamp);
+      final edits = await _editsOf(stillMissing, source.sourceUid, const {});
       final states = <String, SongRefsState>{};
+      final previous = <String, List<TrackName>>{};
+      _useOriginals(states, previous, edits);
       final names = <String, CardLibraryNames>{};
       final snapshots = <OnlineCard>[];
       for (final incoming in stillMissing) {
-        final state = SongRefsState();
-        states[incoming.id] = state;
+        final state = states.putIfAbsent(incoming.id, SongRefsState.new);
         final card = _forWrite(incoming, state);
         snapshots.add(card);
-        names[card.id] = cardLibraryNames(card, rules: rules.artistSplit);
+        names[card.id] = cardLibraryNames(
+          card,
+          rules: rules.artistSplit,
+          previous: previous[card.id] ?? const [],
+          storedArtist: state.artist,
+          storedAlbum: state.album,
+        );
         state.apply(card);
       }
+      final overlay = _CardOverlay(
+        edits: edits,
+        states: states,
+        names: names,
+        rules: rules,
+        grouping: grouping,
+        sourceId: source.sourceId,
+      );
       final newIds = await upsertTrackSnapshots(_db, _db.tracks, [
         for (final card in snapshots)
-          cardTrackRow(
+          overlay.apply(
             card,
-            libraryNames: names[card.id],
-            storedAlbum: states[card.id]!.album,
-            grouping: grouping,
-            detectedLanguage: langById[card.id] ?? const Value.absent(),
-            sourceId: source.sourceId,
-            sourceUid: source.sourceUid,
-            coverUrl: persistableCoverUrl(
-              card.artworkUrl,
-              manifestHosts: linkRule.manifestHosts,
-              configValues: linkRule.configValues,
+            cardTrackRow(
+              card,
+              libraryNames: names[card.id],
+              storedAlbum: states[card.id]!.album,
+              grouping: grouping,
+              detectedLanguage: langById[card.id] ?? const Value.absent(),
+              sourceId: source.sourceId,
+              sourceUid: source.sourceUid,
+              coverUrl: persistableCoverUrl(
+                card.artworkUrl,
+                manifestHosts: linkRule.manifestHosts,
+                configValues: linkRule.configValues,
+              ),
+              webUrl: _webUrlValue(
+                card.webUrl,
+                linkRule.manifestHosts,
+                linkRule.configValues,
+              ),
+              now: stamp,
             ),
-            webUrl: _webUrlValue(
-              card.webUrl,
-              linkRule.manifestHosts,
-              linkRule.configValues,
-            ),
-            now: stamp,
           ),
       ]);
       final insertedById = {
@@ -137,13 +156,16 @@ extension _InsertMissingWrites on OnlineTrackWriter {
           (
             trackId: insertedById[entry.key]!,
             fresh: true,
-            names: TrackNames({
-              TrackNameTable.artists: entry.value.names,
-              TrackNameTable.albumArtists: entry.value.owners,
-            }),
+            names:
+                overlay.names[entry.key] ??
+                TrackNames({
+                  TrackNameTable.artists: entry.value.names,
+                  TrackNameTable.albumArtists: entry.value.owners,
+                }),
           ),
       ]);
-      wroteRefs = await _writeRefs(states, insertedById);
+      wroteRefs = await _writeRefs(states, insertedById, edits);
+      await _writeEdited(overlay, insertedById, const {}, stamp);
       checkCancelled();
       inserted = true;
       final allIds = {...existing, ...insertedById};
