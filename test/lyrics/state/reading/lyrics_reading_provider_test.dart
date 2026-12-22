@@ -58,7 +58,10 @@ class _Catalog extends FakeDictCatalog {
   final _changes = StreamController<DictStatus>.broadcast();
 
   @override
-  Stream<DictStatus> watch(ReadingLang lang) => _changes.stream;
+  Stream<DictStatus> watch(ReadingLang lang) async* {
+    yield statusOf(lang);
+    yield* _changes.stream;
+  }
 
   void setJa(DictStatus status) {
     statuses[ReadingLang.ja] = status;
@@ -66,7 +69,8 @@ class _Catalog extends FakeDictCatalog {
   }
 }
 
-/// Reads kanji only while [catalog] has the dictionary.
+/// Like the Rust engine: without [catalog]'s dictionary only kana are read and
+/// kanji are copied through.
 class _DictRomanizer implements Romanizer {
   _DictRomanizer(this.catalog);
 
@@ -82,7 +86,13 @@ class _DictRomanizer implements Romanizer {
     return ReadingBatch(
       lines: {
         for (final t in texts)
-          t: LineReading(text: installed ? 'yozora no hoshi' : 'no'),
+          t: LineReading(
+            text: t == 'さよなら'
+                ? 'sayonara'
+                : installed
+                ? 'yozora no hoshi'
+                : '夜空no星',
+          ),
       },
       usedDictionary: installed,
     );
@@ -424,19 +434,43 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    final key = (trackId: null, lyrics: _lyricsOf([line]));
+    final key = (trackId: null, lyrics: _lyricsOf([line, 'さよなら']));
     final sub = container.listen(lyricsReadingProvider(key), (_, _) {});
     addTearDown(sub.close);
     String? shown() => sub.read().asData?.value?.readingForText(line)?.text;
+    String? kana() => sub.read().asData?.value?.readingForText('さよなら')?.text;
 
     await pumpEventQueue();
-    expect(shown(), 'no');
+    expect(shown(), isNull);
+    expect(kana(), 'sayonara');
     catalog.setJa(const DictDownloaded(sizeBytes: 1, version: 'aaaaaaaa'));
     await pumpEventQueue();
     expect(shown(), 'yozora no hoshi');
     catalog.setJa(const DictNotDownloaded());
     await pumpEventQueue();
-    expect(shown(), 'no');
+    expect(shown(), isNull);
+    expect(kana(), 'sayonara');
+  });
+
+  test('romaji only asks for the dictionary while kanji are unread', () async {
+    final catalog = _Catalog();
+    final container = ProviderContainer(
+      overrides: [
+        settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+        dictionariesPublishedProvider.overrideWithValue(true),
+        dictCatalogProvider.overrideWithValue(catalog),
+        romanizerProvider.overrideWithValue(_DictRomanizer(catalog)),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container
+        .read(readingJaStyleProvider.notifier)
+        .set(JaReadingStyle.romajiOnly);
+    final key = (trackId: null, lyrics: _lyricsOf(['夜空の星']));
+    final sub = container.listen(lyricsDictPromptProvider(key), (_, _) {});
+    addTearDown(sub.close);
+    await pumpEventQueue();
+    expect(sub.read(), ReadingLang.ja);
   });
 
   test(
@@ -525,7 +559,7 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      const line = '夜空の星';
+      const line = 'よぞらのほし';
       final key = (trackId: null, lyrics: _lyricsOf([line]));
       final seen = <String?>[];
       container.listen(

@@ -220,7 +220,11 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
         if (batch.usedDictionary) {
           dictVersion = ref.read(installedDictProvider(entry.key));
         }
+        final noDictionary = entry.key.needsDictionary && !batch.usedDictionary;
         for (final (original, query) in entry.value) {
+          // Without its dictionary the engine copies Han through: half a
+          // reading is shown as none.
+          if (noDictionary && _containsHanInLine(query)) continue;
           final found = batch.lines[query] ?? batch.lines[original];
           if (found != null && !found.isEmpty) {
             engineByLine[original] = found;
