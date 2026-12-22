@@ -168,6 +168,22 @@ void main() {
     });
   });
 
+  testWidgets('off in Settings beats a song switched on, preview too', (
+    tester,
+  ) async {
+    await ReadingPrefsStore(db).setOverride(
+      trackOne,
+      const TrackReadingOverride(enabled: true),
+      now: 1,
+    );
+    final h = host();
+    await h.container.read(readingEnabledProvider.notifier).set(false);
+    await h.open(tester);
+    expect(find.text('Transliteration is off'), findsOneWidget);
+    expect(find.text(_romaji), findsNothing);
+    await unmount(tester);
+  });
+
   group('switch', () {
     testWidgets('writes only its own part, for this song', (tester) async {
       final h = host();

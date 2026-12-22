@@ -149,6 +149,28 @@ void main() {
       expect(find.text(_jaLine1), findsOneWidget);
     });
 
+    testWidgets('a song switched on stays off with the global toggle off', (
+      tester,
+    ) async {
+      final host = LyricsUiHost(
+        lyrics: LyricsShown(_jaSynced()),
+        line: 0,
+        reading: const TrackReadingOverride(enabled: true),
+        extra: [romanizerProvider.overrideWithValue(_MapRomanizer(_sampleMap))],
+      );
+      await host.container.read(readingEnabledProvider.notifier).set(false);
+
+      await host.pump(
+        tester,
+        const LyricsBody(surface: KLyricsSurface.screen),
+        size: const Size(390, 844),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('yozora ni hikaru hoshi'), findsNothing);
+      expect(find.text(_jaLine1), findsOneWidget);
+    });
+
     testWidgets('respects per-language styles on mobile and desktop layouts', (
       tester,
     ) async {

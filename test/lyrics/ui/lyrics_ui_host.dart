@@ -72,6 +72,7 @@ class LyricsUiHost {
     int entryId = 1,
     int line = -1,
     List<Override> extra = const [],
+    TrackReadingOverride reading = TrackReadingOverride.empty,
   }) : _line = NotifierProvider<_Source<int>, int>(() => _Source(line)),
        _playing = NotifierProvider<_Source<PlayingLyrics>, PlayingLyrics>(
          () => _Source(
@@ -89,7 +90,7 @@ class LyricsUiHost {
         playingLyricsLineProvider.overrideWith((ref) => ref.watch(_line)),
         playingLyricsProvider.overrideWith((ref) => ref.watch(_playing)),
         trackReadingOverrideProvider.overrideWith(
-          (ref, id) => Stream.value(TrackReadingOverride.empty),
+          (ref, id) => Stream.value(reading),
         ),
         ...extra,
       ],
