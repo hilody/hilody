@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/src/widgets/anchored_panel_layout.dart';
+import 'package:hilody_ui/src/widgets/k_anchored_panel.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
@@ -67,5 +68,82 @@ void main() {
         isTrue,
       );
     });
+  });
+
+  group('a panel that changes height while open', () {
+    // The colour panel at 1280x720: its row is high on the page.
+    const screen = Size(1280, 720);
+    const row = Rect.fromLTWH(428, 285, 668, 56);
+
+    double top(AnchoredPanelSide side, double height, {Rect at = row}) =>
+        AnchoredPanelLayout(
+          at,
+          side: side,
+        ).getPositionForChild(screen, Size(400, height)).dy;
+
+    test('opened below: stays below and moves up only as far as needed', () {
+      final side = AnchoredPanelSide();
+      expect(top(side, 300), row.bottom + 4);
+      expect(top(side, 420), 720 - 16 - 420);
+      expect(top(side, 300), row.bottom + 4);
+    });
+
+    test('opened above: stays above when it would fit below again', () {
+      const low = Rect.fromLTWH(428, 600, 668, 56);
+      final side = AnchoredPanelSide();
+      expect(top(side, 300, at: low), low.top - 4 - 300);
+      expect(top(side, 40, at: low), low.top - 4 - 40);
+    });
+
+    test('no room on either side: below, moved up as far as needed', () {
+      expect(top(AnchoredPanelSide(), 500), 720 - 16 - 500);
+    });
+  });
+
+  testWidgets('an open panel keeps its side through a resize and a rebuild', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final height = ValueNotifier<double>(200);
+    addTearDown(height.dispose);
+    late StateSetter rebuild;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showKAnchoredPanel<void>(
+              context,
+              // Low enough for the grown panel to fit above: a flip is possible.
+              anchor: const Rect.fromLTWH(428, 400, 668, 56),
+              builder: (_) => StatefulBuilder(
+                builder: (_, setState) {
+                  rebuild = setState;
+                  return ValueListenableBuilder(
+                    valueListenable: height,
+                    builder: (_, value, _) => SizedBox(
+                      key: const ValueKey('panel'),
+                      width: 400,
+                      height: value,
+                    ),
+                  );
+                },
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    double panelTop() =>
+        tester.getTopLeft(find.byKey(const ValueKey('panel'))).dy;
+    expect(panelTop(), 460);
+    height.value = 360;
+    rebuild(() {});
+    await tester.pump();
+    expect(panelTop(), 720 - 16 - 360);
   });
 }
