@@ -3,7 +3,7 @@ use hilody_text::{ja, read_lines, zh, Cancel, Lang, READING_VERSION};
 mod support;
 use support::Fixture;
 
-const PINNED: (u32, u64) = (3, 0x65b1041b998d899);
+const PINNED: (u32, u64) = (3, 0x5126cd337eb909b);
 
 fn sources(fixture: &str) -> Vec<String> {
     fixture
@@ -34,7 +34,11 @@ fn output_changes_only_with_the_reading_version() {
     let ipadic = Fixture::new("version-ja");
     let jieba = Fixture::zh("version-zh");
 
-    let mut got = 0xcbf2_9ce4_8422_2325;
+    // The bundled corrections change readings without any code change.
+    let mut got = hash(
+        0xcbf2_9ce4_8422_2325,
+        include_str!("../data/ja_user_dict.csv"),
+    );
     let mut add = |texts: &[String], lang| {
         let batch = read_lines(texts, lang, &Cancel::new());
         got = hash(got, &format!("{:?}", batch.lines));
