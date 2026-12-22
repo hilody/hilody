@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/rust/api/text.dart';
@@ -148,27 +147,27 @@ void main() {
     expect(calls, ['load', 'read']);
   });
 
-  test('unloads after 60 idle seconds, not while reading', () {
+  testWidgets('unloads after 60 idle seconds, not while reading', (
+    tester,
+  ) async {
     install();
-    fakeAsync((async) {
-      engine = build();
-      final reading = Completer<void>();
-      unawaited(read());
-      async.flushMicrotasks();
-      async.elapse(const Duration(seconds: 59));
-      unawaited(engine.read(ja, () => reading.future));
-      async.elapse(const Duration(minutes: 5));
-      expect(calls, ['load', 'read']);
-      reading.complete();
-      async.elapse(const Duration(seconds: 59));
-      expect(calls, ['load', 'read']);
-      async.elapse(const Duration(seconds: 1));
-      expect(calls, ['load', 'read', 'unload']);
-      unawaited(read());
-      async.flushMicrotasks();
-      expect(calls, ['load', 'read', 'unload', 'load', 'read']);
-      engine.dispose();
-    });
+    // Built here: its chain and timers then run on the fake clock.
+    engine = build();
+    final reading = Completer<void>();
+    unawaited(read());
+    await tester.pump(const Duration(seconds: 59));
+    unawaited(engine.read(ja, () => reading.future));
+    await tester.pump(const Duration(minutes: 5));
+    expect(calls, ['load', 'read']);
+    reading.complete();
+    await tester.pump(const Duration(seconds: 59));
+    expect(calls, ['load', 'read']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls, ['load', 'read', 'unload']);
+    unawaited(read());
+    await tester.pump();
+    expect(calls, ['load', 'read', 'unload', 'load', 'read']);
+    engine.dispose();
   });
 
   test('memory pressure unloads only what no read uses', () async {
