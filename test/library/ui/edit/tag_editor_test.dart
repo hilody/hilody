@@ -966,6 +966,66 @@ void main() {
     }
   });
 
+  testWidgets('after ↶ blanks on a mixed field still give the original', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final a = await _add(
+      tester,
+      h,
+      'a.mp3',
+      const TagFields(title: 'A', genres: ['Rock']),
+    );
+    final b = await _add(
+      tester,
+      h,
+      'b.mp3',
+      const TagFields(title: 'B', genres: ['Pop']),
+    );
+    await saveEdit(h, b, {TrackEditField.genre: 'Rock'});
+    await _open(tester, h, [a, b]);
+    await tester.ensureVisible(undoIn(.genre));
+    await tester.pump();
+    await tester.tap(undoIn(.genre));
+    await tester.pump();
+    await _type(tester, .genre, ' ');
+    expect(find.textContaining('Clears it'), findsNothing);
+    await blur(tester);
+    await _tapSave(tester, h);
+    expect(await _editsOf(tester, h, b), isNot(contains(TrackEditField.genre)));
+    expect(await _editsOf(tester, h, a), isNull);
+  });
+
+  testWidgets('after ↶ emptying a shared original clears every song', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester);
+    final a = await _add(
+      tester,
+      h,
+      'a.mp3',
+      const TagFields(title: 'A', genres: ['Rock']),
+    );
+    final b = await _add(
+      tester,
+      h,
+      'b.mp3',
+      const TagFields(title: 'B', genres: ['Rock']),
+    );
+    await saveEdit(h, b, {TrackEditField.genre: 'Pop'});
+    await _open(tester, h, [a, b]);
+    await tester.ensureVisible(undoIn(.genre));
+    await tester.pump();
+    await tester.tap(undoIn(.genre));
+    await tester.pump();
+    expect(_text(tester, .genre), 'Rock');
+    await _type(tester, .genre, '');
+    await _tapSave(tester, h);
+    for (final id in [a, b]) {
+      expect(await _editsOf(tester, h, id), {TrackEditField.genre: null});
+    }
+  });
+
   testWidgets('blanks at the ends are no change and go on leaving', (
     tester,
   ) async {

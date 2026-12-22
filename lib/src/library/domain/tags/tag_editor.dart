@@ -208,13 +208,8 @@ class TagDraft {
   /// Blanks alone leave a "several values" field untouched, unless the value
   /// was [picked] from a list.
   void type(TrackEditField f, String text, {bool picked = false}) {
+    if (!picked && shown(f) == null && _clean(text).isEmpty) return;
     final initial = _initial(f);
-    if (!picked &&
-        initial == null &&
-        !_typed.containsKey(f) &&
-        _clean(text).isEmpty) {
-      return;
-    }
     _reverted.remove(f);
     refused.remove(f);
     if (initial != null && _clean(text) == _clean(initial)) {
