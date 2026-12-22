@@ -17,6 +17,7 @@ typedef UnloadDictionary = Future<void> Function(ReadingLang lang);
 /// The languages whose engine reads a downloaded dictionary.
 final Map<ReadingLang, LoadDictionary> nativeDictLoaders = {
   ReadingLang.ja: (path) => native.loadJaDictionary(path: path),
+  ReadingLang.zh: (path) => native.loadZhDictionary(path: path),
 };
 
 Future<void> nativeDictUnload(ReadingLang lang) =>
