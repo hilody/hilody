@@ -988,7 +988,7 @@ void main() {
     Future<TrackEditsSaved> rename(
       List<int> ids, [
       String album = 'Al',
-      Map<AlbumKey, AlbumKey?> albums = const {},
+      Map<AlbumKey, String?> albums = const {},
     ]) => service().save([
       for (final id in ids) op(id, {F.album: album}),
     ], albums: albums);
@@ -1121,12 +1121,12 @@ void main() {
         );
 
         final gone = await asked(
-          rename([b], 'Al', {question.target: AlbumKey('a', 'vanished')}),
+          rename([b], 'Al', {question.target: 'vanished'}),
         );
         expect(gone.questions.single.candidates, hasLength(2));
         expect(await everything(), before);
 
-        await rename([b], 'Al', {question.target: keyOf(await row(c))});
+        await rename([b], 'Al', {question.target: 'm3'});
         expect(await idOf(b), 'm3');
         expect(await keys([a, a2, c, b]), [...split, split.last]);
       },
@@ -1212,6 +1212,54 @@ void main() {
 
     TagFields loose(String artist, String? id) =>
         TagFields(title: artist, artists: [artist], album: 'Al', mbAlbumId: id);
+
+    test('an answer keeps meaning its album when the keys change', () async {
+      final a = await add('a/1.flac', song('1', id: 'm1'));
+      await add('a/2.flac', song('2', id: 'm2'));
+      final c = await add('c/3.flac', song('3'));
+      final d = await add('d/4.flac', song('4', album: 'Other'));
+      await passes();
+      final ops = [
+        op(c, {F.album: 'Else'}),
+        op(d, {F.album: 'Al'}),
+      ];
+      final question = (await asked(service().save(ops))).questions.single;
+      final chosen = question.candidates.first.albumId;
+      expect(chosen, 'm1');
+      await add('a/1.flac', song('1', album: 'Gone', id: 'm1'));
+      await add('e/5.flac', song('5', id: 'm3'));
+      await passes();
+      // The key m1 had is now the key of m2.
+      final again = await asked(
+        service().save(ops, albums: {question.target: chosen}),
+      );
+      expect(again.questions.single.candidates.map((x) => x.albumId), [
+        'm2',
+        'm3',
+      ]);
+      expect((await row(a)).album, 'Gone');
+      expect((await row(d)).album, 'Other');
+    });
+
+    test('the album without an id is an answer of its own', () async {
+      // By year, so that the two candidates have different keys.
+      grouping = const AlbumGrouping(byYear: true);
+      await add('a/1.flac', song('1', id: 'm1', year: 2001));
+      await add('a/2.flac', song('2', year: 2002));
+      final b = await add(
+        'b/3.flac',
+        song('3', album: 'Other', id: 'm9', year: 2002),
+      );
+      await passes();
+      final asking = await asked(
+        rename([b], 'Al', {AlbumKey('a', 'al${albumKeySeparator}y2002'): 'x'}),
+      );
+      final question = asking.questions.single;
+      expect(question.candidates.map((x) => x.albumId), ['']);
+      await rename([b], 'Al', {question.target: ''});
+      expect(await idOf(b), isNull);
+      expect((await editOf(b))!.edits.albumId, '');
+    });
 
     for (final ids in [
       [null],
@@ -1325,17 +1373,19 @@ void main() {
         op(d, {F.album: 'Al'}),
       ];
       final question = (await asked(service().save(ops))).questions.single;
+      // Both had the same key, under which the cover of the two is.
       expect(question.candidates.map((x) => x.key), [
         AlbumKey('a', 'al'),
-        AlbumKey('a', byId('m2')),
+        AlbumKey('a', 'al'),
       ]);
+      expect(question.candidates.map((x) => x.albumId), ['m1', 'm2']);
       expect(question.candidates.map((x) => x.coverTrackId), [
         TrackId(a),
         TrackId(a2),
       ]);
       await service().save(
         ops,
-        albums: {question.target: question.candidates.last.key},
+        albums: {question.target: question.candidates.last.albumId},
       );
       expect(await idOf(d), 'm2');
       expect(await keys([a, a2, d]), [byId('m1'), byId('m2'), byId('m2')]);
@@ -1424,14 +1474,13 @@ void main() {
 
     test('an answer naming an album that is gone asks again', () async {
       await add('a/1.flac', song('1', id: 'm1'));
-      final c = await add('c/3.flac', song('3', id: 'm3'));
+      await add('c/3.flac', song('3', id: 'm3'));
       final b = await add('b/4.flac', song('4', album: 'Other'));
       await passes();
       final question = (await asked(rename([b]))).questions.single;
-      final gone = keyOf(await row(c));
       await add('c/3.flac', song('3', album: 'Gone', id: 'm3'));
       await passes();
-      final again = await asked(rename([b], 'Al', {question.target: gone}));
+      final again = await asked(rename([b], 'Al', {question.target: 'm3'}));
       expect(again.questions.single.candidates, hasLength(1));
       expect((await row(b)).album, 'Other');
     });

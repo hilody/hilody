@@ -56,7 +56,7 @@ class TrackEditsService {
   /// nothing written.
   Future<TrackEditsSaved> save(
     List<TrackEditOp> ops, {
-    Map<AlbumKey, AlbumKey?> albums = const {},
+    Map<AlbumKey, String?> albums = const {},
   }) async {
     final ids = {for (final op in ops) op.trackId.value};
     if (ids.length != ops.length) {

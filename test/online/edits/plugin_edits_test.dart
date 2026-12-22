@@ -394,8 +394,8 @@ void main() {
       ops,
       albums: {
         question.target: question.candidates
-            .firstWhere((c) => c.key.titleKey == target)
-            .key,
+            .firstWhere((c) => c.albumId == 'm1')
+            .albumId,
       },
     );
     Future<void> check() async {

@@ -42,9 +42,10 @@ class EditedSong {
 }
 
 /// Gives the album id override to the songs a save moved to another album
-/// (final artist, title and by year the year), so that they join the one there instead of staying apart by
-/// their own id, or pulling its albums together for lack of one. Runs inside
-/// the save's transaction, before the albums are grouped.
+/// (final artist, title and, when grouping by year, the year), so that they
+/// join the one there instead of staying apart by their own id, or pulling its
+/// albums together for lack of one. Runs inside the save's transaction, before
+/// the albums are grouped.
 ///
 /// Throws [TrackEditNeedsAlbum] when [choices] must say which album.
 Future<void> assignAlbumIds(
@@ -52,7 +53,7 @@ Future<void> assignAlbumIds(
   List<EditedSong> songs, {
   required AlbumGrouping grouping,
   required Set<String> titles,
-  required Map<AlbumKey, AlbumKey?> choices,
+  required Map<AlbumKey, String?> choices,
   required int now,
 }) async {
   Future<void> set(EditedSong s, String? albumId) async {
@@ -177,38 +178,36 @@ Future<void> assignAlbumIds(
         (albums[key] ??= []).add(r);
       }
     }
-    // Named by the key the album had, which finds its cover. Albums this save
-    // splits shared one: the others are named by their new key.
-    final candidates = <AlbumKey, List<QueryRow>>{};
-    for (final MapEntry(:key, value: rows) in albums.entries) {
-      final old = oldKeys[rows.first.read<int>('id')]!;
-      candidates[candidates.containsKey(old)
-              ? AlbumKey(target.artistKey, key)
-              : old] =
-          rows;
-    }
     String ownId() => '$appAlbumIdPrefix$now-${members.first.tags.track.uid}';
     void assign(String? id) =>
         assigned.addAll([for (final s in members) (s, id)]);
     final answered = choices.containsKey(target);
     final chosen = choices[target];
+    // By id: the key an album had can pass to another one between the question
+    // and its answer.
+    final picked = chosen == null
+        ? null
+        : albums.values.firstWhereOrNull(
+            (rows) => _idKey(_albumIdOf(rows)) == _idKey(chosen),
+          );
     if (answered && chosen == null) {
       assign(ownId());
-    } else if (answered && candidates.containsKey(chosen)) {
-      assign(_albumIdOf(candidates[chosen]!));
-    } else if (answered || candidates.length > 1) {
+    } else if (picked != null) {
+      assign(_albumIdOf(picked));
+    } else if (answered || albums.length > 1) {
       questions.add(
         AlbumQuestion(
           target: target,
           trackIds: [for (final s in members) TrackId(s.tags.track.id)],
           candidates: [
-            for (final e in candidates.entries)
-              await _candidate(db, e.key, e.value),
+            // Named by the key the album had, which finds its cover.
+            for (final rows in albums.values)
+              await _candidate(db, oldKeys[rows.first.read<int>('id')]!, rows),
           ],
         ),
       );
-    } else if (candidates.length == 1) {
-      assign(_albumIdOf(candidates.values.single));
+    } else if (albums.length == 1) {
+      assign(_albumIdOf(albums.values.single));
     } else {
       // A new album.
       final ids = {for (final s in members) ?_idKey(s.originalAlbumId)};
@@ -284,6 +283,7 @@ Future<AlbumCandidate> _candidate(
   );
   return AlbumCandidate(
     key: key,
+    albumId: _albumIdOf(rows),
     title: first.read<String>('album'),
     artist: isVaArtistKey(key.artistKey)
         ? null

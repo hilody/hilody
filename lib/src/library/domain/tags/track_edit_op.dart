@@ -93,6 +93,7 @@ class TrackEditRefused implements Exception {
 class AlbumCandidate {
   const AlbumCandidate({
     required this.key,
+    required this.albumId,
     required this.title,
     required this.artist,
     required this.year,
@@ -102,7 +103,12 @@ class AlbumCandidate {
     required this.coverKey,
   });
 
+  /// The key the album had before the save, to find its cover with. Two albums
+  /// split by this save had the same one.
   final AlbumKey key;
+
+  /// Its album id; empty for the album without one.
+  final String albumId;
   final String title;
 
   /// Null for a various artists album.
@@ -124,8 +130,9 @@ class AlbumQuestion {
     required this.candidates,
   });
 
-  /// Answers the question in the next save: its value there is the key of the
-  /// chosen candidate, or null for an album of its own.
+  /// Answers the question in the next save: its value there is the
+  /// [AlbumCandidate.albumId] of the chosen candidate, or null for an album of
+  /// its own.
   final AlbumKey target;
 
   /// The saved songs going there.
