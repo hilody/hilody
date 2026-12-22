@@ -177,6 +177,7 @@ class TranslationJobWork {
       song: job.request.song,
       allLines: job.request.lines,
       cancel: job.cancel,
+      stillWanted: () => _wanted(job),
     );
   }
 

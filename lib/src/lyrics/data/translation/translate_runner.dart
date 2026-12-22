@@ -115,7 +115,9 @@ class TranslateRunner {
 
   /// Translates [lines] (already unique, trimmed) of the song into [to] with
   /// the plugin [installId]. [allLines] are every line of the song, sent as
-  /// context. [timeout] is the plugin's own `timeoutSec`. Never throws.
+  /// context. [timeout] is the plugin's own `timeoutSec`. [stillWanted] is
+  /// asked after the wait for a runtime slot, before anything is sent. Never
+  /// throws.
   Future<ChunkResult> runChunk({
     required String installId,
     required List<String> lines,
@@ -124,6 +126,7 @@ class TranslateRunner {
     SongContext? song,
     List<String>? allLines,
     RunCancel? cancel,
+    bool Function()? stillWanted,
   }) async {
     final outcome = await _runner.run(
       PluginRunRequest(
@@ -133,6 +136,7 @@ class TranslateRunner {
         timeout: timeout,
         kinds: script.kinds,
         logInput: false,
+        stillWanted: stillWanted,
       ),
       cancel: cancel,
     );
