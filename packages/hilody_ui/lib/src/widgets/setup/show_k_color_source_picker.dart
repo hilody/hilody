@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../anchored_panel_layout.dart';
 import '../picker_frame.dart';
 
 /// Opens a [KColorSourcePicker] in the picker frame: a bottom sheet on the
@@ -15,6 +16,8 @@ Future<void> showKColorSourcePicker(
 }) => showPickerFrame<void>(
   context,
   anchor: anchor,
+  // Opened from a Settings row: under its swatch, like Theme and Language.
+  anchorAlign: KAnchorAlign.end,
   insetRows: false,
   panelConstraints: const BoxConstraints.tightFor(width: _panelWidth),
   dialogMaxWidth: _panelWidth,

@@ -164,6 +164,21 @@ void main() {
     });
   }
 
+  testWidgets('the desktop panel ends where its row ends', (tester) async {
+    await _open(tester, size: const Size(1400, 900));
+    expect(
+      tester.getRect(find.byType(KColorSourcePicker)).right,
+      tester
+          .getRect(
+            find.ancestor(
+              of: find.text('Color').first,
+              matching: find.byType(SetupValueRow),
+            ),
+          )
+          .right,
+    );
+  });
+
   testWidgets('Linux names the accent colour', (tester) async {
     await _open(tester, accent: SystemAccentAvailable(_wallpaper));
     expect(_picker(tester).wallpaperCaption, 'System accent color');
