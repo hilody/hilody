@@ -12725,6 +12725,12 @@ abstract class AppLocalizations {
   /// **'Change plugin to transliterate this language'**
   String get lyricsReadingUnsupportedLine;
 
+  /// No description provided for @lyricsReadingDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterated again · {plugin}'**
+  String lyricsReadingDone(String plugin);
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:

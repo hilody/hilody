@@ -6273,6 +6273,14 @@
     }
   },
   "lyricsReadingUnsupportedLine": "Change plugin to transliterate this language",
+  "lyricsReadingDone": "Transliterated again · {plugin}",
+  "@lyricsReadingDone": {
+    "placeholders": {
+      "plugin": {
+        "type": "String"
+      }
+    }
+  },
   "pluginsStoreTitle": "Plugin store",
   "pluginsFilterTooltip": "Filter",
   "pluginsFilterDiffersLabel": "differs from default",

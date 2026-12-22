@@ -7,6 +7,7 @@ import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
 import 'package:hilody/src/lyrics/state/reading/ai_reading_providers.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody/src/lyrics/ui/translation/modal/translate_retranslate.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -96,7 +97,33 @@ void main() {
       await rig.tap(tester, h, refresh());
       expect(rig.calls, [call]);
       expect(find.text('Transliteration source'), findsNothing);
+      // Nothing started: the wait for it ends.
+      await tester.pump(retranslateStartWait);
       semantics.dispose();
+      await rig.unmount(tester);
+    });
+  }
+
+  for (final (name, madeAt, toast) in [
+    ('done, even with the same words', 2, findsOneWidget),
+    ('cancelled', 1, findsNothing),
+  ]) {
+    testWidgets('a re-run $name', (tester) async {
+      TranslationView at(TranslationStatus status, int madeAt) =>
+          TranslationView(status: status, madeAt: madeAt);
+      final h = await open(tester);
+      final view = h.container.read(rig.view.notifier);
+      view.set(at(const TranslationStatus.ready(), 1));
+      await h.settle(tester);
+      await rig.tap(tester, h, refresh());
+      view.set(
+        at(const TranslationStatus.loading(0, 1, background: true), 1),
+      );
+      await tester.pump();
+      view.set(at(const TranslationStatus.ready(), madeAt));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Transliterated again · Gemini'), toast);
       await rig.unmount(tester);
     });
   }

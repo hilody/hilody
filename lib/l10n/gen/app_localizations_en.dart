@@ -9386,6 +9386,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Change plugin to transliterate this language';
 
   @override
+  String lyricsReadingDone(String plugin) {
+    return 'Transliterated again · $plugin';
+  }
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override

@@ -21,6 +21,12 @@ const _ready = TranslationView(
   map: _map,
   installId: 'google',
 );
+final _remade = TranslationView(
+  status: _ready.status,
+  map: _ready.map,
+  installId: _ready.installId,
+  madeAt: 2,
+);
 
 Finder _button(String tooltip) => find.byWidgetPredicate(
   (w) => w is KIconButton && w.tooltip == tooltip,
@@ -245,13 +251,39 @@ void main() {
         );
         await tester.pump();
         expect(find.textContaining('Translated again'), findsNothing);
-        host.setView(_ready);
+        // The same words, written anew.
+        host.setView(_remade);
         await tester.pump();
         await tester.pump();
         expect(
           find.text('Translated again · Google Translate'),
           findsOneWidget,
         );
+      });
+
+      testWidgets('a cancelled run is not reported as done', (tester) async {
+        final host = TranslateHost();
+        await host.turnOn();
+        host.setView(_ready);
+        host.setCredit(
+          const TranslationCredit(plugin: 'Google Translate', target: 'vi'),
+        );
+        await host.open(tester, size: size);
+        await tester.tap(_button('Translate again'));
+        await host.settle(tester);
+        host.setView(
+          const TranslationView(
+            status: TranslationStatus.loading(0, 1, background: true),
+            map: _map,
+            installId: 'google',
+          ),
+        );
+        await tester.pump();
+        // "Huỷ": the old row is back.
+        host.setView(_ready);
+        await tester.pump();
+        await tester.pump();
+        expect(find.textContaining('Translated again'), findsNothing);
       });
 
       testWidgets('a run that fails says nothing; the waiting ends', (

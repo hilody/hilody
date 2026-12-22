@@ -18,6 +18,7 @@ import '../translation_language_name.dart';
 import 'translate_failure_labels.dart';
 import 'translate_frame.dart';
 import 'translate_links.dart';
+import 'translate_retranslate.dart';
 import 'translate_service_row.dart';
 import 'translate_status_parts.dart';
 
@@ -96,12 +97,9 @@ class TranslateAiReadingRow extends ConsumerWidget {
               icon: KIcons.refresh,
               shape: KIconButtonShape.circle,
               tooltip: l.lyricsReadingAgain,
-              onPressed: () {
-                final commands = ref.read(readingCommandsProvider);
-                status is StatusFailed
-                    ? commands.retry(id)
-                    : commands.rerun(id);
-              },
+              onPressed: () => status is StatusFailed
+                  ? ref.read(readingCommandsProvider).retry(id)
+                  : rerunReadingInBackground(context, id, plugin.name),
             )
           : null,
       onTap: onTap,

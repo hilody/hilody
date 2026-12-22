@@ -406,6 +406,7 @@ class TrackAiReading extends TrackTranslation {
           installId: service,
           settingsDiffer: snap.settingsJson != shown.settingsJson,
           settingsJson: shown.settingsJson,
+          madeAt: shown.madeAt,
         ),
         // A re-run keeps it on screen until the new one is complete.
         settled: true,

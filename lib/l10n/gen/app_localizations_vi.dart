@@ -8699,6 +8699,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsReadingUnsupportedLine => 'Đổi plugin để phiên âm tiếng này';
 
   @override
+  String lyricsReadingDone(String plugin) {
+    return 'Đã phiên âm lại · $plugin';
+  }
+
+  @override
   String get pluginsStoreTitle => 'Kho plugin';
 
   @override
