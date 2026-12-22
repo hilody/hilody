@@ -42,6 +42,7 @@ void main() {
     Duration connect = const Duration(seconds: 5),
     Duration idle = const Duration(seconds: 30),
     Duration total = const Duration(seconds: 10),
+    Duration dictionary = const Duration(minutes: 30),
     SocketDialer? dial,
     HostResolver? resolve,
     String userAgent = 'Hilody/test (+https://example.test)',
@@ -52,6 +53,7 @@ void main() {
     connectLimit: connect,
     idleLimit: idle,
     totalLimit: total,
+    dictionaryLimit: dictionary,
     userAgent: userAgent,
   );
 
@@ -120,6 +122,28 @@ void main() {
         expect(await file.readAsBytes(), [0, 1, 2, 3, 4, 5]);
       },
     );
+    test('a drip that never idles stops at the total limit', () async {
+      expect(dictionaryTotalTimeout, const Duration(minutes: 30));
+      var open = true;
+      tls.handler = (r) async {
+        r.response.bufferOutput = false;
+        try {
+          while (open) {
+            r.response.add([1]);
+            await r.response.flush();
+            // reuse-ok: test-real-sleep: clock-under-test: bytes keep coming inside the idle limit.
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+          }
+        } on Object {
+          // The client hung up.
+        }
+      };
+      final r = await fetcher(dictionary: const Duration(milliseconds: 400))
+          .getToFile(pub('/zip'), file)
+          .timeout(const Duration(seconds: 3))
+          .whenComplete(() => open = false);
+      expect(failure(r).kind, FetchFailureKind.timeout);
+    });
     for (final reason in [
       FetchFailureKind.cancelled,
       FetchFailureKind.timeout,

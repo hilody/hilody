@@ -13,6 +13,8 @@ import 'pinned_http.dart';
 const maxRedirects = 3;
 const connectTimeout = Duration(seconds: 10);
 const totalTimeout = Duration(seconds: 20);
+const dictionaryIdleTimeout = Duration(seconds: 30);
+const dictionaryTotalTimeout = Duration(minutes: 30);
 
 /// Sent when the caller gives no User-Agent. The app passes its own with the
 /// version: `Hilody/<version> (+<repository>)`.
@@ -30,8 +32,10 @@ const defaultUserAgent = 'Hilody (+https://github.com/hilody/hilody)';
 /// narrows to public once any hop is public, so neither a public catalog nor
 /// a public host in the middle of a chain can redirect into the local
 /// network. Each hop uses a new connection, so no keep-alive socket can skip
-/// the check. Except for dictionaries (idle timeout), the whole call (all hops) is limited to [totalTimeout] and the
-/// timeout, like a cancel, destroys the sockets. Proxies are never used.
+/// the check. The whole call (all hops) is limited to [totalTimeout], or for a
+/// dictionary to [dictionaryIdleTimeout] without a byte and
+/// [dictionaryTotalTimeout] in all; the timeout, like a cancel, destroys the
+/// sockets. Proxies are never used.
 ///
 /// Nothing is thrown: every error is a [FetchFailure].
 class HttpFetcher {
@@ -40,7 +44,8 @@ class HttpFetcher {
     this._dialer = systemSocketDialer,
     this._context,
     this._connectLimit = connectTimeout,
-    this._idleLimit = const Duration(seconds: 30),
+    this._idleLimit = dictionaryIdleTimeout,
+    this._dictionaryLimit = dictionaryTotalTimeout,
     this._totalLimit = totalTimeout,
     this._userAgent = defaultUserAgent,
   });
@@ -50,6 +55,7 @@ class HttpFetcher {
   final SecurityContext? _context;
   final Duration _connectLimit;
   final Duration _idleLimit;
+  final Duration _dictionaryLimit;
   final Duration _totalLimit;
   final String _userAgent;
 
@@ -144,16 +150,15 @@ class HttpFetcher {
     }
 
     final idle = policy == NetPolicy.dictionary;
-    Timer deadline() => Timer(
-      idle ? _idleLimit : _totalLimit,
-      () => abort(FetchFailureKind.timeout),
-    );
-    var timer = deadline();
+    Timer deadline(Duration limit) =>
+        Timer(limit, () => abort(FetchFailureKind.timeout));
+    final timer = deadline(idle ? _dictionaryLimit : _totalLimit);
+    var idleTimer = idle ? deadline(_idleLimit) : null;
     void progress(int count, int? total) {
       if (result.isCompleted) return;
       if (idle) {
-        timer.cancel();
-        timer = deadline();
+        idleTimer?.cancel();
+        idleTimer = deadline(_idleLimit);
       }
       onProgress?.call(count, total);
     }
@@ -171,6 +176,7 @@ class HttpFetcher {
     }
     return result.future.whenComplete(() {
       timer.cancel();
+      idleTimer?.cancel();
       unlisten?.call();
       call.stop();
     });
