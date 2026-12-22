@@ -766,7 +766,9 @@ class TagFileRows extends StatelessWidget {
           l10n.tagEditRowSampleRate,
           song.sampleRate == null
               ? l10n.tagEditUnknown
-              : formatKhz(song.sampleRate!, l10n.localeName),
+              : l10n.libraryInfoSampleRateValue(
+                  formatKhz(song.sampleRate!, l10n.localeName),
+                ),
         ),
         (
           KIcons.info,

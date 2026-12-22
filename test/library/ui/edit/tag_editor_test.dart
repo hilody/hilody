@@ -1856,6 +1856,19 @@ void main() {
     );
   });
 
+  testWidgets('the sample rate has its unit', (tester) async {
+    final h = await pumpLibrary(tester);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    await pumpFuture(
+      tester,
+      (h.db.update(h.db.tracks)..where((t) => t.id.equals(id))).write(
+        const TracksCompanion(sampleRate: Value(44100)),
+      ),
+    );
+    await _open(tester, h, [id]);
+    expect(find.text('44.1 kHz', skipOffstage: false), findsOneWidget);
+  });
+
   test('a match at a word start beats an earlier one inside a word', () {
     final found = suggestNames(const [
       NameCount('Candy', 9),
