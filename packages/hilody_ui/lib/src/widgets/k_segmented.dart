@@ -67,6 +67,7 @@ class KSegmented<T> extends StatefulWidget {
     required this.onChanged,
     this.semanticLabel,
     this.comfortable = false,
+    this.trackColor,
   });
 
   final List<KSegment<T>> segments;
@@ -79,6 +80,10 @@ class KSegmented<T> extends StatefulWidget {
   /// A roomier control for a row of its own (a customise sheet): 40 dp on
   /// desktop instead of 36. The touch shells are 48 either way.
   final bool comfortable;
+
+  /// The track behind the segments; default `surfaceContainerHigh`. Set it
+  /// where the surface around the control has that colour (a desktop panel).
+  final Color? trackColor;
 
   @override
   State<KSegmented<T>> createState() => _KSegmentedState<T>();
@@ -217,7 +222,7 @@ class _KSegmentedState<T> extends State<KSegmented<T>> {
             constraints: BoxConstraints(minHeight: height),
             padding: const EdgeInsets.all(kSegmentedTrackPad),
             decoration: ShapeDecoration(
-              color: scheme.surfaceContainerHigh,
+              color: widget.trackColor ?? scheme.surfaceContainerHigh,
               shape: KShape.of(stacked ? KRadius.lg : KRadius.full),
             ),
             child: stacked

@@ -112,7 +112,10 @@ class _KColorFieldState extends State<KColorField> {
                 onTap: widget.onTap,
                 child: DecoratedBox(
                   decoration: ShapeDecoration(
-                    color: scheme.onSurface.withValues(alpha: overlay),
+                    color: Color.alphaBlend(
+                      scheme.onSurface.withValues(alpha: overlay),
+                      scheme.surface,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: KRadius.md,
                       side: BorderSide(color: scheme.outlineVariant),

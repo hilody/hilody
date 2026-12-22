@@ -34,15 +34,10 @@ class SeekBarColourBoxes extends StatelessWidget {
   final List<SeekColourBox> boxes;
   final String? note;
 
-  /// From this text scale the boxes stack.
-  static const double _stackScale = 2;
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final stacked =
-        MediaQuery.textScalerOf(context).scale(14) / 14 >= _stackScale;
-    Widget field(SeekColourBox b) => KColorField(
+    KColorField field(SeekColourBox b) => KColorField(
       label: b.label,
       value: b.value,
       shown: b.shown,
@@ -52,32 +47,11 @@ class SeekBarColourBoxes extends StatelessWidget {
     final Widget row;
     if (boxes.length == 1) {
       row = field(boxes.single);
-    } else if (stacked) {
-      row = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [field(boxes[0]), const KGap(KSpace.x2), field(boxes[1])],
-      );
     } else {
-      row = IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: field(boxes[0])),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
-              child: Center(
-                child: ExcludeSemantics(
-                  child: Icon(
-                    KIcons.arrowForward,
-                    size: KIconSize.sm,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ),
-            Expanded(child: field(boxes[1])),
-          ],
-        ),
+      row = KColorFieldPair(
+        first: field(boxes[0]),
+        second: field(boxes[1]),
+        icon: KIcons.arrowForward,
       );
     }
     return Column(

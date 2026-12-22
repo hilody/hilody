@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../fonts/state/font_providers.dart';
 import '../../platform/state/edge_to_edge_provider.dart';
-import '../../playback/state/app_cover_seed.dart';
+import '../../screens/settings/state/app_color_settings.dart';
 import '../../screens/settings/state/display_settings.dart';
 
 /// System bar style for a theme of [brightness]: a transparent status bar with
@@ -34,24 +34,22 @@ SystemUiOverlayStyle hilodyOverlayStyle(
   );
 }
 
-/// Theme of the app for one [Brightness], from the stored cover seed (the
-/// default brand seed when there is none).
+/// Theme of the app for one [Brightness], from the seed of the chosen
+/// colour source (`resolvedAppSeedProvider`).
 ///
 /// Only the brightness in use is watched, so a cover change builds one
 /// `ColorScheme` instead of two; the other brightness is built when the theme
 /// mode or the system brightness switches to it (an unwatched instance is
-/// rebuilt lazily, on its next read). Rebuilt only when the seed or the
+/// disposed). Rebuilt only when the seed or the
 /// pure black or motion setting changes, so a track change that keeps the seed costs nothing.
-final appThemeProvider = Provider.family<ThemeData, Brightness>((
+final appThemeProvider = Provider.autoDispose.family<ThemeData, Brightness>((
   ref,
   brightness,
 ) {
   final edgeToEdge = ref.watch(edgeToEdgeProvider);
-  final stored = ref.watch(appCoverSeedProvider);
-  final seed = stored == null ? hilodySeed : Color(stored);
   var theme = buildHilodyTheme(
     brightness: brightness,
-    seed: seed,
+    seed: ref.watch(resolvedAppSeedProvider(brightness)),
     fontFamily: ref.watch(activeFontFamilyProvider),
   );
   // An AppBar sets its own overlay style and would override the root region.

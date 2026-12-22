@@ -28,6 +28,7 @@ import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_side_pane.dart
 import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_track_column.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
+import 'package:hilody/src/screens/settings/state/app_color_settings.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart' hide RepeatMode;
 
@@ -35,6 +36,7 @@ import '../../../lyrics/ui/lyrics_ui_host.dart' show syncedLyrics;
 import '../../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../../shell/support/desktop_now_playing_host.dart';
 import '../../../support/app_harness.dart';
+import '../../../support/app_color_tint.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/song_menu_pump.dart';
 
@@ -107,6 +109,15 @@ void main() {
     expect(tint.palette, const [Color(0xFFFF0000), Color(0xFF0000FF)]);
     expect(tint.loading, isFalse);
   });
+
+  for (final kind in [AppColorKind.wallpaper, AppColorKind.custom]) {
+    testWidgets('the tint takes the app colours on ${kind.name}', (
+      tester,
+    ) async {
+      await _open(tester, overrides: appColorWithoutCover(kind));
+      expectAppColorTint(tester, find.byType(CoverTintBackground));
+    });
+  }
 
   testWidgets('a pending cover leaves the tint loading, not faded out', (
     tester,

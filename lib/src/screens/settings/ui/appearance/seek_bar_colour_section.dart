@@ -3,16 +3,18 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../platform/state/system_accent_provider.dart';
 import '../../../../playback/domain/seek_bar_style.dart';
 import '../../../../playback/domain/seek_paint.dart';
 import '../../../../playback/domain/seek_style_resolver.dart';
 import '../../../../playback/state/installed_seek_styles_provider.dart';
 import '../../../../playback/domain/waveform.dart';
 import '../../../../playback/state/playback_providers.dart';
-import '../../../../playback/state/playing_cover_colors.dart';
 import '../../../../playback/state/seek_bar_style_provider.dart';
 import '../../../../playback/state/waveform_providers.dart';
 import '../../../../playback/ui/seek_bar_look.dart';
+import '../../state/app_color_settings.dart';
+import 'colour_suggestions.dart';
 import 'seek_bar_colour_boxes.dart';
 import 'seek_bar_colour_labels.dart';
 import 'seek_bar_style_labels.dart';
@@ -26,6 +28,7 @@ typedef SeekColourPicker = Future<KColorChoice?> Function(
   Color? appColor,
   bool followsApp,
   List<Color> suggestions,
+  Color? wallpaperColor,
   Color Function(Color)? toned,
   required KColorPickerLabels labels,
 });
@@ -173,7 +176,10 @@ class SeekBarColourSection extends ConsumerWidget {
       },
       shown: seekBoxColourOf(paint, boxB: boxB, scheme: scheme),
       source: switch (value) {
-        SeekBoxApp() => l10n.settingsSeekBarColourFromApp,
+        SeekBoxApp() => seekAppColourSource(
+          l10n,
+          ref.watch(appColorConfigProvider.select((c) => c.kind)),
+        ),
         SeekBoxCustom(:final argb) => formatHexColor(argb),
       },
       onTap: () => _pick(context, ref, l10n, boxB: boxB),
@@ -191,11 +197,6 @@ class SeekBarColourSection extends ConsumerWidget {
     final brightness = scheme.brightness;
     final value = boxB ? paint.b : paint.a;
     final app = seekAppColourOf(paint.mode, boxB: boxB, scheme: scheme);
-    // Up to three different colours of the playing cover, none when nothing
-    // plays or the cover has none.
-    final suggestions = <Color>{
-      ...?ref.read(playingCoverColorsProvider).palette,
-    }.take(3).toList();
     final choice = await pickColour(
       context,
       title: seekBoxDialogTitle(l10n, paint.mode, boxB),
@@ -206,9 +207,10 @@ class SeekBarColourSection extends ConsumerWidget {
       },
       appColor: app,
       followsApp: value is SeekBoxApp,
-      suggestions: suggestions,
+      suggestions: playingCoverSuggestions(ref),
+      wallpaperColor: systemAccentColor(ref.read(systemAccentProvider)),
       toned: (c) => seekToneOf(c, brightness),
-      labels: seekColourPickerLabels(l10n),
+      labels: appColourPickerLabels(l10n),
     );
     // The page may be gone while the dialog was open.
     if (choice == null || !context.mounted) return;

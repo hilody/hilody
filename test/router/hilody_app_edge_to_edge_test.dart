@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:material_ui/material_ui.dart' show Colors;
+import 'package:material_ui/material_ui.dart' show Colors, showDialog;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/data/edge_to_edge.dart';
 import 'package:hilody/src/platform/state/edge_to_edge_provider.dart';
@@ -128,6 +128,42 @@ void main() {
     }
     expect(c.read(edgeToEdgeProvider), isFalse);
     expect(modes, isEmpty);
+  });
+
+  testWidgets('a resume says again who answers Back, for a new Activity', (
+    tester,
+  ) async {
+    await pumpHilodyApp(
+      tester,
+      overrides: [
+        edgeToEdgeResolverProvider.overrideWithValue(() async => true),
+      ],
+    );
+    final told = <Object?>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+        told.add(call.arguments);
+      }
+      return null;
+    });
+    addTearDown(
+      () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    showDialog<void>(
+      context: navigator.context,
+      builder: (_) => const SizedBox(),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    told.clear();
+    _background(tester);
+    _foreground(tester);
+    await tester.pump();
+    expect(told, [true]);
   });
 
   testWidgets('a removed app no longer listens', (tester) async {

@@ -13,6 +13,7 @@ import '../../state/appearance_settings.dart';
 import '../../state/display_settings.dart';
 import '../settings_scaffold.dart';
 import '../soon_row.dart';
+import 'app_color_row.dart';
 import 'fonts/font_labels.dart';
 import 'seek_bar_style_labels.dart' show seekBarDrawnTitle;
 import 'theme_language_rows.dart';
@@ -81,6 +82,7 @@ class _AppearanceSettingsPageState
         SetupSection(
           title: Text(l10n.settingsAppearanceColorMotionTitle),
           children: [
+            const AppColorRow(),
             KDependentRows(
               visible: !pureBlackHidden,
               child: KSwitchRow(

@@ -15,6 +15,7 @@ import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
+import 'package:hilody/src/screens/settings/state/app_color_settings.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,6 +23,7 @@ import '../../../playback/support/controller_harness.dart' show ctx;
 import '../../../playback/support/ui_host.dart';
 import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/app_color_tint.dart';
 import '../../../support/icon_button_finders.dart';
 import '../support/song_menu_pump.dart' show menuLoads;
 
@@ -147,6 +149,18 @@ void main() {
     expect(tint.palette, const [Color(0xFFFF0000), Color(0xFF0000FF)]);
     expect(tint.loading, isFalse);
   });
+
+  for (final kind in [AppColorKind.wallpaper, AppColorKind.custom]) {
+    testWidgets('the tint takes the app colours on ${kind.name}', (
+      tester,
+    ) async {
+      await _openFromNowPlaying(tester, overrides: appColorWithoutCover(kind));
+      expectAppColorTint(
+        tester,
+        find.descendant(of: _sheet, matching: find.byType(CoverTintBackground)),
+      );
+    });
+  }
 
   testWidgets('a pending cover leaves the tint loading, not faded out', (
     tester,

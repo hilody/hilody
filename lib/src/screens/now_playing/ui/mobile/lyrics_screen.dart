@@ -10,7 +10,7 @@ import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/ui/lyrics_body.dart';
 import '../../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../../playback/state/playback_providers.dart';
-import '../../../../playback/state/playing_cover_colors.dart';
+import '../../../settings/state/app_color_tint.dart';
 import '../now_playing_seek_controls.dart';
 import 'lyrics_screen_header.dart';
 import 'lyrics_screen_route.dart';
@@ -58,7 +58,7 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
         if (hasTrack == false) _close();
       },
     );
-    final cover = ref.watch(playingCoverColorsProvider);
+    final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     KPullDrag onStart() => KPullPageRoute.startPullOf(context);
     return Semantics(
       scopesRoute: true,
@@ -83,8 +83,8 @@ class _LyricsScreenState extends ConsumerState<LyricsScreen> {
               PointerDeviceKind.invertedStylus,
             },
             child: CoverTintBackground(
-              palette: cover.palette,
-              loading: cover.isPending,
+              palette: tint.palette,
+              loading: tint.loading,
               child: Scaffold(
                 backgroundColor: Colors.transparent,
                 body: SafeArea(

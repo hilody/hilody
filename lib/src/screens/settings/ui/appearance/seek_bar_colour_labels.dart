@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' show Brightness, Color;
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../playback/domain/seek_paint.dart';
+import '../../state/app_color_settings.dart';
 
 /// Name of box A or B in [mode] (Màu · Đầu / Cuối · Thấp / Cao).
 String seekBoxLabel(AppLocalizations l10n, SeekPaintMode mode, bool boxB) =>
@@ -47,12 +48,21 @@ String? seekColourNote(
       : l10n.settingsSeekBarColourNoteDarker;
 }
 
+/// The line of a box that follows the app colour: where that comes from.
+String seekAppColourSource(AppLocalizations l10n, AppColorKind kind) =>
+    switch (kind) {
+      AppColorKind.cover => l10n.settingsSeekBarColourFromApp,
+      AppColorKind.wallpaper => l10n.settingsSeekBarColourFromAppWallpaper,
+      AppColorKind.custom => l10n.settingsSeekBarColourFromAppCustom,
+    };
+
 /// The words of the colour dialog.
-KColorPickerLabels seekColourPickerLabels(AppLocalizations l10n) =>
+KColorPickerLabels appColourPickerLabels(AppLocalizations l10n) =>
     KColorPickerLabels(
       suggestions: l10n.settingsColourPickerSuggestions,
       app: l10n.settingsColourPickerApp,
       cover: l10n.settingsColourPickerCover,
+      wallpaper: l10n.settingsColourPickerWallpaper,
       wheel: l10n.settingsColourPickerWheel,
       code: l10n.settingsColourPickerCode,
       codeIncomplete: l10n.settingsColourPickerCodeIncomplete,
