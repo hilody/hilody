@@ -42,7 +42,10 @@ RunOk romanized(PluginRunRequest request, {Set<String> unusable = const {}}) =>
 /// control over a real database and the fake runner. The on-device engine is
 /// whatever [extra] gives.
 class AiReadingHarness {
-  AiReadingHarness({List<Override> extra = const []}) {
+  AiReadingHarness({
+    List<Override> extra = const [],
+    bool dictionaries = false,
+  }) {
     h = LyricsHarness(
       extra: [
         trackLyricsProvider.overrideWith(
@@ -54,7 +57,7 @@ class AiReadingHarness {
           return timer;
         }),
         pluginClockProvider.overrideWithValue(() => ++_clock),
-        dictionariesPublishedProvider.overrideWithValue(false),
+        dictionariesPublishedProvider.overrideWithValue(dictionaries),
         ...extra,
       ],
     );

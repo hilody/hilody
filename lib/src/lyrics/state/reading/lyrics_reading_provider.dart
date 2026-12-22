@@ -14,12 +14,15 @@ import '../../../text/domain/romanizer.dart';
 import '../../../text/state/text_providers.dart';
 import '../../data/reading/cached_romanizer.dart';
 import '../../data/reading/reading_cache.dart';
+import '../../data/reading/ruby_json_codec.dart';
 import '../../domain/lyrics.dart';
 import '../../domain/lyrics_status.dart';
 import '../../domain/reading/lyrics_reading.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../../domain/reading/ruby_coverage.dart';
+import '../../domain/translation/translation_status.dart';
 import '../playing_lyrics_providers.dart';
+import 'ai_reading_providers.dart';
 import 'reading_prefs_provider.dart';
 import 'reading_script_provider.dart';
 import 'reading_settings.dart';
@@ -78,8 +81,12 @@ final lyricsReadingProvider = Provider.autoDispose
               tag: tag,
             )),
           );
+          // Watched only at the AI source: the other two never read it.
+          final ai = prefs.source == ReadingSourceMode.aiPlugin
+              ? _watchAiReading(ref, key, uniqueLines, detected)
+              : null;
           LyricsReading? shown(LyricsReading? raw) => _applyReadingPrefs(
-            _withPluginReading(raw, key.lyrics, prefs),
+            _withPluginReading(raw, key.lyrics, prefs, ai),
             prefs,
             detected,
           );
@@ -151,7 +158,20 @@ final lyricsDictPromptProvider = Provider.autoDispose
       );
       if (rawAsync.isLoading) return null;
       final raw = rawAsync.asData?.value;
-      final merged = _withPluginReading(raw, key.lyrics, prefs);
+      LyricsReading? ai;
+      if (prefs.source == ReadingSourceMode.aiPlugin) {
+        final id = key.trackId;
+        // A running read may cover the Han: no notice that comes and goes.
+        if (id != null &&
+            ref.watch(
+              trackAiReadingProvider(id)
+                  .select((v) => v.status is StatusLoading),
+            )) {
+          return null;
+        }
+        ai = _watchAiReading(ref, key, uniqueLines, detected);
+      }
+      final merged = _withPluginReading(raw, key.lyrics, prefs, ai);
       return _hasUncoveredHan(uniqueLines, merged, prefs, detected, lang)
           ? lang
           : null;
@@ -260,30 +280,7 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
       final byText = <String, LineReading>{};
       for (final line in uniqueLines) {
         final inline = inlineByLine[line]!;
-        final inlineReading = inline.hasInlineReadings
-            ? LineReading.sanitized(
-                sourceText: line,
-                displayText: inline.shown,
-                ruby: inline.ruby,
-              )
-            : null;
-        final rawEngine = engineByLine[line];
-        final engineForMerge =
-            rawEngine != null &&
-                inline.hasInlineReadings &&
-                rawEngine.displayText == null
-            ? LineReading(
-                displayText: rawEngine.hasRuby ? inline.shown : null,
-                ruby: rawEngine.ruby,
-                text: rawEngine.text,
-                segments: rawEngine.segments,
-              )
-            : rawEngine;
-        final merged = mergeLineReading(
-          sourceText: line,
-          plugin: inlineReading,
-          engine: engineForMerge,
-        );
+        final merged = _withInline(line, inline, engineByLine[line]);
         if (merged != null && !merged.isEmpty) {
           byText[line] = merged;
         }
@@ -303,15 +300,93 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
       );
     });
 
-/// [onDevice] with what the lyrics' plugin sent, unless the user asked for
-/// on-device readings only.
+/// [read], made of [line] without its bracketed readings, with those put back:
+/// they win (T10).
+LineReading? _withInline(
+  String line,
+  InlineReadingsResult inline,
+  LineReading? read,
+) {
+  final inlineReading = inline.hasInlineReadings
+      ? LineReading.sanitized(
+          sourceText: line,
+          displayText: inline.shown,
+          ruby: inline.ruby,
+        )
+      : null;
+  final readForMerge =
+      read != null && inline.hasInlineReadings && read.displayText == null
+      ? LineReading(
+          displayText: read.hasRuby ? inline.shown : null,
+          ruby: read.ruby,
+          text: read.text,
+          segments: read.segments,
+        )
+      : read;
+  return mergeLineReading(
+    sourceText: line,
+    plugin: inlineReading,
+    engine: readForMerge,
+  );
+}
+
+/// What the AI plugin of this song read, as far as it is there; null without a
+/// track.
+LyricsReading? _watchAiReading(
+  Ref ref,
+  LyricsReadingKey key,
+  List<String> lines,
+  DetectedReadingScript detected,
+) {
+  final id = key.trackId;
+  final lang = detected.songLanguage;
+  if (id == null || lang == null) return null;
+  final (map, installId) = ref.watch(
+    trackAiReadingProvider(id).select((v) => (v.map, v.installId)),
+  );
+  if (installId == null || map.isEmpty) return null;
+  final byText = <String, LineReading>{};
+  for (final line in lines) {
+    if (detected.languageFor(line) != lang) continue;
+    final text = aiReadingText(line);
+    final read = decodeLineReading(text, map[text] ?? '');
+    if (read == null) continue;
+    final merged = _withInline(line, inlineReadings(line), read);
+    if (merged != null) byText[line] = merged;
+  }
+  if (byText.isEmpty) return null;
+  final name = ref
+      .watch(readingPluginsProvider)
+      .asData
+      ?.value
+      .where((p) => p.installId == installId)
+      .firstOrNull
+      ?.name;
+  return LyricsReading(
+    source: PluginReadingSource(installId: installId, pluginName: name),
+    language: lang.bcp47,
+    byText: byText,
+  );
+}
+
+/// [onDevice] under the reading the chosen source adds to it.
 LyricsReading? _withPluginReading(
   LyricsReading? onDevice,
   Lyrics lyrics,
   ReadingPrefs prefs,
-) => prefs.source == ReadingSourceMode.onDeviceOnly
-    ? onDevice
-    : mergeLyricsReadings(plugin: lyrics.online?.reading, engine: onDevice);
+  LyricsReading? ai,
+) => switch (prefs.source) {
+  ReadingSourceMode.onDeviceOnly => onDevice,
+  ReadingSourceMode.auto => mergeLyricsReadings(
+    plugin: lyrics.online?.reading,
+    engine: onDevice,
+  ),
+  // What came with the lyrics is not used here.
+  ReadingSourceMode.aiPlugin => mergeLyricsReadings(
+    plugin: ai,
+    engine: onDevice,
+  ),
+};
 
 LyricsReading? _applyReadingPrefs(
   LyricsReading? raw,

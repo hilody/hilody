@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/state/reading/open_lyrics.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_credit_provider.dart';
@@ -49,6 +50,8 @@ void main() {
         await host.open(tester, size: size);
         expect(find.text('Translate lyrics'), findsOneWidget);
         expect(find.text('Preview'), findsOneWidget);
+        // The modal counts as open lyrics.
+        expect(host.container.read(openLyricsProvider), {trackOne});
         // The sung line (index 1) with its translation under it.
         expect(find.text('Line 1'), findsOneWidget);
         expect(find.text('Dòng 1'), findsOneWidget);
