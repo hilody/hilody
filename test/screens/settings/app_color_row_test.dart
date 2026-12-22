@@ -94,7 +94,7 @@ void main() {
       'the picker does not create the player', (tester) async {
     final h = await _open(tester);
     expect(find.text('Nothing playing · default color'), findsOneWidget);
-    expect(h.container.exists(playerControllerProvider), isFalse);
+    expect(h.container.read(playerControllerProvider.exists), isFalse);
   });
 
   for (final (name, accent, stored, seed, caption) in [

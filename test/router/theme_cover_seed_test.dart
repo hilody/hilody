@@ -491,11 +491,11 @@ void main() {
       settings: MemorySettingsStore(),
       firstRun: false,
     );
-    expect(c.exists(appThemeProvider(Brightness.light)), isTrue);
+    expect(c.read(appThemeProvider(Brightness.light).exists), isTrue);
     await c.read(themeChoiceProvider.notifier).set(ThemeChoice.dark);
     await tester.pump();
     await tester.pump();
-    expect(c.exists(appThemeProvider(Brightness.dark)), isTrue);
-    expect(c.exists(appThemeProvider(Brightness.light)), isFalse);
+    expect(c.read(appThemeProvider(Brightness.dark).exists), isTrue);
+    expect(c.read(appThemeProvider(Brightness.light).exists), isFalse);
   });
 }
