@@ -721,6 +721,23 @@ void main() {
       },
     );
 
+    test('a re-run after the cache was cleared and the model changed keeps '
+        'the reading on screen', () async {
+      final sub = watch();
+      t.open(id);
+      await t.run();
+      await t.db.delete(t.db.lyricsReadings).go();
+      await t.c
+          .read(pluginConfigStoreProvider)
+          .addCustomChoice(plugin.installId, 'model', 'm2');
+      await t.run();
+      t.h.runner.on(plugin.installId, 'romanize', HandRuns().call);
+      t.c.read(readingCommandsProvider).rerun(id);
+      await t.settle();
+      expect(sub.read().status, isA<StatusLoading>());
+      expect(sub.read().map.keys, _lines);
+    });
+
     test('a cleared cache then a new style or size asks nothing', () async {
       watch();
       t.open(id);

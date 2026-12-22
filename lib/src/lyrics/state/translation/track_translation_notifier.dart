@@ -93,11 +93,11 @@ class TrackTranslation extends Notifier<TranslationView> {
   @protected
   void refresh() => unawaited(_recompute());
 
-  /// Lets go of any job and shows [view].
+  /// Lets go of any job and shows [view]. [settled] as in [_emit].
   @protected
-  void showOnly(TranslationView view) {
+  void showOnly(TranslationView view, {bool settled = false}) {
     _drop();
-    _emit(view);
+    _emit(view, settled: settled);
   }
 
   /// "Dịch lại": translates again with the chosen service, ignoring the saved

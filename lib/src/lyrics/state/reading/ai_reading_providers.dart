@@ -407,6 +407,8 @@ class TrackAiReading extends TrackTranslation {
           settingsDiffer: snap.settingsJson != shown.settingsJson,
           settingsJson: shown.settingsJson,
         ),
+        // A re-run keeps it on screen until the new one is complete.
+        settled: true,
       );
     } on Object catch (e) {
       _log.warning('Reading settings read failed: ${e.runtimeType}');
