@@ -7882,19 +7882,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslateDisplayReplace => 'Thay dòng';
 
   @override
-  String lyricsTranslateBy(String by) {
-    return 'Dịch bởi $by';
-  }
-
-  @override
-  String lyricsTranslateByPartial(String by, int done, int total) {
-    return 'Dịch bởi $by · dịch dở $done/$total dòng';
-  }
-
-  @override
-  String get lyricsTranslateRedoing => 'Đang dịch lại, bản cũ vẫn hiện';
-
-  @override
   String get lyricsTranslateRetranslate => 'Dịch lại';
 
   @override
@@ -7953,14 +7940,58 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslatePhoneticSection => 'Phiên âm';
 
   @override
-  String get lyricsTranslatePhoneticTitle => 'Furigana, Romaji';
+  String get lyricsTranslatePhoneticLanguageHint => 'Ngôn ngữ của lời';
 
   @override
-  String get lyricsTranslatePhoneticDesc =>
-      'Phiên âm lời tiếng Nhật, Trung, Hàn';
+  String get lyricsTranslatePhoneticForSong => 'Phiên âm cho bài này';
 
   @override
-  String get lyricsTranslateSoonTag => 'Sắp có';
+  String get lyricsTranslatePhoneticBothShort => 'Furigana + Romaji';
+
+  @override
+  String get lyricsTranslatePhoneticFuriganaShort => 'Furigana';
+
+  @override
+  String get lyricsTranslatePhoneticRomajiShort => 'Romaji';
+
+  @override
+  String get lyricsTranslatePhoneticPinyinBothShort => 'Trên chữ và dưới lời';
+
+  @override
+  String get lyricsTranslatePhoneticOnDevice => 'Trên máy';
+
+  @override
+  String get lyricsTranslatePhoneticOff => 'Phiên âm đang tắt';
+
+  @override
+  String get lyricsTranslatePhoneticOffDesc =>
+      'Bật lại trong Cài đặt › Lời bài › Phiên âm';
+
+  @override
+  String get lyricsTranslatePhoneticGlobal => 'Mặc định cho mọi bài';
+
+  @override
+  String lyricsTranslatePhoneticPerSong(String value) {
+    return 'Riêng bài này · mặc định: $value';
+  }
+
+  @override
+  String get lyricsTranslatePhoneticStyleTitle => 'Kiểu phiên âm';
+
+  @override
+  String get lyricsTranslatePhoneticSourceTitle => 'Nguồn phiên âm';
+
+  @override
+  String get lyricsTranslatePhoneticReset => 'Dùng lại mặc định cho bài này';
+
+  @override
+  String lyricsTranslatePhoneticResetDesc(String value) {
+    return 'Về $value';
+  }
+
+  @override
+  String get lyricsTranslatePhoneticSaveFailed =>
+      'Không lưu được lựa chọn phiên âm';
 
   @override
   String get lyricsTranslateWorking => 'Đang dịch…';

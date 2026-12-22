@@ -68,6 +68,12 @@ void main() {
       expect(resolved.size, global.size);
     });
 
+    test('off for every song wins over a song switched on', () {
+      const override = TrackReadingOverride(enabled: true);
+      final off = ReadingPrefs.defaults.copyWith(enabled: false);
+      expect(override.applyTo(off, trackLang: ReadingLang.ja).enabled, isFalse);
+    });
+
     test('off override targets only trackLang when provided', () {
       const global = ReadingPrefs.defaults;
       const override = TrackReadingOverride(style: 'off');

@@ -13,22 +13,20 @@ import '../../../state/translation/translation_settings.dart';
 import 'translate_frame.dart';
 import 'translate_preview_parts.dart';
 
-/// "Xem trước": the line being sung with the layers that are on, the
-/// [Dưới dòng | Thay dòng] choice, and who made the translation (with ⟳ to
-/// translate again).
+/// "Xem trước": the line being sung with the layers that are on and the
+/// [Dưới dòng | Thay dòng] choice. Lyrics only: the rows below name the
+/// engine.
 class TranslatePreview extends ConsumerWidget {
   const TranslatePreview({
     super.key,
     required this.control,
     required this.canChoose,
-    required this.onRetranslate,
   });
 
   final TranslateModalControl control;
 
   /// A service is installed, so a layout can be chosen.
   final bool canChoose;
-  final VoidCallback onRetranslate;
 
   /// The line to preview: the sung one when this track plays, else the first
   /// that has text. Null without lyrics.
@@ -117,10 +115,13 @@ class TranslatePreview extends ConsumerWidget {
               ),
               // The 48 dp tap area of the segmented already spaces the row.
               KGap(choose ? 0 : KSpace.x1 + 2),
-              if (line != null)
-                TranslatePreviewLine(trackId: id, line: line, layout: layout),
-              if (on)
-                TranslateCreditRow(trackId: id, onRetranslate: onRetranslate),
+              if (shown is LyricsShown && line != null)
+                TranslatePreviewLine(
+                  trackId: id,
+                  lyrics: shown.lyrics,
+                  line: line,
+                  layout: layout,
+                ),
             ],
           ),
         ),
