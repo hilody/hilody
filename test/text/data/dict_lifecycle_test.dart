@@ -39,6 +39,7 @@ class _Fetch extends FakeFetcher {
     void Function(int, int?)? onProgress,
   }) async {
     await file.writeAsBytes([1]);
+    // reuse-ok: test-real-sleep: simulated-latency: a download that other calls overlap
     await Future<void>.delayed(transfer);
     return Ok(
       FetchResult(bytes: Uint8List(0), finalUrl: uri, kind: AddressKind.public),
@@ -72,6 +73,7 @@ class _Native {
 
   Future<void> load(String path) async {
     final marker = File('$path.loading')..createSync(exclusive: true);
+    // reuse-ok: test-real-sleep: simulated-latency: a native load that reads and installs overlap
     await Future<void>.delayed(loadTime);
     marker.deleteSync(); // Gone already: an IO error, as in Rust.
     if (fails) throw StateError('corrupt');
@@ -131,6 +133,7 @@ void main() {
   });
 
   Future<bool> used() => engine.read(ja, () async => native.mapped != null);
+  // reuse-ok: test-real-sleep: simulated-latency: steps into the middle of the fake download or load above
   Future<void> wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
   void slowTransfer() => (catalog.client.fetcher as _Fetch).transfer =
       const Duration(milliseconds: 100);

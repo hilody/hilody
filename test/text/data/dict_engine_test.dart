@@ -243,6 +243,7 @@ void _lifecycle(ReadingLang lang) {
     engine.dispose();
     gate.complete();
     await running;
+    // reuse-ok: test-real-sleep: negative-wait: an idle timer of zero would have fired by then
     await Future<void>.delayed(const Duration(milliseconds: 5));
     expect(calls, isEmpty);
   });
