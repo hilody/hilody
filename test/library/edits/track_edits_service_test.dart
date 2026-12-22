@@ -1261,6 +1261,23 @@ void main() {
       expect((await editOf(b))!.edits.albumId, '');
     });
 
+    test('a song going back counts when albums are split', () async {
+      final x = await add('a/1.flac', song('1', id: 'm1'));
+      final y = await add('a/2.flac', song('2', id: 'm2'));
+      final z = await add('b/3.flac', song('3', album: 'Other'));
+      await passes();
+      final split = await keys([x, y]);
+      await rename([x], 'Q');
+      await rename([y], 'R');
+      await service().save([
+        op(x, const {}, {F.album}),
+        op(y, const {}, {F.album}),
+        op(z, {F.album: 'Al'}),
+      ]);
+      expect(await keys([x, y]), split);
+      expect(await idOf(z), startsWith(appAlbumIdPrefix));
+    });
+
     for (final ids in [
       [null],
       ['m5', 'm6'],

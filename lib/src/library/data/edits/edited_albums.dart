@@ -153,6 +153,8 @@ Future<void> assignAlbumIds(
   final targets = <(AlbumKey, String), List<EditedSong>>{};
   // The shown songs that stay, by final artist and title.
   final staying = <(String, String), List<QueryRow>>{};
+  // The ids of all shown songs that do not move, those going back included.
+  final unmovedIds = <(String, String), List<String?>>{};
   for (final r in grouped) {
     final id = r.read<int>('id');
     final artist = r.read<String>('album_artist_key');
@@ -160,8 +162,13 @@ Future<void> assignAlbumIds(
     if (movedIds.contains(id)) {
       final target = targetOf(artist, title, r.readNullable<int>('year'));
       (targets[(target, title)] ??= []).add(saved[id]!);
-    } else if (!changing.contains(id) && r.read<int>('lib') == 1) {
-      (staying[(artist, title)] ??= []).add(r);
+    } else if (r.read<int>('lib') == 1) {
+      (unmovedIds[(artist, title)] ??= []).add(
+        _idKey(r.readNullable<String>('mb_album_id')),
+      );
+      if (!changing.contains(id)) {
+        (staying[(artist, title)] ??= []).add(r);
+      }
     }
   }
 
@@ -211,9 +218,7 @@ Future<void> assignAlbumIds(
     } else {
       // A new album.
       final ids = {for (final s in members) ?_idKey(s.originalAlbumId)};
-      final otherIds = [
-        for (final r in others) _idKey(r.readNullable<String>('mb_album_id')),
-      ];
+      final otherIds = unmovedIds[(target.artistKey, title)] ?? const [];
       // A song without an id would pull the albums of the name in other years,
       // split by theirs, back together.
       final split = !otherIds.contains(null) && otherIds.toSet().length > 1;
