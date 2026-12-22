@@ -8,6 +8,9 @@ import 'package:hilody/src/database/state/database_providers.dart';
 import 'package:hilody/src/database/tables.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/lyrics/data/reading/reading_prefs_store.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
+import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/state/lyrics_choice_commands.dart';
 import 'package:hilody/src/lyrics/state/reading/reading_prefs_provider.dart';
@@ -116,16 +119,19 @@ void main() {
 
   tearDown(() => db.close());
 
-  TranslateHost host({String line = _ja, ReadingPrefsStore? store}) =>
-      TranslateHost(
-        lyrics: syncedLyrics(3, text: (_) => line),
-        extra: [
-          appDatabaseProvider.overrideWithValue(db),
-          romanizerProvider.overrideWithValue(_Romanizer()),
-          lyricsClockProvider.overrideWithValue(() => 4242),
-          if (store != null) readingPrefsStoreProvider.overrideWithValue(store),
-        ],
-      );
+  TranslateHost host({
+    String line = _ja,
+    Lyrics? lyrics,
+    ReadingPrefsStore? store,
+  }) => TranslateHost(
+    lyrics: lyrics ?? syncedLyrics(3, text: (_) => line),
+    extra: [
+      appDatabaseProvider.overrideWithValue(db),
+      romanizerProvider.overrideWithValue(_Romanizer()),
+      lyricsClockProvider.overrideWithValue(() => 4242),
+      if (store != null) readingPrefsStoreProvider.overrideWithValue(store),
+    ],
+  );
 
   Future<List<TrackReadingPref>> rows() =>
       db.select(db.trackReadingPrefs).get();
@@ -204,6 +210,40 @@ void main() {
       // The tag, then this song's choice, are read before anything shows.
       await h.settle(tester);
       expect(find.text('Transliteration'), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('offers no style for a Cantonese plugin reading', (
+      tester,
+    ) async {
+      await tag('yue');
+      final h = host(
+        lyrics: Lyrics(
+          lines: const [LyricLine(Duration.zero, _zh)],
+          synced: true,
+          origin: LyricsOrigin.online,
+          online: OnlineLyricsRef(
+            providerId: 'p',
+            providerName: 'Plugin',
+            remoteId: 'r',
+            how: OnlineHow.auto,
+            reading: LyricsReading(
+              source: const PluginReadingSource(installId: 'p'),
+              language: 'yue',
+              byText: const {_zh: LineReading(text: 'jyut6 loeng6')},
+            ),
+          ),
+        ),
+      );
+      await h.open(tester);
+      await h.settle(tester);
+      final l = lookupAppLocalizations(const Locale('en'));
+      expect(tester.widget<KSwitch>(phoneticSwitch()).value, isTrue);
+      expect(find.text(l.lyricsReadingPinyinUnder), findsNothing);
+      expect(
+        tester.getCenter(phoneticSwitch()).dx,
+        tester.getCenter(find.byType(KSwitch).first).dx,
+      );
       await unmount(tester);
     });
 

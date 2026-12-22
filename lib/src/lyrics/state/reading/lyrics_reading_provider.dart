@@ -96,6 +96,15 @@ final lyricsReadingLangProvider = Provider.autoDispose
       return key.lyrics.online?.reading == null ? null : ReadingLang.zh;
     });
 
+/// Language the device reads the song in, or `null` when it reads nothing: a
+/// Cantonese song shows its plugin's reading, which has no styles and needs no
+/// dictionary.
+final lyricsEngineLangProvider = Provider.autoDispose
+    .family<ReadingLang?, LyricsReadingKey>(
+      (ref, key) =>
+          ref.watch(_readingScriptProvider(key))?.detected.songLanguage,
+    );
+
 /// Resolved phonetic readings for [key.lyrics] (applying per-track preferences
 /// when [key.trackId] is provided), filtered by the effective [ReadingPrefs].
 /// A plugin's reading wins part by part over the on-device one (T6).

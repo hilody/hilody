@@ -99,7 +99,7 @@ class LyricsDictPrompt extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // A dictionary that loads for the first time only when these lyrics are
     // read again fails after its download has ended.
-    final read = ref.watch(lyricsReadingLangProvider(readingKey));
+    final read = ref.watch(lyricsEngineLangProvider(readingKey));
     if (read != null &&
         read.needsDictionary &&
         ref.watch(dictionariesPublishedProvider)) {

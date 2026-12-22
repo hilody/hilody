@@ -7,6 +7,7 @@ import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_display_prefs.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
+import 'package:hilody/src/lyrics/domain/online/online_lyrics_ref.dart';
 import 'package:hilody/src/lyrics/domain/reading/lyrics_reading.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/state/reading/reading_prefs_provider.dart';
@@ -458,10 +459,13 @@ void main() {
       },
     );
 
-    Future<_LiveCatalog> pumpPrompt(WidgetTester tester) async {
+    Future<_LiveCatalog> pumpPrompt(
+      WidgetTester tester, {
+      Lyrics? lyrics,
+    }) async {
       final catalog = _LiveCatalog();
       final host = LyricsUiHost(
-        lyrics: LyricsShown(_jaSynced()),
+        lyrics: LyricsShown(lyrics ?? _jaSynced()),
         line: 0,
         extra: [
           dictionariesPublishedProvider.overrideWithValue(true),
@@ -550,6 +554,36 @@ void main() {
       expect(catalog.downloaded, [ReadingLang.ja, ReadingLang.ja]);
       catalog.end(const DictDownloaded(sizeBytes: 1, version: 'b'));
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('a Cantonese song says nothing of the Chinese dictionary', (
+      tester,
+    ) async {
+      final catalog = await pumpPrompt(
+        tester,
+        lyrics: Lyrics(
+          lines: const [LyricLine(Duration.zero, _zhLine)],
+          synced: true,
+          origin: LyricsOrigin.online,
+          online: OnlineLyricsRef(
+            providerId: 'p',
+            providerName: 'Plugin',
+            remoteId: 'r',
+            how: OnlineHow.auto,
+            reading: LyricsReading(
+              source: const PluginReadingSource(installId: 'p'),
+              language: 'yue',
+              byText: const {_zhLine: LineReading(text: 'jyut6 loeng6')},
+            ),
+          ),
+        ),
+      );
+      catalog.set(const DictDownloaded(sizeBytes: 1, version: 'a'));
+      await tester.pumpAndSettle();
+      expect(find.text('jyut6 loeng6'), findsWidgets);
+      catalog.set(const DictError(DictErrorKind.loadFailed));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing);
     });
 
     testWidgets('a dismissed LyricsDictPrompt stays gone while downloading', (

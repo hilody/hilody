@@ -66,15 +66,12 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
     final l = AppLocalizations.of(context);
     final control = widget.control;
     final shown = ref.watch(trackLyricsProvider(control.trackId));
-    final lang = shown is LyricsShown
-        ? ref.watch(
-            lyricsReadingLangProvider((
-              trackId: control.trackId,
-              lyrics: shown.lyrics,
-            )),
-          )
-        : null;
+    if (shown is! LyricsShown) return const SizedBox.shrink();
+    final key = (trackId: control.trackId, lyrics: shown.lyrics);
+    final lang = ref.watch(lyricsReadingLangProvider(key));
     if (lang == null) return const SizedBox.shrink();
+    // A reading shown as its plugin sent it has no style to choose.
+    final styled = ref.watch(lyricsEngineLangProvider(key)) != null;
     final global = ref.watch(globalReadingPrefsProvider);
     final title = TranslateSectionTitle(l.lyricsTranslatePhoneticSection);
     if (!global.enabled) {
@@ -119,7 +116,7 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
           switchTooltip: l.lyricsTranslatePhoneticForSong,
           onChanged: (_) =>
               unawaited(_toggle(active, fallback: styleOff ? fallback : null)),
-          choice: style,
+          choice: styled ? style : null,
           choiceLabel: '${l.lyricsTranslatePhoneticStyleTitle}: $style',
           onChoose: active
               ? () => _open(
