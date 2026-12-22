@@ -134,8 +134,8 @@ Future<void> _open(
           icon: KIcons.sleepTimer,
           title: l10n.playbackSleepTimer,
           liveTitle: sleepLabel,
-          action: MenuAction.run(
-            (ctx) => showSleepTimer(ctx, returnFocus: returnFocus),
+          action: MenuAction.runOver(
+            (ctx) => showSleepTimer(ctx, stacked: true),
           ),
         ),
         if (!keyHints && container.read(lyricsBlockHiddenProvider))
@@ -153,8 +153,12 @@ Future<void> _open(
           shortcut: keyHints ? 'T' : null,
           // Dimmed while the playing song has no lyrics.
           enabled: container.read(translateMenuAvailableProvider),
-          action: MenuAction.run(
-            (ctx) => _openTranslateOfPlaying(ctx, container),
+          action: MenuAction.runOver(
+            (ctx) => _openTranslateOfPlaying(
+              ctx,
+              container,
+              beforeNavigate: beforeNavigate,
+            ),
           ),
         ),
         MenuItemSpec(
@@ -166,10 +170,18 @@ Future<void> _open(
           pro: true,
         ),
       ],
+      cleanup: () {
+        sleepLabel.stopWatching();
+        translateSubtitle.stopWatching();
+      },
+      onMenuDisposed: () {
+        sleepLabel.dispose();
+        translateSubtitle.dispose();
+      },
     );
   } finally {
-    sleepLabel.close();
-    translateSubtitle.close();
+    sleepLabel.stopWatching();
+    translateSubtitle.stopWatching();
     // Esc / a finished row action: focus goes back to the ⋮ button (desktop).
     if (!navigated &&
         context.mounted &&
@@ -203,13 +215,19 @@ Future<bool> _openLyricsOfPlaying(
   );
 }
 
-Future<void> _openTranslateOfPlaying(
+Future<bool> _openTranslateOfPlaying(
   BuildContext context,
-  ProviderContainer container,
-) async {
+  ProviderContainer container, {
+  VoidCallback? beforeNavigate,
+}) async {
   final id = container.read(playingLyricsProvider).trackId;
-  if (id == null) return;
-  await openTranslateModalForPlaying(context, id);
+  if (id == null) return false;
+  return openTranslateModalForPlaying(
+    context,
+    id,
+    stacked: true,
+    beforeNavigate: beforeNavigate,
+  );
 }
 
 /// The translate row's second line while the menu is open: "Đang dịch sang
@@ -224,10 +242,12 @@ class _TranslateSubtitle extends ValueNotifier<String> {
   }
 
   late final ProviderSubscription<TranslateEntryState> _sub;
+  bool _stopped = false;
 
-  void close() {
+  void stopWatching() {
+    if (_stopped) return;
+    _stopped = true;
     _sub.close();
-    dispose();
   }
 }
 
@@ -243,9 +263,11 @@ class _SleepTimerLabel extends ValueNotifier<String> {
   }
 
   late final ProviderSubscription<SleepTimerState> _sub;
+  bool _stopped = false;
 
-  void close() {
+  void stopWatching() {
+    if (_stopped) return;
+    _stopped = true;
     _sub.close();
-    dispose();
   }
 }

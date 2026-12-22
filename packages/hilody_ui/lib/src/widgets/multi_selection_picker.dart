@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_layout.dart';
 import 'anchored_panel_layout.dart';
-import 'k_row_edges.dart';
 import 'multi_selection_body.dart';
 import 'multi_selection_model.dart' show MultiSelectionFilter;
 import 'picker_frame.dart';
@@ -14,7 +13,7 @@ export 'multi_selection_body.dart' show MultiSelectionAction;
 const double _dialogMaxHeight = 620;
 
 /// Multi-choice picker with fixed header and footer and scrolling rows.
-/// Mobile: a sheet fixed at 85 % of the height. Desktop: a dialog
+/// Mobile: a content-sized sheet with the standard expansion stops. Desktop: a dialog
 /// [KLayout.dialog] wide, at most 620 tall. Resolves to the chosen values, or
 /// null on cancel, Back or a tap outside.
 ///
@@ -35,6 +34,9 @@ const double _dialogMaxHeight = 620;
 /// blocked. `false` (or running past [confirmTimeout]; the late answer is
 /// ignored) unblocks with the same ticks; `true` closes with the set.
 /// [confirmTimeout] null means the caller bounds its own [confirm].
+///
+/// [askDiscard] runs before a drag closes the mobile sheet on a changed choice:
+/// true drops the choice, false keeps the picker open.
 ///
 /// With [onChanged] the picker is live: no footer, every tap reports the
 /// chosen set, [cancelLabel] / [confirmLabel] / [footerNote] are not needed
@@ -64,6 +66,8 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
   ValueChanged<Set<T>>? onChanged,
   GlobalKey? anchor,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
+  bool stacked = false,
+  Future<bool> Function(BuildContext context)? askDiscard,
 }) {
   final busy = ValueNotifier<bool>(false);
   var disposed = false;
@@ -75,9 +79,10 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
     context,
     anchor: anchor,
     anchorAlign: anchorAlign,
+    stacked: stacked,
     dialogMaxWidth: KLayout.dialog,
     dialogMaxHeight: _dialogMaxHeight,
-    sheetFixedHeight: onChanged == null,
+    keepHeight: filter != null,
     busy: busy,
     // Fixed width: the rows live in a lazy list, which cannot report an
     // intrinsic width.
@@ -103,9 +108,8 @@ Future<Set<T>?> showMultiSelectionPicker<T>(
       confirm: confirm,
       confirmTimeout: confirmTimeout,
       canConfirm: canConfirm,
+      askDiscard: askDiscard,
       onBusyChanged: setBusy,
-      // A live list is short: the sheet fits it instead of filling 85 %.
-      fillHeight: kHostIsSheet(ctx) && onChanged == null,
       footerBorder: true,
       dense: compact,
     ),

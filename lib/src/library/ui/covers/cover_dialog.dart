@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../l10n/gen/app_localizations.dart';
 import '../../state/covers/cover_dialog_controller.dart';
 import '../../state/covers/cover_dialog_options.dart';
 import '../../state/covers/cover_draft.dart';
@@ -20,7 +21,6 @@ import 'cover_small_image_card.dart';
 /// outlives this route and reports on [messenger]. Form mode: Chọn pops a
 /// [CoverDraft] and writes nothing. [messenger] and [texts] are taken from the
 /// root before the route opens, so they stay valid after it closes.
-/// [fixedHeight] fills the sheet's height instead of fitting the content.
 class CoverDialog extends ConsumerStatefulWidget {
   const CoverDialog({
     super.key,
@@ -28,7 +28,6 @@ class CoverDialog extends ConsumerStatefulWidget {
     required this.itemKey,
     required this.messenger,
     required this.texts,
-    required this.fixedHeight,
     this.formMode = false,
     this.draft,
   });
@@ -37,7 +36,6 @@ class CoverDialog extends ConsumerStatefulWidget {
   final String itemKey;
   final ScaffoldMessengerState messenger;
   final CoverTexts texts;
-  final bool fixedHeight;
   final bool formMode;
   final CoverDraft? draft;
 
@@ -124,12 +122,12 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
     });
     final ctl = _ctl;
     final picked = s.chosenPicked?.preview;
-    // Slivers: the album rows are built lazily. The desktop dialog fits its
-    // content (shrink-wrapped) until the list is expanded, then it fills the
-    // room it has and scrolls.
+    // Slivers: the album rows are built lazily. The body fits its content
+    // (shrink-wrapped) until the list is expanded, then it fills the room it
+    // has and scrolls.
     final body = CustomScrollView(
       controller: _scroll,
-      shrinkWrap: !widget.fixedHeight && !_suggestionsExpanded,
+      shrinkWrap: !_suggestionsExpanded,
       slivers: [
         SliverToBoxAdapter(
           child: Column(
@@ -175,20 +173,29 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
         const SliverToBoxAdapter(child: KGap(KSpace.x2)),
       ],
     );
+    // The sheet keeps its height when the content gets shorter: the spare room
+    // goes above the footer.
     final column = Column(
       mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        CoverDialogHead(
-          itemName: s.options.value?.itemName ?? '',
-          onPick: s.saving
-              ? null
-              : () => ctl.pick(dialogLabel: widget.texts.linuxDialogLabel),
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              CoverDialogHead(
+                itemName: s.options.value?.itemName ?? '',
+                onPick: s.saving
+                    ? null
+                    : () =>
+                          ctl.pick(dialogLabel: widget.texts.linuxDialogLabel),
+              ),
+              Flexible(child: body),
+            ],
+          ),
         ),
-        if (widget.fixedHeight)
-          Expanded(child: body)
-        else
-          Flexible(child: body),
         CoverDialogFooter(
           kind: widget.kind,
           formMode: widget.formMode,
@@ -201,20 +208,33 @@ class _CoverDialogState extends ConsumerState<CoverDialog> {
     );
     // The Scaffold is only a host for the snack bars: it sits over the
     // content, takes no pointer input and paints nothing.
-    return ScaffoldMessenger(
-      key: _inner,
-      child: Stack(
-        children: [
-          column,
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: Scaffold(
-                backgroundColor: Colors.transparent,
-                body: SizedBox.shrink(),
+    final l10n = AppLocalizations.of(context);
+    return KSheetDiscardGuard(
+      needed: s.changed && !s.saving,
+      ask: () => confirmAction(
+        context,
+        title: l10n.playlistDiscardTitle,
+        confirmLabel: l10n.playlistDiscardConfirm,
+        cancelLabel: l10n.playlistDiscardKeep,
+        destructive: true,
+      ),
+      child: ScaffoldMessenger(
+        key: _inner,
+        child: Stack(
+          // The column needs the sheet's kept (minimum) height.
+          fit: StackFit.passthrough,
+          children: [
+            column,
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: Scaffold(
+                  backgroundColor: Colors.transparent,
+                  body: SizedBox.shrink(),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

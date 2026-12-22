@@ -54,6 +54,7 @@ import '../../state/detail/detail_support.dart' show FakeDetailBrowse, detailOk;
 import '../../tracks/tracks_test_support.dart'
     show configOf, installStreaming, storageOf;
 import '../online_ui_support.dart' show audius, sourceId;
+import '../../../library/ui/menus/menu_pump.dart' show tapMenuRow;
 import '../../../support/fake_playback_commands.dart';
 import 'menu_support.dart';
 
@@ -190,7 +191,7 @@ void main() {
     final rig = MenuRig();
     await rig.pump(tester, _tile(_album));
     await _openMenu(tester, _album);
-    await tester.tap(find.text(_en.libraryInfoOpenOn('Audius')));
+    await tapMenuRow(tester, find.text(_en.libraryInfoOpenOn('Audius')));
     await settleMenu(tester);
     expect(rig.opener.opened, [Uri.parse(_album.webUrl!)]);
   });
@@ -212,7 +213,7 @@ void main() {
     final rig = MenuRig();
     await rig.pump(tester, _tile(_album));
     await _openMenu(tester, _album);
-    await tester.tap(find.text(_en.onlineMenuCopyLink));
+    await tapMenuRow(tester, find.text(_en.onlineMenuCopyLink));
     await settleMenu(tester);
     expect(rig.clipboard, [_album.webUrl]);
     expect(find.text(_en.onlineMenuLinkCopied), findsOneWidget);

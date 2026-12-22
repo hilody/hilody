@@ -88,6 +88,7 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    await expandCoverSheet(tester);
   }
 
   final scroller = find
@@ -295,8 +296,8 @@ void main() {
         .resolve(TextDirection.ltr);
     expect(alignment().x, isNot(0), reason: 'the picked image was panned');
 
-    await tester.drag(scroller, const Offset(0, 400));
-    await tester.pump();
+    await tester.ensureVisible(row('Alpha'));
+    await tester.pumpAndSettle();
     await tester.tap(row('Alpha'));
     await tester.pumpAndSettle();
     expect(alignment(), Alignment.center);

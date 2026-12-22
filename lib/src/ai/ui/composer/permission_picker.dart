@@ -49,15 +49,7 @@ Future<void> showPermissionPicker(
     anchor: anchor,
     selected: current,
     title: Text(l10n.aiChatPermissionPickerTitle),
-    header: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        KSpace.x4,
-        KSpace.x2,
-        KSpace.x4,
-        KSpace.x2,
-      ),
-      child: Text(l10n.aiChatPermissionPickerCaption),
-    ),
+    header: Text(l10n.aiChatPermissionPickerCaption),
     options: [
       for (final p in AiPermission.values)
         SelectionOption<AiPermission>(

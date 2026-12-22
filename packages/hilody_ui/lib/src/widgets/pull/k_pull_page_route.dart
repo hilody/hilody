@@ -6,12 +6,13 @@ import 'package:flutter/widgets.dart';
 
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_panel_feel.dart';
+import '../k_dialog_stack.dart';
 import 'k_pull_area.dart';
 import 'k_pull_controller.dart';
 
 /// A page that slides up and can be pulled down from areas chosen by its content.
 /// At [boxFromWidth] and above it instead fades and leaves the route below visible.
-class KPullPageRoute<T> extends PopupRoute<T> {
+class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
   KPullPageRoute({
     this._builder,
     this.boxFromWidth,
@@ -47,17 +48,24 @@ class KPullPageRoute<T> extends PopupRoute<T> {
     CurveTween(curve: KMotion.dialogCurve),
   );
   late final FlutterView _view;
-  late final _metrics = _MetricsObserver(_didChangeMetrics);
+  late final _metrics = KModalMetricsObserver(_didChangeMetrics);
   late Size _lastSize;
   int? _pointer;
   KPullDrag? _drag;
   bool _popped = false;
+  bool _vanished = false;
   double _popDpPerSecond = 0;
 
   Size get _windowSize => _view.physicalSize / _view.devicePixelRatio;
   bool get _isPage => boxFromWidth == null || _windowSize.width < boxFromWidth!;
   bool get _reducedMotion =>
       MediaQuery.maybeDisableAnimationsOf(navigator!.context) ?? false;
+
+  @override
+  bool get isDesktopDialogSurface => controller != null && !_isPage;
+
+  @override
+  bool get vanished => _vanished;
 
   @override
   bool get opaque => _isPage && !_pull.dragging;
@@ -190,7 +198,7 @@ class KPullPageRoute<T> extends PopupRoute<T> {
   void didComplete(T? result) {
     // removeRoute skips didPop and has no reverse transition.
     if (!_popped && controller != null) {
-      _popped = true;
+      _popped = _vanished = true;
       _interrupt();
       controller!.value = 0;
     }
@@ -198,9 +206,22 @@ class KPullPageRoute<T> extends PopupRoute<T> {
   }
 
   @override
+  void didChangePrevious(Route<dynamic>? previousRoute) {
+    super.didChangePrevious(previousRoute);
+    handleDialogDidChangePrevious(previousRoute);
+  }
+
+  @override
   void didChangeNext(Route<dynamic>? nextRoute) {
     super.didChangeNext(nextRoute);
+    handleDialogDidChangeNext(nextRoute);
     if (nextRoute != null) _drag?.cancel();
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    handleDialogDidPopNext(nextRoute);
   }
 
   void _didChangeMetrics() {
@@ -217,6 +238,7 @@ class KPullPageRoute<T> extends PopupRoute<T> {
     _interrupt();
     controller!.value = !_popped && isActive ? 1 : 0;
     changedInternalState();
+    notifyDesktopDialogSurfaceChanged();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (isActive && !_popped) _syncOpaque();
     });
@@ -224,6 +246,7 @@ class KPullPageRoute<T> extends PopupRoute<T> {
 
   @override
   void dispose() {
+    handleDialogDispose();
     WidgetsBinding.instance.removeObserver(_metrics);
     animation?.removeStatusListener(_statusChanged);
     // A route discarded before installation never created its pull controller.
@@ -311,13 +334,4 @@ class KPullPageRoute<T> extends PopupRoute<T> {
       ],
     );
   }
-}
-
-// TransitionRoute and WidgetsBindingObserver have incompatible back gestures.
-class _MetricsObserver with WidgetsBindingObserver {
-  _MetricsObserver(this.onChange);
-  final VoidCallback onChange;
-
-  @override
-  void didChangeMetrics() => onChange();
 }

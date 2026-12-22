@@ -61,6 +61,13 @@ void main() {
     expect(find.text('Bỏ qua tệp nhỏ hơn'), findsOneWidget);
     expect(find.text('Tệp nhỏ hơn mức này không được quét.'), findsOneWidget);
     expect(find.text('200 KB'), findsOneWidget);
+    final title = tester.getRect(find.text('Bỏ qua tệp nhỏ hơn'));
+    final caption = tester.getRect(
+      find.text('Tệp nhỏ hơn mức này không được quét.'),
+    );
+    expect(caption.left, title.left);
+    expect(caption.top - title.bottom, 8);
+    expect(tester.getRect(find.text('200 KB')).top - caption.bottom, 8);
     expect(
       tester.widget<Text>(find.text('200 KB')).style?.fontFeatures,
       contains(const FontFeature.tabularFigures()),

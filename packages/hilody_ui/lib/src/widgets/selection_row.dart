@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
+import '../theme/k_row_colors.dart';
 import '../tokens/k_layout.dart';
 import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
@@ -11,6 +12,7 @@ import 'k_gap.dart';
 import 'k_icon_button_scope.dart';
 import 'k_inset_shape.dart';
 import 'k_row_edges.dart';
+import 'k_row_fade.dart';
 import 'pro_badge.dart';
 import 'selection_action_row.dart';
 import 'selection_row_trailing.dart';
@@ -282,39 +284,41 @@ class SelectionRow extends StatelessWidget {
       child: Padding(
         // A card's list supplies the outer side space; a flat row has none.
         padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
-        child: Opacity(
-          opacity: enabled ? 1 : 0.5,
-          child: KMediaCard(
-            title: mediaTitle!,
-            titleLabel: mediaTag,
-            line2: mediaLine2,
-            leading: leading,
-            circleLeading: circleCover,
-            selected: selected,
-            coverMark: false,
-            announceSelected: !multi,
-            filled: false,
-            style: switch (edges) {
-              KRowEdges.fullBleed => KMediaCardStyle.flat,
-              KRowEdges.inset => KMediaCardStyle.card,
-              null => KMediaCardStyle.auto,
-            },
-            trailing: showTick
-                ? Padding(
-                    padding: const EdgeInsets.only(right: KSpace.x2),
-                    child: KCheckMark(
-                      size: _checkSlot,
-                      state: mixed
-                          ? KCheckState.partial
-                          : selected
-                          ? KCheckState.on
-                          : KCheckState.off,
-                      style: KCheckMarkStyle.plain,
-                    ),
-                  )
-                : null,
-            onTap: enabled ? onTap : null,
-          ),
+        child: KMediaCard(
+          title: mediaTitle!,
+          titleLabel: mediaTag,
+          line2: mediaLine2,
+          leading: leading,
+          circleLeading: circleCover,
+          selected: selected,
+          coverMark: false,
+          announceSelected: !multi,
+          filled: false,
+          dimmed: !enabled,
+          // Full-width sheet rows: the cover starts where the sheet's title does.
+          startInset: edges == KRowEdges.fullBleed
+              ? KSpace.x6 - KMediaCard.sidePadding
+              : 0,
+          style: switch (edges) {
+            KRowEdges.fullBleed => KMediaCardStyle.flat,
+            KRowEdges.inset => KMediaCardStyle.card,
+            null => KMediaCardStyle.auto,
+          },
+          trailing: showTick
+              ? Padding(
+                  padding: const EdgeInsets.only(right: KSpace.x2),
+                  child: KCheckMark(
+                    size: _checkSlot,
+                    state: mixed
+                        ? KCheckState.partial
+                        : selected
+                        ? KCheckState.on
+                        : KCheckState.off,
+                    style: KCheckMarkStyle.plain,
+                  ),
+                )
+              : null,
+          onTap: enabled ? onTap : null,
         ),
       ),
     );
@@ -323,11 +327,15 @@ class SelectionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final brightness = Theme.of(context).brightness;
     final textTheme = Theme.of(context).textTheme;
     final mobile = FormFactor.of(context) == FormFactor.mobile;
+    final textOnly = leading == null && subtitle == null;
     final minHeight = dense
         ? KLayout.dropdownRowHeight
-        : (mobile ? KLayout.minTarget + KSpace.x2 : KLayout.minTarget);
+        : (mobile && !textOnly
+              ? KLayout.minTarget + KSpace.x2
+              : KLayout.minTarget);
     // Transparent band above and below the visible shape of a dense row.
     final band = dense
         ? (KLayout.dropdownRowHeight - KLayout.dropdownRowVisible) / 2
@@ -362,12 +370,18 @@ class SelectionRow extends StatelessWidget {
         : KCheckState.off;
     final allActions = [?trailingAction, ...actions];
     final locked = proLabel != null;
+    final disabledTitle = KRowColors.disabledTitle(scheme, brightness);
+    final disabledSubtitle = KRowColors.disabledSubtitle(
+      scheme,
+      brightness,
+      danger: problem,
+    );
     final hasQuiet =
         mobile == false && allActions.any((action) => action.quiet);
     // Leading, title and subtitle of a Pro-locked row sit at half strength
     // while its badge and actions keep full strength.
     Widget dimLocked(Widget child) =>
-        locked && enabled ? Opacity(opacity: 0.5, child: child) : child;
+        Opacity(opacity: locked && enabled ? 0.5 : 1, child: child);
     // Only a text action needs the row's width (to cap itself); a plain
     // LayoutBuilder would break the intrinsic width of anchored pickers.
     Widget rowOf(Widget Function(double maxWidth) build) =>
@@ -425,15 +439,23 @@ class SelectionRow extends StatelessWidget {
                       (maxWidth) => Row(
                         children: [
                           if (!iconLayout) ...[
-                            KCheckMark(size: _checkSlot, state: state),
+                            KRowFade(
+                              off: !enabled,
+                              child: KCheckMark(size: _checkSlot, state: state),
+                            ),
                             const KGap(KSpace.x3),
                           ] else if (leading != null) ...[
                             dimLocked(
                               IconTheme.merge(
                                 data: IconThemeData(
-                                  color: scheme.onSurfaceVariant,
+                                  color: enabled
+                                      ? scheme.onSurfaceVariant
+                                      : KRowColors.disabledIcon(
+                                          scheme,
+                                          brightness,
+                                        ),
                                 ),
-                                child: leading!,
+                                child: KRowFade(off: !enabled, child: leading!),
                               ),
                             ),
                             KGap(gap),
@@ -446,6 +468,7 @@ class SelectionRow extends StatelessWidget {
                                 children: [
                                   DefaultTextStyle.merge(
                                     style: bodyStyle?.copyWith(
+                                      color: enabled ? null : disabledTitle,
                                       fontWeight: selected
                                           ? FontWeight.w700
                                           : null,
@@ -455,9 +478,11 @@ class SelectionRow extends StatelessWidget {
                                   if (subtitle != null)
                                     DefaultTextStyle.merge(
                                       style: textTheme.bodySmall?.copyWith(
-                                        color: problem
-                                            ? scheme.error
-                                            : scheme.onSurfaceVariant,
+                                        color: enabled
+                                            ? (problem
+                                                  ? scheme.error
+                                                  : scheme.onSurfaceVariant)
+                                            : disabledSubtitle,
                                       ),
                                       child: subtitle!,
                                     ),
@@ -467,15 +492,21 @@ class SelectionRow extends StatelessWidget {
                           ),
                           if (proLabel case final label?) ...[
                             const KGap(KSpace.x2),
-                            ProBadge(label: label),
+                            KRowFade(
+                              off: !enabled,
+                              child: ProBadge(label: label),
+                            ),
                           ],
                           if (iconLayout &&
                               (multi || (alikeOptions && leading != null))) ...[
                             const KGap(KSpace.x3),
-                            KCheckMark(
-                              size: _checkSlot,
-                              state: state,
-                              style: KCheckMarkStyle.plain,
+                            KRowFade(
+                              off: !enabled,
+                              child: KCheckMark(
+                                size: _checkSlot,
+                                state: state,
+                                style: KCheckMarkStyle.plain,
+                              ),
                             ),
                           ],
                           if (allActions.isNotEmpty)
@@ -523,17 +554,14 @@ class SelectionRow extends StatelessWidget {
       // Flutter asserts checked is unset while mixed.
       checked: multi && !mixed ? selected : null,
       mixed: mixed ? true : null,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.5,
-        child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
-          child: hasQuiet
-              ? SelectionRowReveal(
-                  selected: selected,
-                  builder: (_, revealed) => rowBody(revealed),
-                )
-              : rowBody(true),
-        ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
+        child: hasQuiet
+            ? SelectionRowReveal(
+                selected: selected,
+                builder: (_, revealed) => rowBody(revealed),
+              )
+            : rowBody(true),
       ),
     );
   }

@@ -13,6 +13,7 @@ import 'package:hilody/src/library/data/playlists/playlist_repository.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/membership/saved_items.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
 
@@ -33,6 +34,10 @@ CloudSongItem _song(
   String? genre,
   int? bitrate,
   String? codec,
+  double? rgTrackGain,
+  double? rgTrackPeak,
+  double? rgAlbumGain,
+  double? rgAlbumPeak,
 }) => CloudSongItem(
   accountUid: accountUid,
   locator: locator,
@@ -50,6 +55,10 @@ CloudSongItem _song(
     bitrate: bitrate,
     codec: codec,
     durationMs: 200000,
+    rgTrackGain: rgTrackGain,
+    rgTrackPeak: rgTrackPeak,
+    rgAlbumGain: rgAlbumGain,
+    rgAlbumPeak: rgAlbumPeak,
   ),
 );
 
@@ -1150,6 +1159,127 @@ void main() {
         db.trackDetails,
       )..where((d) => d.trackId.equals(origRow.id))).getSingle();
       expect(noArtDetails.coverSrc, isNull);
+    });
+
+    test('relinking clears old ReplayGain when replacement has none and preserves other extra_tags keys', () async {
+      // 1. Track with gain -> cloud_gone -> relink to replacement without gain.
+      await writer.saveItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-rg',
+        snapshot: _albumSnap,
+        songs: [
+          _song(
+            accountUid,
+            'rg-old-1',
+            title: 'Loud Track',
+            artist: 'Artist',
+            album: 'Album',
+            rgTrackGain: -8.0,
+            rgAlbumGain: -7.5,
+          ),
+        ],
+        complete: true,
+        capped: false,
+      );
+      final row = (await tracksByLocator())['rg-old-1']!;
+      final initialDetails = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(row.id))).getSingle();
+      expect(decodeExtraTags(initialDetails.extraTags).rgTrackGain, -8.0);
+
+      await (db.update(db.tracks)..where((t) => t.id.equals(row.id))).write(
+        const TracksCompanion(scanError: Value('cloud_gone')),
+      );
+      await writer.refreshSavedItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-rg',
+        snapshot: _albumSnap,
+        songs: [
+          _song(
+            accountUid,
+            'rg-new-1',
+            title: 'Loud Track',
+            artist: 'Artist',
+            album: 'Album',
+          ),
+        ],
+        complete: true,
+        capped: false,
+      );
+      final clearedDetails = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(row.id))).getSingle();
+      expect(clearedDetails.extraTags, isNull);
+
+      // 2. Track with description + gain -> relink updates gain and clears gain
+      //    while keeping description intact.
+      await upsertTrackDetails(
+        db,
+        TrackDetailsCompanion(
+          trackId: Value(row.id),
+          extraTags: Value(
+            encodeExtraTags(description: 'Keep note', rgTrackGain: -8.0),
+          ),
+        ),
+      );
+      await (db.update(db.tracks)..where((t) => t.id.equals(row.id))).write(
+        const TracksCompanion(scanError: Value('cloud_gone')),
+      );
+      await writer.refreshSavedItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-rg',
+        snapshot: _albumSnap,
+        songs: [
+          _song(
+            accountUid,
+            'rg-new-2',
+            title: 'Loud Track',
+            artist: 'Artist',
+            album: 'Album',
+            rgTrackGain: -5.5,
+          ),
+        ],
+        complete: true,
+        capped: false,
+      );
+      var details = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(row.id))).getSingle();
+      var decoded = decodeExtraTags(details.extraTags);
+      expect(decoded.description, 'Keep note');
+      expect(decoded.rgTrackGain, -5.5);
+      expect(decoded.rgTrackKind, ReplayGainKind.rg);
+
+      await (db.update(db.tracks)..where((t) => t.id.equals(row.id))).write(
+        const TracksCompanion(scanError: Value('cloud_gone')),
+      );
+      await writer.refreshSavedItem(
+        accountUid,
+        kind: SavedItemKind.album,
+        remoteId: 'al-rg',
+        snapshot: _albumSnap,
+        songs: [
+          _song(
+            accountUid,
+            'rg-new-3',
+            title: 'Loud Track',
+            artist: 'Artist',
+            album: 'Album',
+          ),
+        ],
+        complete: true,
+        capped: false,
+      );
+      details = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(row.id))).getSingle();
+      decoded = decodeExtraTags(details.extraTags);
+      expect(decoded.description, 'Keep note');
+      expect(decoded.rgTrackGain, isNull);
+      expect(decoded.rgAlbumGain, isNull);
     });
   });
 }

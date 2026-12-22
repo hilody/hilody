@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/domain/queue_state.dart';
 import 'package:hilody/src/playback/ui/queue/queue_list.dart';
@@ -137,7 +138,12 @@ void main() {
       await tester.pump();
       expect(checkIn(row(0)), findsOneWidget);
       expect(minOpacityAbove(checkIn(row(0))), 1);
-      expect(minOpacityAbove(find.text('Song 0')), lessThan(1));
+      expect(
+        minOpacityAbove(
+          find.descendant(of: row(0), matching: find.byType(TrackCover)),
+        ),
+        0.5,
+      );
 
       pick(tester, 2); // deselected, others still selected: still no bars
       await tester.pump();

@@ -5,6 +5,7 @@ import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_layout.dart';
 import '../../tokens/k_shape.dart';
 import '../../tokens/k_space.dart';
+import '../../theme/k_row_colors.dart';
 import '../k_focus_ring.dart';
 import '../k_row_edges.dart';
 import 'k_folder_header.dart';
@@ -67,7 +68,12 @@ class _KFolderPickerRowState extends State<KFolderPickerRow> {
               child: Icon(
                 blocked != null ? KIcons.folderOff : _iconOf(entry.kind),
                 size: KIconSize.md,
-                color: scheme.onSurfaceVariant,
+                color: blocked == null
+                    ? scheme.onSurfaceVariant
+                    : KRowColors.disabledIcon(
+                        scheme,
+                        Theme.of(context).brightness,
+                      ),
               ),
             ),
           ),
@@ -80,13 +86,25 @@ class _KFolderPickerRowState extends State<KFolderPickerRow> {
                   entry.name,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: text.bodyLarge!.copyWith(color: scheme.onSurface),
+                  style: text.bodyLarge!.copyWith(
+                    color: blocked == null
+                        ? scheme.onSurface
+                        : KRowColors.disabledTitle(
+                            scheme,
+                            Theme.of(context).brightness,
+                          ),
+                  ),
                 ),
                 if (second != null)
                   Text(
                     second,
                     style: text.bodySmall!.copyWith(
-                      color: scheme.onSurfaceVariant,
+                      color: blocked == null
+                          ? scheme.onSurfaceVariant
+                          : KRowColors.disabledSubtitle(
+                              scheme,
+                              Theme.of(context).brightness,
+                            ),
                     ),
                   ),
               ],
@@ -135,7 +153,6 @@ class _KFolderPickerRowState extends State<KFolderPickerRow> {
       padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
       child: row,
     );
-    if (blocked != null) row = Opacity(opacity: 0.38, child: row);
     return Semantics(
       button: true,
       enabled: blocked == null,

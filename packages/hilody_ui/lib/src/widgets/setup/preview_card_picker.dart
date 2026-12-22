@@ -69,13 +69,13 @@ class _PreviewCardPickerBody<T> extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            // Sheet 16 / 24 / 8, desktop panel 12 / 16 / 4 (as drawn).
+            // Leave 8 dp above the caption on both surfaces.
             padding: compact
-                ? const EdgeInsets.fromLTRB(
+                ? EdgeInsets.fromLTRB(
                     KSpace.x4,
                     KSpace.x3,
                     KSpace.x4,
-                    KSpace.x1,
+                    caption == null ? KSpace.x1 : KSpace.x2,
                   )
                 : const EdgeInsets.fromLTRB(
                     KSpace.x6,
@@ -90,7 +90,7 @@ class _PreviewCardPickerBody<T> extends StatelessWidget {
           ),
           if (caption != null)
             Padding(
-              // Sheet 0 / 24 / 8, desktop panel 0 / 16 / 4.
+              // The grid provides 8 dp on the sheet and 4 dp in a panel.
               padding: compact
                   ? const EdgeInsets.fromLTRB(
                       KSpace.x4,
@@ -98,12 +98,7 @@ class _PreviewCardPickerBody<T> extends StatelessWidget {
                       KSpace.x4,
                       KSpace.x1,
                     )
-                  : const EdgeInsets.fromLTRB(
-                      KSpace.x6,
-                      0,
-                      KSpace.x6,
-                      KSpace.x2,
-                    ),
+                  : const EdgeInsets.symmetric(horizontal: KSpace.x6),
               child: Text(caption!, style: pickerCaptionStyle(theme)),
             ),
           // Grid padding as drawn: 8 / 16 / 12 on the sheet, 4 / 12 / 12 in

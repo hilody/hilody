@@ -8,6 +8,24 @@ Related: [platform.md](platform.md), [library-scan.md](library-scan.md),
 [library.md](library.md), [stream-proxy.md](stream-proxy.md), [lyrics.md](lyrics.md),
 [online-sources.md](online-sources.md).
 
+## Track edits across sync and moves
+
+Cloud writers resolve the UID and merge `track_edits` inside the snapshot
+transaction. A returning cloud UID reclaims saved edits on insert.
+New local files and M3U placeholders skip UIDs reserved by orphan edits.
+
+Only real tag or server metadata reads refresh `source`. When the new source
+exceeds 16 KiB the writer logs a warning and stores SQL NULL alongside the
+new snapshot. Listings and errors leave the raw source alone. WebDAV renames
+use the same read rules as enrichment. If enriched tags have no saved source,
+listing keeps those columns and schedules another read for healthy tracks.
+
+Subsonic relinking matches edited candidates against the original title,
+artists and album in `source` and the stored duration. Missing or corrupt
+sources are insufficient evidence. A successful move keeps its UID and
+reuses the edits loaded in that transaction. A changed source can trigger a
+full detail refresh even when the server fingerprint stays the same.
+
 ## User-source network
 
 User-added servers use `lib/src/storage/data/net/` exclusively (plugins keep
@@ -126,8 +144,10 @@ Code: `lib/src/library/{domain,data,state}/cloud/`.
   constant revision rebuild `name_key` and filename-derived title fields while
   keeping tagged titles, and audio revision changes clear stale `cover_key`.
   Tag enrichment runs scan-priority range reads (4 workers, 2 metered) with
-  user `LibraryReadRules`, persists `cover_colors`, and resolves affected albums
-  via `runLibraryPasses` (`albumResolvePass`); writes verify
+  user `LibraryReadRules` and records `cloudTagsVersion` (`5` in
+  `cloud_versions.dart`, separate from local `tagsPassVersion` so local tag
+  bumps do not re-read cloud rows), persists `cover_colors`, and resolves
+  affected albums via `runLibraryPasses` (`albumResolvePass`); writes verify
   visibility/locator/revision in tx; transient errors stay pending (wrap cursor),
   permanent record pass version; `coverMissesProvider` triggers
   `recoverEvictedCloudCovers` (resets `cover_scan_version = 0` for evicted
@@ -210,16 +230,21 @@ Code: `lib/src/storage/data/subsonic/`, `lib/src/library/data/cloud/subsonic/`.
   `{mode:"password",p}`) is secret — never log auth or URLs.
 - **Song identity, covers, refresh:** `buildSubsonicTrackRow`
   (`subsonic_row_builder.dart`, wrapped by `buildSubsonicRow`) sets opaque song ID
-  as `locator` and empty `rel_path` (never match by tags); revision hashes
-  canonical sorted-key JSON (`null` for compact browse). `SubsonicCoverImport`
+  as `locator`, empty `rel_path` (never match by tags), and `cloudTagsVersion`
+  (`5`); revision hashes canonical sorted-key JSON (`null` for compact browse)
+  after normalizing non-finite numbers in `replayGain`. `SubsonicSong.fromJson`
+  maps OpenSubsonic `replayGain` (ignoring invalid/non-finite fields and old
+  Navidrome all-zero placeholders). `SubsonicCoverImport`
   stores image ID in `track_details.cover_src`, dedupes `(source, coverRef)`,
   rejects XML/JSON/non-image 200s, imports temp file <= 32 MiB, and writes
   `cover_colors` with `cover_key`.
   `SubsonicSongRefresh` (`subsonic_song_refresh.dart`, wired via `CloudPlayTouch`,
   `songDetailsProvider`, and `cloudGoneRetryProvider`) runs coalesced refresh
   (10 s scan deadline with `deadlineIncludesQueue`, unchanged-revision skip
-  while still importing a missing cover, metadata-version CAS that merges
-  concurrent artwork writes inside the transaction, code 70 -> `cloud_gone`,
+  while still importing a missing cover and reconciling the six ReplayGain keys
+  in `track_details.extra_tags` in place via `updateExtraTagsReplayGain`,
+  metadata-version CAS that merges concurrent artwork writes and preserves
+  non-ReplayGain `extra_tags` keys inside the transaction, code 70 -> `cloud_gone`,
   keeps membership/ratings/status, notifies `TrackNameTable` updates and
   resolves affected album grouping on write). Subsonic stream error 70 in
   `CloudRemotePlayback` also marks the track `cloud_gone` before failing open
@@ -331,16 +356,20 @@ Code: `lib/src/storage/domain/cloud/browse/`,
   `CloudSongItem`s in one tx (never downgrades `present`->`remote` or overwrites
   tags; clears `cloud_gone`; refreshes changed WebDAV sidecar refs and invalidates
   obsolete art on remote rows while preserving scanned `present` ownership;
-  Subsonic: `buildSubsonicTrackRow`; WebDAV: `present` in live folders else
-  `remote`), caches known-absent WebDAV `.lrc` sidecars in `CloudLyricsImpl` for
-  the session, and imports up to `maxBrowseEnsureCoverImports` (16) missing
-  Subsonic or WebDAV sidecar covers asynchronously off the playback path,
-  prioritizing `priorityIndex` (the selected track) via shared cover importers.
+  Subsonic: `buildSubsonicTrackRow`, writing ReplayGain on insert and backfilling
+  missing ReplayGain only when the item revision matches the stored row revision
+  while preserving non-ReplayGain keys in `track_details.extra_tags`; WebDAV:
+  `present` in live folders else `remote`), caches known-absent WebDAV `.lrc`
+  sidecars in `CloudLyricsImpl` for the session, and imports up to
+  `maxBrowseEnsureCoverImports` (16) missing Subsonic or WebDAV sidecar covers
+  asynchronously off the playback path, prioritizing `priorityIndex` (the
+  selected track) via shared cover importers.
   Saved refreshes and library-save paths (`refreshSavedItem`, `saveItem`,
   `addToLibrary`, `saveAsNewPlaylist`) also safely relink uniquely matched
   same-account `cloud_gone` Subsonic rows by exact title/artist/album/duration
-  via `relocateTrack`, refreshing browse tags, invalidating changed/removed
-  artwork, and leaving `revision` unset so the next detail `getSong` still runs.
+  via `relocateTrack`, refreshing browse tags, updating or clearing the six
+  ReplayGain keys in `extra_tags`, invalidating changed/removed artwork, and
+  leaving `revision` unset so the next detail `getSong` still runs.
   `addToLibrary` (1..1000 `maxBrowseLibraryAdd`,
   outside tx) batches `track_details.cover_src` conflict updates, adds
   membership, resolves affected album grouping via `albumGroupingRunnerProvider`

@@ -12,6 +12,7 @@ import '../../state/browse/selection_providers.dart';
 import '../../state/browse/song_list_providers.dart';
 import '../../state/membership/membership_providers.dart';
 import '../../state/playlists/playlist_providers.dart';
+import '../router_top_location.dart';
 import 'add_to_playlist_confirm.dart';
 import 'add_to_playlist_message.dart';
 import 'add_to_playlist_model.dart';
@@ -33,27 +34,48 @@ void resetAddToPlaylistGuard() => _running = false;
 
 /// Opens the "add to playlist" picker for [request], writes on Thêm and shows
 /// the result toast. Ignored while another one is open.
-Future<void> showAddToPlaylist(
+///
+/// Resolves to `true` when the user confirmed adding to at least one playlist
+/// and the picker finished, and `false` on cancel, Back, swipe down, Esc,
+/// scrim tap, or a load failure. When [stacked] is true (or [context] sits
+/// inside an open mobile sheet), the picker opens stacked over the parent sheet.
+Future<bool> showAddToPlaylist(
   BuildContext context,
-  AddToPlaylistRequest request,
-) => runAddToPlaylist(context, request);
+  AddToPlaylistRequest request, {
+  bool stacked = false,
+  Route<dynamic>? parentRoute,
+}) => runAddToPlaylist(
+  context,
+  request,
+  stacked: stacked,
+  parentRoute: parentRoute,
+);
 
 /// [showAddToPlaylist] with a shorter [limit] for tests.
 @visibleForTesting
-Future<void> runAddToPlaylist(
+Future<bool> runAddToPlaylist(
   BuildContext context,
   AddToPlaylistRequest request, {
   Duration? limit,
+  bool stacked = false,
+  Route<dynamic>? parentRoute,
 }) async {
-  if (request.tracks.isEmpty || _running) return;
+  if (request.tracks.isEmpty || _running) return false;
   _running = true;
   try {
-    await _flow(context, request, limit ?? addToPlaylistLimit);
+    return await _flow(
+      context,
+      request,
+      limit ?? addToPlaylistLimit,
+      stacked: stacked || kRouteIsSheet(context),
+      parentRoute: parentRoute,
+    );
   } on Object catch (e, s) {
     // The lookups before the first await or the summary after the picker
     // threw. Callers often drop the future, so nothing may escape.
     _log.severe('add to playlist failed', e, s);
     if (context.mounted) _notifyFailure(context);
+    return false;
   } finally {
     _running = false;
   }
@@ -74,16 +96,22 @@ void _notifyFailure(BuildContext context) {
   }
 }
 
-Future<void> _flow(
+Future<bool> _flow(
   BuildContext context,
   AddToPlaylistRequest request,
-  Duration limit,
-) async {
+  Duration limit, {
+  required bool stacked,
+  Route<dynamic>? parentRoute,
+}) async {
   // Everything the flow needs after an await is taken now: the page that
   // asked (a menu, the queue sheet) may be gone by then. The messenger and
   // the dialog context belong to the root navigator, so the toast is not
   // trapped in a panel's own Scaffold.
   final navigator = Navigator.of(context, rootNavigator: true);
+  final invokingRoute =
+      parentRoute ??
+      ModalRoute.of(context) ??
+      (stacked ? topRouteOf(navigator) : null);
   final root = navigator.overlay?.context ?? navigator.context;
   final messenger = ScaffoldMessenger.of(navigator.context);
   final container = ProviderScope.containerOf(context, listen: false);
@@ -108,7 +136,7 @@ Future<void> _flow(
       messenger,
       e is TimeoutException ? l10n.plAddTimedOut : l10n.playlistAddFailed,
     );
-    return;
+    return false;
   }
 
   final remoteOutsideLibrary = await _remoteOutsideLibrary(
@@ -117,8 +145,13 @@ Future<void> _flow(
     limit,
   );
 
-  // The root navigator's context outlives the page that asked.
-  if (!root.mounted) return;
+  // Cancel the push if the invoking route left or is no longer on top while
+  // playlists were loading (so Back never leaves an orphan stacked picker).
+  if (!root.mounted) return false;
+  if (invokingRoute != null &&
+      (!invokingRoute.isActive || !invokingRoute.isCurrent)) {
+    return false;
+  }
   final step = AddConfirmStep(
     store: store,
     loadRows: loadRows,
@@ -143,18 +176,26 @@ Future<void> _flow(
       cancelLabel: content.cancelLabel,
       confirmLabel: content.confirmLabel,
       canConfirm: content.canConfirm,
+      askDiscard: (dialogContext) => confirmAction(
+        dialogContext,
+        title: l10n.playlistDiscardTitle,
+        confirmLabel: l10n.playlistDiscardConfirm,
+        cancelLabel: l10n.playlistDiscardKeep,
+        destructive: true,
+      ),
       confirm: step.call,
       // `step` bounds each read and the write itself; a timeout here would
       // cut off the user's answer to the question.
       confirmTimeout: null,
+      stacked: stacked,
     );
   } on Object catch (e, s) {
     _log.warning('add to playlist picker failed', e, s);
     showAppSnackBarOn(messenger, l10n.playlistAddFailed);
-    return;
+    return false;
   }
   final outcome = step.outcome;
-  if (selected == null || outcome == null) return;
+  if (selected == null || outcome == null) return false;
   final summary = summarize(
     outcome.result,
     dropped: outcome.dropped,
@@ -177,6 +218,7 @@ Future<void> _flow(
   if (request.fromSelection && !summary.failed && !summary.nothingNew) {
     _endSelection(container, request);
   }
+  return true;
 }
 
 Future<Set<TrackId>> _remoteOutsideLibrary(

@@ -25,7 +25,7 @@ typedef PickerBodyBuilder = Widget Function(
 /// width follow the content inside those limits. [insetRows] forwards row-edge
 /// inset styling to the anchored panel (false for non-row bodies such as
 /// sliders). [dialogMaxWidth] and [dialogMaxHeight] bound the centred dialog;
-/// [sheetFixedHeight] and [sheetMaxHeightFraction] apply to the bottom sheet.
+/// [keepHeight] keeps the bottom sheet from shrinking when filtering.
 Future<T?> showPickerFrame<T>(
   BuildContext context, {
   required PickerBodyBuilder body,
@@ -34,14 +34,15 @@ Future<T?> showPickerFrame<T>(
   bool insetRows = true,
   double dialogMaxWidth = KLayout.dialog,
   double? dialogMaxHeight,
-  bool sheetFixedHeight = false,
-  double sheetMaxHeightFraction = 0.85,
+  bool keepHeight = false,
   GlobalKey? anchor,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
   bool centred = false,
   bool dropdown = false,
+  bool stacked = false,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   final rect = centred ? null : AnchoredPanelLayout.rectOf(anchor);
   final panel = dropdown && rect != null;
@@ -49,10 +50,11 @@ Future<T?> showPickerFrame<T>(
     return showKSheet<T>(
       context,
       builder: body,
-      fixedHeight: sheetFixedHeight,
-      maxHeightFraction: sheetMaxHeightFraction,
+      keepHeight: keepHeight,
+      stacked: stacked,
       returnFocus: returnFocus,
       busy: busy,
+      onRoutePushed: onRoutePushed,
     );
   }
   if (rect == null) {
@@ -63,8 +65,10 @@ Future<T?> showPickerFrame<T>(
       maxHeight: dialogMaxHeight,
       returnFocus: returnFocus,
       busy: busy,
+      onRoutePushed: onRoutePushed,
     );
   }
+  assert(onRoutePushed == null, 'Anchored panels do not support onRoutePushed');
   return showKAnchoredPanel<T>(
     context,
     anchor: rect,

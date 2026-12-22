@@ -23,18 +23,15 @@ Future<DuplicatePolicy?> showAlreadyInPlaylistDialog(
   return showSelectionPicker<DuplicatePolicy>(
     context,
     title: Text(l10n.playlistAlreadyTitle),
-    header: Padding(
-      padding: const EdgeInsets.fromLTRB(KSpace.x4, 0, KSpace.x4, KSpace.x2),
-      child: Text(
-        one
-            ? l10n.plAddAlreadyInOne(held, affected.single.name)
-            : '${l10n.plAddAlreadyInMany(affected.length)} '
-                  '${l10n.playlistAlreadyAppliesToAll}',
-        // The header does not scroll: a very long name must not push the
-        // options out of the dialog.
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-      ),
+    header: Text(
+      one
+          ? l10n.plAddAlreadyInOne(held, affected.single.name)
+          : '${l10n.plAddAlreadyInMany(affected.length)} '
+                '${l10n.playlistAlreadyAppliesToAll}',
+      // The header does not scroll: a very long name must not push the
+      // options out of the dialog.
+      maxLines: 3,
+      overflow: TextOverflow.ellipsis,
     ),
     options: [
       SelectionOption(

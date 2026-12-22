@@ -32,7 +32,7 @@ class TranslateBody extends ConsumerWidget {
   final TranslateModalControl control;
 
   void _open(BuildContext context, WidgetBuilder page) =>
-      unawaited(showTranslateFrame(context, control, page));
+      unawaited(showTranslateFrame(context, control, page, stacked: true));
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

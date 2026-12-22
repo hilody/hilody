@@ -22,16 +22,18 @@ import 'package:hilody/src/database/tables/remote_scan_node_tables.drift.dart'
     as i11;
 import 'package:hilody/src/database/tables/remote_library_folder_tables.drift.dart'
     as i12;
-import 'package:hilody/src/database/tables/lyrics_tables.drift.dart' as i13;
+import 'package:hilody/src/database/tables/library_track_edits_tables.drift.dart'
+    as i13;
+import 'package:hilody/src/database/tables/lyrics_tables.drift.dart' as i14;
 import 'package:hilody/src/database/tables/lyrics_reading_tables.drift.dart'
-    as i14;
-import 'package:hilody/src/database/tables/lyrics_translation_tables.drift.dart'
     as i15;
-import 'package:hilody/src/database/tables/song_speed_tables.drift.dart' as i16;
-import 'package:hilody/src/database/tables/plugin_tables.drift.dart' as i17;
-import 'package:hilody/src/database/tables/skin_tables.drift.dart' as i18;
-import 'package:hilody/src/database/tables/ai_tables.drift.dart' as i19;
-import 'package:drift/internal/modular.dart' as i20;
+import 'package:hilody/src/database/tables/lyrics_translation_tables.drift.dart'
+    as i16;
+import 'package:hilody/src/database/tables/song_speed_tables.drift.dart' as i17;
+import 'package:hilody/src/database/tables/plugin_tables.drift.dart' as i18;
+import 'package:hilody/src/database/tables/skin_tables.drift.dart' as i19;
+import 'package:hilody/src/database/tables/ai_tables.drift.dart' as i20;
+import 'package:drift/internal/modular.dart' as i21;
 
 abstract class $AppDatabase extends i0.GeneratedDatabase {
   $AppDatabase(i0.QueryExecutor e) : super(e);
@@ -68,32 +70,33 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
       .$RemoteScanNodesTable(this);
   late final i12.$RemoteLibraryFoldersTable remoteLibraryFolders = i12
       .$RemoteLibraryFoldersTable(this);
-  late final i13.$TrackLyricsChoicesTable trackLyricsChoices = i13
+  late final i13.$TrackEditsTable trackEdits = i13.$TrackEditsTable(this);
+  late final i14.$TrackLyricsChoicesTable trackLyricsChoices = i14
       .$TrackLyricsChoicesTable(this);
-  late final i13.$LyricsPinsTable lyricsPins = i13.$LyricsPinsTable(this);
-  late final i13.$LyricsRejectsTable lyricsRejects = i13.$LyricsRejectsTable(
+  late final i14.$LyricsPinsTable lyricsPins = i14.$LyricsPinsTable(this);
+  late final i14.$LyricsRejectsTable lyricsRejects = i14.$LyricsRejectsTable(
     this,
   );
-  late final i13.$OnlineLyricsTable onlineLyrics = i13.$OnlineLyricsTable(this);
-  late final i14.$LyricsReadingsTable lyricsReadings = i14.$LyricsReadingsTable(
+  late final i14.$OnlineLyricsTable onlineLyrics = i14.$OnlineLyricsTable(this);
+  late final i15.$LyricsReadingsTable lyricsReadings = i15.$LyricsReadingsTable(
     this,
   );
-  late final i14.$TrackReadingPrefsTable trackReadingPrefs = i14
+  late final i15.$TrackReadingPrefsTable trackReadingPrefs = i15
       .$TrackReadingPrefsTable(this);
-  late final i15.$LyricsTranslationsTable lyricsTranslations = i15
+  late final i16.$LyricsTranslationsTable lyricsTranslations = i16
       .$LyricsTranslationsTable(this);
-  late final i15.$TrackTranslationPrefsTable trackTranslationPrefs = i15
+  late final i16.$TrackTranslationPrefsTable trackTranslationPrefs = i16
       .$TrackTranslationPrefsTable(this);
-  late final i16.$SongSpeedsTable songSpeeds = i16.$SongSpeedsTable(this);
-  late final i17.$PluginReposTable pluginRepos = i17.$PluginReposTable(this);
-  late final i17.$PluginsTable plugins = i17.$PluginsTable(this);
-  late final i17.$PluginDataTable pluginData = i17.$PluginDataTable(this);
-  late final i18.$SkinsTable skins = i18.$SkinsTable(this);
-  late final i19.$AiConversationsTable aiConversations = i19
+  late final i17.$SongSpeedsTable songSpeeds = i17.$SongSpeedsTable(this);
+  late final i18.$PluginReposTable pluginRepos = i18.$PluginReposTable(this);
+  late final i18.$PluginsTable plugins = i18.$PluginsTable(this);
+  late final i18.$PluginDataTable pluginData = i18.$PluginDataTable(this);
+  late final i19.$SkinsTable skins = i19.$SkinsTable(this);
+  late final i20.$AiConversationsTable aiConversations = i20
       .$AiConversationsTable(this);
-  late final i19.$AiMessagesTable aiMessages = i19.$AiMessagesTable(this);
+  late final i20.$AiMessagesTable aiMessages = i20.$AiMessagesTable(this);
   i1.PlaybackStatsDrift get playbackStatsDrift =>
-      i20.ReadDatabaseContainer(this)
+      i21.ReadDatabaseContainer(this)
           .accessor<i1.PlaybackStatsDrift>(i1.PlaybackStatsDrift.new);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
@@ -168,6 +171,7 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     extensionSchema,
     remoteScanNodes,
     remoteLibraryFolders,
+    trackEdits,
     trackLyricsChoices,
     lyricsPins,
     lyricsRejects,
@@ -184,12 +188,12 @@ abstract class $AppDatabase extends i0.GeneratedDatabase {
     aiConversations,
     aiMessages,
     i12.remoteFolderKey,
-    i14.lyricsReadingsLookup,
-    i15.lyricsTranslationsLookup,
-    i17.pluginsRepoEntry,
-    i18.skinsRepoEntry,
-    i19.aiConversationsLastMessage,
-    i19.aiMessagesConversationSeq,
+    i15.lyricsReadingsLookup,
+    i16.lyricsTranslationsLookup,
+    i18.pluginsRepoEntry,
+    i19.skinsRepoEntry,
+    i20.aiConversationsLastMessage,
+    i20.aiMessagesConversationSeq,
   ];
   @override
   i0.StreamQueryUpdateRules
@@ -395,34 +399,36 @@ class $AppDatabaseManager {
       i11.$$RemoteScanNodesTableTableManager(_db, _db.remoteScanNodes);
   i12.$$RemoteLibraryFoldersTableTableManager get remoteLibraryFolders => i12
       .$$RemoteLibraryFoldersTableTableManager(_db, _db.remoteLibraryFolders);
-  i13.$$TrackLyricsChoicesTableTableManager get trackLyricsChoices =>
-      i13.$$TrackLyricsChoicesTableTableManager(_db, _db.trackLyricsChoices);
-  i13.$$LyricsPinsTableTableManager get lyricsPins =>
-      i13.$$LyricsPinsTableTableManager(_db, _db.lyricsPins);
-  i13.$$LyricsRejectsTableTableManager get lyricsRejects =>
-      i13.$$LyricsRejectsTableTableManager(_db, _db.lyricsRejects);
-  i13.$$OnlineLyricsTableTableManager get onlineLyrics =>
-      i13.$$OnlineLyricsTableTableManager(_db, _db.onlineLyrics);
-  i14.$$LyricsReadingsTableTableManager get lyricsReadings =>
-      i14.$$LyricsReadingsTableTableManager(_db, _db.lyricsReadings);
-  i14.$$TrackReadingPrefsTableTableManager get trackReadingPrefs =>
-      i14.$$TrackReadingPrefsTableTableManager(_db, _db.trackReadingPrefs);
-  i15.$$LyricsTranslationsTableTableManager get lyricsTranslations =>
-      i15.$$LyricsTranslationsTableTableManager(_db, _db.lyricsTranslations);
-  i15.$$TrackTranslationPrefsTableTableManager get trackTranslationPrefs => i15
+  i13.$$TrackEditsTableTableManager get trackEdits =>
+      i13.$$TrackEditsTableTableManager(_db, _db.trackEdits);
+  i14.$$TrackLyricsChoicesTableTableManager get trackLyricsChoices =>
+      i14.$$TrackLyricsChoicesTableTableManager(_db, _db.trackLyricsChoices);
+  i14.$$LyricsPinsTableTableManager get lyricsPins =>
+      i14.$$LyricsPinsTableTableManager(_db, _db.lyricsPins);
+  i14.$$LyricsRejectsTableTableManager get lyricsRejects =>
+      i14.$$LyricsRejectsTableTableManager(_db, _db.lyricsRejects);
+  i14.$$OnlineLyricsTableTableManager get onlineLyrics =>
+      i14.$$OnlineLyricsTableTableManager(_db, _db.onlineLyrics);
+  i15.$$LyricsReadingsTableTableManager get lyricsReadings =>
+      i15.$$LyricsReadingsTableTableManager(_db, _db.lyricsReadings);
+  i15.$$TrackReadingPrefsTableTableManager get trackReadingPrefs =>
+      i15.$$TrackReadingPrefsTableTableManager(_db, _db.trackReadingPrefs);
+  i16.$$LyricsTranslationsTableTableManager get lyricsTranslations =>
+      i16.$$LyricsTranslationsTableTableManager(_db, _db.lyricsTranslations);
+  i16.$$TrackTranslationPrefsTableTableManager get trackTranslationPrefs => i16
       .$$TrackTranslationPrefsTableTableManager(_db, _db.trackTranslationPrefs);
-  i16.$$SongSpeedsTableTableManager get songSpeeds =>
-      i16.$$SongSpeedsTableTableManager(_db, _db.songSpeeds);
-  i17.$$PluginReposTableTableManager get pluginRepos =>
-      i17.$$PluginReposTableTableManager(_db, _db.pluginRepos);
-  i17.$$PluginsTableTableManager get plugins =>
-      i17.$$PluginsTableTableManager(_db, _db.plugins);
-  i17.$$PluginDataTableTableManager get pluginData =>
-      i17.$$PluginDataTableTableManager(_db, _db.pluginData);
-  i18.$$SkinsTableTableManager get skins =>
-      i18.$$SkinsTableTableManager(_db, _db.skins);
-  i19.$$AiConversationsTableTableManager get aiConversations =>
-      i19.$$AiConversationsTableTableManager(_db, _db.aiConversations);
-  i19.$$AiMessagesTableTableManager get aiMessages =>
-      i19.$$AiMessagesTableTableManager(_db, _db.aiMessages);
+  i17.$$SongSpeedsTableTableManager get songSpeeds =>
+      i17.$$SongSpeedsTableTableManager(_db, _db.songSpeeds);
+  i18.$$PluginReposTableTableManager get pluginRepos =>
+      i18.$$PluginReposTableTableManager(_db, _db.pluginRepos);
+  i18.$$PluginsTableTableManager get plugins =>
+      i18.$$PluginsTableTableManager(_db, _db.plugins);
+  i18.$$PluginDataTableTableManager get pluginData =>
+      i18.$$PluginDataTableTableManager(_db, _db.pluginData);
+  i19.$$SkinsTableTableManager get skins =>
+      i19.$$SkinsTableTableManager(_db, _db.skins);
+  i20.$$AiConversationsTableTableManager get aiConversations =>
+      i20.$$AiConversationsTableTableManager(_db, _db.aiConversations);
+  i20.$$AiMessagesTableTableManager get aiMessages =>
+      i20.$$AiMessagesTableTableManager(_db, _db.aiMessages);
 }

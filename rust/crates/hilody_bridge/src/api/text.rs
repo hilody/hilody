@@ -7,6 +7,7 @@
 
 use ed25519_dalek::{Signature, VerifyingKey};
 use flutter_rust_bridge::frb;
+use hilody_text::ja::{self, LoadError};
 use hilody_text::{Cancel, Lang, LineReadingOut, RubyOut, SegmentOut};
 
 use crate::error::{NativeError, NativeErrorKind};
@@ -129,6 +130,47 @@ impl From<LineReadingOut> for LineReadingDto {
     }
 }
 
+/// Load an immutable, unpacked IPADIC directory on the interactive pool.
+pub fn load_ja_dictionary(path: String) -> Result<(), NativeError> {
+    run_on_interactive(move || {
+        ja::load_dictionary(std::path::Path::new(&path)).map_err(|err| match err {
+            LoadError::DictCrashed => NativeError::new(
+                NativeErrorKind::DictCrashed,
+                "previous IPADIC load did not finish",
+                false,
+            ),
+            LoadError::Io(err) => err.into(),
+            LoadError::Corrupt(detail) => NativeError::new(NativeErrorKind::Corrupt, detail, false),
+        })
+    })
+}
+
+/// Wait for active batches before releasing the dictionary mapping.
+pub fn unload_text(lang: TextLangDto) -> Result<(), NativeError> {
+    run_on_interactive(move || {
+        if lang == TextLangDto::Ja {
+            ja::unload();
+        }
+        Ok(())
+    })
+}
+
+/// On-disk format accepted by this version of lindera.
+#[frb(sync)]
+pub fn dictionary_format_version() -> u32 {
+    ja::DICTIONARY_FORMAT_VERSION
+}
+
+/// Dictionary availability is sampled under the same read lock as the lines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadingBatchDto {
+    pub lines: Vec<Option<LineReadingDto>>,
+    pub used_dictionary: bool,
+}
+
+const MAX_LINES: usize = 20_000;
+const MAX_BATCH_BYTES: usize = 4 * 1024 * 1024;
+
 /// Transliterates `texts` in `lang` on the `interactive` worker pool.
 ///
 /// Returns one entry per input line in the same order (`None` when a line has
@@ -138,7 +180,21 @@ pub fn romanize_lines(
     texts: Vec<String>,
     lang: TextLangDto,
     job: &RomanizeJob,
-) -> Result<Vec<Option<LineReadingDto>>, NativeError> {
+) -> Result<ReadingBatchDto, NativeError> {
+    if texts.len() > MAX_LINES
+        || texts
+            .iter()
+            .try_fold(MAX_BATCH_BYTES, |remaining, line| {
+                remaining.checked_sub(line.len())
+            })
+            .is_none()
+    {
+        return Err(NativeError::new(
+            NativeErrorKind::TooLarge,
+            "romanization batch exceeds 20,000 lines or 4 MiB",
+            false,
+        ));
+    }
     let cancel = job.cancel.clone();
     run_on_interactive(move || {
         if cancel.is_cancelled() {
@@ -156,10 +212,14 @@ pub fn romanize_lines(
                 true,
             ));
         }
-        Ok(readings
-            .into_iter()
-            .map(|opt| opt.map(Into::into))
-            .collect())
+        Ok(ReadingBatchDto {
+            used_dictionary: readings.used_dictionary,
+            lines: readings
+                .lines
+                .into_iter()
+                .map(|opt| opt.map(Into::into))
+                .collect(),
+        })
     })
 }
 
@@ -186,6 +246,10 @@ fn run_on_interactive<T: Send>(
 }
 
 #[cfg(test)]
+#[path = "../../../hilody_text/tests/support/mod.rs"]
+mod support;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use ed25519_dalek::{Signer, SigningKey, Verifier};
@@ -206,6 +270,8 @@ mod tests {
             "🎵 보고 싶다".to_string(),
         ];
         let out = romanize_lines(texts, TextLangDto::Ko, &RomanizeJob::new()).expect("romanize ko");
+        assert!(!out.used_dictionary);
+        let out = out.lines;
         assert_eq!(out.len(), 3);
 
         let first = out[0].as_ref().expect("korean reading");
@@ -245,14 +311,31 @@ mod tests {
     }
 
     #[test]
-    fn romanize_lines_ja_and_zh_return_none_in_phase_2a() {
+    fn japanese_dictionary_lifecycle_and_kana_fallback() {
+        let fixture = support::Fixture::new("bridge");
+        load_ja_dictionary(fixture.path().to_string_lossy().into_owned()).expect("install");
+        let loaded = romanize_lines(
+            vec!["夜空の星".into()],
+            TextLangDto::Ja,
+            &RomanizeJob::new(),
+        )
+        .expect("IPADIC");
+        assert!(loaded.used_dictionary);
+        assert_eq!(
+            loaded.lines[0].as_ref().and_then(|r| r.text.as_deref()),
+            Some("yozoranohoshi")
+        );
+        unload_text(TextLangDto::Ja).expect("unload");
         let ja = romanize_lines(
             vec!["夜空の星".into()],
             TextLangDto::Ja,
             &RomanizeJob::new(),
         )
-        .expect("ja stub");
-        assert_eq!(ja, vec![None]);
+        .expect("kana fallback");
+        assert_eq!(
+            ja.lines[0].as_ref().and_then(|r| r.text.as_deref()),
+            Some("夜空no星")
+        );
 
         let zh = romanize_lines(
             vec!["你好世界".into()],
@@ -260,7 +343,27 @@ mod tests {
             &RomanizeJob::new(),
         )
         .expect("zh stub");
-        assert_eq!(zh, vec![None]);
+        assert!(!ja.used_dictionary);
+        assert_eq!(zh.lines, vec![None]);
+    }
+
+    #[test]
+    fn romanization_batch_limits_count_utf8_bytes_and_lines() {
+        let read = |texts| romanize_lines(texts, TextLangDto::Zh, &RomanizeJob::new());
+        assert!(read(vec![String::new(); 20_000]).is_ok());
+        assert_eq!(
+            read(vec![String::new(); 20_001])
+                .expect_err("line count")
+                .kind,
+            NativeErrorKind::TooLarge
+        );
+        let mut lines = vec!["あ".repeat(1365) + "a"; 1024];
+        assert!(read(lines.clone()).is_ok());
+        lines[0].push('a');
+        assert_eq!(
+            read(lines).expect_err("UTF-8 bytes").kind,
+            NativeErrorKind::TooLarge
+        );
     }
 
     #[test]

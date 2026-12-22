@@ -117,7 +117,7 @@ fn self_authored_korean_lyrics_sentences_match_rr_and_valid_utf16_segments() {
     assert!(cases.len() >= 30);
 
     let inputs: Vec<String> = cases.iter().map(|(s, _)| (*s).to_string()).collect();
-    let results = read_lines(&inputs, Lang::Ko, &Cancel::new());
+    let results = read_lines(&inputs, Lang::Ko, &Cancel::new()).lines;
     assert_eq!(results.len(), cases.len());
 
     for ((src, want), reading) in cases.iter().zip(results) {
@@ -143,7 +143,7 @@ fn read_lines_ko_handles_mixed_english_and_non_hangul_lines() {
         "   ".to_string(),
         "🌙 밤하늘".to_string(),
     ];
-    let out = read_lines(&texts, Lang::Ko, &Cancel::new());
+    let out = read_lines(&texts, Lang::Ko, &Cancel::new()).lines;
     assert_eq!(out.len(), 4);
 
     let line0 = out[0].as_ref().expect("mixed line produces reading");

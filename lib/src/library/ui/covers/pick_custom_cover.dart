@@ -17,14 +17,16 @@ import 'cover_dialog.dart';
 Future<bool> pickCustomCover(
   BuildContext context,
   CustomCoverKind kind,
-  String itemKey,
-) async {
+  String itemKey, {
+  bool stacked = false,
+}) async {
   final result = await _open(
     context,
     kind,
     itemKey,
     formMode: false,
     draft: null,
+    stacked: stacked,
   );
   return result == true;
 }
@@ -45,6 +47,7 @@ Future<CoverDraft?> pickCoverForForm(
     itemKey,
     formMode: true,
     draft: draft,
+    stacked: false,
   );
   return result is CoverDraft ? result : null;
 }
@@ -56,6 +59,7 @@ Future<Object?> _open(
   String itemKey, {
   required bool formMode,
   required CoverDraft? draft,
+  required bool stacked,
 }) {
   // Taken now: the dialog and its save job outlive this context.
   final messenger = ScaffoldMessenger.of(context);
@@ -65,7 +69,6 @@ Future<Object?> _open(
     itemKey: itemKey,
     messenger: messenger,
     texts: texts,
-    fixedHeight: kHostIsSheet(context),
     formMode: formMode,
     draft: draft,
   );
@@ -73,9 +76,10 @@ Future<Object?> _open(
     context,
     maxWidth: KLayout.dialogWide,
     desktopMaxHeight: 760,
-    fixedHeight: true,
-    maxHeightFraction: 0.94,
+    // The footer stays put when the preview or the suggestions change.
+    keepHeight: true,
     useRootNavigator: true,
+    stacked: stacked,
     builder: (_) => Builder(builder: dialog),
   );
 }

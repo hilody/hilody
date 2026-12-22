@@ -83,16 +83,24 @@ class KFolderPickerView extends StatelessWidget {
         (level == null && config.notice == null && !loader.failed);
     return Column(
       mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        if (!large) ...top,
         Flexible(
-          child: _ListArea(
-            hold: loader.showSpinner,
-            loading: needsRoom
-                ? KFolderPickerLoading(message: texts.loading)
-                : null,
-            showLoading: loader.showSpinner,
-            child: list,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!large) ...top,
+              Flexible(
+                child: _ListArea(
+                  hold: loader.showSpinner,
+                  loading: needsRoom
+                      ? KFolderPickerLoading(message: texts.loading)
+                      : null,
+                  showLoading: loader.showSpinner,
+                  child: list,
+                ),
+              ),
+            ],
           ),
         ),
         _footer(context, level),

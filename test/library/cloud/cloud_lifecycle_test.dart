@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/data/cloud/cloud_account_repository.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
-import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:logging/logging.dart';
 
@@ -18,7 +18,7 @@ void main() {
     addTearDown(capture.cancel);
     final uid = await f.add('subsonic');
     final source = (await f.repo.accounts.live(uid)).source;
-    final heldRow = buildSnapshotRow(
+    final heldRow = PendingTrackSnapshot(
       sourceId: source.id,
       sourceUid: uid,
       locator: 'server-song-held',
@@ -28,8 +28,9 @@ void main() {
       revision: '1',
       read: const TagRead(path: 'server-song-held'),
       now: 1,
+      tagsVersion: cloudTagsVersion,
     );
-    final unheldRow = buildSnapshotRow(
+    final unheldRow = PendingTrackSnapshot(
       sourceId: source.id,
       sourceUid: uid,
       locator: 'server-song-unheld',
@@ -39,10 +40,11 @@ void main() {
       revision: '2',
       read: const TagRead(path: 'server-song-unheld'),
       now: 1,
+      tagsVersion: cloudTagsVersion,
     );
     final written = await writeBatch(f.db, source.id, [
-      SnapshotWrite(heldRow),
-      SnapshotWrite(unheldRow),
+      PendingSnapshotWrite(heldRow),
+      PendingSnapshotWrite(unheldRow),
     ]);
     final heldId = written.snapshotIds[0];
     final unheldId = written.snapshotIds[1];

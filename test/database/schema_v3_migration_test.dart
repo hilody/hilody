@@ -705,16 +705,17 @@ void main() {
         addTearDown(rawDb.close);
         final actual = await dumpSchema(rawDb);
 
-        const v5NewObjects = {
+        const laterNewObjects = {
           'table:lyrics_readings',
           'index:lyrics_readings_lookup',
           'table:track_reading_prefs',
+          'table:track_edits',
         };
         const v5AlteredObjects = {'table:lyrics_pins', 'table:online_lyrics'};
         final expectedWithoutLater = {
           for (final e in expected.entries)
             if (!_v3Objects.contains(e.key) &&
-                !v5NewObjects.contains(e.key) &&
+                !laterNewObjects.contains(e.key) &&
                 !v5AlteredObjects.contains(e.key))
               e.key: e.value,
         };

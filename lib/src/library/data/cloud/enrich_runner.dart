@@ -26,7 +26,6 @@ import '../../domain/scan/tag_read.dart';
 import '../scan/native_cover_maker.dart';
 import '../scan/native_tag_reader.dart';
 import '../scan/scan_writer.dart';
-import '../scan/track_row_builder.dart';
 import 'cloud_accounts_query.dart';
 import 'cloud_cover_redo.dart';
 import 'range_tags/folder_cover_pass.dart';
@@ -367,28 +366,29 @@ class EnrichRunner {
         current.revision != track.revision) {
       return false;
     }
-    final built = _build(source, track, tags, hasDetails: true, rules: rules);
     final out = await writeBatch(db, source.id, [
-      SnapshotWrite(built),
+      PendingSnapshotWrite(
+        _pending(source, current, tags, hasDetails: true, rules: rules),
+      ),
     ], statusPolicy: SnapshotStatusPolicy.remoteRef);
     if (out.sourceGone) return false;
     if (current.albumBaseTitleKey case final oldKey?) {
       affectedBaseTitles.add(oldKey);
     }
-    if (built.row.albumBaseTitleKey.value case final newKey?) {
+    if (out.albumBaseTitleKeys.single case final newKey?) {
       affectedBaseTitles.add(newKey);
     }
     return true;
   });
 
-  BuiltTrack _build(
+  PendingTrackSnapshot _pending(
     Source source,
     Track track,
     TagRead tags, {
     required bool hasDetails,
     LibraryReadRules? rules,
     LrcMatch? lrc,
-  }) => buildSnapshotRow(
+  }) => PendingTrackSnapshot(
     lrc: lrc,
     sourceId: source.id,
     sourceUid: source.uid,
@@ -400,6 +400,7 @@ class EnrichRunner {
     read: tags,
     now: DateTime.now().millisecondsSinceEpoch,
     readRules: rules,
+    tagsVersion: cloudTagsVersion,
     stored: StoredTrackRow(
       id: track.id,
       locator: track.locator,
@@ -492,23 +493,26 @@ class EnrichRunner {
           if (tags.error?.transient == true) continue;
           final detail = details[track.id];
           final lyric = detail?.lrcLocator;
-          final built = _build(
-            source,
-            track,
-            tags,
-            hasDetails: detail != null,
-            rules: activeRules(),
-            lrc: lyric == null
-                ? null
-                : LrcMatch(locator: lyric, revision: detail!.lrcRevision ?? ''),
-          );
           if (now.albumBaseTitleKey case final oldKey?) {
             pageBaseTitles.add(oldKey);
           }
-          if (built.row.albumBaseTitleKey.value case final newKey?) {
-            pageBaseTitles.add(newKey);
-          }
-          writes.add(SnapshotWrite(built));
+          writes.add(
+            PendingSnapshotWrite(
+              _pending(
+                source,
+                now,
+                tags,
+                hasDetails: detail != null,
+                rules: activeRules(),
+                lrc: lyric == null
+                    ? null
+                    : LrcMatch(
+                        locator: lyric,
+                        revision: detail!.lrcRevision ?? '',
+                      ),
+              ),
+            ),
+          );
         }
         if (now.coverScanVersion < cloudCoverVersion) {
           artwork[track.id] = pass.coverFor(path);
@@ -523,6 +527,9 @@ class EnrichRunner {
         statusPolicy: SnapshotStatusPolicy.remoteRef,
       );
       if (out.sourceGone) return 0;
+      for (final key in out.albumBaseTitleKeys) {
+        if (key != null) pageBaseTitles.add(key);
+      }
       affectedBaseTitles.addAll(pageBaseTitles);
       await db.batch((batch) {
         for (final e in artwork.entries) {

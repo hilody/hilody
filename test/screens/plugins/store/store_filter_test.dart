@@ -90,6 +90,8 @@ void main() {
           PluginKind.translate,
           PluginKind.aiTranslate,
         });
+        await tester.ensureVisible(_chip('ann'));
+        await tester.pumpAndSettle();
         await tester.tap(_chip('ann'));
         await tester.pump();
         expect(h.container.read(storeFilterProvider).authors, {'ann'});

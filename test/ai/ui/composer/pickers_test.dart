@@ -7,7 +7,7 @@ import 'package:hilody/src/ai/ui/chat_auto_confirm_provider.dart';
 import 'package:hilody/src/ai/ui/composer/model_picker.dart'
     show contextSizeText;
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KChip, SelectionRow;
+import 'package:hilody_ui/hilody_ui.dart' show KChip, KModal, SelectionRow;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../support/icon_button_finders.dart';
@@ -163,6 +163,45 @@ void main() {
           isEmpty,
         );
         expect(store.read('ai.auto_ask'), isNull);
+      },
+    );
+
+    testWidgets(
+      'mobile: Turn on Automatic? opens centered over permission picker sheet with 1 dark barrier and Mochy parent recede',
+      (tester) async {
+        final store = MemorySettingsStore();
+        await pumpComposer(
+          tester,
+          size: const Size(400, 800),
+          overrides: [settingsStoreProvider.overrideWithValue(store)],
+        );
+        await tester.tap(byIconButton(_permissionButton));
+        await tester.pumpAndSettle();
+
+        final sheets = find.byType(BottomSheet);
+        expect(sheets, findsOneWidget);
+        final pickerWidth = tester.getRect(sheets.first).width;
+
+        await tester.tap(find.text('Automatic'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(sheets, findsOneWidget);
+        final dimBarriers = tester
+            .widgetList<ModalBarrier>(find.byType(ModalBarrier))
+            .where((b) => (b.color?.a ?? 0) > 0.01)
+            .toList();
+        expect(dimBarriers, hasLength(1));
+        expect(
+          tester.getRect(sheets.first).width,
+          closeTo(pickerWidth * KModal.sheetRecedeScale, 0.5),
+        );
+
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(sheets, findsOneWidget);
+        expect(tester.getRect(sheets.first).width, closeTo(pickerWidth, 0.5));
       },
     );
   });

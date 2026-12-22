@@ -630,7 +630,15 @@ class _FormState extends ConsumerState<_AccountForm> {
                   leading: Icon(KIcons.delete, color: theme.colorScheme.error),
                   title: Text(
                     l.cloudDelete,
-                    style: TextStyle(color: theme.colorScheme.error),
+                    style: TextStyle(
+                      color: busy
+                          ? KRowColors.disabledTitle(
+                              theme.colorScheme,
+                              theme.brightness,
+                              danger: true,
+                            )
+                          : theme.colorScheme.error,
+                    ),
                   ),
                   enabled: !busy,
                   onTap: busy ? null : () => deleteAccount(context, ref, a),

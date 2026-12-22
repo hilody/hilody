@@ -32,14 +32,17 @@ class _MapRomanizer implements Romanizer {
   final Map<String, LineReading> entries;
 
   @override
-  Future<Map<String, LineReading>> read(
+  Future<ReadingBatch> read(
     List<String> texts,
     ReadingLang lang, {
     CancelToken? cancel,
-  }) async => {
-    for (final t in texts)
-      if (entries.containsKey(t)) t: entries[t]!,
-  };
+  }) async => ReadingBatch(
+    lines: {
+      for (final t in texts)
+        if (entries.containsKey(t)) t: entries[t]!,
+    },
+    usedDictionary: true,
+  );
 }
 
 class _FixedDictCatalog implements DictCatalog {

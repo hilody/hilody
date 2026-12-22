@@ -20,6 +20,7 @@ import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/cover_read.dart';
 import 'package:hilody/src/library/domain/scan/native_failure.dart';
+import 'package:hilody/src/library/domain/scan/scan_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/cloud_accounts_providers.dart';
 import 'package:hilody/src/library/state/cloud/cloud_sync_controller.dart';
@@ -1086,6 +1087,42 @@ void main() {
     expect(byId[savedMp4]!.inLibrary, 1);
     expect(byId[savedMp4]!.missingSince, isNull);
     expect(byId.containsKey(unsavedMp4), isFalse);
+  });
+
+  test('WebDAV skips v5 rows even when local tagsPassVersion is higher and reads v0 as v5', () async {
+    expect(cloudTagsVersion, 5);
+    expect(tagsPassVersion, greaterThan(cloudTagsVersion));
+    final source = await (f.db.select(
+      f.db.sources,
+    )..where((s) => s.uid.equals(uid))).getSingle();
+    final existing = await row();
+    await f.db.customStatement(
+      'UPDATE tracks SET tags_version=?, cover_scan_version=? WHERE id=?',
+      [cloudTagsVersion, cloudCoverVersion, existing.id],
+    );
+    final v0Id = await addTrack(f.db, source.id, locator: 'needs-read.flac');
+    await f.db.customStatement(
+      'UPDATE tracks SET tags_version=0, cover_scan_version=? WHERE id=?',
+      [cloudCoverVersion, v0Id],
+    );
+
+    final seen = <String>[];
+    final runner = EnrichRunner(f.db, (track, _) async {
+      seen.add(track.locator);
+      return TagRead(
+        path: track.locator,
+        fields: const TagFields(title: 'Fresh'),
+      );
+    });
+    expect(await runner.run(uid, CancelToken()), 1);
+    expect(seen, ['needs-read.flac']);
+
+    final rows = {
+      for (final t in await f.db.select(f.db.tracks).get()) t.locator: t,
+    };
+    expect(rows[existing.locator]!.tagsVersion, cloudTagsVersion);
+    expect(rows['needs-read.flac']!.tagsVersion, cloudTagsVersion);
+    expect(rows['needs-read.flac']!.title, 'Fresh');
   });
 }
 

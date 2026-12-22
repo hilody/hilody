@@ -5,6 +5,7 @@ import '../../tokens/k_layout.dart';
 import '../../tokens/k_modal.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
+import '../k_dialog_stack.dart';
 import '../k_modal_esc_scope.dart';
 import '../k_modal_surface.dart';
 import '../k_row_edges.dart';
@@ -13,51 +14,56 @@ import '../k_sheet_stack.dart';
 /// Keep a single route (including the sheet's drag controller) while moving
 /// the keyed menu between sheet and dialog at the desktop breakpoint.
 // Fourth modal route next to kShowBottomSheet; merging them is a follow-up (5c-1 F6 / M3).
-class KMenuRoute extends KStackedSheetRoute<void> {
-  KMenuRoute(BuildContext context, this.menu, {this.onRouteDisposed})
-    : _scheme = Theme.of(context).colorScheme,
-      super(
-        scheme: Theme.of(context).colorScheme,
-        stacked: false,
-        builder: (context) => KModalEscScope(
-          child: kBuildBottomSheetContent(
-            context,
-            builder: (_) => menu,
-            maxHeightFraction: 0.85,
-            fixedHeight: false,
-            draggable: true,
-            // Keep the last row above the gesture area even on phones reporting no inset.
-            bottomGap: KSpace.x6,
-            keyboardAware: false,
-          ),
-        ),
-        capturedThemes: InheritedTheme.capture(
-          from: context,
-          to: Navigator.of(context, rootNavigator: true).context,
-        ),
-        barrierLabel: MaterialLocalizations.of(context)
-            .modalBarrierDismissLabel,
-        barrierOnTapHint: MaterialLocalizations.of(context)
-            .scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
-        backgroundColor: KModal.sheetSurface(Theme.of(context).colorScheme),
-        shape: KModal.sheetShape,
-        clipBehavior: Clip.antiAlias,
-        constraints: const BoxConstraints(maxWidth: KLayout.sheet),
-        modalBarrierColor: KModalScrim.of(
-          Theme.of(context).colorScheme,
-          KModalScrim.light,
-        ),
-        useSafeArea: true,
-        isScrollControlled: true,
-        sheetAnimationStyle:
-            KMotion.routeAnimationStyle(context) ??
-            (FormFactor.of(context) == FormFactor.desktop
-                ? const AnimationStyle(
-                    duration: KMotion.dialogIn,
-                    reverseDuration: KMotion.dialogIn,
-                  )
-                : null),
-      );
+class KMenuRoute extends KStackedSheetRoute<void>
+    with KDesktopDialogStackMixin<void> {
+  KMenuRoute(
+    BuildContext context,
+    this.menu, {
+    super.stacked = false,
+    this.onRouteDisposed,
+  }) : _scheme = Theme.of(context).colorScheme,
+       _isDesktopSurface = FormFactor.of(context) == FormFactor.desktop,
+       super(
+         scheme: Theme.of(context).colorScheme,
+         builder: (context) => KModalEscScope(
+           child: kBuildBottomSheetContent(
+             context,
+             builder: (_) => menu,
+             fixedHeight: false,
+             draggable: true,
+             // Keep the last row above the gesture area even on phones reporting no inset.
+             bottomGap: KSpace.x6,
+             keyboardAware: false,
+           ),
+         ),
+         capturedThemes: InheritedTheme.capture(
+           from: context,
+           to: Navigator.of(context, rootNavigator: true).context,
+         ),
+         barrierLabel: MaterialLocalizations.of(context)
+             .modalBarrierDismissLabel,
+         barrierOnTapHint: MaterialLocalizations.of(
+           context,
+         ).scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
+         backgroundColor: KModal.sheetSurface(Theme.of(context).colorScheme),
+         shape: KModal.sheetShape,
+         clipBehavior: Clip.antiAlias,
+         constraints: const BoxConstraints(maxWidth: KLayout.sheet),
+         modalBarrierColor: KModalScrim.of(
+           Theme.of(context).colorScheme,
+           KModalScrim.light,
+         ),
+         useSafeArea: true,
+         isScrollControlled: true,
+         sheetAnimationStyle:
+             KMotion.routeAnimationStyle(context) ??
+             (FormFactor.of(context) == FormFactor.desktop
+                 ? const AnimationStyle(
+                     duration: KMotion.dialogIn,
+                     reverseDuration: KMotion.dialogIn,
+                   )
+                 : null),
+       );
 
   final Widget menu;
 
@@ -66,10 +72,33 @@ class KMenuRoute extends KStackedSheetRoute<void> {
   final VoidCallback? onRouteDisposed;
   final ColorScheme _scheme;
   FormFactor? _formFactor;
+  bool _isDesktopSurface;
   bool _restoreScheduled = false;
 
   @override
+  bool get isDesktopDialogSurface => _isDesktopSurface;
+
+  @override
+  void didChangePrevious(Route<dynamic>? previousRoute) {
+    super.didChangePrevious(previousRoute);
+    handleDialogDidChangePrevious(previousRoute);
+  }
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    handleDialogDidChangeNext(nextRoute);
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    handleDialogDidPopNext(nextRoute);
+  }
+
+  @override
   void dispose() {
+    handleDialogDispose();
     super.dispose();
     onRouteDisposed?.call();
   }
@@ -102,6 +131,13 @@ class KMenuRoute extends KStackedSheetRoute<void> {
         final formFactor = FormFactor.of(context);
         final previous = _formFactor;
         _formFactor = formFactor;
+        final isDesktop = formFactor == FormFactor.desktop;
+        if (_isDesktopSurface != isDesktop) {
+          _isDesktopSurface = isDesktop;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            notifyDesktopDialogSurfaceChanged();
+          });
+        }
         if (previous != null && previous != formFactor) {
           _restoreInterruptedDrag();
         }
@@ -112,10 +148,13 @@ class KMenuRoute extends KStackedSheetRoute<void> {
         final dialog = Semantics(
           scopesRoute: true,
           explicitChildNodes: true,
-          child: SafeArea(
-            child: capturedThemes!.wrap(
-              KModalEscScope(
-                child: KRowEdgesScope(edges: KRowEdges.inset, child: menu),
+          child: KDesktopDialogRecedeHost(
+            route: this,
+            child: SafeArea(
+              child: capturedThemes!.wrap(
+                KModalEscScope(
+                  child: KRowEdgesScope(edges: KRowEdges.inset, child: menu),
+                ),
               ),
             ),
           ),
@@ -133,18 +172,35 @@ class KMenuRoute extends KStackedSheetRoute<void> {
       if (FormFactor.of(context) == FormFactor.mobile) {
         return super.buildModalBarrier();
       }
-      final color = KModalScrim.of(_scheme, KModalScrim.dim);
-      return AnimatedModalBarrier(
-        color: animation!.drive(
-          ColorTween(
-            begin: color.withValues(alpha: 0),
-            end: color,
-          ).chain(CurveTween(curve: barrierCurve)),
-        ),
-        semanticsLabel: barrierLabel,
-        // Desktop outside clicks dismiss the whole menu, even with a submenu up.
-        onDismiss: () {
-          if (isCurrent) navigator!.pop();
+      return ListenableBuilder(
+        listenable: dialogVisualChange,
+        builder: (context, _) {
+          final alpha = hasDesktopDialogBelow
+              ? KModalScrim.none
+              : KModalScrim.dim;
+          final color = KModalScrim.of(_scheme, alpha);
+          if (alpha == 0) {
+            return ModalBarrier(
+              color: color,
+              semanticsLabel: barrierLabel,
+              onDismiss: () {
+                if (isCurrent) navigator!.pop();
+              },
+            );
+          }
+          return AnimatedModalBarrier(
+            color: animation!.drive(
+              ColorTween(
+                begin: color.withValues(alpha: 0),
+                end: color,
+              ).chain(CurveTween(curve: barrierCurve)),
+            ),
+            semanticsLabel: barrierLabel,
+            // Desktop outside clicks dismiss the whole menu, even with a submenu up.
+            onDismiss: () {
+              if (isCurrent) navigator!.pop();
+            },
+          );
         },
       );
     },
@@ -168,8 +224,6 @@ class KMenuSubSheetRoute extends KStackedSheetRoute<void> {
            child: kBuildBottomSheetContent(
              context,
              builder: builder,
-             // Stacked cap (window - topInset - 6 - 24) governs sub-sheets.
-             maxHeightFraction: 1,
              fixedHeight: false,
              draggable: true,
              bottomGap: KSpace.x6,

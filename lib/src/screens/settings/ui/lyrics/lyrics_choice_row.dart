@@ -7,10 +7,17 @@ import '../../../../platform/state/settings_providers.dart';
 /// One option of a [LyricsChoiceRow]: its name, an optional line under it and
 /// an optional icon (a picker whose options all have one shows icon rows).
 class LyricsChoice<T> {
-  const LyricsChoice(this.value, this.label, {this.subtitle, this.icon});
+  const LyricsChoice(
+    this.value,
+    this.label, {
+    this.subtitle,
+    this.icon,
+    this.enabled = true,
+  });
 
   final T value;
   final String label;
+  final bool enabled;
   final String? subtitle;
   final IconData? icon;
 }
@@ -23,15 +30,17 @@ class LyricsChoice<T> {
 class LyricsChoiceRow<T> extends ConsumerStatefulWidget {
   const LyricsChoiceRow({
     super.key,
-    required this.icon,
+    this.icon,
+    this.glyph,
     required this.title,
     required this.provider,
     required this.choices,
     this.caption,
     this.confirm,
-  });
+  }) : assert((icon == null) != (glyph == null));
 
-  final IconData icon;
+  final IconData? icon;
+  final String? glyph;
   final String title;
   final String? caption;
   final NotifierProvider<SettingNotifier<T>, T> provider;
@@ -59,17 +68,9 @@ class _LyricsChoiceRowState<T> extends ConsumerState<LyricsChoiceRow<T>> {
       title: Text(widget.title),
       header: caption == null
           ? null
-          : Padding(
-              padding: const EdgeInsets.fromLTRB(
-                KSpace.x4,
-                0,
-                KSpace.x4,
-                KSpace.x2,
-              ),
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-                child: Text(caption),
-              ),
+          : DefaultTextStyle.merge(
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              child: Text(caption),
             ),
       selected: current,
       confirm: widget.confirm,
@@ -77,6 +78,7 @@ class _LyricsChoiceRowState<T> extends ConsumerState<LyricsChoiceRow<T>> {
         for (final c in widget.choices)
           SelectionOption<T>(
             value: c.value,
+            enabled: c.enabled,
             title: Text(c.label),
             leading: c.icon == null ? null : Icon(c.icon),
             subtitle: c.subtitle == null ? null : Text(c.subtitle!),
@@ -93,6 +95,28 @@ class _LyricsChoiceRowState<T> extends ConsumerState<LyricsChoiceRow<T>> {
         .where((c) => c.value == current)
         .map((c) => c.label)
         .firstOrNull;
+    final glyph = widget.glyph;
+    if (glyph != null) {
+      return SetupRowFrame(
+        key: _anchor,
+        leading: ExcludeSemantics(
+          child: SizedBox(
+            width: KIconSize.md,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(glyph, style: Theme.of(context).textTheme.titleLarge),
+            ),
+          ),
+        ),
+        title: Text(widget.title),
+        subtitle: Text(name ?? ''),
+        trailing: Icon(
+          KIcons.chevronRight,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        onTap: () => _pick(current),
+      );
+    }
     return SetupValueRow(
       anchorKey: _anchor,
       icon: widget.icon,

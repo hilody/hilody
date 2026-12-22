@@ -3436,6 +3436,24 @@ abstract class AppLocalizations {
   /// **'ReplayGain'**
   String get libraryInfoReplayGain;
 
+  /// No description provided for @libraryInfoReplayGainTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Track {gain} dB'**
+  String libraryInfoReplayGainTrack(String gain);
+
+  /// No description provided for @libraryInfoReplayGainAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album {gain} dB'**
+  String libraryInfoReplayGainAlbum(String gain);
+
+  /// No description provided for @libraryInfoReplayGainR128.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} (R128)'**
+  String libraryInfoReplayGainR128(String value);
+
   /// No description provided for @libraryInfoMusicFolder.
   ///
   /// In en, this message translates to:
@@ -5195,6 +5213,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t save the file.'**
   String get playlistM3uExportFailed;
+
+  /// No description provided for @playlistDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard selection?'**
+  String get playlistDiscardTitle;
+
+  /// No description provided for @playlistDiscardKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep choosing'**
+  String get playlistDiscardKeep;
+
+  /// No description provided for @playlistDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get playlistDiscardConfirm;
 
   /// No description provided for @plScreensFavoritesLine.
   ///
@@ -8010,6 +8046,36 @@ abstract class AppLocalizations {
   /// **'Could not restore'**
   String get settingsLibraryRemovedRestoreFailed;
 
+  /// No description provided for @settingsDataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Data'**
+  String get settingsDataTitle;
+
+  /// No description provided for @settingsDataClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get settingsDataClear;
+
+  /// No description provided for @settingsDataCleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleared'**
+  String get settingsDataCleared;
+
+  /// No description provided for @settingsDataError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear data'**
+  String get settingsDataError;
+
+  /// No description provided for @settingsDataUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Size unavailable'**
+  String get settingsDataUnknown;
+
   /// No description provided for @sleepTimerHint.
   ///
   /// In en, this message translates to:
@@ -9957,7 +10023,7 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsSettingsRomanizeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Romaji, Pinyin, Furigana under Japanese, Chinese and Korean lyrics.'**
+  /// **'Romaji, Pinyin, Furigana for Japanese, Chinese and Korean lyrics.'**
   String get lyricsSettingsRomanizeDesc;
 
   /// No description provided for @lyricsSettingsKeepAwake.
@@ -12058,6 +12124,264 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Download'**
   String get lyricsReadingDictDownload;
+
+  /// No description provided for @lyricsReadingEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'On · {source}'**
+  String lyricsReadingEnabled(String source);
+
+  /// No description provided for @lyricsReadingOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get lyricsReadingOff;
+
+  /// No description provided for @lyricsReadingShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show transliteration'**
+  String get lyricsReadingShow;
+
+  /// No description provided for @lyricsReadingLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'By language'**
+  String get lyricsReadingLanguages;
+
+  /// No description provided for @lyricsReadingLanguagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to all songs. Change one song in Translate lyrics › Transliteration.'**
+  String get lyricsReadingLanguagesHint;
+
+  /// No description provided for @lyricsReadingChinese.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese'**
+  String get lyricsReadingChinese;
+
+  /// No description provided for @lyricsReadingJapaneseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Furigana is small kana above kanji. Romaji is a line in Latin letters below the lyrics.'**
+  String get lyricsReadingJapaneseHint;
+
+  /// No description provided for @lyricsReadingBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Furigana and Romaji'**
+  String get lyricsReadingBoth;
+
+  /// No description provided for @lyricsReadingFurigana.
+  ///
+  /// In en, this message translates to:
+  /// **'Furigana only'**
+  String get lyricsReadingFurigana;
+
+  /// No description provided for @lyricsReadingRomaji.
+  ///
+  /// In en, this message translates to:
+  /// **'Romaji only'**
+  String get lyricsReadingRomaji;
+
+  /// No description provided for @lyricsReadingNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No transliteration'**
+  String get lyricsReadingNone;
+
+  /// No description provided for @lyricsReadingPinyinUnder.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinyin below lyrics'**
+  String get lyricsReadingPinyinUnder;
+
+  /// No description provided for @lyricsReadingPinyinAbove.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinyin above characters'**
+  String get lyricsReadingPinyinAbove;
+
+  /// No description provided for @lyricsReadingPinyinBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Above characters and below lyrics'**
+  String get lyricsReadingPinyinBoth;
+
+  /// No description provided for @lyricsReadingRomaja.
+  ///
+  /// In en, this message translates to:
+  /// **'Romaja below lyrics'**
+  String get lyricsReadingRomaja;
+
+  /// No description provided for @lyricsReadingSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration text size'**
+  String get lyricsReadingSize;
+
+  /// No description provided for @lyricsReadingSizeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sizes the line below the lyrics and the small text above characters on the lyrics screen, Lyrics tab and lyrics card.'**
+  String get lyricsReadingSizeHint;
+
+  /// No description provided for @lyricsReadingSourceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get lyricsReadingSourceSection;
+
+  /// No description provided for @lyricsReadingSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration source'**
+  String get lyricsReadingSource;
+
+  /// No description provided for @lyricsReadingSourceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When generated on device, lyrics stay on your device.'**
+  String get lyricsReadingSourceHint;
+
+  /// No description provided for @lyricsReadingAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get lyricsReadingAuto;
+
+  /// No description provided for @lyricsReadingAutoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Use transliteration supplied with plugin lyrics, or generate it on device when missing'**
+  String get lyricsReadingAutoDesc;
+
+  /// No description provided for @lyricsReadingLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'On device only'**
+  String get lyricsReadingLocal;
+
+  /// No description provided for @lyricsReadingLocalDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Always generate on device, even when plugin lyrics include transliteration'**
+  String get lyricsReadingLocalDesc;
+
+  /// No description provided for @lyricsReadingAi.
+  ///
+  /// In en, this message translates to:
+  /// **'AI plugin'**
+  String get lyricsReadingAi;
+
+  /// No description provided for @lyricsReadingDicts.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device dictionaries'**
+  String get lyricsReadingDicts;
+
+  /// No description provided for @lyricsReadingDictHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese and Chinese characters need a one-time dictionary download for on-device transliteration. Korean and kana need no dictionary. Download one when Japanese or Chinese lyrics lack transliteration. Hilody prompts you once on the lyrics screen. If you dismiss it, download here when needed.'**
+  String get lyricsReadingDictHint;
+
+  /// No description provided for @lyricsReadingDictJa.
+  ///
+  /// In en, this message translates to:
+  /// **'Japanese dictionary'**
+  String get lyricsReadingDictJa;
+
+  /// No description provided for @lyricsReadingDictZh.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese dictionary'**
+  String get lyricsReadingDictZh;
+
+  /// No description provided for @lyricsReadingDictMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Not downloaded'**
+  String get lyricsReadingDictMissing;
+
+  /// No description provided for @lyricsReadingDictEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'about {size}'**
+  String lyricsReadingDictEstimate(String size);
+
+  /// No description provided for @lyricsReadingDictKana.
+  ///
+  /// In en, this message translates to:
+  /// **'only kana can be transliterated'**
+  String get lyricsReadingDictKana;
+
+  /// No description provided for @lyricsReadingDictChinese.
+  ///
+  /// In en, this message translates to:
+  /// **'Chinese lyrics have no transliteration'**
+  String get lyricsReadingDictChinese;
+
+  /// No description provided for @lyricsReadingDictBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading…'**
+  String get lyricsReadingDictBusy;
+
+  /// No description provided for @lyricsReadingDictReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloaded'**
+  String get lyricsReadingDictReady;
+
+  /// No description provided for @lyricsReadingDictError.
+  ///
+  /// In en, this message translates to:
+  /// **'Dictionary unavailable. Try downloading again.'**
+  String get lyricsReadingDictError;
+
+  /// No description provided for @lyricsReadingClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear saved transliterations'**
+  String get lyricsReadingClear;
+
+  /// No description provided for @lyricsReadingClearDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.'**
+  String get lyricsReadingClearDesc;
+
+  /// No description provided for @lyricsReadingClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear transliterations?'**
+  String get lyricsReadingClearTitle;
+
+  /// No description provided for @lyricsReadingClearMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.'**
+  String get lyricsReadingClearMessage;
+
+  /// No description provided for @lyricsDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard search results?'**
+  String get lyricsDiscardTitle;
+
+  /// No description provided for @lyricsDiscardKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay'**
+  String get lyricsDiscardKeep;
+
+  /// No description provided for @lyricsDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get lyricsDiscardConfirm;
 
   /// No description provided for @pluginsStoreTitle.
   ///

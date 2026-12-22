@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show TableUpdateQuery, Value, Variable;
+import 'package:drift/drift.dart' show TableUpdateQuery, Variable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/data/scan/scan_writer.dart';
@@ -14,9 +14,9 @@ import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import '../../database/support/test_db.dart';
 import 'support/scan_fixtures.dart';
 
-SnapshotWrite _snap(ScanFolder folder, String locator, TagRead read) =>
-    SnapshotWrite(
-      buildTrackRow(
+PendingSnapshotWrite _snap(ScanFolder folder, String locator, TagRead read) =>
+    PendingSnapshotWrite(
+      PendingTrackSnapshot.local(
         folder: folder,
         file: listed(locator),
         read: read,
@@ -24,21 +24,24 @@ SnapshotWrite _snap(ScanFolder folder, String locator, TagRead read) =>
       ),
     );
 
-SnapshotWrite _snapStored(ScanFolder folder, String locator, TagRead read) =>
-    SnapshotWrite(
-      buildTrackRow(
-        folder: folder,
-        file: listed(locator),
-        read: read,
-        now: scanNow,
-        stored: StoredTrackRow(
-          id: 1,
-          locator: locator,
-          status: 'present',
-          hasDetails: true,
-        ),
-      ),
-    );
+PendingSnapshotWrite _snapStored(
+  ScanFolder folder,
+  String locator,
+  TagRead read,
+) => PendingSnapshotWrite(
+  PendingTrackSnapshot.local(
+    folder: folder,
+    file: listed(locator),
+    read: read,
+    now: scanNow,
+    stored: StoredTrackRow(
+      id: 1,
+      locator: locator,
+      status: 'present',
+      hasDetails: true,
+    ),
+  ),
+);
 
 void main() {
   late AppDatabase db;
@@ -246,22 +249,19 @@ void main() {
     expect(d.lrcLocator, 'a.lrc');
   });
 
+  Future<PendingSnapshotWrite> failingRow() async {
+    await db.customStatement(
+      "CREATE TRIGGER reject_bad BEFORE INSERT ON tracks WHEN NEW.locator='bad.mp3' "
+      "BEGIN SELECT RAISE(ABORT, 'invalid row'); END",
+    );
+    return _snap(folder, 'bad.mp3', tagged('Bad'));
+  }
+
   test(
     'a failing row is isolated: the others are written, the bad one counted',
     () async {
-      // Two rows with the same locator but a clashing uid would be one row; a
-      // row that breaks a CHECK (language_detected 2) fails on its own.
       final good = _snap(folder, 'good.mp3', tagged('Good'));
-      final bad = SnapshotWrite(
-        BuiltTrack(
-          row: _snap(
-            folder,
-            'bad.mp3',
-            tagged('Bad'),
-          ).built.row.copyWith(languageDetected: const Value(2)),
-          names: const TrackNames({}),
-        ),
-      );
+      final bad = await failingRow();
       final out = await writeBatchSafely(db, folder.sourceId, [good, bad]);
       expect(out.failed, 1);
       expect(out.ids.length, 2);
@@ -289,30 +289,19 @@ void main() {
   );
 
   test('a programming error is rethrown, not retried', () async {
-    final bad = SnapshotWrite(
-      BuiltTrack(
-        row: _snap(
-          folder,
-          'a.mp3',
-          tagged('A'),
-        ).built.row.copyWith(titleSearch: const Value.absent()),
-        names: const TrackNames({}),
+    final bad = _snap(folder, 'a.mp3', tagged('A'));
+    await expectLater(
+      writeBatchSafely(
+        db,
+        folder.sourceId,
+        List.filled(writeBatchRows + 1, bad),
       ),
+      throwsArgumentError,
     );
-    expect(writeBatchSafely(db, folder.sourceId, [bad]), throwsArgumentError);
   });
 
   test('one bad row alone is a row failure, not a database failure', () async {
-    final bad = SnapshotWrite(
-      BuiltTrack(
-        row: _snap(
-          folder,
-          'bad.mp3',
-          tagged('Bad'),
-        ).built.row.copyWith(languageDetected: const Value(2)),
-        names: const TrackNames({}),
-      ),
-    );
+    final bad = await failingRow();
     final out = await writeBatchSafely(db, folder.sourceId, [bad]);
     expect(out.failed, 1);
     expect(out.systemic, isFalse);
@@ -320,7 +309,7 @@ void main() {
   });
 
   group('name lists', () {
-    SnapshotWrite snapNames(String locator, TagFields f) =>
+    PendingSnapshotWrite snapNames(String locator, TagFields f) =>
         _snap(folder, locator, tagged('x', fields: f));
 
     Future<List<String>> keysOf(String table, String col, int id) async {
@@ -473,16 +462,7 @@ void main() {
     });
 
     test('a failing batch leaves no child rows', () async {
-      final bad = SnapshotWrite(
-        BuiltTrack(
-          row: _snap(
-            folder,
-            'bad.mp3',
-            tagged('Bad'),
-          ).built.row.copyWith(languageDetected: const Value(2)),
-          names: const TrackNames({}),
-        ),
-      );
+      final bad = await failingRow();
       await expectLater(
         writeBatch(db, folder.sourceId, [
           snapNames('ok.mp3', const TagFields(title: 'O', genres: ['Rock'])),
@@ -530,7 +510,7 @@ void main() {
         final logged = openLoggedDb(log);
         addTearDown(logged.close);
         final f = await addScanFolder(logged);
-        SnapshotWrite one(String l, [String t = 'x']) => _snap(
+        PendingSnapshotWrite one(String l, [String t = 'x']) => _snap(
           f,
           l,
           tagged(

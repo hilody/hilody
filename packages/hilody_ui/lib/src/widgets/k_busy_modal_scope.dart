@@ -35,6 +35,12 @@ class KBusyModalScope extends StatefulWidget {
       context.dependOnInheritedWidgetOfExactType<_KBusyModalData>()?.isBusy ??
       false;
 
+  /// Like [of], but read now: true in the very frame [busy] turns true, before
+  /// the rebuild. For gesture and key handlers; subscribes nothing.
+  static bool isBusyNow(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_KBusyModalData>()?.state._locked ??
+      false;
+
   @override
   State<KBusyModalScope> createState() => _KBusyModalScopeState();
 }
@@ -101,7 +107,11 @@ class _KBusyModalScopeState extends State<KBusyModalScope> {
   @override
   Widget build(BuildContext context) {
     final locked = _locked;
-    Widget body = _KBusyModalData(isBusy: locked, child: widget.child);
+    Widget body = _KBusyModalData(
+      state: this,
+      isBusy: locked,
+      child: widget.child,
+    );
     if (widget.blockDrag) {
       // Keep NotificationListener and GestureDetector mounted across busy
       // flips so child state is preserved; with null callbacks GestureDetector
@@ -138,7 +148,13 @@ class _BusyPopEntry extends PopEntry<Object?> {
 }
 
 class _KBusyModalData extends InheritedWidget {
-  const _KBusyModalData({required this.isBusy, required super.child});
+  const _KBusyModalData({
+    required this.state,
+    required this.isBusy,
+    required super.child,
+  });
+
+  final _KBusyModalScopeState state;
 
   final bool isBusy;
 

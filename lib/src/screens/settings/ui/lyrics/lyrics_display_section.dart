@@ -1,19 +1,24 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/lyrics_display_prefs.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
+import '../../../../lyrics/state/reading/reading_settings.dart';
+import '../../settings_routes.dart';
 import '../soon_row.dart';
 import 'lyrics_choice_row.dart';
+import 'reading_settings_page.dart';
 
-/// "Hiển thị lời": four live pickers, then the rows that wait for plugins or
-/// the engine.
-class LyricsDisplaySection extends StatelessWidget {
+/// "Hiển thị lời": four pickers, the transliteration page and
+/// the mobile keep-awake placeholder.
+class LyricsDisplaySection extends ConsumerWidget {
   const LyricsDisplaySection({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final mobile = FormFactor.of(context) != FormFactor.desktop;
     final dflt = l10n.lyricsSettingsDefault;
@@ -78,10 +83,17 @@ class LyricsDisplaySection extends StatelessWidget {
             LyricsChoice(LyricsDim.off, l10n.lyricsSettingsDimOff),
           ],
         ),
-        SoonRow(
+        SetupValueRow(
           icon: KIcons.languages,
           title: Text(l10n.lyricsSettingsRomanize),
-          desc: l10n.lyricsSettingsRomanizeDesc,
+          value: Text(
+            ref.watch(readingEnabledProvider)
+                ? l10n.lyricsReadingEnabled(
+                    readingSourceName(l10n, ref.watch(readingSourceProvider)),
+                  )
+                : l10n.lyricsReadingOff,
+          ),
+          onTap: () => context.push(SettingsPaths.reading),
         ),
         if (mobile)
           SoonRow(

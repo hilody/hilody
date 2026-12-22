@@ -180,12 +180,14 @@ List<KMenuAction> _actionBar(
       icon: KIcons.playlistPlay,
       label: l10n.libraryMenuBarNext,
       tooltip: l10n.libraryMenuPlayNext,
+      disabledReason: bar.playNextDisabledReason,
       onPressed: bar.playNext ?? () => runner.playNext(bar.queueIds),
     ),
     KMenuAction(
       icon: KIcons.queueMusic,
       label: l10n.libraryMenuBarQueueEnd,
       tooltip: l10n.libraryMenuAddToQueueEnd,
+      disabledReason: bar.enqueueDisabledReason,
       onPressed: bar.enqueue ?? () => runner.enqueue(bar.queueIds),
     ),
     favoriteSlot(),
@@ -194,9 +196,18 @@ List<KMenuAction> _actionBar(
       label: l10n.libraryMenuBarPlaylist,
       tooltip: l10n.libraryMenuAddToPlaylist,
       disabledReason: bar.playlistDisabledReason,
-      onPressed: bar.playlistAction == null
-          ? () {}
-          : () => runner.run(bar.playlistAction!),
+      onRunOver: switch (bar.playlistAction) {
+        final AddToPlaylistAction add => () => runner.runAddToPlaylistOver(
+          add.request,
+        ),
+        final RunOverAction over => () => runner.runOver(over),
+        _ => null,
+      },
+      onPressed: switch (bar.playlistAction) {
+        AddToPlaylistAction() || RunOverAction() => null,
+        null => bar.playlistDisabledReason == null ? () {} : null,
+        final action => () => runner.run(action),
+      },
     ),
     if (isSong)
       KMenuAction(
@@ -294,10 +305,19 @@ KMenuRow _row(
             dimension: 40,
             radius: BorderRadius.circular(8),
           ),
-    onTap: action == null || action is RunOverAction
+    onTap:
+        action == null ||
+            action is RunOverAction ||
+            action is AddToPlaylistAction
         ? null
         : () => runner.run(action),
-    onRunOver: action is RunOverAction ? () => runner.runOver(action) : null,
+    onRunOver: switch (action) {
+      RunOverAction() => () => runner.runOver(action),
+      AddToPlaylistAction(:final request) => () => runner.runAddToPlaylistOver(
+        request,
+      ),
+      _ => null,
+    },
     opens: pageOf(item.page),
     chips: [
       for (final chip in item.chips)

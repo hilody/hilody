@@ -17,7 +17,7 @@ typedef KFolderPickerFrameBuilder = Widget Function(
 );
 
 /// Opens a picker of your own in the sheet frame of [showKFolderPicker]: a
-/// bottom sheet on [FormFactor.mobile] (at most 85 % of the window) and a
+/// bottom sheet on [FormFactor.mobile] and a
 /// centred dialog on [FormFactor.desktop] (at most 80 % of the window), as
 /// tall as its content, with its own SnackBar messenger. A SnackBar shown while
 /// the sheet is open rests on top of the footer, over the list, and takes
@@ -57,7 +57,7 @@ Future<String?> showKFolderPickerFrame(
         )
       : await kShowBottomSheet<String>(
           context,
-          maxHeightFraction: _sheetMaxHeight,
+          keepHeight: true,
           builder: body,
         );
   final written = await pending.write;
@@ -66,7 +66,6 @@ Future<String?> showKFolderPickerFrame(
   return closed ?? written;
 }
 
-const double _sheetMaxHeight = 0.85;
 const double _dialogMaxHeight = 0.8;
 
 /// The write of the last choice: the id when the sheet was meant to close, and

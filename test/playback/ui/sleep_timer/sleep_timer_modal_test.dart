@@ -33,6 +33,12 @@ void main() {
       expect(host.timer.state.active, isTrue);
     });
 
+    testWidgets('M3 timer uses full height at 200 percent', (tester) async {
+      await pumpSleepModal(tester, size: const Size(360, 640), textScale: 2);
+      await openSleepModal(tester);
+      expect(tester.getSize(find.byType(BottomSheet)).height, 608);
+    });
+
     testWidgets('a phone gets a bottom sheet', (tester) async {
       await pumpSleepModal(tester);
       await openSleepModal(tester);
@@ -69,16 +75,20 @@ void main() {
     testWidgets(
       'the timer ending does not close the tiles or the custom screen',
       (tester) async {
-        final host = await pumpSleepModal(tester, initial: runningMinutes());
+        final host = await pumpSleepModal(
+          tester,
+          initial: runningEndOf(SleepTimerMode.endOfQueue),
+        );
         await openSleepModal(tester);
         await tapVisible(tester, find.text('Đổi…'));
+        await tapVisible(tester, find.text('Tuỳ chỉnh…'));
         host.timer.set(const SleepTimerState.off());
         await tester.pumpAndSettle();
         expect(find.text('Tuỳ chỉnh'), findsOneWidget);
         expect(find.textContaining('Đang chạy'), findsNothing);
-        await tapVisible(tester, backButton);
+        await tapVisible(tester, backButton.last);
         expect(find.text('Chạm một mục là bắt đầu ngay.'), findsOneWidget);
-        expect(host.pops.pops, 0);
+        expect(host.pops.pops, 1);
         expect(host.announced, isEmpty);
       },
     );
@@ -201,7 +211,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tapVisible(tester, find.textContaining('Đang chạy'));
+        await tapVisible(
+          tester,
+          find.descendant(
+            of: find.byType(KChip),
+            matching: find.textContaining('Đang chạy'),
+          ),
+        );
         expect(tester.takeException(), isNull);
         host.timer.set(runningTracks());
         await tester.pumpAndSettle();

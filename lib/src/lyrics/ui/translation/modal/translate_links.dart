@@ -23,7 +23,8 @@ void openFromTranslateModal(
   String location,
 ) {
   final panel = ref.read(nowPlayingPanelProvider.notifier);
-  if (!control.closeAll()) return;
+  if (!control.closeAll(closeParent: true)) return;
+  control.beforeNavigate?.call();
   panel.close();
   router.go(location);
 }

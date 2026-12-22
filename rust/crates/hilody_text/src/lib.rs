@@ -5,6 +5,7 @@
 //! `RubySpan` and `ReadingSegment` models.
 
 pub mod cancel;
+pub mod ja;
 pub mod kana;
 pub mod ko;
 pub mod utf16;
@@ -51,23 +52,29 @@ pub struct LineReadingOut {
     pub segments: Vec<SegmentOut>,
 }
 
+/// Snapshot of one batch. Only a loaded Japanese engine uses a dictionary.
+#[derive(Debug, PartialEq, Eq)]
+pub struct ReadingBatch {
+    pub lines: Vec<Option<LineReadingOut>>,
+    pub used_dictionary: bool,
+}
+
+const MAX_LINE_BYTES: usize = 4096;
+
 /// Produces transliteration readings for each line in `texts` for `lang`.
 ///
 /// Checks `cancel` between lines; once cancelled, remaining lines are left as
 /// `None` without processing them. A failure or unexpected panic while reading
 /// a single line yields `None` for that line rather than aborting the batch.
-pub fn read_lines(texts: &[String], lang: Lang, cancel: &Cancel) -> Vec<Option<LineReadingOut>> {
-    read_lines_with(texts, cancel, |line| read_line(line, lang))
-}
-
-fn read_line(line: &str, lang: Lang) -> Option<LineReadingOut> {
-    if line.trim().is_empty() {
-        return None;
-    }
-    match lang {
-        Lang::Ko => ko::romanize_line(line),
-        // Japanese (lindera) lands in Phase 2b; Chinese in Phase 2c.
-        Lang::Ja | Lang::Zh => None,
+pub fn read_lines(texts: &[String], lang: Lang, cancel: &Cancel) -> ReadingBatch {
+    let lines = match lang {
+        Lang::Ja => return ja::read_lines(texts, cancel),
+        Lang::Ko => read_lines_with(texts, cancel, ko::romanize_line),
+        Lang::Zh => read_lines_with(texts, cancel, |_| None),
+    };
+    ReadingBatch {
+        lines,
+        used_dictionary: false,
     }
 }
 
@@ -85,12 +92,25 @@ where
             out.resize(texts.len(), None);
             break;
         }
+        if line.len() > MAX_LINE_BYTES {
+            out.push(None);
+            continue;
+        }
         let reading = catch_unwind(AssertUnwindSafe(|| read_one(line)))
             .ok()
             .flatten();
         out.push(reading);
+        #[cfg(test)]
+        if let Some(hook) = AFTER_LINE.take() {
+            hook();
+        }
     }
     out
+}
+
+#[cfg(test)]
+thread_local! {
+    static AFTER_LINE: std::cell::Cell<Option<Box<dyn FnOnce()>>> = const { std::cell::Cell::new(None) };
 }
 
 #[cfg(test)]
@@ -100,9 +120,25 @@ mod tests {
     #[test]
     fn read_lines_preserves_batch_length() {
         let texts = vec!["hello".to_string(), "".to_string(), "사랑해".to_string()];
-        let out = read_lines(&texts, Lang::Ja, &Cancel::new());
+        let out = read_lines(&texts, Lang::Ja, &Cancel::new()).lines;
         assert_eq!(out.len(), 3);
         assert!(out.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn line_limit_preserves_neighbors_and_counts_utf8_bytes() {
+        let line = "あ".repeat(1365);
+        let texts = [
+            line.clone(),
+            format!("{line}a"),
+            format!("{line}ab"),
+            "あ".into(),
+        ];
+        let batch = read_lines(&texts, Lang::Ja, &Cancel::new());
+        assert_eq!(
+            batch.lines.iter().map(Option::is_some).collect::<Vec<_>>(),
+            [true, true, false, true]
+        );
     }
 
     #[test]

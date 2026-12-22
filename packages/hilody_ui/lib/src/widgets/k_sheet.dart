@@ -4,6 +4,15 @@ import 'package:material_ui/material_ui.dart';
 import '../layout/form_factor.dart';
 import '../tokens/k_layout.dart';
 import 'k_modal_surface.dart';
+import 'k_sheet_stack.dart';
+
+/// Whether [context] sits inside an open mobile bottom-sheet route
+/// ([KStackedSheetRoute] on [FormFactor.mobile]). Callers opening another
+/// sheet or menu from inside a sheet (such as the chat queue sheet) can use
+/// this to stack over the parent sheet automatically.
+bool kRouteIsSheet(BuildContext context) =>
+    FormFactor.of(context) == FormFactor.mobile &&
+    ModalRoute.of(context) is KStackedSheetRoute<dynamic>;
 
 /// Modal container: bottom sheet on [FormFactor.mobile], centred dialog card on
 /// [FormFactor.desktop].
@@ -15,6 +24,9 @@ import 'k_modal_surface.dart';
 /// dialog card (defaults to [KLayout.sheet]), and [desktopMaxHeight] caps its
 /// height when given; otherwise [maxHeightFraction] (defaults to 0.85) acts as
 /// the loose height cap.
+/// Enable [keepHeight] for a mobile sheet that navigates in place. Shorter
+/// pages retain the previous height until the window changes size. The body
+/// receives that minimum height and should pin its footer to its bottom edge.
 /// Rows inside follow the surface: [KRowEdges.fullBleed] in the sheet,
 /// [KRowEdges.inset] in the dialog (see [KRowEdgesScope]).
 /// [useRootNavigator] (default true) shows it above every nested navigator, so
@@ -28,11 +40,7 @@ import 'k_modal_surface.dart';
 /// When [stacked] is true on [FormFactor.mobile], this sheet opens as a stacked
 /// child over an open parent sheet: its barrier is transparent (still
 /// dismissible), its height leaves room for the parent's peek strip, and the
-/// parent recedes behind it. When [replace] is given, this modal animates in
-/// via `Navigator.pushReplacement` (instant under reduced motion) to replace
-/// that exact route without un-receding the parent; if [replace] is no longer
-/// active and current on the target navigator, this is a no-op returning
-/// `Future.value(null)` (indistinguishable from a user dismissal).
+/// parent recedes behind it.
 Future<T?> showKSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -41,11 +49,12 @@ Future<T?> showKSheet<T>(
   double maxWidth = KLayout.sheet,
   double? desktopMaxHeight,
   bool fixedHeight = false,
+  bool keepHeight = false,
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
   bool stacked = false,
-  Route<dynamic>? replace,
+  ValueChanged<ModalRoute<dynamic>>? onRoutePushed,
 }) {
   if (FormFactor.of(context) == FormFactor.desktop) {
     return kShowDialogCard<T>(
@@ -57,7 +66,7 @@ Future<T?> showKSheet<T>(
       maxHeightFraction: desktopMaxHeight == null ? maxHeightFraction : null,
       returnFocus: returnFocus,
       busy: busy,
-      replace: replace,
+      onRoutePushed: onRoutePushed,
     );
   }
   return kShowBottomSheet<T>(
@@ -66,10 +75,11 @@ Future<T?> showKSheet<T>(
     useRootNavigator: useRootNavigator,
     maxHeightFraction: maxHeightFraction,
     fixedHeight: fixedHeight,
+    keepHeight: keepHeight,
     draggable: draggable,
     returnFocus: returnFocus,
     busy: busy,
     stacked: stacked,
-    replace: replace,
+    onRoutePushed: onRoutePushed,
   );
 }

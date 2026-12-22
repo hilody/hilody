@@ -85,8 +85,8 @@ class KGridCard extends StatelessWidget {
   /// A multi-select is active: unselected covers show the ring.
   final bool selecting;
 
-  /// Unavailable item (an online song whose source cannot play now): the whole
-  /// card is dimmed, still tappable.
+  /// Unavailable item (an online song whose source cannot play now): the
+  /// cover fades and the text takes the disabled ink, still tappable.
   final bool dimmed;
 
   /// The item cannot play and will not until the user acts (its plugin was
@@ -221,13 +221,18 @@ class KGridCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final brightness = Theme.of(context).brightness;
     const shape = RoundedRectangleBorder(borderRadius: _filledRadius);
+    final dim = dimmed || broken;
     // Same colours as a song row in the same state.
     final ink = current
         ? scheme.onPrimaryContainer
+        : dim
+        ? KRowColors.disabledTitle(scheme, brightness, selected: selected)
         : selected
         ? KRowColors.onSelected(scheme, brightness)
         : scheme.onSurface;
-    final soft = current || selected
+    final soft = dim && !current
+        ? KRowColors.disabledSubtitle(scheme, brightness, selected: selected)
+        : current || selected
         ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
         : scheme.onSurfaceVariant;
     final detail = this.detail;
@@ -260,7 +265,15 @@ class KGridCard extends StatelessWidget {
                     dimension: side,
                     child: Stack(
                       children: [
-                        Positioned.fill(child: coverBuilder(context, side)),
+                        Positioned.fill(
+                          child: AnimatedOpacity(
+                            opacity: dim ? .5 : 1,
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : KMotion.fast,
+                            child: coverBuilder(context, side),
+                          ),
+                        ),
                         if (selected || selecting)
                           Positioned.fill(
                             child: KMediaCardCoverCheck(
@@ -274,12 +287,15 @@ class KGridCard extends StatelessWidget {
                           PositionedDirectional(
                             end: _badgeInset,
                             bottom: _badgeInset,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: scheme.surface.withValues(alpha: 0.78),
+                            child: Opacity(
+                              opacity: dim ? .5 : 1,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: scheme.surface.withValues(alpha: 0.78),
+                                ),
+                                child: badge,
                               ),
-                              child: badge,
                             ),
                           ),
                       ],
@@ -334,15 +350,7 @@ class KGridCard extends StatelessWidget {
             ),
             child: card,
           );
-    // Always wrapped, so the card fades when it becomes unavailable instead of
-    // mounting again at the dimmed value.
-    return AnimatedOpacity(
-      opacity: dimmed || broken ? 0.5 : 1,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : KMotion.fast,
-      child: shown,
-    );
+    return shown;
   }
 
   /// One text line, exactly `fontSize * height` tall: a fallback font (CJK

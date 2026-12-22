@@ -602,5 +602,90 @@ void main() {
         await second;
       },
     );
+
+    testWidgets(
+      'P1: closing a parent sheet while presentMenuPage is loading cancels the stacked menu and fires cleanup/onMenuDisposed',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final load = Completer<void>();
+        var cleaned = false;
+        var disposed = false;
+        late BuildContext sheetContext;
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              theme: buildHilodyTheme(brightness: Brightness.light),
+              locale: const Locale('en'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: Builder(
+                  builder: (ctx) => TextButton(
+                    onPressed: () {
+                      unawaited(
+                        showKSheet<void>(
+                          ctx,
+                          builder: (sCtx) {
+                            sheetContext = sCtx;
+                            return const SizedBox(
+                              height: 200,
+                              child: Center(child: Text('Queue sheet')),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                    child: const Text('open-sheet'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('open-sheet'));
+        await tester.pumpAndSettle();
+        expect(find.text('Queue sheet'), findsOneWidget);
+
+        var done = false;
+        unawaited(
+          presentMenuPage(
+            sheetContext,
+            (c, root) async {
+              await load.future;
+              final runner = MenuActionRunner(c, root);
+              final page = KMenuPage(
+                header: const Text('Orphan menu'),
+                groups: const [],
+              );
+              return (page, runner);
+            },
+            cleanup: () => cleaned = true,
+            onMenuDisposed: () => disposed = true,
+          ).whenComplete(() => done = true),
+        );
+
+        // Close the parent sheet while presentMenuPage is still loading.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Queue sheet'), findsNothing);
+
+        load.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Orphan menu'), findsNothing);
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(done, isTrue);
+        expect(cleaned, isTrue);
+        expect(disposed, isTrue);
+      },
+    );
   });
 }

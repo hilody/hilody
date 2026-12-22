@@ -1,10 +1,14 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:material_ui/material_ui.dart';
 
+import '../tokens/k_layout.dart';
 import '../tokens/k_space.dart';
 import 'collections/k_filter_field.dart';
 import 'k_busy_modal_scope.dart';
 import 'k_gap.dart';
 import 'k_modal_close_once.dart';
+import 'k_row_edges.dart';
+import 'k_sheet_discard_guard.dart';
 import 'multi_selection_model.dart';
 import 'multi_selection_parts.dart';
 import 'multi_selection_rows.dart';
@@ -51,9 +55,9 @@ class MultiSelectionBody<T> extends StatefulWidget {
     this.confirmTimeout,
     this.canConfirm,
     this.onBusyChanged,
-    this.fillHeight = false,
     this.footerBorder = false,
     this.dense = false,
+    this.askDiscard,
   }) : assert(
          onChanged != null || (confirmLabel != null && cancelLabel != null),
          'confirmLabel and cancelLabel are required unless onChanged is set',
@@ -103,15 +107,15 @@ class MultiSelectionBody<T> extends StatefulWidget {
   /// so drags, Back, Esc and scrim taps are locked while saving.
   final ValueChanged<bool>? onBusyChanged;
 
-  /// The rows take all the height they are given (a fixed-height sheet);
-  /// otherwise the body is as tall as its content.
-  final bool fillHeight;
-
   /// Draws a line above the footer.
   final bool footerBorder;
 
   /// Dense rows (40 dp), as in dropdowns: for panels anchored to a row.
   final bool dense;
+
+  /// Asked before a drag closes the sheet on a changed choice; true drops it.
+  /// Null closes at once. Not used in live mode.
+  final Future<bool> Function(BuildContext context)? askDiscard;
 
   @override
   State<MultiSelectionBody<T>> createState() => _MultiSelectionBodyState<T>();
@@ -120,8 +124,7 @@ class MultiSelectionBody<T> extends StatefulWidget {
 class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
     with KModalCloseOnce<MultiSelectionBody<T>> {
   /// Below this height (e.g. a landscape sheet with the soft keyboard up) the
-  /// fixed header, filter and footer would exceed the viewport, so they scroll
-  /// with the rows instead of overflowing.
+  /// header and filter scroll with the rows to make room for the footer.
   static const double _minPinnedHeight = 240;
 
   late final Set<T> _chosen = {...widget.initial};
@@ -132,6 +135,7 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
   String _query = '';
   bool _busy = false;
   bool _actionRunning = false;
+  bool _created = false;
 
   void _setBusy(bool value) {
     if (_busy == value) return;
@@ -210,12 +214,22 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
     }
     if (!mounted || created == null) return;
     final option = created;
+    _created = true;
+    final before = {..._view().picks};
     setState(() {
       if (!_view().allRows.any((o) => o.value == option.value)) {
         _added.insert(0, option);
       }
       _chosen.add(option.value);
     });
+    if (widget.onChanged != null) {
+      final after = {..._view().picks};
+      final changed =
+          before.length != after.length ||
+          !before.containsAll(after) ||
+          !after.containsAll(before);
+      if (changed) widget.onChanged!(after);
+    }
   }
 
   Future<void> _confirm() async {
@@ -321,47 +335,74 @@ class _MultiSelectionBodyState<T> extends State<MultiSelectionBody<T>>
               ),
             ],
           );
-    return PopScope(
+    final body = PopScope(
       canPop: !modalBusy,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          if (constraints.maxHeight < _minPinnedHeight) {
-            return CustomScrollView(
-              shrinkWrap: !widget.fillHeight,
-              slivers: [
-                SliverToBoxAdapter(child: header),
-                if (filterField != null) SliverToBoxAdapter(child: filterField),
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
-                  sliver: SliverList.separated(
-                    itemCount: view.entries.length,
-                    separatorBuilder: buildSeparator,
-                    itemBuilder: buildRow,
-                  ),
-                ),
-                if (footer != null) SliverToBoxAdapter(child: footer),
-              ],
-            );
-          }
-          final rows = ListView.separated(
-            shrinkWrap: !widget.fillHeight,
-            padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
-            itemCount: view.entries.length,
-            separatorBuilder: buildSeparator,
-            itemBuilder: buildRow,
-          );
+          final compact = constraints.maxHeight < _minPinnedHeight;
+          final scrollFooter =
+              compact &&
+              (!kHostIsSheet(context) ||
+                  constraints.maxHeight < KLayout.minTarget * 2);
+          const padding = EdgeInsets.symmetric(vertical: KSpace.x2);
+          final content = compact
+              ? CustomScrollView(
+                  shrinkWrap: true,
+                  slivers: [
+                    SliverToBoxAdapter(child: header),
+                    if (filterField != null)
+                      SliverToBoxAdapter(child: filterField),
+                    SliverPadding(
+                      padding: padding,
+                      sliver: SliverList.separated(
+                        itemCount: view.entries.length,
+                        separatorBuilder: buildSeparator,
+                        itemBuilder: buildRow,
+                      ),
+                    ),
+                    if (scrollFooter && footer != null)
+                      SliverToBoxAdapter(child: footer),
+                  ],
+                )
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    ?filterField,
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        padding: padding,
+                        itemCount: view.entries.length,
+                        separatorBuilder: buildSeparator,
+                        itemBuilder: buildRow,
+                      ),
+                    ),
+                  ],
+                );
+          if (footer == null || scrollFooter) return content;
+          // keepHeight can leave spare space after filtering. Keep that
+          // space below the last row and above the buttons.
           return Column(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              header,
-              ?filterField,
-              widget.fillHeight ? Expanded(child: rows) : Flexible(child: rows),
-              ?footer,
+              Flexible(child: content),
+              footer,
             ],
           );
         },
       ),
+    );
+    return KSheetDiscardGuard(
+      needed:
+          widget.onChanged == null &&
+          widget.askDiscard != null &&
+          (_created || !setEquals(_chosen, widget.initial)),
+      ask: () => widget.askDiscard!(context),
+      child: body,
     );
   }
 }

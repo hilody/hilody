@@ -26,6 +26,7 @@ import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/cloud/remote_revision.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/state/cloud/browse/cloud_browse_lookup.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart'
     show SourceError, SourceErrorKind, StorageProvider, cloudStorageProvider;
@@ -2922,6 +2923,82 @@ void main() {
       expect(fetchedCovers, hasLength(maxBrowseEnsureCoverImports));
       expect(fetchedCovers, contains('Many/cover-17.jpg'));
       expect((await trackById(ids[17].value)).coverKey, isNotNull);
+    });
+
+    test('Subsonic ensureTrack skips ReplayGain backfill when revision mismatches and preserves other keys when matching', () async {
+      final ids = await writer.ensureTrack(subsonicUid, [
+        const CloudSongItem(
+          accountUid: subsonicUid,
+          locator: 'rg-track',
+          relPath: '',
+          revision: 'rev-current',
+          serverTags: CloudSongTags(title: 'Song'),
+        ),
+      ]);
+      final trackId = ids.single.value;
+
+      // Stale cache item with a different revision must not backfill RG.
+      await writer.ensureTrack(subsonicUid, [
+        const CloudSongItem(
+          accountUid: subsonicUid,
+          locator: 'rg-track',
+          relPath: '',
+          revision: 'rev-stale',
+          serverTags: CloudSongTags(title: 'Song', rgTrackGain: -7.0),
+        ),
+      ]);
+      var detail = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(trackId))).getSingleOrNull();
+      expect(detail?.extraTags, isNull);
+
+      // Compact browse item with null revision must also not backfill onto a
+      // fingerprinted row.
+      await writer.ensureTrack(subsonicUid, [
+        const CloudSongItem(
+          accountUid: subsonicUid,
+          locator: 'rg-track',
+          relPath: '',
+          revision: null,
+          serverTags: CloudSongTags(title: 'Song', rgTrackGain: -7.0),
+        ),
+      ]);
+      detail = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(trackId))).getSingleOrNull();
+      expect(detail?.extraTags, isNull);
+
+      // Matching revision merges RG into an existing extra_tags blob without
+      // losing description.
+      await upsertTrackDetails(
+        db,
+        TrackDetailsCompanion(
+          trackId: Value(trackId),
+          extraTags: Value(encodeExtraTags(description: 'Keep me')),
+        ),
+      );
+      await writer.ensureTrack(subsonicUid, [
+        const CloudSongItem(
+          accountUid: subsonicUid,
+          locator: 'rg-track',
+          relPath: '',
+          revision: 'rev-current',
+          serverTags: CloudSongTags(
+            title: 'Song',
+            rgTrackGain: -6.5,
+            rgAlbumGain: -6.0,
+          ),
+        ),
+      ]);
+      detail = await (db.select(
+        db.trackDetails,
+      )..where((d) => d.trackId.equals(trackId))).getSingleOrNull();
+      final decoded = decodeExtraTags(detail?.extraTags);
+      expect(decoded.description, 'Keep me');
+      expect(decoded.rgTrackGain, -6.5);
+      expect(decoded.rgTrackKind, ReplayGainKind.rg);
+      expect(decoded.rgAlbumGain, -6.0);
+      expect(decoded.rgAlbumKind, ReplayGainKind.rg);
     });
   });
 }

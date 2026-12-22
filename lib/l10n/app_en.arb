@@ -1468,6 +1468,30 @@
   "libraryInfoCodec": "Codec",
   "libraryInfoChannels": "Channels",
   "libraryInfoReplayGain": "ReplayGain",
+  "libraryInfoReplayGainTrack": "Track {gain} dB",
+  "@libraryInfoReplayGainTrack": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainAlbum": "Album {gain} dB",
+  "@libraryInfoReplayGainAlbum": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainR128": "{value} (R128)",
+  "@libraryInfoReplayGainR128": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoMusicFolder": "Music folder",
   "libraryInfoModified": "File modified",
   "libraryInfoAdded": "Added",
@@ -2719,6 +2743,9 @@
     }
   },
   "playlistM3uExportFailed": "Couldn't save the file.",
+  "playlistDiscardTitle": "Discard selection?",
+  "playlistDiscardKeep": "Keep choosing",
+  "playlistDiscardConfirm": "Discard",
   "plScreensFavoritesLine": "Songs you tapped",
   "plScreensFavoritesLineSemantics": "Songs you liked",
   "plScreensDeleted": "Deleted “{name}”",
@@ -3982,6 +4009,11 @@
   },
   "settingsLibraryRemovedRestoredAll": "Restored all songs",
   "settingsLibraryRemovedRestoreFailed": "Could not restore",
+  "settingsDataTitle": "Data",
+  "settingsDataClear": "Clear",
+  "settingsDataCleared": "Cleared",
+  "settingsDataError": "Could not clear data",
+  "settingsDataUnknown": "Size unavailable",
   "sleepTimerHint": "Tap an item to start right away.",
   "sleepTimerCancel": "Cancel",
   "sleepTimerSectionDuration": "After a while",
@@ -4965,7 +4997,7 @@
   "lyricsSettingsDimStrong": "Strongly dimmed",
   "lyricsSettingsDimOff": "Off",
   "lyricsSettingsRomanize": "Transliteration",
-  "lyricsSettingsRomanizeDesc": "Romaji, Pinyin, Furigana under Japanese, Chinese and Korean lyrics.",
+  "lyricsSettingsRomanizeDesc": "Romaji, Pinyin, Furigana for Japanese, Chinese and Korean lyrics.",
   "lyricsSettingsKeepAwake": "Keep the screen on",
   "lyricsSettingsKeepAwakeDesc": "The screen stays on while the lyrics screen is open.",
   "lyricsSettingsAutoFind": "Find lyrics for songs without any",
@@ -6088,6 +6120,63 @@
   "lyricsReadingDictNoticeZh": "Chinese characters have no reading yet: Chinese dictionary not downloaded",
   "lyricsReadingDictDismiss": "Dismiss",
   "lyricsReadingDictDownload": "Download",
+  "lyricsReadingEnabled": "On · {source}",
+  "@lyricsReadingEnabled": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingOff": "Off",
+  "lyricsReadingShow": "Show transliteration",
+  "lyricsReadingLanguages": "By language",
+  "lyricsReadingLanguagesHint": "Applies to all songs. Change one song in Translate lyrics › Transliteration.",
+  "lyricsReadingChinese": "Chinese",
+  "lyricsReadingJapaneseHint": "Furigana is small kana above kanji. Romaji is a line in Latin letters below the lyrics.",
+  "lyricsReadingBoth": "Furigana and Romaji",
+  "lyricsReadingFurigana": "Furigana only",
+  "lyricsReadingRomaji": "Romaji only",
+  "lyricsReadingNone": "No transliteration",
+  "lyricsReadingPinyinUnder": "Pinyin below lyrics",
+  "lyricsReadingPinyinAbove": "Pinyin above characters",
+  "lyricsReadingPinyinBoth": "Above characters and below lyrics",
+  "lyricsReadingRomaja": "Romaja below lyrics",
+  "lyricsReadingSize": "Transliteration text size",
+  "lyricsReadingSizeHint": "Sizes the line below the lyrics and the small text above characters on the lyrics screen, Lyrics tab and lyrics card.",
+  "lyricsReadingSourceSection": "Source",
+  "lyricsReadingSource": "Transliteration source",
+  "lyricsReadingSourceHint": "When generated on device, lyrics stay on your device.",
+  "lyricsReadingAuto": "Automatic",
+  "lyricsReadingAutoDesc": "Use transliteration supplied with plugin lyrics, or generate it on device when missing",
+  "lyricsReadingLocal": "On device only",
+  "lyricsReadingLocalDesc": "Always generate on device, even when plugin lyrics include transliteration",
+  "lyricsReadingAi": "AI plugin",
+  "lyricsReadingDicts": "On-device dictionaries",
+  "lyricsReadingDictHint": "Japanese and Chinese characters need a one-time dictionary download for on-device transliteration. Korean and kana need no dictionary. Download one when Japanese or Chinese lyrics lack transliteration. Hilody prompts you once on the lyrics screen. If you dismiss it, download here when needed.",
+  "lyricsReadingDictJa": "Japanese dictionary",
+  "lyricsReadingDictZh": "Chinese dictionary",
+  "lyricsReadingDictMissing": "Not downloaded",
+  "lyricsReadingDictEstimate": "about {size}",
+  "@lyricsReadingDictEstimate": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingDictKana": "only kana can be transliterated",
+  "lyricsReadingDictChinese": "Chinese lyrics have no transliteration",
+  "lyricsReadingDictBusy": "Downloading…",
+  "lyricsReadingDictReady": "Downloaded",
+  "lyricsReadingDictError": "Dictionary unavailable. Try downloading again.",
+  "lyricsReadingClear": "Clear saved transliterations",
+  "lyricsReadingClearDesc": "On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.",
+  "lyricsReadingClearTitle": "Clear transliterations?",
+  "lyricsReadingClearMessage": "Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.",
+  "lyricsDiscardTitle": "Discard search results?",
+  "lyricsDiscardKeep": "Stay",
+  "lyricsDiscardConfirm": "Discard",
   "pluginsStoreTitle": "Plugin store",
   "pluginsFilterTooltip": "Filter",
   "pluginsFilterDiffersLabel": "differs from default",

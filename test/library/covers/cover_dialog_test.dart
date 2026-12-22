@@ -11,6 +11,7 @@ import 'package:hilody/src/library/state/covers/cover_draft.dart';
 import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/ui/covers/cover_dialog.dart';
 import 'package:hilody/src/library/ui/covers/cover_preview_frame.dart';
+import 'package:hilody/src/library/ui/covers/cover_small_image_card.dart';
 import 'package:hilody/src/library/ui/covers/pick_custom_cover.dart';
 import 'package:hilody/src/platform/state/image_file_picker_provider.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -67,6 +68,7 @@ void main() {
     Brightness brightness = Brightness.light,
     bool animations = true,
     bool form = false,
+    bool expand = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -114,20 +116,136 @@ void main() {
     );
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+    if (expand) await expandCoverSheet(tester);
   }
+
+  group('dragged closed', () {
+    Future<void> flickDown(WidgetTester tester) async {
+      await tester.fling(find.text('Ảnh bìa'), const Offset(0, 200), 1500);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('with nothing changed it closes at once', (tester) async {
+      await open(tester, expand: false);
+      await flickDown(tester);
+      expect(find.byType(CoverDialog), findsNothing);
+    });
+
+    testWidgets('with a changed choice it asks; Bỏ writes nothing', (
+      tester,
+    ) async {
+      await open(tester, size: const Size(360, 1400), expand: false);
+      await tester.tap(find.text('Alpha'));
+      await tester.pumpAndSettle();
+      await flickDown(tester);
+      expect(find.text('Bỏ lựa chọn?'), findsOneWidget);
+      await tester.tap(find.text('Chọn tiếp'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CoverDialog), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Lưu'))
+            .onPressed,
+        isNotNull,
+        reason: 'the choice is kept',
+      );
+      await flickDown(tester);
+      await tester.tap(find.text('Bỏ'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CoverDialog), findsNothing);
+      expect(cover.changeCalls, 0);
+    });
+  });
 
   testModalSizes(
     'cover',
     desktop: const Size(620, 596),
-    portraitHeight: 752,
-    landscapeHeight: 368.48,
+    portraitHeight: 480,
+    landscapeHeight: 360,
     open: (tester, size) async {
-      await open(tester, size: size);
+      await open(tester, size: size, expand: false);
     },
   );
 
   Finder row(String title) => find.widgetWithText(SelectionRow, title);
   Finder button(String label) => find.widgetWithText(FilledButton, label);
+
+  group('sheet height', () {
+    Rect sheet(WidgetTester tester) => tester.getRect(
+      find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+
+    testWidgets('short content: as tall as the content', (tester) async {
+      await open(
+        tester,
+        size: const Size(360, 1400),
+        opts: options(suggestions: const []),
+        expand: false,
+      );
+      expect(sheet(tester).height, lessThan(1400 * 0.6 - 100));
+      expect(sheet(tester).bottom, 1400);
+    });
+
+    testWidgets('long content: opens at 60 %, pulls up, reaches the last row', (
+      tester,
+    ) async {
+      final many = [for (var i = 0; i < 40; i++) suggestion('Album $i')];
+      await open(tester, opts: options(suggestions: many), expand: false);
+      expect(sheet(tester).height, 480);
+      expect(button('Lưu').hitTestable(), findsOneWidget);
+      await expandCoverSheet(tester);
+      expect(sheet(tester).height, 768);
+      expect(button('Lưu').hitTestable(), findsOneWidget);
+      final list = find
+          .descendant(
+            of: find.byType(CoverDialog),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.text('Xem thêm 36 album'),
+        200,
+        scrollable: list,
+      );
+      await tester.tap(find.text('Xem thêm 36 album'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(row('Album 39'), 300, scrollable: list);
+      await tester.pumpAndSettle();
+      expect(row('Album 39').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('the sheet and its footer stay put when content goes', (
+      tester,
+    ) async {
+      final image = pickedFile(dir, 'small.jpg');
+      cover.sizes[image.file.path] = (w: 100, h: 100);
+      picker.next = image;
+      await open(tester, size: const Size(360, 1400), expand: false);
+      final opened = sheet(tester).height;
+      await tester.tap(find.textContaining('Chọn ảnh'));
+      await pumpUntil(
+        tester,
+        () => row('small.jpg').evaluate().isNotEmpty,
+        what: 'the picked image is read',
+      );
+      await tester.pumpAndSettle();
+      final tall = sheet(tester).height;
+      expect(tall, greaterThan(opened));
+      expect(find.byType(CoverSmallImageCard), findsOneWidget);
+      final save = tester.getRect(button('Lưu'));
+
+      await tester.tap(row('Tự động'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CoverSmallImageCard), findsNothing);
+      expect(sheet(tester).height, tall);
+      expect(tester.getRect(button('Lưu')), save);
+    });
+  });
 
   bool selected(WidgetTester tester, String title) =>
       isSemantics(isSelected: true)

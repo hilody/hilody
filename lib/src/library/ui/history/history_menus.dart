@@ -89,7 +89,7 @@ MenuSpec buildHistoryPageMenu(
           icon: KIcons.playlistAdd,
           title: l10n.libraryMenuAddToPlaylist,
           enabled: any,
-          action: MenuAction.run(_addAllToPlaylist),
+          action: MenuAction.runOver(_addAllToPlaylist),
         ),
       ],
       [
@@ -124,7 +124,7 @@ MenuSpec buildHistoryPageMenu(
 
 /// Every song ever played that can still play, last played first, read when
 /// the row is chosen (the list can be long; the menu opens without it).
-Future<void> _addAllToPlaylist(BuildContext context) async {
+Future<bool> _addAllToPlaylist(BuildContext context) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final l10n = AppLocalizations.of(context);
   final List<TrackId> ids;
@@ -137,15 +137,16 @@ Future<void> _addAllToPlaylist(BuildContext context) async {
   } on Object catch (e) {
     _log.warning('Reading the played songs failed: ${e.runtimeType}');
     if (context.mounted) showAppSnackBar(context, l10n.playlistAddFailed);
-    return;
+    return false;
   }
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
   if (ids.isEmpty) {
     showAppSnackBar(context, l10n.historyNothingToAdd);
-    return;
+    return false;
   }
-  await showAddToPlaylist(
+  return showAddToPlaylist(
     context,
     AddToPlaylistRequest(tracks: ids, sourceLabel: l10n.historyTitle),
+    stacked: true,
   );
 }

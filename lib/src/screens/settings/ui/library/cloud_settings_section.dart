@@ -59,14 +59,11 @@ class _SectionState extends ConsumerState<CloudSettingsSection> {
               anchor: anchor,
               anchorAlign: KAnchorAlign.end,
               title: Text(l.cloudInterval),
-              header: Padding(
-                padding: const EdgeInsets.all(KSpace.x4),
-                child: Text(
-                  [
-                    l.cloudIntervalHint,
-                    if (mobile) l.cloudIntervalWifi,
-                  ].join(' '),
-                ),
+              header: Text(
+                [
+                  l.cloudIntervalHint,
+                  if (mobile) l.cloudIntervalWifi,
+                ].join(' '),
               ),
               selected: current,
               options: [

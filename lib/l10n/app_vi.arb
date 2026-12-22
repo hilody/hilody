@@ -1468,6 +1468,30 @@
   "libraryInfoCodec": "Codec",
   "libraryInfoChannels": "Kênh",
   "libraryInfoReplayGain": "ReplayGain",
+  "libraryInfoReplayGainTrack": "Bài {gain} dB",
+  "@libraryInfoReplayGainTrack": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainAlbum": "Album {gain} dB",
+  "@libraryInfoReplayGainAlbum": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainR128": "{value} (R128)",
+  "@libraryInfoReplayGainR128": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoMusicFolder": "Thư mục nhạc",
   "libraryInfoModified": "Ngày sửa tệp",
   "libraryInfoAdded": "Ngày thêm",
@@ -2719,6 +2743,9 @@
     }
   },
   "playlistM3uExportFailed": "Không lưu được tệp.",
+  "playlistDiscardTitle": "Bỏ lựa chọn?",
+  "playlistDiscardKeep": "Chọn tiếp",
+  "playlistDiscardConfirm": "Bỏ",
   "plScreensFavoritesLine": "Bài bạn bấm",
   "plScreensFavoritesLineSemantics": "Bài bạn bấm yêu thích",
   "plScreensDeleted": "Đã xoá “{name}”",
@@ -3969,6 +3996,11 @@
   },
   "settingsLibraryRemovedRestoredAll": "Đã đưa lại mọi bài",
   "settingsLibraryRemovedRestoreFailed": "Không đưa lại được bài",
+  "settingsDataTitle": "Dữ liệu",
+  "settingsDataClear": "Xoá",
+  "settingsDataCleared": "Đã xoá",
+  "settingsDataError": "Không xoá được dữ liệu",
+  "settingsDataUnknown": "Không rõ dung lượng",
   "sleepTimerHint": "Chạm một mục là bắt đầu ngay.",
   "sleepTimerCancel": "Huỷ",
   "sleepTimerSectionDuration": "Sau một khoảng",
@@ -4930,7 +4962,7 @@
   "lyricsSettingsDimStrong": "Mờ nhiều",
   "lyricsSettingsDimOff": "Tắt",
   "lyricsSettingsRomanize": "Phiên âm",
-  "lyricsSettingsRomanizeDesc": "Romaji, Pinyin, Furigana dưới lời tiếng Nhật, Trung, Hàn.",
+  "lyricsSettingsRomanizeDesc": "Romaji, Pinyin, Furigana cho lời tiếng Nhật, Trung, Hàn.",
   "lyricsSettingsKeepAwake": "Giữ màn hình sáng",
   "lyricsSettingsKeepAwakeDesc": "Màn hình không tắt khi đang mở màn lời.",
   "lyricsSettingsAutoFind": "Tự tìm lời khi bài không có lời",
@@ -6053,6 +6085,63 @@
   "lyricsReadingDictNoticeZh": "Chữ Hán chưa có phiên âm: chưa tải từ điển tiếng Trung",
   "lyricsReadingDictDismiss": "Bỏ qua",
   "lyricsReadingDictDownload": "Tải",
+  "lyricsReadingEnabled": "Bật · {source}",
+  "@lyricsReadingEnabled": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingOff": "Tắt",
+  "lyricsReadingShow": "Hiện phiên âm",
+  "lyricsReadingLanguages": "Theo ngôn ngữ",
+  "lyricsReadingLanguagesHint": "Áp cho mọi bài. Chỉnh riêng một bài trong Dịch lời › Phiên âm.",
+  "lyricsReadingChinese": "Tiếng Trung",
+  "lyricsReadingJapaneseHint": "Furigana: chữ kana nhỏ trên chữ Hán. Romaji: dòng chữ Latin dưới lời.",
+  "lyricsReadingBoth": "Furigana và Romaji",
+  "lyricsReadingFurigana": "Chỉ Furigana",
+  "lyricsReadingRomaji": "Chỉ Romaji",
+  "lyricsReadingNone": "Không phiên âm",
+  "lyricsReadingPinyinUnder": "Pinyin dưới lời",
+  "lyricsReadingPinyinAbove": "Pinyin trên chữ",
+  "lyricsReadingPinyinBoth": "Trên chữ và dưới lời",
+  "lyricsReadingRomaja": "Romaja dưới lời",
+  "lyricsReadingSize": "Cỡ chữ phiên âm",
+  "lyricsReadingSizeHint": "Dòng phiên âm dưới lời và chữ nhỏ trên chữ Hán. Áp cho màn lời, tab Lời bài và thẻ lời.",
+  "lyricsReadingSourceSection": "Nguồn",
+  "lyricsReadingSource": "Nguồn phiên âm",
+  "lyricsReadingSourceHint": "Tạo trên máy thì lời không được gửi đi đâu.",
+  "lyricsReadingAuto": "Tự động",
+  "lyricsReadingAutoDesc": "Dùng phiên âm đi kèm lời từ plugin, không có thì tạo trên máy",
+  "lyricsReadingLocal": "Chỉ trên máy",
+  "lyricsReadingLocalDesc": "Luôn tạo trên máy, kể cả khi lời từ plugin đã có phiên âm",
+  "lyricsReadingAi": "Plugin AI",
+  "lyricsReadingDicts": "Từ điển trên máy",
+  "lyricsReadingDictHint": "Phiên âm tiếng Nhật và tiếng Trung trên máy cần từ điển để đọc chữ Hán, tải một lần. Tiếng Hàn và chữ kana không cần từ điển. Cần tải khi bạn nghe bài tiếng Nhật hoặc tiếng Trung mà lời chưa có phiên âm đi kèm. Hilody nhắc một lần ở màn lời; bỏ qua thì tải ở đây khi cần.",
+  "lyricsReadingDictJa": "Từ điển tiếng Nhật",
+  "lyricsReadingDictZh": "Từ điển tiếng Trung",
+  "lyricsReadingDictMissing": "Chưa tải",
+  "lyricsReadingDictEstimate": "khoảng {size}",
+  "@lyricsReadingDictEstimate": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingDictKana": "chỉ phiên âm được phần kana",
+  "lyricsReadingDictChinese": "lời tiếng Trung chưa có phiên âm",
+  "lyricsReadingDictBusy": "Đang tải…",
+  "lyricsReadingDictReady": "Đã tải",
+  "lyricsReadingDictError": "Không dùng được từ điển. Hãy tải lại.",
+  "lyricsReadingClear": "Xoá bản phiên âm đã lưu",
+  "lyricsReadingClearDesc": "Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời.",
+  "lyricsReadingClearTitle": "Xoá bản phiên âm?",
+  "lyricsReadingClearMessage": "Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời.",
+  "lyricsDiscardTitle": "Bỏ kết quả tìm?",
+  "lyricsDiscardKeep": "Ở lại",
+  "lyricsDiscardConfirm": "Bỏ",
   "pluginsStoreTitle": "Kho plugin",
   "pluginsFilterTooltip": "Lọc",
   "pluginsFilterDiffersLabel": "đang lọc khác mặc định",

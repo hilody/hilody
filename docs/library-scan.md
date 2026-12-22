@@ -10,6 +10,21 @@ custom covers, iOS bookmarks, or first-run folder data. Scope:
 [code-standards.md](code-standards.md), [ARCHITECTURE.md](../ARCHITECTURE.md),
 `docs/cloud.md`.
 
+## Edited tracks and identity
+
+The tag pass buffers raw reads. Inside each write transaction, including
+each retry after a rollback, the writer looks up the live UID by source and
+locator, loads `track_edits` in batches, and applies overrides before deriving
+the snapshot, search keys, credits and details. Only a successful tag read
+refreshes `track_edits.source`. A source over 16 KiB becomes SQL NULL in that
+same transaction, with a warning. Saving a description checks its encoded
+size with existing extra tags and room for a later date and ReplayGain.
+
+A moved row keeps its UID. Garbage collection can leave edits behind. New
+local files and missing M3U placeholders use the first derived UID free in
+both `tracks` and `track_edits`, adding salt as needed. Returning cloud
+identities recover their edits on the first write.
+
 ## Pipeline overview and boundaries
 
 `runScanPass` (`lib/src/library/data/scan/scan_pipeline.dart`):
@@ -168,7 +183,9 @@ Cloud scans (WebDAV, Subsonic, `lib/src/library/data/cloud/range_tags/`):
 ## Pass versions, errors, scheduling, and GC
 
 - **Versions (`scan_versions.dart`, `library_keys.dart`):** `tagsPassVersion`
-  `5`, `coverPassVersion` `1`, `libraryKeysVersion` `3`.
+  `6`, `coverPassVersion` `1`, `libraryKeysVersion` `3`. Cloud sources keep
+  their own `cloudTagsVersion` (`5` in `cloud_versions.dart`) so bumping local
+  `tagsPassVersion` does not re-read cloud rows.
 - **Error invariant:** bump pass version **only** on success or permanent error.
   Transient errors on new files write filename-only rows (`tags_version = 0`,
   NULL `revision`/`mtime_ms`/`size_bytes`); on existing rows they never write

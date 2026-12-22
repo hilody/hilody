@@ -6,15 +6,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
+import 'package:hilody/src/library/data/cloud/browse/browse_track_writer.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_cover_import.dart';
 import 'package:hilody/src/library/data/cloud/subsonic/subsonic_song_refresh.dart';
 import 'package:hilody/src/library/data/scan/native_cover_import.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/scan/scan_versions.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart' as media;
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/storage/data/net/source_http_client.dart';
 import 'package:hilody/src/storage/data/subsonic/subsonic_client.dart';
+import 'package:hilody/src/storage/domain/cloud/browse/cloud_cards.dart';
 import 'package:hilody/src/storage/domain/net/source_address.dart';
 import 'package:hilody/src/storage/domain/net/source_http_types.dart';
 import 'package:hilody/src/storage/domain/net/source_net_error.dart';
@@ -554,5 +557,184 @@ void main() {
     staleRun.release.complete();
     await staleFuture;
     expect((await track(id)).title, 'Newer Write');
+  });
+
+  group('ReplayGain synchronization', () {
+    Future<TrackDetail?> details(int trackId) => (db.select(
+      db.trackDetails,
+    )..where((d) => d.trackId.equals(trackId))).getSingleOrNull();
+
+    test('same revision with empty extra_tags writes ReplayGain and preserves cover_src without reloading cover', () async {
+      song['coverArt'] = 'art-keep';
+      song['replayGain'] = {
+        'trackGain': -7.21,
+        'trackPeak': 0.98,
+        'albumGain': -6.83,
+      };
+      await refresh.refresh(id);
+      final rev = (await track(id)).revision;
+      expect(rev, isNotNull);
+      expect((await track(id)).coverKey, 'new-key');
+      final requestsBefore = server.requests.length;
+
+      // Simulate legacy DB row that already has revision + cover_src + cover_key
+      // but empty extra_tags.
+      await upsertTrackDetails(
+        db,
+        TrackDetailsCompanion(trackId: Value(id), extraTags: const Value(null)),
+      );
+      expect((await details(id))!.extraTags, isNull);
+      expect((await details(id))!.coverSrc, 'art-keep');
+
+      await refresh.refresh(id);
+      final after = await details(id);
+      expect(after!.coverSrc, 'art-keep');
+      final decoded = decodeExtraTags(after.extraTags);
+      expect(decoded.rgTrackGain, -7.21);
+      expect(decoded.rgTrackKind, ReplayGainKind.rg);
+      expect(decoded.rgTrackPeak, 0.98);
+      expect(decoded.rgAlbumGain, -6.83);
+      expect(decoded.rgAlbumKind, ReplayGainKind.rg);
+      // Only getSong ran; cover was already cached so getCoverArt did not run.
+      expect(server.requests.length, requestsBefore + 1);
+      expect(server.requests.last.uri.path, endsWith('getSong.view'));
+    });
+
+    test('same revision clears stale ReplayGain once and changed revision clears removed ReplayGain', () async {
+      // 1. Server drops gain (changed revision) -> clears extra_tags to NULL.
+      song['replayGain'] = {'trackGain': -7.21, 'albumGain': -6.83};
+      await refresh.refresh(id);
+      expect(
+        decodeExtraTags((await details(id))!.extraTags).rgTrackGain,
+        -7.21,
+      );
+
+      song.remove('replayGain');
+      await refresh.refresh(id);
+      final afterChanged = await details(id);
+      expect(afterChanged?.extraTags, isNull);
+      final revWithoutRg = (await track(id)).revision!;
+
+      // 2. Inject stale RG while keeping the exact same revision R.
+      await upsertTrackDetails(
+        db,
+        TrackDetailsCompanion(
+          trackId: Value(id),
+          extraTags: Value(encodeExtraTags(rgTrackGain: -7.0)),
+        ),
+      );
+      final detailEvents = <String?>[];
+      final sub =
+          (db.select(db.trackDetails)..where((d) => d.trackId.equals(id)))
+              .watchSingleOrNull()
+              .listen((row) => detailEvents.add(row?.extraTags));
+      addTearDown(sub.cancel);
+      await pumpEventQueue();
+      final eventsBefore = detailEvents.length;
+
+      // Same revision refresh must clear stale RG once.
+      await refresh.refresh(id);
+      await pumpEventQueue();
+      expect((await track(id)).revision, revWithoutRg);
+      expect((await details(id))?.extraTags, isNull);
+      expect(detailEvents.length, eventsBefore + 1);
+
+      // Second identical refresh writes and notifies nothing.
+      await refresh.refresh(id);
+      await pumpEventQueue();
+      expect(detailEvents.length, eventsBefore + 1);
+    });
+
+    test('preserves description in extra_tags across same-revision and changed-revision ReplayGain updates', () async {
+      // Seed revision with RG, then replace extra_tags with description-only
+      // so the next refresh exercises the same-revision branch.
+      song['replayGain'] = {'trackGain': -5.25};
+      await refresh.refresh(id);
+      final revWithRg = (await track(id)).revision!;
+      await upsertTrackDetails(
+        db,
+        TrackDetailsCompanion(
+          trackId: Value(id),
+          extraTags: Value(encodeExtraTags(description: 'Live session')),
+        ),
+      );
+
+      // Same revision + server has RG -> merges RG, keeps description.
+      await refresh.refresh(id);
+      expect((await track(id)).revision, revWithRg);
+      var decoded = decodeExtraTags((await details(id))!.extraTags);
+      expect(decoded.description, 'Live session');
+      expect(decoded.rgTrackGain, -5.25);
+
+      // Same revision where DB had stale RG -> updates RG, keeps description.
+      await upsertTrackDetails(
+        db,
+        TrackDetailsCompanion(
+          trackId: Value(id),
+          extraTags: Value(
+            encodeExtraTags(description: 'Live session', rgTrackGain: -9.0),
+          ),
+        ),
+      );
+      await refresh.refresh(id);
+      expect((await track(id)).revision, revWithRg);
+      decoded = decodeExtraTags((await details(id))!.extraTags);
+      expect(decoded.description, 'Live session');
+      expect(decoded.rgTrackGain, -5.25);
+
+      // Changed revision + server drops RG -> clears RG, keeps description.
+      song.remove('replayGain');
+      await refresh.refresh(id);
+      expect((await track(id)).revision, isNot(revWithRg));
+      decoded = decodeExtraTags((await details(id))!.extraTags);
+      expect(decoded.description, 'Live session');
+      expect(decoded.rgTrackGain, isNull);
+    });
+
+    test('refresh followed by stale browse cache ensureTrack and two refreshes keeps ReplayGain cleared', () async {
+      await addMount(db, source, root: 'https://sub.example');
+      song['replayGain'] = {'trackGain': -7.0};
+      await refresh.refresh(id);
+      final oldRev = (await track(id)).revision!;
+      expect(decodeExtraTags((await details(id))!.extraTags).rgTrackGain, -7.0);
+
+      // Server removes RG; getSong writes new revision R and clears extra_tags.
+      song.remove('replayGain');
+      await refresh.refresh(id);
+      final newRev = (await track(id)).revision!;
+      expect(newRev, isNot(oldRev));
+      expect((await details(id))?.extraTags, isNull);
+
+      final detailEvents = <String?>[];
+      final sub =
+          (db.select(db.trackDetails)..where((d) => d.trackId.equals(id)))
+              .watchSingleOrNull()
+              .listen((row) => detailEvents.add(row?.extraTags));
+      addTearDown(sub.cancel);
+      await pumpEventQueue();
+      final eventsBefore = detailEvents.length;
+
+      // Stale browse cache item (oldRev + -7 dB) must not backfill RG.
+      final writer = BrowseTrackWriter(db);
+      await writer.ensureTrack('account', [
+        CloudSongItem(
+          accountUid: 'account',
+          locator: 'abc',
+          relPath: '',
+          revision: oldRev,
+          serverTags: const CloudSongTags(title: 'Fresh', rgTrackGain: -7.0),
+        ),
+      ]);
+      await pumpEventQueue();
+      expect((await details(id))?.extraTags, isNull);
+      expect(detailEvents.length, eventsBefore);
+
+      // Two subsequent refreshes leave extra_tags NULL and emit no updates.
+      await refresh.refresh(id);
+      await refresh.refresh(id);
+      await pumpEventQueue();
+      expect((await details(id))?.extraTags, isNull);
+      expect(detailEvents.length, eventsBefore);
+    });
   });
 }
