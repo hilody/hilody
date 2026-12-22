@@ -5,13 +5,13 @@ import '../../plugins/data/net/fetcher.dart';
 import '../data/dict_catalog_client.dart';
 import '../data/dict_downloader.dart';
 import '../data/dict_storage.dart';
-import '../data/fake_romanizer.dart';
+import '../data/romanizer_native.dart';
 import '../domain/dict_status.dart';
 import '../domain/romanizer.dart';
 
-/// On-device transliteration engine; defaults to [FakeRomanizer] until Phase 4
-/// wires the Rust implementation.
-final romanizerProvider = Provider<Romanizer>((ref) => const FakeRomanizer());
+/// On-device transliteration engine (`hilody_text` over the bridge). It takes
+/// any text with its language, not only the original lyrics of a song.
+final romanizerProvider = Provider<Romanizer>((ref) => RomanizerNative());
 
 // shortcut: enable once the signed dicts-v1 release and its packages are live.
 const dictionariesPublished = false;

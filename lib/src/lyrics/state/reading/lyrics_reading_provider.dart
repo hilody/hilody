@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../database/state/database_providers.dart';
 import '../../../foundation/domain/stored_data.dart';
@@ -19,6 +20,8 @@ import '../../domain/reading/reading_prefs.dart';
 import '../playing_lyrics_providers.dart';
 import 'reading_prefs_provider.dart';
 import 'reading_settings.dart';
+
+final _log = Logger('hilody.lyrics.reading');
 
 /// Identifies the lyrics and optional track whose transliteration is requested.
 typedef LyricsReadingKey = ({TrackId? trackId, Lyrics lyrics});
@@ -160,7 +163,17 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
         if (cancel.isCancelled) return null;
         final queries = {for (final (_, query) in entry.value) query}
             .toList(growable: false);
-        final batch = await romanizer.read(queries, entry.key, cancel: cancel);
+        final ReadingBatch batch;
+        try {
+          batch = await romanizer.read(queries, entry.key, cancel: cancel);
+        } on Object catch (e) {
+          // The lyrics still show. Type only: a message can quote a line.
+          _log.warning(
+            'reading failed (${entry.key.name}, ${queries.length} lines): '
+            '${e.runtimeType}',
+          );
+          continue;
+        }
         if (cancel.isCancelled) return null;
         for (final (original, query) in entry.value) {
           final found = batch.lines[query] ?? batch.lines[original];
