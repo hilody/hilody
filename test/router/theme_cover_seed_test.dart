@@ -17,6 +17,7 @@ import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/platform/state/system_accent_provider.dart';
 import 'package:hilody/src/platform/state/window_close_provider.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/platform/domain/system_accent.dart';
 import 'package:hilody/src/playback/state/playing_cover_colors.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/router/ui/app_theme_provider.dart';
@@ -407,6 +408,21 @@ void main() {
     await tester.pump();
     expect(settings.read('app.wallpaperSeed'), isNull);
     expect(_scheme(tester).primary, primaryOf(hilodySeedArgb));
+  });
+
+  testWidgets('a wallpaper colour known before the shell mounts is stored', (
+    tester,
+  ) async {
+    final accent = FakeSystemAccent(SystemAccentAvailable(wallpaper));
+    addTearDown(accent.dispose);
+    final settings = MemorySettingsStore();
+    await _pump(
+      tester,
+      settings: settings,
+      firstRun: false,
+      overrides: [systemAccentSourceProvider.overrideWithValue(accent)],
+    );
+    expect(settings.read('app.wallpaperSeed'), wallpaper);
   });
 
   testWidgets('custom: one colour for both themes, or one each', (

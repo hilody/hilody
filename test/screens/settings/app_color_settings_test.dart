@@ -6,18 +6,32 @@ import 'package:hilody/src/platform/state/app_wallpaper_seed.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/screens/settings/state/app_color_settings.dart';
 import 'package:hilody_ui/hilody_ui.dart' show hilodySeedArgb;
+import 'package:logging/logging.dart';
 
 import '../../support/memory_settings_store.dart';
 
 const _green = 0xFF2E7D32;
 const _violet = 0xFF6A1B9A;
 
+/// Counts writes (the memory store reports only changes) and can fail them.
+class _Store extends MemorySettingsStore {
+  int writes = 0;
+  bool failing = false;
+
+  @override
+  Future<void> write(String key, Object? value) {
+    writes++;
+    if (failing) return Future.error(StateError('disk full'));
+    return super.write(key, value);
+  }
+}
+
 void main() {
-  late MemorySettingsStore store;
+  late _Store store;
   late ProviderContainer c;
 
   setUp(() {
-    store = MemorySettingsStore();
+    store = _Store();
     c = ProviderContainer(
       overrides: [settingsStoreProvider.overrideWithValue(store)],
     );
@@ -86,6 +100,41 @@ void main() {
     expect(seed(Brightness.light), const Color(_violet));
   });
 
+  test('picking a light colour switches the source to custom', () async {
+    await notifier().setCustomLight(_green);
+    expect(
+      config(),
+      const AppColorConfig(kind: AppColorKind.custom, customLight: _green),
+    );
+  });
+
+  test('picking a dark colour switches to custom and turns the separate dark '
+      'colour on', () async {
+    await notifier().setCustomDark(_violet);
+    expect(
+      config(),
+      const AppColorConfig(
+        kind: AppColorKind.custom,
+        customDark: _violet,
+        separateDark: true,
+      ),
+    );
+  });
+
+  // The stored value is checked: the state is decoded again after a write,
+  // which would hide a translucent one.
+  for (final (name, key, pick)
+      in <(String, String, Future<void> Function(AppColorConfigNotifier, int))>[
+        ('selectCustom', 'customLight', (n, v) => n.selectCustom(v)),
+        ('setCustomLight', 'customLight', (n, v) => n.setCustomLight(v)),
+        ('setCustomDark', 'customDark', (n, v) => n.setCustomDark(v)),
+      ]) {
+    test('$name makes the colour opaque', () async {
+      await pick(notifier(), _green & 0x00FFFFFF);
+      expect((store.read('app.color_source')! as Map)[key], _green);
+    });
+  }
+
   test('a separate dark colour starts as the light one and comes back after '
       'off and on', () async {
     await notifier().setCustomLight(_green);
@@ -112,9 +161,7 @@ void main() {
     expect(c.read(appWallpaperSeedProvider), isNull);
   });
 
-  testWidgets('the wallpaper colour follows the platform; pending keeps it', (
-    tester,
-  ) async {
+  Future<WidgetRef> pumpRef(WidgetTester tester) async {
     late WidgetRef ref;
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -127,6 +174,13 @@ void main() {
         ),
       ),
     );
+    return ref;
+  }
+
+  testWidgets('the wallpaper colour follows the platform; pending keeps it', (
+    tester,
+  ) async {
+    final ref = await pumpRef(tester);
     syncAppWallpaperSeed(ref, SystemAccentAvailable(_green));
     expect(store.read('app.wallpaperSeed'), _green);
     syncAppWallpaperSeed(ref, const SystemAccentPending());
@@ -137,5 +191,28 @@ void main() {
     );
     expect(store.read('app.wallpaperSeed'), isNull);
     await tester.pump();
+  });
+
+  testWidgets('an unchanged wallpaper colour is not written again', (
+    tester,
+  ) async {
+    final ref = await pumpRef(tester);
+    syncAppWallpaperSeed(ref, SystemAccentAvailable(_green));
+    syncAppWallpaperSeed(ref, SystemAccentAvailable(_green));
+    expect(store.writes, 1);
+    await tester.pump();
+  });
+
+  testWidgets('a failed wallpaper colour write is logged', (tester) async {
+    final records = <LogRecord>[];
+    final sub = Logger.root.onRecord.listen(records.add);
+    addTearDown(sub.cancel);
+    final ref = await pumpRef(tester);
+    store.failing = true;
+    syncAppWallpaperSeed(ref, SystemAccentAvailable(_green));
+    await tester.pump();
+    expect(records.map((r) => (r.loggerName, r.level)), [
+      ('AppWallpaperSeed', Level.WARNING),
+    ]);
   });
 }
