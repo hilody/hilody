@@ -67,6 +67,10 @@ class _CoverSwiperState extends State<CoverSwiper>
   double _leftTo = 0;
   Timer? _giveUp;
 
+  /// The drag under the finger began while a skip was pending: it stays dead
+  /// until released, even if the skip ends meanwhile.
+  bool _ignored = false;
+
   @override
   void dispose() {
     _giveUp?.cancel();
@@ -89,7 +93,8 @@ class _CoverSwiperState extends State<CoverSwiper>
 
   void _start(DragStartDetails _) {
     // Stopping the slide-out now would leave the cover wherever it is.
-    if (_leftTo != 0) return;
+    _ignored = _leftTo != 0;
+    if (_ignored) return;
     final width = context.size?.width ?? 1;
     _side = NowPlayingCoverBox.sideWithin(
       width,
@@ -101,7 +106,7 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   void _update(DragUpdateDetails d) {
-    if (_leftTo != 0) return;
+    if (_ignored) return;
     var v = _x.value + d.delta.dx;
     if (v < 0 && !widget.hasNext) v = v.clamp(-coverSwipeResist * _side, 0);
     if (v > 0 && !widget.hasPrevious) v = v.clamp(0, coverSwipeResist * _side);
@@ -109,7 +114,7 @@ class _CoverSwiperState extends State<CoverSwiper>
   }
 
   Future<void> _end(DragEndDetails d) async {
-    if (_leftTo != 0) return;
+    if (_ignored) return;
     final velocity = d.velocity.pixelsPerSecond.dx;
     final fast = velocity.abs() > coverSwipeFlingVelocity;
     final far = _x.value.abs() >= coverSwipeThreshold * _side;
