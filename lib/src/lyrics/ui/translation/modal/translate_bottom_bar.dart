@@ -57,8 +57,13 @@ class TranslateBottomBar extends ConsumerWidget {
       title = l10n.lyricsTranslationCreditOther(other.name);
       line = l10n.lyricsTranslateBarOtherLine(chosen.name);
     } else if (status is StatusReady && view.settingsDiffer) {
-      final tune = ref.watch(translateTuneProvider(chosen.installId)).value;
-      if (tune == null) return null;
+      final asked = ref.watch(translateTuneProvider(chosen.installId));
+      final tune = asked.value;
+      // While it loads the bar is still the translation's: the AI reading's
+      // must not flash in its place.
+      if (tune == null) {
+        return asked.isLoading ? const SizedBox.shrink() : null;
+      }
       final diff = translateSettingsDiff(view.settingsJson, tune);
       title = l10n.lyricsTranslateBarDiffTitle;
       line = [

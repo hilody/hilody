@@ -45,8 +45,9 @@ void main() {
     double textScale = 1,
     Locale locale = const Locale('en'),
     TranslationView? translation,
+    String? tuneLoadingFor,
   }) async {
-    final h = rig.host(tune: tuneOf());
+    final h = rig.host(tune: tuneOf())..tuneLoadingFor = tuneLoadingFor;
     await rig.useAi(h, gemini);
     h.container.read(rig.view.notifier).set(view);
     if (translation != null) {
@@ -98,6 +99,38 @@ void main() {
     expect(find.text('Translate again with Google Translate'), findsOneWidget);
     expect(find.text(_model), findsNothing);
     expect(find.widgetWithText(KModalButton, _again), findsNothing);
+    await rig.unmount(tester);
+  });
+
+  testWidgets('a translation bar waiting for its settings shows no other', (
+    tester,
+  ) async {
+    // Only the translation service's settings: the reading's bar has its own.
+    await open(
+      tester,
+      _otherModel,
+      translation: const TranslationView(
+        status: TranslationStatus.ready(),
+        installId: 'google',
+        settingsDiffer: true,
+      ),
+      tuneLoadingFor: 'google',
+    );
+    expect(find.byType(KModalButton), findsNothing);
+    await rig.unmount(tester);
+  });
+
+  testWidgets('no bar while the reading runs', (tester) async {
+    await open(
+      tester,
+      const TranslationView(
+        status: TranslationStatus.loading(0, 1, background: true),
+        installId: 'gemini',
+        settingsDiffer: true,
+        settingsJson: '{"model":"m1","pluginVersion":1}',
+      ),
+    );
+    expect(find.text(_title), findsNothing);
     await rig.unmount(tester);
   });
 
