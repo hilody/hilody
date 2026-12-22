@@ -15,6 +15,7 @@ import '../browse/list_filter.dart';
 import '../browse/page_layer_scope.dart';
 import '../browse/list_sort_dialog.dart';
 import '../collections/collection_parts.dart';
+import '../detail/filter_field_focus.dart';
 import '../m3u/m3u_entry_points.dart';
 import '../selection/selection_inset.dart';
 import 'dialogs/create_playlist_dialog.dart';
@@ -51,6 +52,13 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
     debugLabel: 'PlaylistsPage',
     skipTraversal: true,
   );
+
+  /// Wraps the bar, to reach the filter field's own focus node.
+  final FocusNode _fieldScope = FocusNode(
+    debugLabel: 'PlaylistsPage.filterField',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
   late final NewPlaylistShortcut _shortcut = NewPlaylistShortcut(
     context,
     _newPlaylist,
@@ -77,6 +85,7 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
       ..dispose();
     _fab.dispose();
     _focus.dispose();
+    _fieldScope.dispose();
     super.dispose();
   }
 
@@ -90,6 +99,15 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
 
   void _onFilterChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _toggleFilter() {
+    _filterState.toggle();
+    if (!_filterState.open) return;
+    focusFilterField(
+      _fieldScope,
+      stillOpen: () => mounted && _filterState.open,
+    );
   }
 
   Future<void> _openSort(GlobalKey anchor) =>
@@ -182,25 +200,28 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
                           scaler,
                           filterOpen: filterOpen,
                         ),
-                        child: PlaylistsListBar(
-                          countText: collectionCountText(
-                            shown: shown?.length,
-                            total: all.length,
-                            filtering: _filterState.text.isNotEmpty,
-                            plain: l10n.playlistCount,
-                            unit: l10n.plScreensUnitPlaylists,
-                            l10n: l10n,
+                        child: Focus(
+                          focusNode: _fieldScope,
+                          child: PlaylistsListBar(
+                            countText: collectionCountText(
+                              shown: shown?.length,
+                              total: all.length,
+                              filtering: _filterState.text.isNotEmpty,
+                              plain: l10n.playlistCount,
+                              unit: l10n.plScreensUnitPlaylists,
+                              l10n: l10n,
+                            ),
+                            view: prefs.view,
+                            sort: prefs.sort,
+                            onSortPressed: _openSort,
+                            onReverse: _reverseSort,
+                            filterOpen: filterOpen,
+                            onFilterToggle: _toggleFilter,
+                            filterController: _filterState.controller,
+                            onFilterChanged: (text) =>
+                                _filterState.typed(text, () => mounted),
+                            onFilterClose: _filterState.close,
                           ),
-                          view: prefs.view,
-                          sort: prefs.sort,
-                          onSortPressed: _openSort,
-                          onReverse: _reverseSort,
-                          filterOpen: filterOpen,
-                          onFilterToggle: _filterState.toggle,
-                          filterController: _filterState.controller,
-                          onFilterChanged: (text) =>
-                              _filterState.typed(text, () => mounted),
-                          onFilterClose: _filterState.close,
                         ),
                       ),
                     PlaylistsListSlivers(

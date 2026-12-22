@@ -1,8 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:logging/logging.dart';
 
 import '../../../media/domain/library_keys.dart';
+import '../../../media/domain/remote_covers.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../platform/state/platform_providers.dart';
 import '../../domain/covers/album_cover_candidates.dart';
@@ -17,16 +19,31 @@ import 'cover_options_waiters.dart';
 
 export 'cover_dialog_models.dart';
 
+final _log = Logger('library.cover_dialog');
+
 /// Options of the cover dialog of one item. A snapshot: later scan or cover
 /// changes do not move rows under the user's finger.
 final coverDialogOptionsProvider = FutureProvider.autoDispose
     .family<CoverDialogOptions, CustomCoverItem>(_load);
 
-/// Local art of [keys] for the automatic cover of an album or artist; the
-/// preview draws it with the item's own seed.
-List<TrackArt> _localArt(List<String> keys) => [
-  for (final k in keys) TrackArt.local(coverKey: k, seed: ''),
+/// The automatic cover of an album or artist: its song cover, else its online
+/// one; the preview draws it with the item's own seed.
+List<TrackArt> _autoArt(String? coverKey, RemoteCoverRef? remote) => [
+  if (coverKey != null)
+    TrackArt.local(coverKey: coverKey, seed: '')
+  else if (remote != null)
+    TrackArt.remote(remote, seed: ''),
 ];
+
+/// [read], or null when it fails: the dialog works without a name or a photo.
+Future<T?> _orNull<T>(Future<T?> read) async {
+  try {
+    return await read;
+  } on Object catch (e, s) {
+    _log.warning('reading an album artist failed', e, s);
+    return null;
+  }
+}
 
 /// [coverKey] is the album's own cover (the automatic one under a custom
 /// cover); null when it has none.
@@ -42,18 +59,32 @@ Future<CoverDialogOptions> _load(Ref ref, CustomCoverItem item) async {
       if (key == null) throw ArgumentError.value(item.itemKey, 'itemKey');
       final album = await firstAsync(ref, albumDetailProvider(key));
       name = album?.title ?? '';
-      auto = _localArt([?album?.coverKey]);
+      auto = _autoArt(album?.coverKey, album?.remoteCover);
       candidates = const [];
     case CustomCoverKind.artist:
       final key = ArtistKey.decode(item.itemKey);
       if (key == null) throw ArgumentError.value(item.itemKey, 'itemKey');
       final artist = await firstAsync(ref, artistDetailProvider(key));
       final albums = await firstAsync(ref, artistAlbumsProvider(key));
-      name = artist?.name ?? '';
-      auto = _localArt([?artist?.coverKey]);
+      // An album artist with no song of its own has no summary: the name and
+      // the photo come from where the artist page takes them.
+      name =
+          artist?.name ??
+          await _orNull(firstAsync(ref, artistNameProvider(key))) ??
+          '';
+      final coverKey =
+          artist?.coverKey ??
+          albums.allOwn.map((a) => a.coverKey).nonNulls.firstOrNull;
+      var remote = artist?.remoteCover;
+      if (artist == null &&
+          coverKey == null &&
+          albums.allOwn.any((a) => a.remoteCover != null)) {
+        remote = await _orNull(firstAsync(ref, albumArtistPhotoProvider(key)));
+      }
+      auto = _autoArt(coverKey, remote);
       final seen = <String>{};
       candidates = [
-        for (final a in [...albums.own, ...albums.appears])
+        for (final a in [...albums.allOwn, ...albums.appears])
           if (a.coverKey != null && seen.add(a.key))
             (key: a.key, title: a.title, year: a.year, coverKey: a.coverKey),
       ].take(artistSuggestionLimit).toList();

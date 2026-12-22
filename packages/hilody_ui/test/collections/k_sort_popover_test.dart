@@ -503,6 +503,45 @@ void main() {
     expect((await result! as KSortPicked<String>).value, 'c2');
   });
 
+  testWidgets('opened above the anchor, a shrunk window keeps it inside', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(900, 800));
+    await tester.pumpWidget(
+      host(_Opener(onResult: (_) {}, align: Alignment.bottomRight, count: 12)),
+    );
+    await _open(tester);
+    tester.view.physicalSize = const Size(900, 200);
+    await tester.pumpAndSettle();
+    final panel = tester.getRect(_panel().first);
+    expect(panel.top, greaterThanOrEqualTo(0));
+    expect(panel.bottom, lessThanOrEqualTo(200));
+  });
+
+  testWidgets(
+    'a low window that shrinks further keeps the focused row in view',
+    (tester) async {
+      useWindow(tester, const Size(900, 300));
+      await tester.pumpWidget(host(_Opener(onResult: (_) {}, count: 12)));
+      await _open(tester);
+      for (var i = 0; i < 9; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      for (final height in [225.0, 100.0]) {
+        tester.view.physicalSize = Size(900, height);
+        await tester.pumpAndSettle();
+        final panel = tester.getRect(_panel().first);
+        final row = tester.getRect(find.text('Criterion 9'));
+        expect(
+          panel.top <= row.top && row.bottom <= panel.bottom,
+          isTrue,
+          reason: 'height $height: $row outside $panel',
+        );
+      }
+    },
+  );
+
   testWidgets('a window that turns very low keeps the focused row, in view', (
     tester,
   ) async {

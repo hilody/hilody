@@ -45,6 +45,7 @@ Future<ArtistAlbums> artistAlbums(AppDatabase db, ArtistKey artist) async {
             trackCount: a.trackCount,
             durationMs: a.durationMs,
             coverKey: a.coverKey,
+            remoteCover: a.remoteCover,
             addedAt: a.addedAt,
             maxTrackNo: a.maxTrackNo,
             releaseType: rt,

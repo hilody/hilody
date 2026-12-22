@@ -65,19 +65,17 @@ Future<void> removeMissingEntries(
   }
   // Only the captured entries the page still shows.
   final shown = container.read(playlistPageProvider(uid)).detail.value;
-  final present = {
-    for (final e in shown?.entries ?? const <PlaylistEntryView>[]) e.uid,
-  };
+  final present = {for (final e in shown!.entries) e.uid};
   final left = [
     for (final id in entryUids)
       if (present.contains(id)) id,
   ];
-  if (shown != null && left.isEmpty) return Future.value();
+  if (left.isEmpty) return Future.value();
   return container.read(playlistPageProvider(uid).notifier).remove(left);
 }, (l10n, count) => l10n.playlistRemovedUnavailable(count));
 
 /// Runs [remove] and shows the Undo toast. When the page of the playlist is
-/// open the removal goes through its write gate (the list updates at once and
+/// open and shows its list the removal goes through its write gate (the list updates at once and
 /// the write waits for the ones queued before it), else straight to the
 /// store. Nothing removed: a playlist that is gone says so, one that is not
 /// has nothing left to remove and stays quiet.
@@ -92,7 +90,12 @@ Future<void> _removeAndAnnounce(
   final container = ProviderScope.containerOf(context);
   final messenger = ScaffoldMessenger.of(context);
   try {
-    final pageOpen = container.read(playlistPageProvider(uid).exists);
+    // A page still loading (or failed) has no list to pick from or keep in
+    // step: the store does the removal.
+    final page = playlistPageProvider(uid);
+    final pageOpen =
+        container.read(page.exists) &&
+        container.read(page).detail.value != null;
     final removal = await remove(container, pageOpen);
     if (!messenger.mounted || !context.mounted) return;
     if (removal != null) {

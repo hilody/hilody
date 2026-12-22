@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:logging/logging.dart';
@@ -10,6 +11,7 @@ import 'package:hilody/src/database/database.dart' show TrackStatus;
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/playlists/playlist_page_controller.dart';
+import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/library/ui/menus/menu_model.dart';
 import 'package:hilody/src/library/ui/playlists/menu/favorites_menu_spec.dart';
 import 'package:hilody/src/library/ui/playlists/menu/playlist_menu_actions.dart';
@@ -438,6 +440,35 @@ void main() {
       expect(find.text(l10n.playlistSaveFailed), findsOneWidget);
       expect(failures, hasLength(1));
       sub.close();
+      await t.pump(const Duration(seconds: 2));
+    });
+
+    uiTest('page still loading: the missing and the repeated songs still go', (
+      t,
+    ) async {
+      final h = await PlaylistUiHarness.pump(t);
+      final l10n = h.l10n(t);
+      final src = await _seed(t, h, 'Src', repeatFirst: true, missing: 1);
+      final captured = [
+        for (final e in (await _detail(t, h, src.uid)).entries)
+          if (!e.available) e.uid,
+      ];
+      final page = playlistPageProvider(src.uid);
+      final sub = h.container.listen(page, (_, _) {});
+      expect(h.container.read(page).detail.hasValue, isFalse);
+      unawaited(h.launch(t, (c) => removeMissingEntries(c, src.uid, captured)));
+      await _toast(t, l10n.playlistRemovedUnavailable(1));
+      await eventuallyLive(t, h, src.uid, (x) => x.length == 4);
+
+      h.container.invalidate(playlistDetailProvider(src.uid));
+      sub.close();
+      await t.pump(const Duration(seconds: 2));
+      final again = h.container.listen(page, (_, _) {});
+      expect(h.container.read(page).detail.hasValue, isFalse);
+      unawaited(h.launch(t, (c) => removeDuplicateEntries(c, src.uid)));
+      await _toast(t, l10n.playlistRemovedDuplicates(1));
+      await eventuallyLive(t, h, src.uid, (x) => x.length == 3);
+      again.close();
       await t.pump(const Duration(seconds: 2));
     });
   });

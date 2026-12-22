@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_ids.dart';
 import 'package:hilody/src/library/ui/add_to_playlist/add_to_playlist.dart';
+import 'package:hilody/src/library/ui/playlists/dialogs/playlist_name_dialog.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,6 +42,38 @@ void main() {
       env.tracks[0].value,
     ]);
     expect(title, findsNothing);
+  });
+
+  bool onNewRow(WidgetTester tester) =>
+      Focus.of(tester.element(find.text(en.playlistPickerNew))).hasPrimaryFocus;
+
+  testWidgets('opened by Enter: "New playlist…" has the focus', (tester) async {
+    final env = await FlowEnv.open(tester);
+    await env.start(tester, byKeyboard: true);
+
+    expect(onNewRow(tester), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(PlaylistNameDialog), findsOneWidget);
+  });
+
+  testWidgets('Enter still held after opening does not press the row', (
+    tester,
+  ) async {
+    final env = await FlowEnv.open(tester);
+    await env.start(tester, byKeyboard: true, holdKey: true);
+    expect(onNewRow(tester), isTrue);
+    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(PlaylistNameDialog), findsNothing);
+  });
+
+  testWidgets('opened by a tap: no row takes the focus', (tester) async {
+    final env = await FlowEnv.open(tester);
+    await env.start(tester);
+
+    expect(onNewRow(tester), isFalse);
   });
 
   testWidgets('three songs into two playlists and a new one', (tester) async {

@@ -9,12 +9,16 @@ class CoverDialogHead extends StatelessWidget {
     super.key,
     required this.itemName,
     required this.onPick,
+    this.saving = false,
   });
 
   final String itemName;
 
-  /// Opens the image chooser; null while the dialog is saving.
+  /// Opens the image chooser; null while it cannot be used.
   final VoidCallback? onPick;
+
+  /// A save is running: the close button is off too.
+  final bool saving;
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +53,7 @@ class CoverDialogHead extends StatelessWidget {
               icon: const Icon(KIcons.imageAdd),
             ),
           ),
-          if (!sheet) kModalCloseButton(context, busy: onPick == null),
+          if (!sheet) kModalCloseButton(context, busy: saving),
         ],
       ),
     );

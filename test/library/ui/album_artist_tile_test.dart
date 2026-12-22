@@ -178,16 +178,24 @@ void main() {
   ) async {
     final file = File('/covers/full/ab/abababababababababababababababab.jpg');
     await _pump(tester, album: true, custom: file);
+    // The outermost one: a thumb that fails to load builds the full file too.
     final cover = tester.widget<KCover>(
-      find.descendant(
-        of: find.byType(AlbumCard),
-        matching: find.byWidgetPredicate(
-          (w) => w is KCover && w.image is FileImage,
-        ),
-      ),
+      find
+          .descendant(
+            of: find.byType(AlbumCard),
+            matching: find.byWidgetPredicate(
+              (w) => w is KCover && w.image is FileImage,
+            ),
+          )
+          .first,
     );
-    expect(cover.image, FileImage(file));
-    expect((cover.errorFallback as TrackCover).art.remote, _remote);
+    // A card this small reads the thumb; the full file, then the plugin
+    // cover, stand behind it.
+    final thumb = File('/covers/thumb/ab/abababababababababababababababab.jpg');
+    expect(cover.image, FileImage(thumb));
+    final full = cover.errorFallback as KCover;
+    expect(full.image, FileImage(file));
+    expect((full.errorFallback as TrackCover).art.remote, _remote);
     await unmountApp(tester);
   });
 }

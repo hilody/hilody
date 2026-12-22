@@ -87,6 +87,7 @@ Future<PlaylistUiHarness> pumpPlaylistsPage(
   WidgetTester t, {
   double width = 400,
   double textScale = 1,
+  TextScaler? textScaler,
   bool disableAnimations = false,
   FakePlaybackCommands? playback,
   SettingsStore? settings,
@@ -98,6 +99,7 @@ Future<PlaylistUiHarness> pumpPlaylistsPage(
     t,
     width: width,
     textScale: textScale,
+    textScaler: textScaler,
     disableAnimations: disableAnimations,
     settings: settings,
     listBuilder: (_) =>

@@ -12,8 +12,8 @@ import '../../browse/library_list_scaffold.dart';
 import '../../browse/library_navigation.dart';
 import '../../library_locations.dart';
 
-/// One tile of the hub: Favorites, three pages that are not built yet and
-/// Stats (Pro). A null [onTap] is a dimmed, inert tile.
+/// One tile of the hub: Favorites, History, Most played, Queue and Stats
+/// (Pro). A null [onTap] is a dimmed, inert tile.
 class _HubTile {
   const _HubTile({
     required this.icon,
@@ -79,16 +79,17 @@ class PlaylistsHub extends ConsumerWidget {
       ),
     ];
     final scaler = MediaQuery.textScalerOf(context);
-    // Label and small line at the current text scale, plus padding.
+    // Each line is scaled on its own size: non-linear scaling (Android 14)
+    // grows the two small sizes much more than their sum.
     final text = Theme.of(context).textTheme;
-    final label = text.labelLarge!;
-    final small = text.labelSmall!;
+    double line(TextStyle style) =>
+        (scaler.scale(style.fontSize!) * style.height!).ceilToDouble();
+    // The Pro tile's second line is as tall as its badge (x1 / 2 around).
     final height = math.max(
       tileHeight,
-      scaler.scale(
-            (label.fontSize ?? 14) * (label.height ?? 1.4) +
-                (small.fontSize ?? 11) * (small.height ?? 1.4),
-          ) +
+      line(text.labelLarge!) +
+          line(text.labelSmall!) +
+          KSpace.x1 +
           2 * KSpace.x2,
     );
     return SliverPadding(

@@ -62,8 +62,13 @@ class KListSortFilterBar extends StatefulWidget {
   /// Width of a small icon button: icon plus padding 8 each side.
   static const double buttonSize = KIconSize.sm + 2 * KSpace.x2;
 
-  /// Bar height on both shells.
+  /// Bar height on both shells, at 100 % text.
   static const double height = 40;
+
+  /// Bar height at [scaler], for a caller that reserves the room itself: its
+  /// tallest text is one `labelLarge` line (14 / 20), the buttons do not scale.
+  static double heightFor(TextScaler scaler) =>
+      math.max(height, (scaler.scale(14) * 20 / 14).ceilToDouble());
 
   /// Sort chip height.
   static const double chipHeight = 32;

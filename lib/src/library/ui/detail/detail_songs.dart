@@ -18,6 +18,7 @@ import '../browse/list_sort_dialog.dart';
 import '../browse/list_sort_popover.dart';
 import '../browse/page_layer_scope.dart';
 import 'detail_songs_count.dart';
+import 'filter_field_focus.dart';
 import '../selection/selection_inset.dart';
 import '../songs/song_fast_scroll_feed.dart';
 import '../songs/song_list.dart';
@@ -93,6 +94,13 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
   final LibraryFastScrollModel _fast = LibraryFastScrollModel(1);
   final SongFastScrollFeed _feed = SongFastScrollFeed();
 
+  /// Wraps the filter field, to reach the field's own focus node.
+  final FocusNode _fieldScope = FocusNode(
+    debugLabel: 'DetailSongsHost.filterField',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
   @override
   void initState() {
     super.initState();
@@ -106,12 +114,19 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
       ..removeListener(_onFilterChanged)
       ..dispose();
     _focus.dispose();
+    _fieldScope.dispose();
     _fast.dispose();
     super.dispose();
   }
 
   void _onFilterChanged() {
     if (mounted) setState(() {});
+  }
+
+  void _toggleFilter() {
+    _filter.toggle();
+    if (!_filter.open) return;
+    focusFilterField(_fieldScope, stillOpen: () => mounted && _filter.open);
   }
 
   /// Back and Esc: closes the open field (true), else nothing to close.
@@ -147,8 +162,9 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
     final sort = ref.watch(detailSortProvider(page));
     // The songs went away: the filter has nothing to narrow and goes too.
     _filter.closeWhenEmpty(empty: !widget.hasSongs, alive: () => mounted);
-    final barHeight = MediaQuery.textScalerOf(context)
-        .scale(KListSortFilterBar.height);
+    final barHeight = KListSortFilterBar.heightFor(
+      MediaQuery.textScalerOf(context),
+    );
     SongListKey key() =>
         (scope: widget.scope, sort: sort, filter: _filter.text);
     _feed.read(ref, key());
@@ -201,7 +217,7 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
               ),
               reverseTooltip: l10n.libraryOrderReverse,
               filterOpen: _filter.open,
-              onFilterToggle: _filter.toggle,
+              onFilterToggle: _toggleFilter,
               sortTooltip: l10n.libraryOrderTooltip,
               filterTooltip: l10n.libraryFilter,
             ),
@@ -209,14 +225,17 @@ class _DetailSongsHostState extends ConsumerState<DetailSongsHost> {
         ),
         if (_filter.open)
           SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2),
-              child: KFilterField(
-                controller: _filter.controller,
-                hint: l10n.libraryFilterSongsHint,
-                closeTooltip: l10n.libraryFilterClose,
-                onChanged: (text) => _filter.typed(text, () => mounted),
-                onClose: _filter.close,
+            child: Focus(
+              focusNode: _fieldScope,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(gutter, 0, gutter, KSpace.x2),
+                child: KFilterField(
+                  controller: _filter.controller,
+                  hint: l10n.libraryFilterSongsHint,
+                  closeTooltip: l10n.libraryFilterClose,
+                  onChanged: (text) => _filter.typed(text, () => mounted),
+                  onClose: _filter.close,
+                ),
               ),
             ),
           ),

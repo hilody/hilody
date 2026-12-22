@@ -39,7 +39,7 @@ class PlaylistEditSave {
       return true; // nothing changed: nothing to write
     }
     final PlaylistEditResult result;
-    form.saving.value = true;
+    form.setSaving(true);
     try {
       result = await container
           .read(playlistEditorProvider)
@@ -52,11 +52,11 @@ class PlaylistEditSave {
     } on Object catch (error, stack) {
       _log.warning('Saving playlist ${summary.uid} failed', error, stack);
       _toast(l10n.playlistSaveFailed);
-      form.saving.value = false;
+      form.setSaving(false);
       return false;
     }
     // Before the caller closes the dialog: the model dies with its route.
-    form.saving.value = false;
+    form.setSaving(false);
     switch (result.text) {
       case PlaylistUpdate.gone:
         _toast(l10n.playlistNotFoundTitle);

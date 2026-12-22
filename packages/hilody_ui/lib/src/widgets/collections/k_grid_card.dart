@@ -134,6 +134,11 @@ class KGridCard extends StatelessWidget {
   static const BorderRadius _filledRadius = KRadius.sm;
   static const double _badgeInset = 6;
 
+  /// Height of one text line, a whole dp as the paragraph's own: in a shorter
+  /// box it is clipped, and the marks on Vietnamese capitals go first.
+  static double _lineExtent(TextScaler scaler, double size, double height) =>
+      (scaler.scale(size) * height).ceilToDouble();
+
   /// Height of the tile beyond its width for [scaler]: gap, title line,
   /// subtitle line; when [filled], also the card's padding (its cover is
   /// `2 * filledInset` narrower than the tile, so that part is subtracted).
@@ -144,13 +149,14 @@ class KGridCard extends StatelessWidget {
   }) {
     if (!filled) {
       return _gap +
-          scaler.scale(_titleSize) * _lineHeight +
-          scaler.scale(_subtitleSize) * _lineHeight;
+          _lineExtent(scaler, _titleSize, _lineHeight) +
+          _lineExtent(scaler, _subtitleSize, _lineHeight);
     }
     // Top inset + cover = tile width - filledInset; then gap, lines, bottom.
     return _gap +
-        scaler.scale(_titleSize) * _filledTitleHeight +
-        scaler.scale(_subtitleSize) * _filledSubtitleHeight * (detail ? 2 : 1) +
+        _lineExtent(scaler, _titleSize, _filledTitleHeight) +
+        _lineExtent(scaler, _subtitleSize, _filledSubtitleHeight) *
+            (detail ? 2 : 1) +
         _filledBottom -
         filledInset;
   }
@@ -192,6 +198,7 @@ class KGridCard extends StatelessWidget {
               ),
               const SizedBox(height: _gap),
               _line(
+                context,
                 title,
                 align,
                 textTheme.bodyMedium?.copyWith(
@@ -202,6 +209,7 @@ class KGridCard extends StatelessWidget {
                 ),
               ),
               _line(
+                context,
                 subtitle ?? '',
                 align,
                 textTheme.bodySmall?.copyWith(
@@ -316,6 +324,7 @@ class KGridCard extends StatelessWidget {
                               color: colors.title,
                               fill: fill,
                               builder: (titleInk) => _line(
+                                context,
                                 title,
                                 TextAlign.start,
                                 textTheme.titleSmall?.copyWith(
@@ -326,14 +335,20 @@ class KGridCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            for (final line in [subtitle ?? '', ?detail])
+                            // The error ink goes by slot: the two lines can
+                            // read the same.
+                            for (final (i, line) in [
+                              subtitle ?? '',
+                              ?detail,
+                            ].indexed)
                               _line(
+                                context,
                                 line,
                                 TextAlign.start,
                                 textTheme.bodySmall?.copyWith(
                                   fontSize: _subtitleSize,
                                   height: _filledSubtitleHeight,
-                                  color: broken && line == detail
+                                  color: broken && i == 1
                                       ? scheme.error
                                       : colors.soft,
                                 ),
@@ -353,21 +368,33 @@ class KGridCard extends StatelessWidget {
     );
   }
 
-  /// One text line, exactly `fontSize * height` tall: a fallback font (CJK
+  /// One text line, exactly [_lineExtent] tall: a fallback font (CJK
   /// titles on Android) has taller metrics than the theme font and would
-  /// make the line, and so the card, taller than [footerExtent].
-  static Widget _line(String text, TextAlign align, TextStyle? style) =>
-      SizedBox(
-        width: double.infinity,
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: align,
-          style: style,
-          strutStyle: style == null
-              ? null
-              : StrutStyle.fromTextStyle(style, forceStrutHeight: true),
-        ),
-      );
+  /// make the line, and so the card, taller than [footerExtent]. The box is
+  /// sized too: the paragraph rounds its strut to a whole dp.
+  static Widget _line(
+    BuildContext context,
+    String text,
+    TextAlign align,
+    TextStyle? style,
+  ) => SizedBox(
+    width: double.infinity,
+    height: style == null
+        ? null
+        : _lineExtent(
+            MediaQuery.textScalerOf(context),
+            style.fontSize!,
+            style.height!,
+          ),
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: align,
+      style: style,
+      strutStyle: style == null
+          ? null
+          : StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+    ),
+  );
 }

@@ -8,6 +8,7 @@ import 'package:hilody/src/library/state/covers/cover_dialog_options.dart';
 import 'package:hilody/src/library/state/custom_cover_providers.dart';
 import 'package:hilody/src/library/ui/covers/pick_custom_cover.dart';
 import 'package:hilody/src/platform/state/image_file_picker_provider.dart';
+import 'package:hilody/src/platform/ui/image_drop_target.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,9 +29,10 @@ void main() {
   /// Opens the dialog with [read] as the options provider.
   Future<void> open(
     WidgetTester tester,
-    Future<CoverDialogOptions> Function() read,
-  ) async {
-    tester.view.physicalSize = const Size(360, 800);
+    Future<CoverDialogOptions> Function() read, {
+    double width = 360,
+  }) async {
+    tester.view.physicalSize = Size(width, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -100,5 +102,21 @@ void main() {
     expect(calls, 2);
     expect(find.text('Không tải được danh sách'), findsNothing);
     expect(find.text('Tự động'), findsOneWidget);
+  });
+
+  testWidgets('error: the pick button and the drop target are off', (
+    tester,
+  ) async {
+    await open(tester, () async => throw StateError('boom'), width: 1280);
+    await tester.pumpAndSettle();
+    final pick = find.widgetWithIcon(IconButton, KIcons.imageAdd);
+    expect(tester.widget<IconButton>(pick).onPressed, isNull);
+    // Only the picking is off: the dialog still closes.
+    final close = find.widgetWithIcon(KIconButton, KIcons.close);
+    expect(tester.widget<KIconButton>(close).onPressed, isNotNull);
+    expect(
+      tester.widget<ImageDropTarget>(find.byType(ImageDropTarget)).enabled,
+      isFalse,
+    );
   });
 }

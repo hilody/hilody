@@ -48,11 +48,8 @@ class AutomaticCoverArt extends StatelessWidget {
     }
     final artist = kind == CustomCoverKind.artist;
     return TrackCover(
-      art: TrackArt.local(
-        coverKey: options.automaticCovers.firstOrNull?.coverKey,
-        seed: artist && options.itemName.isNotEmpty
-            ? options.itemName
-            : itemKey,
+      art: (options.automaticCovers.firstOrNull ?? TrackArt.none).withSeed(
+        artist && options.itemName.isNotEmpty ? options.itemName : itemKey,
       ),
       size: playlistCoverFileSize(
         dimension,

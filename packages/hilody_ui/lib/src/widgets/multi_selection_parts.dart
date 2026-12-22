@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import '../icons/k_icons.dart';
@@ -12,6 +13,14 @@ import 'k_row_edges.dart';
 import 'picker_frame.dart';
 import 'selection_picker.dart';
 
+final _activationKeys = {
+  LogicalKeyboardKey.enter,
+  LogicalKeyboardKey.numpadEnter,
+  LogicalKeyboardKey.space,
+  LogicalKeyboardKey.select,
+  LogicalKeyboardKey.gameButtonA,
+};
+
 /// Top row of a multi picker, e.g. "Playlist mới…". Not a choice: it has no
 /// mark. [onPressed] may return a new option, which is inserted right below
 /// the row and selected.
@@ -20,9 +29,14 @@ class MultiSelectionAction<T> {
     required this.title,
     required this.onPressed,
     this.leading,
+    this.autofocus = false,
   });
 
   final Widget title;
+
+  /// The row takes focus when the picker opens. Ask for it only when a key
+  /// opened the picker: a mouse open would show the focus ink too.
+  final bool autofocus;
 
   /// Tile before the title; defaults to a `secondaryContainer` tile with `add`.
   final Widget? leading;
@@ -56,45 +70,58 @@ class MultiSelectionActionRow<T> extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: edges.sideGap),
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
-            customBorder: KShape.of(edges.corners(KRadius.md)),
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: mobile
-                    ? KLayout.minTarget + KSpace.x2
-                    : KLayout.minTarget,
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: KSpace.x4 + edges.contentExtra,
-                  vertical: KSpace.x2,
+          // The key that opened the picker may still be down: only a new
+          // press activates the row.
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            includeSemantics: false,
+            onKeyEvent: (_, event) =>
+                event is KeyRepeatEvent &&
+                    _activationKeys.contains(event.logicalKey)
+                ? KeyEventResult.handled
+                : KeyEventResult.ignored,
+            child: InkWell(
+              customBorder: KShape.of(edges.corners(KRadius.md)),
+              autofocus: action.autofocus,
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: mobile
+                      ? KLayout.minTarget + KSpace.x2
+                      : KLayout.minTarget,
                 ),
-                child: Row(
-                  children: [
-                    action.leading ??
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: scheme.secondaryContainer,
-                            borderRadius: KRadius.xs,
-                          ),
-                          child: SizedBox.square(
-                            dimension: _tile,
-                            child: Icon(
-                              KIcons.add,
-                              size: KIconSize.md,
-                              color: scheme.onSecondaryContainer,
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: KSpace.x4 + edges.contentExtra,
+                    vertical: KSpace.x2,
+                  ),
+                  child: Row(
+                    children: [
+                      action.leading ??
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: scheme.secondaryContainer,
+                              borderRadius: KRadius.xs,
+                            ),
+                            child: SizedBox.square(
+                              dimension: _tile,
+                              child: Icon(
+                                KIcons.add,
+                                size: KIconSize.md,
+                                color: scheme.onSecondaryContainer,
+                              ),
                             ),
                           ),
+                      const KGap(KSpace.x4),
+                      Expanded(
+                        child: DefaultTextStyle.merge(
+                          style: Theme.of(context).textTheme.bodyLarge,
+                          child: action.title,
                         ),
-                    const KGap(KSpace.x4),
-                    Expanded(
-                      child: DefaultTextStyle.merge(
-                        style: Theme.of(context).textTheme.bodyLarge,
-                        child: action.title,
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

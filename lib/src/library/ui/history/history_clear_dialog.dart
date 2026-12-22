@@ -46,11 +46,20 @@ class HistoryClearDialog extends ConsumerStatefulWidget {
   ConsumerState<HistoryClearDialog> createState() => _HistoryClearDialogState();
 }
 
-class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog> {
+class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog>
+    with KModalCloseOnce<HistoryClearDialog> {
   Map<ClearScope, int>? _counts;
   bool _countFailed = false;
   ClearScope? _picked;
-  bool _busy = false;
+
+  /// Locks the route in the very frame a clear starts ([KBusyModalScope]).
+  final _busy = ValueNotifier(false);
+
+  @override
+  void dispose() {
+    _busy.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -73,7 +82,7 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog> {
 
   Future<void> _clear() async {
     final scope = _picked;
-    if (scope == null || _busy) return;
+    if (scope == null || _busy.value) return;
     // Taken before the await: the toast must not depend on this dialog (its
     // route can be removed from outside while the clear runs).
     final messenger = ScaffoldMessenger.of(
@@ -81,17 +90,17 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog> {
     );
     final l10n = AppLocalizations.of(context);
     final actions = ref.read(historyActionsProvider);
-    setState(() => _busy = true);
+    setState(() => _busy.value = true);
     int? removed;
     try {
       removed = await actions.clear(scope, widget.now);
     } on Object catch (e) {
       _log.warning('Clearing the history threw: ${e.runtimeType}');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _busy.value = false);
     }
     showHistoryClearedToast(messenger, l10n, removed);
-    if (mounted) Navigator.of(context).pop();
+    requestModalClose();
   }
 
   String _label(AppLocalizations l10n, ClearScope scope) => switch (scope) {
@@ -108,15 +117,16 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog> {
     final clearing = ref.watch(historyClearingProvider);
     final counts = _counts;
     final picked = _picked;
+    final busy = _busy.value;
     final canClear =
-        !_busy &&
+        !busy &&
         !clearing &&
         counts != null &&
         picked != null &&
         (counts[picked] ?? 0) > 0;
-    return PopScope(
-      // A clear in flight cannot be taken back: Esc, Back and the scrim wait.
-      canPop: !_busy,
+    // A clear in flight cannot be taken back: Esc, Back and the scrim wait.
+    return KBusyModalScope(
+      busy: _busy,
       child: AlertDialog(
         title: Text(l10n.historyClearTitle),
         content: SizedBox(
@@ -133,7 +143,7 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog> {
                         ? null
                         : Text(l10n.historyHeroPlays(counts[scope] ?? 0)),
                     selected: picked == scope,
-                    enabled: !_busy,
+                    enabled: !busy,
                     onTap: () => setState(() => _picked = scope),
                   ),
                 if (_countFailed) ...[
@@ -156,12 +166,12 @@ class _HistoryClearDialogState extends ConsumerState<HistoryClearDialog> {
         ),
         actions: [
           TextButton(
-            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            onPressed: busy ? null : () => Navigator.of(context).pop(),
             child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
           ),
           KDestructiveButton(
             onPressed: canClear ? () => unawaited(_clear()) : null,
-            child: _busy
+            child: busy
                 ? Semantics(
                     label: l10n.historyClearConfirm,
                     child: const SizedBox.square(

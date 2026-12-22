@@ -161,44 +161,48 @@ class _DesktopEditDialog extends StatefulWidget {
   State<_DesktopEditDialog> createState() => _DesktopEditDialogState();
 }
 
-class _DesktopEditDialogState extends State<_DesktopEditDialog> {
+class _DesktopEditDialogState extends State<_DesktopEditDialog>
+    with KModalCloseOnce<_DesktopEditDialog> {
   late final PlaylistFormModel _form = PlaylistFormModel(
     name: widget.summary.name,
     description: widget.summary.description,
   );
-  bool _busy = false;
+
+  /// Locks the route in the very frame a save starts ([KBusyModalScope]).
+  final _busy = ValueNotifier(false);
 
   @override
   void dispose() {
+    _busy.dispose();
     _form.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
-    if (_busy || !_form.valid.value) return;
-    final navigator = Navigator.of(context);
-    setState(() => _busy = true);
+    if (_busy.value || !_form.valid.value) return;
+    setState(() => _busy.value = true);
     final close = await widget.save.run(_form);
     if (!mounted) return;
-    setState(() => _busy = false);
+    setState(() => _busy.value = false);
     if (close) {
       widget.onSaved();
-      navigator.pop();
+      requestModalClose();
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return PopScope(
-      canPop: !_busy,
+    final busy = _busy.value;
+    return KBusyModalScope(
+      busy: _busy,
       child: AlertDialog(
         titleTextStyle: pickerTitleStyle(Theme.of(context).textTheme),
         scrollable: true,
         title: kModalTitleRow(
           context,
           Text(l10n.playlistEditTitle),
-          busy: _busy,
+          busy: busy,
         ),
         // Full width: the dialog sizes to its content, which would otherwise
         // shrink to the text fields' intrinsic width.
@@ -215,7 +219,7 @@ class _DesktopEditDialogState extends State<_DesktopEditDialog> {
           context,
           confirmLabel: l10n.playlistSave,
           enabled: _form.valid,
-          busy: _busy,
+          busy: busy,
           onConfirm: () => unawaited(_save()),
           onCancel: () => Navigator.of(context).pop(),
         ),

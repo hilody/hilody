@@ -17,6 +17,15 @@ import 'cover_test_support.dart';
 
 import '../../support/async_settle.dart';
 
+/// Waits for [done] in real time: the files are real.
+Future<void> pumpUntilTrue(bool Function() done) async {
+  final end = DateTime.now().add(const Duration(seconds: 5));
+  while (!done()) {
+    if (DateTime.now().isAfter(end)) fail('timed out');
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
 void main() {
   late Directory dir;
   late FakeCoverController cover;
@@ -454,5 +463,79 @@ void main() {
     expect(image.file.existsSync(), isTrue);
     expect(preview.existsSync(), isTrue);
     await draft!.discard();
+  });
+
+  test('a pick made before the rows are known is applied once they are, '
+      'the older waiting one deleted', () async {
+    final ready = Completer<CoverDialogOptions>();
+    final c = ProviderContainer(
+      overrides: [
+        coverDialogOptionsProvider.overrideWith((ref, i) => ready.future),
+        customCoverControllerProvider.overrideWithValue(cover),
+        imageFilePickerProvider.overrideWithValue(picker),
+      ],
+    );
+    addTearDown(c.dispose);
+    const a = (kind: kind, itemKey: 'pl', draft: null);
+    c.listen(coverDialogControllerProvider(a), (_, _) {});
+    final ctl = c.read(coverDialogControllerProvider(a).notifier);
+    final older = pickedFile(dir, 'older.jpg');
+    final image = pickedFile(dir, 'early.jpg');
+    await ctl.drop(older);
+    picker.next = image;
+    await ctl.pick();
+    expect(older.file.existsSync(), isFalse);
+    expect(image.file.existsSync(), isTrue);
+    expect(stateOf(c).picked, isNull);
+
+    ready.complete(
+      const CoverDialogOptions(
+        itemName: 'Mix',
+        automaticCovers: [],
+        current: null,
+        suggestions: [],
+      ),
+    );
+    await pumpUntilTrue(() => stateOf(c).picked?.reading == false);
+    expect(stateOf(c).picked!.image, image);
+    expect(stateOf(c).selectedId, CoverRowIds.picked);
+    expect(stateOf(c).changed, isTrue);
+  });
+
+  test('closing before the rows are known deletes the waiting pick', () async {
+    final never = Completer<CoverDialogOptions>();
+    final c = ProviderContainer(
+      overrides: [
+        coverDialogOptionsProvider.overrideWith((ref, i) => never.future),
+        customCoverControllerProvider.overrideWithValue(cover),
+      ],
+    );
+    const a = (kind: kind, itemKey: 'pl', draft: null);
+    c.listen(coverDialogControllerProvider(a), (_, _) {});
+    final image = pickedFile(dir, 'early.jpg');
+    await c.read(coverDialogControllerProvider(a).notifier).drop(image);
+    c.dispose();
+    await pumpUntilTrue(() => !image.file.existsSync());
+  });
+
+  test('a pick superseded while it deletes the earlier one does not come back '
+      'over the newer pick', () async {
+    final c = open();
+    final ctl = await opened(c);
+    cover.previewGate = Completer<void>();
+    final first = pickedFile(dir, 'first.jpg');
+    final second = pickedFile(dir, 'second.jpg');
+    final third = pickedFile(dir, 'third.jpg');
+    final firstDone = ctl.drop(first);
+    final secondDone = ctl.drop(second); // awaits the delete of `first`
+    final thirdDone = ctl.drop(third);
+    await secondDone.timeout(const Duration(seconds: 5));
+    cover.previewGate!.complete();
+    await Future.wait([firstDone, thirdDone]);
+
+    expect(stateOf(c).picked!.image, third);
+    expect(stateOf(c).reading, isFalse);
+    expect(second.file.existsSync(), isFalse);
+    expect(third.file.existsSync(), isTrue);
   });
 }

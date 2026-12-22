@@ -47,7 +47,7 @@ class PlaylistListBar extends StatelessWidget {
       ),
     );
     return KStickyBarSliver(
-      height: MediaQuery.textScalerOf(context).scale(KListSortFilterBar.height),
+      height: KListSortFilterBar.heightFor(MediaQuery.textScalerOf(context)),
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: libraryBarGutter(context)),
         child: lead != null
