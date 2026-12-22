@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -56,7 +58,14 @@ class KFilterField extends StatefulWidget {
   /// False dims the field and blocks typing or clearing (e.g. while offline).
   final bool enabled;
 
+  /// Height at 100 % text.
   static const double height = 48;
+
+  /// Height of the field at [scaler]: one line of `bodyLarge` (16 sp, line
+  /// height 1.5) and its padding, never under [height]. For a caller that
+  /// reserves the room itself.
+  static double heightFor(TextScaler scaler) =>
+      math.max(height, scaler.scale(16) * 1.5 + 2 * KSpace.x3);
 
   @override
   State<KFilterField> createState() => _KFilterFieldState();
@@ -138,7 +147,7 @@ class _KFilterFieldState extends State<KFilterField> {
       child: Opacity(
         opacity: widget.enabled ? 1 : 0.38,
         child: SizedBox(
-          height: KFilterField.height,
+          height: KFilterField.heightFor(MediaQuery.textScalerOf(context)),
           child: ListenableBuilder(
             listenable: controller,
             builder: (context, _) => TextField(

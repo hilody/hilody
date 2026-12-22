@@ -9,6 +9,7 @@ import '../tokens/k_space.dart';
 import 'k_destructive_button.dart';
 import 'k_dialog_stack.dart';
 import 'k_icon_button.dart';
+import 'k_modal_esc_scope.dart';
 import 'k_modal_surface.dart';
 import 'k_row_edges.dart';
 
@@ -184,7 +185,7 @@ class KHeartText extends StatelessWidget {
 /// Full-screen dialog on the root navigator, for forms on the mobile shell.
 /// App bar: [closeTooltip] close button, [title], then the [actionLabel]
 /// text button. The [body] scrolls and resizes with the keyboard, so the
-/// action stays visible.
+/// action stays visible. Esc closes it like the close button.
 ///
 /// The action is enabled by [actionEnabledListenable] when given (it is
 /// listened to, so a form can enable it as it becomes valid), else by
@@ -211,14 +212,17 @@ Future<T?> showKFullScreenDialog<T>(
   return Navigator.of(context, rootNavigator: true).push<T>(
     MaterialPageRoute<T>(
       fullscreenDialog: true,
-      builder: (context) => _FullScreenDialog(
-        title: title,
-        closeTooltip: closeTooltip,
-        actionLabel: actionLabel,
-        onAction: onAction,
-        actionEnabled: actionEnabled,
-        actionEnabledListenable: actionEnabledListenable,
-        body: body,
+      // Esc goes through maybePop, so PopScope holds it while busy.
+      builder: (context) => KModalEscScope(
+        child: _FullScreenDialog(
+          title: title,
+          closeTooltip: closeTooltip,
+          actionLabel: actionLabel,
+          onAction: onAction,
+          actionEnabled: actionEnabled,
+          actionEnabledListenable: actionEnabledListenable,
+          body: body,
+        ),
       ),
     ),
   );
@@ -311,8 +315,12 @@ class _FullScreenDialogState extends State<_FullScreenDialog> {
                   ),
           ],
         ),
-        body: SafeArea(
-          child: SingleChildScrollView(child: widget.body(context)),
+        // The scaffold answers Esc with a disabled drawer action: pass it on.
+        body: KEscForward(
+          from: context,
+          child: SafeArea(
+            child: SingleChildScrollView(child: widget.body(context)),
+          ),
         ),
       ),
     );

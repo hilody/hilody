@@ -9,6 +9,7 @@ import '../../tokens/k_modal.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_space.dart';
 import '../k_anchored_panel.dart';
+import '../k_modal_close_once.dart';
 import '../k_modal_esc_scope.dart';
 import '../k_modal_surface.dart';
 import '../selection_row.dart';
@@ -115,18 +116,16 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
         (size.height - childSize.height) / 2,
       );
     }
-    final maxX = (size.width - childSize.width - KSpace.x4).clamp(
-      KSpace.x4,
-      size.width,
-    );
-    final x = (rect.center.dx - childSize.width / 2).clamp(KSpace.x4, maxX);
+    // A window smaller than the margins (being resized) must not turn a
+    // clamp's bounds round.
+    final edgeX = math.min(KSpace.x4, size.width / 2);
+    final edgeY = math.min(KSpace.x4, size.height / 2);
+    final maxX = math.max(edgeX, size.width - childSize.width - edgeX);
+    final x = (rect.center.dx - childSize.width / 2).clamp(edgeX, maxX);
     final below = rect.bottom + KSpace.x1;
-    final y = below + childSize.height <= size.height - KSpace.x4
+    final y = below + childSize.height <= size.height - edgeY
         ? below
-        : (rect.top - KSpace.x1 - childSize.height).clamp(
-            KSpace.x4,
-            size.height,
-          );
+        : (rect.top - KSpace.x1 - childSize.height).clamp(edgeY, size.height);
     return Offset(x.toDouble(), y.toDouble());
   }
 
@@ -134,7 +133,7 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
   bool shouldRelayout(_PopoverLayout old) => anchor != old.anchor;
 }
 
-class _PopoverBody<T> extends StatelessWidget {
+class _PopoverBody<T> extends StatefulWidget {
   const _PopoverBody({
     required this.criteria,
     required this.selected,
@@ -146,7 +145,15 @@ class _PopoverBody<T> extends StatelessWidget {
   final String? advancedLabel;
 
   @override
+  State<_PopoverBody<T>> createState() => _PopoverBodyState<T>();
+}
+
+/// Closes once: a second tap before the next frame must not pop the page.
+class _PopoverBodyState<T> extends State<_PopoverBody<T>>
+    with KModalCloseOnce<_PopoverBody<T>> {
+  @override
   Widget build(BuildContext context) {
+    final _PopoverBody(:criteria, :selected, :advancedLabel) = widget;
     final scheme = Theme.of(context).colorScheme;
     // The chosen row takes keyboard focus; the first row when none is chosen.
     final hasSelected = criteria.any((c) => c.value == selected);
@@ -161,9 +168,9 @@ class _PopoverBody<T> extends StatelessWidget {
               dense: true,
               autofocus: !hasSelected,
               leading: const Icon(KIcons.sortAdvanced, size: KIconSize.sm),
-              title: _RowText(advancedLabel!),
+              title: _RowText(advancedLabel),
               selected: false,
-              onTap: () => Navigator.of(context).pop(KSortAdvanced<T>()),
+              onTap: () => requestModalClose(KSortAdvanced<T>()),
             ),
           ),
           Padding(
@@ -192,15 +199,16 @@ class _PopoverBody<T> extends StatelessWidget {
                 for (var i = 0; i < criteria.length; i++) ...[
                   SelectionRow(
                     dense: true,
-                    autofocus: criteria[i].value == selected,
+                    autofocus:
+                        criteria[i].value == selected ||
+                        (!hasSelected && advancedLabel == null && i == 0),
                     leading: criteria[i].icon == null
                         ? null
                         : Icon(criteria[i].icon, size: KIconSize.sm),
                     title: _RowText(criteria[i].label),
                     selected: criteria[i].value == selected,
                     onTap: () =>
-                        Navigator.of(context)
-                            .pop(KSortPicked<T>(criteria[i].value)),
+                        requestModalClose(KSortPicked<T>(criteria[i].value)),
                   ),
                 ],
               ],

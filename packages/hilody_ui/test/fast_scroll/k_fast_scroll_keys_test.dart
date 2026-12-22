@@ -136,6 +136,20 @@ void main() {
       await tester.pump(KMotion.typeAheadReset);
     });
 
+    testWidgets('an answer that arrives after Home or End is dropped', (
+      tester,
+    ) async {
+      final slow = Completer<int?>();
+      final h = await openDesktop(tester, onTypeAhead: (p) => slow.future);
+      await _type(tester, 's');
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pump();
+      slow.complete(300);
+      await tester.pump();
+      expect(h.scroll.offset, h.scroll.position.maxScrollExtent);
+      await tester.pump(KMotion.typeAheadReset);
+    });
+
     testWidgets('an answer that arrives after dispose is dropped', (
       tester,
     ) async {

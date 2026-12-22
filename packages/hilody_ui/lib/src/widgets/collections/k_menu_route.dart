@@ -45,7 +45,6 @@ class KMenuRoute extends KStackedSheetRoute<void>
          barrierOnTapHint: MaterialLocalizations.of(
            context,
          ).scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
-         backgroundColor: KModal.sheetSurface(Theme.of(context).colorScheme),
          shape: KModal.sheetShape,
          clipBehavior: Clip.antiAlias,
          constraints: const BoxConstraints(maxWidth: KLayout.sheet),
@@ -239,7 +238,6 @@ class KMenuSubSheetRoute extends KStackedSheetRoute<void> {
          barrierOnTapHint: MaterialLocalizations.of(
            context,
          ).scrimOnTapHint(MaterialLocalizations.of(context).bottomSheetLabel),
-         backgroundColor: KModal.sheetSurface(Theme.of(context).colorScheme),
          shape: KModal.sheetShape,
          clipBehavior: Clip.antiAlias,
          constraints: const BoxConstraints(maxWidth: KLayout.sheet),

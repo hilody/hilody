@@ -82,8 +82,9 @@ class KBreadcrumb extends StatelessWidget {
       children.add(w);
     }
 
-    Widget segment(KBreadcrumbSegment s) =>
-        _Segment(segment: s, current: identical(s, segments.last));
+    // By place: a path may hold the open level's instance twice.
+    Widget segment(KBreadcrumbSegment s, {bool current = false}) =>
+        _Segment(segment: s, current: current);
 
     for (final s in parts.head) {
       add(Flexible(child: segment(s)));
@@ -97,8 +98,8 @@ class KBreadcrumb extends StatelessWidget {
         ),
       );
     }
-    for (final s in parts.tail) {
-      add(Flexible(child: segment(s)));
+    for (final (i, s) in parts.tail.indexed) {
+      add(Flexible(child: segment(s, current: i == parts.tail.length - 1)));
     }
     return Row(mainAxisSize: MainAxisSize.min, children: children);
   }
@@ -170,6 +171,8 @@ class _MoreButton extends StatelessWidget {
         button: true,
         label: tooltip,
         excludeSemantics: tooltip != null,
+        // The ink's own tap is excluded with the rest.
+        onTap: onTap,
         child: Material(
           color: tonal ? scheme.secondaryContainer : const Color(0x00000000),
           shape: KShape.of(KRadius.full),

@@ -113,7 +113,9 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
         textDirection: Directionality.of(context),
         textScaler: scaler,
       )..layout();
-      return painter.width;
+      final result = painter.width;
+      painter.dispose();
+      return result;
     }
 
     final style =
@@ -134,6 +136,7 @@ class _KSheetToastHostState extends State<KSheetToastHost> {
       _minBarHeight,
       double.infinity,
     );
+    painter.dispose();
     return bar + 2 * _barMargin + _spare;
   }
 

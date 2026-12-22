@@ -253,11 +253,14 @@ void main() {
 
     testWidgets('enabled: false is inert but keeps the badge', (tester) async {
       var taps = 0;
+      var acted = 0;
       await tester.pumpWidget(
-        lockedRow(onTap: () => taps++, onAction: () {}, enabled: false),
+        lockedRow(onTap: () => taps++, onAction: () => acted++, enabled: false),
       );
       await tester.tap(find.text('Cloud'), warnIfMissed: false);
+      await tester.tap(byIconButton('settings'), warnIfMissed: false);
       expect(taps, 0);
+      expect(acted, 0);
       expect(find.text('Pro'), findsOneWidget);
     });
   });

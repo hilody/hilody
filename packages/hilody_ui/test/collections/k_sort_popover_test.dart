@@ -409,4 +409,78 @@ void main() {
     expect(find.text('Advanced'), findsNothing);
     expect(find.text('Criterion 0'), findsOneWidget);
   });
+
+  // The navigator swallows a second touch; a callback already on its way
+  // (a key, a screen reader) is not.
+  testWidgets('a row run twice closes one route', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => Scaffold(body: _Opener(onResult: (_) {})),
+              ),
+            ),
+            child: const Text('page'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('page'));
+    await tester.pumpAndSettle();
+    await _open(tester);
+    final row = tester.widget<SelectionRow>(
+      find.widgetWithText(SelectionRow, 'Criterion 1'),
+    );
+    row.onTap!();
+    row.onTap!();
+    await tester.pumpAndSettle();
+    expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('a choice outside the list focuses the first row', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) {
+            final key = GlobalKey();
+            return TextButton(
+              key: key,
+              onPressed: () => showKSortPopover<String>(
+                context,
+                anchor: key,
+                criteria: _criteria(),
+                selected: 'gone',
+              ),
+              child: const Text('open'),
+            );
+          },
+        ),
+      ),
+    );
+    await _open(tester);
+    final focused = FocusManager.instance.primaryFocus!.context!;
+    expect(
+      focused.findAncestorWidgetOfExactType<SelectionRow>(),
+      same(
+        tester.widget<SelectionRow>(
+          find.widgetWithText(SelectionRow, 'Criterion 0'),
+        ),
+      ),
+    );
+  });
+
+  testWidgets('a window resized under 16 dp does not throw', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    await tester.pumpWidget(host(_Opener(onResult: (_) {}, advanced: null)));
+    await _open(tester);
+    tester.view.physicalSize = const Size(400, 14);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
 }

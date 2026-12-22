@@ -114,4 +114,25 @@ void main() {
     await tester.pumpWidget(host(_crumb(long, (_) {}), textScale: 1.5));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a screen reader can open the hidden levels', (tester) async {
+    useWindow(tester, const Size(400, 800));
+    final handle = tester.ensureSemantics();
+    var shown = 0;
+    await tester.pumpWidget(host(_crumb(_path(5, []), (_) => shown++)));
+    tester.semantics.tap(find.semantics.byLabel('Levels'));
+    expect(shown, 1);
+    handle.dispose();
+  });
+
+  testWidgets('only the last place is the open level', (tester) async {
+    useWindow(tester, const Size(1300, 800));
+    final taps = <String>[];
+    final open = KBreadcrumbSegment(label: 'Same', onTap: () => taps.add('s'));
+    await tester.pumpWidget(host(_crumb([open, open], (_) {})));
+    await tester.tap(find.text('Same').first);
+    expect(taps, ['s']);
+    await tester.tap(find.text('Same').last);
+    expect(taps, ['s']);
+  });
 }

@@ -8,6 +8,7 @@ import 'package:hilody/src/library/ui/browse/library_labels.dart';
 import 'package:hilody/src/library/ui/playlists/list/playlist_card.dart';
 import 'package:hilody/src/library/ui/playlists/list/playlist_tile.dart';
 import 'package:hilody/src/library/ui/playlists/playlists_page.dart';
+import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/ticker_cover.dart';
@@ -200,6 +201,11 @@ void main() {
       await t.tap(byIconButton(pageL10n(t).libraryViewList));
       await settlePage(t);
       expect(find.byType(PlaylistTile), findsWidgets);
+      expect(t.takeException(), isNull);
+      // The pinned bar makes room for the taller filter field.
+      await t.tap(byIconButton(pageL10n(t).libraryFilter));
+      await settlePage(t);
+      expect(find.byType(KFilterField), findsOneWidget);
       expect(t.takeException(), isNull);
     });
 

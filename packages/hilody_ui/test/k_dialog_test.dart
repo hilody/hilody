@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -227,6 +228,33 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(out, [null, null]);
+    });
+
+    for (final (name, body) in [
+      ('nothing focused', const SizedBox(height: 100, child: Text('body'))),
+      ('a focused field', const TextField(autofocus: true)),
+    ]) {
+      testWidgets('Esc closes it ($name)', (tester) async {
+        final out = <Object?>[];
+        await opened(tester, open(out, body: body));
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(out, [null]);
+      });
+    }
+
+    testWidgets('Esc does nothing while onAction runs', (tester) async {
+      final gate = Completer<void>();
+      final out = <Object?>[];
+      await opened(tester, open(out, onAction: (_) => gate.future));
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Edit'), findsOneWidget);
+      expect(out, isEmpty);
+      gate.complete();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('a disabled action cannot be pressed', (tester) async {

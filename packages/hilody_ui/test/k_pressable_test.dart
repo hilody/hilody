@@ -9,17 +9,22 @@ void main() {
   for (final (name, brightness, scale) in hostVariants) {
     testWidgets('tap and long press fire ($name)', (tester) async {
       var taps = 0, longs = 0;
-      await tester.pumpWidget(host(
-        Center(
-          child: KPressable(
-            onTap: () => taps++,
-            onLongPress: () => longs++,
-            child: const Padding(padding: EdgeInsets.all(16), child: Text('tile')),
+      await tester.pumpWidget(
+        host(
+          Center(
+            child: KPressable(
+              onTap: () => taps++,
+              onLongPress: () => longs++,
+              child: const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('tile'),
+              ),
+            ),
           ),
+          brightness: brightness,
+          textScale: scale,
         ),
-        brightness: brightness,
-        textScale: scale,
-      ));
+      );
       await tester.tap(find.text('tile'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.longPress(find.text('tile'));
@@ -31,7 +36,9 @@ void main() {
 
   testWidgets('Enter activates a focused pressable', (tester) async {
     var taps = 0;
-    await tester.pumpWidget(host(KPressable(onTap: () => taps++, child: const Text('tile'))));
+    await tester.pumpWidget(
+      host(KPressable(onTap: () => taps++, child: const Text('tile'))),
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
@@ -44,18 +51,40 @@ void main() {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform,
       (call) async {
-        if (call.method == 'HapticFeedback.vibrate') calls.add(call.arguments as String? ?? "");
+        if (call.method == 'HapticFeedback.vibrate') {
+          calls.add(call.arguments as String? ?? "");
+        }
         return null;
       },
     );
-    addTearDown(() => tester.binding.defaultBinaryMessenger
-        .setMockMethodCallHandler(SystemChannels.platform, null));
-    await tester.pumpWidget(host(KPressable(
-      onLongPress: () {},
-      child: const Text('tile'),
-    )));
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await tester.pumpWidget(
+      host(KPressable(onLongPress: () {}, child: const Text('tile'))),
+    );
     await tester.longPress(find.text('tile'));
     await tester.pumpAndSettle();
     expect(calls, contains('HapticFeedbackType.selectionClick'));
+  });
+
+  testWidgets('focusRing can be turned on and off while mounted', (
+    tester,
+  ) async {
+    Widget pressable(bool ring) => host(
+      KPressable(focusRing: ring, onTap: () {}, child: const Text('tile')),
+    );
+    await tester.pumpWidget(pressable(false));
+    await tester.pumpWidget(pressable(true));
+    expect(tester.takeException(), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(tester.widget<KFocusRing>(find.byType(KFocusRing)).focused, isTrue);
+    await tester.pumpWidget(pressable(false));
+    await tester.pumpWidget(pressable(true));
+    expect(tester.takeException(), isNull);
   });
 }

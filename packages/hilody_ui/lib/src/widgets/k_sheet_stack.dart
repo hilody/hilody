@@ -48,6 +48,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     super.useSafeArea = true,
     super.sheetAnimationStyle,
   }) : _sheetScheme = scheme,
+       _themeFill = backgroundColor == null,
        super(
          builder: (context) => _StackedSheetSurface(
            route: ModalRoute.of(context)! as KStackedSheetRoute<dynamic>,
@@ -64,6 +65,9 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
        );
 
   final ColorScheme _sheetScheme;
+
+  /// No fill of the caller's own: the surface follows the live theme.
+  final bool _themeFill;
 
   /// Whether this sheet is a stacked child over a parent sheet.
   final bool stacked;
@@ -594,10 +598,10 @@ class _StackedSheetSurface extends StatelessWidget {
         listenable: route._visualChange,
         builder: (context, child) {
           final t = route.recedeProgress;
-          final Color color;
-          if (t <= 0) {
-            color = Colors.transparent;
-          } else {
+          var color = Colors.transparent;
+          // The route took its fill when it opened: paint the theme's own one
+          // over it, so a light / dark switch reaches an open sheet.
+          if (t > 0 || route._themeFill) {
             final scheme = Theme.of(context).colorScheme;
             color = Color.lerp(
               KModal.sheetSurface(scheme),
@@ -616,7 +620,11 @@ class _StackedSheetSurface extends StatelessWidget {
                       KModalScrim.light * tint,
                     ),
             ),
-            child: ColoredBox(color: color, child: child),
+            // The Material keeps ink ripples above the fill.
+            child: ColoredBox(
+              color: color,
+              child: Material(type: MaterialType.transparency, child: child),
+            ),
           );
         },
         child: content,

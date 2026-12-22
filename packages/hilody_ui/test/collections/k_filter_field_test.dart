@@ -52,6 +52,21 @@ void main() {
     );
   });
 
+  testWidgets('grows with the text so the whole line shows (200 %)', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    controller.text = 'Đường gợn';
+    await tester.pumpWidget(host(field(), textScale: 2));
+    await tester.pump();
+    final box = tester.getRect(find.byType(KFilterField));
+    final line = tester.getRect(find.byType(EditableText));
+    expect(line.height, closeTo(48, 1));
+    expect(box.top, lessThanOrEqualTo(line.top));
+    expect(box.bottom, greaterThanOrEqualTo(line.bottom));
+    expect(box.height, KFilterField.heightFor(const TextScaler.linear(2)));
+  });
+
   testWidgets('Enter reports the text as submitted', (tester) async {
     useWindow(tester, const Size(400, 800));
     final submitted = <String>[];

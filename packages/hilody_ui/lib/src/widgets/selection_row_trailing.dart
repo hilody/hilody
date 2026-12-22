@@ -123,7 +123,7 @@ List<Widget> selectionRowActionButtons(
           size: dense ? KIconSize.sm : KIconSize.md,
           selected: a.toggled,
           selectedIcon: a.selectedIcon,
-          onPressed: a.onPressed,
+          onPressed: rowEnabled ? a.onPressed : null,
         );
         if (a.toggled == false || !rowEnabled) {
           button = Opacity(opacity: _offOpacity, child: button);
