@@ -9306,6 +9306,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsDiscardConfirm => 'Discard';
 
   @override
+  String get lyricsReadingAiDesc =>
+      'Lyrics are sent to an AI plugin to transliterate';
+
+  @override
+  String get lyricsReadingPlugin => 'AI transliteration plugin';
+
+  @override
+  String get lyricsReadingPluginSent =>
+      'The lyrics are sent to this plugin to transliterate them.';
+
+  @override
+  String get lyricsReadingPluginAdd => 'Add an AI plugin';
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override

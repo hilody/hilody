@@ -13,6 +13,7 @@ import '../data/stored_data_row.dart';
 import '../settings_scaffold.dart';
 import 'lyrics_choice_row.dart';
 import 'reading_dictionary_section.dart';
+import 'reading_plugin_row.dart';
 
 class ReadingSettingsPage extends ConsumerWidget {
   const ReadingSettingsPage({super.key});
@@ -126,10 +127,15 @@ class _ReadingSections extends ConsumerWidget {
                   LyricsChoice(
                     mode,
                     readingSourceName(l, mode),
-                    enabled: readingSourceAvailable(mode),
                     subtitle: readingSourceDescription(l, mode),
                   ),
               ],
+            ),
+            KDependentRows(
+              visible:
+                  ref.watch(readingSourceProvider) ==
+                  ReadingSourceMode.aiPlugin,
+              child: const ReadingPluginRow(),
             ),
           ],
         ),

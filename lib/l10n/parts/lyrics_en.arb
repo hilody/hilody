@@ -1306,5 +1306,9 @@
   "lyricsReadingClearMessage": "Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.",
   "lyricsDiscardTitle": "Discard search results?",
   "lyricsDiscardKeep": "Stay",
-  "lyricsDiscardConfirm": "Discard"
+  "lyricsDiscardConfirm": "Discard",
+  "lyricsReadingAiDesc": "Lyrics are sent to an AI plugin to transliterate",
+  "lyricsReadingPlugin": "AI transliteration plugin",
+  "lyricsReadingPluginSent": "The lyrics are sent to this plugin to transliterate them.",
+  "lyricsReadingPluginAdd": "Add an AI plugin"
 }

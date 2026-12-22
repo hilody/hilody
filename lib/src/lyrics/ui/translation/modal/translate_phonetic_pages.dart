@@ -151,7 +151,6 @@ class _TranslatePhoneticSourcePageState
           title: Text(readingSourceName(l, mode)),
           subtitle: Text(readingSourceDescription(l, mode)),
           selected: mode == chosen,
-          enabled: readingSourceAvailable(mode),
           onTap: () => save((c) => c.setTrackSource(id, mode)),
         ),
       if (own.source != null)

@@ -12605,6 +12605,30 @@ abstract class AppLocalizations {
   /// **'Discard'**
   String get lyricsDiscardConfirm;
 
+  /// No description provided for @lyricsReadingAiDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics are sent to an AI plugin to transliterate'**
+  String get lyricsReadingAiDesc;
+
+  /// No description provided for @lyricsReadingPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'AI transliteration plugin'**
+  String get lyricsReadingPlugin;
+
+  /// No description provided for @lyricsReadingPluginSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The lyrics are sent to this plugin to transliterate them.'**
+  String get lyricsReadingPluginSent;
+
+  /// No description provided for @lyricsReadingPluginAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add an AI plugin'**
+  String get lyricsReadingPluginAdd;
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:

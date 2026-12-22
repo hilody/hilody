@@ -1292,5 +1292,9 @@
   "lyricsReadingClearMessage": "Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời.",
   "lyricsDiscardTitle": "Bỏ kết quả tìm?",
   "lyricsDiscardKeep": "Ở lại",
-  "lyricsDiscardConfirm": "Bỏ"
+  "lyricsDiscardConfirm": "Bỏ",
+  "lyricsReadingAiDesc": "Lời được gửi tới plugin AI khi phiên âm",
+  "lyricsReadingPlugin": "Plugin AI phiên âm",
+  "lyricsReadingPluginSent": "Lời bài được gửi tới plugin này khi phiên âm.",
+  "lyricsReadingPluginAdd": "Thêm plugin AI"
 }

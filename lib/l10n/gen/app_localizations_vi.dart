@@ -8623,6 +8623,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsDiscardConfirm => 'Bỏ';
 
   @override
+  String get lyricsReadingAiDesc => 'Lời được gửi tới plugin AI khi phiên âm';
+
+  @override
+  String get lyricsReadingPlugin => 'Plugin AI phiên âm';
+
+  @override
+  String get lyricsReadingPluginSent =>
+      'Lời bài được gửi tới plugin này khi phiên âm.';
+
+  @override
+  String get lyricsReadingPluginAdd => 'Thêm plugin AI';
+
+  @override
   String get pluginsStoreTitle => 'Kho plugin';
 
   @override

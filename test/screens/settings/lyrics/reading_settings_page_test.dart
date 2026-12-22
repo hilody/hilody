@@ -176,11 +176,10 @@ void main() {
           );
         }
         if (key == 'source') {
-          expect(find.text('Coming soon'), findsOneWidget);
-          await tester.tap(find.text('AI plugin'), warnIfMissed: false);
-          await tester.pumpAndSettle();
-          expect(find.text('AI plugin'), findsOneWidget);
-          expect(h.store.read('lyrics.reading.source'), isNull);
+          expect(
+            find.text('Lyrics are sent to an AI plugin to transliterate'),
+            findsOneWidget,
+          );
         }
         await tester.tap(find.text(option));
         await tester.pumpAndSettle();
@@ -195,7 +194,10 @@ void main() {
       expect(find.textContaining('1.0 KB ·'), findsOneWidget);
       await tester.tap(find.text('Transliteration source'));
       await tester.pumpAndSettle();
-      expect(find.text('Coming soon'), findsOneWidget);
+      expect(
+        find.text('Lyrics are sent to an AI plugin to transliterate'),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   }
