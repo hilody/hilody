@@ -6,6 +6,8 @@ import '../../data/edits/tag_editor_loader.dart';
 import '../../data/edits/track_edits_service.dart';
 import '../../data/edits/track_rebuilder.dart';
 import '../../domain/tags/tag_editor.dart';
+import '../browse/selection_providers.dart';
+import '../browse/song_list_providers.dart';
 import '../scan/album_grouping_settings.dart';
 import '../scan/read_rules_settings.dart';
 
@@ -29,6 +31,14 @@ final trackEditsServiceProvider = Provider<TrackEditsService>((ref) {
     grouping: () => ref.read(currentAlbumGroupingProvider),
     runLibraryPasses: (titles) => passes.run(baseTitleKeys: titles),
   );
+});
+
+/// Whether the edit screen has anything to open for the selected songs.
+final selectionEditableProvider = FutureProvider.autoDispose<bool>((ref) {
+  final ids = ref.watch(librarySelectionProvider.select((s) => s.ids));
+  // A song can go missing while it stays selected.
+  ref.watch(songRowsRevisionProvider);
+  return ref.watch(tagEditorStoreProvider).anyEditable(ids);
 });
 
 /// What the edit screen reads.
