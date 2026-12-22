@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/lyrics/data/reading/ai_reading_store.dart';
+import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
 import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
 import 'package:hilody/src/lyrics/state/reading/ai_reading_providers.dart';
@@ -26,6 +29,19 @@ const _lines = ['夜空の星', 'きみの声'];
 
 /// Two chunks at the smallest chunk size.
 final _long = [for (var i = 1; i <= 12; i++) 'そら${'あ' * i}'];
+
+/// The read that follows a counter reset works, the one after it throws.
+class _FailsSecondRead extends AiReadingStore {
+  _FailsSecondRead(super.db);
+
+  int reads = -100;
+
+  @override
+  Future<TranslationCacheRow?> lookup(TranslationKey key) {
+    if (++reads == 2) throw StateError('read failed');
+    return super.lookup(key);
+  }
+}
 
 void main() {
   late AiReadingHarness t;
@@ -350,6 +366,28 @@ void main() {
       await t.run();
       expect(sub.read().settingsDiffer, isTrue);
       expect(t.runs, hasLength(1));
+    });
+
+    test('closing while the saved read fails does not stay loading', () async {
+      await t.dispose();
+      late _FailsSecondRead store;
+      t = AiReadingHarness(
+        extra: [
+          aiReadingStoreProvider.overrideWith(
+            (ref) => store = _FailsSecondRead(ref.watch(appDatabaseProvider)),
+          ),
+        ],
+      );
+      await t.useAi(await t.install(1));
+      id = await t.song('a.flac', _lines);
+      final sub = watch();
+      final view = t.open(id);
+      await t.settle();
+      store.reads = 0;
+      view.close();
+      await t.settle();
+      expect(store.reads, 2);
+      expect(sub.read().status, const TranslationStatus.idle());
     });
 
     test(

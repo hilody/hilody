@@ -163,7 +163,8 @@ String _asciiDigits(String s) => s.replaceAllMapped(
 
 /// Whether [text] reads as a Latin reading of [source]: a Latin letter, no
 /// other letter or digit that [source] does not hold itself, in either case
-/// (never Han, 〆, 〇, kana or Hangul). A shape rule: it cannot tell a translation from a reading.
+/// (never Han, 〆, 〇, kana or Hangul). A shape rule: it cannot tell a
+/// translation from a reading.
 bool _isLatin(String text, String source) {
   // Sets: a scan of [source] per character would be quadratic.
   final digits = _asciiDigits(source).runes.toSet();

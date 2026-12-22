@@ -422,6 +422,9 @@ class TrackAiReading extends TrackTranslation {
       );
     } on Object catch (e) {
       _log.warning('Saved reading read failed: ${e.runtimeType}');
+      if (ref.mounted && !_starts(readPlan()) && readPlan() == plan) {
+        showOnly(TranslationView.idle);
+      }
     }
   }
 }
