@@ -4,12 +4,20 @@ import '../../../foundation/format/duration_clock.dart';
 import '../../../foundation/format/time_of_day_text.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/online/lookup_outcome.dart';
+import '../../domain/online/lyrics_candidate.dart';
 import '../../domain/online/online_lyrics_ref.dart';
 import 'online_row_info.dart';
 
 /// "Đồng bộ" / "Thường".
 String onlineKindLabel(AppLocalizations l10n, {required bool synced}) =>
     synced ? l10n.lyricsKindSynced : l10n.lyricsKindPlain;
+
+/// The kind of a search result whose lyrics are known: "Đồng bộ", "Thường" or
+/// "Nhạc không lời".
+String onlineBodyKindLabel(AppLocalizations l10n, LyricsBody body) =>
+    body.instrumental && !body.hasLyrics
+    ? l10n.lyricsOnlineInstrumental
+    : onlineKindLabel(l10n, synced: body.syncedLrc != null);
 
 /// "NetEase · Đồng bộ": the short name of online lyrics (tooltip, song menu).
 /// An instrumental result has no kind to name. [nameOnly] gives the plugin's

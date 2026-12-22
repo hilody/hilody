@@ -13,6 +13,8 @@ import '../../support/icon_button_finders.dart';
 import '../../support/hilody_ui_finders.dart';
 import 'sources_sheet_support.dart';
 
+import 'package:hilody/src/online/ui/sheet/source_row.dart';
+
 const freeLine = 'Bản Free dùng 2 nguồn nhạc. Pro không giới hạn.';
 
 const audius = TestSource('id-audius', 'Audius');
@@ -58,6 +60,30 @@ void main() {
       expect(find.byType(SourcesSheetHeader), findsNothing);
     });
   }
+  testWidgets('a tap that lands while Back closes the sheet pops nothing '
+      'else', (tester) async {
+    final env = await pumpSheet(
+      tester,
+      sources: [audius, youtube],
+      preferred: audius.id,
+    );
+    await env.open(tester);
+    final row = tester.widget<SourceRow>(
+      find.widgetWithText(SourceRow, 'YouTube'),
+    );
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    row.onPick();
+    row.onSettings();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('open sheet'), findsOneWidget);
+    expect(env.location, '/');
+    expect(env.results, [SourcesSheetResult.closed]);
+    expect(env.current, audius.id);
+  });
+
   final brokenTitle = lookupAppLocalizations(const Locale('vi'))
       .pluginsPageBrokenTitle;
 

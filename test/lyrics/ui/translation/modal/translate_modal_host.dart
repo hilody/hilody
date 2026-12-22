@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,8 +74,16 @@ class FakeCommands extends TranslationCommands {
   void cancelRetranslate(TrackId id) => host.calls.add('cancel');
 
   @override
+  Future<void> setService(String? installId) async {
+    host.calls.add('service:$installId');
+    await host.gate?.future;
+    return super.setService(installId);
+  }
+
+  @override
   Future<bool> setTarget(TrackId id, String? lang) async {
     host.calls.add('target:$lang');
+    await host.gate?.future;
     if (host.targetOk) host.container.read(host.target.notifier).set(lang!);
     return host.targetOk;
   }
@@ -93,6 +103,7 @@ class FakeCommands extends TranslationCommands {
   @override
   Future<ConfigWrite> setNote(String installId, String? value) async {
     host.calls.add('note:$value');
+    await host.gate?.future;
     return host.write;
   }
 }
@@ -214,6 +225,9 @@ class TranslateHost {
   /// What the fake commands were asked, in order.
   final calls = <String>[];
   bool targetOk = true;
+
+  /// While set, saving the service, the language or the note waits for it.
+  Completer<void>? gate;
   ConfigWrite write = ConfigWrite.written;
 
   void setView(TranslationView v) => container.read(view.notifier).set(v);

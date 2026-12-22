@@ -266,6 +266,26 @@ void main() {
     expect(find.byType(Dialog), findsNothing);
   });
 
+  testWidgets('Cancel then Save before the dialog is gone pops once', (
+    tester,
+  ) async {
+    final opened = await _open(tester);
+    await _tapDay(tester, 10, 10);
+    await _tapDay(tester, 10, 12);
+    VoidCallback button(String label) => tester
+        .widget<TextButton>(find.widgetWithText(TextButton, label))
+        .onPressed!;
+    final cancel = button('Cancel');
+    final save = button('Save');
+    cancel();
+    save();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(opened.results, [null]);
+    expect(find.text('open'), findsOneWidget);
+  });
+
   testWidgets('the selection survives paging to another month', (tester) async {
     final opened = await _open(tester);
 

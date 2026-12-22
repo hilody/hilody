@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/ui/menus/menu_page_presenter.dart' show menuLoadLimit;
 import '../../../library/ui/menus/menu_items.dart';
 import '../../../library/ui/menus/menu_model.dart';
 import '../../../library/ui/menus/open_menu.dart';
@@ -89,7 +90,10 @@ Future<void> _open(
     final id = container.read(nowPlayingProvider).value?.trackId;
     info = id == null
         ? null
-        : await container.read(trackInfoProvider(id).future);
+        // A failing read is retried for about 38 s: stop at the menus' limit.
+        : await container
+              .read(trackInfoProvider(id).future)
+              .timeout(menuLoadLimit);
   } on Object catch (e, s) {
     _log.warning('reading the playing song failed', e, s);
     if (root.mounted) showAppSnackBar(root, l10n.libraryMenuLoadFailed);

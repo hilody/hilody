@@ -24,9 +24,10 @@ class SheetActions {
   final BuildContext context;
   final WidgetRef ref;
 
-  /// Set by the first action that leaves the sheet: a second tap while the
-  /// close animation runs does nothing.
-  bool _closing = false;
+  /// The sheet is leaving (an action, Back, Esc or the scrim): a tap that
+  /// still arrives does nothing, so nothing below the sheet is popped.
+  bool get _closing =>
+      !context.mounted || !(ModalRoute.of(context)?.isCurrent ?? false);
 
   /// A tap on a source row: the current one just closes (clearing any active
   /// cloud kind when returning to it), a locked or refused one explains the
@@ -85,7 +86,6 @@ class SheetActions {
   );
 
   void _close(SourcesSheetResult result) {
-    _closing = true;
     Navigator.of(context).pop(result);
   }
 

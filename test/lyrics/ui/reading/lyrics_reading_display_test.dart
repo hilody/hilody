@@ -20,6 +20,8 @@ import 'package:hilody/src/lyrics/ui/synced_lyrics_view.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/text/domain/dict_status.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_size.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_settings.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
 import 'package:hilody/src/text/domain/ruby_span.dart';
@@ -280,6 +282,15 @@ void main() {
         final trRect = tester.getRect(find.text(translationText));
         expect(romRect.top, greaterThanOrEqualTo(origRect.bottom - 1));
         expect(trRect.top, greaterThanOrEqualTo(romRect.bottom - 1));
+
+        // The reading row follows the small original's size.
+        await host.container
+            .read(translationSizeProvider.notifier)
+            .set(TranslationSize.large);
+        await tester.pumpAndSettle();
+        for (final small in [_jaLine1, 'yozora ni hikaru hoshi']) {
+          expect(tester.widget<Text>(find.text(small)).style!.fontSize, 14);
+        }
       },
     );
 

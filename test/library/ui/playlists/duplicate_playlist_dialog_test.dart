@@ -137,6 +137,24 @@ void main() {
     handle.dispose();
   });
 
+  uiTest('the copy-cover switch is off limits while saving', (t) async {
+    final h = await PlaylistUiHarness.pump(t);
+    final l10n = h.l10n(t);
+    final src = await seedPlaylist(t, h);
+    await h.giveCustomCover(t, src.uid);
+    final result = await _open(t, h, src);
+    await pumpLiveUntil(
+      t,
+      () => find.text(l10n.plScreensDuplicateCopyCover).evaluate().isNotEmpty,
+      what: 'copy-cover row',
+    );
+    await t.tap(_confirm(l10n.plScreensDuplicateConfirm));
+    // The write waits for real time: the dialog is saving in this frame.
+    await t.pump();
+    expect(t.widget<KSwitchRow>(find.byType(KSwitchRow)).onChanged, isNull);
+    await _await(t, result);
+  });
+
   uiTest('copy toast names the copy and no navigation happens', (t) async {
     final h = await PlaylistUiHarness.pump(t);
     final l10n = h.l10n(t);

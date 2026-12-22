@@ -40,7 +40,9 @@ class TranslateAiTunePage extends ConsumerStatefulWidget {
       _TranslateAiTunePageState();
 }
 
-class _TranslateAiTunePageState extends ConsumerState<TranslateAiTunePage> {
+class _TranslateAiTunePageState extends ConsumerState<TranslateAiTunePage>
+    with KModalCloseOnce<TranslateAiTunePage> {
+  bool _saving = false;
   final _note = GlobalKey<TranslateNoteFieldState>();
   final Map<String, String> _errors = {};
 
@@ -87,13 +89,19 @@ class _TranslateAiTunePageState extends ConsumerState<TranslateAiTunePage> {
   }
 
   Future<void> _done({required bool translate}) async {
-    final navigator = Navigator.of(context);
-    final saved = await _note.currentState?.flush() ?? true;
+    if (_saving || closing) return;
+    _saving = true;
+    final bool saved;
+    try {
+      saved = await _note.currentState?.flush() ?? true;
+    } finally {
+      _saving = false;
+    }
     // A refused note stays on screen with its error line.
     if (!mounted || !saved) return;
     if (translate) retranslateInBackground(context, widget.control);
     // Back to the modal's main page, which shows the run's status line.
-    if (navigator.mounted) navigator.pop();
+    requestModalClose();
   }
 
   @override

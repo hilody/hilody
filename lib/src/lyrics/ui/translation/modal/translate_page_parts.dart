@@ -186,7 +186,8 @@ class TranslateCaption extends StatelessWidget {
                 children: [
                   WidgetSpan(
                     alignment: PlaceholderAlignment.middle,
-                    child: trailing!,
+                    // The `WidgetSpan` already follows the text size.
+                    child: MediaQuery.withNoTextScaling(child: trailing!),
                   ),
                 ],
               ),

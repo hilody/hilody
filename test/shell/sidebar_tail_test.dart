@@ -134,6 +134,36 @@ void main() {
       );
     });
 
+    testWidgets('mobile 3-button bar: no row is drawn or tapped under it', (
+      tester,
+    ) async {
+      await pumpSidebar(
+        tester,
+        mobile: true,
+        height: 500,
+        padding: const FakeViewPadding(bottom: 48),
+      );
+      // The list is longer than the screen, and its viewport ends above the
+      // bar, so what is under the bar is neither painted nor hit.
+      expect(
+        tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position
+            .maxScrollExtent,
+        greaterThan(0),
+      );
+      expect(
+        tester.getRect(find.byType(SingleChildScrollView)).bottom,
+        500 - 48,
+      );
+      _jump(tester, null);
+      await tester.pump();
+      expect(
+        tester.getBottomLeft(_settingsRow()).dy,
+        closeTo(500 - 48 - 12, 0.5),
+      );
+    });
+
     testWidgets(
       'mobile left inset 47: content stays 256 wide, rows move over',
       (tester) async {
