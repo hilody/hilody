@@ -137,14 +137,16 @@ impl T2s {
 }
 
 /// Characters read differently from the dictionary default when they stand
-/// alone: particles, and 曲 (a song, not "crooked"). Words such as 得到 or 弯曲
+/// alone: particles, 曲 (a song, not "crooked") and 长 (long; "grow" only before
+/// a `next` character that says so: 长得, 长出). Words such as 得到, 弯曲 or 长大
 /// are one token and are not touched.
-fn standalone(c: char) -> Option<&'static str> {
+fn standalone(c: char, next: Option<char>) -> Option<&'static str> {
     match c {
         '了' => Some("le"),
         '着' => Some("zhe"),
         '的' | '地' | '得' => Some("de"),
         '曲' => Some("qǔ"),
+        '长' if !matches!(next, Some('得' | '出' | '高' | '着' | '在')) => Some("cháng"),
         _ => None,
     }
 }
@@ -159,12 +161,17 @@ fn char_reading(segmenter: &Segmenter, c: char) -> Option<String> {
 }
 
 /// One entry per character of a segmented word; `None` keeps the character.
-fn readings(segmenter: &Segmenter, surface: &str, column: Option<&str>) -> Vec<Option<String>> {
+fn readings(
+    segmenter: &Segmenter,
+    surface: &str,
+    next: Option<char>,
+    column: Option<&str>,
+) -> Vec<Option<String>> {
     let chars: Vec<char> = surface.chars().collect();
     let column = column.filter(|p| *p != "*");
     if chars.iter().all(|c| han(*c)) {
         if let [c] = chars[..] {
-            return vec![standalone(c).or(column).map(str::to_owned)];
+            return vec![standalone(c, next).or(column).map(str::to_owned)];
         }
         if let Some(syllables) = column.map(|p| p.split(' ').collect::<Vec<_>>()) {
             if syllables.len() == chars.len() {
@@ -316,7 +323,8 @@ fn read_line(source: &str, engine: &Engine) -> Option<LineReadingOut> {
             kept(&mut line, byte..token.byte_start, &mut index);
         }
         let surface = simplified.get(token.byte_start..token.byte_end)?;
-        let readings = readings(&engine.segmenter, surface, token.get_detail(1));
+        let next = simplified.get(token.byte_end..)?.chars().next();
+        let readings = readings(&engine.segmenter, surface, next, token.get_detail(1));
         let n = readings.len();
         line.word(source, &units[index..index + n], &readings);
         index += n;
