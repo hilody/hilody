@@ -126,7 +126,6 @@ Future<void> until(
 /// Awaits [work] in a `testWidgets` body while stepping the fake clock. For
 /// work that may yield on a timer, such as a scan slice that ran past its
 /// real-time budget: awaiting it directly would never finish.
-// reuse-ok: test-settle-def: this is the toolkit definition
 Future<T> pumpFuture<T>(WidgetTester t, Future<T> work) async {
   var done = false;
   final result = work.whenComplete(() => done = true)..ignore();
