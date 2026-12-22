@@ -127,4 +127,33 @@ void main() {
     );
     expect(byIconButton('Bỏ thẻ Bài đang phát'), findsNothing);
   });
+
+  testWidgets('the skill tone fills with tertiaryContainer', (tester) async {
+    await tester.pumpWidget(
+      host(
+        Align(
+          alignment: Alignment.topLeft,
+          child: KContextChip(
+            label: 'Dịch',
+            icon: KIcons.skillSlash,
+            state: KContextChipState.attached,
+            tone: KContextChipTone.skill,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    final scheme = Theme.of(tester.element(find.text('Dịch'))).colorScheme;
+    final material = tester.widget<Material>(
+      find
+          .descendant(
+            of: find.byType(KContextChip),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(material.color, scheme.tertiaryContainer);
+    final icon = tester.widget<Icon>(find.byIcon(KIcons.skillSlash));
+    expect(icon.color, scheme.onTertiaryContainer);
+  });
 }
