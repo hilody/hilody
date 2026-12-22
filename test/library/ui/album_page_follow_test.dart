@@ -1,8 +1,13 @@
 import 'package:drift/drift.dart' show Value;
+
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/library/ui/detail/detail_header.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -75,6 +80,37 @@ void main() {
       await _back(tester, h);
     });
   }
+
+  testWidgets('renamed from its own menu and edit screen', (tester) async {
+    final (h, _) = await _pump(tester);
+    unawaited(
+      openAlbumMenu(
+        tester.element(find.text('Divide 1')),
+        AlbumKey.decode(albumId('Divide', 'Ed'))!,
+      ),
+    );
+    await _io(tester, h);
+    for (final row in const ['Advanced', 'Edit album info']) {
+      await tester.tap(find.text(row));
+      await _io(tester, h);
+    }
+    await tester.enterText(
+      find.descendant(
+        of: find.byKey(const ValueKey(TrackEditField.album)),
+        matching: find.byType(TextField),
+        matchRoot: true,
+      ),
+      'Deluxe',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await _io(tester, h);
+    await _io(tester, h);
+    expect(find.byType(DetailNotFound), findsNothing);
+    expect(h.location, _location('Deluxe', 'Ed'));
+    expect(find.text('Divide 1'), findsOneWidget);
+    await _back(tester, h);
+  });
 
   testWidgets('joining another album shows that one', (tester) async {
     final (h, ids) = await _pump(tester);
