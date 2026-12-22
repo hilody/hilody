@@ -187,6 +187,8 @@ nothing).
   and the edit's `source` follows what the card says, so unlocking a field gives
   the newest plugin value. A card that omits an artist or album never records an
   edited column as the original ([library-scan.md](library-scan.md#saving-edits)).
+  A removed song added again starts from the recorded `source`, so a sparse
+  card keeps it.
 
 ## Remote cover cache and colours
 

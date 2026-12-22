@@ -325,6 +325,37 @@ void main() {
     });
   }
 
+  for (final insertOnly in [true, false]) {
+    test('a removed song added again from a sparse card keeps the originals '
+        '(insert only: $insertOnly)', () async {
+      await seed();
+      await save({F.artist: 'Mine', F.album: 'My album'});
+      final source = (await edit()).source;
+      // Out of the Library, then collected; the edits stay.
+      await db.customUpdate(
+        'UPDATE tracks SET in_library = 0',
+        updates: {db.tracks},
+      );
+      final now = DateTime.now().millisecondsSinceEpoch;
+      expect(await collectOrphanTracks(db, now: now), 1);
+      final sparse = card(artist: null, artists: const [], album: null);
+      if (insertOnly) {
+        await writer.insertMissingCards(install, [sparse]);
+      } else {
+        await writer.upsertCards(install, [sparse]);
+      }
+      expect((await edit()).source, source);
+      final t = (await stored()).track;
+      expect((t.artist, t.album), ('Mine', 'My album'));
+
+      // A full card still replaces them.
+      await writer.upsertCards(install, [
+        card(artist: 'AC/DC', artists: [acdc]),
+      ]);
+      expect((await edit()).source!.artists, ['AC/DC']);
+    });
+  }
+
   test('details of another version are left alone', () async {
     await seed();
     const foreign = '{"v":9,"x":1}';

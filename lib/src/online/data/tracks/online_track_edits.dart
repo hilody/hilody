@@ -95,7 +95,8 @@ extension _EditedWrites on OnlineTrackWriter {
   });
 
   /// The columns of an edited song hold the user's values. Cards are compared
-  /// and completed with the plugin's own ones, unknown when never recorded.
+  /// and completed with the plugin's own ones, unknown when never recorded. A
+  /// song without a row starts from the recorded ones.
   void _useOriginals(
     Map<String, SongRefsState> states,
     Map<String, List<TrackName>> previous,
@@ -103,8 +104,16 @@ extension _EditedWrites on OnlineTrackWriter {
   ) {
     for (final MapEntry(key: locator, value: edit) in edits.entries) {
       final state = states[locator];
-      if (state == null) continue;
       final original = edit.source;
+      if (state == null) {
+        if (original == null) continue;
+        states[locator] = SongRefsState(
+          artist: original.artistText,
+          album: original.album,
+        );
+        previous[locator] = pluginSourceNames(original);
+        continue;
+      }
       if (edit.edits.contains(TrackEditField.artist)) {
         state.artist = original?.artistText;
         previous[locator] = pluginSourceNames(original);

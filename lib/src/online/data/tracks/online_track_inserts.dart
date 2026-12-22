@@ -95,18 +95,25 @@ extension _InsertMissingWrites on OnlineTrackWriter {
         return [for (final c in cards) TrackId(existing[c.id]!)];
       }
       final source = await ensurePluginSource(_db, live, now: stamp);
+      final edits = await _editsOf(stillMissing, source.sourceUid, const {});
       final states = <String, SongRefsState>{};
+      final previous = <String, List<TrackName>>{};
+      _useOriginals(states, previous, edits);
       final names = <String, CardLibraryNames>{};
       final snapshots = <OnlineCard>[];
       for (final incoming in stillMissing) {
-        final state = SongRefsState();
-        states[incoming.id] = state;
+        final state = states.putIfAbsent(incoming.id, SongRefsState.new);
         final card = _forWrite(incoming, state);
         snapshots.add(card);
-        names[card.id] = cardLibraryNames(card, rules: rules.artistSplit);
+        names[card.id] = cardLibraryNames(
+          card,
+          rules: rules.artistSplit,
+          previous: previous[card.id] ?? const [],
+          storedArtist: state.artist,
+          storedAlbum: state.album,
+        );
         state.apply(card);
       }
-      final edits = await _editsOf(snapshots, source.sourceUid, const {});
       final overlay = _CardOverlay(
         edits: edits,
         states: states,

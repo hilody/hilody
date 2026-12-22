@@ -432,7 +432,7 @@ class OnlineTrackWriter {
       final (
         :states,
         :previous,
-        ids: _,
+        ids: rowIds,
         :uids,
         :comments,
       ) = await _readRefStates(
@@ -499,7 +499,7 @@ class OnlineTrackWriter {
         for (final entry in names.entries)
           (
             trackId: trackIds[entry.key]!,
-            fresh: !previous.containsKey(entry.key),
+            fresh: !rowIds.containsKey(entry.key),
             names:
                 overlay.names[entry.key] ??
                 TrackNames({
