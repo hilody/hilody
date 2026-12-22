@@ -629,6 +629,27 @@ void main() {
       },
     );
 
+    test(
+      'a re-run keeps the old time until the new reading is saved',
+      () async {
+        final sub = watch();
+        t.open(id);
+        await t.run();
+        final first = sub.read().madeAt;
+        expect(first, t.h.clock.millisecondsSinceEpoch);
+        final hand = HandRuns();
+        t.h.runner.on(plugin.installId, 'romanize', hand.call);
+        t.h.clock = t.h.clock.add(const Duration(minutes: 1));
+        t.c.read(readingCommandsProvider).rerun(id);
+        await t.settle();
+        expect(sub.read().madeAt, first);
+        hand.answer(romanized);
+        await t.settle();
+        expect(sub.read().status, const TranslationStatus.ready());
+        expect(sub.read().madeAt, t.h.clock.millisecondsSinceEpoch);
+      },
+    );
+
     test('another model reads as differing and runs nothing; another style or '
         'note does not', () async {
       final sub = watch();
