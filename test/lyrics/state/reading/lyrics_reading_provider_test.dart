@@ -89,6 +89,28 @@ class _DictRomanizer implements Romanizer {
   }
 }
 
+/// Reads `read`, after [gate] when set; notes the token of every call.
+class _HeldRomanizer implements Romanizer {
+  Completer<void>? gate;
+  Object? error;
+  final tokens = <CancelToken?>[];
+
+  @override
+  Future<ReadingBatch> read(
+    List<String> texts,
+    ReadingLang lang, {
+    CancelToken? cancel,
+  }) async {
+    tokens.add(cancel);
+    if (error case final e?) throw e;
+    await gate?.future;
+    return ReadingBatch(
+      lines: {for (final t in texts) t: const LineReading(text: 'read')},
+      usedDictionary: false,
+    );
+  }
+}
+
 Lyrics _lyricsOf(List<String> lines) => Lyrics(
   lines: [
     for (var i = 0; i < lines.length; i++)
@@ -452,6 +474,81 @@ void main() {
       expect(romanizer.calls, 2);
     },
   );
+
+  group('errors, cancel and reload', () {
+    ProviderContainer open(Romanizer romanizer) {
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          dictCatalogProvider.overrideWithValue(_Catalog()),
+          romanizerProvider.overrideWithValue(romanizer),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    test('an engine error keeps the lyrics and is not retried', () async {
+      final romanizer = _HeldRomanizer()..error = StateError('too large');
+      final container = open(romanizer);
+      const line = '夜空（よぞら）の星';
+      final key = (trackId: null, lyrics: _lyricsOf([line]));
+
+      final reading = await _readEventually(container, key);
+      expect(reading!.readingForText(line)!.ruby.single.text, 'よぞら');
+      await pumpEventQueue();
+      expect(romanizer.tokens, hasLength(1));
+    });
+
+    test('leaving the song cancels its read', () async {
+      final romanizer = _HeldRomanizer()..gate = Completer<void>();
+      final container = open(romanizer);
+      final key = (trackId: null, lyrics: _lyricsOf(['夜空の星']));
+      final sub = container.listen(lyricsReadingProvider(key), (_, _) {});
+      await pumpEventQueue();
+      expect(romanizer.tokens.single!.isCancelled, isFalse);
+
+      sub.close();
+      await pumpEventQueue();
+      expect(romanizer.tokens.single!.isCancelled, isTrue);
+      romanizer.gate!.complete();
+    });
+
+    test('a reload keeps the shown reading until the new one', () async {
+      final romanizer = _HeldRomanizer();
+      final catalog = _Catalog();
+      final container = ProviderContainer(
+        overrides: [
+          settingsStoreProvider.overrideWithValue(MemorySettingsStore()),
+          dictCatalogProvider.overrideWithValue(catalog),
+          romanizerProvider.overrideWithValue(romanizer),
+        ],
+      );
+      addTearDown(container.dispose);
+      const line = '夜空の星';
+      final key = (trackId: null, lyrics: _lyricsOf([line]));
+      final seen = <String?>[];
+      container.listen(
+        lyricsReadingProvider(key),
+        (_, v) => seen.add(v.asData?.value?.readingForText(line)?.text),
+      );
+      await pumpEventQueue();
+
+      romanizer.gate = Completer<void>();
+      catalog.setJa(const DictDownloaded(sizeBytes: 1, version: 'a'));
+      await pumpEventQueue();
+      expect(romanizer.tokens, hasLength(2));
+      romanizer.gate!.complete();
+      await pumpEventQueue();
+      expect(seen, isNot(contains(null)));
+
+      // The same words loaded again are not read again.
+      final reloaded = (trackId: null, lyrics: _lyricsOf([line]));
+      final now = container.listen(lyricsReadingProvider(reloaded), (_, _) {});
+      expect(now.read().asData?.value?.readingForText(line)?.text, 'read');
+      expect(romanizer.tokens, hasLength(2));
+    });
+  });
 
   group('plugin readings', () {
     const line = '夜空の星';

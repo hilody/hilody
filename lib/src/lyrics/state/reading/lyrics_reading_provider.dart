@@ -63,14 +63,18 @@ final lyricsReadingProvider = Provider.autoDispose
           if (!activeLanguages.any(prefs.isActiveFor)) {
             return const AsyncData<LyricsReading?>(null);
           }
-          final rawAsync = ref.watch(_rawLyricsReadingProvider(key.lyrics));
-          return rawAsync.whenData(
-            (raw) => _applyReadingPrefs(
-              _withPluginReading(raw, key.lyrics, prefs),
-              prefs,
-              detected,
-            ),
+          final rawAsync = ref.watch(
+            _rawLyricsReadingProvider(uniqueLines.join('\n')),
           );
+          LyricsReading? shown(LyricsReading? raw) => _applyReadingPrefs(
+            _withPluginReading(raw, key.lyrics, prefs),
+            prefs,
+            detected,
+          );
+          // While it reads again, what it read before stays on screen.
+          return rawAsync.hasValue
+              ? AsyncData(shown(rawAsync.value))
+              : rawAsync.whenData(shown);
         },
       );
     });
@@ -118,7 +122,9 @@ final lyricsDictPromptProvider = Provider.autoDispose
       final status = ref.watch(dictStatusProvider(lang)).asData?.value;
       if (status is! DictNotDownloaded) return null;
 
-      final rawAsync = ref.watch(_rawLyricsReadingProvider(key.lyrics));
+      final rawAsync = ref.watch(
+        _rawLyricsReadingProvider(uniqueLines.join('\n')),
+      );
       if (rawAsync.isLoading) return null;
       final raw = rawAsync.asData?.value;
       final merged = _withPluginReading(raw, key.lyrics, prefs);
@@ -160,10 +166,11 @@ final _storedRomanizerProvider =
       }
     });
 
+/// Keyed by the words, newline separated: lyrics loaded again with the same
+/// text keep their reading.
 final _rawLyricsReadingProvider = FutureProvider.autoDispose
-    .family<LyricsReading?, Lyrics>((ref, lyrics) async {
-      final uniqueLines = _uniqueTrimmedLines(lyrics);
-      if (uniqueLines.isEmpty) return null;
+    .family<LyricsReading?, String>((ref, words) async {
+      final uniqueLines = words.split('\n');
 
       final detected = detectReadingScript(uniqueLines);
       final songLang = detected.songLanguage;
