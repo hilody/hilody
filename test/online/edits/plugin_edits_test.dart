@@ -1,15 +1,19 @@
 import 'package:drift/drift.dart' show Variable;
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/library/data/edits/track_edits_service.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
+import 'package:hilody/src/library/data/info/song_details_query.dart';
 import 'package:hilody/src/library/data/scan/library_passes.dart';
 import 'package:hilody/src/library/domain/scan/album_grouping.dart';
 import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/tags/extra_tags.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/library/ui/info/song_info_source_specs.dart';
 import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
@@ -132,7 +136,7 @@ void main() {
   });
 
   /// The links of the song as the screens get them.
-  Future<OnlineSongLinks> links() async {
+  Future<OnlineSongLinks> links({String? artistText}) async {
     final s = await stored();
     final id = TrackId(s.track.id);
     return composeSongLinks(
@@ -143,7 +147,7 @@ void main() {
           installId: 'inst',
           locator: 't1',
         ),
-        artistText: s.track.artist,
+        artistText: artistText ?? s.track.artist,
       ),
       state: TrackSourceState.available,
       hasArtistPage: true,
@@ -154,6 +158,29 @@ void main() {
       artistLocation: (_, artist) => artist,
       albumLocation: (_, album) => album,
     );
+  }
+
+  for (final edited in [false, true]) {
+    test('the info page shows a linked artist row (edited: $edited)', () async {
+      await seed();
+      if (edited) await save({F.artist: '$line feat. X'});
+      final details = (await watchSongDetails(
+        db,
+        TrackId((await stored()).track.id),
+      ).first)!;
+      final text = edited ? '$line feat. X' : line;
+      expect(details.artistText, text);
+      final row = onlineArtistsRow(
+        lookupAppLocalizations(const Locale('en')),
+        details,
+        await links(artistText: details.artistText),
+      );
+      expect(row.pieces.map((p) => p.text).join(), text);
+      expect(
+        [for (final p in row.pieces) ?p.link?.location],
+        [ewf.id, acdc.id],
+      );
+    });
   }
 
   test('a comma joined credit keeps its links after a save', () async {
