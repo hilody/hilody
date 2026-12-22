@@ -8640,6 +8640,19 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chọn plugin để phiên âm bài này. Tới lúc đó lời dùng phiên âm trên máy.';
 
   @override
+  String get lyricsReadingUnset =>
+      'Chưa chọn plugin · đang dùng phiên âm trên máy';
+
+  @override
+  String get lyricsReadingRunning => 'Đang phiên âm…';
+
+  @override
+  String get lyricsReadingNoCantonese => 'Plugin AI chưa phiên âm tiếng Quảng';
+
+  @override
+  String get lyricsReadingAgain => 'Phiên âm lại';
+
+  @override
   String get pluginsStoreTitle => 'Kho plugin';
 
   @override

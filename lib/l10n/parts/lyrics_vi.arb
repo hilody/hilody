@@ -1297,5 +1297,9 @@
   "lyricsReadingPlugin": "Plugin AI phiên âm",
   "lyricsReadingPluginSent": "Lời bài được gửi tới plugin này khi phiên âm.",
   "lyricsReadingPluginAdd": "Thêm plugin AI",
-  "lyricsReadingPluginHint": "Chọn plugin để phiên âm bài này. Tới lúc đó lời dùng phiên âm trên máy."
+  "lyricsReadingPluginHint": "Chọn plugin để phiên âm bài này. Tới lúc đó lời dùng phiên âm trên máy.",
+  "lyricsReadingUnset": "Chưa chọn plugin · đang dùng phiên âm trên máy",
+  "lyricsReadingRunning": "Đang phiên âm…",
+  "lyricsReadingNoCantonese": "Plugin AI chưa phiên âm tiếng Quảng",
+  "lyricsReadingAgain": "Phiên âm lại"
 }

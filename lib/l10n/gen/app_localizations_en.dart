@@ -9324,6 +9324,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose a plugin to transliterate this song. Until then the lyrics use on-device transliteration.';
 
   @override
+  String get lyricsReadingUnset =>
+      'No plugin chosen · using on-device transliteration';
+
+  @override
+  String get lyricsReadingRunning => 'Transliterating…';
+
+  @override
+  String get lyricsReadingNoCantonese =>
+      'The AI plugin can\'t read Cantonese yet';
+
+  @override
+  String get lyricsReadingAgain => 'Transliterate again';
+
+  @override
   String get pluginsStoreTitle => 'Plugin store';
 
   @override

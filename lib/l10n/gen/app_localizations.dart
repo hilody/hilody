@@ -12635,6 +12635,30 @@ abstract class AppLocalizations {
   /// **'Choose a plugin to transliterate this song. Until then the lyrics use on-device transliteration.'**
   String get lyricsReadingPluginHint;
 
+  /// No description provided for @lyricsReadingUnset.
+  ///
+  /// In en, this message translates to:
+  /// **'No plugin chosen · using on-device transliteration'**
+  String get lyricsReadingUnset;
+
+  /// No description provided for @lyricsReadingRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterating…'**
+  String get lyricsReadingRunning;
+
+  /// No description provided for @lyricsReadingNoCantonese.
+  ///
+  /// In en, this message translates to:
+  /// **'The AI plugin can\'t read Cantonese yet'**
+  String get lyricsReadingNoCantonese;
+
+  /// No description provided for @lyricsReadingAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliterate again'**
+  String get lyricsReadingAgain;
+
   /// No description provided for @pluginsStoreTitle.
   ///
   /// In en, this message translates to:
