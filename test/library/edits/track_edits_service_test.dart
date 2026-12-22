@@ -49,6 +49,26 @@ class _ArtistUseReads extends QueryInterceptor {
   }
 }
 
+/// Runs [run] once, between the pass's reads and its writes.
+class _AfterArtistRead extends QueryInterceptor {
+  Future<Object?> Function()? run;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    final rows = await executor.runSelect(statement, args);
+    if (statement.startsWith('SELECT track_id, artist_key')) {
+      final once = run;
+      run = null;
+      await once?.call();
+    }
+    return rows;
+  }
+}
+
 void main() {
   late AppDatabase db;
   late ScanFolder folder;
@@ -941,6 +961,30 @@ void main() {
       expect(result.saved, [TrackId(a)]);
       expect((await row(a)).album, 'New');
     });
+  });
+
+  test('a regrouping under way leaves a saved song alone', () async {
+    final hook = _AfterArtistRead();
+    await db.close();
+    db = AppDatabase(
+      NativeDatabase.memory(setup: configureConnection).interceptWith(hook),
+    );
+    folder = await addScanFolder(db);
+    // A folder album not grouped yet: the pass is about to move both songs.
+    TagFields loose(String artist) =>
+        TagFields(title: artist, artists: [artist], album: 'Al');
+    final a = await add('d/1.flac', loose('A'));
+    await add('d/2.flac', loose('B'));
+    hook.run = () => service().save([
+      op(a, {F.albumArtist: 'Owner'}),
+    ]);
+    await passes();
+    expect(hook.run, isNull);
+    expect((await row(a)).albumArtistKey, 'owner');
+    expect(
+      (await tagsOf(a)).namesOf(TrackNameTable.albumArtists).map((n) => n.name),
+      ['Owner'],
+    );
   });
 
   test('albums are grouped again after the commit', () async {
