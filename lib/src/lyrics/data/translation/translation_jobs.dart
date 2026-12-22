@@ -52,6 +52,12 @@ class TranslationJobs {
   final _active = <JobKey, JobState>{};
   final _failed = <JobKey, JobState>{};
 
+  /// What is left of a failed job nobody watched once more than
+  /// [_maxUnwatchedFailed] of them held their lyrics: only the failure, so
+  /// showing the song again still does not bill it again.
+  final _marks = <JobKey, JobFailed>{};
+  static const _maxUnwatchedFailed = 20;
+
   /// What a forced run finished before it stopped without completing (no
   /// view left, or a failure): a later forced run of the same key, plugin
   /// version and settings sends only the lines still missing. In memory only;
@@ -88,6 +94,11 @@ class TranslationJobs {
       running.watchers.add(watcher);
       return;
     }
+    final mark = _marks.remove(key);
+    if (mark != null) {
+      // Rebuilt from the request of now, then treated like any failed job.
+      _failed[key] = JobState(key, req, forced: mark.forced)..failure = mark;
+    }
     final failed = _failed[key];
     if (failed != null && !forced && !retry) {
       failed.watchers.add(watcher);
@@ -117,6 +128,19 @@ class TranslationJobs {
   void release(JobKey key, Object watcher) {
     _active[key]?.watchers.remove(watcher);
     _failed[key]?.watchers.remove(watcher);
+    _trimFailed();
+  }
+
+  void _trimFailed() {
+    final unwatched = [
+      for (final MapEntry(:key, value: job) in _failed.entries)
+        if (job.watchers.isEmpty) key,
+    ];
+    for (var i = 0; i < unwatched.length - _maxUnwatchedFailed; i++) {
+      final key = unwatched[i];
+      _marks[key] = _failed.remove(key)!.failure!;
+      _forcedPartials.remove(key);
+    }
   }
 
   /// Stops a forced run now: its status goes, the run in flight is cancelled
@@ -147,6 +171,7 @@ class TranslationJobs {
     }
     _active.clear();
     _failed.clear();
+    _marks.clear();
     _forcedPartials.clear();
     _status.clear();
   }
@@ -225,6 +250,7 @@ class TranslationJobs {
         _failed[key] = job;
         _setStatus(key, status);
     }
+    _trimFailed();
     _syncConfigWatch(key.installId);
   }
 
@@ -248,6 +274,11 @@ class TranslationJobs {
 
   void _onConfigSaved(String installId) {
     if (_disposed) return;
+    final marked = _marks.keys.where((k) => k.installId == installId).toList();
+    for (final key in marked) {
+      _marks.remove(key);
+      _setStatus(key, null);
+    }
     final failedJobs = _failed.values
         .where((j) => j.key.installId == installId)
         .toList();
@@ -269,7 +300,8 @@ class TranslationJobs {
     installId,
     hasJobs:
         _active.keys.any((k) => k.installId == installId) ||
-        _failed.keys.any((k) => k.installId == installId),
+        _failed.keys.any((k) => k.installId == installId) ||
+        _marks.keys.any((k) => k.installId == installId),
   );
 
   bool _isCurrent(JobState job) => identical(_active[job.key], job);

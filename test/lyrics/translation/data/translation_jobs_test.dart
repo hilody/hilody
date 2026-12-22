@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/lyrics/data/translation/romanize_script.dart';
+import 'package:hilody/src/lyrics/data/translation/translate_runner.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_cache_store.dart';
 import 'package:hilody/src/lyrics/data/translation/translation_job_types.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_failure.dart';
@@ -131,6 +133,79 @@ void main() {
     rig.jobs.dispose();
     await pumpEventQueue();
     expect(rig.runner.cancelled, hasLength(1));
+  });
+
+  group('failed jobs nobody watches', () {
+    for (final (name, script, to) in [
+      ('translate', const TranslateScript() as ChunkScript, 'vi'),
+      ('romanize', const RomanizeScript(), 'ja'),
+    ]) {
+      group(name, () {
+        late EngineRig r;
+        setUp(() {
+          r = EngineRig(script: script);
+          r.services.plugins[_a] = snapshotOf(_a, languages: [to]);
+          r.runner.answer(_a, name, const RunFailed(RunFailReason.timeout));
+        });
+        tearDown(() => r.dispose());
+
+        JobKey song(int i) => keyOf('s$i', to: to);
+
+        /// Fails song [i] while [w1] watches it, then lets go unless [keep].
+        Future<void> fail(int i, {bool keep = false}) async {
+          r.jobs.request(song(i), _req(['old$i']), w1);
+          await r.jobs.whenIdle();
+          if (!keep) r.jobs.release(song(i), w1);
+        }
+
+        Future<List<String>> retried(int i) async {
+          r.jobs.request(song(i), _req(['new']), w2, retry: true);
+          await r.jobs.whenIdle();
+          return sentLines(r.runner.calls.last);
+        }
+
+        test('past 20 lose their lyrics, keep the failure, and are not sent '
+            'again when shown', () async {
+          for (var i = 0; i < 21; i++) {
+            await fail(i);
+          }
+          final shown = r.jobs.statuses[song(0)];
+          expect(shown, isA<JobFailed>());
+          r.jobs.request(song(0), _req(['new']), w2);
+          await r.jobs.whenIdle();
+          expect(r.runner.calls, hasLength(21));
+          expect(r.jobs.statuses[song(0)], shown);
+          // "Thử lại" builds the job from the request of now.
+          expect(await retried(0), ['new']);
+        });
+
+        test('only the oldest past 20 is dropped', () async {
+          for (var i = 0; i < 21; i++) {
+            await fail(i);
+          }
+          expect(await retried(1), ['old1']);
+          expect(await retried(0), ['new']);
+        });
+
+        test('a watched one is never dropped', () async {
+          await fail(0, keep: true);
+          for (var i = 1; i < 23; i++) {
+            await fail(i);
+          }
+          expect(await retried(0), ['old0']);
+        });
+
+        test('a settings save clears the mark too', () async {
+          for (var i = 0; i < 21; i++) {
+            await fail(i);
+          }
+          r.services.saveConfig(_a);
+          await pumpEventQueue();
+          expect(r.jobs.statuses, isEmpty);
+          expect(r.services.isWatching(_a), isFalse);
+        });
+      });
+    }
   });
 
   group('the gate', () {
