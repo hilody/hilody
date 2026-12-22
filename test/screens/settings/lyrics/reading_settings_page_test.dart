@@ -254,7 +254,10 @@ void main() {
     );
     expect(find.text('Installing…'), findsOneWidget);
     expect(find.byIcon(KIcons.close), findsNothing);
-    await tester.tap(button('Installing Japanese dictionary'), warnIfMissed: false);
+    await tester.tap(
+      button('Installing Japanese dictionary'),
+      warnIfMissed: false,
+    );
     expect(catalog.actions, isEmpty);
   });
 
@@ -273,6 +276,13 @@ void main() {
       Theme.of(tester.element(failed)).colorScheme.error,
     );
     expect(tester.getSemantics(failed), isSemantics(isLiveRegion: true));
+    expect(
+      find.descendant(
+        of: button('Try again: Chinese dictionary'),
+        matching: find.byIcon(KIcons.refresh),
+      ),
+      findsOneWidget,
+    );
     await tester.tap(button('Try again: Chinese dictionary'));
     expect(catalog.actions, ['download zh']);
   });

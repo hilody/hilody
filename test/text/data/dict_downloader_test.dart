@@ -83,7 +83,9 @@ class _Fetcher extends FakeFetcher {
     downloads++;
     caps.add(maxBytes);
     await file.writeAsBytes([1]);
-    onProgress?.call(1, expectedSize);
+    // No total from the transport: the catalog's size must be used.
+    onProgress?.call(1, null);
+    onProgress?.call(2, null);
     if (stop == 'zip') cancel!.cancel();
     if (offline) return network;
     if (fails case final kind?) return Err(FetchFailure(kind));
@@ -493,12 +495,18 @@ void main() {
       DictNotDownloaded,
       DownloadStage.waiting,
       DownloadStage.downloading,
+      DownloadStage.downloading,
       DownloadStage.installing,
       DictDownloaded,
     ]);
-    final moving = (events[2] as DictDownloading).progress;
-    expect(moving.received, 1);
-    expect(moving.total, greaterThan(1));
+    final size = entry['sizeBytes']! as int;
+    expect(
+      [
+        for (final e in events.sublist(2, 4).cast<DictDownloading>())
+          (e.progress.received, e.progress.total),
+      ],
+      [(1, size), (2, size)],
+    );
   });
 
   test('two transfers run side by side and both install', () async {

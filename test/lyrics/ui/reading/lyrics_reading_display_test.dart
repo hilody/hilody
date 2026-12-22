@@ -624,6 +624,81 @@ void main() {
       });
     }
 
+    testWidgets('the retry button on the reminder downloads again', (
+      tester,
+    ) async {
+      final catalog = await pumpPrompt(tester);
+      catalog.set(const DictError(DictErrorKind.network));
+      await _frames(tester);
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) =>
+              w is KIconButton && w.tooltip == 'Try again: Japanese dictionary',
+        ),
+      );
+      await _frames(tester);
+      expect(catalog.downloaded, [ReadingLang.ja]);
+      catalog.end(const DictDownloaded(sizeBytes: 1, version: 'a'));
+      await _frames(tester);
+    });
+
+    testWidgets('the reminder is a live region except for per cents', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final catalog = await pumpPrompt(tester);
+      for (final (status, text, live) in <(DictStatus, String, bool)>[
+        (const DictDownloading(), 'Waiting to download', true),
+        (at(42), 'Downloading the Japanese', false),
+        (
+          const DictDownloading(DownloadProgress.installing()),
+          'Installing the Japanese',
+          true,
+        ),
+        (
+          const DictError(DictErrorKind.network),
+          "Couldn't download the dictionary",
+          true,
+        ),
+      ]) {
+        catalog.set(status);
+        await _frames(tester);
+        expect(
+          tester
+              .getSemantics(find.textContaining(text).first)
+              .flagsCollection
+              .isLiveRegion,
+          live,
+          reason: text,
+        );
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('the Chinese reminder names its dictionary and its failure', (
+      tester,
+    ) async {
+      final catalog = await pumpPrompt(
+        tester,
+        lyrics: const Lyrics(
+          lines: [LyricLine(Duration.zero, _zhLine)],
+          synced: true,
+          origin: LyricsOrigin.lrc,
+        ),
+      );
+      Finder button(String tooltip) => find.byWidgetPredicate(
+        (w) => w is KIconButton && w.tooltip == tooltip,
+      );
+      expect(button('Download Chinese dictionary'), findsOneWidget);
+      catalog.set(const DictError(DictErrorKind.corrupt));
+      await _frames(tester);
+      expect(
+        find.text('Dictionary unavailable. Try downloading again.'),
+        findsOneWidget,
+      );
+      expect(button('Try again: Chinese dictionary'), findsOneWidget);
+    });
+
     testWidgets('a download that does not load is told', (tester) async {
       final catalog = await pumpPrompt(tester);
       await tester.tap(_downloadButton);
