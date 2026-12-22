@@ -181,6 +181,12 @@ nothing).
   `localStorage`. Refused `web_url` clears stale links. `LinkOpener`
   (`hilody/links` mobile, `gio open`/`xdg-open` Linux) opens validated `https`
   links without logging them.
+- **Saved tag edits (`online_track_edits.dart`, `online/data/edits/`).** Upsert,
+  insert and album refresh lay `track_edits` over the row in the same
+  transaction. The artist and album ids in `extra_tags` stay the plugin's own,
+  and the edit's `source` follows what the card says, so unlocking a field gives
+  the newest plugin value. A card that omits an artist or album never records an
+  edited column as the original ([library-scan.md](library-scan.md#saving-edits)).
 
 ## Remote cover cache and colours
 

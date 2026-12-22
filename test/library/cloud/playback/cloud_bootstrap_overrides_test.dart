@@ -14,10 +14,12 @@ import 'package:hilody/src/library/data/cloud/playback/cloud_remote_playback.dar
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:hilody/src/library/state/cloud/cloud_account_states_impl.dart';
 import 'package:hilody/src/library/state/cloud/cloud_play_touch.dart';
+import 'package:hilody/src/library/state/edit/track_edits_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/media/domain/cloud_account_states.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/online/data/edits/plugin_track_rebuilder.dart';
 import 'package:hilody/src/platform/domain/network_cost.dart';
 import 'package:hilody/src/platform/state/network_cost_provider.dart';
 import 'package:hilody/src/playback/state/cloud_account_resolver.dart';
@@ -115,6 +117,10 @@ void main() {
           reason: 'root Consumer must watch cloudPlayTouchBootstrapProvider',
         );
         expect(playerCreated, isFalse);
+        expect(
+          capturedRef.read(pluginTrackRebuilderProvider),
+          isA<PluginTrackRebuilder>(),
+        );
         expect(
           capturedRef.read(cloudRemotePlaybackProvider),
           isA<CloudRemotePlayback>(),

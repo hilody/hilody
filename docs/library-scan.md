@@ -22,8 +22,8 @@ size with existing extra tags and room for a later date and ReplayGain.
 
 A moved row keeps its UID. Garbage collection can leave edits behind. New
 local files and missing M3U placeholders use the first derived UID free in
-both `tracks` and `track_edits`, adding salt as needed. Returning cloud
-identities recover their edits on the first write.
+both `tracks` and `track_edits`, adding salt as needed. Returning cloud and
+plugin identities recover their edits on the first write.
 
 ### Saving edits
 
@@ -44,6 +44,8 @@ non-Library songs are skipped with a reason.
   `EditedCoverKeys` moves a custom album or artist cover only when all its
   songs went to one new key that has no cover. Other covers stay and are
   reported. History and saved queues keep the old keys.
+- Plugin rows have their own rebuilder in `lib/src/online/data/edits/`, handed
+  over in `lib/hilody.dart` (`pluginTrackRebuilderProvider`).
 
 ## Pipeline overview and boundaries
 

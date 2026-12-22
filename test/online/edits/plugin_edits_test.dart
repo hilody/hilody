@@ -1,0 +1,349 @@
+import 'package:drift/drift.dart' show Variable;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
+import 'package:hilody/src/library/data/edits/track_edits_service.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
+import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
+import 'package:hilody/src/library/data/scan/library_passes.dart';
+import 'package:hilody/src/library/domain/scan/album_grouping.dart';
+import 'package:hilody/src/library/domain/scan/read_rules.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart';
+import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/online/data/edits/plugin_track_rebuilder.dart';
+import 'package:hilody/src/online/data/tracks/card_refs.dart';
+import 'package:hilody/src/online/data/tracks/online_track_writer.dart';
+import 'package:hilody/src/online/domain/contract/online_card.dart';
+import 'package:hilody/src/plugins/data/store/plugin_rows.dart';
+
+import '../../database/support/test_db.dart';
+import '../../plugins/data/store_test_support.dart';
+import '../tracks/tracks_test_support.dart';
+
+typedef F = TrackEditField;
+
+void main() {
+  late AppDatabase db;
+  late OnlineTrackWriter writer;
+  late TrackEditsService service;
+  var grouping = AlbumGrouping.defaults;
+  final install = testInstallId();
+
+  const ewf = CardRef(id: 'artist-1', name: 'Earth, Wind & Fire');
+  const acdc = CardRef(id: 'artist-2', name: 'AC/DC');
+  const divide = CardRef(id: 'album-1', name: 'Divide');
+  const line = 'Earth, Wind & Fire, AC/DC';
+
+  OnlineCard card({
+    String title = 'Song',
+    String? artist = line,
+    List<CardRef> artists = const [ewf, acdc],
+    CardRef? album = divide,
+  }) =>
+      track('t1', title: title, artist: artist, artists: artists, album: album);
+
+  setUp(() async {
+    grouping = AlbumGrouping.defaults;
+    db = openTestDb();
+    final rows = PluginRows(db, clock: () => 1000);
+    writer = OnlineTrackWriter(
+      db,
+      rows,
+      configOf(db, rows),
+      storageOf(db),
+      now: () => 1000,
+      readRules: () => LibraryReadRules.defaults,
+      albumGrouping: () => grouping,
+    );
+    await installStreaming(rows);
+    final rebuilder = PluginTrackRebuilder(
+      () => LibraryReadRules.defaults,
+      () => grouping,
+    );
+    service = TrackEditsService(
+      db: db,
+      rebuilderOf: (_) => rebuilder,
+      runLibraryPasses: (titles) =>
+          runLibraryPasses(db, grouping: grouping, baseTitleKeys: titles),
+      now: () => 2000,
+    );
+  });
+  tearDown(() => db.close());
+
+  Future<StoredTags> stored() async {
+    final id = (await db.select(db.tracks).getSingle()).id;
+    return (await readStoredTags(db, [id]))[id]!;
+  }
+
+  Future<List<String>> names(TrackNameTable table) async => [
+    for (final n in (await stored()).namesOf(table)) n.name,
+  ];
+  Future<UsableTrackEdit> edit() async {
+    final uid = (await stored()).track.uid;
+    return (await readTrackEditsByUids(db, [uid]))[uid]! as UsableTrackEdit;
+  }
+
+  Future<CardRefs> refs() async =>
+      decodeCardRefs((await stored()).details?.extraTags);
+
+  Future<void> save(Map<F, String?> set, [Set<F> unlock = const {}]) async {
+    final id = TrackId((await stored()).track.id);
+    final result = await service.save([
+      TrackEditOp(id, set: set, unlock: unlock),
+    ]);
+    expect(result.saved, [id]);
+  }
+
+  /// The row, names and details without the time of the last write.
+  Future<String> image() async {
+    final s = await stored();
+    return [
+      s.track.toJson()..remove('updatedAt'),
+      for (final t in TrackNameTable.values) s.namesOf(t),
+      s.details?.toJson(),
+    ].toString();
+  }
+
+  /// Album refreshes also need a song the user keeps.
+  Future<void> seed([OnlineCard? first]) =>
+      writer.addToLibrary(install, [first ?? card()]);
+
+  test('only a comment changed: artists and album key stay', () async {
+    await seed();
+    final before = await stored();
+    await save({F.comment: 'Note'});
+    for (final refreshed in [false, true]) {
+      if (refreshed) await writer.upsertCards(install, [card()]);
+      final now = await stored();
+      expect(await names(TrackNameTable.artists), [ewf.name, acdc.name]);
+      expect(
+        (now.track.artist, now.track.albumArtistKey, now.track.albumTitleKey),
+        (line, before.track.albumArtistKey, before.track.albumTitleKey),
+      );
+      expect(now.details!.comment, 'Note');
+    }
+  });
+
+  test('a refreshed card keeps the edits and the plugin ids', () async {
+    await seed();
+    await save({
+      F.title: 'Mine',
+      F.artist: 'P & Q',
+      F.album: 'My album',
+      F.genre: 'Rock; Pop',
+      F.composer: 'C',
+      F.releaseDate: '2001-02',
+      F.trackNo: '4',
+      F.language: 'vi',
+      F.description: 'About',
+    });
+    final edited = await image();
+    await writer.upsertCards(install, [card(title: 'Newer')]);
+    // Only the original values moved on.
+    expect(await image(), edited);
+    expect((await edit()).source!.title, 'Newer');
+
+    final s = await stored();
+    expect(
+      (s.track.title, s.track.artist, s.track.album, s.track.year),
+      ('Mine', 'P & Q', 'My album', 2001),
+    );
+    expect((s.track.language, s.track.languageDetected), ('vie', 0));
+    expect(await names(TrackNameTable.genres), ['Rock', 'Pop']);
+    final extra = decodeExtraTags(s.details!.extraTags);
+    expect((extra.releaseDate, extra.description), ('2001-02', 'About'));
+    expect((await refs()).artists.map((a) => a.id), ['artist-1', 'artist-2']);
+    expect((await refs()).album!.id, 'album-1');
+  });
+
+  test('a save between two card refreshes holds through the second', () async {
+    await seed();
+    await writer.upsertCards(install, [card(title: 'First')]);
+    await save({F.title: 'Mine'});
+    expect((await edit()).source!.title, 'First');
+    await writer.upsertCards(install, [card(title: 'Second')]);
+    expect((await stored()).track.title, 'Mine');
+    expect((await edit()).source!.title, 'Second');
+    await save(const {}, {F.title});
+    expect((await stored()).track.title, 'Second');
+  });
+
+  test('unlocking gives the newest plugin names and ids back', () async {
+    await seed();
+    await save({F.artist: 'Mine', F.album: 'My album', F.title: null});
+    // A plugin song has no file name to show instead of a title.
+    expect((await stored()).track.title, 'Song');
+    const later = CardRef(id: 'album-2', name: 'Multiply');
+    await writer.upsertCards(install, [
+      card(artist: 'AC/DC', artists: [acdc], album: later),
+    ]);
+    await save(const {}, {F.artist, F.album});
+    final s = await stored();
+    expect((s.track.artist, s.track.album), ('AC/DC', 'Multiply'));
+    // The plugin's own name is not split at the slash.
+    expect(await names(TrackNameTable.artists), ['AC/DC']);
+    expect((await refs()).album!.id, 'album-2');
+    expect(await db.select(db.trackEdits).get(), isEmpty);
+    final unlocked = await image();
+    await writer.upsertCards(install, [
+      card(artist: 'AC/DC', artists: [acdc], album: later),
+    ]);
+    expect(await image(), unlocked);
+  });
+
+  test(
+    'cleared fields are null in the row, before and after a refresh',
+    () async {
+      await seed();
+      await save({F.album: null, F.artist: null});
+      for (final refreshed in [false, true]) {
+        if (refreshed) await writer.upsertCards(install, [card()]);
+        final t = (await stored()).track;
+        expect(
+          (t.album, t.albumSearch, t.albumTitleKey, t.albumBaseTitleKey),
+          (null, null, null, null),
+        );
+        expect((t.artist, t.artistSearch), (null, null));
+        expect(await names(TrackNameTable.artists), isEmpty);
+        expect(await names(TrackNameTable.albumArtists), isEmpty);
+      }
+    },
+  );
+
+  test('browsing a plugin page keeps an edited album', () async {
+    await seed();
+    await save({F.album: 'My album'});
+    final before = await stored();
+    const later = CardRef(id: 'album-2', name: 'Multiply');
+    await writer.refreshAlbums(install, [card(album: later)]);
+    var s = await stored();
+    expect(
+      (s.track.album, s.track.albumTitleKey),
+      ('My album', before.track.albumTitleKey),
+    );
+    expect((await refs()).album!.id, 'album-2');
+    expect((await edit()).source!.album, 'Multiply');
+    await save(const {}, {F.album});
+    s = await stored();
+    expect((s.track.album, s.track.albumTitleKey), ('Multiply', 'multiply'));
+  });
+
+  test('a new plugin album groups under an edited artist and year', () async {
+    grouping = const AlbumGrouping(byYear: true);
+    await seed();
+    await save({F.artist: 'Mine', F.releaseDate: '1999'});
+    const later = CardRef(id: 'album-2', name: 'Multiply');
+    await writer.refreshAlbums(install, [card(album: later)]);
+    final t = (await stored()).track;
+    expect(
+      (t.album, t.albumArtistKey, t.albumTitleKey, t.artist),
+      ('Multiply', 'mine', 'multiply\u001Fy1999', 'Mine'),
+    );
+    expect(await names(TrackNameTable.albumArtists), ['Mine']);
+    // The keys are the ones the library passes derive.
+    await runLibraryPasses(db, grouping: grouping);
+    final after = (await stored()).track;
+    expect(
+      (after.albumArtistKey, after.albumTitleKey),
+      (t.albumArtistKey, t.albumTitleKey),
+    );
+  });
+
+  test('a various artists edit has the same key after a refresh', () async {
+    // The key of such an album also holds the folder part of the id.
+    final nested = track('set/t1', title: 'Song', artist: 'A', album: divide);
+    await seed(nested);
+    await save({F.albumArtist: 'Various Artists'});
+    final key = (await stored()).track.albumArtistKey;
+    expect(key, matches(RegExp(r'/[0-9a-f]+$')));
+    await writer.upsertCards(install, [nested]);
+    expect((await stored()).track.albumArtistKey, key);
+    expect(await names(TrackNameTable.albumArtists), isEmpty);
+  });
+
+  test('a sparse card never records edited values as originals', () async {
+    await seed();
+    await save({F.artist: 'Mine', F.album: 'My album'});
+    await writer.upsertCards(install, [
+      card(title: 'Newer', artist: null, artists: const [], album: null),
+    ]);
+    final known = (await edit()).source!;
+    expect(
+      (known.title, known.artistText, known.album),
+      ('Newer', line, 'Divide'),
+    );
+    expect(known.artists, [ewf.name, acdc.name]);
+
+    await db.customUpdate(
+      'UPDATE track_edits SET source = NULL',
+      updates: {db.trackEdits},
+    );
+    await writer.upsertCards(install, [
+      card(title: 'Newer', artist: null, artists: const [], album: null),
+    ]);
+    expect((await edit()).source, isNull);
+    final t = (await stored()).track;
+    expect((t.title, t.artist, t.album), ('Newer', 'Mine', 'My album'));
+    await writer.upsertCards(install, [card()]);
+    expect((await edit()).source!.artistText, line);
+  });
+
+  for (final insertOnly in [true, false]) {
+    test('a song the cleanup removed has its edits on its first write '
+        '(insert only: $insertOnly)', () async {
+      await writer.upsertCards(install, [card()]);
+      final old = (await stored()).track;
+      await upsertTrackEdit(
+        db,
+        trackUid: old.uid,
+        edits: TrackEdits({
+          F.title: 'Saved',
+          F.genre: 'Rock',
+          F.comment: 'Note',
+          F.description: 'About',
+        }),
+        sourceKind: TrackEditSourceKind.plugin,
+        now: 1,
+      );
+      final now = DateTime.now().millisecondsSinceEpoch;
+      expect(await collectOrphanTracks(db, now: now), 1);
+      if (insertOnly) {
+        await writer.insertMissingCards(install, [card()]);
+      } else {
+        await writer.upsertCards(install, [card()]);
+      }
+      final s = await stored();
+      expect((s.track.uid, s.track.title), (old.uid, 'Saved'));
+      expect(s.track.id, isNot(old.id));
+      expect(await names(TrackNameTable.genres), ['Rock']);
+      expect(await names(TrackNameTable.artists), [ewf.name, acdc.name]);
+      expect(s.details!.comment, 'Note');
+      expect(decodeExtraTags(s.details!.extraTags).description, 'About');
+      expect((await refs()).album!.id, 'album-1');
+      expect((await edit()).source!.title, 'Song');
+    });
+  }
+
+  test('details of another version are left alone', () async {
+    await seed();
+    const foreign = '{"v":9,"x":1}';
+    await db.customUpdate(
+      'UPDATE track_details SET extra_tags = ?',
+      variables: [Variable.withString(foreign)],
+      updates: {db.trackDetails},
+    );
+    await save({F.description: 'About'});
+    await writer.upsertCards(install, [card()]);
+    expect((await stored()).details!.extraTags, foreign);
+  });
+
+  test('a song outside the Library is not edited', () async {
+    await writer.upsertCards(install, [card()]);
+    final id = TrackId((await stored()).track.id);
+    final result = await service.save([
+      TrackEditOp(id, set: {F.title: 'Mine'}),
+    ]);
+    expect(result.skipped, {id: TrackEditSkip.notInLibrary});
+  });
+}

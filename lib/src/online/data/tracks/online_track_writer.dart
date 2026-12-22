@@ -7,7 +7,9 @@ import '../../../database/row_uids.dart';
 import '../../../database/tables.dart';
 import '../../../database/track_visibility.dart';
 import '../../../database/track_names_write.dart';
+import '../../../database/track_details_write.dart';
 import '../../../database/track_snapshot_batch.dart';
+import '../../../library/data/edits/track_edits_store.dart';
 import '../../../library/data/membership/membership_writes.dart';
 import '../../../library/data/membership/saved_item_writes.dart';
 import '../../../library/data/playlists/playlist_repository.dart';
@@ -17,6 +19,7 @@ import '../../../library/domain/membership/saved_items.dart';
 import '../../../library/domain/scan/album_grouping.dart';
 import '../../../library/domain/scan/read_rules.dart';
 import '../../../library/domain/scan/title_language.dart';
+import '../../../library/domain/tags/track_edits.dart';
 import '../../../media/domain/track_id.dart';
 import '../../../plugins/data/store/plugin_config_store.dart';
 import '../../../plugins/data/store/plugin_row_types.dart';
@@ -25,6 +28,7 @@ import '../../../plugins/data/store/plugin_storage_store.dart';
 import '../../../plugins/domain/package/plugin_kind.dart';
 import '../../domain/contract/online_card.dart';
 import '../../domain/tracks/cover_rule.dart';
+import '../edits/card_edits.dart';
 import '../lookup/link_rule_inputs.dart';
 import 'card_library_names.dart';
 import 'card_refs.dart';
@@ -32,6 +36,7 @@ import 'card_track_row.dart';
 import 'plugin_source_rows.dart';
 
 part 'online_saved_item_writes.dart';
+part 'online_track_edits.dart';
 part 'online_track_inserts.dart';
 
 final _log = Logger('online.tracks.writer');
@@ -129,7 +134,7 @@ class OnlineTrackWriter {
       if (!c.albumInferred || !albums.containsKey(c.id)) albums[c.id] = c;
     }
     if (albums.isEmpty) return;
-    final rules = _readRules?.call().artistSplit;
+    final rules = _readRules?.call() ?? LibraryReadRules.defaults;
     final grouping = _albumGrouping?.call() ?? AlbumGrouping.defaults;
     var changed = false;
     var wroteRefs = false;
@@ -146,11 +151,19 @@ class OnlineTrackWriter {
                 ..where((s) => s.uid.equals(uid) & s.deletedAt.isNull()))
               .getSingleOrNull();
       if (source == null) return;
-      final (states, previous, ids) = await _readRefStates(
+      final (
+        :states,
+        :previous,
+        :ids,
+        :uids,
+        comments: _,
+      ) = await _readRefStates(
         source.id,
         albums.keys.toList(),
         libraryOnly: true,
       );
+      final edits = await readCardEdits(_db, uids);
+      _useOriginals(states, previous, edits);
       final updates = <int, TracksCompanion>{};
       final names = <TrackNamesEntry>[];
       for (final MapEntry(key: locator, value: state) in states.entries) {
@@ -171,18 +184,53 @@ class OnlineTrackWriter {
           card,
           previous: previous[card.id]!,
           storedArtist: state.artist,
-          rules: rules,
+          rules: rules.artistSplit,
         );
         state.apply(card);
-        updates[id] = cardAlbumColumns(
+        var columns = cardAlbumColumns(
           state.album,
           credits.albumKey,
           grouping: grouping,
         );
+        var owners = credits.owners;
+        if (edits[locator] case final edit?) {
+          final original = edit.source;
+          final edited = applyCardEdits(
+            const TracksCompanion(),
+            base: pluginTrackSource(
+              title: original?.title ?? '',
+              artists: credits.names,
+              artistText: state.artist,
+              album: state.album,
+              detectedLanguage: null,
+            ),
+            edits: edit.edits,
+            rules: rules,
+            grouping: grouping,
+            sourceId: source.id,
+            locator: locator,
+          );
+          columns = _albumColumnsOf(edited.row);
+          owners = edited.names.lists[TrackNameTable.albumArtists]!;
+          if (original != null) {
+            await _refreshOriginal(
+              edit,
+              pluginTrackSource(
+                title: original.title ?? '',
+                artists: pluginSourceNames(original),
+                artistText: original.artistText,
+                album: state.album,
+                detectedLanguage: original.detectedLanguage,
+              ),
+              _now(),
+            );
+          }
+        }
+        updates[id] = columns;
         names.add((
           trackId: id,
           fresh: false,
-          names: TrackNames({TrackNameTable.albumArtists: credits.owners}),
+          names: TrackNames({TrackNameTable.albumArtists: owners}),
         ));
       }
       if (updates.isEmpty) return;
@@ -196,7 +244,7 @@ class OnlineTrackWriter {
         names,
         tables: const [TrackNameTable.albumArtists],
       );
-      wroteRefs = await _writeRefs(states, ids);
+      wroteRefs = await _writeRefs(states, ids, const {});
       changed = true;
     });
     if (changed) {
@@ -381,10 +429,18 @@ class OnlineTrackWriter {
       final source = await ensurePluginSource(_db, live, now: stamp);
       // The stored text and blobs must be read before the upsert replaces
       // the text they are compared with.
-      final (states, previous, _) = await _readRefStates(
+      final (
+        :states,
+        :previous,
+        ids: _,
+        :uids,
+        :comments,
+      ) = await _readRefStates(
         source.sourceId,
         {for (final card in cards) card.id}.toList(),
       );
+      final edits = await _editsOf(cards, source.sourceUid, uids);
+      _useOriginals(states, previous, edits);
       final names = <String, CardLibraryNames>{};
       final snapshots = <OnlineCard>[];
       for (final incoming in cards) {
@@ -400,11 +456,18 @@ class OnlineTrackWriter {
         );
         state.apply(card);
       }
-      // One multi-row write for the whole window; a repeated card id is
-      // merged by the helper like the old per-card loop did.
-      final ids = [
-        for (final id in await upsertTrackSnapshots(_db, _db.tracks, [
-          for (final (i, card) in snapshots.indexed)
+      final overlay = _CardOverlay(
+        edits: edits,
+        states: states,
+        names: names,
+        rules: rules,
+        grouping: grouping,
+        sourceId: source.sourceId,
+      );
+      final rows = [
+        for (final (i, card) in snapshots.indexed)
+          overlay.apply(
+            card,
             cardTrackRow(
               card,
               libraryNames: names[card.id],
@@ -421,7 +484,12 @@ class OnlineTrackWriter {
               webUrl: _webUrlValue(card.webUrl, hosts, configValues),
               now: stamp,
             ),
-        ]))
+          ),
+      ];
+      // One multi-row write for the whole window; a repeated card id is
+      // merged by the helper like the old per-card loop did.
+      final ids = [
+        for (final id in await upsertTrackSnapshots(_db, _db.tracks, rows))
           TrackId(id),
       ];
       final trackIds = {
@@ -432,13 +500,16 @@ class OnlineTrackWriter {
           (
             trackId: trackIds[entry.key]!,
             fresh: !previous.containsKey(entry.key),
-            names: TrackNames({
-              TrackNameTable.artists: entry.value.names,
-              TrackNameTable.albumArtists: entry.value.owners,
-            }),
+            names:
+                overlay.names[entry.key] ??
+                TrackNames({
+                  TrackNameTable.artists: entry.value.names,
+                  TrackNameTable.albumArtists: entry.value.owners,
+                }),
           ),
       ]);
-      wroteRefs = await _writeRefs(states, trackIds);
+      wroteRefs = await _writeRefs(states, trackIds, edits);
+      await _writeEdited(overlay, trackIds, comments, stamp);
       return finish(_db, source, ids, stamp);
     });
     // After this writer's own transaction: drift forwards the notifications
@@ -475,10 +546,7 @@ class OnlineTrackWriter {
 
   /// Stored references and ordered credits, keyed by existing locator.
   /// An empty list distinguishes a creditless row from a fresh insert.
-  Future<
-    (Map<String, SongRefsState>, Map<String, List<TrackName>>, Map<String, int>)
-  >
-  _readRefStates(
+  Future<_StoredCards> _readRefStates(
     int sourceId,
     List<String> locators, {
     bool libraryOnly = false,
@@ -487,6 +555,8 @@ class OnlineTrackWriter {
     final membership = libraryOnly ? "AND ${onlineLibraryWhere('t')} " : '';
     final states = <String, SongRefsState>{};
     final previous = <String, List<TrackName>>{};
+    final uids = <String, String>{};
+    final comments = <String, String?>{};
     const chunk = 500;
     for (var from = 0; from < locators.length; from += chunk) {
       final part = locators.sublist(
@@ -495,8 +565,9 @@ class OnlineTrackWriter {
       );
       final found = await _db
           .customSelect(
-            'SELECT t.id, t.locator AS locator, t.artist AS artist, '
-            't.album AS album, d.extra_tags AS extra_tags, a.artist_key, a.artist_name '
+            'SELECT t.id, t.uid AS uid, t.locator AS locator, t.artist AS artist, '
+            't.album AS album, d.extra_tags AS extra_tags, '
+            'd.comment AS comment, a.artist_key, a.artist_name '
             'FROM tracks t LEFT JOIN track_details d ON d.track_id = t.id '
             'LEFT JOIN track_artists a ON a.track_id = t.id '
             'WHERE t.source_id = ? $membership'
@@ -510,7 +581,9 @@ class OnlineTrackWriter {
           .get();
       for (final r in found) {
         final locator = r.read<String>('locator');
-        if (libraryOnly) ids[locator] = r.read<int>('id');
+        ids[locator] = r.read<int>('id');
+        uids[locator] = r.read<String>('uid');
+        comments[locator] = r.readNullable<String>('comment');
         final names = previous[locator] ??= <TrackName>[];
         if (r.readNullable<String>('artist_key') case final key?) {
           names.add((key: key, name: r.read<String>('artist_name')));
@@ -522,7 +595,13 @@ class OnlineTrackWriter {
         );
       }
     }
-    return (states, previous, ids);
+    return (
+      states: states,
+      previous: previous,
+      ids: ids,
+      uids: uids,
+      comments: comments,
+    );
   }
 
   /// Writes the blobs that changed (one multi-row upsert per chunk; the
@@ -532,13 +611,19 @@ class OnlineTrackWriter {
   Future<bool> _writeRefs(
     Map<String, SongRefsState> states,
     Map<String, int> trackIds,
+    Map<String, UsableTrackEdit> edits,
   ) async {
     final changed = <(int, String?)>[];
     for (final MapEntry(:key, :value) in states.entries) {
       if (!canWriteCardRefs(value.raw)) continue;
-      if (value.refs == value.stored) continue;
-      final fit = fitCardRefs(value.raw, value.refs);
-      if (fit.refs == value.stored) continue;
+      final edit = edits[key];
+      final raw = edit == null
+          ? value.raw
+          : editedCardExtraTags(value.raw, edit.edits);
+      final same = raw == value.raw;
+      if (same && value.refs == value.stored) continue;
+      final fit = fitCardRefs(raw, value.refs);
+      if (same && fit.refs == value.stored) continue;
       changed.add((trackIds[key]!, fit.blob));
     }
     const chunk = snapshotBatchMaxVariables ~/ 2;
