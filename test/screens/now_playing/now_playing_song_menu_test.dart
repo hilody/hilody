@@ -35,8 +35,6 @@ import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/song_menu_pump.dart';
 
-import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
-
 final _routes = <RouteBase>[
   GoRoute(
     path: '/library/albums/:id',
@@ -107,14 +105,7 @@ Future<UiHost> _pump(
   await tester.pump();
   await settleIo(tester);
   await openNowPlaying(tester);
-  if (open) {
-    await _openMenu(
-      tester,
-      until: inLibrary && !loadFails
-          ? null
-          : find.text(loadFails ? _loadFailed : _notInLibrary),
-    );
-  }
+  if (open) await _openMenu(tester);
   return host;
 }
 
@@ -123,8 +114,16 @@ Future<void> _openMenu(WidgetTester tester, {Finder? until}) async {
   await menuLoads(tester, until: until);
 }
 
-const _notInLibrary = 'This is no longer in your library.';
-const _loadFailed = 'Could not open the menu';
+/// The menu without the song's facts: the sleep timer and nothing about a song.
+void _expectFactless(WidgetTester tester) {
+  expect(find.byType(BottomSheet), findsOneWidget);
+  expect(find.text('Sleep timer'), findsOneWidget);
+  expect(find.byType(MenuHeaderView), findsNothing);
+  expect(find.text('Translate lyrics…'), findsNothing);
+  expect(find.text('Add to playlist…'), findsNothing);
+  expect(find.text('Could not open the menu'), findsNothing);
+  expect(find.text('This is no longer in your library.'), findsNothing);
+}
 
 FakeSleepTimer _timer(UiHost host) =>
     host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer;
@@ -417,18 +416,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
-  testWidgets('a read of the song that hangs gives up at the menus\' limit', (
-    tester,
-  ) async {
+  testWidgets('a slow read: the short menu after one second, and a second '
+      'tap in the wait never opens another', (tester) async {
     await _pump(tester, loadHangs: true, open: false);
     await tester.tap(byIconButton('More'));
-    await tester.pump();
-    expect(find.text(_loadFailed), findsNothing);
-    await tester.pump(menuLoadLimit);
-    await tester.pump();
-    expect(find.text(_loadFailed), findsOneWidget);
-    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(find.byType(BottomSheet), findsNothing);
+    await tester.tap(byIconButton('More'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await menuLoads(tester);
+    _expectFactless(tester);
+    // Closed before the second tap's own wait would end.
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    await _finish(tester);
   });
 
   testWidgets('Go to album closes Now Playing and opens the album', (
@@ -489,17 +493,22 @@ void main() {
     },
   );
 
-  testWidgets('a song that is not in the library shows the toast, no menu', (
-    tester,
-  ) async {
-    await _pump(tester, inLibrary: false);
-    expect(find.text(_notInLibrary), findsOneWidget);
-    expect(find.text('Sleep timer'), findsNothing);
+  testWidgets('a song that is not in the library: the rows that need none, '
+      'with the live timer', (tester) async {
+    final host = await _pump(tester, inLibrary: false);
+    _expectFactless(tester);
+    _timer(host).set(runningMinutes());
+    await tester.pump();
+    expect(find.text('Sleep timer · 23:41 left'), findsOneWidget);
+    _timer(
+      host,
+    ).set(runningMinutes(remaining: const Duration(minutes: 23, seconds: 40)));
+    await tester.pump();
+    expect(find.text('Sleep timer · 23:40 left'), findsOneWidget);
+    await _finish(tester);
   });
 
-  testWidgets('nothing playing shows the not-in-library toast, no menu', (
-    tester,
-  ) async {
+  testWidgets('nothing playing opens the same short menu', (tester) async {
     final host = await pumpWithPlayer(
       tester,
       const Text('home'),
@@ -511,18 +520,24 @@ void main() {
       ],
     );
     unawaited(openNowPlayingSongMenu(tester.element(find.text('home'))));
-    await menuLoads(tester, until: find.text(_notInLibrary));
-    expect(find.text(_notInLibrary), findsOneWidget);
-    expect(find.text('Sleep timer'), findsNothing);
-    expect(host.container.read(nowPlayingProvider).value, isNull);
+    await menuLoads(tester);
+    _expectFactless(tester);
+    expect(host.container.read(nowPlayingProvider).value?.trackId, isNull);
+    await _finish(tester);
   });
 
-  testWidgets('a failed read shows the load-failed toast, no menu', (
-    tester,
-  ) async {
-    await _pump(tester, loadFails: true);
-    expect(find.text(_loadFailed), findsOneWidget);
-    expect(find.text('Sleep timer'), findsNothing);
+  testWidgets('a failed read opens the short menu, with Show lyrics while '
+      'the block is hidden', (tester) async {
+    await _pump(tester, loadFails: true, off: true, open: false);
+    await tester.tap(find.text('Hide'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(byIconButton('More'));
+    await tester.pump(const Duration(seconds: 1));
+    await menuLoads(tester);
+    _expectFactless(tester);
+    expect(find.text('Show lyrics'), findsOneWidget);
+    await _finish(tester);
   });
 
   testWidgets('the menu keeps the song it opened for when the queue moves on', (

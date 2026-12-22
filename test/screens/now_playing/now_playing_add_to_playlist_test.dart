@@ -24,7 +24,6 @@ import 'support/song_menu_pump.dart';
 Future<UiHost> _openMobileSheet(
   WidgetTester tester, {
   List<Override> overrides = const [],
-  bool menuOpens = true,
 }) async {
   addTearDown(resetAddToPlaylistGuard);
   final host = await pumpPlayerPanel(
@@ -35,7 +34,7 @@ Future<UiHost> _openMobileSheet(
   );
   await openNowPlaying(tester);
   await tester.tap(byIconButton('More'));
-  await menuLoads(tester, mustShow: menuOpens);
+  await menuLoads(tester);
   return host;
 }
 
@@ -109,17 +108,17 @@ void main() {
       await drainAfterAdd(tester);
     });
 
-    testWidgets('a song that is not in the library opens no menu, only the '
-        'toast', (tester) async {
+    testWidgets('a song that is not in the library gets no playlist row', (
+      tester,
+    ) async {
       await _openMobileSheet(
         tester,
         overrides: [
           trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
         ],
-        menuOpens: false,
       );
+      expect(find.text('Sleep timer'), findsOneWidget);
       expect(find.text('Add to playlist…'), findsNothing);
-      expect(toast('This is no longer in your library.'), isTrue);
       await settle(tester);
       expect(find.text('New playlist…'), findsNothing);
     });
@@ -257,16 +256,15 @@ void main() {
       expect(button.onPressed, isNull);
     });
 
-    testWidgets('without a current track the ⋮ opens no menu, only the toast', (
+    testWidgets('without a current track the ⋮ has no playlist row', (
       tester,
     ) async {
       await _openDesktop(tester, play: false);
       await tester.tap(
         find.descendant(of: _header, matching: find.byIcon(KIcons.moreVert)),
       );
-      await menuLoads(tester, mustShow: false);
+      await menuLoads(tester);
       expect(find.text('Add to playlist…'), findsNothing);
-      expect(toast('This is no longer in your library.'), isTrue);
       await settle(tester);
       expect(find.text('New playlist…'), findsNothing);
     });
