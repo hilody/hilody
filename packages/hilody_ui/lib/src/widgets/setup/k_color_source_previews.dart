@@ -26,7 +26,11 @@ class KColorCoverPreview extends StatelessWidget {
     child: cover == null
         ? ColoredBox(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: const Center(child: HilodyLogo(size: KIconSize.xl)),
+            // Above the strip the colour dots take, so they never touch.
+            child: const Padding(
+              padding: EdgeInsets.only(bottom: KSpace.x7),
+              child: Center(child: HilodyLogo(size: KIconSize.xl)),
+            ),
           )
         : FittedBox(
             fit: BoxFit.cover,

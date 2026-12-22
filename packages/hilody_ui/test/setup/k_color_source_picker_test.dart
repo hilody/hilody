@@ -374,6 +374,23 @@ void main() {
     expect(words.left - tester.getRect(row).left, 8);
   });
 
+  testWidgets('with no track the colour dots keep off the logo', (
+    tester,
+  ) async {
+    for (final size in [const Size(360, 800), _desktop]) {
+      await _open(tester, size: size);
+      final dots = tester.getRect(
+        find.descendant(
+          of: find.byType(KColorCoverPreview),
+          matching: find.byType(Row),
+        ),
+      );
+      final logo = tester.getRect(find.byType(HilodyLogo));
+      expect(logo.overlaps(dots.inflate(KSpace.x1)), isFalse, reason: '$size');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('custom: linked boxes open the one colour, separate ones their '
       'own', (tester) async {
     final s = await _open(tester, setup: (s) => s.source = KColorSource.custom);
