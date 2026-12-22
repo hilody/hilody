@@ -136,13 +136,15 @@ impl T2s {
     }
 }
 
-/// Particles read differently from the dictionary default when they stand
-/// alone. Words such as 得到 or 大地 are one token and are not touched.
-fn particle(c: char) -> Option<&'static str> {
+/// Characters read differently from the dictionary default when they stand
+/// alone: particles, and 曲 (a song, not "crooked"). Words such as 得到 or 弯曲
+/// are one token and are not touched.
+fn standalone(c: char) -> Option<&'static str> {
     match c {
         '了' => Some("le"),
         '着' => Some("zhe"),
         '的' | '地' | '得' => Some("de"),
+        '曲' => Some("qǔ"),
         _ => None,
     }
 }
@@ -162,7 +164,7 @@ fn readings(segmenter: &Segmenter, surface: &str, column: Option<&str>) -> Vec<O
     let column = column.filter(|p| *p != "*");
     if chars.iter().all(|c| han(*c)) {
         if let [c] = chars[..] {
-            return vec![particle(c).or(column).map(str::to_owned)];
+            return vec![standalone(c).or(column).map(str::to_owned)];
         }
         if let Some(syllables) = column.map(|p| p.split(' ').collect::<Vec<_>>()) {
             if syllables.len() == chars.len() {

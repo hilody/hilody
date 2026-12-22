@@ -132,6 +132,7 @@ fn spacing() {
     );
     assert_eq!(text("他说：“你好”（世界）"), "tā shuō：“nǐhǎo”（shìjiè）");
     assert_eq!(text("我们去西安看女儿"), "wǒmen qù xī'ān kàn nǚ'ér");
+    assert_eq!(text("曲"), "qǔ");
     // ASCII quotes hug their text on both sides.
     assert_eq!(text("他说\"你好\"世界"), "tā shuō \"nǐhǎo\" shìjiè");
     // A variation selector leaves no space behind.
