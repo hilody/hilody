@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart'
     show
         ApplyInterceptor,
+        OrderingTerm,
         QueryExecutor,
         QueryInterceptor,
         TransactionExecutor,
@@ -10,15 +11,18 @@ import 'package:drift/drift.dart'
         driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/database/database.dart';
+import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/foundation/async/cancel_token.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/library/data/cloud/listing_runner.dart';
 import 'package:hilody/src/library/data/cloud/scan_state_reader_impl.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/favorites_repository.dart';
+import 'package:hilody/src/library/data/scan/album_resolve_pass.dart';
 import 'package:hilody/src/library/data/scan/track_gc_runner.dart';
 import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/cloud/move_match.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/domain/cloud/paged_listing.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -425,6 +429,58 @@ void main() {
       expect(await ListingRunner(f.db, provider).run(uid, CancelToken()), 0);
     },
   );
+  test('a rename keeps the albums of one name split', () async {
+    await f.repo.addLibraryFolder(uid, 'a');
+    f.files['a'] = [
+      const RemoteEntry(locator: 'a/x.mp3', name: 'x', fileId: '1'),
+      const RemoteEntry(locator: 'a/y.mp3', name: 'y', fileId: '2'),
+    ];
+    await runner.run(uid, CancelToken());
+    final x = (await tracks()).firstWhere((t) => t.locator == 'a/x.mp3');
+    await f.db.customStatement(
+      "UPDATE tracks SET album_artist = 'A', album_artist_key = 'a', "
+      "album_base_artist_key = 'a', album_base_title_key = 'al', "
+      "album_title_key = 'al', album = 'Al', "
+      "mb_album_id = CASE id WHEN ${x.id} THEN 'm1' ELSE 'm2' END",
+    );
+    await upsertTrackEdit(
+      f.db,
+      trackUid: x.uid,
+      edits: TrackEdits(const {TrackEditField.album: 'Al'}, albumId: 'm1'),
+      source: TrackSource(
+        albumArtists: const ['A'],
+        album: 'Other',
+        mbAlbumId: 'm2',
+      ),
+      sourceKind: TrackEditSourceKind.file,
+      now: 1,
+    );
+    await albumResolvePass(f.db);
+    Future<List<String?>> keys() async => [
+      for (final t in await (f.db.select(
+        f.db.tracks,
+      )..orderBy([(t) => OrderingTerm(expression: t.id)])).get())
+        t.albumTitleKey,
+    ];
+    final split = await keys();
+    expect(split.toSet(), {
+      'al${albumKeySeparator}mm1',
+      'al${albumKeySeparator}mm2',
+    });
+
+    f.files['a'] = [
+      const RemoteEntry(locator: 'a/z.mp3', name: 'z', fileId: '1'),
+      const RemoteEntry(locator: 'a/y.mp3', name: 'y', fileId: '2'),
+    ];
+    await ListingRunner(
+      f.db,
+      f,
+      runLibraryPasses: (titles) =>
+          albumResolvePass(f.db, baseTitleKeys: titles),
+    ).run(uid, CancelToken(), full: true);
+    expect((await tracks()).map((t) => t.locator), contains('a/z.mp3'));
+    expect(await keys(), split);
+  });
   test('renaming a track at constant revision rebuilds name key and filename title while keeping tagged titles', () async {
     for (final key in ['a', 'b']) {
       await f.repo.addLibraryFolder(uid, key);
