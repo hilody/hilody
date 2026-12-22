@@ -104,8 +104,11 @@ cssparser = "=0.38.0"
 
 # Dev-only (the compat test of the runtime crate, which reads a plugin
 # repository over plain HTTP from localhost). Never linked into the bridge.
-# ureq: no TLS (plain HTTP only); zip: deflate only. Exact pins.
+# ureq: no TLS (plain HTTP only).
 ureq = { version = "=3.1.4", default-features = false }
+
+# Downloaded dictionaries: stream SHA-256, then extract deflate-only ZIPs.
+sha2 = { version = "=0.11.3", default-features = false }
 zip = { version = "=9.5.1", default-features = false, features = ["deflate-flate2"] }
 
 # Dev-only: makes `-p hilody_plugin_runtime` compile alone (zip needs a flate2
