@@ -159,7 +159,7 @@ class LyricsDictPrompt extends ConsumerWidget {
       null when lang == ReadingLang.ja => l10n.lyricsReadingDictNoticeJa,
       null => l10n.lyricsReadingDictNoticeZh,
     };
-    final dismiss = progress == null && failed == null
+    final dismiss = progress == null
         ? TextButton(
             onPressed: () => _dismiss(ref, lang),
             style: TextButton.styleFrom(

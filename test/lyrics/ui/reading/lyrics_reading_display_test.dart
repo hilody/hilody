@@ -486,6 +486,9 @@ void main() {
     Future<_LiveCatalog> pumpPrompt(
       WidgetTester tester, {
       Lyrics? lyrics,
+      Size size = const Size(390, 844),
+      double textScale = 1,
+      Locale? locale,
     }) async {
       final catalog = _LiveCatalog();
       final host = LyricsUiHost(
@@ -500,7 +503,9 @@ void main() {
       await host.pump(
         tester,
         const LyricsBody(surface: KLyricsSurface.screen),
-        size: const Size(390, 844),
+        size: size,
+        textScale: textScale,
+        locale: locale,
       );
       await tester.pumpAndSettle();
       return catalog;
@@ -576,7 +581,7 @@ void main() {
         tester.widget<Text>(red).style?.color,
         Theme.of(tester.element(red)).colorScheme.error,
       );
-      expect(find.text('Dismiss'), findsNothing);
+      expect(find.text('Dismiss'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
           (w) => w is KIconButton && w.icon == KIcons.refresh,
@@ -589,6 +594,35 @@ void main() {
       catalog.end(const DictDownloaded(sizeBytes: 1, version: 'a'));
       await _frames(tester);
     });
+
+    testWidgets('Dismiss hides a failed reminder', (tester) async {
+      final catalog = await pumpPrompt(tester);
+      catalog.set(const DictError(DictErrorKind.network));
+      await _frames(tester);
+      await tester.tap(find.text('Dismiss'));
+      await _frames(tester);
+      expect(find.text('Dismiss'), findsNothing);
+      expect(find.textContaining("Couldn't download"), findsNothing);
+    });
+
+    for (final locale in const [Locale('vi'), Locale('en')]) {
+      testWidgets('a failed reminder fits 320 px at 200% in $locale', (
+        tester,
+      ) async {
+        final catalog = await pumpPrompt(
+          tester,
+          size: const Size(320, 844),
+          textScale: 2,
+          locale: locale,
+        );
+        catalog.set(const DictError(DictErrorKind.network));
+        await _frames(tester);
+        final l = lookupAppLocalizations(locale);
+        expect(find.text(l.lyricsReadingDictDismiss), findsOneWidget);
+        expect(find.byIcon(KIcons.refresh), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('a download that does not load is told', (tester) async {
       final catalog = await pumpPrompt(tester);
