@@ -1,0 +1,336 @@
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../support/host.dart';
+
+/// The caller's side of the deck: the shown page and the list of pages.
+class _Live {
+  final page = ValueNotifier('b');
+  final ids = ValueNotifier(const ['a', 'b', 'c']);
+  final opened = <String>[];
+  final changes = <String>[];
+  var parentDrag = 0.0;
+
+  void dispose() {
+    page.dispose();
+    ids.dispose();
+  }
+}
+
+const _width = 360.0;
+
+Future<_Live> _pump(
+  WidgetTester tester, {
+  double inset = 0,
+  double textScale = 1,
+  double width = _width,
+  bool reduceMotion = false,
+  TextDirection direction = TextDirection.ltr,
+  String fallback = 'c',
+}) async {
+  useWindow(tester, Size(width, 640));
+  final live = _Live();
+  addTearDown(live.dispose);
+  await tester.pumpWidget(
+    host(
+      textScale: textScale,
+      reduceMotion: reduceMotion,
+      Directionality(
+        textDirection: direction,
+        child: GestureDetector(
+          onVerticalDragUpdate: (d) => live.parentDrag += d.primaryDelta!,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ListenableBuilder(
+              listenable: Listenable.merge([live.page, live.ids]),
+              builder: (context, _) => KBottomDeck(
+                pages: [
+                  for (final id in live.ids.value)
+                    KDeckPage(
+                      id: id,
+                      label: 'Label $id',
+                      text: 'Text $id',
+                      icon: KIcons.info,
+                      onOpen: () => live.opened.add(id),
+                    ),
+                ],
+                page: live.page.value,
+                onChanged: (id) {
+                  live.changes.add(id);
+                  live.page.value = id;
+                },
+                fallback: fallback,
+                bottomInset: inset,
+                previousLabel: 'Previous page',
+                nextLabel: 'Next page',
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return live;
+}
+
+/// Drags the row by [dx] slowly enough to be no flick.
+Future<void> _drag(WidgetTester tester, String on, double dx) async {
+  await tester.timedDrag(
+    find.text('Text $on'),
+    Offset(dx, 0),
+    const Duration(seconds: 1),
+  );
+  await tester.pumpAndSettle();
+}
+
+double _left(WidgetTester tester, String id) =>
+    tester.getTopLeft(find.text('Text $id')).dx;
+
+void main() {
+  testWidgets('a slow drag past 48 changes the page, a shorter one snaps '
+      'back', (tester) async {
+    final live = await _pump(tester);
+    await _drag(tester, 'b', -40);
+    expect(live.changes, isEmpty);
+    await _drag(tester, 'b', -60);
+    expect(live.changes, ['c']);
+    await _drag(tester, 'c', 60);
+    expect(live.changes, ['c', 'b']);
+  });
+
+  testWidgets('a flick shorter than 48 changes the page', (tester) async {
+    final live = await _pump(tester);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.text('Text b')),
+    );
+    for (var i = 1; i <= 4; i++) {
+      await finger.moveBy(
+        const Offset(-10, 0),
+        timeStamp: Duration(milliseconds: 8 * i),
+      );
+    }
+    await finger.up(timeStamp: const Duration(milliseconds: 33));
+    await tester.pumpAndSettle();
+    expect(live.changes, ['c']);
+  });
+
+  testWidgets('the row follows the finger 1:1 and a third of it past an end', (
+    tester,
+  ) async {
+    final live = await _pump(tester);
+    final rest = _left(tester, 'b');
+    var finger = await tester.startGesture(
+      tester.getCenter(find.text('Text b')),
+    );
+    await finger.moveBy(const Offset(-30, 0));
+    await finger.moveBy(const Offset(-70, 0));
+    await tester.pump();
+    expect(_left(tester, 'b'), closeTo(rest - 100, 0.01));
+    await finger.up();
+    await tester.pumpAndSettle();
+
+    live.page.value = 'c';
+    await tester.pumpAndSettle();
+    finger = await tester.startGesture(tester.getCenter(find.text('Text c')));
+    await finger.moveBy(const Offset(-90, 0));
+    await tester.pump();
+    expect(_left(tester, 'c'), closeTo(rest - 30, 0.01));
+    await finger.up();
+    await tester.pumpAndSettle();
+
+    live.page.value = 'a';
+    await tester.pumpAndSettle();
+    finger = await tester.startGesture(tester.getCenter(find.text('Text a')));
+    await finger.moveBy(const Offset(90, 0));
+    await tester.pump();
+    expect(_left(tester, 'a'), closeTo(rest + 30, 0.01));
+    await finger.up();
+  });
+
+  testWidgets('a vertical drag on the row goes to the parent', (tester) async {
+    final live = await _pump(tester);
+    await tester.drag(find.text('Text b'), const Offset(0, -100));
+    await tester.pumpAndSettle();
+    expect(live.parentDrag, lessThan(-50));
+    expect(live.changes, isEmpty);
+    expect(live.opened, isEmpty);
+  });
+
+  testWidgets('a tap opens the shown page', (tester) async {
+    final live = await _pump(tester);
+    await tester.tap(find.text('Text b'));
+    await tester.pumpAndSettle();
+    expect(live.opened, ['b']);
+  });
+
+  testWidgets('one 20 wide dot per page, the shown one 16 x 6, a tap goes '
+      'there', (tester) async {
+    final live = await _pump(tester);
+    final dots = find.byType(AnimatedContainer);
+    expect(dots, findsNWidgets(3));
+    expect(tester.getSize(dots.at(1)), const Size(16, 6));
+    expect(tester.getSize(dots.at(0)), const Size(6, 6));
+    expect(
+      tester.getCenter(dots.at(1)).dx - tester.getCenter(dots.at(0)).dx,
+      20,
+    );
+    await tester.tapAt(tester.getCenter(dots.at(0)) + const Offset(0, 9));
+    await tester.pumpAndSettle();
+    expect(live.changes, ['a']);
+  });
+
+  testWidgets('screen reader: one button, the shown page, with the actions '
+      'that lead somewhere', (tester) async {
+    final handle = tester.ensureSemantics();
+    final live = await _pump(tester);
+    List<String> actions() => [
+      for (final id
+          in tester
+                  .getSemantics(find.bySemanticsLabel(RegExp('^Label')))
+                  .getSemanticsData()
+                  .customSemanticsActionIds ??
+              const <int>[])
+        CustomSemanticsAction.getAction(id)!.label!,
+    ];
+    expect(find.bySemanticsLabel('Label b, Text b'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Label [ac]|Text [ac]')), findsNothing);
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Label b, Text b')),
+      isSemantics(isButton: true, hasTapAction: true, isFocusable: true),
+    );
+    expect(actions(), unorderedEquals(['Previous page', 'Next page']));
+    tester.semantics.customAction(
+      find.semantics.byLabel('Label b, Text b'),
+      const CustomSemanticsAction(label: 'Next page'),
+    );
+    await tester.pumpAndSettle();
+    expect(live.changes, ['c']);
+    expect(actions(), ['Previous page']);
+    handle.dispose();
+  });
+
+  testWidgets('keyboard: one tab stop, arrows page, Enter opens', (
+    tester,
+  ) async {
+    final live = await _pump(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    final stop = FocusManager.instance.primaryFocus;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+    expect(FocusManager.instance.primaryFocus, same(stop));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(live.opened, ['c']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(live.page.value, 'a');
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('text ${scale}x keeps the row 46', (tester) async {
+      await _pump(tester, textScale: scale);
+      expect(tester.getSize(find.byType(KPressable)).height, 46);
+      expect(tester.getSize(find.byType(KBottomDeck)).height, 73);
+      expect(find.text('Text b'), findsOneWidget);
+    });
+  }
+
+  testWidgets('large text drops the label from the row, not from the '
+      'semantics', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(tester);
+    expect(find.text('Label b'), findsOneWidget);
+    await _pump(tester, textScale: 2);
+    expect(find.text('Label b'), findsNothing);
+    expect(find.bySemanticsLabel('Label b, Text b'), findsOneWidget);
+    handle.dispose();
+  });
+
+  for (final inset in [0.0, 24.0, 34.0, 48.0]) {
+    testWidgets(
+      'inset $inset: the body reaches the edge, the row stays above',
+      (tester) async {
+        await _pump(tester, inset: inset);
+        final deck = tester.getRect(find.byType(KBottomDeck));
+        final row = tester.getRect(find.byType(KPressable));
+        expect(deck.bottom, 640);
+        expect(deck.height, 73 + inset);
+        expect(row.bottom, 640 - inset);
+        expect(row.height, 46);
+      },
+    );
+  }
+
+  testWidgets('heightOf is what the deck takes', (tester) async {
+    for (final (scale, inset) in [(1.0, 34.0), (4.0, 0.0)]) {
+      await _pump(tester, textScale: scale, inset: inset);
+      final context = tester.element(find.byType(KBottomDeck));
+      expect(
+        tester.getSize(find.byType(KBottomDeck)).height,
+        KBottomDeck.heightOf(
+          scaler: MediaQuery.textScalerOf(context),
+          text: Theme.of(context).textTheme,
+          bottomInset: inset,
+        ),
+      );
+    }
+  });
+
+  testWidgets('a removed shown page gives way to the fallback, and the caller '
+      'hears it', (tester) async {
+    final live = await _pump(tester);
+    live.ids.value = const ['a', 'c'];
+    await tester.pumpAndSettle();
+    expect(live.changes, ['c']);
+    expect(_left(tester, 'c'), lessThan(_width));
+    expect(_left(tester, 'c'), greaterThan(0));
+  });
+
+  testWidgets('a page added before the shown one does not move it', (
+    tester,
+  ) async {
+    final live = await _pump(tester);
+    live.ids.value = const ['b', 'c'];
+    await tester.pumpAndSettle();
+    final at = _left(tester, 'b');
+    live.ids.value = const ['a', 'b', 'c'];
+    await tester.pump();
+    expect(_left(tester, 'b'), at);
+    expect(live.changes, isEmpty);
+  });
+
+  testWidgets('right to left: a drag to the right goes on, and so does the '
+      'left arrow', (tester) async {
+    final live = await _pump(tester, direction: TextDirection.rtl);
+    await _drag(tester, 'b', 60);
+    expect(live.changes, ['c']);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(live.page.value, 'b');
+  });
+
+  testWidgets('reduced motion jumps to the new page', (tester) async {
+    final live = await _pump(tester, reduceMotion: true);
+    final at = _left(tester, 'b');
+    live.page.value = 'c';
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(_left(tester, 'c'), at);
+  });
+
+  testWidgets('on a wide page the card is 640, centred', (tester) async {
+    await _pump(tester, width: 900);
+    final row = tester.getRect(find.byType(KPressable));
+    expect(row.width, 640);
+    expect(row.center.dx, 450);
+  });
+}

@@ -10,6 +10,7 @@ export 'readable_gradient_stops.dart'
     show maxGradientStops, readableGradientStops;
 export 'k_action_tile.dart';
 export 'k_action_tile_row.dart';
+export 'k_bottom_deck.dart';
 export 'k_count_stepper.dart';
 export 'k_lyrics_metrics.dart';
 export 'k_menu_edge_inset.dart';
