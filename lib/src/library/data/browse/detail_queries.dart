@@ -1,7 +1,9 @@
 import 'package:drift/drift.dart';
 
 import '../../../database/database.dart';
+import '../../../database/playlist_entry_sql.dart';
 import '../../../media/domain/library_keys.dart';
+import '../../../media/domain/track_id.dart';
 import '../../domain/browse/browse_items.dart';
 import '../../domain/browse/detail_data.dart';
 import '../../domain/browse/menu_targets.dart';
@@ -181,4 +183,36 @@ Future<GroupTotals> groupTotals(AppDatabase db, SongScope scope) async {
     tracks: row.read<int>('tracks'),
     durationMs: row.readNullable<int>('duration') ?? 0,
   );
+}
+
+/// Ids of the visible tracks of the album [key].
+Future<List<TrackId>> albumSongIds(AppDatabase db, AlbumKey key) async {
+  final where = scopedVisibleWhere(SongScope.album(key));
+  final rows = await db
+      .customSelect(
+        'SELECT t.id FROM tracks t WHERE ${where.sql}',
+        variables: where.vars,
+        readsFrom: {db.tracks},
+      )
+      .get();
+  return [for (final r in rows) TrackId(r.read<int>('id'))];
+}
+
+/// The album that lists most of [ids] now; null when none of them is listed.
+Future<AlbumKey?> albumHolding(AppDatabase db, List<TrackId> ids) async {
+  final where = visibleScopeWhere(const SongScope.all(), albumKeyList: true)
+    ..add('t.id IN $jsonEach', [jsonList(ids.map((id) => id.value))])
+    ..add('t.album_artist_key IS NOT NULL AND t.album_title_key IS NOT NULL');
+  final row = await db
+      .customSelect(
+        'SELECT t.album_artist_key AS a, t.album_title_key AS b '
+        'FROM tracks t WHERE ${where.sql} '
+        'GROUP BY a, b ORDER BY COUNT(*) DESC, a, b LIMIT 1',
+        variables: where.vars,
+        readsFrom: {db.tracks},
+      )
+      .getSingleOrNull();
+  return row == null
+      ? null
+      : AlbumKey(row.read<String>('a'), row.read<String>('b'));
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../database/state/database_providers.dart';
 import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/remote_covers.dart';
+import '../../../media/domain/track_id.dart';
 import '../../data/browse/album_artist_queries.dart';
 import '../../data/browse/detail_queries.dart';
 import '../../data/browse/scope_sql.dart';
@@ -73,6 +74,26 @@ final albumDetailProvider = StreamProvider.family<AlbumSummary?, AlbumKey>((
     return found.isEmpty ? null : found.first;
   }, interval: ref.watch(browseRefreshIntervalProvider));
 }, isAutoDispose: true);
+
+/// The songs of an album, so its page can follow them to another album key.
+final albumSongIdsProvider = StreamProvider.family<List<TrackId>, AlbumKey>((
+  ref,
+  key,
+) {
+  final db = ref.watch(appDatabaseProvider);
+  return throttledQuery(
+    db,
+    {db.tracks},
+    () => albumSongIds(db, key),
+    interval: ref.watch(browseRefreshIntervalProvider),
+  );
+}, isAutoDispose: true);
+
+/// Looks up the album that lists most of some songs now.
+final albumHoldingProvider = Provider(
+  (ref) =>
+      (List<TrackId> ids) => albumHolding(ref.read(appDatabaseProvider), ids),
+);
 
 /// Summary of one artist from the tracks it takes part in; null for a key
 /// that only appears as an album artist (no `track_artists` row).
