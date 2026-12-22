@@ -93,7 +93,7 @@ class TrackEditsService {
         final tags = stored[op.trackId.value];
         final source = sources[tags?.track.sourceId];
         final edit = edits[tags?.track.uid];
-        if (_skipOf(tags, source, edit) case final reason?) {
+        if (trackEditSkipOf(tags, source, edit) case final reason?) {
           skipped[op.trackId] = reason;
           continue;
         }
@@ -211,15 +211,6 @@ class TrackEditsService {
     return saved();
   }
 
-  TrackEditSkip? _skipOf(StoredTags? tags, Source? source, StoredTrackEdit? e) {
-    if (tags == null || source == null || source.deletedAt != null) {
-      return TrackEditSkip.gone;
-    }
-    if (tags.track.status == TrackStatus.missing) return TrackEditSkip.missing;
-    if (tags.track.lib != 1) return TrackEditSkip.notInLibrary;
-    return e is UnusableTrackEdit ? TrackEditSkip.unreadableEdits : null;
-  }
-
   /// The edits of one song after [op]; null when nothing changes.
   _Plan? _plan(
     TrackEditOp op,
@@ -243,7 +234,7 @@ class TrackEditsService {
       if (field == TrackEditField.title && value == null && !namedByFile) {
         unlock(field);
       } else if (fields.containsKey(field) ||
-          value != _currentValue(tags, field)) {
+          value != currentTrackValue(tags, field)) {
         fields[field] = value;
       }
     }
@@ -331,6 +322,20 @@ class TrackEditsService {
   }
 }
 
+/// Why the edits of a song cannot be changed; null when they can.
+TrackEditSkip? trackEditSkipOf(
+  StoredTags? tags,
+  Source? source,
+  StoredTrackEdit? e,
+) {
+  if (tags == null || source == null || source.deletedAt != null) {
+    return TrackEditSkip.gone;
+  }
+  if (tags.track.status == TrackStatus.missing) return TrackEditSkip.missing;
+  if (tags.track.lib != 1) return TrackEditSkip.notInLibrary;
+  return e is UnusableTrackEdit ? TrackEditSkip.unreadableEdits : null;
+}
+
 /// Kinds whose locator is a server or plugin id, never a file name.
 const _noFileName = {
   SourceKind.plugin,
@@ -377,7 +382,8 @@ class _Plan {
   );
 }
 
-String? _currentValue(StoredTags tags, TrackEditField field) {
+/// The value of [field] as the row holds it now.
+String? currentTrackValue(StoredTags tags, TrackEditField field) {
   final t = tags.track;
   final extra = decodeExtraTags(tags.details?.extraTags);
   return switch (field) {
