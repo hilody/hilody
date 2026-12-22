@@ -97,8 +97,12 @@ abstract interface class SkinOps {
   /// Updates an installed repository skin in place.
   Future<SkinInstallResult> update(String installId);
 
-  /// Updates every eligible installed skin one by one.
-  Future<SkinUpdateAllState> updateAll();
+  /// Updates every eligible installed skin one by one; [onStart] and [onDone]
+  /// follow each one.
+  Future<SkinUpdateAllState> updateAll({
+    void Function(String installId)? onStart,
+    void Function(String installId, SkinInstallResult result)? onDone,
+  });
 
   /// Removes an installed skin.
   Future<RemoveResult> remove(String installId);
@@ -187,7 +191,10 @@ class _ServiceSkinOps implements SkinOps {
       _actions.updater.update(installId);
 
   @override
-  Future<SkinUpdateAllState> updateAll() => _actions.updateAll.run();
+  Future<SkinUpdateAllState> updateAll({
+    void Function(String installId)? onStart,
+    void Function(String installId, SkinInstallResult result)? onDone,
+  }) => _actions.updateAll.run(onStart: onStart, onDone: onDone);
 
   @override
   Future<RemoveResult> remove(String installId) =>

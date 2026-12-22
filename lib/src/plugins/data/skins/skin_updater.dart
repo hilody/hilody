@@ -144,12 +144,19 @@ class SkinUpdateAll {
 
   Future<SkinUpdateAllState>? _run;
 
-  /// Runs the update-all pass, or joins an active run. Never throws.
-  Future<SkinUpdateAllState> run() => _run ??= _runAll().whenComplete(() {
+  /// Runs the update-all pass, or joins an active run. [onStart] and [onDone]
+  /// follow each skin of the run this call starts. Never throws.
+  Future<SkinUpdateAllState> run({
+    void Function(String installId)? onStart,
+    void Function(String installId, SkinInstallResult result)? onDone,
+  }) => _run ??= _runAll(onStart, onDone).whenComplete(() {
     _run = null;
   });
 
-  Future<SkinUpdateAllState> _runAll() async {
+  Future<SkinUpdateAllState> _runAll(
+    void Function(String installId)? onStart,
+    void Function(String installId, SkinInstallResult result)? onDone,
+  ) async {
     var state = const SkinUpdateAllState(running: true);
     try {
       final updates = findSkinUpdates(
@@ -162,7 +169,9 @@ class SkinUpdateAll {
       for (final update in updates) {
         final id = update.row.installId;
         final name = _rows.manifestOf(update.row)?.name ?? update.entry.name;
+        onStart?.call(id);
         final result = await _updater.update(id);
+        onDone?.call(id, result);
         state = SkinUpdateAllState(
           running: true,
           done: state.done + 1,

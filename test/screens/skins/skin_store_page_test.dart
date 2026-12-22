@@ -1,23 +1,30 @@
+import 'dart:async';
 import 'dart:ui' show Size, Tristate;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/platform/domain/document_picker.dart';
 import 'package:hilody/src/playback/domain/seek_bar_style.dart';
 import 'package:hilody/src/playback/domain/seek_style_choice.dart';
 import 'package:hilody/src/playback/state/seek_bar_style_provider.dart';
+import 'package:hilody/src/plugins/data/install/update_downloads.dart';
 import 'package:hilody/src/plugins/domain/install/install_result.dart';
+import 'package:hilody/src/plugins/domain/install/prepare_result.dart';
+import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
 import 'package:hilody/src/plugins/domain/skins/catalog_skin_entry.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_install_result.dart';
 import 'package:hilody/src/plugins/domain/skins/skin_store_models.dart';
 import 'package:hilody/src/plugins/state/skins/skin_ops.dart';
 import 'package:hilody/src/plugins/state/store_view_models.dart';
+import 'package:hilody/src/plugins/state/update_downloads_provider.dart';
+import 'package:hilody/src/screens/plugins/updates/update_failures.dart';
 import 'package:hilody/src/screens/plugins/repos/repositories_page.dart';
 import 'package:hilody/src/screens/skins/common/hilody_skin_suggestion_row.dart';
 import 'package:hilody/src/screens/skins/preview/skin_preview_page.dart';
 import 'package:hilody/src/screens/skins/store/skin_store_card.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, OutlinedButton, TextButton, TextField;
+    show FilledButton, OutlinedButton, SnackBar, TextButton, TextField;
 
 import '../../support/fake_document_picker.dart';
 import '../../support/icon_button_finders.dart';
@@ -71,6 +78,22 @@ List<SkinStoreItem> _sampleItems() => [
     sourceRepoUrl: 'https://skins.example.org/skins.json',
   ),
 ];
+
+class _Downloads extends UpdateDownloads {
+  final cancelled = <String>[];
+
+  @override
+  void cancel(String id) => cancelled.add(id);
+}
+
+class _Failures extends UpdateFailures {
+  _Failures(this.lines);
+
+  final Map<String, String> lines;
+
+  @override
+  Map<String, String> build() => lines;
+}
 
 void main() {
   group('normal store & layout', () {
@@ -190,6 +213,162 @@ void main() {
         expect(find.text('Updated 1 skin.'), findsOneWidget);
       },
     );
+  });
+
+  group('in-place update state', () {
+    final vinyl = skinInstallIdOf(1);
+    const line = 'Couldn’t update: network error';
+    const failed = SkinInstallPrepareFailed(
+      DownloadFailed(FetchFailure(FetchFailureKind.network)),
+    );
+    const cancelled = SkinInstallPrepareFailed(PrepareCancelled());
+
+    SkinStoreFixture store([List<SkinStoreItem>? items]) => SkinStoreFixture(
+      repos: const [_hilodyRepo],
+      items: items ?? _sampleItems(),
+    );
+
+    testWidgets('a downloading card shows the share and cancels its id', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final downloads = _Downloads();
+      addTearDown(downloads.dispose);
+      await pumpSkinStore(
+        tester,
+        store(),
+        extraOverrides: [
+          updateDownloadsProvider.overrideWithValue(downloads),
+          updateProgressProvider.overrideWith(
+            (_) => Stream.value({
+              vinyl: const DownloadProgress.downloading(512, 1024),
+            }),
+          ),
+        ],
+      );
+      await tester.pump();
+      // Read out on its own, not swallowed by the card.
+      expect(find.bySemanticsLabel(RegExp('^Downloading 50')), findsOneWidget);
+      await tester.tap(byIconButton('Cancel download of Vinyl'));
+      expect(downloads.cancelled, [vinyl]);
+      handle.dispose();
+    });
+
+    testWidgets('a failed update shows the red line and retry', (tester) async {
+      final fixture = store();
+      fixture.skinOps.onUpdate = (_) async => failed;
+      await pumpSkinStore(tester, fixture);
+
+      await tester.tap(byIconButton('Update Vinyl'));
+      await tester.pumpAndSettle();
+      expect(find.text(line), findsOneWidget);
+      await tester.tap(byIconButton('Try again: Vinyl'));
+      await tester.pumpAndSettle();
+      expect(fixture.skinOps.updatedIds, [vinyl, vinyl]);
+    });
+
+    testWidgets('a kept error never turns the remove button into retry', (
+      tester,
+    ) async {
+      final items = [
+        skinStoreItemOf(
+          1,
+          id: 'vinyl',
+          name: 'Vinyl',
+          state: SkinStoreItemState.installed,
+        ),
+      ];
+      await pumpSkinStore(
+        tester,
+        store(items),
+        extraOverrides: [
+          updateFailuresProvider.overrideWith(() => _Failures({vinyl: line})),
+        ],
+      );
+      expect(find.text(line), findsNothing);
+      expect(byIconButton('Remove Vinyl'), findsOneWidget);
+    });
+
+    testWidgets('a cancelled update says nothing', (tester) async {
+      final fixture = store();
+      fixture.skinOps.onUpdate = (_) async => cancelled;
+      await pumpSkinStore(tester, fixture);
+
+      await tester.tap(byIconButton('Update Vinyl'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(byIconButton('Update Vinyl'), findsOneWidget);
+    });
+
+    testWidgets('Update all writes each card as its item ends', (tester) async {
+      final run = Completer<SkinUpdateAllState>();
+      final fixture = store();
+      fixture.skinOps
+        ..onUpdate = ((_) async => failed)
+        ..onUpdateAll = (() => run.future);
+      await pumpSkinStore(tester, fixture);
+      await tester.tap(byIconButton('Update Vinyl'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.tap(find.widgetWithText(TextButton, 'Update all (1)'));
+      await tester.pump();
+
+      fixture.skinOps.onItemStart!(vinyl);
+      await tester.pumpAndSettle();
+      expect(find.text(line), findsNothing);
+      fixture.skinOps.onItemDone!(vinyl, failed);
+      await tester.pumpAndSettle();
+      expect(find.text(line), findsOneWidget);
+      expect(byIconButton('Try again: Vinyl'), findsOneWidget);
+      fixture.skinOps.onItemStart!(vinyl);
+      fixture.skinOps.onItemDone!(vinyl, cancelled);
+      await tester.pumpAndSettle();
+      expect(find.text(line), findsNothing);
+      run.complete(
+        SkinUpdateAllState(
+          done: 1,
+          total: 1,
+          outcomes: [SkinUpdateOutcome(vinyl, 'Vinyl', cancelled)],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    for (final (shell, size) in [
+      ('mobile', const Size(412, 915)),
+      ('desktop', const Size(1400, 900)),
+    ]) {
+      for (final running in [true, false]) {
+        testWidgets(
+          '$shell: 200 % text, ${running ? 'running' : 'failed'} card fits',
+          (tester) async {
+            await pumpSkinStore(
+              tester,
+              store(),
+              size: size,
+              textScale: 2,
+              extraOverrides: [
+                updateProgressProvider.overrideWith(
+                  (_) => Stream.value({
+                    if (running)
+                      vinyl: const DownloadProgress.downloading(
+                        5242880,
+                        10485760,
+                      ),
+                  }),
+                ),
+                updateFailuresProvider.overrideWith(
+                  () => _Failures({vinyl: '$line, and a much longer reason'}),
+                ),
+              ],
+            );
+            await tester.pump(const Duration(milliseconds: 500));
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
   });
 
   group('offline & loading', () {
@@ -522,19 +701,18 @@ void main() {
       },
     );
 
-    testWidgets(
-      'desktop card action button keeps compact default size without jumping',
-      (tester) async {
-        final fixture = SkinStoreFixture(
-          repos: const [_hilodyRepo, _communityRepo],
-          items: _sampleItems(),
-        );
-        await pumpSkinStore(tester, fixture, size: const Size(1400, 900));
+    testWidgets('desktop card action button is one desktop target', (
+      tester,
+    ) async {
+      final fixture = SkinStoreFixture(
+        repos: const [_hilodyRepo, _communityRepo],
+        items: _sampleItems(),
+      );
+      await pumpSkinStore(tester, fixture, size: const Size(1400, 900));
 
-        final desktopSize = tester.getSize(byIconButton('Remove Neon'));
-        expect(desktopSize, const Size(KIconButton.defaultWidth, KIconSize.md));
-      },
-    );
+      final desktopSize = tester.getSize(byIconButton('Remove Neon'));
+      expect(desktopSize, const Size.square(KLayout.minTargetDesktop));
+    });
 
     testWidgets(
       'catalog preview request passes catalog size and sha256 to bust cache on updates',
