@@ -139,12 +139,19 @@ fn joins(last: &Pos, surface: &str, pos: &str, sub: &str, kind: &str, base: &str
         return surface.chars().any(japanese);
     }
     if pos == "助動詞" {
-        return matches!(last.pos.as_str(), "動詞" | "形容詞" | "助動詞")
+        // After て too: 待ってます.
+        return (matches!(last.pos.as_str(), "動詞" | "形容詞" | "助動詞")
+            || last.sub == "接続助詞")
             && kind != "特殊・ダ"
             && !matches!(base, "です" | "らしい" | "べし");
     }
     // Compound verbs, numbers, and particles that are part of a form.
-    (last.pos == "動詞" && last.form == "連用形" && pos == "動詞" && base != "ござる")
+    // Two independent verbs (繋ぎ歩く) stay two words.
+    (last.pos == "動詞"
+        && last.form == "連用形"
+        && pos == "動詞"
+        && sub == "非自立"
+        && base != "ござる")
         || (last.sub == "数" && sub == "数")
         || (sub == "並立助詞" && matches!(surface, "たり" | "だり"))
         || (sub == "接続助詞" && matches!(surface, "ながら" | "つつ" | "たって"))
