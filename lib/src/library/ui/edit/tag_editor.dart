@@ -224,8 +224,12 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
   ) async {
     final skipped = tagSkippedLine(l10n, result.skipped.values);
     final count = result.saved.length;
+    final same = ops.length - count - result.skipped.length;
+    final unchanged = same > 0 ? l10n.tagEditUnchanged(same) : null;
     if (count == 0) {
-      return skipped == null ? '' : '${l10n.tagEditSavedNone}. $skipped';
+      return skipped == null
+          ? ''
+          : [l10n.tagEditSavedNone, ?unchanged, skipped].join('. ');
     }
     final plain = count > 1 ? l10n.tagEditSavedMany(count) : l10n.tagEditSaved;
     var message = plain;
@@ -261,12 +265,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     } else if (result.albumCoversKept.isNotEmpty) {
       message = l10n.tagEditCoverKept(message);
     }
-    final same = ops.length - count - result.skipped.length;
-    return [
-      message,
-      if (same > 0) l10n.tagEditUnchanged(same),
-      ?skipped,
-    ].join('. ');
+    return [message, ?unchanged, ?skipped].join('. ');
   }
 
   String get _title {

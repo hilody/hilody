@@ -1052,6 +1052,31 @@ void main() {
     );
   });
 
+  testWidgets('nothing written and a song left out: both are said', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(
+      tester,
+      overrides: [
+        trackEditsServiceProvider.overrideWithValue(
+          _Fixed(TrackEditsSaved(skipped: {TrackId(2): .gone})),
+        ),
+      ],
+    );
+    final a = await _add(tester, h, 'a.mp3', _song);
+    final b = await _add(tester, h, 'b.mp3', const TagFields(title: 'B'));
+    await _open(tester, h, [a, b]);
+    await _type(tester, .genre, 'Folk');
+    await _tapSave(tester, h);
+    expect(
+      find.text(
+        'No song was saved. 1 song was already like that. '
+        'Skipped 1 song: 1 song no longer in the library',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('nothing to change closes without a message', (tester) async {
     final h = await pumpLibrary(tester);
     final plugin = await addSource(
