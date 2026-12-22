@@ -627,6 +627,92 @@ void main() {
       expect(await coverOfArtist(now), 'c');
     });
 
+    Future<void> artistCover(String name) => setCustomCover(
+      db,
+      CustomCoverKinds.artist,
+      ArtistKey(name).encode(),
+      'c-$name',
+    );
+    Future<String?> artistCoverOf(String name) =>
+        customCoverKey(db, CustomCoverKinds.artist, ArtistKey(name).encode());
+
+    TagFields credit(
+      List<String> artists, [
+      List<String> composers = const [],
+    ]) => TagFields(title: 'T', artists: artists, composers: composers);
+
+    for (final (what, tags, set, covered, keeps) in [
+      (
+        'a removed artist, a renamed composer',
+        credit(['A'], ['C']),
+        {F.artist: null, F.composer: 'D'},
+        'a',
+        true,
+      ),
+      (
+        'a removed composer, a renamed artist',
+        credit(['A'], ['C']),
+        {F.artist: 'B', F.composer: null},
+        'c',
+        true,
+      ),
+      (
+        'a removed composer, a new album artist',
+        credit(['A'], ['C']),
+        {F.composer: null, F.albumArtist: 'B'},
+        'c',
+        true,
+      ),
+      (
+        'two artists into one',
+        credit(['Binz', 'Karik']),
+        {F.artist: 'Touliver'},
+        'karik',
+        true,
+      ),
+      (
+        'two tables with two targets',
+        credit(['A'], ['A']),
+        {F.artist: 'B', F.composer: 'D'},
+        'a',
+        true,
+      ),
+    ]) {
+      test('artist covers: $what', () async {
+        final id = await add('d/1.flac', tags);
+        await artistCover(covered);
+        final result = await service().save([op(id, set)]);
+        expect(result.artistCoversMoved, isEmpty);
+        expect(result.artistCoversKept, {if (keeps) ArtistKey(covered)});
+        expect(await artistCoverOf(covered), 'c-$covered');
+      });
+    }
+
+    test('artist covers: a rename in each table moves both', () async {
+      final id = await add('d/1.flac', credit(['A'], ['C']));
+      await artistCover('a');
+      await artistCover('c');
+      final result = await service().save([
+        op(id, {F.artist: 'B', F.composer: 'D'}),
+      ]);
+      expect(result.artistCoversMoved, {
+        ArtistKey('a'): ArtistKey('b'),
+        ArtistKey('c'): ArtistKey('d'),
+      });
+    });
+
+    test('artist covers: two songs merging names keep the cover', () async {
+      final a = await add('d/1.flac', credit(['A']));
+      final b = await add('d/2.flac', credit(['B']));
+      await artistCover('a');
+      final result = await service().save([
+        op(a, {F.artist: 'C'}),
+        op(b, {F.artist: 'C'}),
+      ]);
+      expect(result.artistCoversKept, {ArtistKey('a')});
+      expect(await artistCoverOf('a'), 'c-a');
+    });
+
     test('a failed regrouping still reports the saved songs', () async {
       final a = await add('d/1.flac', song('1'));
       final result = await service(run: (_) => throw StateError('no')).save([

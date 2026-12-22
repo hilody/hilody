@@ -37,16 +37,18 @@ Future<Map<int, AlbumKey>> _albumKeys(
   return out;
 }
 
-Future<Map<int, Set<String>>> _artistKeys(
+typedef _ArtistKeys = Map<TrackNameTable, Set<String>>;
+
+Future<Map<int, _ArtistKeys>> _artistKeys(
   AppDatabase db,
   Iterable<int> ids,
 ) async {
-  final out = {for (final id in ids) id: <String>{}};
+  final out = {for (final id in ids) id: <TrackNameTable, Set<String>>{}};
   for (final table in _artistTables) {
     for (final part in ids.slices(500)) {
       final names = await readTrackNames(db, table, part);
       for (final e in names.entries) {
-        out[e.key]!.addAll([for (final n in e.value) n.key]);
+        out[e.key]![table] = {for (final n in e.value) n.key};
       }
     }
   }
@@ -63,7 +65,7 @@ class EditedCoverKeys {
 
   /// Final album key per song that shares a base album title with the save.
   final Map<int, AlbumKey> _albums;
-  final Map<int, Set<String>> _artists;
+  final Map<int, _ArtistKeys> _artists;
 
   /// Call inside the save's transaction, after the rows were rebuilt.
   /// [before] is what the edited rows held; [baseTitles] the base album titles
@@ -89,7 +91,7 @@ class EditedCoverKeys {
         for (final s in before)
           s.track.id: {
             for (final t in _artistTables)
-              for (final n in s.namesOf(t)) n.key,
+              t: {for (final n in s.namesOf(t)) n.key},
           },
       },
     );
@@ -98,6 +100,10 @@ class EditedCoverKeys {
   /// Moves each custom cover whose songs all went to one new key without a
   /// cover of its own. Every other cover stays where it is. Runs in one
   /// transaction, once the library passes settled the final keys.
+  ///
+  /// An artist is renamed when one name table of a song lost exactly that
+  /// name and gained exactly one. Several artists that become one are a
+  /// merge: each keeps its cover.
   Future<
     ({
       Map<AlbumKey, int> mergedInto,
@@ -137,13 +143,28 @@ class EditedCoverKeys {
     final artistsNow = await _artistKeys(db, _edited);
     final artistTargets = <ArtistKey, Set<ArtistKey?>>{};
     for (final id in _edited) {
-      final before = _artists[id]!, now = artistsNow[id]!;
-      final added = now.difference(before);
-      for (final gone in before.difference(now)) {
-        (artistTargets[ArtistKey(gone)] ??= {}).add(
-          added.length == 1 ? ArtistKey(added.single) : null,
-        );
+      for (final table in _artistTables) {
+        final before = _artists[id]![table] ?? const <String>{};
+        final now = artistsNow[id]![table] ?? const <String>{};
+        final gone = before.difference(now);
+        final added = now.difference(before);
+        for (final key in gone) {
+          (artistTargets[ArtistKey(key)] ??= {}).add(
+            gone.length == 1 && added.length == 1
+                ? ArtistKey(added.single)
+                : null,
+          );
+        }
       }
+    }
+    final sources = <ArtistKey, int>{};
+    for (final to in artistTargets.values) {
+      for (final key in to.nonNulls) {
+        sources[key] = (sources[key] ?? 0) + 1;
+      }
+    }
+    for (final e in artistTargets.entries) {
+      if (e.value.any((to) => (sources[to] ?? 0) > 1)) e.value.add(null);
     }
     for (final old in artistTargets.keys.toList()) {
       if (await _artistInUse(db, old.key)) artistTargets.remove(old);
