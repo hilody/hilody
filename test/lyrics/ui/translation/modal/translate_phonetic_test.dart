@@ -256,6 +256,21 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('tapped twice before it redraws ends as it started', (
+      tester,
+    ) async {
+      final h = host();
+      await h.open(tester);
+      await tester.ensureVisible(phoneticSwitch());
+      await tester.pump();
+      await tester.tap(phoneticSwitch());
+      await tester.tap(phoneticSwitch());
+      await h.settle(tester);
+      expect((await rows()).single.enabled, isTrue);
+      expect(tester.widget<KSwitch>(phoneticSwitch()).value, isTrue);
+      await unmount(tester);
+    });
+
     testWidgets('turns on a song whose style is off in Settings', (
       tester,
     ) async {

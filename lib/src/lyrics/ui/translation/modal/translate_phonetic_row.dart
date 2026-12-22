@@ -35,10 +35,23 @@ class TranslatePhoneticRow extends ConsumerStatefulWidget {
 class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
   bool _failed = false;
 
-  Future<void> _setEnabled(bool value, {Enum? style}) async {
+  /// What the switch was last tapped to while that write is on its way, so a
+  /// second tap before the stored value is back turns it back.
+  bool? _asked;
+
+  /// Turns this song from [active] to the other way; [fallback] is the style
+  /// to store when turning on a song whose style is off.
+  Future<void> _toggle(bool active, {Enum? fallback}) async {
+    final next = !(_asked ?? active);
+    _asked = next;
     final saved = await ref
         .read(readingCommandsProvider)
-        .setTrackEnabled(widget.control.trackId, value, style: style);
+        .setTrackEnabled(
+          widget.control.trackId,
+          next,
+          style: next ? fallback : null,
+        );
+    if (_asked == next) _asked = null;
     if (mounted) setState(() => _failed = !saved);
   }
 
@@ -99,8 +112,8 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
           labelTooltip: l.lyricsTranslatePhoneticLanguageHint,
           switchLabel: l.lyricsTranslatePhoneticForSong,
           switchTooltip: l.lyricsTranslatePhoneticForSong,
-          onChanged: (v) =>
-              unawaited(_setEnabled(v, style: v && styleOff ? fallback : null)),
+          onChanged: (_) =>
+              unawaited(_toggle(active, fallback: styleOff ? fallback : null)),
           choice: style,
           choiceLabel: '${l.lyricsTranslatePhoneticStyleTitle}: $style',
           onChoose: active
