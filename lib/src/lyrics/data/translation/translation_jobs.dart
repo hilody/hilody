@@ -55,7 +55,7 @@ class TranslationJobs {
   /// What is left of a failed job nobody watched once more than
   /// [_maxUnwatchedFailed] of them held their lyrics: only the failure, so
   /// showing the song again still does not bill it again.
-  final _marks = <JobKey, JobFailed>{};
+  final _marks = <JobKey, ({JobFailed status, int? installedAt})>{};
   static const _maxUnwatchedFailed = 20;
 
   /// What a forced run finished before it stopped without completing (no
@@ -91,13 +91,22 @@ class TranslationJobs {
     if (_disposed) return;
     final running = _active[key];
     if (running != null) {
-      running.watchers.add(watcher);
-      return;
+      if (running.request.installedAt == req.installedAt) {
+        running.watchers.add(watcher);
+        return;
+      }
+      // Of another install: it sends nothing more and is replaced.
+      running.cancelled = true;
     }
     final mark = _marks.remove(key);
-    if (mark != null) {
+    if (mark != null && mark.installedAt == req.installedAt) {
       // Rebuilt from the request of now, then treated like any failed job.
-      _failed[key] = JobState(key, req, forced: mark.forced)..failure = mark;
+      _failed[key] = JobState(key, req, forced: mark.status.forced)
+        ..failure = mark.status;
+    }
+    // A failure of another install is not this one's.
+    if (_failed[key]?.request.installedAt != req.installedAt) {
+      _failed.remove(key);
     }
     final failed = _failed[key];
     if (failed != null && !forced && !retry) {
@@ -138,7 +147,11 @@ class TranslationJobs {
     ];
     for (var i = 0; i < unwatched.length - _maxUnwatchedFailed; i++) {
       final key = unwatched[i];
-      _marks[key] = _failed.remove(key)!.failure!;
+      final job = _failed.remove(key)!;
+      _marks[key] = (
+        status: job.failure!,
+        installedAt: job.request.installedAt,
+      );
       _forcedPartials.remove(key);
     }
   }
@@ -180,7 +193,9 @@ class TranslationJobs {
     _active[job.key] = job;
     if (job.forced && !job.hasPartial) {
       final kept = _forcedPartials[job.key];
-      if (kept != null) job.adoptPartial(kept);
+      if (kept != null && kept.installedAt == job.request.installedAt) {
+        job.adoptPartial(kept);
+      }
     }
     job.epochAtStart = _epochs.of(job.key.installId);
     if (!job.keepFailure) {

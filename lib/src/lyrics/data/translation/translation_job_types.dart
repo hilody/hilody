@@ -110,7 +110,10 @@ class ForcedPartial {
     required this.detected,
     required this.version,
     required this.settings,
+    this.installedAt,
   });
+
+  final int? installedAt;
 
   final Map<String, String> lines;
   final Map<String, String?> detected;
@@ -184,6 +187,7 @@ class JobState {
     detected: Map.of(detected),
     version: partialVersion,
     settings: partialSettings,
+    installedAt: request.installedAt,
   );
 
   /// Takes over what an earlier forced run of the same key finished.

@@ -311,6 +311,37 @@ void main() {
       expect(t.runs, hasLength(1));
     });
 
+    for (final midRun in [false, true]) {
+      test('reinstalled and chosen again, ${midRun ? 'mid run' : 'after a '
+          'failure'}: it runs without a retry', () async {
+        final small = await t.install(3, maxLines: 10);
+        await t.useAi(small);
+        t.show(id, _long);
+        final hand = HandRuns();
+        t.h.runner.on(small.installId, 'romanize', hand.call);
+        final sub = watch();
+        t.open(id);
+        await t.run();
+        if (!midRun) {
+          hand.answer((_) => const RunOk('not json'));
+          await t.settle();
+        }
+        await t.c.read(pluginRowsProvider).remove(small.installId);
+        final again = await t.install(3, maxLines: 10);
+        t.h.runner.on(small.installId, 'romanize', (r, _) => romanized(r));
+        await t.useAi(again);
+        await t.run();
+        if (midRun) {
+          hand.answer(romanized);
+          await t.run();
+        }
+        expect(sub.read().map.keys, _long);
+        // The old install's chunk, then the new one's two: it was planned
+        // while the old chunk was still in flight.
+        expect(t.runs, hasLength(3));
+      });
+    }
+
     test('a failure does not try again by itself', () async {
       t.h.runner.answer(plugin.installId, 'romanize', const RunOk('not json'));
       watch();
