@@ -158,6 +158,25 @@ void main() {
     expect(_focused(tester, TrackEditField.trackTotal), isTrue);
   });
 
+  testWidgets('a total without a number is shown, track and disc', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester, height: 2400);
+    final id = await _song(h);
+    await _edit(tester, h, id, {
+      TrackEditField.trackTotal: '12',
+      TrackEditField.discTotal: '2',
+    });
+    await _info(tester, h, id);
+    for (final (label, value) in const [('Track', '–/12'), ('Disc', '–/2')]) {
+      expect(
+        find.descendant(of: _row(label), matching: find.text(value)),
+        findsOneWidget,
+      );
+      expect(_pencilOf(label), findsOneWidget);
+    }
+  });
+
   testWidgets('saving brings the page up to date', (tester) async {
     final h = await pumpLibrary(tester, height: 2400);
     final id = await _song(h);

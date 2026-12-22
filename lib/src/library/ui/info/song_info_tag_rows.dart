@@ -158,6 +158,7 @@ List<InfoRowSpec> tagRows(
 }
 
 String? _ofTotal(int? n, int? total) {
-  if (n == null || n <= 0) return null;
-  return total == null || total <= 0 ? '$n' : '$n/$total';
+  final number = n == null || n <= 0 ? null : '$n';
+  if (total == null || total <= 0) return number;
+  return '${number ?? '–'}/$total';
 }
