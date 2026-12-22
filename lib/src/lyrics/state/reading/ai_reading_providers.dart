@@ -44,9 +44,11 @@ class ReadingPlugin extends TranslateService {
     required super.installId,
     required super.name,
     required this.installedAt,
+    required this.version,
   }) : super(ai: true);
 
   final int installedAt;
+  final int version;
 
   /// What choosing this plugin stores.
   AiPluginChoice get choice => (installId: installId, installedAt: installedAt);
@@ -55,10 +57,11 @@ class ReadingPlugin extends TranslateService {
   bool operator ==(Object other) =>
       other is ReadingPlugin &&
       super == other &&
-      other.installedAt == installedAt;
+      other.installedAt == installedAt &&
+      other.version == version;
 
   @override
-  int get hashCode => Object.hash(super.hashCode, installedAt);
+  int get hashCode => Object.hash(super.hashCode, installedAt, version);
 }
 
 /// The plugins that can read lyrics. Loading or error while the installed
@@ -77,6 +80,7 @@ final readingPluginsProvider =
                     installId: entry.row.installId,
                     name: entry.row.name,
                     installedAt: entry.row.installedAt,
+                    version: entry.row.version,
                   ),
             ],
           );
@@ -92,7 +96,11 @@ class AiReadingPlan extends TranslationPlan {
     required super.service,
     required this.installedAt,
     this.settled = true,
+    this.version,
   }) : super(song: const SongContext());
+
+  /// Of the chosen install: an update in place makes a saved reading differ.
+  final int? version;
 
   /// False while an input is loading again or failed: what was saved still
   /// shows, nothing is sent.
@@ -113,11 +121,12 @@ class AiReadingPlan extends TranslationPlan {
       other.target == target &&
       other.service == service &&
       other.installedAt == installedAt &&
-      other.settled == settled;
+      other.settled == settled &&
+      other.version == version;
 
   @override
   int get hashCode =>
-      Object.hash(hash, target, service, installedAt, settled);
+      Object.hash(hash, target, service, installedAt, settled, version);
 }
 
 /// The text the AI is asked about for [line], and the key of its answer.
@@ -173,13 +182,14 @@ final aiReadingPlanProvider = Provider.autoDispose
       }.where((t) => !_needsTwoReadings(t)).toList(growable: false);
       if (lines.isEmpty) return null;
       final chosen = prefs.aiPlugin;
-      final installed = plugins.any((p) => p.choice == chosen);
+      final installed = plugins.where((p) => p.choice == chosen).firstOrNull;
       return AiReadingPlan(
         hash: sha256.convert(utf8.encode(jsonEncode(lines))).toString(),
         lines: lines,
         target: lang.bcp47,
-        service: installed ? chosen!.installId : null,
-        installedAt: installed ? chosen!.installedAt : null,
+        service: installed?.installId,
+        installedAt: installed?.installedAt,
+        version: installed?.version,
         settled:
             facts.fresh &&
             !read.isLoading &&

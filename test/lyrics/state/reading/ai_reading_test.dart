@@ -341,6 +341,17 @@ void main() {
       expect(t.runs, hasLength(1));
     });
 
+    test('an update while the lyrics are open reads as differing and asks '
+        'nothing', () async {
+      final sub = watch();
+      t.open(id);
+      await t.run();
+      await t.update(1);
+      await t.run();
+      expect(sub.read().settingsDiffer, isTrue);
+      expect(t.runs, hasLength(1));
+    });
+
     test(
       'nothing but the song language goes out: brackets taken out, the '
       'chorus once, other languages and mixed lines kept back, no title',
