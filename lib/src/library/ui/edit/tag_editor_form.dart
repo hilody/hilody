@@ -34,6 +34,7 @@ class TagForm extends ConsumerWidget {
   const TagForm({
     super.key,
     required this.draft,
+    required this.errors,
     required this.controllers,
     required this.enabled,
     required this.albumFirst,
@@ -44,6 +45,7 @@ class TagForm extends ConsumerWidget {
   });
 
   final TagDraft draft;
+  final Map<TrackEditField, FieldError> errors;
   final Map<TrackEditField, TextEditingController> controllers;
   final bool enabled;
   final bool albumFirst;
@@ -232,7 +234,7 @@ class TagForm extends ConsumerWidget {
       changedMark: draft.changed(f) ? l10n.tagEditChanged : null,
       hint: draft.shown(f) == null ? l10n.tagEditMultiple : null,
       support: _support(l10n, [f]),
-      error: _error(l10n, f, draft.errors[f]),
+      error: _error(l10n, f, errors[f]),
       undoLabel: undoLabel,
       undoIcon: undoIcon,
       onUndo: () => onUndo(f),
@@ -416,7 +418,7 @@ class TagForm extends ConsumerWidget {
   }) {
     final l10n = AppLocalizations.of(context);
     final fields = [if (!totalOnly) no, total];
-    final error = draft.errors[no];
+    final error = errors[no];
     Widget input(TrackEditField f, String name) => Expanded(
       child: Semantics(
         label: '$name${draft.changed(f) ? ' ${l10n.tagEditChanged}' : ''}',

@@ -298,9 +298,10 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
         : song.info.title;
   }
 
-  Widget _saveButton(AppLocalizations l10n) {
+  Widget _saveButton(AppLocalizations l10n, {required bool valid}) {
+    final canSave = !_saving && _draft.changedCount > 0 && valid;
     final button = FilledButton(
-      onPressed: !_saving && _draft.canSave ? () => unawaited(_save()) : null,
+      onPressed: canSave ? () => unawaited(_save()) : null,
       child: _saving
           ? Row(
               mainAxisSize: MainAxisSize.min,
@@ -440,7 +441,11 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     );
   }
 
-  Widget _scroll(AppLocalizations l10n, {required bool cover}) {
+  Widget _scroll(
+    AppLocalizations l10n,
+    Map<TrackEditField, FieldError> errors, {
+    required bool cover,
+  }) {
     final desktop = FormFactor.of(context) == FormFactor.desktop;
     final theme = Theme.of(context);
     final plugins = _songs.every((s) => s.type == .plugin);
@@ -457,6 +462,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
                 ..._intro(l10n, cover: cover),
                 TagForm(
                   draft: _draft,
+                  errors: errors,
                   controllers: _controllers,
                   enabled: !_saving,
                   albumFirst: widget.albumTitle != null,
@@ -544,7 +550,10 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     ],
   );
 
-  Widget _mobile(AppLocalizations l10n) {
+  Widget _mobile(
+    AppLocalizations l10n,
+    Map<TrackEditField, FieldError> errors,
+  ) {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -563,7 +572,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: KSpace.x3),
-            child: _saveButton(l10n),
+            child: _saveButton(l10n, valid: errors.isEmpty),
           ),
         ],
       ),
@@ -575,7 +584,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
             MediaQuery.textScalerOf(context).scale(40) + KSpace.x8,
           ),
           children: [
-            LayoutId(id: 0, child: _scroll(l10n, cover: true)),
+            LayoutId(id: 0, child: _scroll(l10n, errors, cover: true)),
             LayoutId(
               id: 1,
               child: ValueListenableBuilder(
@@ -590,9 +599,12 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
     );
   }
 
-  Widget _desktop(AppLocalizations l10n) {
+  Widget _desktop(
+    AppLocalizations l10n,
+    Map<TrackEditField, FieldError> fieldErrors,
+  ) {
     final theme = Theme.of(context);
-    final errors = _draft.errors.length;
+    final errors = fieldErrors.length;
     final changed = _draft.changedCount;
     final status = _saving
         ? l10n.tagEditSavingStatus
@@ -646,7 +658,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
                         ),
                       ),
                     ),
-                  Expanded(child: _scroll(l10n, cover: !columns)),
+                  Expanded(child: _scroll(l10n, fieldErrors, cover: !columns)),
                 ],
               ),
             ),
@@ -693,7 +705,7 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
                             : () => unawaited(Navigator.of(context).maybePop()),
                         child: Text(l10n.tagEditCancel),
                       ),
-                      _saveButton(l10n),
+                      _saveButton(l10n, valid: fieldErrors.isEmpty),
                     ],
                   ),
                 ],
@@ -709,7 +721,9 @@ class _TagEditorState extends ConsumerState<_TagEditor> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final desktop = FormFactor.of(context) == FormFactor.desktop;
-    final body = desktop ? _desktop(l10n) : _mobile(l10n);
+    // Once per build: it walks every song.
+    final errors = _draft.errors;
+    final body = desktop ? _desktop(l10n, errors) : _mobile(l10n, errors);
     return PopScope(
       canPop: !_saving && _draft.changedCount == 0,
       onPopInvokedWithResult: (didPop, _) {

@@ -122,3 +122,20 @@ Future<void> until(
   });
   if (failure != null) Error.throwWithStackTrace(failure!, trace!);
 }
+
+/// Awaits [work] in a `testWidgets` body while stepping the fake clock. For
+/// work that may yield on a timer, such as a scan slice that ran past its
+/// real-time budget: awaiting it directly would never finish.
+// reuse-ok: test-settle-def: this is the toolkit definition
+Future<T> pumpFuture<T>(WidgetTester t, Future<T> work) async {
+  var done = false;
+  final result = work.whenComplete(() => done = true)..ignore();
+  await pumpUntil(
+    t,
+    () => done,
+    step: const Duration(milliseconds: 1),
+    maxFake: const Duration(seconds: 5),
+    what: 'future',
+  );
+  return result;
+}

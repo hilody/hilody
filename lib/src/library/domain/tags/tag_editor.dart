@@ -209,6 +209,9 @@ class TagDraft {
   /// was [picked] from a list.
   void type(TrackEditField f, String text, {bool picked = false}) {
     if (!picked && shown(f) == null && _clean(text).isEmpty) return;
+    // After a ↶, typing what is already shown must not undo the ↶.
+    final now = _reverted.contains(f) ? shown(f) : null;
+    if (now != null && _same(f, _clean(text), _clean(now))) return;
     final initial = _initial(f);
     _reverted.remove(f);
     refused.remove(f);
