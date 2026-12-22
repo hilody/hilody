@@ -147,9 +147,11 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
         );
         return KeyEventResult.handled;
       }
-      if (key == LogicalKeyboardKey.enter ||
-          key == LogicalKeyboardKey.numpadEnter ||
-          key == LogicalKeyboardKey.tab) {
+      // With no row tinted (phone) Enter stays a new line.
+      if (key == LogicalKeyboardKey.tab ||
+          at != null &&
+              (key == LogicalKeyboardKey.enter ||
+                  key == LogicalKeyboardKey.numpadEnter)) {
         _choose(matches[at ?? 0]);
         return KeyEventResult.handled;
       }

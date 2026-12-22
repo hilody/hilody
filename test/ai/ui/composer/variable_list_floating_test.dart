@@ -190,6 +190,23 @@ void main() {
     expect(_list(tester), rest.shift(const Offset(0, 120)));
   });
 
+  testWidgets('Enter on the phone chooses a row only once one is tinted', (
+    tester,
+  ) async {
+    await _pump(tester, size: _phone);
+    await _open(tester);
+    String text() =>
+        tester.widget<TextField>(find.byType(TextField)).controller!.text;
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(text(), isNot(contains('}}')));
+    await _open(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(text(), contains('}}'));
+  });
+
   testWidgets('no row is tinted on the phone until an arrow key', (
     tester,
   ) async {
