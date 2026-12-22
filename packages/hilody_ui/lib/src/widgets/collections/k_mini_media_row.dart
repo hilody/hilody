@@ -6,6 +6,7 @@ import '../k_equalizer_icon.dart';
 import '../media/k_play_mark.dart';
 import '../media/k_cover_number_badge.dart';
 import '../media/k_playing_overlay.dart';
+import 'k_media_card_frame.dart' show KMediaPlayingStripe, kMediaTitle;
 import 'k_row_number_style.dart';
 
 /// A song row drawn small, as a picture inside a preview card (the number
@@ -15,7 +16,7 @@ import 'k_row_number_style.dart';
 ///
 /// Draws the number as a badge on the cover or as a column in place of the
 /// cover, by [style]. A [current] row shows the playing bars on a veil on the
-/// cover, or in the column, and the playing gradient. The bars run, and the
+/// cover, or in the column, and a leading stripe. The bars run, and the
 /// texts are read out by screen readers: a caller that shows the row as a
 /// still picture excludes it from semantics and sets
 /// `MediaQuery.disableAnimations`.
@@ -27,6 +28,8 @@ class KMiniMediaRow extends StatelessWidget {
     required this.time,
     required this.number,
     this.current = false,
+    this.selected = false,
+    this.dimmed = false,
     required this.style,
   });
 
@@ -37,6 +40,8 @@ class KMiniMediaRow extends StatelessWidget {
 
   /// The row of the song that is playing.
   final bool current;
+  final bool selected;
+  final bool dimmed;
 
   /// Where the number goes; the row never follows the app-wide setting.
   final KRowNumberStyle style;
@@ -54,10 +59,15 @@ class KMiniMediaRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final ink = current ? KRowColors.playingInk(scheme) : scheme.onSurface;
-    final soft = current
-        ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
-        : scheme.onSurfaceVariant;
+    final brightness = theme.brightness;
+    final colors = KRowColors.mediaInk(
+      scheme,
+      brightness,
+      current: current,
+      selected: selected,
+      dimmed: dimmed,
+    );
+    final soft = colors.soft;
     final column = style == KRowNumberStyle.column;
 
     // Letter spacing stays the theme's (the list rows add none either); line
@@ -84,7 +94,7 @@ class KMiniMediaRow extends StatelessWidget {
     final bars = KEqualizerIcon(
       mark: KPlayMark.playing,
       size: barsSize,
-      color: ink,
+      color: colors.ink,
     );
     final Widget lead;
     if (column) {
@@ -161,34 +171,50 @@ class KMiniMediaRow extends StatelessWidget {
       );
     }
 
+    final fill = selected
+        ? KRowColors.selected(scheme, brightness)
+        : KRowColors.fill(brightness);
     return SizedBox(
       height: height,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: current ? null : KRowColors.fill(theme.brightness),
-          gradient: current ? KRowColors.playingGradient(scheme) : null,
+          color: fill,
           borderRadius: const BorderRadius.all(Radius.circular(radius)),
         ),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 4, end: 6),
-          child: Row(
-            children: [
-              lead,
-              SizedBox(width: column ? 4 : 6),
-              Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    line(title, text(10, 13, FontWeight.w700, ink)),
-                    line(artist, text(9, 12, FontWeight.w400, soft)),
-                  ],
-                ),
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, end: 6),
+              child: Row(
+                children: [
+                  lead,
+                  SizedBox(width: column ? 4 : 6),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        kMediaTitle(
+                          context,
+                          color: colors.title,
+                          fill: fill,
+                          builder: (titleInk) => line(
+                            title,
+                            text(10, 13, FontWeight.w700, titleInk),
+                          ),
+                        ),
+                        line(artist, text(9, 12, FontWeight.w400, soft)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  line(time, text(8, 12, FontWeight.w500, soft)),
+                ],
               ),
-              const SizedBox(width: 4),
-              line(time, text(8, 12, FontWeight.w500, soft)),
-            ],
-          ),
+            ),
+            if (current) const KMediaPlayingStripe(),
+          ],
         ),
       ),
     );

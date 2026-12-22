@@ -167,8 +167,7 @@ class KMediaCard extends StatefulWidget {
   final IconData actionIcon;
   final String? actionLabel;
 
-  /// The row of the track that is playing: gradient from `primaryContainer`
-  /// to `tertiaryContainer` (`KRowColors.playingGradient`).
+  /// Playing track: a leading stripe and a primary title unless selected.
   final bool current;
 
   /// Screen-reader text for [current] (for example "Now playing"), so the
@@ -279,8 +278,6 @@ class _KMediaCardState extends State<KMediaCard> {
     final flat =
         widget.style == KMediaCardStyle.flat ||
         (widget.style == KMediaCardStyle.auto && mobile);
-    // The playing row (also when selected) draws a gradient over a
-    // transparent material; every other state is one colour.
     final brightness = Theme.of(context).brightness;
     // Only the multi-select of items uses the selected pair; pickers keep the
     // container colours.
@@ -289,13 +286,7 @@ class _KMediaCardState extends State<KMediaCard> {
     Color selectedFill() => widget.coverMark
         ? KRowColors.selected(scheme, brightness)
         : scheme.secondaryContainer;
-    Color selectedInk() => widget.coverMark
-        ? KRowColors.onSelected(scheme, brightness)
-        : scheme.onSecondaryContainer;
-    final dimOnFill = widget.selected && widget.coverMark;
-    final background = widget.current
-        ? Colors.transparent
-        : widget.selected
+    final background = widget.selected
         ? selectedFill()
         : widget.filled
         ? KRowColors.fill(Theme.of(context).brightness)
@@ -304,18 +295,14 @@ class _KMediaCardState extends State<KMediaCard> {
         // pass (lerping from 0x00000000 would go through grey).
         ? selectedFill().withValues(alpha: 0)
         : scheme.surfaceContainerLow;
-    final ink = widget.current
-        ? KRowColors.playingInk(scheme)
-        : _dim
-        ? KRowColors.disabledTitle(scheme, brightness, selected: dimOnFill)
-        : widget.selected
-        ? selectedInk()
-        : scheme.onSurface;
-    final soft = _dim && !widget.current
-        ? KRowColors.disabledSubtitle(scheme, brightness, selected: dimOnFill)
-        : widget.current || widget.selected
-        ? ink.withValues(alpha: KRowColors.containerSoftAlpha)
-        : scheme.onSurfaceVariant;
+    final (:title, :ink, :soft) = KRowColors.mediaInk(
+      scheme,
+      brightness,
+      current: widget.current,
+      selected: widget.selected,
+      dimmed: _dim,
+      picker: !widget.coverMark,
+    );
 
     // Height of the row content: the right column and the tap absorbers fill it.
     final numbered = widget.position != null;
@@ -430,17 +417,24 @@ class _KMediaCardState extends State<KMediaCard> {
             const KGap(KSpace.x3),
           ],
           Expanded(
-            child: KMediaCardText(
-              title: widget.title,
-              titleLabel: widget.titleLabel,
-              titleLines: widget.titleLines,
-              line2: widget.line2,
-              line3: widget.line3,
-              line3Color: widget.missing || widget.broken ? scheme.error : null,
-              ink: ink,
-              soft: soft,
-              loading: widget.loading,
-              barColor: scheme.surfaceContainerHighest,
+            child: kMediaTitle(
+              context,
+              color: title,
+              fill: background,
+              builder: (titleInk) => KMediaCardText(
+                title: widget.title,
+                titleLabel: widget.titleLabel,
+                titleLines: widget.titleLines,
+                line2: widget.line2,
+                line3: widget.line3,
+                line3Color: widget.missing || widget.broken
+                    ? scheme.error
+                    : null,
+                ink: titleInk,
+                soft: soft,
+                loading: widget.loading,
+                barColor: scheme.surfaceContainerHighest,
+              ),
             ),
           ),
           if (widget.top != null || widget.bottom != null) ...[
@@ -488,6 +482,7 @@ class _KMediaCardState extends State<KMediaCard> {
       fit: StackFit.passthrough,
       children: [
         dimmedCard,
+        if (widget.current) const KMediaPlayingStripe(),
         // Always a Stack, the mark its last child, so the card keeps its
         // slot when the mark comes and goes.
         if (markOutsideDim)
@@ -528,9 +523,6 @@ class _KMediaCardState extends State<KMediaCard> {
           child: card(
             KMediaCardFrame(
               background: background,
-              gradient: widget.current
-                  ? KRowColors.playingGradient(scheme)
-                  : null,
               ink: ink,
               soft: soft,
               radius: flat ? BorderRadius.zero : KMediaCard._radius,

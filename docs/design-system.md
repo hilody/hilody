@@ -255,6 +255,17 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 Artists, Genres, Folders, and detail views); short or chronological views
 (Languages, Playlists, History, Queue, Search, Online) intentionally omit it.
 
+## Now playing in media lists and grids
+
+`KMediaCard` and `KMiniMediaRow` keep their ordinary background, secondary
+lines and icons. A 4 dp `primary` stripe sits flush with the leading edge,
+10 dp from the top and bottom, with 4 dp inner corners. On filled `KGridCard`
+tiles the stripe spans just the text block. It mirrors in RTL and takes no
+layout space. The title uses `primary`. If a cover tint drops contrast
+below 4.5:1 against the row, adjust the primary tone for the title alone.
+Selection keeps its own fill and text colours while the stripe remains.
+Cover playback marks and screen reader announcements are independent.
+
 ## Selection rows and pickers
 
 Never use radio buttons. Choose the control by what the user picks:
@@ -313,6 +324,9 @@ Use `KHelpIcon` (`packages/hilody_ui/lib/src/widgets/k_help_icon.dart`, renders
 messages (up to `KHelpIcon.longMessageLength`, 140 chars) open an anchored
 popover; longer messages open a bottom sheet on mobile or an anchored panel on
 desktop. Desktop opens on hover, click, or focus + Enter; mobile opens on tap.
+
+> **Hover state of a custom widget:** use a `MouseRegion`, not `onShowHoverHighlight` of `FocusableActionDetector`. A dialog opened with the mouse hides focus highlights (`ModalFocusPolicy`), and that callback then stays silent.
+
 Esc, Back, or tapping outside closes it. No setting hides help icons, and screen
 readers expose the hint as the section's accessible description.
 

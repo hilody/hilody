@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tokens/k_space.dart';
 import '../anchored_panel_layout.dart';
+import '../k_modal_title.dart';
 import '../picker_frame.dart';
 import 'preview_card.dart';
 
@@ -83,9 +84,13 @@ class _PreviewCardPickerBody<T> extends StatelessWidget {
                     KSpace.x6,
                     KSpace.x2,
                   ),
-            child: Text(
-              title,
-              style: pickerTitleStyle(theme.textTheme, compact: compact),
+            child: kModalTitleRow(
+              context,
+              Text(
+                title,
+                style: pickerTitleStyle(theme.textTheme, compact: compact),
+              ),
+              compact: compact,
             ),
           ),
           if (caption != null)

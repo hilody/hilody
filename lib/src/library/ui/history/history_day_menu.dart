@@ -13,6 +13,7 @@ import '../../domain/history/history_ranges.dart';
 import '../../state/history/history_providers.dart';
 import '../../state/history/most_played_selection.dart';
 import '../browse/library_navigation.dart';
+import '../browse/library_labels.dart';
 import '../menus/menu_items.dart';
 import '../menus/menu_model.dart';
 import '../menus/open_menu.dart';
@@ -54,7 +55,15 @@ MenuSpec buildHistoryDayMenu(
       tileIcon: KIcons.dateAdded,
       art: TrackArt.local(coverKey: null, seed: full),
       title: label,
-      subtitle: historyDayStats(l10n, day),
+      // The title can be only a weekday: the date says which one.
+      subtitle: [
+        historyDate(day.start.millisecondsSinceEpoch),
+        l10n.historyDayPlays(day.playCount),
+      ].join(' · '),
+      note: [
+        l10n.librarySongCount(day.songCount),
+        formatTotalDuration(l10n, day.listenedMs),
+      ].join(' · '),
     ),
     groups: [
       [

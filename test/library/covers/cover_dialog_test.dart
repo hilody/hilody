@@ -119,6 +119,18 @@ void main() {
     if (expand) await expandCoverSheet(tester);
   }
 
+  for (final size in const [Size(390, 844), Size(1300, 800)]) {
+    testWidgets('modal title style at $size', (tester) async {
+      await open(tester, size: size, expand: false);
+      final title = find.text('Ảnh bìa');
+      final style = tester.widget<Text>(title).style!;
+      expect(
+        style.fontSize,
+        Theme.of(tester.element(title)).textTheme.titleMedium!.fontSize,
+      );
+      expect(style.fontWeight, FontWeight.w700);
+    });
+  }
   group('dragged closed', () {
     Future<void> flickDown(WidgetTester tester) async {
       await tester.fling(find.text('Ảnh bìa'), const Offset(0, 200), 1500);
@@ -159,7 +171,7 @@ void main() {
 
   testModalSizes(
     'cover',
-    desktop: const Size(620, 596),
+    desktop: const Size(620, 592),
     portraitHeight: 480,
     landscapeHeight: 360,
     open: (tester, size) async {
@@ -495,6 +507,21 @@ void main() {
       }
     });
 
+    testWidgets('in a sheet the pick button ends at the right edge', (
+      tester,
+    ) async {
+      // The test font is wide: at full size the button alone fills its half.
+      await open(tester, size: const Size(800, 1280), textScale: 0.5);
+      final pick = find.ancestor(
+        of: find.text('Chọn ảnh từ máy…'),
+        matching: find.byWidgetPredicate((w) => w is FilledButton),
+      );
+      expect(
+        tester.getRect(pick).right,
+        closeTo(tester.getRect(find.byType(CoverDialog)).right - KSpace.x6, 1),
+      );
+    });
+
     testWidgets('header: tonal pick button right of the titles, centred on '
         'them; the 36 dp Xem thêm is a text button', (tester) async {
       final many = [for (var i = 0; i < 8; i++) suggestion('Album $i')];
@@ -513,8 +540,18 @@ void main() {
       expect(btn.left, greaterThan(title.right));
       expect(
         btn.right,
-        closeTo(tester.getRect(find.byType(CoverDialog)).right - KSpace.x6, 1),
-        reason: 'the button ends at the header padding, not mid-row',
+        closeTo(
+          tester
+              .getRect(
+                find.ancestor(
+                  of: find.byIcon(KIcons.close),
+                  matching: find.byType(KIconButton),
+                ),
+              )
+              .left,
+          1,
+        ),
+        reason: 'the pick button ends at the close button',
       );
       final head = Rect.fromLTRB(
         title.left,

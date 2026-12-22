@@ -42,6 +42,23 @@ Color? _fill(WidgetTester tester) {
 }
 
 void main() {
+  // A dialog opened with the mouse runs in touch highlight mode.
+  testWidgets('hover shows while focus highlights are off', (tester) async {
+    final old = FocusManager.instance.highlightStrategy;
+    FocusManager.instance.highlightStrategy =
+        FocusHighlightStrategy.alwaysTouch;
+    addTearDown(() => FocusManager.instance.highlightStrategy = old);
+    useWindow(tester, _desk);
+    await tester.pumpWidget(host(_tile(onPressed: () {})));
+    final rest = _fill(tester);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(KStartTile)));
+    await tester.pump();
+    expect(_fill(tester), isNot(rest));
+  });
+
   for (final (name, brightness, scale) in hostVariants) {
     testWidgets('lays out without overflow ($name)', (tester) async {
       useWindow(tester, const Size(320, 700));
@@ -249,19 +266,21 @@ void main() {
     expect((shape as RoundedRectangleBorder).borderRadius, KRadius.sm);
   });
 
-  testWidgets('opensMore: outlined, no icon on either shell', (tester) async {
-    useWindow(tester, _touch);
-    await tester.pumpWidget(
-      host(_tile(title: 'Tuỳ chỉnh…', onPressed: () {}, opensMore: true)),
+  for (final size in [_touch, _desk]) {
+    testWidgets(
+      'opensMore shares the preset fill and adds a chevron at $size',
+      (tester) async {
+        useWindow(tester, size);
+        await tester.pumpWidget(host(_tile(onPressed: () {})));
+        final preset = _fill(tester);
+        await tester.pumpWidget(
+          host(_tile(title: 'Tuỳ chỉnh', onPressed: () {}, opensMore: true)),
+        );
+        expect(_fill(tester), preset);
+        expect(find.byIcon(KIcons.chevronRight), findsOneWidget);
+      },
     );
-    expect(find.byType(Icon), findsNothing);
-    expect(_fill(tester), isNull);
-    useWindow(tester, _desk);
-    await tester.pumpWidget(
-      host(_tile(title: 'Tuỳ chỉnh…', onPressed: () {}, opensMore: true)),
-    );
-    expect(find.byType(Icon), findsNothing);
-  });
+  }
 
   group('grid', () {
     Widget grid(int n) => KStartTileGrid(

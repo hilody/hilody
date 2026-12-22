@@ -4053,6 +4053,7 @@
   "sleepTimerEndOfAlbum": "End of this album",
   "sleepTimerEndOfQueue": "End of the queue",
   "sleepTimerAfterTracks": "After a number of tracks…",
+  "sleepTimerAfterTracksTitle": "After a number of tracks",
   "sleepTimerAfterTracksRange": "{min}–{max} tracks, this one included",
   "@sleepTimerAfterTracksRange": {
     "placeholders": {

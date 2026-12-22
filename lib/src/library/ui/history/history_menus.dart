@@ -57,6 +57,7 @@ MenuSpec buildHistoryPageMenu(
       art: TrackArt.local(coverKey: null, seed: 'history'),
       title: l10n.historyTitle,
       subtitle: l10n.historyHeroPlays(plays),
+      note: '',
     ),
     groups: [
       [

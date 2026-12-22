@@ -56,6 +56,6 @@ class RightPanelTitle extends StatelessWidget {
     text,
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
-    style: Theme.of(context).textTheme.titleMedium,
+    style: pickerTitleStyle(Theme.of(context).textTheme),
   );
 }

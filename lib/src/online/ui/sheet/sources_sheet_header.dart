@@ -3,8 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 
-/// "Plugin · N", the plugin store button and ✕. The ✕ takes the first
-/// keyboard focus, so Enter / Esc / ↓ work as soon as the sheet opens.
+/// "Plugin · N", the plugin store button and ✕.
 class SourcesSheetHeader extends StatelessWidget {
   const SourcesSheetHeader({
     super.key,
@@ -38,9 +37,7 @@ class SourcesSheetHeader extends StatelessWidget {
                 child: Text.rich(
                   TextSpan(
                     text: l10n.onlineSourcesTitle,
-                    style: text.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: pickerTitleStyle(text),
                     children: [
                       if (count != null)
                         TextSpan(
@@ -64,7 +61,6 @@ class SourcesSheetHeader extends StatelessWidget {
             KIconButton(
               icon: KIcons.close,
               tooltip: l10n.onlineSourcesClose,
-              autofocus: true,
               onPressed: onClose,
             ),
           ],

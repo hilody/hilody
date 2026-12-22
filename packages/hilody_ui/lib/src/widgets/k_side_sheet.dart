@@ -41,6 +41,7 @@ Future<T?> showKSideSheet<T>(
   required WidgetBuilder builder,
   double? width,
   bool rowArrows = false,
+  bool focusSheet = false,
   bool useRootNavigator = true,
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
@@ -83,7 +84,10 @@ Future<T?> showKSideSheet<T>(
                 child: KRowEdgesScope(
                   edges: KRowEdges.inset,
                   child: rowArrows
-                      ? _RowArrows(child: Builder(builder: builder))
+                      ? _RowArrows(
+                          focusSheet: focusSheet,
+                          child: Builder(builder: builder),
+                        )
                       : Builder(builder: builder),
                 ),
               ),
@@ -139,7 +143,9 @@ double _shellWidth(BuildContext context) =>
 
 /// Up / Down between the rows of a sheet; see [showKSideSheet].
 class _RowArrows extends StatelessWidget {
-  const _RowArrows({required this.child});
+  const _RowArrows({required this.child, required this.focusSheet});
+
+  final bool focusSheet;
 
   final Widget child;
 
@@ -190,7 +196,7 @@ class _RowArrows extends StatelessWidget {
       }
       return KeyEventResult.handled;
     }
-    if (_isHeaderButton(primary) && down) {
+    if (down && (primary == scope || _isHeaderButton(primary))) {
       final selected = rows.where(
         (n) => SelectionRowMarker.maybeOf(n.context!)?.selected == true,
       );
@@ -202,7 +208,9 @@ class _RowArrows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Focus(
-    canRequestFocus: false,
+    // Start on the sheet so Down works without highlighting a button.
+    autofocus: focusSheet,
+    canRequestFocus: focusSheet,
     skipTraversal: true,
     onKeyEvent: _onKey,
     child: child,

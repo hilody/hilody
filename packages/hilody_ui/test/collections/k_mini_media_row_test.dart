@@ -235,17 +235,8 @@ void main() {
           final material = tester.widget<Material>(
             find.descendant(of: card, matching: find.byType(Material)).first,
           );
-          if (current) {
-            final ink = tester.widget<Ink>(
-              find.descendant(of: card, matching: find.byType(Ink)).first,
-            );
-            final gradient = (ink.decoration! as BoxDecoration).gradient;
-            expect(deco.gradient, gradient);
-            expect(deco.color, isNull);
-          } else {
-            expect(deco.color, material.color);
-            expect(deco.gradient, isNull);
-          }
+          expect(deco.color, material.color);
+          expect(deco.gradient, isNull);
           final realTitle = _style(tester, card, 'Real title');
           final realSoft = _style(tester, card, 'Real artist');
           expect(
@@ -358,7 +349,7 @@ void main() {
       expect(tester.getRect(find.text('3:59')).left - block.right, 4);
     });
 
-    testWidgets('column: number 10, medium, soft; bars in the playing ink', (
+    testWidgets('column: number 10, medium, soft; bars in the normal ink', (
       tester,
     ) async {
       useWindow(tester, const Size(400, 400));
@@ -377,7 +368,7 @@ void main() {
       );
       expect(
         tester.widget<KEqualizerIcon>(find.byType(KEqualizerIcon)).color,
-        KRowColors.playingInk(scheme),
+        scheme.onSurface,
       );
     });
 

@@ -24,23 +24,45 @@ void main() {
     );
   });
 
-  test('playing gradient runs start to end over the theme containers', () {
-    final scheme = buildHilodyTheme(brightness: Brightness.dark).colorScheme;
-    final g = KRowColors.playingGradient(scheme);
-    expect(g.colors, [
-      scheme.primaryContainer,
-      scheme.primaryContainer,
-      scheme.tertiaryContainer,
-    ]);
-    expect(g.stops, [0, 0.25, 1]);
-    expect(g.begin, AlignmentDirectional.centerStart);
-    expect(g.end, AlignmentDirectional.centerEnd);
-    // Mirrors with the cover in right-to-left.
-    expect(g.begin.resolve(TextDirection.rtl), Alignment.centerRight);
-    expect(g.begin.resolve(TextDirection.ltr), Alignment.centerLeft);
+  test('playing titles on row and grid fills follow the cover seed at 4.5:1', () {
+    for (final brightness in Brightness.values) {
+      for (final seed in const [
+        hilodySeed, Color(0xFFD9822B), Color(0xFF3A7BD5),
+        // Representative cover colours, including muted and saturated extremes.
+        Color(0xFF8A8580),
+        Color(0xFF0F2A5C),
+        Color(0xFFF2C14E),
+        Color(0xFF00FF00),
+      ]) {
+        final scheme = buildHilodyTheme(
+          brightness: brightness,
+          seed: seed,
+        ).colorScheme;
+        final colors = KRowColors.mediaInk(
+          scheme,
+          brightness,
+          current: true,
+          selected: false,
+          dimmed: false,
+        );
+        expect(colors.title, scheme.primary);
+        for (final base in [scheme.surface, scheme.surfaceContainerLow]) {
+          for (final fill in [
+            KRowColors.fill(brightness),
+            scheme.onSurface.withValues(alpha: 0.06),
+          ]) {
+            expect(
+              contrast(colors.title, Color.alphaBlend(fill, base)),
+              greaterThanOrEqualTo(4.5),
+              reason: '$brightness $seed on $base with $fill',
+            );
+          }
+        }
+      }
+    }
   });
 
-  test('secondary text on a playing or selected row is 85 %', () {
+  test('secondary text on a selected row is 85 %', () {
     expect(KRowColors.containerSoftAlpha, 0.85);
   });
 

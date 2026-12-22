@@ -431,6 +431,17 @@ void main() {
       expect(glyphColor(tester), scheme(tester).onSurface);
     });
 
+    // A dialog opened with the mouse runs in touch highlight mode, so its
+    // first button shows no focus ring; the mouse must still get its hover.
+    testWidgets('hover shows while focus highlights are off', (tester) async {
+      await tester.pumpWidget(host(button(onPressed: () {})));
+      await hover(tester);
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTouch;
+      await tester.pump();
+      expect(glyphColor(tester), scheme(tester).onSurface);
+    });
+
     testWidgets('KIconButtonColors sets rest and hover', (tester) async {
       const rest = Color(0xFFAA0000), over = Color(0xFF0000AA);
       await tester.pumpWidget(

@@ -19,6 +19,7 @@ import '../../screens/settings/state/display_settings.dart';
 import '../state/app_flush.dart';
 import '../../screens/first_run/ui/setup_handoff_guard.dart';
 import 'app_theme_provider.dart';
+import 'modal_focus_policy.dart';
 import '../state/router_provider.dart';
 
 final _log = Logger('app.flush');
@@ -177,7 +178,9 @@ class _HilodyAppState extends ConsumerState<HilodyApp>
             child: KButtonStyleScope(
               child: SetupHandoffGuard(
                 child: AppNumberStyleScope(
-                  child: child ?? const SizedBox.shrink(),
+                  child: ModalFocusPolicy(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),

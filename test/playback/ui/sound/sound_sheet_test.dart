@@ -51,6 +51,19 @@ Future<UiHost> _pumpSheet(
 }
 
 void main() {
+  for (final size in const [Size(390, 844), Size(1300, 800)]) {
+    testWidgets('modal title style at $size', (tester) async {
+      await _pumpSheet(tester, size: size);
+      final title = find.text('Sound');
+      final style = tester.widget<Text>(title).style!;
+      expect(
+        style.fontSize,
+        Theme.of(tester.element(title)).textTheme.titleMedium!.fontSize,
+      );
+      expect(style.fontWeight, FontWeight.w700);
+    });
+  }
+
   testWidgets('song speed follows the chips and toggles in place', (
     tester,
   ) async {

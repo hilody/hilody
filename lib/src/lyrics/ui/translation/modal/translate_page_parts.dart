@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../l10n/gen/app_localizations.dart';
 
 /// Header of a page of the modal: the root page shows a bold title, an optional
-/// ⚙ and ✕; sub-pages show [KSheetBackHeader] (`‹ Title`) with an optional ⓘ.
+/// ⚙ and a desktop ✕; sub-pages show [KSheetBackHeader] (`‹ Title`) with an optional ⓘ.
 /// [onClose] closes this page only (the modal's own page closes the modal).
 class TranslatePageHeader extends StatelessWidget {
   const TranslatePageHeader({
@@ -68,8 +68,7 @@ class TranslatePageHeader extends StatelessWidget {
                     header: true,
                     child: Text(
                       title,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                      style: pickerTitleStyle(Theme.of(context).textTheme),
                     ),
                   ),
                 ),
@@ -90,12 +89,13 @@ class TranslatePageHeader extends StatelessWidget {
               padding: const EdgeInsets.all(KSpace.x2),
               onPressed: onSettings,
             ),
-          KIconButton(
-            icon: KIcons.close,
-            tooltip: l10n.lyricsModalClose,
-            padding: const EdgeInsets.all(KSpace.x2),
-            onPressed: onClose,
-          ),
+          if (FormFactor.of(context) == FormFactor.desktop)
+            KIconButton(
+              icon: KIcons.close,
+              tooltip: l10n.lyricsModalClose,
+              padding: const EdgeInsets.all(KSpace.x2),
+              onPressed: onClose,
+            ),
         ],
       ),
     );

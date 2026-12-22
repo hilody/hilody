@@ -16,7 +16,8 @@ import 'package:hilody/src/library/ui/menus/selection_menu.dart';
 import 'package:hilody/src/media/domain/play_context.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
-import 'package:hilody_ui/hilody_ui.dart' show KIcons, buildHilodyTheme;
+import 'package:hilody_ui/hilody_ui.dart'
+    show KIcons, buildHilodyTheme, packTitles;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../database/support/test_db.dart';
@@ -37,6 +38,34 @@ MenuSpec _menu({bool allFavorite = false, int count = 4, SongKinds? kinds}) =>
     );
 
 void main() {
+  test('packTitles abbreviates, packs, and restores titles in order', () {
+    expect(
+      packTitles(
+        ['Shape of You by Ed Sheeran', 'Blinding Lights', 'Ocean Eyes'],
+        3,
+        (value) => value.length <= 35,
+      ),
+      'Shape of You…, Blinding Lights +1',
+    );
+    expect(
+      packTitles(['One', 'Two', 'Three'], 5, (value) => value.length <= 8),
+      'One +4',
+    );
+  });
+
+  test(
+    'packTitles keeps the count suffix when the first title is too long',
+    () {
+      final value = packTitles(
+        ['A very very very long song title'],
+        3,
+        (candidate) => candidate.length <= 10,
+      );
+      expect(value, 'A very… +2');
+      expect(value, contains('+2'));
+    },
+  );
+
   test('header, rows and action bar', () {
     final spec = _menu();
     expect(spec.header.title, '4 songs selected');

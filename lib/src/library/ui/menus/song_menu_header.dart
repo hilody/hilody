@@ -82,7 +82,6 @@ MenuHeader songMenuHeader(
       subtitle: artistText ?? (remote ? l10n.libraryInfoUnknownArtist : ''),
       note: blockedLine(block, clock),
       noteDanger: block.broken,
-      fixedThreeLines: true,
       art: art,
       leadingBuilder: leadingBuilder,
     );
@@ -93,7 +92,6 @@ MenuHeader songMenuHeader(
       title: title,
       subtitle: artistText ?? '',
       note: clock ?? '',
-      fixedThreeLines: true,
       art: art,
       leadingBuilder: leadingBuilder,
     );
@@ -114,7 +112,6 @@ MenuHeader songMenuHeader(
     subtitle: artistText ?? l10n.libraryInfoUnknownArtist,
     note: note,
     noteDanger: pluginGone,
-    fixedThreeLines: true,
     art: art,
     leadingBuilder: leadingBuilder,
   );
@@ -134,7 +131,6 @@ MenuHeader missingSongMenuHeader(TrackInfo info, {required String note}) =>
       title: info.title,
       subtitle: trackArtistLine(info),
       note: note,
-      fixedThreeLines: true,
       // Not in the library / file missing: the placeholder, no cover.
       art: TrackArt.local(coverKey: null, seed: info.coverSeed),
     );

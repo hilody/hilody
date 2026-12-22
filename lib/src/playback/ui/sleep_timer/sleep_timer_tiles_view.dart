@@ -11,7 +11,7 @@ import 'sleep_timer_parts.dart';
 import 'sleep_timer_texts.dart';
 
 /// First screen: every tile and row starts a timer at once ([onStart] starts,
-/// announces and closes the modal); "Tuỳ chỉnh…" and "Sau số bài…" open the
+/// announces and closes the modal); "Tuỳ chỉnh" and "Sau số bài" open the
 /// custom screen; while a timer runs a card leads back to it. It has no
 /// footer: the modal closes by drag, scrim, Back or Esc.
 class SleepTimerTilesView extends ConsumerWidget {
@@ -52,9 +52,6 @@ class SleepTimerTilesView extends ConsumerWidget {
               KSpace.x3 +
               KIconSize.md +
               KSpace.x2;
-    // Action rows span the whole sheet (they keep their own gutter), so only
-    // the other content is padded. Bottom padding keeps the last row clear of
-    // the card edge in the dialog form and adds breathing room in the sheet.
     return Padding(
       padding: EdgeInsets.only(
         top: onBack != null && !desktop ? 0 : KSpace.x2,
@@ -106,7 +103,7 @@ class SleepTimerTilesView extends ConsumerWidget {
                         onPressed: () => onStart((t) => t.startMinutes(m)),
                       ),
                     KStartTile(
-                      title: l10n.sleepTimerCustom,
+                      title: l10n.sleepTimerCustomTitle,
                       detail: l10n.sleepTimerCustomRange(
                         sleepMinutesRange.min,
                         sleepMinutesRange.max,
@@ -122,21 +119,31 @@ class SleepTimerTilesView extends ConsumerWidget {
             ),
             const KGap(KSpace.x2),
             _Gutter(SleepTimerSection(l10n.sleepTimerSectionTracks)),
-            _EndOfTrackRow(onStart: onStart),
-            _EndOfAlbumRow(onStart: onStart),
-            _EndOfQueueRow(onStart: onStart),
-            Focus(
-              focusNode: focus.afterTracks,
-              child: SelectionRow.action(
-                title: Text(l10n.sleepTimerAfterTracks),
-                subtitle: Text(
-                  l10n.sleepTimerAfterTracksRange(
-                    sleepTracksRange.min,
-                    sleepTracksRange.max,
+            _Gutter(
+              KStartRowGroup(
+                children: [
+                  _EndOfTrackRow(onStart: onStart),
+                  _EndOfAlbumRow(onStart: onStart),
+                  _EndOfQueueRow(onStart: onStart),
+                  Focus(
+                    focusNode: focus.afterTracks,
+                    child: SelectionRow.action(
+                      leading: const Icon(KIcons.count),
+                      title: Text(
+                        l10n.sleepTimerAfterTracksTitle,
+                        semanticsLabel: l10n.sleepTimerAfterTracks,
+                      ),
+                      subtitle: Text(
+                        l10n.sleepTimerAfterTracksRange(
+                          sleepTracksRange.min,
+                          sleepTracksRange.max,
+                        ),
+                      ),
+                      opensMore: true,
+                      onTap: () => onCustom(SleepTimerKind.tracks),
+                    ),
                   ),
-                ),
-                opensMore: true,
-                onTap: () => onCustom(SleepTimerKind.tracks),
+                ],
               ),
             ),
           ],
@@ -146,7 +153,7 @@ class SleepTimerTilesView extends ConsumerWidget {
   }
 }
 
-/// Side padding of the content of this screen that is not an action row.
+/// Side padding of the content outside the running card and back header.
 class _Gutter extends StatelessWidget {
   const _Gutter(this.child);
 
