@@ -88,9 +88,11 @@ List<InfoRowSpec> tagRows(
             l10n.libraryInfoGoArtist(a.name),
           ),
       ])
+    else if (albumArtist != null && d.albumArtistKey == null)
+      textRow(InfoRowId.albumArtist, l10n.libraryInfoAlbumArtist, albumArtist)
     else
       linksRow(InfoRowId.albumArtist, l10n.libraryInfoAlbumArtist, [
-        if (albumArtist != null && d.albumArtistKey != null)
+        if (albumArtist != null)
           InfoLink(
             albumArtist,
             LibraryLocations.artist(d.albumArtistKey!),

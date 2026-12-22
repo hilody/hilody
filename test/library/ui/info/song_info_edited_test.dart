@@ -266,6 +266,17 @@ void main() {
     );
   });
 
+  testWidgets('an album artist without an album is shown', (tester) async {
+    final h = await pumpLibrary(tester, height: 2400);
+    final id = await _song(h);
+    await _edit(tester, h, id, {TrackEditField.albumArtist: 'Ed'});
+    await _info(tester, h, id);
+    expect(
+      find.descendant(of: _row('Album artist'), matching: find.text('Ed')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a song whose file is gone has dimmed pencils', (tester) async {
     final h = await pumpLibrary(tester, height: 2400);
     final id = await _song(h);
