@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
@@ -24,6 +26,7 @@ import 'package:hilody/src/plugins/domain/config/config_field.dart';
 import 'package:hilody/src/plugins/state/store_ops.dart'
     show pluginIconProvider;
 import 'package:hilody/src/platform/state/settings_providers.dart';
+
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -154,6 +157,8 @@ class TranslateHost {
     TranslateServices? services,
     TranslateTune? tune,
     int lines = 3,
+    Lyrics? lyrics,
+    List<Override> extra = const [],
   }) {
     view = box<TranslationView>(TranslationView.idle);
     this.services = box<TranslateServices>(
@@ -184,7 +189,7 @@ class TranslateHost {
           (ref) => FakeCommands(ref, this),
         ),
         trackLyricsProvider.overrideWith(
-          (ref, id) => LyricsShown(syncedLyrics(lines)),
+          (ref, id) => LyricsShown(lyrics ?? syncedLyrics(lines)),
         ),
         playingLyricsProvider.overrideWith(
           (ref) => PlayingLyrics(
@@ -195,6 +200,7 @@ class TranslateHost {
         ),
         playingLyricsLineProvider.overrideWith((ref) => 1),
         pluginIconProvider.overrideWith((ref, id) async => null),
+        ...extra,
       ],
     );
     addTearDown(container.dispose);
@@ -261,6 +267,7 @@ class TranslateHost {
         ),
         for (final path in [
           lyricsSettingsLocation,
+          lyricsReadingSettingsLocation,
           '/settings/plugins',
           '/settings/plugins/p/gemini',
           '/settings/plugins/p/google',
@@ -278,7 +285,10 @@ class TranslateHost {
         child: MaterialApp.router(
           theme: buildHilodyTheme(brightness: Brightness.light),
           locale: locale,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, app) => MediaQuery(
             data: MediaQuery.of(context)

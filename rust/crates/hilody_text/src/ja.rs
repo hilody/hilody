@@ -1,60 +1,29 @@
 //! Japanese readings from a versioned, immutable IPADIC directory.
 use std::borrow::Cow;
-use std::fs::{self, File};
-use std::io::{ErrorKind, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::RwLock;
 
-use lindera::dictionary::{Dictionary, DictionaryBuilder};
+use lindera::dictionary::DictionaryBuilder;
 use lindera::mode::Mode;
 use lindera::segmenter::Segmenter;
 
+use crate::engine::{self, han as kanji};
 use crate::kana::{aligned_romaji, KanaToken};
 use crate::utf16::utf16_len;
 use crate::{Cancel, LineReadingOut, RubyOut, SegmentOut};
 
+pub use crate::engine::LoadError;
 pub use lindera::dictionary::core::metadata::DICTIONARY_FORMAT_VERSION;
 
 static ENGINE: RwLock<Option<Segmenter>> = RwLock::new(None);
 
-#[derive(Debug)]
-pub enum LoadError {
-    DictCrashed,
-    Io(std::io::Error),
-    Corrupt(String),
-}
-
-/// Install a dictionary atomically. Never write to mapped files in place.
-/// A process abort leaves a marker specific to this version, so another
-/// version can still load. A normal failure leaves the old engine intact.
+/// Loads an unpacked IPADIC directory. See [`LoadError`].
 pub fn load_dictionary(path: &Path) -> Result<(), LoadError> {
-    // Phase 3 verifies the signature and SHA-256. Avoid a full table scan and catch panics per line.
-    let mut engine = ENGINE.write().unwrap_or_else(|e| e.into_inner());
-    let mut name = path
-        .file_name()
-        .ok_or_else(|| LoadError::Corrupt("missing directory name".into()))?
-        .to_owned();
-    name.push(".loading");
-    let marker = path.with_file_name(name);
-    File::create_new(&marker).map_err(|e| match e.kind() {
-        ErrorKind::AlreadyExists => LoadError::DictCrashed,
-        _ => LoadError::Io(e),
-    })?;
-    let result = std::panic::catch_unwind(|| open(path))
-        .unwrap_or_else(|_| Err(LoadError::Corrupt("invalid IPADIC data".into())));
-    fs::remove_file(marker).map_err(LoadError::Io)?;
-    *engine = Some(result?);
-    Ok(())
+    engine::install(&ENGINE, path, open)
 }
 
 fn open(path: &Path) -> Result<Segmenter, LoadError> {
-    let dict = Dictionary::load_from_path_with_options(path, true).map_err(|e| match e.kind() {
-        lindera::error::LinderaErrorKind::Io => LoadError::Io(std::io::Error::other(e)),
-        _ => LoadError::Corrupt(e.to_string()),
-    })?;
-    if dict.metadata.name != "ipadic" || !valid_tables(&dict, path).map_err(LoadError::Io)? {
-        return Err(LoadError::Corrupt("invalid IPADIC tables".into()));
-    }
+    let dict = engine::open_dictionary(path, "ipadic", 8)?;
     // Compile the small, bundled CSV once per load. This keeps corrections
     // independent of downloaded packs and uses the same schema as the mmap.
     // Single kanji have higher costs so they don't split common compounds.
@@ -64,44 +33,12 @@ fn open(path: &Path) -> Result<Segmenter, LoadError> {
     Ok(Segmenter::new(Mode::Normal, dict, Some(user)).skip_whitespace(false))
 }
 
-// Lindera validates trie and matrix headers but reads the headerless tables
-// lazily. Check their final records without faulting the whole mmap into RAM.
-// The installer verifies the digest before publishing the directory.
-fn valid_tables(dict: &Dictionary, path: &Path) -> std::io::Result<bool> {
-    let table = &dict.prefix_dictionary;
-    let count = table.word_count();
-    let index = table.words_idx_data();
-    let mut last = [0; 4];
-    let mut file = File::open(path.join("dict.valsidx"))?;
-    if count == 0 || !index.len().is_multiple_of(4)
-        || count.checked_mul(10) != Some(table.vals_data.len()) // u32 id + three 16-bit fields
-        || file.metadata()?.len() < 4
-    {
-        return Ok(false);
-    }
-    file.seek(SeekFrom::End(-4))?;
-    file.read_exact(&mut last)?;
-    Ok(u32::from_le_bytes(last) as usize == count && dict.word_details(count - 1).len() >= 8)
-}
-
 pub fn unload() {
-    *ENGINE.write().unwrap_or_else(|e| e.into_inner()) = None;
+    engine::unload(&ENGINE);
 }
 
 pub fn read_lines(texts: &[String], cancel: &Cancel) -> crate::ReadingBatch {
-    with_engine(|engine| crate::ReadingBatch {
-        used_dictionary: engine.is_some(),
-        lines: crate::read_lines_with(texts, cancel, |line| read_line(line, engine)),
-    })
-}
-
-fn with_engine<T>(batch: impl FnOnce(Option<&Segmenter>) -> T) -> T {
-    let engine = ENGINE.read().unwrap_or_else(|e| e.into_inner());
-    batch(engine.as_ref())
-}
-
-fn kanji(c: char) -> bool {
-    matches!(c as u32, 0x3005 | 0x3007 | 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xf900..=0xfaff | 0x20000..=0x323af)
+    engine::read_batch(&ENGINE, texts, cancel, read_line)
 }
 
 // Latin letters in lyrics, including accented and fullwidth forms.

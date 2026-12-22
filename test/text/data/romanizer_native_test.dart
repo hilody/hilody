@@ -11,15 +11,20 @@ import 'package:hilody/src/text/domain/romanizer.dart';
 
 void main() {
   group('RomanizerNative', () {
-    test('forwards Japanese to the bridge and skips Chinese', () async {
-      var calls = 0;
+    test('forwards Japanese and Chinese to the bridge', () async {
+      final sent = <TextLangDto>[];
       final romanizer = RomanizerNative(
         romanizeLinesFn: (texts, lang, {cancel}) async {
-          calls++;
-          expect(lang, TextLangDto.ja);
-          return const ReadingBatchDto(
+          sent.add(lang);
+          return ReadingBatchDto(
             usedDictionary: true,
-            lines: [LineReadingDto(ruby: [], text: 'yozorano星', segments: [])],
+            lines: [
+              LineReadingDto(
+                ruby: const [],
+                text: lang == TextLangDto.ja ? 'yozorano星' : 'nǐhǎo shìjiè',
+                segments: const [],
+              ),
+            ],
           );
         },
       );
@@ -27,11 +32,9 @@ void main() {
       final ja = await romanizer.read(const ['夜空の星'], ReadingLang.ja);
       expect(ja.usedDictionary, isTrue);
       expect(ja.lines['夜空の星']?.text, 'yozorano星');
-      expect(
-        (await romanizer.read(const ['你好世界'], ReadingLang.zh)).lines,
-        isEmpty,
-      );
-      expect(calls, 1);
+      final zh = await romanizer.read(const ['你好世界'], ReadingLang.zh);
+      expect(zh.lines['你好世界']?.text, 'nǐhǎo shìjiè');
+      expect(sent, [TextLangDto.ja, TextLangDto.zh]);
     });
 
     test(

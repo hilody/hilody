@@ -2,6 +2,9 @@
 /// that own the route, so the location is declared here and the route reads it.
 const String lyricsSettingsLocation = '/settings/lyrics';
 
+/// Settings › Lyrics › Transliteration.
+const String lyricsReadingSettingsLocation = '$lyricsSettingsLocation/reading';
+
 /// The plugin store filtered to lyrics plugins (`?kind=lyrics`), where "Thêm
 /// nguồn lời trực tuyến" leads. Same reason as [lyricsSettingsLocation]: the
 /// store route belongs to `screens/plugins`, which this module cannot import.

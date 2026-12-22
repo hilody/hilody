@@ -5672,29 +5672,6 @@
   "lyricsTranslateDisplay": "Cách hiện bản dịch",
   "lyricsTranslateDisplayUnder": "Dưới dòng",
   "lyricsTranslateDisplayReplace": "Thay dòng",
-  "lyricsTranslateBy": "Dịch bởi {by}",
-  "@lyricsTranslateBy": {
-    "placeholders": {
-      "by": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsTranslateByPartial": "Dịch bởi {by} · dịch dở {done}/{total} dòng",
-  "@lyricsTranslateByPartial": {
-    "placeholders": {
-      "by": {
-        "type": "String"
-      },
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsTranslateRedoing": "Đang dịch lại, bản cũ vẫn hiện",
   "lyricsTranslateRetranslate": "Dịch lại",
   "lyricsTranslateSection": "Bản dịch",
   "lyricsTranslateSourceAuto": "Tự nhận",
@@ -5726,9 +5703,22 @@
   "lyricsTranslateAiTag": "AI",
   "lyricsTranslateTuneTitle": "Tinh chỉnh AI",
   "lyricsTranslatePhoneticSection": "Phiên âm",
-  "lyricsTranslatePhoneticTitle": "Furigana, Romaji",
-  "lyricsTranslatePhoneticDesc": "Phiên âm lời tiếng Nhật, Trung, Hàn",
-  "lyricsTranslateSoonTag": "Sắp có",
+  "lyricsTranslatePhoneticLanguageHint": "Ngôn ngữ của lời",
+  "lyricsTranslatePhoneticForSong": "Phiên âm cho bài này",
+  "lyricsTranslatePhoneticBothShort": "Furigana + Romaji",
+  "lyricsTranslatePhoneticFuriganaShort": "Furigana",
+  "lyricsTranslatePhoneticRomajiShort": "Romaji",
+  "lyricsTranslatePhoneticPinyinBothShort": "Trên chữ và dưới lời",
+  "lyricsTranslatePhoneticOnDevice": "Trên máy",
+  "lyricsTranslatePhoneticOff": "Phiên âm đang tắt",
+  "lyricsTranslatePhoneticOffDesc": "Bật lại trong Cài đặt › Lời bài › Phiên âm",
+  "lyricsTranslatePhoneticGlobal": "Mặc định cho mọi bài",
+  "lyricsTranslatePhoneticPerSong": "Riêng bài này · mặc định: {value}",
+  "lyricsTranslatePhoneticStyleTitle": "Kiểu phiên âm",
+  "lyricsTranslatePhoneticSourceTitle": "Nguồn phiên âm",
+  "lyricsTranslatePhoneticReset": "Dùng lại mặc định cho bài này",
+  "lyricsTranslatePhoneticResetDesc": "Về {value}",
+  "lyricsTranslatePhoneticSaveFailed": "Không lưu được lựa chọn phiên âm",
   "lyricsTranslateWorking": "Đang dịch…",
   "lyricsTranslateWorkingCount": "Đang dịch… {done}/{total} dòng",
   "@lyricsTranslateWorkingCount": {

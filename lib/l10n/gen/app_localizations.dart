@@ -11513,24 +11513,6 @@ abstract class AppLocalizations {
   /// **'Replace line'**
   String get lyricsTranslateDisplayReplace;
 
-  /// No description provided for @lyricsTranslateBy.
-  ///
-  /// In en, this message translates to:
-  /// **'Translated by {by}'**
-  String lyricsTranslateBy(String by);
-
-  /// No description provided for @lyricsTranslateByPartial.
-  ///
-  /// In en, this message translates to:
-  /// **'Translated by {by} · {done}/{total} lines only'**
-  String lyricsTranslateByPartial(String by, int done, int total);
-
-  /// No description provided for @lyricsTranslateRedoing.
-  ///
-  /// In en, this message translates to:
-  /// **'Translating again, the old translation stays'**
-  String get lyricsTranslateRedoing;
-
   /// No description provided for @lyricsTranslateRetranslate.
   ///
   /// In en, this message translates to:
@@ -11633,23 +11615,101 @@ abstract class AppLocalizations {
   /// **'Transliteration'**
   String get lyricsTranslatePhoneticSection;
 
-  /// No description provided for @lyricsTranslatePhoneticTitle.
+  /// No description provided for @lyricsTranslatePhoneticLanguageHint.
   ///
   /// In en, this message translates to:
-  /// **'Furigana, Romaji'**
-  String get lyricsTranslatePhoneticTitle;
+  /// **'Language of the lyrics'**
+  String get lyricsTranslatePhoneticLanguageHint;
 
-  /// No description provided for @lyricsTranslatePhoneticDesc.
+  /// No description provided for @lyricsTranslatePhoneticForSong.
   ///
   /// In en, this message translates to:
-  /// **'Transliteration of Japanese, Chinese and Korean lyrics'**
-  String get lyricsTranslatePhoneticDesc;
+  /// **'Transliteration for this song'**
+  String get lyricsTranslatePhoneticForSong;
 
-  /// No description provided for @lyricsTranslateSoonTag.
+  /// No description provided for @lyricsTranslatePhoneticBothShort.
   ///
   /// In en, this message translates to:
-  /// **'Coming soon'**
-  String get lyricsTranslateSoonTag;
+  /// **'Furigana + Romaji'**
+  String get lyricsTranslatePhoneticBothShort;
+
+  /// No description provided for @lyricsTranslatePhoneticFuriganaShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Furigana'**
+  String get lyricsTranslatePhoneticFuriganaShort;
+
+  /// No description provided for @lyricsTranslatePhoneticRomajiShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Romaji'**
+  String get lyricsTranslatePhoneticRomajiShort;
+
+  /// No description provided for @lyricsTranslatePhoneticPinyinBothShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Above and below'**
+  String get lyricsTranslatePhoneticPinyinBothShort;
+
+  /// No description provided for @lyricsTranslatePhoneticOnDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'On device'**
+  String get lyricsTranslatePhoneticOnDevice;
+
+  /// No description provided for @lyricsTranslatePhoneticOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration is off'**
+  String get lyricsTranslatePhoneticOff;
+
+  /// No description provided for @lyricsTranslatePhoneticOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn it on again in Settings › Lyrics › Transliteration'**
+  String get lyricsTranslatePhoneticOffDesc;
+
+  /// No description provided for @lyricsTranslatePhoneticGlobal.
+  ///
+  /// In en, this message translates to:
+  /// **'Default for every song'**
+  String get lyricsTranslatePhoneticGlobal;
+
+  /// No description provided for @lyricsTranslatePhoneticPerSong.
+  ///
+  /// In en, this message translates to:
+  /// **'This song only · default: {value}'**
+  String lyricsTranslatePhoneticPerSong(String value);
+
+  /// No description provided for @lyricsTranslatePhoneticStyleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration style'**
+  String get lyricsTranslatePhoneticStyleTitle;
+
+  /// No description provided for @lyricsTranslatePhoneticSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration source'**
+  String get lyricsTranslatePhoneticSourceTitle;
+
+  /// No description provided for @lyricsTranslatePhoneticReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the default for this song'**
+  String get lyricsTranslatePhoneticReset;
+
+  /// No description provided for @lyricsTranslatePhoneticResetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to {value}'**
+  String lyricsTranslatePhoneticResetDesc(String value);
+
+  /// No description provided for @lyricsTranslatePhoneticSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save transliteration choice'**
+  String get lyricsTranslatePhoneticSaveFailed;
 
   /// No description provided for @lyricsTranslateWorking.
   ///

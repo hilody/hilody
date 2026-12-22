@@ -5,10 +5,12 @@
 //! `RubySpan` and `ReadingSegment` models.
 
 pub mod cancel;
+mod engine;
 pub mod ja;
 pub mod kana;
 pub mod ko;
 pub mod utf16;
+pub mod zh;
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -52,7 +54,7 @@ pub struct LineReadingOut {
     pub segments: Vec<SegmentOut>,
 }
 
-/// Snapshot of one batch. Only a loaded Japanese engine uses a dictionary.
+/// Snapshot of one batch. Only a loaded Japanese or Chinese engine uses a dictionary.
 #[derive(Debug, PartialEq, Eq)]
 pub struct ReadingBatch {
     pub lines: Vec<Option<LineReadingOut>>,
@@ -69,8 +71,8 @@ const MAX_LINE_BYTES: usize = 4096;
 pub fn read_lines(texts: &[String], lang: Lang, cancel: &Cancel) -> ReadingBatch {
     let lines = match lang {
         Lang::Ja => return ja::read_lines(texts, cancel),
+        Lang::Zh => return zh::read_lines(texts, cancel),
         Lang::Ko => read_lines_with(texts, cancel, ko::romanize_line),
-        Lang::Zh => read_lines_with(texts, cancel, |_| None),
     };
     ReadingBatch {
         lines,

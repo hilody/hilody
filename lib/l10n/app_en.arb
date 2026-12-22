@@ -5707,29 +5707,6 @@
   "lyricsTranslateDisplay": "How the translation shows",
   "lyricsTranslateDisplayUnder": "Below line",
   "lyricsTranslateDisplayReplace": "Replace line",
-  "lyricsTranslateBy": "Translated by {by}",
-  "@lyricsTranslateBy": {
-    "placeholders": {
-      "by": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsTranslateByPartial": "Translated by {by} · {done}/{total} lines only",
-  "@lyricsTranslateByPartial": {
-    "placeholders": {
-      "by": {
-        "type": "String"
-      },
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsTranslateRedoing": "Translating again, the old translation stays",
   "lyricsTranslateRetranslate": "Translate again",
   "lyricsTranslateSection": "Translation",
   "lyricsTranslateSourceAuto": "Auto-detect",
@@ -5761,9 +5738,36 @@
   "lyricsTranslateAiTag": "AI",
   "lyricsTranslateTuneTitle": "AI tuning",
   "lyricsTranslatePhoneticSection": "Transliteration",
-  "lyricsTranslatePhoneticTitle": "Furigana, Romaji",
-  "lyricsTranslatePhoneticDesc": "Transliteration of Japanese, Chinese and Korean lyrics",
-  "lyricsTranslateSoonTag": "Coming soon",
+  "lyricsTranslatePhoneticLanguageHint": "Language of the lyrics",
+  "lyricsTranslatePhoneticForSong": "Transliteration for this song",
+  "lyricsTranslatePhoneticBothShort": "Furigana + Romaji",
+  "lyricsTranslatePhoneticFuriganaShort": "Furigana",
+  "lyricsTranslatePhoneticRomajiShort": "Romaji",
+  "lyricsTranslatePhoneticPinyinBothShort": "Above and below",
+  "lyricsTranslatePhoneticOnDevice": "On device",
+  "lyricsTranslatePhoneticOff": "Transliteration is off",
+  "lyricsTranslatePhoneticOffDesc": "Turn it on again in Settings › Lyrics › Transliteration",
+  "lyricsTranslatePhoneticGlobal": "Default for every song",
+  "lyricsTranslatePhoneticPerSong": "This song only · default: {value}",
+  "@lyricsTranslatePhoneticPerSong": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsTranslatePhoneticStyleTitle": "Transliteration style",
+  "lyricsTranslatePhoneticSourceTitle": "Transliteration source",
+  "lyricsTranslatePhoneticReset": "Use the default for this song",
+  "lyricsTranslatePhoneticResetDesc": "Back to {value}",
+  "@lyricsTranslatePhoneticResetDesc": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsTranslatePhoneticSaveFailed": "Could not save transliteration choice",
   "lyricsTranslateWorking": "Translating…",
   "lyricsTranslateWorkingCount": "Translating… {done}/{total} lines",
   "@lyricsTranslateWorkingCount": {

@@ -8,13 +8,17 @@ import 'error.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `run_on_interactive`, `verify_with_key`
+// These functions are ignored because they are not marked as `pub`: `load_on_interactive`, `run_on_interactive`, `verify_with_key`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `default`, `from`, `from`, `from`, `from`
 
 /// Load an immutable, unpacked IPADIC directory on the interactive pool.
 Future<void> loadJaDictionary({required String path}) =>
     RustLib.instance.api.crateApiTextLoadJaDictionary(path: path);
+
+/// Load an immutable, unpacked zh-jieba directory on the interactive pool.
+Future<void> loadZhDictionary({required String path}) =>
+    RustLib.instance.api.crateApiTextLoadZhDictionary(path: path);
 
 /// Wait for active batches before releasing the dictionary mapping.
 Future<void> unloadText({required TextLangDto lang}) =>

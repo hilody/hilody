@@ -7,10 +7,10 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/lyrics_display_prefs.dart';
 import '../../../../lyrics/state/lyrics_settings.dart';
 import '../../../../lyrics/state/reading/reading_settings.dart';
+import '../../../../lyrics/ui/reading/reading_names.dart';
 import '../../settings_routes.dart';
 import '../soon_row.dart';
 import 'lyrics_choice_row.dart';
-import 'reading_settings_page.dart';
 
 /// "Hiển thị lời": four pickers, the transliteration page and
 /// the mobile keep-awake placeholder.
