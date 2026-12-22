@@ -53,6 +53,24 @@ class _RefusingStore extends ReadingPrefsStore {
   }) async => false;
 }
 
+/// Refuses the first write only.
+class _RefusingOnceStore extends ReadingPrefsStore {
+  _RefusingOnceStore(super.db);
+
+  var _refused = false;
+
+  @override
+  Future<bool> update(
+    TrackId id,
+    TrackReadingOverride Function(TrackReadingOverride current) change, {
+    required int now,
+  }) async {
+    if (_refused) return super.update(id, change, now: now);
+    _refused = true;
+    return false;
+  }
+}
+
 class _UnreadStore extends ReadingPrefsStore {
   _UnreadStore(super.db);
 
@@ -171,11 +189,9 @@ void main() {
   testWidgets('off in Settings beats a song switched on, preview too', (
     tester,
   ) async {
-    await ReadingPrefsStore(db).setOverride(
-      trackOne,
-      const TrackReadingOverride(enabled: true),
-      now: 1,
-    );
+    await ReadingPrefsStore(
+      db,
+    ).setOverride(trackOne, const TrackReadingOverride(enabled: true), now: 1);
     final h = host();
     await h.container.read(readingEnabledProvider.notifier).set(false);
     await h.open(tester);
@@ -225,6 +241,19 @@ void main() {
       expect(find.text(_refused), findsOneWidget);
       await unmount(tester);
     });
+  });
+
+  testWidgets('a later saved choice leaves no switch error behind', (
+    tester,
+  ) async {
+    final h = host(store: _RefusingOnceStore(db));
+    await h.open(tester);
+    await tap(tester, h, phoneticSwitch());
+    expect(find.text(_refused), findsOneWidget);
+    await tap(tester, h, find.text('Furigana + Romaji'));
+    await tap(tester, h, find.text('Furigana only'));
+    expect(find.text(_refused), findsNothing);
+    await unmount(tester);
   });
 
   group('style page', () {

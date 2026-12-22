@@ -42,9 +42,11 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
     if (mounted) setState(() => _failed = !saved);
   }
 
-  void _open(WidgetBuilder page) => unawaited(
-    showTranslateFrame(context, widget.control, page, stacked: true),
-  );
+  void _open(WidgetBuilder page) {
+    // The page says for itself how its own write went.
+    if (_failed) setState(() => _failed = false);
+    unawaited(showTranslateFrame(context, widget.control, page, stacked: true));
+  }
 
   @override
   Widget build(BuildContext context) {
