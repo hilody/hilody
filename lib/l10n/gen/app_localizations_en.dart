@@ -8625,7 +8625,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslatePhoneticSection => 'Transliteration';
 
   @override
-  String get lyricsTranslatePhoneticTitle => 'Furigana, Romaji';
+  String get lyricsTranslatePhoneticOnDevice => 'On device';
 
   @override
   String get lyricsTranslatePhoneticOff => 'Transliteration is off';
@@ -8638,8 +8638,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslatePhoneticGlobal => 'Default for every song';
 
   @override
-  String lyricsTranslatePhoneticPerSong(Object style) {
-    return 'This song only · default: $style';
+  String lyricsTranslatePhoneticPerSong(String value) {
+    return 'This song only · default: $value';
   }
 
   @override
@@ -8649,10 +8649,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslatePhoneticSourceTitle => 'Transliteration source';
 
   @override
-  String get lyricsTranslatePhoneticReset => '↶ Use the default for this song';
+  String get lyricsTranslatePhoneticReset => 'Use the default for this song';
 
   @override
-  String get lyricsTranslatePhoneticResetDesc => 'Back to the default style';
+  String lyricsTranslatePhoneticResetDesc(String value) {
+    return 'Back to $value';
+  }
 
   @override
   String get lyricsTranslatePhoneticSaveFailed =>

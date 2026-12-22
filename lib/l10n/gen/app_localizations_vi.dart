@@ -7950,7 +7950,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslatePhoneticSection => 'Phiên âm';
 
   @override
-  String get lyricsTranslatePhoneticTitle => 'Furigana, Romaji';
+  String get lyricsTranslatePhoneticOnDevice => 'Trên máy';
 
   @override
   String get lyricsTranslatePhoneticOff => 'Phiên âm đang tắt';
@@ -7963,8 +7963,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslatePhoneticGlobal => 'Mặc định cho mọi bài';
 
   @override
-  String lyricsTranslatePhoneticPerSong(Object style) {
-    return 'Riêng bài này · mặc định: $style';
+  String lyricsTranslatePhoneticPerSong(String value) {
+    return 'Riêng bài này · mặc định: $value';
   }
 
   @override
@@ -7974,10 +7974,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslatePhoneticSourceTitle => 'Nguồn phiên âm';
 
   @override
-  String get lyricsTranslatePhoneticReset => '↶ Dùng lại mặc định cho bài này';
+  String get lyricsTranslatePhoneticReset => 'Dùng lại mặc định cho bài này';
 
   @override
-  String get lyricsTranslatePhoneticResetDesc => 'Về kiểu mặc định';
+  String lyricsTranslatePhoneticResetDesc(String value) {
+    return 'Về $value';
+  }
 
   @override
   String get lyricsTranslatePhoneticSaveFailed =>

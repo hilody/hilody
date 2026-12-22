@@ -5734,15 +5734,29 @@
   "lyricsTranslateAiTag": "AI",
   "lyricsTranslateTuneTitle": "AI tuning",
   "lyricsTranslatePhoneticSection": "Transliteration",
-  "lyricsTranslatePhoneticTitle": "Furigana, Romaji",
+  "lyricsTranslatePhoneticOnDevice": "On device",
   "lyricsTranslatePhoneticOff": "Transliteration is off",
   "lyricsTranslatePhoneticOffDesc": "Turn it on again in Settings › Lyrics › Transliteration",
   "lyricsTranslatePhoneticGlobal": "Default for every song",
-  "lyricsTranslatePhoneticPerSong": "This song only · default: {style}",
+  "lyricsTranslatePhoneticPerSong": "This song only · default: {value}",
+  "@lyricsTranslatePhoneticPerSong": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsTranslatePhoneticStyleTitle": "Transliteration style",
   "lyricsTranslatePhoneticSourceTitle": "Transliteration source",
-  "lyricsTranslatePhoneticReset": "↶ Use the default for this song",
-  "lyricsTranslatePhoneticResetDesc": "Back to the default style",
+  "lyricsTranslatePhoneticReset": "Use the default for this song",
+  "lyricsTranslatePhoneticResetDesc": "Back to {value}",
+  "@lyricsTranslatePhoneticResetDesc": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "lyricsTranslatePhoneticSaveFailed": "Could not save transliteration choice",
   "lyricsTranslateWorking": "Translating…",
   "lyricsTranslateWorkingCount": "Translating… {done}/{total} lines",

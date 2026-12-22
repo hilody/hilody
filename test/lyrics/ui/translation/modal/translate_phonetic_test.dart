@@ -1,0 +1,318 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hilody/l10n/gen/app_localizations.dart';
+import 'package:hilody/src/database/app_database.dart';
+import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/lyrics/data/reading/reading_prefs_store.dart';
+import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
+import 'package:hilody/src/lyrics/state/lyrics_choice_commands.dart';
+import 'package:hilody/src/lyrics/state/reading/reading_prefs_provider.dart';
+import 'package:hilody/src/lyrics/state/reading/reading_settings.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
+import 'package:hilody/src/media/domain/track_id.dart';
+import 'package:hilody/src/text/domain/line_reading.dart';
+import 'package:hilody/src/text/domain/romanizer.dart';
+import 'package:hilody/src/text/state/text_providers.dart';
+import 'package:hilody_ui/hilody_ui.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../database/support/test_db.dart';
+import '../../lyrics_ui_host.dart' show syncedLyrics;
+import 'translate_modal_host.dart';
+
+const _ja = '夜空に光る星';
+const _zh = '月亮照亮小路';
+const _ko = '별이 빛나는 밤';
+const _romaji = 'yozora ni hikaru hoshi';
+const _refused = 'Could not save transliteration choice';
+const _reset = 'Use the default for this song';
+
+class _Romanizer implements Romanizer {
+  @override
+  Future<ReadingBatch> read(
+    List<String> texts,
+    ReadingLang lang, {
+    CancelToken? cancel,
+  }) async => ReadingBatch(
+    lines: {for (final t in texts) t: const LineReading(text: _romaji)},
+    usedDictionary: true,
+  );
+}
+
+class _RefusingStore extends ReadingPrefsStore {
+  _RefusingStore(super.db);
+
+  @override
+  Future<bool> update(
+    TrackId id,
+    TrackReadingOverride Function(TrackReadingOverride current) change, {
+    required int now,
+  }) async => false;
+}
+
+class _UnreadStore extends ReadingPrefsStore {
+  _UnreadStore(super.db);
+
+  final never = StreamController<TrackReadingOverride>();
+
+  @override
+  Stream<TrackReadingOverride> watch(TrackId id) => never.stream;
+}
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() async {
+    db = openTestDb();
+    final source = await addSource(db);
+    final one = await addTrack(db, source, locator: 'one.flac');
+    expect(TrackId(one), trackOne);
+    await addTrack(db, source, locator: 'two.flac');
+  });
+
+  tearDown(() => db.close());
+
+  TranslateHost host({String line = _ja, ReadingPrefsStore? store}) =>
+      TranslateHost(
+        lyrics: syncedLyrics(3, text: (_) => line),
+        extra: [
+          appDatabaseProvider.overrideWithValue(db),
+          romanizerProvider.overrideWithValue(_Romanizer()),
+          lyricsClockProvider.overrideWithValue(() => 4242),
+          if (store != null) readingPrefsStoreProvider.overrideWithValue(store),
+        ],
+      );
+
+  Future<List<TrackReadingPref>> rows() =>
+      db.select(db.trackReadingPrefs).get();
+
+  /// The switch of the transliteration row (the second one of the modal).
+  Finder phoneticSwitch() => find.byType(KSwitch).at(1);
+
+  Future<void> tap(WidgetTester tester, TranslateHost h, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    await tester.tap(finder);
+    await h.settle(tester);
+  }
+
+  /// Unmounts and lets drift close its watched queries.
+  Future<void> unmount(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  group('block', () {
+    testWidgets('is hidden for Latin lyrics', (tester) async {
+      final h = host(line: 'Shape of you');
+      await h.open(tester);
+      expect(find.text('Transliteration'), findsNothing);
+      expect(find.byType(KSwitch), findsOneWidget);
+      await unmount(tester);
+    });
+
+    for (final (line, language, style) in [
+      (_ja, 'Japanese', 'Furigana and Romaji'),
+      (_zh, 'Chinese', 'Pinyin below the lyrics'),
+      (_ko, 'Korean', 'Romaja below the lyrics'),
+    ]) {
+      testWidgets('shows $language lyrics never translated', (tester) async {
+        final h = host(line: line);
+        await h.open(tester);
+        final l = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l.lyricsTranslatePhoneticSection), findsOneWidget);
+        expect(find.text(language), findsOneWidget);
+        final expected = switch (line) {
+          _ja => l.lyricsReadingBoth,
+          _zh => l.lyricsReadingPinyinUnder,
+          _ => l.lyricsReadingRomaja,
+        };
+        expect(find.text(expected), findsOneWidget, reason: style);
+        expect(find.text(l.lyricsTranslatePhoneticGlobal), findsOneWidget);
+        // The two switches line up.
+        expect(
+          tester.getCenter(phoneticSwitch()).dx,
+          tester.getCenter(find.byType(KSwitch).first).dx,
+        );
+        await unmount(tester);
+      });
+    }
+
+    testWidgets('shows nothing until this song is read', (tester) async {
+      final store = _UnreadStore(db);
+      final h = host(store: store);
+      await h.open(tester);
+      expect(find.byType(KSwitch), findsOneWidget);
+      expect(find.text('Japanese'), findsNothing);
+      store.never.add(const TrackReadingOverride(enabled: false));
+      await h.settle(tester);
+      expect(tester.widget<KSwitch>(phoneticSwitch()).value, isFalse);
+      await unmount(tester);
+      unawaited(store.never.close());
+    });
+
+    testWidgets('off in Settings leaves one row that leads there', (
+      tester,
+    ) async {
+      final h = host();
+      await h.container.read(readingEnabledProvider.notifier).set(false);
+      await h.open(tester);
+      expect(find.byType(KSwitch), findsOneWidget);
+      expect(find.text('Japanese'), findsNothing);
+      await tap(tester, h, find.text('Transliteration is off'));
+      expect(h.location, lyricsReadingSettingsLocation);
+      await unmount(tester);
+    });
+  });
+
+  group('switch', () {
+    testWidgets('writes only its own part, for this song', (tester) async {
+      final h = host();
+      await h.open(tester);
+      await tap(tester, h, phoneticSwitch());
+      final row = (await rows()).single;
+      expect(row.trackId, trackOne.value);
+      expect(row.enabled, isFalse);
+      expect(row.style, isNull);
+      expect(row.source, isNull);
+      expect(row.updatedAt, 4242);
+      expect(tester.widget<KSwitch>(phoneticSwitch()).value, isFalse);
+      // No source row while off, and the style button is dead.
+      expect(find.text('Default for every song'), findsNothing);
+      await tap(tester, h, find.text('Furigana and Romaji'));
+      expect(find.text('Transliteration style'), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('turns on a song whose style is off in Settings', (
+      tester,
+    ) async {
+      final h = host();
+      await h.container
+          .read(readingJaStyleProvider.notifier)
+          .set(JaReadingStyle.off);
+      await h.open(tester);
+      expect(tester.widget<KSwitch>(phoneticSwitch()).value, isFalse);
+      await tap(tester, h, phoneticSwitch());
+      expect(tester.widget<KSwitch>(phoneticSwitch()).value, isTrue);
+      expect((await rows()).single.style, 'furiganaAndRomaji');
+      await unmount(tester);
+    });
+
+    testWidgets('a refused write is said in the block', (tester) async {
+      final h = host(store: _RefusingStore(db));
+      await h.open(tester);
+      await tap(tester, h, phoneticSwitch());
+      expect(find.text(_refused), findsOneWidget);
+      await unmount(tester);
+    });
+  });
+
+  group('style page', () {
+    testWidgets('lists the styles, writes only the style, then resets', (
+      tester,
+    ) async {
+      final h = host();
+      await h.open(tester);
+      await tap(tester, h, find.text('Furigana and Romaji'));
+      expect(find.text('Transliteration style'), findsOneWidget);
+      expect(find.text('No transliteration'), findsNothing);
+      expect(find.text(_reset), findsNothing);
+      expect(isSelectedRow(tester, 'Furigana only'), isFalse);
+
+      await tap(tester, h, find.text('Furigana only'));
+      expect(find.text('Transliteration style'), findsNothing);
+      final row = (await rows()).single;
+      expect(row.style, 'furiganaOnly');
+      expect(row.enabled, isNull);
+      expect(row.source, isNull);
+
+      await tap(tester, h, find.text('Furigana only'));
+      expect(isSelectedRow(tester, 'Furigana only'), isTrue);
+      expect(find.text('Back to Furigana and Romaji'), findsOneWidget);
+      await tap(tester, h, find.text(_reset));
+      expect(await rows(), isEmpty);
+      await unmount(tester);
+    });
+
+    testWidgets('a refused write keeps the page and says so', (tester) async {
+      final h = host(store: _RefusingStore(db));
+      await h.open(tester);
+      await tap(tester, h, find.text('Furigana and Romaji'));
+      await tap(tester, h, find.text('Furigana only'));
+      expect(find.text('Transliteration style'), findsOneWidget);
+      expect(find.text(_refused), findsOneWidget);
+      await unmount(tester);
+    });
+  });
+
+  group('source page', () {
+    testWidgets('marks the choice, writes only the source, then resets', (
+      tester,
+    ) async {
+      final h = host();
+      await h.open(tester);
+      await tap(tester, h, find.text('Automatic'));
+      expect(find.text('Transliteration source'), findsOneWidget);
+      expect(isSelectedRow(tester, 'Automatic'), isTrue);
+      expect(isSelectedRow(tester, 'On device only'), isFalse);
+      expect(
+        tester
+            .widget<SelectionRow>(
+              find.widgetWithText(SelectionRow, 'AI plugin'),
+            )
+            .enabled,
+        isFalse,
+      );
+
+      await tap(tester, h, find.text('On device only'));
+      final row = (await rows()).single;
+      expect(row.source, 'onDeviceOnly');
+      expect(row.enabled, isNull);
+      expect(row.style, isNull);
+      // The row names the song's source and, under it, the one of every song.
+      expect(find.text('On device'), findsOneWidget);
+      expect(find.text('This song only · default: Automatic'), findsOneWidget);
+
+      await tap(tester, h, find.text('On device'));
+      expect(isSelectedRow(tester, 'On device only'), isTrue);
+      expect(find.text('Back to Automatic'), findsOneWidget);
+      await tap(tester, h, find.text(_reset));
+      expect(await rows(), isEmpty);
+      await unmount(tester);
+    });
+
+    testWidgets('a refused write keeps the page and says so', (tester) async {
+      final h = host(store: _RefusingStore(db));
+      await h.open(tester);
+      await tap(tester, h, find.text('Automatic'));
+      await tap(tester, h, find.text('On device only'));
+      expect(find.text('Transliteration source'), findsOneWidget);
+      expect(find.text(_refused), findsOneWidget);
+      await unmount(tester);
+    });
+  });
+
+  for (final (size, shell) in [
+    (const Size(320, 640), 'mobile'),
+    (const Size(1280, 800), 'desktop'),
+  ]) {
+    for (final locale in ['en', 'vi']) {
+      testWidgets('fits at 200% text, $locale $shell', (tester) async {
+        final h = host();
+        await h.open(tester, size: size, textScale: 2, locale: Locale(locale));
+        final l = lookupAppLocalizations(Locale(locale));
+        for (final button in [l.lyricsReadingBoth, l.lyricsReadingAuto]) {
+          await tap(tester, h, find.text(button));
+          expect(tester.takeException(), isNull);
+          await h.esc(tester);
+        }
+        expect(tester.takeException(), isNull);
+        await unmount(tester);
+      });
+    }
+  }
+}

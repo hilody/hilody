@@ -40,7 +40,7 @@ abstract final class SettingsPaths {
   static const removed = '/settings/library/removed';
   static const playback = playbackSettingsLocation;
   static const lyrics = lyricsSettingsLocation;
-  static const reading = '$lyrics/reading';
+  static const reading = lyricsReadingSettingsLocation;
   static const ai = aiSettingsLocation;
   static const aiPromptNew = '$aiSettingsLocation/prompt/new';
 

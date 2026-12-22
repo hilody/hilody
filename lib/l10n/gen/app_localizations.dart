@@ -11471,11 +11471,11 @@ abstract class AppLocalizations {
   /// **'Transliteration'**
   String get lyricsTranslatePhoneticSection;
 
-  /// No description provided for @lyricsTranslatePhoneticTitle.
+  /// No description provided for @lyricsTranslatePhoneticOnDevice.
   ///
   /// In en, this message translates to:
-  /// **'Furigana, Romaji'**
-  String get lyricsTranslatePhoneticTitle;
+  /// **'On device'**
+  String get lyricsTranslatePhoneticOnDevice;
 
   /// No description provided for @lyricsTranslatePhoneticOff.
   ///
@@ -11498,8 +11498,8 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsTranslatePhoneticPerSong.
   ///
   /// In en, this message translates to:
-  /// **'This song only · default: {style}'**
-  String lyricsTranslatePhoneticPerSong(Object style);
+  /// **'This song only · default: {value}'**
+  String lyricsTranslatePhoneticPerSong(String value);
 
   /// No description provided for @lyricsTranslatePhoneticStyleTitle.
   ///
@@ -11516,14 +11516,14 @@ abstract class AppLocalizations {
   /// No description provided for @lyricsTranslatePhoneticReset.
   ///
   /// In en, this message translates to:
-  /// **'↶ Use the default for this song'**
+  /// **'Use the default for this song'**
   String get lyricsTranslatePhoneticReset;
 
   /// No description provided for @lyricsTranslatePhoneticResetDesc.
   ///
   /// In en, this message translates to:
-  /// **'Back to the default style'**
-  String get lyricsTranslatePhoneticResetDesc;
+  /// **'Back to {value}'**
+  String lyricsTranslatePhoneticResetDesc(String value);
 
   /// No description provided for @lyricsTranslatePhoneticSaveFailed.
   ///

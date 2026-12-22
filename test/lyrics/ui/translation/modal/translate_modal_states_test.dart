@@ -52,9 +52,8 @@ void main() {
           find.text('Settings differ from the translation shown'),
           findsNothing,
         );
-        // Japanese lyrics: the dim "Phiên âm" row.
-        expect(find.text('Furigana, Romaji'), findsOneWidget);
-        expect(find.text('Coming soon'), findsOneWidget);
+        // The lyrics are Latin, whatever the plugin saw: no transliteration.
+        expect(find.text('Transliteration'), findsNothing);
       });
 
       testWidgets('not Japanese, Chinese or Korean: no transliteration', (
@@ -64,7 +63,7 @@ void main() {
         await host.turnOn();
         host.setView(_ready());
         await host.open(tester, size: size);
-        expect(find.text('Furigana, Romaji'), findsNothing);
+        expect(find.text('Transliteration'), findsNothing);
         expect(find.text('English · detected'), findsOneWidget);
       });
 
