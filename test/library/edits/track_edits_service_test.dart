@@ -616,7 +616,7 @@ void main() {
 
     for (final (state, sql, follows) in [
       ('missing', "status = 'missing', missing_since = 5", false),
-      ('a hidden duplicate', 'dup_hidden = 1', false),
+      ('a hidden duplicate', 'dup_hidden = 1', true),
       ('excluded', 'excluded_at = 5', true),
       ('removed', "status = 'hidden'", true),
     ]) {
@@ -828,6 +828,25 @@ void main() {
         expect(result.artistCoversMoved, isEmpty);
         expect(result.artistCoversKept, {if (keeps) ArtistKey(covered)});
         expect(await artistCoverOf(covered), 'c-$covered');
+      });
+    }
+
+    for (final (what, sql) in [
+      ('hidden duplicate', 'dup_hidden = 1'),
+      ('missing file', "status = 'missing', missing_since = 5"),
+    ]) {
+      test('a target album with only a $what is not a merge', () async {
+        final a = await add('d/1.flac', song('1', album: 'One'));
+        final b = await add('e/2.flac', song('2', album: 'Two'));
+        await passes();
+        await db.customUpdate(
+          'UPDATE tracks SET $sql WHERE id = $b',
+          updates: {db.tracks},
+        );
+        final result = await service().save([
+          op(a, {F.album: 'Two'}),
+        ]);
+        expect(result.mergedInto, isEmpty);
       });
     }
 

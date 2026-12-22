@@ -5,13 +5,12 @@ import '../../../database/database.dart';
 import '../../../media/domain/library_keys.dart';
 import 'track_rebuilder.dart';
 
-/// Songs that still use their album and artist keys: the ones in the Library,
-/// files that are missing and duplicates hidden for now. Excluded and removed
-/// files and online songs outside the Library do not count.
+/// Songs that still use their album and artist keys: the ones in the Library
+/// and files that are missing. Hidden duplicates, excluded and removed files
+/// and online songs outside the Library do not count.
 String _keepsKeys(String t) =>
-    "$t.excluded_at IS NULL AND ($t.status IN ('${TrackStatus.present}', "
-    "'${TrackStatus.missing}') OR ($t.status = '${TrackStatus.remote}' "
-    'AND $t.in_library = 1))';
+    "$t.excluded_at IS NULL AND ($t.lib = 1 OR $t.status = "
+    "'${TrackStatus.missing}')";
 
 /// The names of a song that open an artist page and so can carry a cover.
 const _artistTables = [
@@ -23,19 +22,21 @@ const _artistTables = [
 Future<Map<int, AlbumKey>> _albumKeys(
   AppDatabase db,
   String column,
-  Iterable<Object> values,
-) async {
+  Iterable<Object> values, {
+  Set<int>? shown,
+}) async {
   final out = <int, AlbumKey>{};
   for (final part in values.slices(500)) {
     final rows = await db
         .customSelect(
-          'SELECT id, album_artist_key, album_title_key FROM tracks t '
+          'SELECT id, album_artist_key, album_title_key, lib FROM tracks t '
           'WHERE ${_keepsKeys('t')} AND album_title_key IS NOT NULL '
           'AND $column IN (${List.filled(part.length, '?').join(', ')})',
           variables: [for (final v in part) Variable<Object>(v)],
         )
         .get();
     for (final r in rows) {
+      if (r.read<int>('lib') == 1) shown?.add(r.read<int>('id'));
       out[r.read<int>('id')] = AlbumKey(
         r.readNullable<String>('album_artist_key') ?? '',
         r.read<String>('album_title_key'),
@@ -136,12 +137,16 @@ class EditedCoverKeys {
     })
   >
   settle(AppDatabase db) => db.transaction(() async {
-    final albumsNow = await _albumKeys(db, 'id', {..._albums.keys, ..._edited});
+    final shown = <int>{};
+    final albumsNow = await _albumKeys(db, 'id', {
+      ..._albums.keys,
+      ..._edited,
+    }, shown: shown);
     // Where the other songs are now, with the albums they came from: a merge
     // is an edited song joining songs it did not share an album with.
     final others = <AlbumKey, Set<AlbumKey?>>{};
     for (final e in albumsNow.entries) {
-      if (_edited.contains(e.key)) continue;
+      if (_edited.contains(e.key) || !shown.contains(e.key)) continue;
       (others[e.value] ??= {}).add(_albums[e.key]);
     }
     final merged = <AlbumKey, int>{};
