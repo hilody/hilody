@@ -162,6 +162,8 @@ class _TagFieldState extends State<TagField> {
       // Nothing typed, nothing selected: Enter must not fill a name in.
       _highlight = _desktop && !_top && matches.isNotEmpty ? 0 : -1;
     });
+    // A new list starts at its first row.
+    if (_scroll.hasClients) _scroll.jumpTo(0);
     _publish();
   }
 

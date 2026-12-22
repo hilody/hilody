@@ -1337,6 +1337,40 @@ void main() {
     expect(row.bottom, lessThanOrEqualTo(rect.bottom));
   });
 
+  testWidgets('desktop: a new list starts at its first row', (tester) async {
+    final h = await pumpLibrary(tester, width: _desktop, height: 900);
+    final id = await _add(tester, h, 'a.mp3', _song);
+    for (var i = 1; i <= 6; i++) {
+      await _add(
+        tester,
+        h,
+        '$i.mp3',
+        TagFields(title: '$i', artists: ['Anna $i']),
+      );
+    }
+    await _open(tester, h, [id]);
+    await tester.tap(_field(.artist));
+    await _type(tester, .artist, 'An');
+    await suggest(tester, h);
+    for (var i = 0; i < 5; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    final scroll = tester
+        .widget<ListView>(
+          find.descendant(
+            of: find.byType(TextFieldTapRegion),
+            matching: find.byType(ListView),
+          ),
+        )
+        .controller!;
+    expect(scroll.offset, greaterThan(0));
+    await _type(tester, .artist, 'Ann');
+    await suggest(tester, h);
+    await tester.pumpAndSettle();
+    expect(scroll.offset, 0);
+  });
+
   testWidgets('a long album name never pushes the album rows out', (
     tester,
   ) async {
