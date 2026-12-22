@@ -507,10 +507,12 @@ void main() {
       firstRun: false,
     );
     expect(c.read(appThemeProvider(Brightness.light).exists), isTrue);
+    expect(c.read(resolvedAppSeedProvider(Brightness.light).exists), isTrue);
     await c.read(themeChoiceProvider.notifier).set(ThemeChoice.dark);
     await tester.pump();
     await tester.pump();
     expect(c.read(appThemeProvider(Brightness.dark).exists), isTrue);
     expect(c.read(appThemeProvider(Brightness.light).exists), isFalse);
+    expect(c.read(resolvedAppSeedProvider(Brightness.light).exists), isFalse);
   });
 }
