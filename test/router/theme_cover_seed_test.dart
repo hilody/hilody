@@ -17,6 +17,7 @@ import 'package:hilody/src/platform/state/settings_providers.dart';
 import 'package:hilody/src/platform/state/system_accent_provider.dart';
 import 'package:hilody/src/platform/state/window_close_provider.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/platform/data/system_accent/unsupported_system_accent.dart';
 import 'package:hilody/src/platform/domain/system_accent.dart';
 import 'package:hilody/src/playback/state/playing_cover_colors.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
@@ -423,6 +424,28 @@ void main() {
       overrides: [systemAccentSourceProvider.overrideWithValue(accent)],
     );
     expect(settings.read('app.wallpaperSeed'), wallpaper);
+  });
+
+  testWidgets('a resume before the shell does not open the platform source', (
+    tester,
+  ) async {
+    var opened = false;
+    await _pump(
+      tester,
+      settings: MemorySettingsStore(),
+      firstRun: true,
+      overrides: [
+        systemAccentSourceProvider.overrideWith((ref) {
+          opened = true;
+          return const UnsupportedSystemAccent();
+        }),
+      ],
+    );
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pump();
+    expect(opened, isFalse);
   });
 
   testWidgets('custom: one colour for both themes, or one each', (

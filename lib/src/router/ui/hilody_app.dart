@@ -97,8 +97,11 @@ class _HilodyAppState extends ConsumerState<HilodyApp>
     // A new Activity window starts without edge-to-edge: set it again.
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(edgeToEdgeProvider.notifier).reapply());
-      // Recovers from a transient error of the last probe.
-      unawaited(ref.read(systemAccentSourceProvider).refresh());
+      // Recovers from a transient error of the last probe. A source nothing
+      // opened yet stays closed: the shell opens it after its first frame.
+      if (ref.read(systemAccentSourceProvider.exists)) {
+        unawaited(ref.read(systemAccentSourceProvider).refresh());
+      }
     }
     final container = ProviderScope.containerOf(context, listen: false);
     final Future<void> work;
