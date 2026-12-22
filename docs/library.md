@@ -423,8 +423,7 @@ trio). Readers always use stored columns and never recompute keys. Changing
     artist, and selection menus — local-only uses `excludeAndSay` (file delete
     stays `soonRow`), mixed uses `excludeOrRemoveAndSay` with
     `mixedHideSubtitle` and `kinds.local` file count, online-only shows one
-    `MenuItemId.library` row (`removeFromLibraryAndSay`, no file-delete row;
-    `buildAlbumMenu` also omits `edit`). `selectionMenuSpec` counts
+    `MenuItemId.library` row (`removeFromLibraryAndSay`, no file-delete row). `selectionMenuSpec` counts
     `remoteInLibrary` for remote kinds. `library/ui` never touches the platform
     file manager directly; "Open in file manager" uses `FileManager`
     ([platform.md](platform.md)).
