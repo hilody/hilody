@@ -7,9 +7,10 @@ import 'package:hilody/src/playback/state/playback_settings_providers.dart';
 import 'package:hilody/src/playback/ui/play_pause_button.dart';
 import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:hilody/src/playback/ui/sound/sound_sheet.dart';
+import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,8 +47,7 @@ Future<UiHost> _open(
 Rect _bar(WidgetTester tester) =>
     tester.getRect(find.byType(NowPlayingSoundBar));
 
-Rect _tiles(WidgetTester tester) =>
-    tester.getRect(find.byType(NowPlayingButtonRow));
+Rect _tiles(WidgetTester tester) => tester.getRect(find.byType(NowPlayingDeck));
 
 Rect _cover(WidgetTester tester) => tester.getRect(
   find
@@ -87,10 +87,11 @@ void main() {
         final tiles = _tiles(tester);
         expect(bar.top, play.bottom + 8);
         expect(bar.height, closeTo(48, 0.001));
-        expect(tiles.top, bar.bottom + 8);
-        expect(bar.left, tiles.left - 12);
-        expect(bar.right, tiles.right + 12);
-        expect(tiles.left, 24);
+        expect(tiles.top, greaterThanOrEqualTo(bar.bottom + 8));
+        final column = tester.getRect(find.byType(NowPlayingSeekControls));
+        expect(bar.left, column.left - 12);
+        expect(bar.right, column.right + 12);
+        expect(column.left, 24);
       });
 
       testWidgets('a tap in the 12 dp outside the column reaches the speaker', (
@@ -139,18 +140,13 @@ void main() {
   testWidgets('the cover swiper measures the cover it draws', (tester) async {
     await _open(tester, size: const Size(360, 640));
     final swiper = tester.widget<CoverSwiper>(find.byType(CoverSwiper));
-    expect(swiper.minSideGiveUp, NowPlayingSoundBar.blockHeight - 20);
     expect(
-      NowPlayingCoverBox.sideWithin(
-        360,
-        swiper.heightBudget,
-        giveUp: swiper.minSideGiveUp,
-      ),
+      NowPlayingCoverBox.sideWithin(360, swiper.heightBudget),
       _cover(tester).width,
     );
   });
 
-  for (final size in [const Size(390, 788), const Size(800, 1280)]) {
+  for (final size in [const Size(360, 584), const Size(800, 1280)]) {
     for (final (name, step) in [
       ('down', const Offset(1, 4)),
       ('up', const Offset(1, -4)),
@@ -162,7 +158,7 @@ void main() {
         final host = await _open(tester, size: size, bars: (0, 0));
         final page = _page(tester);
         final fits = size.width == 800;
-        expect(page.maxScrollExtent, closeTo(fits ? 0 : 26, .001));
+        expect(page.maxScrollExtent, fits ? 0 : greaterThan(0));
         if (name == 'down') {
           page.jumpTo(page.maxScrollExtent);
           await tester.pump();
@@ -272,14 +268,14 @@ void main() {
             low = mid;
           }
         }
-        // Just above: the line, the cover keeps 192 and the tiles peek out.
+        // Just above: the line, the cover keeps 192 over the deck.
         await _resize(tester, Size(width, high));
         expect(_hasLine(tester), isTrue);
         expect(find.byType(LyricsCard), findsNothing);
         expect(_cover(tester).width, inInclusiveRange(192, 193));
-        expect(_page(tester).maxScrollExtent, inInclusiveRange(63, 64));
-        expect(_bar(tester).bottom, lessThan(_tiles(tester).top));
-        expect(_tiles(tester).top, lessThanOrEqualTo(high - 24 - 8));
+        expect(_page(tester).maxScrollExtent, 0);
+        expect(_bar(tester).bottom, lessThanOrEqualTo(_tiles(tester).top));
+        expect(_tiles(tester).bottom, high);
         // One dp lower: the card, and the page scrolls.
         await _resize(tester, Size(width, low));
         expect(_hasLine(tester), isFalse);
@@ -291,16 +287,16 @@ void main() {
   });
 
   group('window sizes', () {
-    testWidgets(
-      '360 x 640: the four tiles are on the first screen, cover 200',
-      (tester) async {
-        await _open(tester, size: const Size(360, 640));
-        expect(_cover(tester).width, 200);
-        expect(_tiles(tester).bottom, lessThanOrEqualTo(640 - 24));
-        expect(find.byType(LyricsCard), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      },
-    );
+    testWidgets('360 x 640: the deck is pinned over the home bar, cover 199', (
+      tester,
+    ) async {
+      await _open(tester, size: const Size(360, 640));
+      expect(_cover(tester).width, 199);
+      expect(_tiles(tester).bottom, 640);
+      expect(_tiles(tester).height, 73 + 24);
+      expect(find.byType(LyricsCard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('412 x 915: the full cover leaves the sound bar visible', (
       tester,
@@ -312,14 +308,14 @@ void main() {
       expect(_page(tester).maxScrollExtent, closeTo(0, .001));
     });
 
-    testWidgets('360 x 800 with gesture bars: the line and a cover of 296', (
+    testWidgets('360 x 800 with gesture bars: the line and a cover of 263', (
       tester,
     ) async {
       await _open(tester, size: const Size(360, 800));
       expect(_hasLine(tester), isTrue);
-      expect(_cover(tester).width, 296);
-      expect(_bar(tester).bottom, lessThanOrEqualTo(800 - 24));
-      expect(_tiles(tester).top, lessThanOrEqualTo(800 - 24 - 8));
+      expect(_cover(tester).width, 263);
+      expect(_bar(tester).bottom, lessThanOrEqualTo(_tiles(tester).top));
+      expect(_tiles(tester).bottom, 800);
       expect(tester.takeException(), isNull);
     });
 

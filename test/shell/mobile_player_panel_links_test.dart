@@ -190,9 +190,9 @@ void main() {
       expect(_location(host), _albumLocation);
 
       await openNowPlaying(tester);
-      await tester.ensureVisible(byQueueTile());
+      await tester.ensureVisible(byQueueCard());
       await tester.pump();
-      await tester.tap(byQueueTile());
+      await tester.tap(byQueueCard());
       await tester.pump();
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 100));

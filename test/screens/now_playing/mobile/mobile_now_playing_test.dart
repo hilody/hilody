@@ -34,7 +34,8 @@ import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
@@ -99,8 +100,7 @@ Finder _labelOf(String text) =>
 
 /// The smallest cover with the sound bar: the old minimum less the 44 the bar
 /// and its gaps take beyond the old gap of 20.
-const double _smallestCover =
-    NowPlayingCoverBox.minSide - (NowPlayingSoundBar.blockHeight - 20);
+const double _smallestCover = NowPlayingCoverBox.minSide;
 
 Finder _loopOf(String text) =>
     find.descendant(of: _labelOf(text), matching: find.byType(KMarqueeLoop));
@@ -208,6 +208,12 @@ TrackInfo _albumOnly(TrackInfo b) => TrackInfo(
 
 String _location(UiHost host) =>
     host.router!.routerDelegate.currentConfiguration.last.matchedLocation;
+
+/// [text] in the title row: the deck may name the same song.
+Finder _inTitleRow(String text) => find.descendant(
+  of: find.byType(NowPlayingTitleRow),
+  matching: find.text(text),
+);
 
 Offset _coverCentre(WidgetTester tester) =>
     tester.getCenter(find.byType(NowPlayingCover));
@@ -374,7 +380,7 @@ void main() {
     (const Size(360, 640), 1.0),
     (const Size(360, 640), 1.3),
     (const Size(320, 568), 1.3),
-    (const Size(390, 788), 1.3),
+    (const Size(360, 584), 1.3),
     (const Size(360, 640), 1.5),
   ]) {
     testWidgets('lays out without overflow at $size, text ×$scale', (
@@ -437,7 +443,7 @@ void main() {
       expect(_seeks(host), hasLength(1));
     });
 
-    for (final size in [_lowWindow, const Size(390, 788)]) {
+    for (final size in [_lowWindow, const Size(360, 560)]) {
       testWidgets(
         'a hold then straight up scrolls the page, no seek at $size',
         (tester) async {
@@ -485,12 +491,19 @@ void main() {
       );
     });
     await settleIo(tester);
-    expect(find.text('HeaderAlb'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(CustomScrollView),
+        matching: find.text('HeaderAlb'),
+      ),
+      findsNothing,
+    );
   });
 
+  // Only a card page has something to scroll over the pinned deck.
   for (final (mode, size) in const [
-    ('line', Size(390, 788)),
     ('card', Size(360, 584)),
+    ('low card', Size(640, 400)),
   ]) {
     testWidgets(
       'the cover scrolls with the $mode and a drag from a scrolled page goes '
@@ -559,7 +572,7 @@ void main() {
   testWidgets('at the top a swipe up on the cover scrolls the page', (
     tester,
   ) async {
-    await pumpPlayerPanel(tester, size: const Size(390, 788));
+    await pumpPlayerPanel(tester, size: const Size(360, 584));
     await openNowPlaying(tester);
     final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
         .position;
@@ -679,11 +692,11 @@ void main() {
     expect(find.byType(MobileNowPlaying), findsNothing);
   });
 
-  for (final (width, height, line) in [
-    (360.0, 900.0, true),
-    (390.0, 900.0, true),
-    (800.0, 900.0, true),
-    (360.0, 584.0, false),
+  for (final (width, height, line, side) in [
+    (360.0, 900.0, true, 296.0),
+    (390.0, 900.0, true, 326.0),
+    (800.0, 900.0, true, 411.0),
+    (360.0, 584.0, false, 191.0),
   ]) {
     testWidgets('layout order and sizes at ${width.toInt()} x '
         '${height.toInt()}', (tester) async {
@@ -696,7 +709,7 @@ void main() {
         y(find.byType(NowPlayingSeekSlot)),
         y(find.byType(KTimeRow)),
         y(find.byType(PlayPauseButton)),
-        y(find.byType(NowPlayingButtonRow)),
+        y(find.byType(NowPlayingDeck)),
         if (!line) y(find.byType(LyricsCard)),
       ];
       expect(order, [...order]..sort());
@@ -710,18 +723,14 @@ void main() {
             )
             .first,
       );
-      if (line) {
-        expect(cover.width, NowPlayingCoverBox.sideFor(width));
-      }
+      expect(cover.width, side);
       expect(cover.height, cover.width);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
-      expect(
-        tester.getSize(find.byType(NowPlayingButtonRow)).height,
-        nowPlayingButtonRowHeight,
-      );
+      expect(tester.getSize(find.byType(NowPlayingDeck)).height, 73);
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       // Band, time row (16 high) with the 8 of the format button under it,
-      // controls 72, the sound bar with its 8 above and below, button row.
+      // controls 72, the sound bar with its 8 above and below; the deck is
+      // pinned at the bottom.
       final seek = tester.getRect(find.byType(NowPlayingSeekSlot));
       final time = tester.getRect(find.byType(KTimeRow));
       final play = tester.getRect(find.byType(PlayPauseButton));
@@ -731,12 +740,9 @@ void main() {
       final bar = tester.getRect(find.byType(NowPlayingSoundBar));
       expect(bar.top, closeTo(play.bottom + NowPlayingSoundBar.gap, 0.001));
       expect(bar.height, closeTo(NowPlayingSoundBar.height, 0.001));
-      expect(
-        tester.getRect(find.byType(NowPlayingButtonRow)).top,
-        closeTo(play.bottom + NowPlayingSoundBar.blockHeight, 0.001),
-      );
-      // 12 outside the 24 column of the tiles on both sides.
-      final tiles = tester.getRect(find.byType(NowPlayingButtonRow));
+      expect(tester.getRect(find.byType(NowPlayingDeck)).bottom, height);
+      // 12 outside the 24 column of the page on both sides.
+      final tiles = tester.getRect(find.byType(NowPlayingSeekControls));
       expect(
         bar.left,
         closeTo(tiles.left - NowPlayingSoundBar.overhang, 0.001),
@@ -798,7 +804,7 @@ void main() {
         'next': at(find.byType(NextButton)),
         'shuffle': at(find.byType(ShuffleButton)),
         'repeat': at(find.byType(RepeatButton)),
-        'buttons': at(find.byType(NowPlayingButtonRow)),
+        'buttons': at(find.byType(NowPlayingDeck)),
         'lyrics': at(lyricsBlock()),
         'lyrics end': tester.getBottomLeft(lyricsBlock()),
       };
@@ -824,7 +830,13 @@ void main() {
           expect(_loopOf(long), findsOneWidget);
         }
         // The album is not on the page.
-        expect(find.text('A' * 200), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.text('A' * 200),
+          ),
+          findsNothing,
+        );
         final cases = <String, TrackInfo? Function(TrackInfo)>{
           'no info (track row gone)': (_) => null,
           'no artist, album or format': _bare,
@@ -843,7 +855,13 @@ void main() {
             _labelOf(_longTitle),
             shape == _full ? findsOneWidget : findsNothing,
           );
-          expect(find.text('Alb'), findsNothing);
+          expect(
+            find.descendant(
+              of: find.byType(CustomScrollView),
+              matching: find.text('Alb'),
+            ),
+            findsNothing,
+          );
           expect(positions(tester), full, reason: name);
         }
         expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
@@ -877,7 +895,7 @@ void main() {
           ('seek', NowPlayingSeekSlot),
           ('time row', KTimeRow),
           ('controls', NowPlayingSeekControls),
-          ('buttons', NowPlayingButtonRow),
+          ('buttons', NowPlayingDeck),
         ])
           name: tester.getRect(find.byType(type).first),
         'lyrics': tester.getRect(lyricsBlock()),
@@ -953,7 +971,7 @@ void main() {
     ) async {
       final info = _SwitchableInfo()..shape = _bare;
       await _open(tester, overrides: [info.override]);
-      final title = tester.getRect(find.text('Song'));
+      final title = tester.getRect(_inTitleRow('Song'));
       final rect = flightText(tester);
       // The flying text centres the title alone in this rect, so its y at
       // t = 0 is the page title's y.
@@ -970,8 +988,8 @@ void main() {
     ) async {
       final info = _SwitchableInfo()..shape = _artistOnly;
       await _open(tester, overrides: [info.override]);
-      final title = tester.getRect(find.text('Song'));
-      final artist = tester.getRect(find.text('Art'));
+      final title = tester.getRect(_inTitleRow('Song'));
+      final artist = tester.getRect(_inTitleRow('Art'));
       final rect = flightText(tester);
       expect(rect.top, closeTo(title.top, 0.5));
       expect(rect.bottom, closeTo(artist.bottom, 0.5));
@@ -985,13 +1003,16 @@ void main() {
       final info = _SwitchableInfo()..shape = _artistOnly;
       final host = await _open(tester, overrides: [info.override]);
       Rect block() => tester.getRect(
-        find.ancestor(of: find.text('Song'), matching: find.byType(KPressDim)),
+        find.ancestor(
+          of: _inTitleRow('Song'),
+          matching: find.byType(KPressDim),
+        ),
       );
       final two = block();
-      expect(two.top, closeTo(tester.getRect(find.text('Song')).top, 0.5));
+      expect(two.top, closeTo(tester.getRect(_inTitleRow('Song')).top, 0.5));
       // The row is as high as the ⋮ target, 0.8 more than the two lines.
       expect(two.height, 48);
-      expect(two.bottom, closeTo(tester.getRect(find.text('Art')).bottom, 1));
+      expect(two.bottom, closeTo(tester.getRect(_inTitleRow('Art')).bottom, 1));
       expect(find.byIcon(KIcons.artists), findsNothing);
       info.shape = _bare;
       host.container.invalidate(trackInfoProvider);
@@ -1046,12 +1067,7 @@ void main() {
       expect(alphaBefore, 1.0);
       expect(_effectiveOpacityOf(tester, titleText), 1.0);
 
-      final row = find.byType(NowPlayingButtonRow);
-      await tester.ensureVisible(row);
-      await tester.pump();
-      await tester.tap(
-        find.descendant(of: row, matching: find.byIcon(KIcons.queueMusic)),
-      );
+      await tester.tap(byQueueCard());
       await tester.pump();
       final panel = panelState(tester);
       final page = find.byType(MobileNowPlaying);
@@ -1254,33 +1270,51 @@ void main() {
     );
   });
 
-  testWidgets('button row: Sleep timer, Ask AI (soon), Playlist, Queue', (
+  testWidgets('the deck: Thông tin opens the song info, Bài tiếp the queue', (
     tester,
   ) async {
     await _open(tester);
-    final row = find.byType(NowPlayingButtonRow);
-    final icons = [
-      KIcons.sleepTimer,
-      KIcons.ai,
-      KIcons.playlistAdd,
-      KIcons.queueMusic,
-    ];
-    final xs = [
-      for (final icon in icons)
-        tester
-            .getCenter(find.descendant(of: row, matching: find.byIcon(icon)))
-            .dx,
-    ];
-    expect(xs, [...xs]..sort());
-    final tiles = find.descendant(of: row, matching: find.byType(KActionTile));
-    expect(tiles, findsNWidgets(4));
-    expect(
-      [
-        for (var i = 0; i < 4; i++)
-          tester.widget<KActionTile>(tiles.at(i)).onPressed == null,
-      ],
-      [false, true, false, false],
-    );
+    await tester.tap(byQueueCard());
+    await tester.pump();
+    await settlePanel(tester);
+    expect(panelState(tester).stage, 2);
+    await tester.binding.handlePopRoute();
+    await settlePanel(tester);
+    await tester.drag(find.byType(KBottomDeck), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(byQueueCard());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(SongInfoView), findsOneWidget);
+  });
+
+  testWidgets('playback ticks rebuild nothing in the deck', (tester) async {
+    final host = await _open(tester);
+    await _loadDuration(tester, host);
+    final deck = find.byType(NowPlayingDeck);
+    final inDeck = <Element>{
+      tester.element(deck),
+      ...find
+          .descendant(of: deck, matching: find.byWidgetPredicate((_) => true))
+          .evaluate(),
+    };
+    final rebuilt = <Element>[];
+    final before = debugOnRebuildDirtyWidget;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (inDeck.contains(element)) rebuilt.add(element);
+    };
+    try {
+      for (var ms = 1000; ms <= 3000; ms += 1000) {
+        await host.run(
+          tester,
+          () async => host.h.engine.tickPosition(Duration(milliseconds: ms)),
+        );
+        await tester.pump();
+      }
+    } finally {
+      debugOnRebuildDirtyWidget = before;
+    }
+    expect(rebuilt, isEmpty);
   });
 
   for (final (mode, size) in _modes) {
@@ -1444,23 +1478,13 @@ void main() {
       tester,
     ) async {
       await _open(tester, size: const Size(360, 584));
-      final viewport = tester.getSize(find.byType(NowPlayingScrollPage)).height;
-      // Measured from the real layout: title top to the button row's bottom.
-      final reserved =
-          tester.getRect(find.byType(NowPlayingButtonRow)).bottom -
-          tester.getRect(find.text('T0')).top;
-      final budget = viewport - 8 - 24 - reserved - 16;
-      final expected = budget.clamp(
-        _smallestCover,
-        NowPlayingCoverBox.sideFor(360),
-      );
-      expect(coverOf(tester).width, closeTo(expected, 1.5));
-      expect(coverOf(tester).width, lessThan(NowPlayingCoverBox.sideFor(360)));
+      // 584 - 8 - 24 - 288 (title to sound bar) - 73 (deck): a card page.
+      expect(coverOf(tester).width, 191);
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
       expect(
-        tester.getRect(find.byType(NowPlayingButtonRow)).bottom,
+        tester.getRect(find.byType(NowPlayingDeck)).bottom,
         lessThanOrEqualTo(584),
       );
     });
@@ -1473,10 +1497,7 @@ void main() {
       expect(coverOf(tester).width, _smallestCover);
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
-      expect(
-        tester.getSize(find.byType(NowPlayingButtonRow)).height,
-        nowPlayingButtonRowHeight,
-      );
+      expect(tester.getSize(find.byType(NowPlayingDeck)).height, 73);
       final before = tester.getTopLeft(find.byType(NowPlayingSeekSlot)).dy;
       await tester.drag(
         find.byType(NowPlayingScrollPage),
@@ -1535,7 +1556,7 @@ void main() {
   for (final (size, scale, synced) in [
     (const Size(320, 568), 2.0, false),
     (const Size(844, 390), 1.0, false),
-    (const Size(640, 304), 2.0, true),
+    (const Size(640, 288), 2.0, true),
   ]) {
     testWidgets('a screen reader finds the lyrics card below the fold at '
         '$size, text x$scale${synced ? ', synced lyrics' : ''}', (
@@ -1550,7 +1571,8 @@ void main() {
       );
       expect(find.text('First line'), synced ? findsOne : findsNothing);
       final card = tester.getRect(find.byType(LyricsCard));
-      expect(card.top, greaterThan(size.height));
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      expect(card.top, greaterThan(viewport.bottom));
       // Out of the reach a scroll view has by itself.
       if (scale == 2 && synced) {
         expect(card.top, greaterThan(size.height + 250));
@@ -1687,7 +1709,7 @@ void main() {
           final host = await open(tester, startMs, size: const Size(390, 900));
           expect(find.byType(NowPlayingLyricLine), findsOneWidget);
           expect(shown(), isFalse);
-          final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
+          final drawn = tester.getRect(find.byType(NowPlayingSoundBar));
           final g = await hold(tester, 150);
           await host.run(tester, () => change(host));
           await settleIo(tester);
@@ -1696,7 +1718,7 @@ void main() {
             await g.moveBy(Offset(0, dy));
             await tester.pump();
             expect(page(tester).pixels, 0);
-            expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
+            expect(tester.getRect(find.byType(NowPlayingSoundBar)), drawn);
           }
           await _release(tester, host, g);
           expect(page(tester).pixels, 0);
@@ -1715,14 +1737,14 @@ void main() {
           }
           final g = await hold(tester, dy);
           final pixels = page(tester).pixels;
-          final drawn = tester.getRect(find.byType(NowPlayingButtonRow));
+          final drawn = tester.getRect(find.byType(NowPlayingSoundBar));
           expect(page(tester).outOfRange, isTrue);
 
           await host.run(tester, () => change(host));
           await settleIo(tester);
           expect(shown(), isTrue);
           expect(page(tester).pixels, pixels);
-          expect(tester.getRect(find.byType(NowPlayingButtonRow)), drawn);
+          expect(tester.getRect(find.byType(NowPlayingSoundBar)), drawn);
           await _release(tester, host, g);
           expect(page(tester).outOfRange, isFalse);
         }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));

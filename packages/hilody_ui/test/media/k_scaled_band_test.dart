@@ -48,13 +48,14 @@ void main() {
               line: const SizedBox(),
               below: const SizedBox(height: 50),
               card: const SizedBox(),
+              deck: const SizedBox(),
+              deckHeight: 0,
             ),
           ),
         ),
       ),
     );
-    expect(budget, 500 - 8 - 24 - 300 - 16);
-    expect(budget, NowPlayingScrollPage.budgetFor(500, 300));
+    expect(budget, 500 - 8 - 24 - 300);
     expect(NowPlayingCoverBox.sideWithin(360, 100), NowPlayingCoverBox.minSide);
     expect(NowPlayingCoverBox.sideWithin(360, 1000), 296);
     expect(NowPlayingCoverBox.sideWithin(360, 250), 250);

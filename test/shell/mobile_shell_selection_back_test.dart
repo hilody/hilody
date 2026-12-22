@@ -115,9 +115,9 @@ void main() {
       expect(host.container.read(nowPlayingPanelProvider).open, isTrue);
       expect(find.byType(MobileNowPlaying), findsOneWidget);
 
-      await tester.ensureVisible(byQueueTile());
+      await tester.ensureVisible(byQueueCard());
       await tester.pump();
-      await tester.tap(byQueueTile());
+      await tester.tap(byQueueCard());
       await tester.pump();
       await _frames(tester);
       await settleIo(tester);

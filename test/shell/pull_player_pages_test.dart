@@ -162,13 +162,11 @@ void main() {
           ],
         );
         await openNowPlaying(t);
-        final ask = find.byWidgetPredicate(
-          (w) => w is KActionTile && w.icon == KIcons.ai,
-        );
+        final ask = find.text('Ask AI');
         Element? original;
         if (fromChat) {
-          await t.ensureVisible(ask);
-          await t.pump();
+          await t.tap(byIconButton('More').first);
+          await menuLoads(t, until: ask);
           await t.tap(ask);
           await _frames(t);
           original = t.element(_chat);
@@ -179,9 +177,9 @@ void main() {
           host.container.read(chatHostProvider).openQueue();
           await _frames(t);
         } else {
-          await t.ensureVisible(byQueueTile());
+          await t.ensureVisible(byQueueCard());
           await t.pump();
-          await t.tap(byQueueTile());
+          await t.tap(byQueueCard());
           await settlePanel(t);
           await settleIo(t);
         }
@@ -217,10 +215,10 @@ void main() {
           expect(find.byType(QueuePanel), findsNothing);
           expect(t.element(_chat), same(original));
         }
-        final behind = fromChat ? ask : find.byType(QueuePanel);
+        final behind = fromChat ? _headerMore : find.byType(QueuePanel);
         await pullPageAway(t, _chat, find.byType(ChatHeaderTitle), behind);
         expect(panelState(t).stage, fromChat ? 1 : 2);
-        final target = fromChat ? ask : find.byType(QueueRow).first;
+        final target = fromChat ? _headerMore : find.byType(QueueRow).first;
         expect(target.hitTestable(), findsOneWidget);
       },
     );

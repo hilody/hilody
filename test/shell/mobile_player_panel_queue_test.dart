@@ -6,7 +6,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:hilody/src/playback/ui/queue/queue_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 
 import '../playback/support/controller_harness.dart' show ctx;
@@ -21,9 +21,9 @@ import '../support/icon_button_finders.dart';
 import 'support/player_panel_harness.dart';
 
 Future<void> openQueue(WidgetTester tester) async {
-  await tester.ensureVisible(byQueueTile());
+  await tester.ensureVisible(byQueueCard());
   await tester.pump();
-  await tester.tap(byQueueTile());
+  await tester.tap(byQueueCard());
   await settlePanel(tester);
   await settleIo(tester);
   expect(panelState(tester).value, 2);
@@ -69,9 +69,9 @@ void main() {
   Future<void> tapTile(WidgetTester tester) async {
     await pumpPlayerPanel(tester);
     await openNowPlaying(tester);
-    await tester.ensureVisible(byQueueTile());
+    await tester.ensureVisible(byQueueCard());
     await tester.pump();
-    await tester.tap(byQueueTile());
+    await tester.tap(byQueueCard());
   }
 
   testWidgets('the tile starts the queue spring after the mount frame', (
@@ -195,9 +195,9 @@ void main() {
           if (entry == 'rest') {
             await openQueue(tester);
           } else if (entry == 'tile') {
-            await tester.ensureVisible(byQueueTile());
+            await tester.ensureVisible(byQueueCard());
             await tester.pump();
-            await tester.tap(byQueueTile());
+            await tester.tap(byQueueCard());
           } else {
             await tester.drag(find.byType(CoverSwiper), const Offset(0, -180));
           }
@@ -283,7 +283,7 @@ void main() {
       if (value > 1 && value < 2) sawQueueTravel = true;
       if (value <= 1) {
         final fade = find.ancestor(
-          of: find.byType(NowPlayingButtonRow),
+          of: find.byType(NowPlayingDeck),
           matching: find.byType(KPanelFade),
         );
         expect(
@@ -393,7 +393,7 @@ void main() {
       },
     );
   }
-  for (final size in [const Size(393, 817), const Size(360, 584)]) {
+  for (final size in [const Size(360, 584), const Size(360, 640)]) {
     testWidgets(
       'the page scrolls before a fresh upward swipe opens the queue at $size',
       (tester) async {

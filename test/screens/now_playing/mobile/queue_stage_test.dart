@@ -65,9 +65,9 @@ Future<UiHost> _openFromNowPlaying(
     ],
   );
   await openNowPlaying(tester);
-  await tester.ensureVisible(byQueueTile());
+  await tester.ensureVisible(byQueueCard());
   await tester.pump();
-  await tester.tap(byQueueTile());
+  await tester.tap(byQueueCard());
   await tester.pump();
   await _frames(tester);
   await settleIo(tester);
@@ -219,9 +219,9 @@ void main() {
     expect(_sheet, findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
 
-    await tester.ensureVisible(byQueueTile());
+    await tester.ensureVisible(byQueueCard());
     await tester.pump();
-    await tester.tap(byQueueTile());
+    await tester.tap(byQueueCard());
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
@@ -350,9 +350,9 @@ void main() {
           )
           .first,
     );
-    await tester.ensureVisible(byQueueTile());
+    await tester.ensureVisible(byQueueCard());
     await tester.pump();
-    await tester.tap(byQueueTile());
+    await tester.tap(byQueueCard());
     await tester.pump();
     await tester.pump(); // The spring takes its first tick after mounting.
     await tester.pump(const Duration(milliseconds: 200));
@@ -489,9 +489,9 @@ void main() {
       () => host.h.c.playTracks([host.h.tracks.first], context: ctx),
     );
     await openNowPlaying(tester);
-    await tester.ensureVisible(byQueueTile());
+    await tester.ensureVisible(byQueueCard());
     await tester.pump();
-    await tester.tap(byQueueTile());
+    await tester.tap(byQueueCard());
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
@@ -530,9 +530,9 @@ void main() {
     await tester.pump();
     await settleIo(tester);
     await openNowPlaying(tester);
-    await tester.ensureVisible(byQueueTile());
+    await tester.ensureVisible(byQueueCard());
     await tester.pump();
-    await tester.tap(byQueueTile());
+    await tester.tap(byQueueCard());
     await tester.pump();
     await _frames(tester);
     await settleIo(tester);
@@ -637,9 +637,9 @@ void main() {
     await openNowPlaying(tester);
     final scheme = Theme.of(tester.element(find.byType(MobileNowPlaying)))
         .colorScheme;
-    await tester.ensureVisible(byQueueTile());
+    await tester.ensureVisible(byQueueCard());
     await tester.pump();
-    await tester.tap(byQueueTile());
+    await tester.tap(byQueueCard());
     await tester.pump();
     final colours = await nextColours(tester, 40);
     await _frames(tester);
@@ -701,9 +701,9 @@ void main() {
       size: const Size(390, 844),
     );
     await openNowPlaying(tester);
-    await tester.ensureVisible(byQueueTile());
+    await tester.ensureVisible(byQueueCard());
     await tester.pump();
-    await tester.tap(byQueueTile());
+    await tester.tap(byQueueCard());
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     // The sheet is at its final place at once (the route animation is

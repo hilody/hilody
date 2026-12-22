@@ -5,7 +5,7 @@ import 'package:hilody/src/playback/ui/play_pause_button.dart';
 import 'package:hilody/src/playback/ui/transport_buttons.dart';
 import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -158,7 +158,7 @@ void main() {
       // even the faded children don't repaint when crossing v 0.75..1.
       final fadedChildren = <RenderObject>{
         tester.renderObject(find.byType(FavoriteButton)),
-        tester.renderObject(find.byType(NowPlayingButtonRow)),
+        tester.renderObject(find.byType(NowPlayingDeck)),
         tester.renderObject(find.byType(NowPlayingSeekSlot)),
       };
 

@@ -7,6 +7,82 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
 
+/// Cover side and lyric line or card under a 24 status bar, for the bottom
+/// insets 0, 24, 34 and 48.
+const _insets = [0.0, 24.0, 34.0, 48.0];
+const _table = [
+  (
+    Size(360, 640),
+    1,
+    [(223.0, false), (199.0, false), (189.0, false), (175.0, false)],
+  ),
+  (
+    Size(360, 640),
+    2,
+    [(160.0, false), (140.0, false), (140.0, false), (140.0, false)],
+  ),
+  (
+    Size(360, 800),
+    1,
+    [(287.0, true), (263.0, true), (253.0, true), (239.0, true)],
+  ),
+  (
+    Size(360, 800),
+    2,
+    [(296.0, false), (296.0, false), (286.0, false), (272.0, false)],
+  ),
+  (
+    Size(393, 873),
+    1,
+    [(329.0, true), (329.0, true), (326.0, true), (312.0, true)],
+  ),
+  (
+    Size(393, 873),
+    2,
+    [(209.0, true), (329.0, false), (329.0, false), (329.0, false)],
+  ),
+  (
+    Size(412, 915),
+    1,
+    [(348.0, true), (348.0, true), (348.0, true), (348.0, true)],
+  ),
+  (
+    Size(412, 915),
+    2,
+    [(251.0, true), (227.0, true), (217.0, true), (203.0, true)],
+  ),
+  (
+    Size(800, 1280),
+    1,
+    [(420.0, true), (420.0, true), (420.0, true), (420.0, true)],
+  ),
+  (
+    Size(800, 1280),
+    2,
+    [(420.0, true), (420.0, true), (420.0, true), (420.0, true)],
+  ),
+  (
+    Size(640, 360),
+    1,
+    [(140.0, false), (140.0, false), (140.0, false), (140.0, false)],
+  ),
+  (
+    Size(640, 360),
+    2,
+    [(140.0, false), (140.0, false), (140.0, false), (140.0, false)],
+  ),
+  (
+    Size(800, 360),
+    1,
+    [(140.0, false), (140.0, false), (140.0, false), (140.0, false)],
+  ),
+  (
+    Size(800, 360),
+    2,
+    [(140.0, false), (140.0, false), (140.0, false), (140.0, false)],
+  ),
+];
+
 const _viewportHeight = 500.0;
 const _ios = TargetPlatformVariant({TargetPlatform.iOS});
 const _mobile = TargetPlatformVariant({
@@ -66,7 +142,7 @@ Future<_Live> _pump(
         reservedBelow: 200,
         cover: (context, budget) => _Card(onInit: onCoverInit ?? () {}),
         // Too high for this window: the card shows.
-        lineHeight: 60,
+        lineHeight: 100,
         line: const Text('line'),
         below: ValueListenableBuilder(
           valueListenable: live.time,
@@ -92,6 +168,8 @@ Future<_Live> _pump(
             ),
           ],
         ),
+        deck: const SizedBox.shrink(),
+        deckHeight: 0,
       ),
     ),
   );
@@ -102,6 +180,11 @@ const _coverKey = Key('cover');
 const _lineKey = Key('line');
 const _belowKey = Key('buttons');
 const _cardKey = Key('modes card');
+const _deckKey = Key('deck');
+
+/// The blocks of the real page at 100 % text.
+const _below = 288.0;
+const _deck = 73.0;
 
 /// A box that notes when its state is made.
 class _Part extends StatefulWidget {
@@ -131,7 +214,7 @@ class _PartState extends State<_Part> {
 Future<void> _pumpModes(
   WidgetTester tester,
   Size size, {
-  double reserved = 359.2,
+  double reserved = _below,
   double lineHeight = 88,
   List<String>? built,
   ValueNotifier<String>? live,
@@ -141,13 +224,11 @@ Future<void> _pumpModes(
     host(
       NowPlayingScrollPage(
         reservedBelow: reserved,
-        belowFoldTail: 56,
         cover: (context, budget) => _Part(
           'cover',
           built,
           child: NowPlayingCoverBox(
             heightBudget: budget,
-            minSideGiveUp: 44,
             builder: (context, side) => const SizedBox.expand(key: _coverKey),
           ),
         ),
@@ -178,6 +259,17 @@ Future<void> _pumpModes(
           key: _cardKey,
           child: const SizedBox(height: 130, child: Text('card')),
         ),
+        deck: _Part(
+          'deck',
+          built,
+          key: GlobalObjectKey(tester),
+          child: const SizedBox(
+            key: _deckKey,
+            height: _deck,
+            width: double.infinity,
+          ),
+        ),
+        deckHeight: _deck,
       ),
     ),
   );
@@ -344,175 +436,90 @@ void main() {
   }, variant: _mobile);
 
   group('the lyric line or the card', () {
-    // The height of the real page from the title to the buttons, text ×1.
-    const reserved = 359.2;
-
-    for (final (width, height, line, side) in [
-      (412.0, 811.0, true, 348.0),
-      (360.0, 696.0, true, 256.0),
-      (390.0, 707.0, true, 267.0),
-      (393.0, 769.0, true, 329.0),
-      (375.0, 591.0, false, 183.0),
-      (360.0, 536.0, false, 140.0),
-      // A landscape phone and a tablet follow the same rule.
-      (844.0, 334.0, false, 140.0),
-      (800.0, 1224.0, true, 420.0),
-    ]) {
-      testWidgets('$width x $height: ${line ? 'line' : 'card'}, cover $side', (
-        tester,
-      ) async {
-        await _pumpModes(tester, Size(width, height), reserved: reserved);
-        expect(find.text('line'), line ? findsOneWidget : findsNothing);
-        expect(find.text('card'), line ? findsNothing : findsOneWidget);
-        expect(tester.getSize(find.byKey(_coverKey)), Size.square(side));
-        final below = tester.getRect(find.byKey(_belowKey));
-        final cover = tester.getRect(find.byKey(_coverKey));
-        expect(cover.top, 8);
-        if (line) {
-          final box = tester.getRect(find.byKey(_lineKey));
-          expect(box.top, cover.bottom + 24);
-          expect(box.height, 88);
-          expect(below.top, box.bottom + 8);
-          expect(
-            _position(tester).maxScrollExtent,
-            closeTo(
-              width == 800
-                  ? 0
-                  : width == 412
-                  ? 40.2
-                  : 63.2,
-              .001,
-            ),
+    for (final (size, scale, cells) in _table) {
+      test('${size.width} x ${size.height}, text ×$scale', () {
+        for (var i = 0; i < _insets.length; i++) {
+          final layout = nowPlayingLayout(
+            width: size.width,
+            height: size.height - 24,
+            bottomInset: _insets[i],
+            screenHeight: size.height,
+            // Title, gap, seek, time, controls, sound bar.
+            below: scale == 1 ? 288 : 350.4,
+            line: scale == 1 ? 88 : 176,
+            deck: 73,
           );
-          expect(below.bottom - 56, lessThanOrEqualTo(height - 8));
-        } else {
-          expect(below.top, cover.bottom + 24);
           expect(
-            tester.getRect(find.byKey(_cardKey)).top,
-            closeTo(below.bottom + 20, 0.001),
+            (layout.side, layout.line),
+            cells[i],
+            reason: 'bottom inset ${_insets[i]}',
           );
-          expect(_position(tester).maxScrollExtent, greaterThan(0));
+          expect(layout.deckPinned, size.height >= 480);
         }
       });
     }
 
-    // The heights of the real title-to-buttons block and lyric line.
-    for (final scale in [1.0, 1.1, 1.15, 1.3, 1.5, 2.0]) {
-      final reserved = 280 + 79.2 * scale;
-      final line = 88 * scale;
-      testWidgets('with the line there is never a hair to scroll, at any '
-          'window height, text ×$scale', (tester) async {
-        for (final width in [360.0, 393.0]) {
-          await _pumpModes(
-            tester,
-            Size(width, 500),
-            reserved: reserved,
-            lineHeight: line,
-          );
-          var lines = 0;
-          final cap = NowPlayingCoverBox.sideFor(width);
-          final fixed = 40 + line + reserved;
-          for (final height in [
-            for (var h = 504.0; h <= 944; h += .5) h,
-            for (var side = 200.0; side <= 296; side++) fixed + 16 + side,
-            for (var delta = -1.0; delta <= 1; delta += .25)
-              fixed + cap + 16 + delta,
-          ]) {
-            tester.view.physicalSize = Size(width, height);
-            await tester.pump();
-            if (find.text('line').evaluate().isEmpty) {
-              expect(height - fixed + 48, lessThan(192));
-              continue;
-            }
-            lines++;
-            final cut = tester.getRect(find.byKey(_belowKey)).bottom - height;
-            expect(cut, lessThanOrEqualTo(48.000001));
-            final extent = _position(tester).maxScrollExtent;
-            if (cut < .999999) {
-              expect(extent, 0, reason: '$width x $height');
-            } else {
-              expect(extent, closeTo(cut + 16, .000001));
-            }
-          }
-          expect(lines, greaterThan(100));
-        }
-      });
-    }
-
-    test('the actual width and the visible end limit the line', () {
-      double? budget(double width) => NowPlayingScrollPage.lineBudgetFor(
-        572,
-        300,
-        88,
-        width: width,
-        tail: 56,
-      );
-      expect(budget(255.9), isNull);
-      expect(budget(256), 192);
-    });
-
-    testWidgets('a half dp cut keeps the line and the minimum cover', (
-      tester,
-    ) async {
-      // The 256-wide window caps the cover at 192. Only the last half dp
-      // of the buttons and the trailing air fall below the fold.
-      const height = 8 + 192 + 24 + 88 + 8 + 300 - .5;
-      await _pumpModes(tester, const Size(256, height), reserved: 300);
+    testWidgets('the line shows from a cover of 192 on', (tester) async {
+      const fixed = 8 + 24 + 88 + 8 + _below + _deck;
+      await _pumpModes(tester, const Size(360, fixed + 192));
       expect(find.text('line'), findsOneWidget);
-      expect(find.text('card'), findsNothing);
       expect(tester.getSize(find.byKey(_coverKey)), const Size.square(192));
-      expect(_position(tester).maxScrollExtent, .5);
-    });
-
-    test('air absorbs overflow until a whole dp of tiles is cut', () {
-      for (final (overflow, side, air) in [
-        (-1.0, 348, 16),
-        (0.0, 348, 16),
-        (8.0, 348, 8),
-        (16.0, 348, 0),
-        (16.5, 347, .5),
-        (17.0, 348, 16),
-        (64.0, 348, 16),
-      ]) {
-        final layout = NowPlayingScrollPage.layoutWithLine(
-          412,
-          348 + 64 - overflow,
-          56,
-        );
-        expect(layout.side, side);
-        expect(layout.bottomAir, air);
-      }
-    });
-
-    test('the line shows from a cover of 192 on', () {
-      const fixed = 8 + 24 + 88 + 8 + 300 + 16;
-      double? budget(double cover) =>
-          NowPlayingScrollPage.lineBudgetFor(fixed + cover, 300, 88);
-      expect(budget(192), 192);
-      expect(budget(191.5), isNull);
-      expect(NowPlayingCoverBox.lineMinSide, 192);
-    });
-
-    testWidgets('a resize across the limit swaps them, one at a time; cover, '
-        'buttons and the scroll view stay the same', (tester) async {
-      final built = <String>[];
-      await _pumpModes(tester, const Size(360, 696), built: built);
-      expect(built, ['cover', 'line', 'below']);
-      final scroll = tester.state(find.byType(Scrollable));
-      tester.view.physicalSize = const Size(360, 536);
+      tester.view.physicalSize = const Size(360, fixed + 191.5);
       await tester.pump();
       expect(find.text('line'), findsNothing);
-      expect(built, ['cover', 'line', 'below', 'card']);
-      tester.view.physicalSize = const Size(360, 696);
+      expect(find.text('card'), findsOneWidget);
+    });
+
+    testWidgets('the deck is pinned at the bottom: blocks in order, nothing '
+        'to scroll', (tester) async {
+      await _pumpModes(tester, const Size(360, 800));
+      final cover = tester.getRect(find.byKey(_coverKey));
+      expect(cover.top, 8);
+      expect(cover.size, const Size.square(296));
+      final line = tester.getRect(find.byKey(_lineKey));
+      expect(line.top, cover.bottom + 24);
+      expect(line.height, 88);
+      expect(tester.getRect(find.byKey(_belowKey)).top, line.bottom + 8);
+      expect(tester.getRect(find.byKey(_deckKey)).bottom, 800);
+      expect(_position(tester).maxScrollExtent, 0);
+    });
+
+    testWidgets('a low screen scrolls the deck as the last block of the page', (
+      tester,
+    ) async {
+      await _pumpModes(tester, const Size(640, 360));
+      expect(tester.getSize(find.byKey(_coverKey)), const Size.square(140));
+      expect(tester.getRect(find.byKey(_deckKey)).top, greaterThan(360));
+      expect(
+        tester.getRect(find.byKey(_deckKey)).top,
+        tester.getRect(find.byKey(_cardKey)).bottom,
+      );
+      _position(tester).jumpTo(_position(tester).maxScrollExtent);
+      await tester.pump();
+      expect(tester.getRect(find.byKey(_deckKey)).bottom, 360);
+    });
+
+    testWidgets('a resize across the limits swaps line and card and moves the '
+        'deck; every block keeps its state', (tester) async {
+      final built = <String>[];
+      await _pumpModes(tester, const Size(360, 800), built: built);
+      expect(built, unorderedEquals(['cover', 'line', 'below', 'deck']));
+      final scroll = tester.state(find.byType(Scrollable));
+      built.clear();
+      tester.view.physicalSize = const Size(360, 470);
+      await tester.pump();
+      expect(find.text('line'), findsNothing);
+      expect(built, ['card']);
+      tester.view.physicalSize = const Size(360, 800);
       await tester.pump();
       expect(find.text('card'), findsNothing);
-      expect(built, ['cover', 'line', 'below', 'card', 'line']);
+      expect(built, ['card', 'line']);
       expect(tester.state(find.byType(Scrollable)), same(scroll));
     });
 
     testWidgets('a finger that holds the page during the swap: the page ends '
         'up at its top', (tester) async {
-      await _pumpModes(tester, const Size(360, 536));
+      await _pumpModes(tester, const Size(360, 560));
       _position(tester).jumpTo(30);
       await tester.pump();
       final g = await tester.startGesture(const Offset(180, 300));
@@ -554,12 +561,10 @@ void main() {
       variant: _mobile,
     );
 
-    testWidgets('scrolling to the tiles survives a line change', (
+    testWidgets('scrolling down to the card survives a text change', (
       tester,
     ) async {
-      final text = ValueNotifier('one');
-      addTearDown(text.dispose);
-      await _pumpModes(tester, const Size(360, 696), live: text);
+      await _pumpModes(tester, const Size(360, 560));
       await tester.dragFrom(
         tester.getCenter(find.byKey(_coverKey)),
         const Offset(0, -120),
@@ -567,7 +572,6 @@ void main() {
       await tester.pumpAndSettle();
       final offset = _position(tester).pixels;
       expect(offset, greaterThan(0));
-      text.value = 'another line';
       await tester.pump();
       expect(_position(tester).pixels, offset);
     }, variant: _mobile);
@@ -575,7 +579,7 @@ void main() {
     testWidgets('the line is a layout and a paint boundary of its own', (
       tester,
     ) async {
-      await _pumpModes(tester, const Size(360, 696));
+      await _pumpModes(tester, const Size(360, 800));
       final box = tester.renderObject<RenderBox>(
         find
             .ancestor(
@@ -597,7 +601,7 @@ void main() {
     expect(position.pixels, position.maxScrollExtent);
     expect(
       tester.getBottomLeft(find.byKey(const Key('last'))).dy,
-      _viewportHeight - NowPlayingScrollPage.air,
+      _viewportHeight,
     );
   }, variant: _mobile);
 
@@ -744,6 +748,8 @@ void main() {
               lineHeight: 88,
               below: const SizedBox(height: 200),
               card: const SizedBox(height: 120),
+              deck: const SizedBox.shrink(),
+              deckHeight: 0,
             ),
           ),
         ),

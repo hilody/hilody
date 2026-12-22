@@ -3,7 +3,6 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
@@ -29,9 +28,9 @@ void main() {
       addTearDown(brightness.dispose);
       final host = await pumpPlayerPanel(tester, brightness: brightness);
       await openNowPlaying(tester);
-      await tester.ensureVisible(byQueueTile());
+      await tester.ensureVisible(byQueueCard());
       await tester.pump();
-      await tester.tap(byQueueTile());
+      await tester.tap(byQueueCard());
       await settlePanel(tester);
       await settleIo(tester);
       final panel = panelState(tester);
@@ -302,16 +301,12 @@ void main() {
     },
   );
 
-  testWidgets('393x873: pull on cover, title block and tiles closes from top', (
+  testWidgets('393x873: pull on cover and title block closes from top', (
     tester,
   ) async {
     await pumpPlayerPanel(tester, size: const Size(393, 873));
 
-    for (final finder in [
-      find.byType(CoverSwiper),
-      find.text('T0'),
-      find.byType(NowPlayingButtonRow),
-    ]) {
+    for (final finder in [find.byType(CoverSwiper), find.text('T0')]) {
       await openNowPlaying(tester);
       final g = await tester.startGesture(tester.getCenter(finder.first));
       for (var i = 1; i <= 6; i++) {
@@ -331,7 +326,7 @@ void main() {
   testWidgets(
     'scrolled halfway, one drag down past top closes; next opening starts at top; swipe up at end opens the queue',
     (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(390, 788));
+      await pumpPlayerPanel(tester, size: const Size(360, 584));
       await openNowPlaying(tester);
 
       final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
@@ -342,7 +337,7 @@ void main() {
       page.jumpTo(page.maxScrollExtent);
       await tester.pump();
       await tester.dragFrom(
-        tester.getCenter(find.byType(CoverSwiper)),
+        const Offset(180, 300),
         const Offset(0, -150),
       );
       await settlePanel(tester);
@@ -526,7 +521,7 @@ void main() {
   testWidgets(
     'scrolled 40 dp: hard downward fling stays open, drag past top by commitDistance + 1 closes; at top: short fast fling closes',
     (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(390, 772));
+      await pumpPlayerPanel(tester, size: const Size(360, 584));
       await openNowPlaying(tester);
 
       ScrollPosition pagePos() =>

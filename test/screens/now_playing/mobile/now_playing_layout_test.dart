@@ -13,7 +13,7 @@ import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:hilody/src/playback/ui/play_pause_button.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -23,6 +23,7 @@ import '../../../lyrics/ui/lyrics_ui_host.dart' show plainLyrics, syncedLyrics;
 import '../../../lyrics/ui/translation/translation_ui_host.dart';
 import '../../../playback/support/ui_host.dart';
 import '../../../shell/support/player_panel_harness.dart';
+import '../../../support/icon_button_finders.dart';
 import '../../../support/async_settle.dart';
 import '../support/lyrics_block.dart';
 
@@ -87,38 +88,34 @@ ScrollPosition _page(WidgetTester tester) =>
 const _line = Size(390, 788);
 const _card = Size(360, 584);
 
-void _checkFold(WidgetTester tester, double bottom) {
-  final tiles = tester.getRect(find.byType(NowPlayingButtonRow));
+/// The line page fits over the pinned deck, which runs to the screen edge.
+void _checkFold(WidgetTester tester, double height, [double bottom = 0]) {
+  final deck = tester.getRect(find.byType(NowPlayingDeck));
+  expect(deck.bottom, height);
+  expect(deck.height, closeTo(73 + bottom, .001));
   expect(
     tester.getRect(find.byType(NowPlayingSoundBar)).bottom,
-    lessThanOrEqualTo(bottom),
+    lessThanOrEqualTo(deck.top + .000001),
   );
-  expect(tiles.top, lessThanOrEqualTo(bottom - 8 + .000001));
-  final cut = tiles.bottom - bottom;
-  final extent = _page(tester).maxScrollExtent;
-  if (cut < .999999) {
-    expect(extent, closeTo(0, .000001));
-  } else {
-    expect(extent, closeTo(cut + 16, .000001));
-  }
+  expect(_page(tester).maxScrollExtent, closeTo(0, .000001));
 }
 
 void main() {
   for (final (size, bars, scale, line, side) in [
     (const Size(412, 915), (24.0, 24.0), 1.0, true, 348.0),
-    (const Size(360, 800), (24.0, 24.0), 1.0, true, 296.0),
-    (const Size(390, 844), (47.0, 34.0), 1.0, true, 326.0),
-    (const Size(375, 667), (20.0, 0.0), 1.0, true, 223.0),
-    (const Size(360, 640), (24.0, 24.0), 1.0, false, 200.0),
+    (const Size(360, 800), (24.0, 24.0), 1.0, true, 263.0),
+    (const Size(390, 844), (47.0, 34.0), 1.0, true, 274.0),
+    (const Size(375, 667), (20.0, 0.0), 1.0, false, 254.0),
+    (const Size(360, 640), (24.0, 24.0), 1.0, false, 199.0),
     (const Size(393, 873), (24.0, 24.0), 1.0, true, 329.0),
-    (const Size(412, 915), (24.0, 24.0), 2.0, true, 292.0),
-    (const Size(393, 873), (24.0, 24.0), 2.0, true, 250.0),
-    (const Size(393, 873), (24.0, 13.5), 2.0, true, 261.0),
+    (const Size(412, 915), (24.0, 24.0), 2.0, true, 227.0),
+    (const Size(393, 873), (24.0, 24.0), 2.0, false, 329.0),
+    (const Size(393, 873), (24.0, 13.5), 2.0, true, 196.0),
     (const Size(360, 800), (24.0, 24.0), 2.0, false, 296.0),
     (const Size(360, 640), (24.0, 24.0), 2.0, false, 140.0),
     (const Size(600, 960), (24.0, 24.0), 1.0, true, 420.0),
     (const Size(800, 1280), (24.0, 24.0), 1.0, true, 420.0),
-    (const Size(900, 700), (0.0, 0.0), 1.0, true, 276.0),
+    (const Size(900, 700), (0.0, 0.0), 1.0, true, 211.0),
     (const Size(800, 360), (24.0, 0.0), 1.0, false, 140.0),
   ]) {
     testWidgets('${size.width} x ${size.height}, bars $bars, text ×$scale: '
@@ -133,45 +130,21 @@ void main() {
       expect(_cover(tester).width, closeTo(side, 1));
       expect(_cover(tester).height, closeTo(_cover(tester).width, 0.001));
       if (line) {
-        _checkFold(tester, size.height - bars.$2);
-        final page = _page(tester);
-        if (page.maxScrollExtent > 0) {
-          page.jumpTo(page.maxScrollExtent);
-          await tester.pump();
-          // The cover starts 8 under the top bar and scrolls with the page.
-          expect(
-            _cover(tester).top,
-            closeTo(bars.$1 + 8 - page.maxScrollExtent, 0.001),
-          );
-          page.jumpTo(0);
-          await tester.pump();
-        }
+        _checkFold(tester, size.height, bars.$2);
       } else {
         expect(_page(tester).maxScrollExtent, greaterThan(0));
       }
     });
   }
 
-  testWidgets('a body drag exposes the tiles, a cover swipe keeps the offset '
-      'and reopening starts at the top', (tester) async {
-    final semantics = tester.ensureSemantics();
+  testWidgets('a body drag scrolls to the card, a cover swipe keeps the '
+      'offset and reopening starts at the top', (tester) async {
     final host = await _open(
       tester,
-      size: const Size(360, 800),
+      size: const Size(360, 640),
       bars: (24, 24),
     );
-    final tiles = find.byType(KActionTile);
-    expect(
-      [for (var i = 0; i < 4; i++) tester.getSemantics(tiles.at(i)).label],
-      [
-        'Sleep timer',
-        'Ask AI · Coming soon',
-        'Add to playlist',
-        'Queue, song 1 of 6',
-      ],
-    );
-    semantics.dispose();
-    await tester.drag(find.byType(NowPlayingLyricLine), const Offset(0, -120));
+    await tester.drag(find.byType(NowPlayingCoverBox), const Offset(0, -120));
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(MobileNowPlaying), findsOneWidget);
     final offset = _page(tester).pixels;
@@ -225,32 +198,29 @@ void main() {
     for (final scale in [1.0, 1.1, 1.15, 1.3, 1.5, 2.0]) {
       // The scroll page's own test goes through every half dp; here the real
       // blocks must be as high as the page says they are.
-      testWidgets(
-        'the line leaves the sound bar and at least 8 of the tiles visible: $width wide, '
-        'text ×$scale',
-        (tester) async {
-          await _open(tester, size: Size(width, 560), textScale: scale);
-          var lines = 0;
-          var cards = 0;
-          // Steps of 10.5 end in .0 or .5; steps of 10.2 in every even tenth:
-          // leftovers with and without a fraction.
-          for (final step in [10.5, 10.2]) {
-            for (var height = 560.0; height <= 1000; height += step) {
-              tester.view.physicalSize = Size(width, height);
-              await tester.pump();
-              if (find.byType(NowPlayingLyricLine).evaluate().isEmpty) {
-                cards++;
-                continue;
-              }
-              lines++;
-              _checkFold(tester, height);
+      testWidgets('the line page fits over the deck: $width wide, '
+          'text ×$scale', (tester) async {
+        await _open(tester, size: Size(width, 560), textScale: scale);
+        var lines = 0;
+        var cards = 0;
+        // Steps of 10.5 end in .0 or .5; steps of 10.2 in every even tenth:
+        // leftovers with and without a fraction.
+        for (final step in [10.5, 10.2]) {
+          for (var height = 560.0; height <= 1000; height += step) {
+            tester.view.physicalSize = Size(width, height);
+            await tester.pump();
+            if (find.byType(NowPlayingLyricLine).evaluate().isEmpty) {
+              cards++;
+              continue;
             }
+            lines++;
+            _checkFold(tester, height);
           }
-          expect(lines, greaterThan(0));
-          expect(cards, greaterThan(0));
-          expect(tester.takeException(), isNull);
-        },
-      );
+        }
+        expect(lines, greaterThan(0));
+        expect(cards, greaterThan(0));
+        expect(tester.takeException(), isNull);
+      });
     }
   }
 
@@ -262,7 +232,7 @@ void main() {
           ('title', find.byType(KMarqueeText).first),
           ('seek', find.byType(NowPlayingSeekSlot)),
           ('controls', find.byType(PlayPauseButton)),
-          ('tiles', find.byType(NowPlayingButtonRow)),
+          ('tiles', find.byType(NowPlayingDeck)),
         ])
           name: tester.getRect(finder),
         'lyrics': mode == 'line'
@@ -337,22 +307,14 @@ void main() {
         });
       }
 
-      for (final scrolled in [false, true]) {
+      // The line page never scrolls.
+      for (final scrolled in [false, if (mode == 'card') true]) {
         testWidgets(
           'the queue flight returns to the cover, scrolled $scrolled',
           (tester) async {
-            await _open(
-              tester,
-              size: !scrolled && mode == 'line' ? const Size(390, 844) : size,
-            );
-            final row = find.byType(NowPlayingButtonRow);
+            await _open(tester, size: size);
             if (scrolled) {
-              await tester.ensureVisible(row);
-            } else {
-              await Scrollable.ensureVisible(
-                tester.element(row),
-                alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-              );
+              _page(tester).jumpTo(_page(tester).maxScrollExtent);
             }
             await tester.pump();
             expect(_page(tester).pixels, scrolled ? greaterThan(0) : isZero);
@@ -361,12 +323,7 @@ void main() {
                 .widget<MobileNowPlaying>(find.byType(MobileNowPlaying))
                 .flight;
             expect(flight.rectOf(FlightPiece.cover), cover);
-            await tester.tap(
-              find.descendant(
-                of: find.byType(NowPlayingButtonRow),
-                matching: find.byIcon(KIcons.queueMusic),
-              ),
-            );
+            await tester.tap(byQueueCard());
             await tester.pump();
             await tester.pump(const Duration(milliseconds: 600));
             expect(find.byType(QueueStage), findsOneWidget);

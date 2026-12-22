@@ -9,17 +9,8 @@ import '../../../../playback/state/playback_providers.dart';
 import '../../../../playback/state/playback_settings_providers.dart';
 import '../../../../playback/state/track_info_providers.dart';
 import '../../../../playback/ui/flight_source.dart';
-import '../../../../playback/ui/sound/now_playing_sound_bar.dart';
 import '../../../../playback/ui/track_cover.dart';
 import 'cover_swiper.dart';
-
-/// Gap between the controls and the tiles on a page without the sound bar.
-const double _gapWithoutBar = KSpace.x5;
-
-/// How much the cover may shrink below [NowPlayingCoverBox.minSide]: the sound
-/// bar and its gaps take this much more than the old gap between the controls
-/// and the tiles.
-const double _coverGiveUp = NowPlayingSoundBar.blockHeight - _gapWithoutBar;
 
 /// The page's cover: swipe to change track, and the piece that flies between
 /// player surfaces.
@@ -70,10 +61,8 @@ class NowPlayingCover extends ConsumerWidget {
         ref.read(playerControllerProvider).next();
       },
       heightBudget: heightBudget,
-      minSideGiveUp: _coverGiveUp,
       child: NowPlayingCoverBox(
         heightBudget: heightBudget,
-        minSideGiveUp: _coverGiveUp,
         wrapCover: (cover) => FlightPieceHost(
           source: flight,
           piece: FlightPiece.cover,

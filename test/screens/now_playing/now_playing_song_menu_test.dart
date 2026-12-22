@@ -209,14 +209,17 @@ void main() {
   testWidgets('More opens the song menu after scrolling back to the top', (
     tester,
   ) async {
-    await _pump(tester, size: const Size(360, 724), open: false);
+    await _pump(tester, size: const Size(360, 584), open: false);
     final more = byIconButton('More').first;
     final page = Scrollable.of(tester.element(more)).position;
     expect(page.maxScrollExtent, greaterThan(56));
     page.jumpTo(page.maxScrollExtent);
     await tester.pump();
     // Scroll back to the top without dragging past commitDistance.
-    await tester.dragFrom(const Offset(180, 300), const Offset(0, 90));
+    await tester.dragFrom(
+      const Offset(180, 300),
+      Offset(0, page.maxScrollExtent + kDragSlopDefault),
+    );
     await settlePanel(tester);
     await tester.pumpAndSettle();
     expect(page.pixels, 0);
@@ -998,6 +1001,36 @@ void main() {
       expect(find.text('Add to playlist…'), findsNothing);
       expect(find.text('Could not open the menu'), findsNothing);
     });
+  });
+
+  testWidgets('the timer row names what a running timer waits for', (
+    tester,
+  ) async {
+    final host = await _pump(tester);
+    for (final (state, label) in [
+      (runningTracks(), 'Sleep timer · 3 tracks left'),
+      (
+        runningEndOf(SleepTimerMode.endOfTrack),
+        'Sleep timer · end of this track',
+      ),
+      (
+        runningEndOf(SleepTimerMode.endOfAlbum),
+        'Sleep timer · end of this album',
+      ),
+      (
+        runningEndOf(SleepTimerMode.endOfQueue),
+        'Sleep timer · end of the queue',
+      ),
+      (
+        runningMinutes(remaining: const Duration(hours: 12)),
+        'Sleep timer · 12:00:00 left',
+      ),
+    ]) {
+      _timer(host).set(state);
+      await tester.pump();
+      expect(find.text(label), findsOneWidget);
+    }
+    await _finish(tester);
   });
 
   testWidgets('a ⋮ with a 48 target beside the heart opens the same menu', (

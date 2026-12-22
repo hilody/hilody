@@ -91,9 +91,9 @@ void main() {
         );
         await openNowPlaying(t);
         if (queue) {
-          await t.ensureVisible(byQueueTile());
+          await t.ensureVisible(byQueueCard());
           await t.pump();
-          await t.tap(byQueueTile());
+          await t.tap(byQueueCard());
           await t.pump();
           await settlePanel(t);
           await settleIo(t);

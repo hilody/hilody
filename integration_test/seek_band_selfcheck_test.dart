@@ -26,7 +26,7 @@ import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_track_column.d
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen_header.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_deck.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_controls.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
@@ -256,25 +256,35 @@ void main() {
         // The box spans the column; its height is the cover's side.
         final side = cover.height;
         final cap = NowPlayingCoverBox.sideFor(view.width);
-        final min = math.min(
-          NowPlayingCoverBox.minSide - (NowPlayingSoundBar.blockHeight - 20),
-          cap,
-        );
+        final min = math.min(NowPlayingCoverBox.minSide, cap);
         check(
           side >= min - 0.5 && side <= cap + 0.5,
           '$label: cover ${f1(side)} outside ${f1(min)}..${f1(cap)}',
         );
-        // The line keeps the sound bar and the start of the tiles visible.
+        // The line page keeps the sound bar over the pinned deck.
         final line = find.descendant(
           of: scope,
           matching: find.byType(NowPlayingLyricLine),
         );
         final hasLine = line.evaluate().isNotEmpty;
         sb2.write(' lyrics=${hasLine ? 'line' : 'card'}');
-        final row = find.descendant(
+        final deck = find.descendant(
           of: scope,
-          matching: find.byType(NowPlayingButtonRow),
+          matching: find.byType(NowPlayingDeck),
         );
+        check(deck.evaluate().isNotEmpty, '$label: no deck on the page');
+        if (deck.evaluate().isNotEmpty) {
+          final rect = tester.getRect(deck.first);
+          sb2.write(' deck=${f1(rect.top)}..${f1(rect.bottom)}');
+          // A screen under 480 high scrolls the deck with the page.
+          if (view.height >= 480) {
+            check(
+              (rect.bottom - view.height).abs() < 0.5,
+              '$label: the deck ends at ${f1(rect.bottom)}, not at the '
+              'screen edge ${f1(view.height)}',
+            );
+          }
+        }
         if (hasLine) {
           final bar = find.descendant(
             of: scope,
@@ -282,24 +292,13 @@ void main() {
           );
           check(
             side >= math.min(NowPlayingCoverBox.lineMinSide, cap) &&
-                (extent == 0 ||
-                    (bar.evaluate().isNotEmpty &&
-                        row.evaluate().isNotEmpty &&
-                        tester.getRect(bar.first).bottom <= view.height &&
-                        tester.getRect(row.first).top <= view.height - 8)),
+                bar.evaluate().isNotEmpty &&
+                deck.evaluate().isNotEmpty &&
+                (view.height < 480 ||
+                    tester.getRect(bar.first).bottom <=
+                        tester.getRect(deck.first).top + 0.5),
             '$label: lyric line with cover ${f1(side)}, scrolls by $extent',
           );
-        }
-        if (row.evaluate().isNotEmpty) {
-          final bottom = tester.getRect(row.first).bottom;
-          sb2.write(' buttonRowBottom=${f1(bottom)}');
-          if (!hasLine && side > min + 0.5) {
-            check(
-              bottom <= view.height + 0.5,
-              '$label: cover ${f1(side)} above its minimum but the button '
-              'row ends at ${f1(bottom)} > ${f1(view.height)}',
-            );
-          }
         }
         debugPrint(
           '$_p geo $label: coverSide=${f1(side)} cap=${f1(cap)} '

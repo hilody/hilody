@@ -22,13 +22,13 @@ import '../now_playing_song_menu.dart';
 import '../now_playing_seek_controls.dart';
 import '../now_playing_seek_slot.dart';
 import 'lyrics_block_hold.dart';
-import 'now_playing_button_row.dart';
 import 'now_playing_controls.dart';
 import 'now_playing_cover.dart';
+import 'now_playing_deck.dart';
 import 'now_playing_title_row.dart';
 import 'queue_strip.dart' show nowPlayingFlightLook;
 
-/// Gaps of the block from the title to the button row, named once so the
+/// Gaps of the block from the title to the sound bar, named once so the
 /// column and the height reserved for the cover read the same numbers.
 const double _titleSeekGap = KSpace.x2;
 
@@ -39,19 +39,17 @@ double _seekControlsHeight(BuildContext context) =>
     nowPlayingTimeBlockHeight(context) +
     nowPlayingControlsHeight;
 
-/// Height from the title to the end of the button row: title block, seek
-/// block, the sound bar with its gaps, button row.
+/// Height from the title to the end of the sound bar: title block, seek
+/// block, the sound bar with its gaps.
 double _reservedBelow(BuildContext context) =>
     NowPlayingTitleRow.heightFor(context) +
     _titleSeekGap +
     _seekControlsHeight(context) +
-    NowPlayingSoundBar.blockHeight +
-    nowPlayingButtonRowHeight;
+    NowPlayingSoundBar.blockHeight;
 
-/// The mobile Now Playing page: cover, the line being sung, title,
-/// seek, controls, the sound bar and the button row, on the cover's tint.
-/// The button row can scroll into view. Where the line has no room,
-/// the lyrics card stands under the buttons
+/// The mobile Now Playing page: cover, the line being sung, title, seek,
+/// controls and the sound bar over the bottom deck, on the cover's tint.
+/// Where the line has no room, the lyrics card stands under the sound bar
 /// ([NowPlayingScrollPage] decides). It never watches the whole now-playing
 /// value, only narrow selects.
 class MobileNowPlaying extends ConsumerStatefulWidget {
@@ -68,7 +66,7 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
 
   final VoidCallback onClose;
 
-  /// The Queue button; null leaves it inert.
+  /// Opens the queue from the deck; null leaves it inert.
   final VoidCallback? onQueue;
 
   /// The lyric line or card: opens the lyrics screen; null leaves it inert.
@@ -97,6 +95,9 @@ class MobileNowPlaying extends ConsumerStatefulWidget {
 
 class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     with LyricsBlockHold {
+  /// Keeps the deck's page when it moves between pinned and scrolled.
+  final _deckKey = GlobalKey();
+
   @override
   ValueListenable<bool>? settledOf(MobileNowPlaying widget) => widget.settled;
 
@@ -114,6 +115,11 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     void openMenu() => unawaited(
       openNowPlayingSongMenu(context, closeNowPlaying: widget.onClose),
     );
+    final openInfo = info == null
+        ? null
+        : () => unawaited(
+            openSongInfo(context, info, beforeNavigate: widget.onClose),
+          );
     return CoverTintBackground(
       palette: tint.palette,
       loading: tint.loading,
@@ -123,17 +129,16 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
         // not resize it (the cover would shrink and the line turn into the
         // card behind the scrim).
         resizeToAvoidBottomInset: false,
-        // The bottom bar stays counted while a keyboard covers it (the
-        // insets then replace `padding.bottom`), so the cover keeps its size.
+        // The deck runs under the bottom bar; the page counts it once, from
+        // `viewPadding`, which a keyboard does not take away.
         body: SafeArea(
-          maintainBottomViewPadding: true,
+          bottom: false,
           child: holdPointers(
             child: _wrapBody(
               NowPlayingScrollPage(
                 controller: widget.scrollController,
                 lineHidden: lineHidden,
                 reservedBelow: _reservedBelow(context),
-                belowFoldTail: nowPlayingButtonRowHeight,
                 cover: (context, budget) => _CoverHandle(
                   onClose: widget.onClose,
                   child: NowPlayingCover(
@@ -170,15 +175,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                             artist: info?.artist,
                             trackId: trackId,
                             onMore: openMenu,
-                            onTap: info == null
-                                ? null
-                                : () => unawaited(
-                                    openSongInfo(
-                                      context,
-                                      info,
-                                      beforeNavigate: widget.onClose,
-                                    ),
-                                  ),
+                            onTap: openInfo,
                           ),
                           const SizedBox(height: _titleSeekGap),
                           // A fixed size: the bar and the time lay out again
@@ -214,7 +211,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                       ),
                     ),
                     const SizedBox(height: NowPlayingSoundBar.gap),
-                    // Reaches past the column of the tiles on both sides.
+                    // Reaches past the column of the page on both sides.
                     const Padding(
                       padding: EdgeInsets.symmetric(
                         horizontal: KSpace.x6 - NowPlayingSoundBar.overhang,
@@ -222,14 +219,21 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                       child: NowPlayingSoundBar(),
                     ),
                     const SizedBox(height: NowPlayingSoundBar.gap),
-                    _Padded(
-                      child: KPanelFade(
-                        progress: widget.panelProgress,
-                        fadeInStart: KPanelFeel.tilesFadeInStart,
-                        child: NowPlayingButtonRow(onQueue: widget.onQueue),
-                      ),
-                    ),
                   ],
+                ),
+                deckHeight: KBottomDeck.heightOf(
+                  scaler: MediaQuery.textScalerOf(context),
+                  text: Theme.of(context).textTheme,
+                  bottomInset: 0,
+                ),
+                deck: KPanelFade(
+                  key: _deckKey,
+                  progress: widget.panelProgress,
+                  fadeInStart: KPanelFeel.tilesFadeInStart,
+                  child: NowPlayingDeck(
+                    onQueue: widget.onQueue ?? () {},
+                    onInfo: () => openInfo?.call(),
+                  ),
                 ),
               ),
             ),

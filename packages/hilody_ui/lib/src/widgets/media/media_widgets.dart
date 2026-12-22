@@ -8,8 +8,6 @@ export 'k_blurred_cover_background.dart';
 export 'page_ground.dart' show KPageGround;
 export 'readable_gradient_stops.dart'
     show maxGradientStops, readableGradientStops;
-export 'k_action_tile.dart';
-export 'k_action_tile_row.dart';
 export 'k_bottom_deck.dart';
 export 'k_count_stepper.dart';
 export 'k_lyrics_metrics.dart';

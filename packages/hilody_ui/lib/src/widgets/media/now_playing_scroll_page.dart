@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:material_ui/material_ui.dart';
@@ -7,16 +9,58 @@ import '../../tokens/k_space.dart';
 import '../pull/k_pull_scope.dart';
 import 'now_playing_cover_box.dart';
 
-/// The scrolling body of the mobile Now Playing page: the header, cover and
-/// the rest. The cover is the only flexible piece: it takes the height that
-/// the viewport leaves after the fixed blocks, between
-/// [NowPlayingCoverBox.minSide] (less what the page gives up) and its cap.
-///
-/// With the [line] under the cover, the page scrolls only when the button
-/// row is cut. If the cover cannot keep [NowPlayingCoverBox.lineMinSide],
-/// the [card] goes below the buttons instead, reached by scrolling.
-/// Only the visible mode is built. Reading the viewport
-/// height to size a layout is allowed only in this package.
+/// A window lower than this has no room to pin the deck.
+const double _pinnedMinHeight = 480;
+
+/// How the phone Now Playing page is laid out: the cover's side, whether the
+/// lyric line stands under it (else the card further down) and whether the
+/// deck is pinned at the bottom (else it is the last block of the scrolled
+/// page).
+typedef NowPlayingLayout = ({double side, bool line, bool deckPinned});
+
+/// [width] and [height] are the page's, under the top bar; [bottomInset] is
+/// the bottom bar, counted here and nowhere else; [screenHeight] is the
+/// window's. [below] (title to sound bar), [line] and [deck] (without the
+/// bottom bar) are the fixed blocks at the current text size.
+NowPlayingLayout nowPlayingLayout({
+  required double width,
+  required double height,
+  required double bottomInset,
+  required double screenHeight,
+  required double below,
+  required double line,
+  required double deck,
+}) {
+  // A sum of scaled heights may land a hair under a whole dp.
+  const hair = 1e-6;
+  final rest =
+      height -
+      bottomInset -
+      NowPlayingScrollPage.topGap -
+      NowPlayingScrollPage.coverGap -
+      below -
+      deck +
+      hair;
+  final pinned = screenHeight >= _pinnedMinHeight;
+  final withLine = math.min(
+    (rest - line - NowPlayingScrollPage.lineGap).floorToDouble(),
+    NowPlayingCoverBox.sideFor(width),
+  );
+  if (withLine >= NowPlayingCoverBox.lineMinSide) {
+    return (side: withLine, line: true, deckPinned: pinned);
+  }
+  return (
+    side: NowPlayingCoverBox.sideWithin(width, rest),
+    line: false,
+    deckPinned: pinned,
+  );
+}
+
+/// The mobile Now Playing page: a scrolled column of cover, lyric line and the
+/// rest, over a deck pinned at the bottom. The cover is the only flexible
+/// piece; [nowPlayingLayout] decides its side, the line or the card, and where
+/// the deck goes. Only the chosen lyric block is built. Reading the viewport
+/// size to lay out is allowed only in this package.
 ///
 /// A sliver viewport, not a [SingleChildScrollView]: that one moves an offset
 /// outside the scroll range back to the edge whenever it lays out, so on iOS
@@ -27,35 +71,22 @@ class NowPlayingScrollPage extends StatelessWidget {
   const NowPlayingScrollPage({
     super.key,
     this.controller,
-    this.header,
     required this.reservedBelow,
-    this.belowFoldTail = 0,
     required this.cover,
     this.lineHidden = false,
     required this.line,
     required this.lineHeight,
     required this.below,
     required this.card,
+    required this.deck,
+    required this.deckHeight,
   });
 
   /// Scroll controller for the page; null uses the primary controller.
   final ScrollController? controller;
 
-  /// Scrolls above the cover. Its height still counts against the first
-  /// screen even after the header has scrolled out of view.
-  final PreferredSizeWidget? header;
-
-  /// Height at the end of [below] allowed to cross the fold. Keep at least
-  /// [foldPeek] visible so the user can discover the rest.
-  final double belowFoldTail;
-  static const double foldPeek = KSpace.x2;
-
-  static double _allowance(double tail) =>
-      tail == 0 ? 0 : air + (tail - foldPeek).clamp(0.0, tail);
-
-  /// Gap above the cover, and air kept under the last block.
+  /// Gap above the cover.
   static const double topGap = KSpace.x2;
-  static const double air = KSpace.x4;
 
   /// Gap between the cover and what follows it.
   static const double coverGap = KSpace.x6;
@@ -66,7 +97,7 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// Gap between [below] and [card].
   static const double cardGap = KSpace.x5;
 
-  /// Height of [below] (title to button row).
+  /// Height of [below].
   final double reservedBelow;
 
   /// The cover, given the height it may take (feed it to
@@ -105,11 +136,16 @@ class NowPlayingScrollPage extends StatelessWidget {
         },
       );
 
-  /// From the title to the button row, [reservedBelow] high.
+  /// From the title to the sound bar, [reservedBelow] high.
   final Widget below;
 
   /// The lyrics card, where there is no room for the [line].
   final Widget card;
+
+  /// The bottom deck, [deckHeight] high without the bottom bar, which it pads
+  /// itself. Give it a [GlobalKey]: it moves between pinned and scrolled.
+  final Widget deck;
+  final double deckHeight;
 
   /// How far outside the viewport the page stays in the semantics tree, so a
   /// screen reader reaches the card. The default (250) loses it in landscape
@@ -120,68 +156,20 @@ class NowPlayingScrollPage extends StatelessWidget {
   /// whatever this is.
   static const _semanticsReach = ScrollCacheExtent.pixels(2000);
 
-  /// Height left for the cover in a viewport [viewportHeight] high, without
-  /// the lyric line.
-  static double budgetFor(double viewportHeight, double reservedBelow) =>
-      viewportHeight - topGap - coverGap - reservedBelow - air;
-
-  /// The same with a lyric line [lineHeight] high, or null where the cover
-  /// would get too small and the card takes its place.
-  static double? lineBudgetFor(
-    double viewportHeight,
-    double reservedBelow,
-    double lineHeight, {
-    double width = double.infinity,
-    double tail = 0,
-  }) {
-    final budget =
-        budgetFor(viewportHeight, reservedBelow) -
-        lineHeight -
-        lineGap +
-        _allowance(tail);
-    final side = NowPlayingCoverBox.sideWithin(width, budget);
-    return side >= NowPlayingCoverBox.lineMinSide ? budget : null;
-  }
-
-  /// For a cut under one dp, give up one dp of cover if possible.
-  /// At the minimum cover size, scroll only the cut after spending all air.
-  static ({double side, double bottomAir}) layoutWithLine(
-    double width,
-    double budget,
-    double tail,
-  ) {
-    var side = NowPlayingCoverBox.sideWithin(width, budget);
-    var overflow = side - budget + _allowance(tail);
-    if (overflow > air && overflow < air + 1) {
-      if (side - 1 < NowPlayingCoverBox.lineMinSide) {
-        return (side: side, bottomAir: 0);
-      }
-      side--;
-      overflow--;
-    }
-    return (
-      side: side,
-      bottomAir: overflow > air ? air : (air - overflow).clamp(0.0, air),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final headerHeight = header?.preferredSize.height ?? 0;
-      final height = box.maxHeight - headerHeight;
-      final withLine = lineBudgetFor(
-        height,
-        reservedBelow,
-        lineHeight,
+      final layout = nowPlayingLayout(
         width: box.maxWidth,
-        tail: belowFoldTail,
+        height: box.maxHeight,
+        bottomInset: MediaQuery.viewPaddingOf(context).bottom,
+        screenHeight: MediaQuery.sizeOf(context).height,
+        below: reservedBelow,
+        line: lineHeight,
+        deck: deckHeight,
       );
-      final layout = withLine == null
-          ? null
-          : layoutWithLine(box.maxWidth, withLine, belowFoldTail);
       final hasScope = KPullScope.maybeOf(context) != null;
-      final scrollView = CustomScrollView(
+      Widget scrollView = CustomScrollView(
         controller: controller,
         // With a pull scope the list always accepts drags so fitting pages can
         // hand downward pulls over. Without one, keep the platform physics as
@@ -194,15 +182,10 @@ class NowPlayingScrollPage extends StatelessWidget {
           SliverToBoxAdapter(
             child: Column(
               children: [
-                if (header != null)
-                  SizedBox(height: headerHeight, child: header),
                 const SizedBox(height: topGap),
-                cover(
-                  context,
-                  layout?.side ?? budgetFor(height, reservedBelow),
-                ),
+                cover(context, layout.side),
                 const SizedBox(height: coverGap),
-                if (withLine != null)
+                if (layout.line)
                   _lyrics(
                     context,
                     Column(
@@ -220,7 +203,7 @@ class NowPlayingScrollPage extends StatelessWidget {
                 // The key keeps its state when the line gives way to the card
                 // or comes back.
                 KeyedSubtree(key: const ValueKey('below'), child: below),
-                if (withLine == null)
+                if (!layout.line)
                   _lyrics(
                     context,
                     Column(
@@ -230,19 +213,26 @@ class NowPlayingScrollPage extends StatelessWidget {
                       ],
                     ),
                   ),
-                SizedBox(height: layout?.bottomAir ?? air),
+                if (!layout.deckPinned) deck,
               ],
             ),
           ),
         ],
       );
-      if (!hasScope) return scrollView;
-      final behavior = ScrollConfiguration.of(context);
-      return ScrollConfiguration(
-        behavior: behavior.copyWith(
-          dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
-        ),
-        child: scrollView,
+      if (hasScope) {
+        final behavior = ScrollConfiguration.of(context);
+        scrollView = ScrollConfiguration(
+          behavior: behavior.copyWith(
+            dragDevices: {...behavior.dragDevices, PointerDeviceKind.mouse},
+          ),
+          child: scrollView,
+        );
+      }
+      return Column(
+        children: [
+          Expanded(child: scrollView),
+          if (layout.deckPinned) deck,
+        ],
       );
     },
   );
