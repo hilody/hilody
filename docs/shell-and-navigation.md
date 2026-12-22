@@ -47,8 +47,10 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   `playerControllerProvider` during `build`. `AppShell.initState` schedules one
   post-frame callback to read `playerControllerProvider`, attach
   `playerPhaseProvider`, listen to `playingCoverColorsProvider` via
-  `ref.listenManual` for `syncAppCoverSeed`, and start `PlaybackNoticeListener`
-  in the same callback so no startup notice is lost.
+  `ref.listenManual` for `syncAppCoverSeed` and to `systemAccentProvider` for
+  `syncAppWallpaperSeed` (the first read opens a platform channel or D-Bus), and
+  start `PlaybackNoticeListener` in the same callback so no startup notice is
+  lost.
 - **Mobile shell (`mobile_shell.dart`, `mobile_dock.dart`, `mobile_push_layout.dart`):**
   - `MobileDock` sits in `Scaffold.bottomNavigationBar` (`extendBody: true`),
     stacking selection slot, `MiniPlayer`, and `KBottomBar` with keyed children
@@ -135,23 +137,37 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
 
 ## Cover theming, tint, and Android edge-to-edge
 
-- **Cover colors to app theme (`cover_providers.dart`, `playing_cover_colors.dart`, `app_cover_seed.dart`, `lib/src/router/ui/app_theme_provider.dart`):**
-  `playingCoverColorsProvider` watches playing track -> `trackInfoProvider` ->
-  `TrackArt.of(info)` (local `coverColorsProvider` first, else
-  `remoteCoverColorsProvider` urgent), emitting `Pending`, `Found(CoverColors)`,
-  or `None`. `AppShell` calls `syncAppCoverSeed` to write `Found.colors.seed`
-  to `appCoverSeedProvider` (`app.coverSeed`, clearing on `None`, ignoring
-  `Pending`). `HilodyApp` reads `appThemeProvider(brightness)` (family per
-  brightness so cover swaps build one `ColorScheme`, synchronous on launch from
-  `appCoverSeedProvider`, fallback `hilodySeed`, zero theme/button animation
-  durations). Dark `app.pure_black` sets only base `surface`/scaffold/canvas to
-  black while keeping tinted containers.
+- **App colour source to app theme (`app_color_settings.dart`, `app_cover_seed.dart`, `app_wallpaper_seed.dart`, `lib/src/router/ui/app_theme_provider.dart`):**
+  `app.color_source` picks the playing cover (default), the system wallpaper
+  colour, or custom colours (optionally a separate dark one).
+  `resolvedAppSeedProvider(brightness)` turns it into the seed, reading only the
+  settings store and watching only the source in use, so a launch is themed at
+  the first frame and a track change does not rebuild the theme on wallpaper or
+  custom. No stored colour falls back to `hilodySeedArgb`.
+  - Cover: `playingCoverColorsProvider` watches playing track ->
+    `trackInfoProvider` -> `TrackArt.of(info)` (local `coverColorsProvider`
+    first, else `remoteCoverColorsProvider` urgent), emitting `Pending`,
+    `Found(CoverColors)`, or `None` (`cover_providers.dart`,
+    `playing_cover_colors.dart`). `AppShell` calls `syncAppCoverSeed` to write
+    `Found.colors.seed` to `app.coverSeed` (clearing on `None`, ignoring
+    `Pending`), whatever the source in use.
+  - Wallpaper: `AppShell` calls `syncAppWallpaperSeed` to write the accent to
+    `app.wallpaperSeed` (clearing when unavailable, ignoring pending).
+    `HilodyApp` re-probes on resume, only if the source is already open
+    ([platform.md](platform.md)).
+  - `HilodyApp` reads `appThemeProvider(brightness)` (family per brightness, so
+    a seed change builds one `ColorScheme`; zero theme/button animation
+    durations). Dark `app.pure_black` sets only base
+    `surface`/scaffold/canvas to black while keeping tinted containers.
 - **Cover tint (`CoverTintBackground` in `packages/hilody_ui/lib/src/widgets/media/`):**
   paints a contrast-checked diagonal gradient (<= 4 stops via
   `readableGradientStops`, 4.5:1 against `onSurface`/`onSurfaceVariant`) and
   exposes `KPageGround` so `KStickyBarSliver` continues the tint seamlessly.
-  Used by Now Playing, mobile queue strip, detail pages (`KPageBleed`), and
-  desktop `PlayerBar` (`playerBarTintStrength`). Mobile `MiniPlayer` is untinted.
+  Used by Now Playing, lyrics screen, mobile queue strip, detail pages
+  (`KPageBleed`), and desktop `PlayerBar` (`playerBarTintStrength`). Mobile
+  `MiniPlayer` is untinted. The player surfaces (all but detail pages) take
+  their tint from `watchNowPlayingTint` (`app_color_tint.dart`): the cover
+  palette on the cover source, else the theme's `primary`/`tertiary`.
 - **Track art and misses (`lib/src/media/domain/track_art.dart`, `cover_providers.dart`):**
   song surfaces pass `TrackArt.of(info)` to `TrackCover` (local cover wins;
   remote covers load via `remoteCoverProvider`). Missing local covers report to
@@ -246,7 +262,8 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
   (`AppEdition.free` default, overridden by Pro), audio permission alert,
   plugin attention dot (`pluginAlertsProvider`/`updatesProvider`), and
   `watchPluginRestore(ref)` (`lib/src/screens/plugins/common/restore_trigger.dart`).
-- **Appearance (`appearance_settings_page.dart`):** `ThemeLanguageRows`, pure
+- **Appearance (`appearance_settings_page.dart`):** `ThemeLanguageRows`,
+  `AppColorRow` (colour source picker), pure
   black (hidden in Light), motion toggle, fonts (`/settings/appearance/fonts`,
   `docs/fonts.md`), text scale (`textScaleSteps`), seek bar
   (`/settings/appearance/seek-bar`, [seek-bar.md](seek-bar.md)), desktop
@@ -264,12 +281,15 @@ routes). Related: [ARCHITECTURE.md](../ARCHITECTURE.md),
 ## Settings keys
 
 Declared in `appearance_settings.dart`, `display_settings.dart`,
-`app_cover_seed.dart`, and `right_panel.dart` (`library.number_style` in
+`app_cover_seed.dart`, `app_color_settings.dart`, `app_wallpaper_seed.dart`,
+and `right_panel.dart` (`library.number_style` in
 `display_settings.dart`: `docs/library.md`):
 
 | Key | Setting / Provider | Default / rules |
 |---|---|---|
 | `app.coverSeed` | `appCoverSeedSetting` / `appCoverSeedProvider` | `null` (internal ARGB `0..0xFFFFFFFF`, synced by `AppShell`) |
+| `app.color_source` | `appColorConfigSetting` / `appColorConfigProvider` | `AppColorKind.cover` (`cover`, `wallpaper`, `custom`), with `customLight`, `customDark`, `separateDark`; unreadable = default |
+| `app.wallpaperSeed` | `appWallpaperSeedSetting` / `appWallpaperSeedProvider` | `null` (internal opaque ARGB, synced by `AppShell`) |
 | `app.theme` | `themeChoiceSetting` / `themeChoiceProvider` | `ThemeChoice.system` (`system`, `dark`, `light`) |
 | `app.language` | `appLanguageProvider` | Device locale (`vi`, `en`), fallback `en` |
 | `app.pure_black` | `pureBlackSetting` / `pureBlackProvider` | `false` (AMOLED black base surface in dark mode) |
