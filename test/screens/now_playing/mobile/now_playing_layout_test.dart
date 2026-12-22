@@ -84,8 +84,8 @@ ScrollPosition _page(WidgetTester tester) =>
     tester.state<ScrollableState>(find.byType(Scrollable).first).position;
 
 /// One window of each mode.
-const _line = Size(390, 844);
-const _card = Size(360, 640);
+const _line = Size(390, 788);
+const _card = Size(360, 584);
 
 void _checkFold(WidgetTester tester, double bottom) {
   final tiles = tester.getRect(find.byType(NowPlayingButtonRow));
@@ -106,19 +106,19 @@ void _checkFold(WidgetTester tester, double bottom) {
 void main() {
   for (final (size, bars, scale, line, side) in [
     (const Size(412, 915), (24.0, 24.0), 1.0, true, 348.0),
-    (const Size(360, 800), (24.0, 24.0), 1.0, true, 272.0),
-    (const Size(390, 844), (47.0, 34.0), 1.0, true, 283.0),
-    (const Size(375, 667), (20.0, 0.0), 1.0, false, 199.0),
-    (const Size(360, 640), (24.0, 24.0), 1.0, false, 144.0),
+    (const Size(360, 800), (24.0, 24.0), 1.0, true, 296.0),
+    (const Size(390, 844), (47.0, 34.0), 1.0, true, 326.0),
+    (const Size(375, 667), (20.0, 0.0), 1.0, true, 223.0),
+    (const Size(360, 640), (24.0, 24.0), 1.0, false, 200.0),
     (const Size(393, 873), (24.0, 24.0), 1.0, true, 329.0),
-    (const Size(412, 915), (24.0, 24.0), 2.0, true, 236.0),
-    (const Size(393, 873), (24.0, 24.0), 2.0, true, 194.0),
-    (const Size(393, 873), (24.0, 13.5), 2.0, true, 205.0),
-    (const Size(360, 800), (24.0, 24.0), 2.0, false, 241.0),
+    (const Size(412, 915), (24.0, 24.0), 2.0, true, 292.0),
+    (const Size(393, 873), (24.0, 24.0), 2.0, true, 250.0),
+    (const Size(393, 873), (24.0, 13.5), 2.0, true, 261.0),
+    (const Size(360, 800), (24.0, 24.0), 2.0, false, 296.0),
     (const Size(360, 640), (24.0, 24.0), 2.0, false, 140.0),
     (const Size(600, 960), (24.0, 24.0), 1.0, true, 420.0),
     (const Size(800, 1280), (24.0, 24.0), 1.0, true, 420.0),
-    (const Size(900, 700), (0.0, 0.0), 1.0, true, 220.0),
+    (const Size(900, 700), (0.0, 0.0), 1.0, true, 276.0),
     (const Size(800, 360), (24.0, 0.0), 1.0, false, 140.0),
   ]) {
     testWidgets('${size.width} x ${size.height}, bars $bars, text ×$scale: '
@@ -138,7 +138,11 @@ void main() {
         if (page.maxScrollExtent > 0) {
           page.jumpTo(page.maxScrollExtent);
           await tester.pump();
-          expect(_cover(tester).top, greaterThanOrEqualTo(bars.$1 - 0.001));
+          // The cover starts 8 under the top bar and scrolls with the page.
+          expect(
+            _cover(tester).top,
+            closeTo(bars.$1 + 8 - page.maxScrollExtent, 0.001),
+          );
           page.jumpTo(0);
           await tester.pump();
         }
@@ -339,7 +343,7 @@ void main() {
           (tester) async {
             await _open(
               tester,
-              size: !scrolled && mode == 'line' ? const Size(390, 900) : size,
+              size: !scrolled && mode == 'line' ? const Size(390, 844) : size,
             );
             final row = find.byType(NowPlayingButtonRow);
             if (scrolled) {

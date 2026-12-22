@@ -1,8 +1,7 @@
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/ai/ai_extension.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
-import 'package:hilody/src/ai/ai_extension.dart';
 import 'package:hilody/src/ai/domain/conversation/parts.dart';
 import 'package:hilody/src/ai/state/chat_attachments.dart';
 import 'package:hilody/src/ai/ui/chat_header_title.dart';
@@ -17,6 +16,7 @@ import 'package:hilody/src/router/state/router_provider.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen_header.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody/src/screens/screens_extension.dart';
 import 'package:hilody/src/shell/ui/desktop_now_playing_overlay.dart';
@@ -49,7 +49,7 @@ Future<void> _lyricsPage(WidgetTester t) async {
 }
 
 final _headerMore = find.descendant(
-  of: find.byType(NowPlayingHeader),
+  of: find.byType(NowPlayingTitleRow),
   matching: byIconButton('More'),
 );
 

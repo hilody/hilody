@@ -10,7 +10,7 @@ import 'package:hilody/src/playback/ui/sound/sound_sheet.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -116,7 +116,7 @@ void main() {
         await host.run(tester, () => host.h.c.setVolume(40));
         final entry = host.h.c.queueState.current;
         final strip = tester.getRect(find.byType(KSlider));
-        final top = tester.getTopLeft(find.byType(NowPlayingHeader));
+        final top = tester.getTopLeft(find.byType(NowPlayingCover));
         await tester.runAsync(() async {
           final g = await tester.startGesture(strip.center);
           for (var i = 0; i < 40; i++) {
@@ -130,7 +130,7 @@ void main() {
         expect(host.container.read(volumeSettingProvider), lessThan(40));
         expect(host.h.c.queueState.current, entry, reason: 'no cover swipe');
         expect(find.byType(MobileNowPlaying), findsOneWidget);
-        expect(tester.getTopLeft(find.byType(NowPlayingHeader)), top);
+        expect(tester.getTopLeft(find.byType(NowPlayingCover)), top);
         expect(_page(tester).pixels, 0);
       });
     });
@@ -150,7 +150,7 @@ void main() {
     );
   });
 
-  for (final size in [const Size(390, 844), const Size(800, 1280)]) {
+  for (final size in [const Size(390, 788), const Size(800, 1280)]) {
     for (final (name, step) in [
       ('down', const Offset(1, 4)),
       ('up', const Offset(1, -4)),
@@ -292,10 +292,10 @@ void main() {
 
   group('window sizes', () {
     testWidgets(
-      '360 x 640: the four tiles are on the first screen, cover 144',
+      '360 x 640: the four tiles are on the first screen, cover 200',
       (tester) async {
         await _open(tester, size: const Size(360, 640));
-        expect(_cover(tester).width, 144);
+        expect(_cover(tester).width, 200);
         expect(_tiles(tester).bottom, lessThanOrEqualTo(640 - 24));
         expect(find.byType(LyricsCard), findsOneWidget);
         expect(tester.takeException(), isNull);
@@ -309,15 +309,15 @@ void main() {
       expect(_hasLine(tester), isTrue);
       expect(_cover(tester).width, 348);
       expect(_bar(tester).bottom, lessThanOrEqualTo(915 - 24));
-      expect(_page(tester).maxScrollExtent, closeTo(25, .001));
+      expect(_page(tester).maxScrollExtent, closeTo(0, .001));
     });
 
-    testWidgets('360 x 800 with gesture bars: the line and a cover of 272', (
+    testWidgets('360 x 800 with gesture bars: the line and a cover of 296', (
       tester,
     ) async {
       await _open(tester, size: const Size(360, 800));
       expect(_hasLine(tester), isTrue);
-      expect(_cover(tester).width, 272);
+      expect(_cover(tester).width, 296);
       expect(_bar(tester).bottom, lessThanOrEqualTo(800 - 24));
       expect(_tiles(tester).top, lessThanOrEqualTo(800 - 24 - 8));
       expect(tester.takeException(), isNull);

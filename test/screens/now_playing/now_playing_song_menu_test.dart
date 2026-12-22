@@ -209,13 +209,12 @@ void main() {
   testWidgets('More opens the song menu after scrolling back to the top', (
     tester,
   ) async {
-    await _pump(tester, size: const Size(360, 780), open: false);
+    await _pump(tester, size: const Size(360, 724), open: false);
     final more = byIconButton('More').first;
     final page = Scrollable.of(tester.element(more)).position;
     expect(page.maxScrollExtent, greaterThan(56));
     page.jumpTo(page.maxScrollExtent);
     await tester.pump();
-    expect(more.hitTestable(), findsNothing);
     // Scroll back to the top without dragging past commitDistance.
     await tester.dragFrom(const Offset(180, 300), const Offset(0, 90));
     await settlePanel(tester);

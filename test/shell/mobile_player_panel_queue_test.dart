@@ -1,20 +1,20 @@
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:hilody_ui/hilody_ui.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
-import 'package:hilody/src/playback/ui/mini_player.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/playback/ui/queue/queue_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 
 import '../playback/support/controller_harness.dart' show ctx;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hilody/src/playback/ui/queue/queue_row.dart';
-import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/queue_stage.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
+import 'package:hilody/src/screens/now_playing/ui/queue_panel.dart';
 
 import '../support/async_settle.dart';
 import '../support/icon_button_finders.dart';
@@ -351,7 +351,7 @@ void main() {
   testWidgets(
     "catching the opening page before the end cannot open the queue",
     (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(390, 844));
+      await pumpPlayerPanel(tester, size: const Size(360, 584));
       await tester.tap(find.byType(MiniPlayer));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 160));
@@ -393,19 +393,19 @@ void main() {
       },
     );
   }
-  for (final size in [const Size(393, 873), const Size(360, 640)]) {
+  for (final size in [const Size(393, 817), const Size(360, 584)]) {
     testWidgets(
-      'header scrolls before a fresh upward swipe opens the queue at $size',
+      'the page scrolls before a fresh upward swipe opens the queue at $size',
       (tester) async {
         await pumpPlayerPanel(tester, size: size);
         tester.view.padding = FakeViewPadding(top: 24, bottom: 24);
         addTearDown(tester.view.resetPadding);
         await tester.pump();
         await openNowPlaying(tester);
-        final header = find.byType(NowPlayingHeader);
-        final page = Scrollable.of(tester.element(header)).position;
+        final cover = find.byType(NowPlayingCover);
+        final page = Scrollable.of(tester.element(cover)).position;
         expect(page.maxScrollExtent, greaterThan(0));
-        await tester.drag(header, Offset(0, -page.maxScrollExtent - 160));
+        await tester.drag(cover, Offset(0, -page.maxScrollExtent - 160));
         await settlePanel(tester);
         expect(panelState(tester).value, 1);
         expect(page.pixels, page.maxScrollExtent);
@@ -428,7 +428,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(
-      Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
+      Scrollable.of(tester.element(find.byType(NowPlayingCover)))
           .position
           .maxScrollExtent,
       0,

@@ -12,10 +12,10 @@ import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
 import 'package:hilody/src/library/ui/browse/library_labels.dart'
     show formatTotalDuration;
+import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/more_button.dart';
 import 'package:hilody/src/library/ui/playlists/page/playlist_hero.dart';
 import 'package:hilody/src/library/ui/songs/song_tile.dart';
-import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/media/domain/remote_covers.dart';
 import 'package:hilody/src/media/state/remote_covers_provider.dart';
 import 'package:hilody/src/online/state/online_cover_providers.dart';
@@ -32,10 +32,10 @@ import 'package:hilody/src/plugins/domain/install/repo_results.dart';
 import 'package:hilody/src/plugins/state/plugin_actions_provider.dart';
 import 'package:hilody/src/plugins/state/plugin_services_provider.dart';
 import 'package:hilody/src/router/state/router_provider.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
 import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
 import 'package:hilody/src/shell/ui/desktop_now_playing_overlay.dart';
 import 'package:hilody/src/shell/ui/desktop_shell.dart';
 import 'package:hilody/src/shell/ui/mobile_shell.dart';
@@ -415,7 +415,7 @@ Future<void> _run(WidgetTester tester) async {
     final moreButton = find.descendant(
       of: desktopShowing
           ? find.byType(DesktopNowPlayingHeader)
-          : find.byType(NowPlayingHeader),
+          : find.byType(NowPlayingTitleRow),
       matching: byIconButton(l10n.playbackMore),
     );
     try {

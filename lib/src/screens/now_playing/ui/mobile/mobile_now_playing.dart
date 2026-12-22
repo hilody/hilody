@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/ui/info/open_song_info.dart';
 import '../../../../lyrics/state/translation/translation_settings.dart';
 import '../../../../lyrics/ui/lyrics_card.dart';
@@ -24,7 +25,6 @@ import 'lyrics_block_hold.dart';
 import 'now_playing_button_row.dart';
 import 'now_playing_controls.dart';
 import 'now_playing_cover.dart';
-import 'now_playing_header.dart';
 import 'now_playing_title_row.dart';
 import 'queue_strip.dart' show nowPlayingFlightLook;
 
@@ -48,7 +48,7 @@ double _reservedBelow(BuildContext context) =>
     NowPlayingSoundBar.blockHeight +
     nowPlayingButtonRowHeight;
 
-/// The mobile Now Playing page: header, cover, the line being sung, title,
+/// The mobile Now Playing page: cover, the line being sung, title,
 /// seek, controls, the sound bar and the button row, on the cover's tint.
 /// The button row can scroll into view. Where the line has no room,
 /// the lyrics card stands under the buttons
@@ -132,32 +132,15 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
               NowPlayingScrollPage(
                 controller: widget.scrollController,
                 lineHidden: lineHidden,
-                header: NowPlayingHeader(
-                  onClose: widget.onClose,
-                  onMore: openMenu,
-                  dragHandle: (child) => Builder(
-                    builder: (context) => KPullArea(
-                      devices: const {PointerDeviceKind.mouse},
-                      onStart: () {
-                        final p = Scrollable.of(context).position;
-                        final scope = KPullScope.maybeOf(context);
-                        return scope != null &&
-                                p.pixels <=
-                                    p.minScrollExtent +
-                                        math.max(precisionErrorTolerance, 1e-7)
-                            ? scope.start()
-                            : KPullDrag.dead;
-                      },
-                      child: child,
-                    ),
-                  ),
-                ),
                 reservedBelow: _reservedBelow(context),
                 belowFoldTail: nowPlayingButtonRowHeight,
-                cover: (context, budget) => NowPlayingCover(
-                  onSkip: holdForSkip,
-                  flight: widget.flight,
-                  heightBudget: budget,
+                cover: (context, budget) => _CoverHandle(
+                  onClose: widget.onClose,
+                  child: NowPlayingCover(
+                    onSkip: holdForSkip,
+                    flight: widget.flight,
+                    heightBudget: budget,
+                  ),
                 ),
                 lineHeight: NowPlayingLyricLine.heightFor(
                   context,
@@ -258,6 +241,37 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
 
   Widget _wrapBody(Widget body) =>
       MobileNowPlaying.debugBodyWrapper?.call(body) ?? body;
+}
+
+/// The cover as the page's handle: a mouse pull from it collapses the page
+/// (the scroll view swallows mouse drags), and a screen reader gets a button
+/// that does the same.
+class _CoverHandle extends StatelessWidget {
+  const _CoverHandle({required this.onClose, required this.child});
+
+  final VoidCallback onClose;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    label: AppLocalizations.of(context).playbackMinimize,
+    onTap: onClose,
+    child: KPullArea(
+      devices: const {PointerDeviceKind.mouse},
+      onStart: () {
+        final p = Scrollable.of(context).position;
+        final scope = KPullScope.maybeOf(context);
+        return scope != null &&
+                p.pixels <=
+                    p.minScrollExtent + math.max(precisionErrorTolerance, 1e-7)
+            ? scope.start()
+            : KPullDrag.dead;
+      },
+      child: child,
+    ),
+  );
 }
 
 class _Padded extends StatelessWidget {

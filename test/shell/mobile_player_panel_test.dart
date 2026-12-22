@@ -1,16 +1,15 @@
-import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
 import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/playback/ui/mini_player_vertical.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/queue_strip.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../support/icon_button_finders.dart';
 import 'support/player_panel_harness.dart';
 
 void main() {
@@ -90,7 +89,7 @@ void main() {
     expect(panelState(tester).value, 1);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
 
-    await tester.tap(byIconButton('Minimise'));
+    collapsePlayer(tester);
     await tester.pump();
     await settlePanel(tester);
     expect(panelState(tester).stage, 0);
@@ -164,7 +163,7 @@ void main() {
       await openNowPlaying(tester);
 
       // Tap chevron to close and sample card vertical offset per frame.
-      await tester.tap(byIconButton('Minimise'));
+      collapsePlayer(tester);
       var maxDipTap = 0.0;
       for (var i = 0; i < 80; i++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -184,8 +183,8 @@ void main() {
 
       // Reopen and close with a hard downward flick.
       await openNowPlaying(tester);
-      final headerCenter = tester.getCenter(find.byType(NowPlayingHeader));
-      final g = await tester.startGesture(headerCenter);
+      final coverCenter = tester.getCenter(find.byType(NowPlayingCover));
+      final g = await tester.startGesture(coverCenter);
       for (var i = 1; i <= 5; i++) {
         await g.moveBy(
           const Offset(0, 40),
@@ -248,7 +247,7 @@ void main() {
 
       // Start dragging down halfway (panel becomes unsettled).
       final g = await tester.startGesture(
-        tester.getCenter(find.byType(NowPlayingHeader)),
+        tester.getCenter(find.byType(NowPlayingCover)),
       );
       for (var i = 0; i < 4; i++) {
         await g.moveBy(const Offset(0, 20));
@@ -335,7 +334,7 @@ void main() {
       addTearDown(libraryScroll.dispose);
       await pumpPlayerPanel(
         tester,
-        size: const Size(390, 844),
+        size: const Size(390, 788),
         libraryScroll: libraryScroll,
       );
       libraryScroll.jumpTo(300);

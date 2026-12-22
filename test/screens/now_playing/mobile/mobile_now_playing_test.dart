@@ -2,14 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
 import 'package:hilody/src/lyrics/domain/lyrics.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/lyrics_hidden_provider.dart';
-import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/state/playing_lyrics_providers.dart';
+import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_card.dart';
 import 'package:hilody/src/lyrics/ui/now_playing_lyric_line.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
@@ -19,22 +20,22 @@ import 'package:hilody/src/platform/state/file_manager_provider.dart';
 import 'package:hilody/src/playback/domain/audio_engine.dart';
 import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
+import 'package:hilody/src/playback/state/playback_settings_providers.dart';
 import 'package:hilody/src/playback/state/playing_cover_colors.dart';
 import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
-import 'package:hilody/src/playback/state/playback_settings_providers.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
 import 'package:hilody/src/playback/ui/flight_source.dart';
 import 'package:hilody/src/playback/ui/mini_player.dart';
 import 'package:hilody/src/playback/ui/play_pause_button.dart';
-import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:hilody/src/playback/ui/playback_time_label.dart';
+import 'package:hilody/src/playback/ui/sound/now_playing_sound_bar.dart';
 import 'package:hilody/src/playback/ui/transport_buttons.dart';
 import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/cover_swiper.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/lyrics_screen.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_button_row.dart';
-import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_cover.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_controls.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 import 'package:hilody/src/screens/settings/state/app_color_settings.dart';
@@ -54,8 +55,8 @@ import '../../../support/icon_button_finders.dart';
 
 /// A window where the lyric line shows under the cover, and one so low that
 /// the lyrics card shows under the buttons.
-const _modes = [('line', Size(390, 844)), ('card', Size(360, 640))];
-const _lowWindow = Size(360, 640);
+const _modes = [('line', Size(390, 844)), ('card', Size(360, 584))];
+const _lowWindow = Size(360, 584);
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -208,9 +209,8 @@ TrackInfo _albumOnly(TrackInfo b) => TrackInfo(
 String _location(UiHost host) =>
     host.router!.routerDelegate.currentConfiguration.last.matchedLocation;
 
-/// The middle of the header, between the two buttons.
-Offset _headerCentre(WidgetTester tester) =>
-    tester.getCenter(find.byType(NowPlayingHeader));
+Offset _coverCentre(WidgetTester tester) =>
+    tester.getCenter(find.byType(NowPlayingCover));
 
 void main() {
   final plain = trackLyricsProvider.overrideWith(
@@ -374,7 +374,7 @@ void main() {
     (const Size(360, 640), 1.0),
     (const Size(360, 640), 1.3),
     (const Size(320, 568), 1.3),
-    (const Size(390, 844), 1.3),
+    (const Size(390, 788), 1.3),
     (const Size(360, 640), 1.5),
   ]) {
     testWidgets('lays out without overflow at $size, text ×$scale', (
@@ -437,7 +437,7 @@ void main() {
       expect(_seeks(host), hasLength(1));
     });
 
-    for (final size in [_lowWindow, const Size(390, 844)]) {
+    for (final size in [_lowWindow, const Size(390, 788)]) {
       testWidgets(
         'a hold then straight up scrolls the page, no seek at $size',
         (tester) async {
@@ -476,17 +476,8 @@ void main() {
     }
   });
 
-  testWidgets('no album line under the title, and the header holds no text', (
-    tester,
-  ) async {
+  testWidgets('no album line under the title', (tester) async {
     final host = await _open(tester);
-    expect(
-      find.descendant(
-        of: find.byType(NowPlayingHeader),
-        matching: find.byType(Text),
-      ),
-      findsNothing,
-    );
     await host.run(tester, () async {
       await host.h.db.customUpdate(
         "UPDATE tracks SET album = 'HeaderAlb' WHERE title = 'T0'",
@@ -497,31 +488,34 @@ void main() {
     expect(find.text('HeaderAlb'), findsNothing);
   });
 
-  for (final (mode, size) in _modes) {
+  for (final (mode, size) in const [
+    ('line', Size(390, 788)),
+    ('card', Size(360, 584)),
+  ]) {
     testWidgets(
-      'the header scrolls with the $mode and a drag from a scrolled page goes '
+      'the cover scrolls with the $mode and a drag from a scrolled page goes '
       'on into the panel at the top',
       (tester) async {
         await pumpPlayerPanel(tester, size: size);
         await openNowPlaying(tester);
-        final header = find.byType(NowPlayingHeader);
-        final page = Scrollable.of(tester.element(header)).position;
-        final start = tester.getRect(header);
+        final handle = find.byType(NowPlayingCover);
+        final page = Scrollable.of(tester.element(handle)).position;
+        final start = tester.getRect(handle);
         final cover = tester.getRect(find.byType(NowPlayingCoverBox));
         expect(page.pixels, 0);
         page.jumpTo(20);
         await tester.pump();
-        expect(tester.getRect(header), start.translate(0, -20));
+        expect(tester.getRect(handle), start.translate(0, -20));
         expect(
           tester.getRect(find.byType(NowPlayingCoverBox)),
           cover.translate(0, -20),
         );
 
-        await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
+        await tester.dragFrom(_coverCentre(tester), const Offset(0, -80));
         await tester.pumpAndSettle();
         expect(page.pixels, greaterThan(20));
         expect(
-          tester.getRect(header).top,
+          tester.getRect(handle).top,
           closeTo(start.top - page.pixels, 1e-4),
         );
         page.jumpTo(20);
@@ -529,7 +523,7 @@ void main() {
 
         // Finger down 20 + commitDistance - 1: scrolls to top, pulls short of
         // commitDistance, returns to open with pixels at 0.
-        final shortDrag = await tester.startGesture(_headerCentre(tester));
+        final shortDrag = await tester.startGesture(_coverCentre(tester));
         final shortTotal = 20 + KPanelFeel.commitDistance - 1;
         for (var i = 1; i <= 6; i++) {
           await shortDrag.moveBy(
@@ -546,7 +540,7 @@ void main() {
         // Finger down 20 + commitDistance + 1 from offset 20: closes the panel.
         page.jumpTo(20);
         await tester.pump();
-        final closeDrag = await tester.startGesture(_headerCentre(tester));
+        final closeDrag = await tester.startGesture(_coverCentre(tester));
         final closeTotal = 20 + KPanelFeel.commitDistance + 1;
         for (var i = 1; i <= 6; i++) {
           await closeDrag.moveBy(
@@ -562,31 +556,56 @@ void main() {
     );
   }
 
-  testWidgets('at the top a swipe up on the header scrolls the page', (
+  testWidgets('at the top a swipe up on the cover scrolls the page', (
     tester,
   ) async {
-    await pumpPlayerPanel(tester, size: const Size(390, 844));
+    await pumpPlayerPanel(tester, size: const Size(390, 788));
     await openNowPlaying(tester);
-    final header = find.byType(NowPlayingHeader);
-    final page = Scrollable.of(tester.element(header)).position;
+    final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
+        .position;
     expect(page.pixels, 0);
     expect(page.maxScrollExtent, greaterThan(0));
 
-    await tester.dragFrom(_headerCentre(tester), const Offset(0, -80));
+    await tester.dragFrom(_coverCentre(tester), const Offset(0, -80));
     await tester.pumpAndSettle();
     expect(page.pixels, greaterThan(0));
     expect(panelState(tester).stage, 1);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
   });
 
-  testWidgets('the chevron closes the page', (tester) async {
+  testWidgets('a screen reader collapses the page from the cover', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
     final host = await _open(tester);
-    await tester.tap(byIconButton('Minimise'));
+    final node = tester.getSemantics(find.bySemanticsLabel('Minimise'));
+    expect(node, isSemantics(isButton: true, hasTapAction: true));
+    tester.semantics.tap(find.semantics.byLabel('Minimise'));
     await tester.pump();
     await settlePanel(tester);
     expect(find.byType(MobileNowPlaying), findsNothing);
     expect(_location(host), '/shell');
     await tester.pump(const Duration(seconds: 1));
+    semantics.dispose();
+  });
+
+  testWidgets('a mouse pull from the cover closes the page', (tester) async {
+    await pumpPlayerPanel(tester, size: const Size(390, 844));
+    await openNowPlaying(tester);
+    final g = await tester.startGesture(
+      _coverCentre(tester),
+      kind: PointerDeviceKind.mouse,
+    );
+    for (var i = 1; i <= 6; i++) {
+      await g.moveBy(
+        Offset(0, (KPanelFeel.commitDistance + 30) / 6),
+        timeStamp: Duration(milliseconds: i * 100),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await g.up(timeStamp: const Duration(milliseconds: 650));
+    await settlePanel(tester);
+    expect(find.byType(MobileNowPlaying), findsNothing);
   });
 
   testWidgets('system back closes the page', (tester) async {
@@ -600,17 +619,17 @@ void main() {
   });
 
   for (final offset in [-.5, .0000001]) {
-    testWidgets('a header pull closes while settling at offset $offset', (
+    testWidgets('a cover pull closes while settling at offset $offset', (
       tester,
     ) async {
       await pumpPlayerPanel(tester, size: const Size(390, 844));
       await openNowPlaying(tester);
-      final page = Scrollable.of(tester.element(find.byType(NowPlayingHeader)))
+      final page = Scrollable.of(tester.element(find.byType(NowPlayingCover)))
           .position;
       page.jumpTo(offset);
       // Touch before the next frame of the bounce.
       expect(page.pixels, offset);
-      final g = await tester.startGesture(_headerCentre(tester));
+      final g = await tester.startGesture(_coverCentre(tester));
       for (var i = 1; i <= 6; i++) {
         await g.moveBy(
           Offset(0, (KPanelFeel.commitDistance + 50) / 6),
@@ -624,54 +643,53 @@ void main() {
     }, variant: const TargetPlatformVariant({TargetPlatform.iOS}));
   }
 
-  testWidgets(
-    'a pull past commitDistance on the header closes, short returns',
-    (tester) async {
-      await pumpPlayerPanel(tester, size: const Size(390, 844));
-      await openNowPlaying(tester);
+  testWidgets('a pull past commitDistance on the cover closes, short returns', (
+    tester,
+  ) async {
+    await pumpPlayerPanel(tester, size: const Size(390, 844));
+    await openNowPlaying(tester);
 
-      final short = await tester.startGesture(_headerCentre(tester));
-      for (var i = 1; i <= 6; i++) {
-        await short.moveBy(
-          Offset(0, (KPanelFeel.commitDistance - 1) / 6),
-          timeStamp: Duration(milliseconds: i * 100),
-        );
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await short.up(timeStamp: const Duration(milliseconds: 650));
-      await settlePanel(tester);
-      expect(find.byType(MobileNowPlaying), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.byType(NowPlayingHeader)).dy,
-        closeTo(0, 0.5),
+    final short = await tester.startGesture(_coverCentre(tester));
+    for (var i = 1; i <= 6; i++) {
+      await short.moveBy(
+        Offset(0, (KPanelFeel.commitDistance - 1) / 6),
+        timeStamp: Duration(milliseconds: i * 100),
       );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await short.up(timeStamp: const Duration(milliseconds: 650));
+    await settlePanel(tester);
+    expect(find.byType(MobileNowPlaying), findsOneWidget);
+    // Back at rest: the cover starts 8 under the top of the page.
+    expect(
+      tester.getTopLeft(find.byType(NowPlayingCover)).dy,
+      closeTo(NowPlayingScrollPage.topGap, 0.5),
+    );
 
-      final commit = await tester.startGesture(_headerCentre(tester));
-      for (var i = 1; i <= 6; i++) {
-        await commit.moveBy(
-          Offset(0, (KPanelFeel.commitDistance + 1) / 6),
-          timeStamp: Duration(milliseconds: i * 100),
-        );
-        await tester.pump(const Duration(milliseconds: 16));
-      }
-      await commit.up(timeStamp: const Duration(milliseconds: 650));
-      await settlePanel(tester);
-      expect(find.byType(MobileNowPlaying), findsNothing);
-    },
-  );
+    final commit = await tester.startGesture(_coverCentre(tester));
+    for (var i = 1; i <= 6; i++) {
+      await commit.moveBy(
+        Offset(0, (KPanelFeel.commitDistance + 1) / 6),
+        timeStamp: Duration(milliseconds: i * 100),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await commit.up(timeStamp: const Duration(milliseconds: 650));
+    await settlePanel(tester);
+    expect(find.byType(MobileNowPlaying), findsNothing);
+  });
 
   for (final (width, height, line) in [
     (360.0, 900.0, true),
     (390.0, 900.0, true),
     (800.0, 900.0, true),
-    (360.0, 640.0, false),
+    (360.0, 584.0, false),
   ]) {
     testWidgets('layout order and sizes at ${width.toInt()} x '
         '${height.toInt()}', (tester) async {
       await _open(tester, size: Size(width, height));
       double y(Finder f) => tester.getTopLeft(f.first).dy;
       final order = [
-        y(find.byType(NowPlayingHeader)),
         y(find.byType(CoverSwiper)),
         if (line) y(find.byType(NowPlayingLyricLine)),
         y(find.text('T0')),
@@ -702,7 +720,6 @@ void main() {
         nowPlayingButtonRowHeight,
       );
       expect(tester.getSize(find.byType(PlayPauseButton)).width, 72);
-      expect(tester.getSize(find.byType(NowPlayingHeader)).height, 56);
       // Band, time row (16 high) with the 8 of the format button under it,
       // controls 72, the sound bar with its 8 above and below, button row.
       final seek = tester.getRect(find.byType(NowPlayingSeekSlot));
@@ -856,7 +873,6 @@ void main() {
           host.container.read(sleepTimerProvider.notifier) as FakeSleepTimer;
       Map<String, Rect> rects() => {
         for (final (name, type) in [
-          ('header', NowPlayingHeader),
           ('cover', CoverSwiper),
           ('seek', NowPlayingSeekSlot),
           ('time row', KTimeRow),
@@ -1424,16 +1440,16 @@ void main() {
   );
 
   group('short screen', () {
-    testWidgets('360 x 640, text x1: the cover follows the formula', (
+    testWidgets('360 x 584, text x1: the cover follows the formula', (
       tester,
     ) async {
-      await _open(tester, size: const Size(360, 640));
+      await _open(tester, size: const Size(360, 584));
       final viewport = tester.getSize(find.byType(NowPlayingScrollPage)).height;
       // Measured from the real layout: title top to the button row's bottom.
       final reserved =
           tester.getRect(find.byType(NowPlayingButtonRow)).bottom -
           tester.getRect(find.text('T0')).top;
-      final budget = viewport - nowPlayingHeaderHeight - 8 - 24 - reserved - 16;
+      final budget = viewport - 8 - 24 - reserved - 16;
       final expected = budget.clamp(
         _smallestCover,
         NowPlayingCoverBox.sideFor(360),
@@ -1445,7 +1461,7 @@ void main() {
       expect(tester.getSize(find.byType(NowPlayingSeekSlot)).height, 72);
       expect(
         tester.getRect(find.byType(NowPlayingButtonRow)).bottom,
-        lessThanOrEqualTo(640),
+        lessThanOrEqualTo(584),
       );
     });
 
@@ -1519,7 +1535,7 @@ void main() {
   for (final (size, scale, synced) in [
     (const Size(320, 568), 2.0, false),
     (const Size(844, 390), 1.0, false),
-    (const Size(640, 360), 2.0, true),
+    (const Size(640, 304), 2.0, true),
   ]) {
     testWidgets('a screen reader finds the lyrics card below the fold at '
         '$size, text x$scale${synced ? ', synced lyrics' : ''}', (

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
 import 'package:hilody/src/extension/state/extension_providers.dart';
 import 'package:hilody/src/extension/state/extension_registry.dart';
 import 'package:hilody/src/extension/state/registry_entries.dart';
@@ -133,6 +134,10 @@ Future<void> settlePanel(WidgetTester tester, {int maxFrames = 60}) async {
 }
 
 /// Taps the mini player card and settles the panel to Now Playing (stage 1).
+/// Collapses the page as its screen reader button does.
+void collapsePlayer(WidgetTester tester) =>
+    tester.widget<MobileNowPlaying>(find.byType(MobileNowPlaying)).onClose();
+
 Future<void> openNowPlaying(WidgetTester tester) async {
   expect(find.byType(MiniPlayer), findsOneWidget);
   await tester.tap(find.byType(MiniPlayer));
