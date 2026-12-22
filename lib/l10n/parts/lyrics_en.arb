@@ -1376,6 +1376,7 @@
       }
     }
   },
+  "lyricsReadingBarDiffTitle": "Settings differ from the transliteration shown",
   "lyricsReadingBarModel": "The saved one used {plugin} · {from}, now chosen {to}",
   "@lyricsReadingBarModel": {
     "placeholders": {

@@ -1307,5 +1307,6 @@
   "lyricsReadingUnsupportedTitle": "{plugin} không phiên âm {language}",
   "lyricsReadingUnsupportedLine": "Đổi plugin để phiên âm tiếng này",
   "lyricsReadingDone": "Đã phiên âm lại · {plugin}",
+  "lyricsReadingBarDiffTitle": "Lựa chọn khác bản đang hiện",
   "lyricsReadingBarModel": "Bản đã lưu dùng {plugin} · {from}, đang chọn {to}"
 }

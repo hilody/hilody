@@ -12779,6 +12779,12 @@ abstract class AppLocalizations {
   /// **'Transliterated again · {plugin}'**
   String lyricsReadingDone(String plugin);
 
+  /// No description provided for @lyricsReadingBarDiffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings differ from the transliteration shown'**
+  String get lyricsReadingBarDiffTitle;
+
   /// No description provided for @lyricsReadingBarModel.
   ///
   /// In en, this message translates to:

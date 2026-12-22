@@ -115,7 +115,7 @@ class TranslateBottomBar extends ConsumerWidget {
     };
     if (line == null) return null;
     return _WorkBar(
-      title: l10n.lyricsTranslateBarDiffTitle,
+      title: l10n.lyricsReadingBarDiffTitle,
       line: line,
       action: l10n.lyricsReadingAgain,
       onPressed: () => rerunReadingInBackground(context, id, plugin.name),

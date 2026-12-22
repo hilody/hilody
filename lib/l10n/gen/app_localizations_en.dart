@@ -9440,6 +9440,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lyricsReadingBarDiffTitle =>
+      'Settings differ from the transliteration shown';
+
+  @override
   String lyricsReadingBarModel(String plugin, String from, String to) {
     return 'The saved one used $plugin · $from, now chosen $to';
   }

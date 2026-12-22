@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'translate_reading_host.dart';
 
-const _title = 'Settings differ from the translation shown';
+const _title = 'Settings differ from the transliteration shown';
 const _again = 'Transliterate again';
 const _model = 'The saved one used Gemini · Model 1, now chosen Model 0';
 

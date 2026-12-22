@@ -8752,6 +8752,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get lyricsReadingBarDiffTitle => 'Lựa chọn khác bản đang hiện';
+
+  @override
   String lyricsReadingBarModel(String plugin, String from, String to) {
     return 'Bản đã lưu dùng $plugin · $from, đang chọn $to';
   }
