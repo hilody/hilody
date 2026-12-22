@@ -124,6 +124,15 @@ void main() {
     });
   });
 
+  test('disposing the engine cancels the forced run in flight', () async {
+    rig.runner.blockUntilCancelled(_a, 'translate');
+    rig.jobs.request(_key, _req(['a']), w1, forced: true);
+    await pumpEventQueue();
+    rig.jobs.dispose();
+    await pumpEventQueue();
+    expect(rig.runner.cancelled, hasLength(1));
+  });
+
   group('the gate', () {
     test(
       'two songs requested never run at once, first come first served',

@@ -142,6 +142,9 @@ class TranslationJobs {
   void dispose() {
     _disposed = true;
     _epochs.dispose();
+    for (final job in _active.values) {
+      job.cancel?.cancel();
+    }
     _active.clear();
     _failed.clear();
     _forcedPartials.clear();
