@@ -102,3 +102,21 @@ pub(crate) fn read_batch<T>(
 pub(crate) fn han(c: char) -> bool {
     matches!(c as u32, 0x3005 | 0x3007 | 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xf900..=0xfaff | 0x20000..=0x323af)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_while_opening_is_corrupt_and_leaves_the_old_engine() {
+        let dir = std::env::temp_dir().join(format!("hilody-panic-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("temporary directory");
+        let slot = RwLock::new(Some(1));
+        let result = install(&slot, &dir.join("v1"), |_| panic!("bad table"));
+        let marker_left = dir.join("v1.loading").exists();
+        fs::remove_dir_all(&dir).expect("clean up");
+        assert!(matches!(result, Err(LoadError::Corrupt(_))));
+        assert!(!marker_left);
+        assert_eq!(*slot.read().expect("not poisoned"), Some(1));
+    }
+}
