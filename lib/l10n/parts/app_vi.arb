@@ -41,5 +41,13 @@
   "appDbRefusedDeleteFailed": "Không thể xoá các tệp cơ sở dữ liệu. Hãy thử lại hoặc kiểm tra quyền truy cập tệp.",
   "appDbRefusedTechTitle": "Chi tiết kỹ thuật",
   "appDbRefusedCopyButton": "Sao chép",
-  "appDbRefusedCopied": "Đã sao chép chi tiết kỹ thuật."
+  "appDbRefusedCopied": "Đã sao chép chi tiết kỹ thuật.",
+  "downloadWaiting": "Đang chờ…",
+  "downloadUnknown": "Đang tải…",
+  "downloadRunning": "Đang tải {percent} % · {amount}",
+  "downloadInstalling": "Đang cài…",
+  "downloadInstallingNamed": "Đang cài {name}",
+  "downloadCancel": "Huỷ tải {name}",
+  "downloadRetry": "Thử lại {name}",
+  "downloadFailed": "Không tải được. Kiểm tra mạng rồi thử lại."
 }

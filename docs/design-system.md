@@ -232,6 +232,7 @@ Text sizes always come from `Theme.of(context).textTheme` roles (never
 |---|---|
 | Page shell and header | `KPage`, `KPage.slivers`, `PageHeader`, `KDetailPage`, `KDetailTitle` |
 | Plain icon button / overflow menu | `KIconButton`, `KMoreButton`, `KToggleIconButton` |
+| Download / update / retry / delete at the end of a downloadable row, with its progress ring and cancel | `KDownloadButton`, `KDownloadButton.running` |
 | Switch or switch row | `KSwitch`, `KSwitchRow` |
 | Single or multi choice row / picker | `SelectionRow`, `SelectionRow.media`, `KCheckMark`, `showSelectionPicker`, `showMultiSelectionPicker` |
 | 2-4 always-visible mutually exclusive values | `KSegmented`, `KSegmentedOutlined` |

@@ -44,6 +44,45 @@
   "appDbRefusedTechTitle": "Technical details",
   "appDbRefusedCopyButton": "Copy",
   "appDbRefusedCopied": "Technical details copied.",
+  "downloadWaiting": "Waiting…",
+  "downloadUnknown": "Downloading…",
+  "downloadRunning": "Downloading {percent} % · {amount}",
+  "@downloadRunning": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadInstalling": "Installing…",
+  "downloadInstallingNamed": "Installing {name}",
+  "@downloadInstallingNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadCancel": "Cancel download of {name}",
+  "@downloadCancel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadRetry": "Try again: {name}",
+  "@downloadRetry": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadFailed": "Download failed. Check your network and try again.",
   "scanSetupWelcomeTitle": "Welcome to Hilody",
   "scanSetupWelcomeSubtitle": "A few basics to set up. You can change them in Settings at any time.",
   "scanSetupPermissionsTitle": "Permissions",
@@ -6186,21 +6225,38 @@
   "lyricsReadingDictHint": "Japanese and Chinese characters need a one-time dictionary download for on-device transliteration. Korean and kana need no dictionary. Download one when Japanese or Chinese lyrics lack transliteration. Hilody prompts you once on the lyrics screen. If you dismiss it, download here when needed.",
   "lyricsReadingDictJa": "Japanese dictionary",
   "lyricsReadingDictZh": "Chinese dictionary",
-  "lyricsReadingDictMissing": "Not downloaded",
-  "lyricsReadingDictEstimate": "about {size}",
-  "@lyricsReadingDictEstimate": {
+  "lyricsReadingDictKana": "only kana can be transliterated",
+  "lyricsReadingDictChinese": "Chinese lyrics have no transliteration",
+  "lyricsReadingDictPromptWaiting": "Waiting to download the {lang, select, ja{Japanese} other{Chinese}} dictionary…",
+  "@lyricsReadingDictPromptWaiting": {
     "placeholders": {
-      "size": {
+      "lang": {
         "type": "String"
       }
     }
   },
-  "lyricsReadingDictKana": "only kana can be transliterated",
-  "lyricsReadingDictChinese": "Chinese lyrics have no transliteration",
-  "lyricsReadingDictBusy": "Downloading…",
+  "lyricsReadingDictPromptRunning": "Downloading the {lang, select, ja{Japanese} other{Chinese}} dictionary {percent} %",
+  "@lyricsReadingDictPromptRunning": {
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "lyricsReadingDictPromptInstalling": "Installing the {lang, select, ja{Japanese} other{Chinese}} dictionary…",
+  "@lyricsReadingDictPromptInstalling": {
+    "placeholders": {
+      "lang": {
+        "type": "String"
+      }
+    }
+  },
+  "lyricsReadingDictPromptNetworkError": "Couldn't download the dictionary. Check your network and try again.",
   "lyricsReadingDictReady": "Downloaded",
   "lyricsReadingDictError": "Dictionary unavailable. Try downloading again.",
-  "lyricsReadingDictNetworkError": "Download failed. Check your network and try again.",
   "lyricsReadingClear": "Clear saved transliterations",
   "lyricsReadingClearDesc": "On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.",
   "lyricsReadingClearTitle": "Clear transliterations?",
@@ -7696,15 +7752,6 @@
   "@fontsImportFileTypes": {
     "description": "Name of the file type in the system dialog that picks a font."
   },
-  "fontsDownloading": "Downloading {name}",
-  "@fontsDownloading": {
-    "description": "Screen-reader label of the progress spinner on a font that is downloading.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "fontsRemoveTitle": "Delete the font “{name}”?",
   "@fontsRemoveTitle": {
     "description": "Title of the confirmation before deleting an imported font.",
@@ -7725,6 +7772,15 @@
   "fontsRemoved": "Font deleted",
   "@fontsRemoved": {
     "description": "Snack bar after an imported font was deleted."
+  },
+  "fontsDeleteFailed": "Couldn't delete the font {name}",
+  "@fontsDeleteFailed": {
+    "description": "Snack bar when a font could not be removed from disk.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "aiChatPlayContextLabel": "AI assistant",
   "@aiChatPlayContextLabel": {

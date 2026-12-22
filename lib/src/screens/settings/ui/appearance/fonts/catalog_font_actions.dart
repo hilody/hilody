@@ -22,11 +22,14 @@ Future<void> downloadCatalogFont(
   final messenger = ScaffoldMessenger.of(context);
   final l10n = AppLocalizations.of(context);
   final result = await ref.read(fontDownloadsProvider.notifier).download(font);
+  // The whole app may be gone by now; leaving only the page must still tell.
+  if (!messenger.mounted) return;
   switch (result) {
     case FontDownloadResult.done:
       showAppSnackBarOn(messenger, l10n.fontsDownloaded);
     case FontDownloadResult.failed:
       showAppSnackBarOn(messenger, l10n.fontsDownloadFailed(font.label));
+    case FontDownloadResult.cancelled:
     case FontDownloadResult.ignored:
       break;
   }
@@ -42,6 +45,7 @@ void deleteCatalogFont(BuildContext context, WidgetRef ref, CatalogFont font) {
     return; // in use or downloading: the row offers no delete anyway
   } on FontDeleteException catch (e) {
     _log.warning('Delete of "${font.id}" failed: $e');
+    showAppSnackBarOn(messenger, l10n.fontsDeleteFailed(font.label));
     return;
   }
   showAppSnackBarOn(messenger, l10n.fontsDeleted);

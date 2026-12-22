@@ -116,6 +116,38 @@ class AppLocalizationsVi extends AppLocalizations {
   String get appDbRefusedCopied => 'Đã sao chép chi tiết kỹ thuật.';
 
   @override
+  String get downloadWaiting => 'Đang chờ…';
+
+  @override
+  String get downloadUnknown => 'Đang tải…';
+
+  @override
+  String downloadRunning(int percent, String amount) {
+    return 'Đang tải $percent % · $amount';
+  }
+
+  @override
+  String get downloadInstalling => 'Đang cài…';
+
+  @override
+  String downloadInstallingNamed(String name) {
+    return 'Đang cài $name';
+  }
+
+  @override
+  String downloadCancel(String name) {
+    return 'Huỷ tải $name';
+  }
+
+  @override
+  String downloadRetry(String name) {
+    return 'Thử lại $name';
+  }
+
+  @override
+  String get downloadFailed => 'Không tải được. Kiểm tra mạng rồi thử lại.';
+
+  @override
   String get scanSetupWelcomeTitle => 'Chào mừng đến Hilody';
 
   @override
@@ -8573,31 +8605,47 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsReadingDictZh => 'Từ điển tiếng Trung';
 
   @override
-  String get lyricsReadingDictMissing => 'Chưa tải';
-
-  @override
-  String lyricsReadingDictEstimate(String size) {
-    return 'khoảng $size';
-  }
-
-  @override
   String get lyricsReadingDictKana => 'chỉ phiên âm được phần kana';
 
   @override
   String get lyricsReadingDictChinese => 'lời tiếng Trung chưa có phiên âm';
 
   @override
-  String get lyricsReadingDictBusy => 'Đang tải…';
+  String lyricsReadingDictPromptWaiting(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'tiếng Nhật',
+      'other': 'tiếng Trung',
+    });
+    return 'Đang chờ tải từ điển $_temp0…';
+  }
+
+  @override
+  String lyricsReadingDictPromptRunning(String lang, int percent) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'tiếng Nhật',
+      'other': 'tiếng Trung',
+    });
+    return 'Đang tải từ điển $_temp0 $percent %';
+  }
+
+  @override
+  String lyricsReadingDictPromptInstalling(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'tiếng Nhật',
+      'other': 'tiếng Trung',
+    });
+    return 'Đang cài từ điển $_temp0…';
+  }
+
+  @override
+  String get lyricsReadingDictPromptNetworkError =>
+      'Không tải được từ điển. Kiểm tra mạng rồi thử lại.';
 
   @override
   String get lyricsReadingDictReady => 'Đã tải';
 
   @override
   String get lyricsReadingDictError => 'Không dùng được từ điển. Hãy tải lại.';
-
-  @override
-  String get lyricsReadingDictNetworkError =>
-      'Không tải được. Kiểm tra mạng rồi thử lại.';
 
   @override
   String get lyricsReadingClear => 'Xoá bản phiên âm đã lưu';
@@ -10289,11 +10337,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get fontsImportFileTypes => 'Phông chữ';
 
   @override
-  String fontsDownloading(String name) {
-    return 'Đang tải $name';
-  }
-
-  @override
   String fontsRemoveTitle(String name) {
     return 'Xoá phông “$name”?';
   }
@@ -10307,6 +10350,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get fontsRemoved => 'Đã xoá phông';
+
+  @override
+  String fontsDeleteFailed(String name) {
+    return 'Không xoá được phông $name';
+  }
 
   @override
   String get aiChatPlayContextLabel => 'Trợ lý AI';

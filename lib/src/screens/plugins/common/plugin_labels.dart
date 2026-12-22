@@ -123,7 +123,7 @@ String _problem(AppLocalizations l10n, AddressProblem problem) =>
 
 /// A package size as the screen writes it: whole KB, at least 1.
 String formatPackageSize(int bytes) =>
-    '${(bytes / 1024).ceil().clamp(1, 1 << 30)} KB';
+    '${(bytes / 1024).round().clamp(1, 1 << 30)} KB';
 
 /// Count line of a repository: `"N plugin · M skin"` when both are present,
 /// `"M skin"` for a skins-only repository, and `"N plugin"` otherwise.

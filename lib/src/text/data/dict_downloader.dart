@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import '../../foundation/async/cancel_token.dart';
+import '../../foundation/async/download_progress.dart';
 import '../../foundation/async/serial_chain.dart';
 import '../../foundation/result.dart';
 import '../../plugins/domain/net/fetch_failure.dart';
@@ -167,13 +168,13 @@ class DictDownloader implements DictCatalog {
   }
 
   @override
-  Future<void> download(ReadingLang lang) => _run(lang, false);
+  Future<bool> download(ReadingLang lang) => _run(lang, false);
   @override
   Future<void> remove(ReadingLang lang) => _run(lang, true);
 
-  Future<void> _run(ReadingLang lang, bool removing) async {
+  Future<bool> _run(ReadingLang lang, bool removing) async {
     if (!lang.needsDictionary || _events.isClosed || _jobs.containsKey(lang)) {
-      return;
+      return false;
     }
     final token = _jobs[lang] = CancelToken();
     if (!removing) _emit(lang, const DictDownloading());
@@ -185,7 +186,7 @@ class DictDownloader implements DictCatalog {
       }
       if (_owns(lang, token)) _emit(lang, _read(lang));
     } on Object catch (e) {
-      if (!_owns(lang, token)) return;
+      if (!_owns(lang, token)) return token.isCancelled;
       final kind = switch (e) {
         DictErrorKind k => k,
         FileSystemException() => DictErrorKind.storage,
@@ -210,6 +211,7 @@ class DictDownloader implements DictCatalog {
     } finally {
       if (identical(_jobs[lang], token)) _jobs.remove(lang);
     }
+    return token.isCancelled;
   }
 
   /// False once disposed, or once a cancelled job gave up its language.
@@ -239,7 +241,7 @@ class DictDownloader implements DictCatalog {
         cancel: token,
         onProgress: (n, _) => _emit(
           lang,
-          DictDownloading(progress: (n / entry.sizeBytes).clamp(0, 1)),
+          DictDownloading(DownloadProgress.downloading(n, entry.sizeBytes)),
         ),
       );
       if (token.isCancelled) return;
@@ -270,6 +272,12 @@ class DictDownloader implements DictCatalog {
     if (token.isCancelled) return;
     final staged = Directory('${dir.path}.new');
     try {
+      if (_owns(entry.language, token)) {
+        _emit(
+          entry.language,
+          const DictDownloading(DownloadProgress.installing()),
+        );
+      }
       final size = await install(archive, staged, entry, token);
       if (token.isCancelled) return;
       await storage.publish(entry, staged, size, token);

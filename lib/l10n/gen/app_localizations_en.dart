@@ -117,6 +117,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appDbRefusedCopied => 'Technical details copied.';
 
   @override
+  String get downloadWaiting => 'Waiting…';
+
+  @override
+  String get downloadUnknown => 'Downloading…';
+
+  @override
+  String downloadRunning(int percent, String amount) {
+    return 'Downloading $percent % · $amount';
+  }
+
+  @override
+  String get downloadInstalling => 'Installing…';
+
+  @override
+  String downloadInstallingNamed(String name) {
+    return 'Installing $name';
+  }
+
+  @override
+  String downloadCancel(String name) {
+    return 'Cancel download of $name';
+  }
+
+  @override
+  String downloadRetry(String name) {
+    return 'Try again: $name';
+  }
+
+  @override
+  String get downloadFailed =>
+      'Download failed. Check your network and try again.';
+
+  @override
   String get scanSetupWelcomeTitle => 'Welcome to Hilody';
 
   @override
@@ -9254,14 +9287,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsReadingDictZh => 'Chinese dictionary';
 
   @override
-  String get lyricsReadingDictMissing => 'Not downloaded';
-
-  @override
-  String lyricsReadingDictEstimate(String size) {
-    return 'about $size';
-  }
-
-  @override
   String get lyricsReadingDictKana => 'only kana can be transliterated';
 
   @override
@@ -9269,7 +9294,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'Chinese lyrics have no transliteration';
 
   @override
-  String get lyricsReadingDictBusy => 'Downloading…';
+  String lyricsReadingDictPromptWaiting(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'Japanese',
+      'other': 'Chinese',
+    });
+    return 'Waiting to download the $_temp0 dictionary…';
+  }
+
+  @override
+  String lyricsReadingDictPromptRunning(String lang, int percent) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'Japanese',
+      'other': 'Chinese',
+    });
+    return 'Downloading the $_temp0 dictionary $percent %';
+  }
+
+  @override
+  String lyricsReadingDictPromptInstalling(String lang) {
+    String _temp0 = intl.Intl.selectLogic(lang, {
+      'ja': 'Japanese',
+      'other': 'Chinese',
+    });
+    return 'Installing the $_temp0 dictionary…';
+  }
+
+  @override
+  String get lyricsReadingDictPromptNetworkError =>
+      'Couldn\'t download the dictionary. Check your network and try again.';
 
   @override
   String get lyricsReadingDictReady => 'Downloaded';
@@ -9277,10 +9330,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lyricsReadingDictError =>
       'Dictionary unavailable. Try downloading again.';
-
-  @override
-  String get lyricsReadingDictNetworkError =>
-      'Download failed. Check your network and try again.';
 
   @override
   String get lyricsReadingClear => 'Clear saved transliterations';
@@ -11056,11 +11105,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fontsImportFileTypes => 'Fonts';
 
   @override
-  String fontsDownloading(String name) {
-    return 'Downloading $name';
-  }
-
-  @override
   String fontsRemoveTitle(String name) {
     return 'Delete the font “$name”?';
   }
@@ -11074,6 +11118,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fontsRemoved => 'Font deleted';
+
+  @override
+  String fontsDeleteFailed(String name) {
+    return 'Couldn\'t delete the font $name';
+  }
 
   @override
   String get aiChatPlayContextLabel => 'AI assistant';

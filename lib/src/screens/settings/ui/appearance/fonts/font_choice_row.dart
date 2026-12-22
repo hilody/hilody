@@ -15,6 +15,7 @@ class FontChoiceRow extends StatelessWidget {
     this.family,
     this.defaultSuffix,
     this.selected = false,
+    this.status,
     this.trailing,
     this.onTap,
   });
@@ -32,8 +33,11 @@ class FontChoiceRow extends StatelessWidget {
   /// The font in use: shows the tick instead of [trailing].
   final bool selected;
 
-  /// What a font that is not in use shows at the end (size and download,
-  /// spinner, delete). Empty for built-in fonts.
+  /// Replaces the sample line: the size, the download's progress or its error.
+  final Widget? status;
+
+  /// What a font that is not in use shows at the end (download, progress,
+  /// delete). Empty for built-in fonts.
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -47,6 +51,7 @@ class FontChoiceRow extends StatelessWidget {
       color: selected ? scheme.primary : null,
     );
     final suffix = defaultSuffix;
+    final status = this.status;
     // No MergeSemantics: the buttons in [trailing] stay nodes of their own.
     return Semantics(
       container: true,
@@ -71,15 +76,34 @@ class FontChoiceRow extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        subtitle: Text(
-          sample,
-          style: textTheme.bodyMedium!.copyWith(
-            fontFamily: family,
-            color: scheme.onSurfaceVariant,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        subtitle: status == null
+            ? Text(
+                sample,
+                style: textTheme.bodyMedium!.copyWith(
+                  fontFamily: family,
+                  color: scheme.onSurfaceVariant,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              )
+            : DefaultTextStyle.merge(
+                // The sample's line height, so the row does not move.
+                style: TextStyle(
+                  height:
+                      textTheme.bodyMedium!.fontSize! *
+                      textTheme.bodyMedium!.height! /
+                      textTheme.bodySmall!.fontSize!,
+                ),
+                child: status,
+              ),
+        contentPadding: trailing != null && !selected
+            ? const EdgeInsets.fromLTRB(
+                KSpace.x4,
+                KSpace.x2,
+                KSpace.x2,
+                KSpace.x2,
+              )
+            : null,
         trailing: selected
             ? const KCheckMark(
                 state: KCheckState.on,

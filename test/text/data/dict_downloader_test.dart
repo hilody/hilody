@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/foundation/result.dart';
 import 'package:hilody/src/plugins/domain/net/address_rules.dart';
 import 'package:hilody/src/plugins/domain/net/fetch_failure.dart';
@@ -82,7 +83,9 @@ class _Fetcher extends FakeFetcher {
     downloads++;
     caps.add(maxBytes);
     await file.writeAsBytes([1]);
-    onProgress?.call(1, expectedSize);
+    // No total from the transport: the catalog's size must be used.
+    onProgress?.call(1, null);
+    onProgress?.call(2, null);
     if (stop == 'zip') cancel!.cancel();
     if (offline) return network;
     if (fails case final kind?) return Err(FetchFailure(kind));
@@ -478,6 +481,34 @@ void main() {
     expect(storage.root.existsSync(), isFalse);
   });
 
+  test('a download waits, transfers, installs, then is there', () async {
+    final events = <DictStatus>[];
+    final sub = catalog.watch(ja).listen(events.add);
+    expect(await catalog.download(ja), isFalse);
+    await pumpEventQueue();
+    await sub.cancel();
+    final stages = [
+      for (final e in events)
+        if (e is DictDownloading) e.progress.stage else e.runtimeType,
+    ];
+    expect(stages, [
+      DictNotDownloaded,
+      DownloadStage.waiting,
+      DownloadStage.downloading,
+      DownloadStage.downloading,
+      DownloadStage.installing,
+      DictDownloaded,
+    ]);
+    final size = entry['sizeBytes']! as int;
+    expect(
+      [
+        for (final e in events.sublist(2, 4).cast<DictDownloading>())
+          (e.progress.received, e.progress.total),
+      ],
+      [(1, size), (2, size)],
+    );
+  });
+
   test('two transfers run side by side and both install', () async {
     extras.add(zhEntry());
     fetch.gates.addAll({ja: Completer(), zh: Completer()});
@@ -562,11 +593,18 @@ void main() {
     await until(() => installs == 1);
     fetch.gates[zh]!.complete();
     await pumpEventQueue();
+    // Still in line behind ja: not installing yet.
+    expect(
+      (catalog.statusOf(zh) as DictDownloading).progress.stage,
+      DownloadStage.downloading,
+    );
     await catalog.cancel(zh);
     expect(catalog.statusOf(zh), isA<DictNotDownloaded>());
     final retry = catalog.download(zh);
     installGates[ja]!.complete();
-    await Future.wait([first, dropped, retry]);
+    expect(await dropped, isTrue);
+    expect(await first, isFalse);
+    await retry;
     expect(installs, 2);
     expect(storage.current(zh)!.version, 'cccccccc');
     expect(storage.current(ja)!.version, 'aaaaaaaa');

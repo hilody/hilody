@@ -44,6 +44,14 @@
   "appDbRefusedTechTitle": "Chi tiết kỹ thuật",
   "appDbRefusedCopyButton": "Sao chép",
   "appDbRefusedCopied": "Đã sao chép chi tiết kỹ thuật.",
+  "downloadWaiting": "Đang chờ…",
+  "downloadUnknown": "Đang tải…",
+  "downloadRunning": "Đang tải {percent} % · {amount}",
+  "downloadInstalling": "Đang cài…",
+  "downloadInstallingNamed": "Đang cài {name}",
+  "downloadCancel": "Huỷ tải {name}",
+  "downloadRetry": "Thử lại {name}",
+  "downloadFailed": "Không tải được. Kiểm tra mạng rồi thử lại.",
   "scanSetupWelcomeTitle": "Chào mừng đến Hilody",
   "scanSetupWelcomeSubtitle": "Thiết lập vài thứ cơ bản. Đổi lại được trong Cài đặt bất cứ lúc nào.",
   "scanSetupPermissionsTitle": "Quyền truy cập",
@@ -6137,21 +6145,14 @@
   "lyricsReadingDictHint": "Phiên âm tiếng Nhật và tiếng Trung trên máy cần từ điển để đọc chữ Hán, tải một lần. Tiếng Hàn và chữ kana không cần từ điển. Cần tải khi bạn nghe bài tiếng Nhật hoặc tiếng Trung mà lời chưa có phiên âm đi kèm. Hilody nhắc một lần ở màn lời; bỏ qua thì tải ở đây khi cần.",
   "lyricsReadingDictJa": "Từ điển tiếng Nhật",
   "lyricsReadingDictZh": "Từ điển tiếng Trung",
-  "lyricsReadingDictMissing": "Chưa tải",
-  "lyricsReadingDictEstimate": "khoảng {size}",
-  "@lyricsReadingDictEstimate": {
-    "placeholders": {
-      "size": {
-        "type": "String"
-      }
-    }
-  },
   "lyricsReadingDictKana": "chỉ phiên âm được phần kana",
   "lyricsReadingDictChinese": "lời tiếng Trung chưa có phiên âm",
-  "lyricsReadingDictBusy": "Đang tải…",
+  "lyricsReadingDictPromptWaiting": "Đang chờ tải từ điển {lang, select, ja{tiếng Nhật} other{tiếng Trung}}…",
+  "lyricsReadingDictPromptRunning": "Đang tải từ điển {lang, select, ja{tiếng Nhật} other{tiếng Trung}} {percent} %",
+  "lyricsReadingDictPromptInstalling": "Đang cài từ điển {lang, select, ja{tiếng Nhật} other{tiếng Trung}}…",
+  "lyricsReadingDictPromptNetworkError": "Không tải được từ điển. Kiểm tra mạng rồi thử lại.",
   "lyricsReadingDictReady": "Đã tải",
   "lyricsReadingDictError": "Không dùng được từ điển. Hãy tải lại.",
-  "lyricsReadingDictNetworkError": "Không tải được. Kiểm tra mạng rồi thử lại.",
   "lyricsReadingClear": "Xoá bản phiên âm đã lưu",
   "lyricsReadingClearDesc": "Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời.",
   "lyricsReadingClearTitle": "Xoá bản phiên âm?",
@@ -7601,15 +7602,6 @@
   "@fontsImportFileTypes": {
     "description": "Name of the file type in the system dialog that picks a font."
   },
-  "fontsDownloading": "Đang tải {name}",
-  "@fontsDownloading": {
-    "description": "Screen-reader label of the progress spinner on a font that is downloading.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "fontsRemoveTitle": "Xoá phông “{name}”?",
   "@fontsRemoveTitle": {
     "placeholders": {
@@ -7624,6 +7616,7 @@
   "@fontsRemoveConfirm": {},
   "fontsRemoved": "Đã xoá phông",
   "@fontsRemoved": {},
+  "fontsDeleteFailed": "Không xoá được phông {name}",
   "aiChatPlayContextLabel": "Trợ lý AI",
   "@aiChatPlayContextLabel": {
     "description": "Tên ngữ cảnh phát khi trợ lý AI bắt đầu một hàng đợi."

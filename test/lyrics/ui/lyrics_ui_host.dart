@@ -123,6 +123,7 @@ class LyricsUiHost {
     double textScale = 1,
     Brightness brightness = Brightness.light,
     bool disableAnimations = false,
+    Locale? locale,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -132,8 +133,12 @@ class LyricsUiHost {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          locale: locale,
           theme: buildHilodyTheme(brightness: brightness),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, app) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
