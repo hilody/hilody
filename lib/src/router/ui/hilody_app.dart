@@ -13,6 +13,7 @@ import 'package:logging/logging.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../extension/state/extension_providers.dart';
 import '../../platform/state/edge_to_edge_provider.dart';
+import '../../platform/state/system_accent_provider.dart';
 import '../../platform/state/window_close_provider.dart';
 import '../../screens/settings/state/appearance_settings.dart';
 import '../../screens/settings/state/display_settings.dart';
@@ -96,6 +97,8 @@ class _HilodyAppState extends ConsumerState<HilodyApp>
     // A new Activity window starts without edge-to-edge: set it again.
     if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(edgeToEdgeProvider.notifier).reapply());
+      // Recovers from a transient error of the last probe.
+      unawaited(ref.read(systemAccentSourceProvider).refresh());
     }
     final container = ProviderScope.containerOf(context, listen: false);
     final Future<void> work;
