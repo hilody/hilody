@@ -2562,6 +2562,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryInfoMissingTitle => 'File not found';
 
   @override
+  String get libraryInfoEditedTooltip => 'Edited in Hilody · open to edit';
+
+  @override
+  String libraryInfoEditedSpoken(String label) {
+    return '$label edited in Hilody, open to edit';
+  }
+
+  @override
   String libraryInfoMissingBody(String date) {
     return 'Missing since $date. The song stays in the library with what was read last; it returns when the file is back and scanned again.';
   }

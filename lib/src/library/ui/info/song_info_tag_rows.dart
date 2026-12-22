@@ -1,5 +1,6 @@
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/info/song_details.dart';
+import '../../domain/tags/track_edits.dart';
 import '../browse/library_labels.dart';
 import '../library_locations.dart';
 import 'song_info_formats.dart';
@@ -146,7 +147,8 @@ List<InfoRowSpec> tagRows(
     ], badge: d.languageDetected ? l10n.libraryInfoAutoDetected : null),
     textRow(InfoRowId.comment, l10n.libraryInfoComment, d.comment),
     // A missing description is not a gap to show: it is left out.
-    if (infoText(d.description) != null)
+    if (infoText(d.description) != null ||
+        d.editedFields.contains(TrackEditField.description))
       textRow(
         InfoRowId.description,
         l10n.libraryInfoDescription,

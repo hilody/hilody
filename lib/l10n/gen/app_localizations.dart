@@ -3658,6 +3658,18 @@ abstract class AppLocalizations {
   /// **'File not found'**
   String get libraryInfoMissingTitle;
 
+  /// No description provided for @libraryInfoEditedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited in Hilody · open to edit'**
+  String get libraryInfoEditedTooltip;
+
+  /// No description provided for @libraryInfoEditedSpoken.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} edited in Hilody, open to edit'**
+  String libraryInfoEditedSpoken(String label);
+
   /// No description provided for @libraryInfoMissingBody.
   ///
   /// In en, this message translates to:

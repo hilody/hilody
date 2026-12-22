@@ -1610,6 +1610,15 @@
     }
   },
   "libraryInfoMissingTitle": "File not found",
+  "libraryInfoEditedTooltip": "Edited in Hilody · open to edit",
+  "libraryInfoEditedSpoken": "{label} edited in Hilody, open to edit",
+  "@libraryInfoEditedSpoken": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoMissingBody": "Missing since {date}. The song stays in the library with what was read last; it returns when the file is back and scanned again.",
   "@libraryInfoMissingBody": {
     "placeholders": {

@@ -525,6 +525,13 @@ class TagForm extends ConsumerWidget {
       child: InkWell(
         borderRadius: KRadius.md,
         onTap: enabled ? () => unawaited(_pickLanguage(context)) : null,
+        autofocus: focus == f,
+        // A text field scrolls itself into view; this box does not.
+        onFocusChange: (has) {
+          if (has && focus == f) {
+            unawaited(Scrollable.ensureVisible(context, alignment: 0.5));
+          }
+        },
         child: InputDecorator(
           decoration: tagFieldDecoration(
             context,

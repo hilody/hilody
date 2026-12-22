@@ -1579,6 +1579,15 @@
     }
   },
   "libraryInfoMissingTitle": "Không tìm thấy tệp",
+  "libraryInfoEditedTooltip": "Đã sửa trong Hilody · mở để sửa",
+  "libraryInfoEditedSpoken": "{label} đã sửa trong Hilody, mở để sửa",
+  "@libraryInfoEditedSpoken": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoMissingBody": "Mất từ {date}. Bài vẫn trong thư viện với thông tin lần đọc cuối; sẽ có lại khi tệp quay về và quét lại.",
   "@libraryInfoMissingBody": {
     "placeholders": {

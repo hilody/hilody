@@ -2380,6 +2380,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryInfoMissingTitle => 'Không tìm thấy tệp';
 
   @override
+  String get libraryInfoEditedTooltip => 'Đã sửa trong Hilody · mở để sửa';
+
+  @override
+  String libraryInfoEditedSpoken(String label) {
+    return '$label đã sửa trong Hilody, mở để sửa';
+  }
+
+  @override
   String libraryInfoMissingBody(String date) {
     return 'Mất từ $date. Bài vẫn trong thư viện với thông tin lần đọc cuối; sẽ có lại khi tệp quay về và quét lại.';
   }

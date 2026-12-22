@@ -5,6 +5,7 @@ import '../../../media/domain/remote_track_info.dart';
 import '../../../media/domain/track_id.dart';
 import '../browse/menu_targets.dart';
 import '../tags/extra_tags.dart' show ReplayGainKind;
+import '../tags/track_edits.dart' show TrackEditField;
 import 'release_date.dart';
 
 /// Whether the file was seen in the last complete scan; `remote` for a song of
@@ -76,6 +77,7 @@ class SongDetails {
     this.skipCount = 0,
     this.firstPlayedAt,
     this.lastPlayedAt,
+    this.editedFields = const {},
   });
 
   final TrackId id;
@@ -170,6 +172,9 @@ class SongDetails {
   final int? firstPlayedAt;
   final int? lastPlayedAt;
 
+  /// Fields holding an edit saved in Hilody.
+  final Set<TrackEditField> editedFields;
+
   /// Cover placeholder seed; same rule as `TrackInfo.coverSeed`.
   String get coverSeed => albumKey?.encode() ?? title;
 
@@ -234,6 +239,11 @@ class SongDetails {
     skipCount,
     firstPlayedAt,
     lastPlayedAt,
+    // In one order: two equal sets are one value.
+    [
+      for (final f in TrackEditField.values)
+        if (editedFields.contains(f)) f,
+    ],
   ];
 
   @override

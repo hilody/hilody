@@ -9,6 +9,8 @@ import '../../domain/browse/menu_targets.dart';
 import '../../domain/info/release_date.dart';
 import '../../domain/info/song_details.dart';
 import '../../domain/tags/extra_tags.dart';
+import '../../domain/tags/track_edits.dart';
+import '../edits/track_edits_store.dart';
 import '../track_path_sql.dart';
 
 /// One row per track; the artists come from a second query.
@@ -54,6 +56,7 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
           db.trackAlbumArtists,
           db.trackComposers,
           db.playStats,
+          db.trackEdits,
         },
       )
       .watchSingleOrNull()
@@ -91,8 +94,13 @@ Stream<SongDetails?> watchSongDetails(AppDatabase db, TrackId id) {
               readsFrom: {db.trackComposers},
             )
             .get();
+        final uid = row.read<String>('uid');
+        final edit = (await readTrackEditsByUids(db, [uid]))[uid];
         return _build(
           row,
+          editedFields: edit is UsableTrackEdit
+              ? edit.edits.fields.keys.toSet()
+              : const {},
           artists: [
             for (final r in artistRows)
               ArtistRef(
@@ -132,6 +140,7 @@ SongDetails _build(
   required List<ArtistRef> albumArtists,
   required List<GenreRef> genres,
   required List<ArtistRef> composers,
+  required Set<TrackEditField> editedFields,
 }) {
   final sourceKind = r.read<String>('source_kind');
   final dav = sourceKind == 'webdav', subsonic = sourceKind == 'subsonic';
@@ -150,6 +159,7 @@ SongDetails _build(
   final remote = r.read<String>('status') == 'remote';
   final pluginRoot = r.readNullable<String>('plugin_root');
   return SongDetails(
+    editedFields: editedFields,
     id: TrackId(r.read<int>('id')),
     title: r.read<String>('title'),
     coverKey: r.readNullable<String>('cover_key'),

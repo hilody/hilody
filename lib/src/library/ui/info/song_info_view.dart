@@ -15,6 +15,7 @@ import '../../../platform/state/link_opener_provider.dart';
 import '../../../plugins/state/remote_sources_provider.dart';
 import '../../domain/info/song_details.dart';
 import '../../state/info/song_details_providers.dart';
+import '../edit/tag_editor.dart';
 import '../menus/link_rows.dart' show folderLocation;
 import '../menus/menu_action_runner.dart';
 import '../menus/menu_actions.dart';
@@ -214,6 +215,9 @@ class _LoadedState extends ConsumerState<_Loaded> {
       },
       toggleFavorite: (on) =>
           runner.run(MenuAction.favorite([details.id], on: on)),
+      edit: (field) => unawaited(
+        openTagEditor(context, trackIds: [details.id], focus: field),
+      ),
     );
     final side = page ? KSpace.x4 : KSpace.x6;
     // A full page runs under the system navigation bar (its frame leaves the
@@ -249,6 +253,8 @@ class _LoadedState extends ConsumerState<_Loaded> {
                 SongInfoRow(
                   key: ValueKey(r.id),
                   spec: r,
+                  editField: editedFieldOf(r.id, details.editedFields),
+                  missing: details.status == SongFileStatus.missing,
                   trackId: details.id,
                   actions: actions,
                 ),
