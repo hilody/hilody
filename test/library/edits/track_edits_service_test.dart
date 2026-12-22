@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/database.dart' hide TrackEdits;
 import 'package:hilody/src/database/state/database_providers.dart';
+import 'package:hilody/src/library/data/edits/edited_albums.dart';
 import 'package:hilody/src/library/data/edits/track_edits_service.dart';
 import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/edits/track_rebuilder.dart';
@@ -1312,6 +1313,41 @@ void main() {
         ]),
       )).questions.single;
       expect(question.candidates.map((x) => x.albumId), ['m1', 'm3']);
+    });
+
+    test('a song no edit places in an album is given none', () async {
+      final a = await add('a/1.flac', song('1', id: 'm1'));
+      await add('a/2.flac', song('2', id: 'm2'));
+      final b = await add('b/3.flac', song('3', album: 'Other'));
+      await passes();
+      final tags = (await readStoredTags(db, [b]))[b]!;
+      // Its row moves although no edit holds a field of the album, and with
+      // the original unknown nothing says that it is back.
+      await db.customStatement(
+        "UPDATE tracks SET album = 'Al', album_title_key = 'al', "
+        "album_base_title_key = 'al' WHERE id IN ($a, $b)",
+      );
+      final given = <String?>[];
+      await assignAlbumIds(
+        db,
+        [
+          EditedSong(
+            tags: tags,
+            rebuilder: TagTrackRebuilder(() => LibraryReadRules.defaults),
+            originalAlbumId: null,
+            source: null,
+            decidesAlbum: false,
+            albumId: null,
+            saveAlbumId: (id) async => given.add(id),
+          ),
+        ],
+        grouping: grouping,
+        titles: {'al', 'other'},
+        choices: const {},
+        now: 1,
+      );
+      expect(given, isEmpty);
+      expect(await idOf(b), isNull);
     });
 
     for (final ids in [
