@@ -9,10 +9,24 @@ import 'package:hilody/src/text/data/dict_storage.dart';
 import 'package:hilody/src/text/data/romanizer_native.dart';
 import 'package:hilody/src/text/domain/romanizer.dart';
 
-const ja = ReadingLang.ja;
+const zh = ReadingLang.zh;
 const ko = ReadingLang.ko;
 
 void main() {
+  test('every language that needs a dictionary has a native loader', () {
+    expect(nativeDictLoaders.keys, {
+      for (final lang in ReadingLang.values)
+        if (lang.needsDictionary) lang,
+    });
+  });
+
+  for (final lang in [ReadingLang.ja, zh]) {
+    group(lang.name, () => _lifecycle(lang));
+  }
+}
+
+void _lifecycle(ReadingLang lang) {
+  final id = '${lang.name}-dict';
   late Directory data;
   late DictStorage storage;
   late DictEngine engine;
@@ -25,27 +39,30 @@ void main() {
   DictEngine build() => DictEngine(
     storage: () => storage,
     loaders: {
-      ja: (path) async {
-        calls.add('load');
-        await loadGate?.future;
-        if (loadFails) throw StateError('corrupt');
-      },
+      for (final each in [ReadingLang.ja, zh])
+        each: (path) async {
+          if (each != lang) return;
+          calls.add('load');
+          await loadGate?.future;
+          if (loadFails) throw StateError('corrupt');
+        },
     },
-    unload: (lang) async {
+    unload: (each) async {
+      if (each != lang) return;
       calls.add('unload');
       await unloadGate?.future;
     },
   )..onLoadFailed = failed.add;
 
-  Directory dir() => Directory('${storage.root.path}/ja-ipadic/aaaaaaaa');
+  Directory dir() => Directory('${storage.root.path}/$id/aaaaaaaa');
 
   void install() {
     dir().createSync(recursive: true);
-    File('${storage.root.path}/ja.json')
-        .writeAsStringSync('{"id":"ja-ipadic","version":"aaaaaaaa","size":1}');
+    File('${storage.root.path}/${lang.name}.json')
+        .writeAsStringSync('{"id":"$id","version":"aaaaaaaa","size":1}');
   }
 
-  Future<void> read() => engine.read(ja, () async => calls.add('read'));
+  Future<void> read() => engine.read(lang, () async => calls.add('read'));
 
   setUp(() {
     data = Directory.systemTemp.createTempSync();
@@ -68,7 +85,7 @@ void main() {
   test('without a dictionary the batch runs and nothing loads', () async {
     await read();
     expect(calls, ['read']);
-    expect(engine.versionOf(ja), isNull);
+    expect(engine.versionOf(lang), isNull);
   });
 
   test('reads waiting together share one load, later ones reuse it', () async {
@@ -81,7 +98,7 @@ void main() {
     await both;
     await read();
     expect(calls, ['load', 'read', 'read', 'read']);
-    expect(engine.versionOf(ja), 'aaaaaaaa');
+    expect(engine.versionOf(lang), 'aaaaaaaa');
   });
 
   test('a leftover loading marker is never loaded again', () async {
@@ -90,8 +107,8 @@ void main() {
     await read();
     await read();
     expect(calls, ['read', 'read']);
-    expect(failed, [ja]);
-    expect(engine.versionOf(ja), isNull);
+    expect(failed, [lang]);
+    expect(engine.versionOf(lang), isNull);
   });
 
   test('a load failure is reported once and retried after a release', () async {
@@ -100,10 +117,10 @@ void main() {
     await read();
     await read();
     expect(calls, ['load', 'unload', 'read', 'read']);
-    expect(failed, [ja]);
+    expect(failed, [lang]);
     loadFails = false;
-    await engine.release(ja);
-    engine.resume(ja);
+    await engine.release(lang);
+    engine.resume(lang);
     calls.clear();
     await read();
     expect(calls, ['load', 'read']);
@@ -114,10 +131,10 @@ void main() {
     () async {
       install();
       final reading = Completer<void>();
-      final first = engine.read(ja, () => reading.future);
+      final first = engine.read(lang, () => reading.future);
       await pumpEventQueue();
       unloadGate = Completer<void>();
-      final removed = storage.remove(ja);
+      final removed = storage.remove(lang);
       final late = read();
       await pumpEventQueue();
       expect(calls, ['load']);
@@ -126,7 +143,7 @@ void main() {
       await pumpEventQueue();
       expect(calls, ['load', 'unload']);
       expect(dir().existsSync(), isTrue, reason: 'deleted while mapped');
-      expect(engine.versionOf(ja), isNull);
+      expect(engine.versionOf(lang), isNull);
       unloadGate!.complete();
       await Future.wait([first, removed, late]);
       expect(dir().existsSync(), isFalse);
@@ -137,7 +154,7 @@ void main() {
   test('a failed removal lets reads continue', () async {
     install();
     unloadGate = Completer<void>();
-    final removed = expectLater(storage.remove(ja), throwsStateError);
+    final removed = expectLater(storage.remove(lang), throwsStateError);
     await pumpEventQueue();
     unloadGate!.completeError(StateError('busy'));
     await removed;
@@ -156,7 +173,7 @@ void main() {
     final reading = Completer<void>();
     unawaited(read());
     await tester.pump(const Duration(seconds: 59));
-    unawaited(engine.read(ja, () => reading.future));
+    unawaited(engine.read(lang, () => reading.future));
     await tester.pump(const Duration(minutes: 5));
     expect(calls, ['load', 'read']);
     reading.complete();
@@ -173,7 +190,7 @@ void main() {
   test('memory pressure unloads only what no read uses', () async {
     install();
     final reading = Completer<void>();
-    final running = engine.read(ja, () => reading.future);
+    final running = engine.read(lang, () => reading.future);
     await pumpEventQueue();
     await engine.releaseUnused();
     expect(calls, ['load']);
@@ -193,20 +210,20 @@ void main() {
       },
     );
     await romanizer.read(['별'], ko);
-    await romanizer.read(['星'], ja);
-    expect(calls, ['ko', 'load', 'ja']);
+    await romanizer.read(['星'], lang);
+    expect(calls, ['ko', 'load', lang.name]);
   });
 
   test('reads continue after a sweep and after a replacement', () async {
     install();
-    Directory('${storage.root.path}/ja-ipadic/bbbbbbbb').createSync();
+    Directory('${storage.root.path}/$id/bbbbbbbb').createSync();
     await storage.sweep();
     await read();
     final staged = Directory('${dir().path}.new')..createSync();
     await storage.publish(
       (
-        id: 'ja-ipadic',
-        language: ja,
+        id: id,
+        language: lang,
         url: Uri(),
         sizeBytes: 1,
         unpackedBytes: 1,

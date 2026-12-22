@@ -137,12 +137,25 @@ void main() {
     expect(await rows(), hasLength(1));
   });
 
-  test('Japanese read without a dictionary is not stored', () async {
-    dict = null;
-    engine.usesDictionary = false;
-    expect((await read()).lines['空']!.text, 'one');
-    expect(await rows(), isEmpty);
-  });
+  for (final lang in [ja, ReadingLang.zh]) {
+    test('${lang.name} read without a dictionary is not stored', () async {
+      dict = null;
+      engine.usesDictionary = false;
+      expect((await read(lang: lang)).lines['空']!.text, 'one');
+      expect(await rows(), isEmpty);
+    });
+
+    test(
+      '${lang.name} without its dictionary keeps the stored reading',
+      () async {
+        await read(lang: lang);
+        dict = null;
+        engineVersion = '2';
+        expect((await read(lang: lang)).lines['空']!.text, 'one');
+        expect(engine.calls, 1);
+      },
+    );
+  }
 
   test('Korean is stored although it uses no dictionary', () async {
     engine.usesDictionary = false;

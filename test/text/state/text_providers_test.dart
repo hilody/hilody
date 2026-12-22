@@ -31,10 +31,11 @@ void main() {
           appPathsProvider.overrideWithValue(TestAppPaths.single(root)),
           dictNativeProvider.overrideWithValue((
             loaders: {
-              ReadingLang.ja: (_) async {
-                bridge.add('load');
-                if (loadFails) throw StateError('corrupt');
-              },
+              for (final lang in [ReadingLang.ja, ReadingLang.zh])
+                lang: (_) async {
+                  bridge.add('load');
+                  if (loadFails) throw StateError('corrupt');
+                },
             },
             unload: (_) async => bridge.add('unload'),
           )),
@@ -47,65 +48,69 @@ void main() {
       expect(container.read(romanizerProvider), isA<RomanizerNative>());
     });
 
-    void install() {
-      Directory('${data.path}/dicts/ja-ipadic/aaaaaaaa')
-          .createSync(recursive: true);
-      File(
-        '${data.path}/dicts/ja.json',
-      ).writeAsStringSync('{"id":"ja-ipadic","version":"aaaaaaaa","size":1}');
+    for (final lang in [ReadingLang.ja, ReadingLang.zh]) {
+      group(lang.name, () {
+        void install() {
+          Directory('${data.path}/dicts/${lang.name}-dict/aaaaaaaa')
+              .createSync(recursive: true);
+          File('${data.path}/dicts/${lang.name}.json').writeAsStringSync(
+            '{"id":"${lang.name}-dict","version":"aaaaaaaa","size":1}',
+          );
+        }
+
+        test('memory pressure frees the loaded dictionary', () async {
+          install();
+          await container.read(dictEngineProvider).read(lang, () async {});
+          TestWidgetsFlutterBinding.instance.handleMemoryPressure();
+          await pumpEventQueue();
+          expect(bridge, ['load', 'unload']);
+        });
+
+        test(
+          'removing a dictionary unloads it and tells its readers',
+          () async {
+            install();
+            final seen = <String?>[];
+            container.listen(
+              installedDictProvider(lang),
+              (_, version) => seen.add(version),
+              fireImmediately: true,
+            );
+            await container.read(dictEngineProvider).read(lang, () async {});
+            await container.read(dictCatalogProvider).remove(lang);
+            await pumpEventQueue();
+            expect(bridge, ['load', 'unload']);
+            expect(seen, ['aaaaaaaa', null]);
+          },
+        );
+
+        test('a dictionary that does not load shows as an error', () async {
+          install();
+          File('${data.path}/dicts/${lang.name}-dict/aaaaaaaa.loading')
+              .createSync();
+          final engine = container.read(dictEngineProvider);
+          final catalog = container.read(dictCatalogProvider);
+          // The catalog already sees the marker; the engine must not load over it.
+          await engine.read(lang, () async {});
+          expect(bridge, isEmpty);
+          expect(
+            catalog.statusOf(lang),
+            const DictError(DictErrorKind.loadFailed),
+          );
+        });
+
+        test('a load the engine refuses reaches the catalog', () async {
+          install();
+          loadFails = true;
+          final catalog = container.read(dictCatalogProvider);
+          await container.read(dictEngineProvider).read(lang, () async {});
+          expect(
+            catalog.statusOf(lang),
+            const DictError(DictErrorKind.loadFailed),
+          );
+        });
+      });
     }
-
-    test('memory pressure frees the loaded dictionary', () async {
-      install();
-      await container
-          .read(dictEngineProvider)
-          .read(ReadingLang.ja, () async {});
-      TestWidgetsFlutterBinding.instance.handleMemoryPressure();
-      await pumpEventQueue();
-      expect(bridge, ['load', 'unload']);
-    });
-
-    test('removing a dictionary unloads it and tells its readers', () async {
-      install();
-      final seen = <String?>[];
-      container.listen(
-        installedDictProvider(ReadingLang.ja),
-        (_, version) => seen.add(version),
-        fireImmediately: true,
-      );
-      await container
-          .read(dictEngineProvider)
-          .read(ReadingLang.ja, () async {});
-      await container.read(dictCatalogProvider).remove(ReadingLang.ja);
-      await pumpEventQueue();
-      expect(bridge, ['load', 'unload']);
-      expect(seen, ['aaaaaaaa', null]);
-    });
-
-    test('a dictionary that does not load shows as an error', () async {
-      install();
-      File('${data.path}/dicts/ja-ipadic/aaaaaaaa.loading').createSync();
-      final engine = container.read(dictEngineProvider);
-      final catalog = container.read(dictCatalogProvider);
-      // The catalog already sees the marker; the engine must not load over it.
-      await engine.read(ReadingLang.ja, () async {});
-      expect(bridge, isEmpty);
-      expect(
-        catalog.statusOf(ReadingLang.ja),
-        const DictError(DictErrorKind.loadFailed),
-      );
-    });
-
-    test('a load the engine refuses reaches the catalog', () async {
-      install();
-      loadFails = true;
-      final catalog = container.read(dictCatalogProvider);
-      await container.read(dictEngineProvider).read(ReadingLang.ja, () async {});
-      expect(
-        catalog.statusOf(ReadingLang.ja),
-        const DictError(DictErrorKind.loadFailed),
-      );
-    });
 
     test('disk catalog is available before prompt publication', () async {
       final catalog = container.read(dictCatalogProvider);
