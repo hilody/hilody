@@ -297,6 +297,19 @@ void main() {
     }
   });
 
+  testWidgets('an emptied album leaves the head of the page', (tester) async {
+    final h = await pumpLibrary(tester, height: 2400);
+    final id = await _song(h);
+    await (h.db.update(h.db.tracks)..where((t) => t.id.equals(id))).write(
+      const TracksCompanion(album: Value('Divide')),
+    );
+    await _info(tester, h, id);
+    expect(find.textContaining('Divide'), findsWidgets);
+    await _edit(tester, h, id, {TrackEditField.album: null});
+    await _io(tester);
+    expect(find.textContaining('Divide'), findsNothing);
+  });
+
   testWidgets('a song whose file is gone has dimmed pencils', (tester) async {
     final h = await pumpLibrary(tester, height: 2400);
     final id = await _song(h);
