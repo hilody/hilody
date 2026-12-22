@@ -75,6 +75,7 @@ Future<KSortPick<T>?> showKSortPopover<T>(
                   criteria: criteria,
                   selected: selected,
                   advancedLabel: advancedLabel,
+                  height: constraints.maxHeight,
                   short:
                       constraints.maxHeight <
                       MediaQuery.textScalerOf(context).scale(_shortHeight),
@@ -133,9 +134,11 @@ class _PopoverLayout extends SingleChildLayoutDelegate {
     final maxX = math.max(edgeX, size.width - childSize.width - edgeX);
     final x = (rect.center.dx - childSize.width / 2).clamp(edgeX, maxX);
     final below = rect.bottom + KSpace.x1;
+    // The anchor was read at open time: the window may have shrunk since.
+    final maxY = math.max(edgeY, size.height - childSize.height - edgeY);
     final y = below + childSize.height <= size.height - edgeY
         ? below
-        : (rect.top - KSpace.x1 - childSize.height).clamp(edgeY, size.height);
+        : (rect.top - KSpace.x1 - childSize.height).clamp(edgeY, maxY);
     return Offset(x.toDouble(), y.toDouble());
   }
 
@@ -148,12 +151,16 @@ class _PopoverBody<T> extends StatefulWidget {
     required this.criteria,
     required this.selected,
     required this.advancedLabel,
+    required this.height,
     required this.short,
   });
 
   final List<KSortCriterion<T>> criteria;
   final T selected;
   final String? advancedLabel;
+
+  /// Room the window leaves the panel.
+  final double height;
   final bool short;
 
   @override
@@ -170,8 +177,9 @@ class _PopoverBodyState<T> extends State<_PopoverBody<T>>
   @override
   void didUpdateWidget(_PopoverBody<T> old) {
     super.didUpdateWidget(old);
-    if (old.short == widget.short) return;
-    // The scroll view is a new one: bring the focused row back into view.
+    if (old.height == widget.height && old.short == widget.short) return;
+    // A shorter window, or a new scroll view ([short] flipped), can leave the
+    // focused row out of sight: bring it back.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final row = FocusManager.instance.primaryFocus?.context;
       if (!mounted || row == null || !row.mounted) return;

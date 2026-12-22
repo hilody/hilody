@@ -306,6 +306,33 @@ void main() {
     await unmountApp(tester);
   });
 
+  testWidgets('the filter opened from the focused toggle takes the typing', (
+    tester,
+  ) async {
+    await _pump(tester);
+    Focus.of(
+      tester.element(
+        find.descendant(
+          of: byIconButton('Filter'),
+          matching: find.byType(Icon),
+        ),
+      ),
+    ).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await unmountApp(tester);
+  });
+
+  testWidgets('200 % text: the list bar stays as tall as its content', (
+    tester,
+  ) async {
+    await _pump(tester, header: (page) => _scaled(2, page));
+    expect(tester.getSize(find.byType(KListSortFilterBar)).height, 40);
+    await unmountApp(tester);
+  });
+
   testWidgets('the artist link opens the artist and Back steps back', (
     tester,
   ) async {

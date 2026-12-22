@@ -18,11 +18,12 @@ Widget _bar({
   bool withReverse = true,
   VoidCallback? onFilter,
   Widget? view,
+  int? leadingLines,
 }) {
   return Align(
     alignment: Alignment.topCenter,
     child: KListSortFilterBar(
-      leading: const Text('36 songs'),
+      leading: Text('36 songs', maxLines: leadingLines),
       sortLabel: label,
       ascending: ascending,
       onSortPressed: onSort ?? (_) {},
@@ -45,6 +46,23 @@ Widget _viewButton() => KIconButton(
 );
 
 void main() {
+  for (final scale in [1.0, 2.0, 3.0]) {
+    testWidgets('heightFor($scale) is the height the bar takes', (
+      tester,
+    ) async {
+      useWindow(tester, const Size(400, 800));
+      // Every caller's leading text is one line.
+      await tester.pumpWidget(
+        scaledHost(_bar(leadingLines: 1), textScale: scale),
+      );
+      final height = tester.getSize(find.byType(KListSortFilterBar)).height;
+      expect(
+        KListSortFilterBar.heightFor(TextScaler.linear(scale)),
+        closeTo(height, 1),
+      );
+    });
+  }
+
   for (final (name, brightness, scale) in hostVariants) {
     testWidgets('renders both groups ($name)', (tester) async {
       useWindow(tester, const Size(400, 800));

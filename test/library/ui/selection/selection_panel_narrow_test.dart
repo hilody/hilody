@@ -28,15 +28,21 @@ Future<void> _loadNunito() async {
 void main() {
   setUpAll(_loadNunito);
 
-  for (final scale in [1.0, 2.0]) {
-    testWidgets('360 dp, Vietnamese, ${(scale * 100).round()} %: seven buttons '
-        '8 from each edge, nothing overflows', (tester) async {
+  // (window, text scale, side padding, smallest part of its size the count is
+  // drawn at)
+  for (final (width, scale, side, drawn) in [
+    (360.0, 1.0, 8.0, 1.0),
+    (360.0, 2.0, 8.0, 0.85),
+    (320.0, 1.0, 0.0, 0.7),
+  ]) {
+    testWidgets('${width.round()} dp, Vietnamese, ${(scale * 100).round()} %: '
+        'seven buttons, a readable count, nothing overflows', (tester) async {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final h = await pumpLibrary(
         tester,
         initial: '/library/songs',
-        width: 360,
+        width: width,
         locale: const Locale('vi'),
         selectionBar: const Padding(
           padding: EdgeInsets.symmetric(horizontal: 16),
@@ -59,8 +65,8 @@ void main() {
         matching: find.byType(KIconButton),
       );
       expect(buttons, findsNWidgets(7));
-      expect(tester.getRect(buttons.first).left, panel.left + 8);
-      expect(tester.getRect(buttons.last).right, panel.right - 8);
+      expect(tester.getRect(buttons.first).left, panel.left + side);
+      expect(tester.getRect(buttons.last).right, panel.right - side);
 
       // Whole, between the first button and the second.
       final count = find.text('910 bài');
@@ -69,6 +75,10 @@ void main() {
         isFalse,
       );
       final text = tester.getRect(count);
+      expect(
+        text.width / tester.getSize(count).width,
+        greaterThanOrEqualTo(drawn),
+      );
       expect(
         text.left,
         greaterThanOrEqualTo(tester.getRect(buttons.first).right),

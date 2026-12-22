@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -14,6 +15,7 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/ticker_cover.dart';
+import '../../../support/android14_text_scaler.dart';
 import '../../../support/icon_button_finders.dart';
 import '../../../support/memory_settings_store.dart';
 import 'support/playlists_page_support.dart';
@@ -22,35 +24,6 @@ const _names = ['Banana', 'Apple', 'Cherry'];
 
 SortOrder _sortOf(ProviderContainer c) =>
     c.read(libraryListViewsProvider).of(BrowseList.playlists).sort;
-
-/// Android 14's non-linear font scaling: the 1.15, 1.3 and 2.0 tables of
-/// `FontScaleConverterFactory` (Android SDK sources,
-/// `android/content/res/`), linear between two points.
-class _Android14 extends TextScaler {
-  const _Android14(this.textScaleFactor);
-
-  @override
-  final double textScaleFactor;
-
-  static const _sp = [0.0, 8, 10, 12, 14, 18, 20, 24, 30, 100];
-  static final _dp = {
-    1.15: [0.0, 9.2, 11.5, 13.8, 16.4, 19.8, 21.8, 25.2, 30, 100],
-    1.3: [0.0, 10.4, 13, 15.6, 18.8, 21.6, 23.6, 26.4, 30, 100],
-    2.0: [0.0, 16, 20, 24, 26, 30, 34, 36, 38, 100],
-  };
-
-  @override
-  double scale(double fontSize) {
-    final dp = _dp[textScaleFactor]!;
-    for (var i = 1; i < _sp.length; i++) {
-      if (fontSize <= _sp[i]) {
-        final t = (fontSize - _sp[i - 1]) / (_sp[i] - _sp[i - 1]);
-        return dp[i - 1] + t * (dp[i] - dp[i - 1]);
-      }
-    }
-    return fontSize;
-  }
-}
 
 void main() {
   pageTest('covering PlaylistsPage skips row builds', (t) async {
@@ -182,6 +155,25 @@ void main() {
   });
 
   group('empty and loading', () {
+    pageTest('the filter opened from the focused toggle takes the typing', (
+      t,
+    ) async {
+      final h = await pumpPlaylistsPage(t);
+      await seedPlaylists(t, h, ['Rock']);
+      Focus.of(
+        t.element(
+          find.descendant(
+            of: byIconButton(pageL10n(t).libraryFilter),
+            matching: find.byType(Icon),
+          ),
+        ),
+      ).requestFocus();
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isTrue);
+    });
+
     pageTest('no playlist: empty state with both actions, no bar', (t) async {
       final h = await pumpPlaylistsPage(t);
       final l10n = pageL10n(t);
@@ -254,11 +246,33 @@ void main() {
     });
   });
 
-  // The bar alone: the hub tiles above it have their own limits at these sizes.
+  for (final factor in [1.15, 1.3, 2.0]) {
+    pageTest('Android 14 text at $factor: hub, grid and list fit', (t) async {
+      final h = await pumpPlaylistsPage(
+        t,
+        textScaler: Android14TextScaler(factor),
+      );
+      await seedPlaylists(t, h, _names);
+      expect(t.takeException(), isNull);
+      await t.tap(byIconButton(pageL10n(t).libraryViewList));
+      await settlePage(t);
+      expect(find.byType(PlaylistTile), findsWidgets);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  test('linear 200 %: the pinned bar is as tall as its content', () {
+    expect(
+      playlistsBarHeight(const TextScaler.linear(2), filterOpen: false),
+      KListSortFilterBar.height,
+    );
+  });
+
+  // The bar alone, with the filter field open under it.
   for (final (name, scaler) in <(String, TextScaler)>[
     ('text at 0.85', const TextScaler.linear(0.85)),
     for (final factor in [1.15, 1.3, 2.0])
-      ('Android 14 text at $factor', _Android14(factor)),
+      ('Android 14 text at $factor', Android14TextScaler(factor)),
   ]) {
     testWidgets('$name: the open filter field fits the '
         'pinned bar', (t) async {

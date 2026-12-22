@@ -25,6 +25,7 @@ class AddToPlaylistPickerContent {
     required this.request,
     required PlaylistSummaries summaries,
     required Map<String, int> counts,
+    this.autofocusNew = false,
   }) : _distinct = distinctCount(request.tracks),
        _rows = buildPickerRows(
          playlists: summaries.playlists,
@@ -39,6 +40,9 @@ class AddToPlaylistPickerContent {
 
   final AppLocalizations l10n;
   final AddToPlaylistRequest request;
+
+  /// The "new playlist" row takes focus when the picker opens.
+  final bool autofocusNew;
   final int _distinct;
   final PickerRows _rows;
   final Map<String, String> _names;
@@ -158,6 +162,7 @@ class AddToPlaylistPickerContent {
   /// "Playlist mới…": asks a name and returns the pending option (ticked by
   /// the picker), or null when the dialog is cancelled.
   MultiSelectionAction<String> get leadingAction => MultiSelectionAction(
+    autofocus: autofocusNew,
     title: Text(l10n.playlistPickerNew),
     onPressed: _addPending,
   );

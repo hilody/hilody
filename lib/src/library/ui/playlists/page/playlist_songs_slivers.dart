@@ -12,6 +12,7 @@ import '../../browse/fast_scroll_wiring.dart';
 import '../../browse/library_fast_scroll.dart';
 import '../../browse/library_labels.dart';
 import '../../browse/library_list_scaffold.dart';
+import '../../detail/filter_field_focus.dart';
 import '../../browse/page_ticker_listener.dart';
 import '../../browse/list_sort_dialog.dart';
 import '../../selection/selection_inset.dart';
@@ -86,6 +87,13 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost>
   final ShownEntriesMemo _memo = ShownEntriesMemo();
   final LibraryFastScrollModel _fast = LibraryFastScrollModel(1);
 
+  /// Wraps the filter field, to reach the field's own focus node.
+  final FocusNode _fieldScope = FocusNode(
+    debugLabel: 'PlaylistSongsHost.filterField',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
   /// A Play or shuffle press is being served: further presses are ignored.
   bool _serving = false;
 
@@ -148,8 +156,15 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost>
     _claim.dispose();
     _sortGuard.close();
     _fast.dispose();
+    _fieldScope.dispose();
     _filter.removeListener(_onFilterChanged);
     super.dispose();
+  }
+
+  void _toggleFilter() {
+    _filter.toggle();
+    if (!_filter.open) return;
+    focusFilterField(_fieldScope, stillOpen: () => mounted && _filter.open);
   }
 
   @override
@@ -194,8 +209,9 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost>
               '${formatTotalDuration(l10n, totals.durationMs)}';
     final criterion = sort.primary.criterion;
     final target = _fast.targets.single
-      ..pinnedExtent = MediaQuery.textScalerOf(context)
-          .scale(KListSortFilterBar.height);
+      ..pinnedExtent = KListSortFilterBar.heightFor(
+        MediaQuery.textScalerOf(context),
+      );
     final fastScroll = _fast.config(
       context,
       ref,
@@ -223,13 +239,18 @@ class _PlaylistSongsHostState extends ConsumerState<PlaylistSongsHost>
               unawaited(openPlaylistSort(context, _uid, anchor, _sortGuard)),
           onReverse: () => unawaited(reversePlaylistSort(ref, _uid)),
           filterOpen: _filter.open,
-          onFilterToggle: _filter.toggle,
+          onFilterToggle: _toggleFilter,
         ),
         if (_filter.open)
-          PlaylistFilterFieldSliver(
-            filter: _filter,
-            gutter: gutter,
-            alive: () => mounted,
+          // No semantics node: a box among the slivers.
+          Focus(
+            focusNode: _fieldScope,
+            includeSemantics: false,
+            child: PlaylistFilterFieldSliver(
+              filter: _filter,
+              gutter: gutter,
+              alive: () => mounted,
+            ),
           ),
         if (unavailable > 0 && !editing)
           SliverToBoxAdapter(

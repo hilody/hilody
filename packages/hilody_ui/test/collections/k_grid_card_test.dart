@@ -517,4 +517,32 @@ void main() {
       }
     });
   }
+
+  testWidgets('broken: only the detail line is red, even with equal texts', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(200, 400));
+    await tester.pumpWidget(
+      host(
+        KGridCard(
+          filled: true,
+          broken: true,
+          title: 'Song',
+          subtitle: 'Same',
+          detail: 'Same',
+          coverBuilder: (context, side) => SizedBox.square(dimension: side),
+        ),
+      ),
+    );
+    final error = Theme.of(tester.element(find.byType(KGridCard)))
+        .colorScheme
+        .error;
+    expect(
+      [
+        for (final t in tester.widgetList<Text>(find.text('Same')))
+          t.style!.color,
+      ].map((c) => c == error),
+      [false, true],
+    );
+  });
 }

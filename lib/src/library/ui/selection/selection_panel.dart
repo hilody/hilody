@@ -84,9 +84,8 @@ class _PanelHeader extends ConsumerWidget {
     final canSelectAll = ref.watch(
       activeTrackListProvider.select((ids) => ids != null && ids.isNotEmpty),
     );
-    return Container(
+    return SizedBox(
       height: KSelectionPanel.headerHeight,
-      padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
       child: Row(
         children: [
           _Button(
@@ -365,7 +364,11 @@ class _SelectedListState extends ConsumerState<_SelectedList> {
                     child: SelectedSongRow(info: info, index: i),
                   )
                 : _window.isFailed(i)
-                ? SongRowFailed(extent: extent, onRetry: _window.invalidate)
+                ? SongRowFailed(
+                    extent: extent,
+                    filled: false,
+                    onRetry: _window.invalidate,
+                  )
                 : const SongRowPlaceholder(filled: false),
           ),
         );

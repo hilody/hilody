@@ -192,6 +192,7 @@ class KGridCard extends StatelessWidget {
               ),
               const SizedBox(height: _gap),
               _line(
+                context,
                 title,
                 align,
                 textTheme.bodyMedium?.copyWith(
@@ -202,6 +203,7 @@ class KGridCard extends StatelessWidget {
                 ),
               ),
               _line(
+                context,
                 subtitle ?? '',
                 align,
                 textTheme.bodySmall?.copyWith(
@@ -316,6 +318,7 @@ class KGridCard extends StatelessWidget {
                               color: colors.title,
                               fill: fill,
                               builder: (titleInk) => _line(
+                                context,
                                 title,
                                 TextAlign.start,
                                 textTheme.titleSmall?.copyWith(
@@ -326,14 +329,20 @@ class KGridCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            for (final line in [subtitle ?? '', ?detail])
+                            // The error ink goes by slot: the two lines can
+                            // read the same.
+                            for (final (i, line) in [
+                              subtitle ?? '',
+                              ?detail,
+                            ].indexed)
                               _line(
+                                context,
                                 line,
                                 TextAlign.start,
                                 textTheme.bodySmall?.copyWith(
                                   fontSize: _subtitleSize,
                                   height: _filledSubtitleHeight,
-                                  color: broken && line == detail
+                                  color: broken && i == 1
                                       ? scheme.error
                                       : colors.soft,
                                 ),
@@ -355,19 +364,28 @@ class KGridCard extends StatelessWidget {
 
   /// One text line, exactly `fontSize * height` tall: a fallback font (CJK
   /// titles on Android) has taller metrics than the theme font and would
-  /// make the line, and so the card, taller than [footerExtent].
-  static Widget _line(String text, TextAlign align, TextStyle? style) =>
-      SizedBox(
-        width: double.infinity,
-        child: Text(
-          text,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: align,
-          style: style,
-          strutStyle: style == null
-              ? null
-              : StrutStyle.fromTextStyle(style, forceStrutHeight: true),
-        ),
-      );
+  /// make the line, and so the card, taller than [footerExtent]. The box is
+  /// sized too: the paragraph rounds its strut to a whole dp.
+  static Widget _line(
+    BuildContext context,
+    String text,
+    TextAlign align,
+    TextStyle? style,
+  ) => SizedBox(
+    width: double.infinity,
+    height: style == null
+        ? null
+        : MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+              style.height!,
+    child: Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: align,
+      style: style,
+      strutStyle: style == null
+          ? null
+          : StrutStyle.fromTextStyle(style, forceStrutHeight: true),
+    ),
+  );
 }

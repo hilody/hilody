@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
@@ -108,6 +109,7 @@ class FlowEnv {
     String locale = 'en',
     bool waitForPicker = true,
     double textScale = 1,
+    bool byKeyboard = false,
   }) async {
     await pumpOpener(
       tester,
@@ -124,7 +126,15 @@ class FlowEnv {
         ).whenComplete(() => ended = true);
       },
     );
-    await tester.tap(find.text('open'));
+    if (byKeyboard) {
+      // The key stays down until the flow has read it.
+      Focus.of(tester.element(find.text('open'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    } else {
+      await tester.tap(find.text('open'));
+    }
     await tester.pump();
     if (waitForPicker) {
       await pumpUntilFound(

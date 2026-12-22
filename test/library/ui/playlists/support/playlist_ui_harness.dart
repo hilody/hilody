@@ -51,6 +51,7 @@ class PlaylistUiHarness {
     Widget Function(BuildContext)? listBuilder,
     bool disableAnimations = false,
     double textScale = 1,
+    TextScaler? textScaler,
     List<Override> overrides = const [],
     SettingsStore? settings,
   }) async {
@@ -117,7 +118,7 @@ class PlaylistUiHarness {
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               disableAnimations: disableAnimations,
-              textScaler: TextScaler.linear(textScale),
+              textScaler: textScaler ?? TextScaler.linear(textScale),
             ),
             child: child!,
           ),

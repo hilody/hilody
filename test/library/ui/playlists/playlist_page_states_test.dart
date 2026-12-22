@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/domain/playlists/playlist_models.dart';
 import 'package:hilody/src/library/state/playlists/playlist_providers.dart';
@@ -220,5 +221,36 @@ void main() {
       expect(inPageHeader('Mix'), findsNothing);
       expect(find.text('Mix'), findsOneWidget);
     });
+  });
+
+  pageTest('the filter opened from the focused toggle takes the typing', (
+    t,
+  ) async {
+    final h = await pumpPlaylistPage(t, uid: PlaylistUids.favorites);
+    await seedFavorites(t, h, ['One']);
+    await settlePlaylistPage(t);
+    Focus.of(
+      t.element(
+        find.descendant(
+          of: byIconButton(pageL10n(t).libraryFilter),
+          matching: find.byType(Icon),
+        ),
+      ),
+    ).requestFocus();
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(t.testTextInput.isVisible, isTrue);
+  });
+
+  pageTest('200 % text: the list bar stays as tall as its content', (t) async {
+    final h = await pumpPlaylistPage(
+      t,
+      uid: PlaylistUids.favorites,
+      textScale: 2,
+    );
+    await seedFavorites(t, h, ['One']);
+    await settlePlaylistPage(t);
+    expect(t.getSize(find.byType(KListSortFilterBar)).height, 40);
   });
 }

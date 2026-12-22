@@ -20,9 +20,14 @@ class MultiSelectionAction<T> {
     required this.title,
     required this.onPressed,
     this.leading,
+    this.autofocus = false,
   });
 
   final Widget title;
+
+  /// The row takes focus when the picker opens. Ask for it only when a key
+  /// opened the picker: a mouse open would show the focus ink too.
+  final bool autofocus;
 
   /// Tile before the title; defaults to a `secondaryContainer` tile with `add`.
   final Widget? leading;
@@ -58,6 +63,7 @@ class MultiSelectionActionRow<T> extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             customBorder: KShape.of(edges.corners(KRadius.md)),
+            autofocus: action.autofocus,
             onTap: onTap,
             child: ConstrainedBox(
               constraints: BoxConstraints(

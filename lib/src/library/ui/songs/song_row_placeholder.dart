@@ -34,9 +34,17 @@ class SongRowPlaceholder extends StatelessWidget {
 /// A song row whose page could not be read: "Could not load" and a Retry, in
 /// the place of the row, so the message is where the user is looking.
 class SongRowFailed extends StatelessWidget {
-  const SongRowFailed({super.key, required this.extent, required this.onRetry});
+  const SongRowFailed({
+    super.key,
+    required this.extent,
+    required this.onRetry,
+    this.filled = true,
+  });
 
   final double extent;
+
+  /// As [SongRowPlaceholder.filled].
+  final bool filled;
   final VoidCallback onRetry;
 
   @override
@@ -52,7 +60,9 @@ class SongRowFailed extends StatelessWidget {
         height: extent - KMediaCard.gap,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: KRowColors.fill(Theme.of(context).brightness),
+            color: filled
+                ? KRowColors.fill(Theme.of(context).brightness)
+                : null,
             borderRadius: flat ? null : BorderRadius.circular(14),
           ),
           child: Padding(

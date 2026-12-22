@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../layout/form_factor.dart';
 import '../../tokens/k_motion.dart';
 import '../../tokens/k_shape.dart';
+import '../../tokens/k_space.dart';
 import '../k_floating_block.dart';
 
 /// Frame of the floating multi-select panel: [header] (the controls row)
@@ -44,6 +45,10 @@ class KSelectionPanel extends StatelessWidget {
   /// Height of the controls row the caller puts in [header].
   static const double headerHeight = 56;
 
+  /// Under this width (a 320 dp phone) the controls row takes the whole panel:
+  /// the caller's text needs the side padding more.
+  static const double _paddedHeaderWidth = 320;
+
   /// Height the body gets: [bodyHeight] clamped to [maxBodyHeight] and to
   /// half the window, so the page stays reachable on a short one.
   static double bodyHeightFor(BuildContext context, double bodyHeight) =>
@@ -70,6 +75,9 @@ class KSelectionPanel extends StatelessWidget {
             ? math.max(0.0, constraints.maxHeight - headerHeight)
             : double.infinity;
         final shownBody = math.min(bodyHeightFor(context, bodyHeight), room);
+        final side = constraints.maxWidth < _paddedHeaderWidth
+            ? 0.0
+            : KSpace.x2;
         final content = AnimatedSize(
           duration: KMotion.normal,
           alignment: Alignment.topCenter,
@@ -77,7 +85,10 @@ class KSelectionPanel extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              header,
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: side),
+                child: header,
+              ),
               if (expanded && body != null)
                 SizedBox(height: shownBody, child: body),
             ],

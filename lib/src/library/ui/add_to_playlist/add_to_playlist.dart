@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:logging/logging.dart';
@@ -23,6 +25,15 @@ final _log = Logger('library.add_to_playlist');
 /// Longest wait for any read or the write of the flow, so one stuck query
 /// cannot leave the "add to playlist" action dead for the whole session.
 const addToPlaylistLimit = Duration(seconds: 10);
+
+/// Keys that press a button. Not the modifiers: Shift+click is a pointer.
+final _activationKeys = {
+  LogicalKeyboardKey.enter,
+  LogicalKeyboardKey.numpadEnter,
+  LogicalKeyboardKey.space,
+  LogicalKeyboardKey.select,
+  LogicalKeyboardKey.gameButtonA,
+};
 
 // Reset in `finally`. It would stay set only if the root navigator were
 // disposed with the picker open (app teardown): do not add a timer for that.
@@ -62,6 +73,12 @@ Future<bool> runAddToPlaylist(
 }) async {
   if (request.tracks.isEmpty || _running) return false;
   _running = true;
+  // Read before the first await, while the key that asked is still down.
+  // shortcut: a caller that awaits first (online cards, saved queues) can
+  // miss a quick press; then nothing is focused, as before.
+  final byKeyboard = HardwareKeyboard.instance.logicalKeysPressed.any(
+    _activationKeys.contains,
+  );
   try {
     return await _flow(
       context,
@@ -69,6 +86,7 @@ Future<bool> runAddToPlaylist(
       limit ?? addToPlaylistLimit,
       stacked: stacked || kRouteIsSheet(context),
       parentRoute: parentRoute,
+      byKeyboard: byKeyboard,
     );
   } on Object catch (e, s) {
     // The lookups before the first await or the summary after the picker
@@ -101,6 +119,7 @@ Future<bool> _flow(
   AddToPlaylistRequest request,
   Duration limit, {
   required bool stacked,
+  required bool byKeyboard,
   Route<dynamic>? parentRoute,
 }) async {
   // Everything the flow needs after an await is taken now: the page that
@@ -129,6 +148,7 @@ Future<bool> _flow(
       request: request,
       summaries: summaries,
       counts: counts,
+      autofocusNew: byKeyboard,
     );
   } on Object catch (e, s) {
     _log.warning('loading playlists failed', e, s);
