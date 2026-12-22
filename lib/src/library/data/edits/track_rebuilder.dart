@@ -244,6 +244,9 @@ class TagTrackRebuilder implements TrackRebuilder {
       );
       final row = built.row;
       final extra = decodeExtraTags(built.details!.extraTags.value);
+      // ReplayGain cannot be edited: keep the stored one, which a server may
+      // have filled in after the original was recorded.
+      final gain = decodeExtraTags(item.stored.details?.extraTags);
       await writeRebuiltTrack(
         db,
         item.stored,
@@ -283,12 +286,12 @@ class TagTrackRebuilder implements TrackRebuilder {
           item.stored.details?.extraTags,
           releaseDate: extra.releaseDate,
           description: extra.description,
-          rgTrackGain: extra.rgTrackGain,
-          rgTrackKind: extra.rgTrackKind,
-          rgTrackPeak: extra.rgTrackPeak,
-          rgAlbumGain: extra.rgAlbumGain,
-          rgAlbumKind: extra.rgAlbumKind,
-          rgAlbumPeak: extra.rgAlbumPeak,
+          rgTrackGain: gain.rgTrackGain,
+          rgTrackKind: gain.rgTrackKind,
+          rgTrackPeak: gain.rgTrackPeak,
+          rgAlbumGain: gain.rgAlbumGain,
+          rgAlbumKind: gain.rgAlbumKind,
+          rgAlbumPeak: gain.rgAlbumPeak,
         ),
       );
       names.add((trackId: t.id, names: built.names, fresh: false));

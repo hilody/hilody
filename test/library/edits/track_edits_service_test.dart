@@ -96,6 +96,30 @@ void main() {
     return out.snapshotIds.single;
   }
 
+  Future<int> addServer() async {
+    final server = await db
+        .into(db.sources)
+        .insert(
+          SourcesCompanion.insert(
+            uid: 'src:sub/1',
+            kind: SourceKind.subsonic,
+            name: 'Server',
+            addedAt: 1,
+            updatedAt: 1,
+          ),
+        );
+    await db
+        .into(db.sourceMounts)
+        .insert(
+          SourceMountsCompanion.insert(
+            sourceId: Value(server),
+            root: const Value('https://server.example/'),
+            addedAt: 1,
+          ),
+        );
+    return server;
+  }
+
   Future<Track> row(int id) =>
       (db.select(db.tracks)..where((t) => t.id.equals(id))).getSingle();
   Future<StoredTags> tagsOf(int id) async =>
@@ -440,28 +464,33 @@ void main() {
     });
   });
 
+  test('a later save keeps ReplayGain filled in meanwhile', () async {
+    final id = await add(
+      'so-1',
+      const TagFields(title: 'T'),
+      sourceId: await addServer(),
+    );
+    await service().save([
+      op(id, {F.title: 'Mine'}),
+    ]);
+    await upsertTrackDetails(
+      db,
+      TrackDetailsCompanion(
+        trackId: Value(id),
+        extraTags: Value(
+          updateExtraTagsReplayGain(null, rgTrackGain: -7.2, rgTrackPeak: 0.5),
+        ),
+      ),
+    );
+    await service().save([
+      op(id, {F.comment: 'c'}),
+    ]);
+    final extra = decodeExtraTags((await tagsOf(id)).details!.extraTags);
+    expect((extra.rgTrackGain, extra.rgTrackPeak), (-7.2, 0.5));
+  });
+
   test('a Subsonic song goes back to the server values', () async {
-    final server = await db
-        .into(db.sources)
-        .insert(
-          SourcesCompanion.insert(
-            uid: 'src:sub/1',
-            kind: SourceKind.subsonic,
-            name: 'Server',
-            addedAt: 1,
-            updatedAt: 1,
-          ),
-        );
-    await db
-        .into(db.sourceMounts)
-        .insert(
-          SourceMountsCompanion.insert(
-            sourceId: Value(server),
-            root: const Value('https://server.example/'),
-            addedAt: 1,
-          ),
-        );
-    final id = await add('so-1', full, sourceId: server);
+    final id = await add('so-1', full, sourceId: await addServer());
     await passes();
     final before = await image(id);
     await service().save([

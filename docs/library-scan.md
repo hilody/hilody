@@ -38,8 +38,8 @@ non-Library songs are skipped with a reason.
   records nothing: unlocking such a field empties it, and a file is read again
   (`tags_version` 0).
 - A rebuild touches tag columns, name lists, comment and `extra_tags` only.
-  Scan versions and errors, status, membership, audio, covers and lyrics links
-  stay.
+  Scan versions and errors, status, membership, audio, covers, lyrics links
+  and ReplayGain stay.
 - The same transaction regroups the old and new base titles, so no commit
   leaves a row on its base album keys (a later scan does not regroup unchanged
   files). `AlbumGroupingRunner` runs the pass once more after the commit, over
