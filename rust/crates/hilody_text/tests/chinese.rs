@@ -132,6 +132,12 @@ fn spacing() {
     );
     assert_eq!(text("他说：“你好”（世界）"), "tā shuō：“nǐhǎo”（shìjiè）");
     assert_eq!(text("我们去西安看女儿"), "wǒmen qù xī'ān kàn nǚ'ér");
+    // ASCII quotes hug their text on both sides.
+    assert_eq!(text("他说\"你好\"世界"), "tā shuō \"nǐhǎo\" shìjiè");
+    // A variation selector leaves no space behind.
+    assert_eq!(text("爱\u{fe0f}你"), "ài nǐ");
+    let out = read("爱\u{fe0f}你");
+    assert_eq!((out.segments[0].src_start, out.segments[0].src_end), (0, 2));
     // Kana and Hangul inside a Chinese line stay as written.
     assert_eq!(text("愛の歌を聴く 사랑 爱"), "ài の gē を tīng く 사랑 ài");
     // Traditional text reads through simplified lookup.

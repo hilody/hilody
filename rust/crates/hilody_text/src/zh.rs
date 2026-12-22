@@ -176,6 +176,10 @@ fn readings(segmenter: &Segmenter, surface: &str, column: Option<&str>) -> Vec<O
         .collect()
 }
 
+fn selector(c: char) -> bool {
+    matches!(c, '\u{fe00}'..='\u{fe0f}' | '\u{e0100}'..='\u{e01ef}')
+}
+
 // A space separates pinyin from its neighbours, but not from the punctuation
 // that closes before it or opens after it.
 fn spaced(prev: char, next: char) -> bool {
@@ -196,9 +200,24 @@ struct Line {
 
 impl Line {
     /// Appends one word of pinyin or one run of kept text for `src`.
-    fn push(&mut self, src: Range<u32>, piece: &str, pinyin: bool) {
+    fn push(&mut self, src: Range<u32>, mut piece: &str, pinyin: bool) {
+        // A variation selector belongs to the Han before it, not to the pinyin.
+        if self.last_is_pinyin {
+            piece = piece.trim_start_matches(selector);
+            if piece.is_empty() {
+                if let Some(last) = self.out.segments.last_mut() {
+                    last.src_end = src.end;
+                }
+                return;
+            }
+        }
+        // Inside a pair of ASCII quotes nothing separates a quote from its text.
+        let quoted = self.text.matches('"').count() % 2 == 1;
         if let (Some(prev), Some(next)) = (self.text.chars().next_back(), piece.chars().next()) {
-            if (pinyin || self.last_is_pinyin) && spaced(prev, next) {
+            if (pinyin || self.last_is_pinyin)
+                && spaced(prev, next)
+                && !(quoted && (prev == '"' || next == '"'))
+            {
                 self.text.push(' ');
                 self.end += 1;
             }
