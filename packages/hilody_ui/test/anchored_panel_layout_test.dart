@@ -10,8 +10,8 @@ void main() {
   group('default placement', () {
     test('flips above the anchor when the panel does not fit below', () {
       final layout = AnchoredPanelLayout(anchor);
-      final pos = layout.getPositionForChild(window, const Size(200, 400));
-      expect(pos.dy, lessThan(anchor.top));
+      final pos = layout.getPositionForChild(window, const Size(200, 270));
+      expect(pos.dy, anchor.top - 4 - 270);
     });
 
     test('keeps the old child height limit', () {
