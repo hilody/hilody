@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/ai/ui/chat_host.dart';
 import 'package:hilody/src/ai/ui/chat_surface.dart';
 import 'package:hilody/src/ai/ui/composer/variable_list.dart';
+import 'package:hilody/src/ai/ui/empty_states.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -27,6 +29,7 @@ Future<_Chat> _pump(
   WidgetTester tester, {
   Size size = _desktop,
   bool reduceMotion = false,
+  Widget? beside,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -58,7 +61,7 @@ Future<_Chat> _pump(
         home: Scaffold(
           body: Column(
             children: [
-              const SizedBox(height: 56),
+              SizedBox(height: 56, child: beside),
               Expanded(
                 child: KModalEscScope(
                   onDismiss: () => chat.dismissed++,
@@ -109,9 +112,20 @@ void main() {
         'and a tap on a row chooses it on $name', (tester) async {
       await _pump(tester, size: size);
       final before = tester.getRect(find.byType(TextField));
+      final greeting = tester.getRect(find.byType(ChatEmptyGreeting));
       await _open(tester);
       // Nothing moved to make room.
       expect(tester.getRect(find.byType(TextField)), before);
+      expect(tester.getRect(find.byType(ChatEmptyGreeting)), greeting);
+      expect(
+        find.ancestor(
+          of: find.byWidget(
+            Overlay.of(tester.element(find.byType(VariableList))).widget,
+          ),
+          matching: find.byType(ChatSurface),
+        ),
+        findsOneWidget,
+      );
       final list = _list(tester);
       final composer = tester.getRect(find.byType(TextField));
       expect(list.bottom, lessThan(composer.top));
@@ -144,14 +158,104 @@ void main() {
     expect(find.byType(SelectionRow), findsWidgets);
   });
 
+  testWidgets('a click on the list keeps the field focused and the list open', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await _open(tester);
+    final title = find.descendant(
+      of: find.byType(VariableList),
+      matching: find.textContaining('Insert a variable'),
+    );
+    await tester.tap(title, kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    expect(find.byType(VariableList), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+      isTrue,
+    );
+  });
+
+  testWidgets('a click into another text field closes the list', (
+    tester,
+  ) async {
+    await _pump(tester, beside: const TextField(key: Key('other')));
+    await tester.enterText(find.byType(TextField).last, '{{');
+    await tester.pumpAndSettle();
+    expect(find.byType(VariableList), findsOneWidget);
+    await tester.tap(
+      find.byKey(const Key('other')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(VariableList), findsNothing);
+  });
+
+  testWidgets('a drag or a cancelled press outside leaves the list open', (
+    tester,
+  ) async {
+    await _pump(tester, size: _phone);
+    await _open(tester);
+    const outside = Offset(200, 80);
+    await tester.dragFrom(outside, const Offset(0, 60));
+    final cancelled = await tester.startGesture(outside);
+    await cancelled.cancel();
+    await tester.pumpAndSettle();
+    expect(find.byType(VariableList), findsOneWidget);
+    final held = await tester.startGesture(outside);
+    await tester.pumpAndSettle();
+    expect(find.byType(VariableList), findsOneWidget);
+    await held.up();
+    await tester.pumpAndSettle();
+    expect(find.byType(VariableList), findsNothing);
+  });
+
+  testWidgets('closing the chat removes the list', (tester) async {
+    await _pump(tester, size: _phone);
+    await _open(tester);
+    await tester.pumpWidget(const SizedBox());
+    expect(find.byType(VariableList), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (name, keys) in [
+    ('up then Tab', [LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.tab]),
+    (
+      'down then Enter',
+      [LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.enter],
+    ),
+  ]) {
+    testWidgets('$name with no row tinted takes the first one', (tester) async {
+      await _pump(tester, size: _phone);
+      await _open(tester);
+      for (final key in keys) {
+        await tester.sendKeyEvent(key);
+        await tester.pump();
+      }
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        '{{now_playing}}',
+      );
+    });
+  }
+
   testWidgets('one Esc closes the list and not the chat, the next one the '
       'chat', (tester) async {
     final chat = await _pump(tester);
     await _open(tester);
+    var back = 0;
+    bool goBack(KeyEvent event) {
+      if (event is KeyDownEvent) KEscClaim.later(event, () => back++);
+      return false;
+    }
+
+    HardwareKeyboard.instance.addHandler(goBack);
+    addTearDown(() => HardwareKeyboard.instance.removeHandler(goBack));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(VariableList), findsNothing);
     expect(chat.dismissed, 0);
+    expect(back, 0);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(chat.dismissed, 1);
@@ -197,7 +301,8 @@ void main() {
     await _open(tester);
     String text() =>
         tester.widget<TextField>(find.byType(TextField)).controller!.text;
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    // Not consumed: the key goes on to the input method.
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
     await tester.pumpAndSettle();
     expect(text(), isNot(contains('}}')));
     await _open(tester);

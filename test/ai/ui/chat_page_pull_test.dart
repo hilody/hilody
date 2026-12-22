@@ -11,6 +11,7 @@ import 'package:hilody/src/ai/ui/chat_header_title.dart';
 import 'package:hilody/src/ai/ui/chat_page_mobile.dart';
 import 'package:hilody/src/ai/ui/chat_surface.dart';
 import 'package:hilody/src/ai/ui/composer/composer_field.dart';
+import 'package:hilody/src/ai/ui/composer/variable_list.dart';
 import 'package:hilody/src/ai/ui/empty_states.dart';
 import 'package:hilody/src/ai/ui/history_page.dart';
 import 'package:hilody/src/ai/ui/message_list.dart';
@@ -191,6 +192,39 @@ void main() {
           await _staysPut(t, find.byType(target));
         });
       }
+
+      testWidgets('the variable list stays through a pull and a scroll', (
+        t,
+      ) async {
+        final c = await _open(t, width);
+        c.read(fakeChatMessagesProvider.notifier).set([
+          for (var i = 1; i <= 40; i++)
+            chatMessage(
+              i,
+              role: AiMessageRole.user,
+              parts: [TextPart('Question $i')],
+            ),
+        ]);
+        await t.pumpAndSettle();
+        await t.enterText(find.byType(TextField), '{{');
+        await t.pumpAndSettle();
+        final list = find.byType(VariableList);
+        final rest = t.getTopLeft(list);
+
+        final finger = await _drag(t, _title, 50);
+        await t.pump(const Duration(milliseconds: 300));
+        expect(t.getTopLeft(list), rest + const Offset(0, 50));
+        await finger.up();
+        await t.pumpAndSettle();
+        expect(t.getTopLeft(list), rest);
+
+        await t.dragFrom(
+          t.getTopLeft(find.byType(ChatMessageList)) + const Offset(20, 20),
+          const Offset(0, 100),
+        );
+        await t.pumpAndSettle();
+        expect(list, findsOneWidget);
+      });
 
       testWidgets('History pulls the whole chat, Back leaves only History', (
         t,

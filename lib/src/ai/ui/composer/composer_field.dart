@@ -60,11 +60,16 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   void initState() {
     super.initState();
     widget.controller.addListener(_onChanged);
+    widget.focusNode.addListener(_onFocus);
   }
 
   @override
   void didUpdateWidget(ComposerField old) {
     super.didUpdateWidget(old);
+    if (old.focusNode != widget.focusNode) {
+      old.focusNode.removeListener(_onFocus);
+      widget.focusNode.addListener(_onFocus);
+    }
     if (old.controller == widget.controller) return;
     old.controller.removeListener(_onChanged);
     widget.controller.addListener(_onChanged);
@@ -73,7 +78,14 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
   @override
   void dispose() {
     widget.controller.removeListener(_onChanged);
+    widget.focusNode.removeListener(_onFocus);
     super.dispose();
+  }
+
+  // Another text field shares the default tap group, so a click into it is not
+  // a tap outside the list.
+  void _onFocus() {
+    if (!widget.focusNode.hasFocus && _query != null) _close();
   }
 
   List<AiVariable> get _matches {
@@ -143,7 +155,9 @@ class _ComposerFieldState extends ConsumerState<ComposerField> {
       }
       if (key == LogicalKeyboardKey.arrowUp) {
         setState(
-          () => _selected = ((at ?? 0) - 1 + matches.length) % matches.length,
+          () => _selected = at == null
+              ? 0
+              : (at - 1 + matches.length) % matches.length,
         );
         return KeyEventResult.handled;
       }
