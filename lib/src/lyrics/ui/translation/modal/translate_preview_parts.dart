@@ -7,11 +7,14 @@ import '../../../../media/domain/track_id.dart';
 import '../../../domain/lyrics.dart';
 import '../../../domain/translation/translation_status.dart';
 import '../../../state/lyrics_settings.dart';
+import '../../../state/reading/lyrics_reading_provider.dart';
+import '../../../state/reading/reading_settings.dart';
 import '../../../state/translation/translation_settings.dart';
 import '../../../state/translation/translation_credit_provider.dart';
 import '../../../state/translation/translation_layout_provider.dart';
 import '../../../state/translation/translation_providers.dart';
 import '../../lyrics_spinner.dart';
+import '../../reading/reading_text_styles.dart';
 import '../line_translation.dart';
 import '../translated_line_text.dart';
 import '../translation_text_styles.dart';
@@ -21,11 +24,13 @@ class TranslatePreviewLine extends ConsumerWidget {
   const TranslatePreviewLine({
     super.key,
     required this.trackId,
+    required this.lyrics,
     required this.line,
     required this.layout,
   });
 
   final TrackId trackId;
+  final Lyrics lyrics;
   final LyricLine line;
   final TranslationLayout? layout;
 
@@ -38,6 +43,16 @@ class TranslatePreviewLine extends ConsumerWidget {
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : KMotion.fast;
+    final reading = ref
+        .watch(lyricsReadingProvider((trackId: trackId, lyrics: lyrics)))
+        .value
+        ?.readingForText(line.text);
+    final readingSize = ref.watch(readingSizeProvider);
+    // Picks the glyphs of the song's script for the lyric text only; labels
+    // and semantics stay in the app language.
+    final locale = readingLangLocale(
+      ref.watch(lyricsDetectedLangProvider(lyrics)),
+    );
     Widget text(LineTranslation t) => TranslatedLineText(
       original: line.text,
       translation: t,
@@ -55,6 +70,21 @@ class TranslatePreviewLine extends ConsumerWidget {
         dim: dim,
         size: size,
       ),
+      reading: reading,
+      readingSize: readingSize,
+      readingStyle: reading == null
+          ? null
+          : lyricsReadingLineStyle(
+              context,
+              line: base,
+              current: true,
+              dim: dim,
+              size: readingSize,
+            ),
+      rubyColor: reading == null
+          ? null
+          : lyricsReadingColor(context, current: true, dim: dim),
+      locale: locale,
       textAlign: TextAlign.center,
       duration: duration,
     );

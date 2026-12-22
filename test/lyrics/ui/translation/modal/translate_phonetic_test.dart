@@ -296,6 +296,38 @@ void main() {
     });
   });
 
+  group('preview', () {
+    testWidgets('shows the reading in the chosen style', (tester) async {
+      final h = host();
+      await h.open(tester);
+      expect(find.text(_romaji), findsOneWidget);
+      await tap(tester, h, find.text('Furigana and Romaji'));
+      await tap(tester, h, find.text('Furigana only'));
+      expect(find.text(_romaji), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('drops the reading when the song is switched off', (
+      tester,
+    ) async {
+      final h = host();
+      await h.open(tester);
+      expect(find.text(_romaji), findsOneWidget);
+      await tap(tester, h, phoneticSwitch());
+      expect(find.text(_romaji), findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('gives only the lyric text the song locale', (tester) async {
+      final h = host();
+      await h.open(tester);
+      final line = find.textContaining(_ja);
+      expect(tester.widget<Text>(line).locale, const Locale('ja'));
+      expect(Localizations.localeOf(tester.element(line)), const Locale('en'));
+      await unmount(tester);
+    });
+  });
+
   for (final (size, shell) in [
     (const Size(320, 640), 'mobile'),
     (const Size(1280, 800), 'desktop'),
