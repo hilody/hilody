@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/playback/domain/playback_views.dart';
 import 'package:hilody/src/playback/domain/queue_neighbours.dart';
+import 'package:hilody/src/playback/domain/repeat_mode.dart';
 import 'package:hilody/src/playback/state/queue_view_provider.dart';
 import 'package:hilody/src/playback/state/up_next_provider.dart';
 
@@ -21,11 +22,16 @@ void main() {
     container.listen(upNextProvider, (_, next) => seen.add(next));
     final items = makeQueue(3).items;
 
-    Future<void> send({int current = 0, int repeatTimes = 0}) async {
+    Future<void> send({
+      int current = 0,
+      int repeatTimes = 0,
+      RepeatMode repeat = RepeatMode.off,
+    }) async {
       views.add(
         QueueView(
           items: items,
           current: current,
+          repeat: repeat,
           repeatTimes: repeatTimes,
           stopped: false,
         ),
@@ -36,8 +42,12 @@ void main() {
 
     await send();
     expect(seen, [KnownNeighbour(items[1])]);
-    await send();
+    // Another mode, the same answer.
+    await send(repeat: RepeatMode.all);
     expect(seen, hasLength(1));
+    await send(repeat: RepeatMode.one);
+    expect(seen.last, KnownNeighbour(items[0]));
+    await send();
     await send(repeatTimes: 1);
     expect(seen.last, KnownNeighbour(items[0]));
     await send(current: 2);

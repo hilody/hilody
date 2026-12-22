@@ -68,6 +68,8 @@ void main() {
               final why = '$repeat, $times more, $size entries, at $cur';
               if (auto != null) {
                 expect(got, KnownNeighbour(s.items[auto]), reason: why);
+              } else if (repeat == RepeatMode.allShuffled && size == 1) {
+                expect(got, KnownNeighbour(s.items[0]), reason: why);
               } else if (repeat == RepeatMode.allShuffled) {
                 expect(got, isA<UnknownNeighbour>(), reason: why);
               } else {
@@ -84,7 +86,7 @@ void main() {
       (RepeatMode.off, 1, 0, 0, 'none'),
       (RepeatMode.all, 1, 0, 0, 0),
       (RepeatMode.one, 1, 0, 0, 0),
-      (RepeatMode.allShuffled, 1, 0, 0, 'unknown'),
+      (RepeatMode.allShuffled, 1, 0, 0, 0),
       (RepeatMode.off, 3, 2, 0, 'none'),
       (RepeatMode.all, 3, 2, 0, 0),
       (RepeatMode.one, 3, 2, 0, 2),

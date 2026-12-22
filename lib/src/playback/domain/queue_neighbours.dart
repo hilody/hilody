@@ -90,8 +90,9 @@ Neighbour upNextOf(
   // [neighboursOf] has nowhere to *go* in a one-entry queue, but it goes on.
   if (items.length == 1) {
     return switch (repeat) {
-      RepeatMode.all => KnownNeighbour(items[current]),
-      RepeatMode.allShuffled => const UnknownNeighbour(),
+      // Nothing to reshuffle either.
+      RepeatMode.all ||
+      RepeatMode.allShuffled => KnownNeighbour(items[current]),
       RepeatMode.off || RepeatMode.one => const NoNeighbour(),
     };
   }
