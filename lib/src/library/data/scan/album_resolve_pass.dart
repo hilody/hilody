@@ -35,7 +35,7 @@ class _TrackRow {
     required this.status,
     required this.lib,
     required this.dir,
-    required this.hasAlbumArtistTag,
+    required this.albumArtist,
     required this.storedBaseArtistKey,
     required this.baseTitleKey,
     required this.albumArtistKey,
@@ -51,7 +51,8 @@ class _TrackRow {
   final String status;
   final int lib;
   final String dir;
-  final bool hasAlbumArtistTag;
+  final String? albumArtist;
+  bool get hasAlbumArtistTag => albumArtist?.trim().isNotEmpty ?? false;
   final String? storedBaseArtistKey;
   String get baseArtistKey => storedBaseArtistKey ?? '';
   final String baseTitleKey;
@@ -133,7 +134,8 @@ Future<AlbumResolveResult> albumResolvePass(
           'UPDATE tracks SET album_artist_key = ?1, album_title_key = ?2 '
           'WHERE id = ?3 AND album_base_artist_key IS ?4 '
           'AND album_base_title_key IS ?5 AND album_artist_key IS ?6 '
-          'AND album_title_key IS ?7 AND year IS ?8 AND mb_album_id IS ?9',
+          'AND album_title_key IS ?7 AND year IS ?8 AND mb_album_id IS ?9 '
+          'AND album_artist IS ?10',
           variables: [
             Variable.withString(u.artistKey),
             Variable.withString(u.titleKey),
@@ -144,6 +146,7 @@ Future<AlbumResolveResult> albumResolvePass(
             Variable<String>(u.read.albumTitleKey),
             Variable<int>(u.read.year),
             Variable<String>(u.read.mbAlbumId),
+            Variable<String>(u.read.albumArtist),
           ],
         );
         if (written == 0) continue;
@@ -213,7 +216,6 @@ Future<List<_TrackRow>> _loadTracksForTitles(
 }
 
 _TrackRow _parseRow(QueryRow r) {
-  final rawAlbumArtist = r.readNullable<String>('album_artist');
   final rawMbid = r.readNullable<String>('mb_album_id');
   final mbid = rawMbid == null ? null : groupKey(rawMbid);
   return _TrackRow(
@@ -223,8 +225,7 @@ _TrackRow _parseRow(QueryRow r) {
     status: r.read<String>('status'),
     lib: r.read<int>('lib'),
     dir: folderKeyOf(r.read<String>('rel_path')),
-    hasAlbumArtistTag:
-        rawAlbumArtist != null && rawAlbumArtist.trim().isNotEmpty,
+    albumArtist: r.readNullable<String>('album_artist'),
     storedBaseArtistKey: r.readNullable<String>('album_base_artist_key'),
     baseTitleKey: r.read<String>('album_base_title_key'),
     albumArtistKey: r.readNullable<String>('album_artist_key'),

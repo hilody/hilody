@@ -1208,6 +1208,45 @@ void main() {
     });
   });
 
+  for (final (column, value) in [
+    ('album_base_artist_key', "'x'"),
+    ('album_base_title_key', "'x'"),
+    ('album_artist_key', "'x'"),
+    ('album_title_key', "'x'"),
+    ('year', '1999'),
+    ('mb_album_id', "'x'"),
+    ('album_artist', "'A'"),
+  ]) {
+    test('a regrouping skips a row whose $column changed', () async {
+      final hook = _AfterArtistRead();
+      await db.close();
+      db = AppDatabase(
+        NativeDatabase.memory(setup: configureConnection).interceptWith(hook),
+      );
+      folder = await addScanFolder(db);
+      TagFields loose(String artist) =>
+          TagFields(title: artist, artists: [artist], album: 'Al');
+      final a = await add('d/1.flac', loose('A'));
+      await add('d/2.flac', loose('B'));
+      Future<(String?, String?)> finalKeys() async {
+        final t = await row(a);
+        return (t.albumArtistKey, t.albumTitleKey);
+      }
+
+      late (String?, String?) injected;
+      hook.run = () async {
+        await db.customStatement(
+          'UPDATE tracks SET $column = $value WHERE id = $a',
+        );
+        injected = await finalKeys();
+        return null;
+      };
+      await passes({'al'});
+      expect(hook.run, isNull);
+      expect(await finalKeys(), injected);
+    });
+  }
+
   test('a regrouping under way leaves a saved song alone', () async {
     final hook = _AfterArtistRead();
     await db.close();
