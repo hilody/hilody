@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart' show ByteData, FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
@@ -21,6 +24,16 @@ TranslationView _view(String settings) => TranslationView(
 final _otherModel = _view('{"model":"m1","pluginVersion":1}');
 
 void main() {
+  // The bar is laid out with the real font: the test one is far wider.
+  setUpAll(() async {
+    final loader = FontLoader('Nunito');
+    for (final f in ['Regular', 'Medium', 'Bold']) {
+      final bytes = File('assets/fonts/Nunito-$f.ttf').readAsBytesSync();
+      loader.addFont(Future.value(ByteData.sublistView(bytes)));
+    }
+    await loader.load();
+  });
+
   late ReadingRig rig;
   setUp(() async => rig = await ReadingRig.create());
   tearDown(() => rig.db.close());
@@ -104,5 +117,44 @@ void main() {
       expect(tester.takeException(), isNull);
       await rig.unmount(tester);
     });
+  }
+
+  for (final (bar, translation) in [
+    ('transliteration', null),
+    (
+      'translation',
+      const TranslationView(
+        status: TranslationStatus.other('gemini'),
+        installId: 'gemini',
+      ),
+    ),
+  ]) {
+    for (final width in [320.0, 393.0, 1280.0]) {
+      for (final scale in [1.0, 1.3, 2.0]) {
+        for (final code in ['en', 'vi']) {
+          testWidgets('the $bar button ends at the edge: $width, $scale, '
+              '$code', (tester) async {
+            await open(
+              tester,
+              _otherModel,
+              size: Size(width, 800),
+              textScale: scale,
+              locale: Locale(code),
+              translation: translation,
+            );
+            final button = find.byType(KModalButton);
+            final ground = find
+                .ancestor(of: button, matching: find.byType(ColoredBox))
+                .first;
+            expect(
+              tester.getRect(button).right,
+              moreOrLessEquals(tester.getRect(ground).right - KSpace.x4),
+            );
+            expect(tester.takeException(), isNull);
+            await rig.unmount(tester);
+          });
+        }
+      }
+    }
   }
 }

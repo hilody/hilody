@@ -178,7 +178,7 @@ class _WorkBar extends StatelessWidget {
                 children: [
                   Expanded(child: words),
                   const KGap(KSpace.x2),
-                  Flexible(child: button),
+                  button,
                 ],
               ),
       ),
