@@ -17,11 +17,13 @@ class TranslateSwitchRow extends StatelessWidget {
     required this.choiceLabel,
     required this.onChoose,
     this.labelTooltip,
+    this.switchTooltip,
   });
 
   /// The read-only left half.
   final String label;
   final String? labelTooltip;
+  final String? switchTooltip;
 
   final bool value;
   final String switchLabel;
@@ -56,6 +58,19 @@ class TranslateSwitchRow extends StatelessWidget {
     if (labelTooltip case final message?) {
       name = Tooltip(message: message, child: name);
     }
+    Widget toggle = KSwitch(
+      value: value,
+      semanticLabel: switchLabel,
+      onChanged: onChanged,
+    );
+    if (switchTooltip case final message?) {
+      // The switch already says it as its label.
+      toggle = Tooltip(
+        message: message,
+        excludeFromSemantics: true,
+        child: toggle,
+      );
+    }
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: _rowHeight),
       child: Padding(
@@ -69,11 +84,7 @@ class TranslateSwitchRow extends StatelessWidget {
           spacing: KSpace.x2,
           children: [
             Expanded(child: name),
-            KSwitch(
-              value: value,
-              semanticLabel: switchLabel,
-              onChanged: onChanged,
-            ),
+            toggle,
             Expanded(
               child: Semantics(
                 label: choiceLabel,

@@ -239,6 +239,23 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('says it is for this song only', (tester) async {
+      final h = host();
+      await h.open(tester);
+      expect(find.byTooltip('Language of the lyrics'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Tooltip && w.message == 'Transliteration for this song',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.widget<KSwitch>(phoneticSwitch()).semanticLabel,
+        'Transliteration for this song',
+      );
+      await unmount(tester);
+    });
+
     testWidgets('turns on a song whose style is off in Settings', (
       tester,
     ) async {

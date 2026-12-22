@@ -859,6 +859,8 @@
   "lyricsTranslateAiTag": "AI",
   "lyricsTranslateTuneTitle": "AI tuning",
   "lyricsTranslatePhoneticSection": "Transliteration",
+  "lyricsTranslatePhoneticLanguageHint": "Language of the lyrics",
+  "lyricsTranslatePhoneticForSong": "Transliteration for this song",
   "lyricsTranslatePhoneticBothShort": "Furigana + Romaji",
   "lyricsTranslatePhoneticFuriganaShort": "Furigana",
   "lyricsTranslatePhoneticRomajiShort": "Romaji",

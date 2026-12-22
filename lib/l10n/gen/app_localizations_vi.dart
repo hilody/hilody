@@ -7953,6 +7953,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslatePhoneticSection => 'Phiên âm';
 
   @override
+  String get lyricsTranslatePhoneticLanguageHint => 'Ngôn ngữ của lời';
+
+  @override
+  String get lyricsTranslatePhoneticForSong => 'Phiên âm cho bài này';
+
+  @override
   String get lyricsTranslatePhoneticBothShort => 'Furigana + Romaji';
 
   @override

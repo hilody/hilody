@@ -859,6 +859,8 @@
   "lyricsTranslateAiTag": "AI",
   "lyricsTranslateTuneTitle": "Tinh chỉnh AI",
   "lyricsTranslatePhoneticSection": "Phiên âm",
+  "lyricsTranslatePhoneticLanguageHint": "Ngôn ngữ của lời",
+  "lyricsTranslatePhoneticForSong": "Phiên âm cho bài này",
   "lyricsTranslatePhoneticBothShort": "Furigana + Romaji",
   "lyricsTranslatePhoneticFuriganaShort": "Furigana",
   "lyricsTranslatePhoneticRomajiShort": "Romaji",

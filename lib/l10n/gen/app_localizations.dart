@@ -11477,6 +11477,18 @@ abstract class AppLocalizations {
   /// **'Transliteration'**
   String get lyricsTranslatePhoneticSection;
 
+  /// No description provided for @lyricsTranslatePhoneticLanguageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Language of the lyrics'**
+  String get lyricsTranslatePhoneticLanguageHint;
+
+  /// No description provided for @lyricsTranslatePhoneticForSong.
+  ///
+  /// In en, this message translates to:
+  /// **'Transliteration for this song'**
+  String get lyricsTranslatePhoneticForSong;
+
   /// No description provided for @lyricsTranslatePhoneticBothShort.
   ///
   /// In en, this message translates to:

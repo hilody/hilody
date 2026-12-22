@@ -96,7 +96,9 @@ class _TranslatePhoneticRowState extends ConsumerState<TranslatePhoneticRow> {
         TranslateSwitchRow(
           label: name,
           value: active,
-          switchLabel: l.lyricsTranslatePhoneticSection,
+          labelTooltip: l.lyricsTranslatePhoneticLanguageHint,
+          switchLabel: l.lyricsTranslatePhoneticForSong,
+          switchTooltip: l.lyricsTranslatePhoneticForSong,
           onChanged: (v) =>
               unawaited(_setEnabled(v, style: v && styleOff ? fallback : null)),
           choice: style,
