@@ -150,8 +150,11 @@ class DictEngine {
         'dictionary load failed (${lang.name}): '
         '${e is NativeError ? e.kind.name : e.runtimeType}',
       );
-      slot.path = null;
+      if (slot.path == path) slot.path = null;
       slot.failed = path;
+      // A failed load leaves the engine's earlier version mapped, which
+      // nothing here would count or unload any more.
+      await _unload(lang, slot);
       onLoadFailed?.call(lang);
     }
   }
@@ -160,8 +163,12 @@ class DictEngine {
     if (slot.readers > 0 || slot.held != null || slot.path == null) return;
     slot.timer?.cancel();
     slot.path = null;
+    await _unload(lang, slot);
+  }
+
+  /// Queued before any later load, so it cannot undo that one.
+  Future<void> _unload(ReadingLang lang, _Slot slot) async {
     try {
-      // Queued before any later load, so it cannot undo that one.
       await slot.native.run(() => unload(lang));
     } on Object catch (e) {
       _log.warning('dictionary unload failed (${lang.name}): ${e.runtimeType}');

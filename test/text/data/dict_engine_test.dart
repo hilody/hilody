@@ -99,7 +99,7 @@ void main() {
     loadFails = true;
     await read();
     await read();
-    expect(calls, ['load', 'read', 'read']);
+    expect(calls, ['load', 'unload', 'read', 'read']);
     expect(failed, [ja]);
     loadFails = false;
     await engine.release(ja);
