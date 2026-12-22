@@ -59,6 +59,7 @@ class KFabMenu extends StatefulWidget {
     required this.closeTooltip,
     this.icon = KIcons.add,
     this.controller,
+    this.hidden = false,
   });
 
   /// End padding a scrolling list needs so its last row clears the button.
@@ -70,6 +71,10 @@ class KFabMenu extends StatefulWidget {
   final String closeTooltip;
   final IconData icon;
   final KFabMenuController? controller;
+
+  /// Takes the button away while it would cover what the user works on (a
+  /// filter field above the on-screen keyboard).
+  final bool hidden;
 
   @override
   State<KFabMenu> createState() => _KFabMenuState();
@@ -300,16 +305,17 @@ class _KFabMenuState extends State<KFabMenu>
                     ? const SizedBox.shrink()
                     : Focus(focusNode: _pillsFocus, child: _pills(pillHeight)),
               ),
-              Focus(
-                focusNode: _fabFocus,
-                child: FabMenuButton(
-                  icon: widget.icon,
-                  open: _open,
-                  tooltip: _open ? widget.closeTooltip : widget.openTooltip,
-                  onPressed: () =>
-                      _open ? _controller.close() : _controller.open(),
+              if (!widget.hidden || _open)
+                Focus(
+                  focusNode: _fabFocus,
+                  child: FabMenuButton(
+                    icon: widget.icon,
+                    open: _open,
+                    tooltip: _open ? widget.closeTooltip : widget.openTooltip,
+                    onPressed: () =>
+                        _open ? _controller.close() : _controller.open(),
+                  ),
                 ),
-              ),
             ],
           ),
         ),

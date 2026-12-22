@@ -40,7 +40,7 @@ class PlaylistsPage extends ConsumerStatefulWidget {
 }
 
 class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
-    with PageTickerListener<PlaylistsPage> {
+    with PageTickerListener<PlaylistsPage>, WidgetsBindingObserver {
   static const BrowseList _list = BrowseList.playlists;
 
   final ListFilter _filterState = ListFilter();
@@ -69,15 +69,21 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
   /// query; once shown, the page keeps its data while another page covers it.
   bool _shown = false;
 
+  /// The on-screen keyboard is up. Read from the view: the shell's scaffold
+  /// takes the inset away from its body.
+  bool _keyboard = false;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _shortcut.attach();
     _filterState.addListener(_onFilterChanged);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _shortcut.detach();
     _sortGuard.close();
     _filterState
@@ -87,6 +93,12 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
     _focus.dispose();
     _fieldScope.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
+    final keyboard = View.of(context).viewInsets.bottom > 0;
+    if (keyboard != _keyboard) setState(() => _keyboard = keyboard);
   }
 
   /// Opens the create dialog; the FAB menu closes first.
@@ -160,6 +172,8 @@ class _PlaylistsPageState extends ConsumerState<PlaylistsPage>
       },
       child: KFabMenu(
         controller: _fab,
+        // While typing it would cover the field's ✕ at large text sizes.
+        hidden: filterOpen && _keyboard,
         openTooltip: l10n.playlistFabOpen,
         closeTooltip: l10n.playlistFabClose,
         items: [

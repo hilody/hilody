@@ -174,6 +174,35 @@ void main() {
       expect(t.testTextInput.isVisible, isTrue);
     });
 
+    pageTest(
+      'the + goes away while the filter is typed in, and comes back with '
+      'the keyboard closed',
+      (t) async {
+        final h = await pumpPlaylistsPage(t);
+        await seedPlaylists(t, h, ['Rock']);
+        final l10n = pageL10n(t);
+        final plus = find.byTooltip(l10n.playlistFabOpen);
+        addTearDown(t.view.resetViewInsets);
+        Future<void> keyboard(double height) async {
+          t.view.viewInsets = FakeViewPadding(
+            bottom: height * t.view.devicePixelRatio,
+          );
+          await t.pump();
+        }
+
+        await keyboard(300);
+        expect(plus, findsOneWidget, reason: 'no filter is open');
+        await keyboard(0);
+        await t.tap(byIconButton(l10n.libraryFilter));
+        await t.pump();
+        expect(plus, findsOneWidget);
+        await keyboard(300);
+        expect(plus, findsNothing);
+        await keyboard(0);
+        expect(plus, findsOneWidget);
+      },
+    );
+
     pageTest('no playlist: empty state with both actions, no bar', (t) async {
       final h = await pumpPlaylistsPage(t);
       final l10n = pageL10n(t);
