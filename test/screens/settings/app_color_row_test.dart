@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
@@ -10,13 +12,17 @@ import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/player_ready.dart';
 import 'package:hilody/src/playback/state/playing_cover_colors.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/playback/ui/track_cover.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/state/app_color_settings.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/setup/k_hex_color_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_system_accent.dart';
 import '../../support/memory_settings_store.dart';
+import '../../support/test_app_paths.dart';
 import 'support/settings_host.dart';
 
 const _green = 0xFF43A047;
@@ -55,6 +61,20 @@ AppColorConfig _config(SettingsHarness h) =>
 
 KColorSourcePicker _picker(WidgetTester tester) =>
     tester.widget(find.byType(KColorSourcePicker));
+
+/// What the row's swatch paints.
+LinearGradient _swatch(WidgetTester tester) {
+  final box = tester.widget<DecoratedBox>(
+    find.descendant(
+      of: find.byType(KColorSwatch),
+      matching: find.byType(DecoratedBox),
+    ),
+  );
+  return (box.decoration as BoxDecoration).gradient! as LinearGradient;
+}
+
+KHexColorField _code(WidgetTester tester) =>
+    tester.widget(find.byType(KHexColorField));
 
 /// Types [code] in the open colour dialog and chooses it.
 Future<void> _choose(WidgetTester tester, String code) async {
@@ -261,6 +281,127 @@ void main() {
     await tester.pumpAndSettle();
     expect(_picker(tester).coverCaption, isNull);
     expect(find.text('Nothing playing · default color'), findsNothing);
+  });
+
+  for (final (name, config, begin, colors) in [
+    ('two tones of a picture', null, Alignment.topLeft, null),
+    (
+      'one custom colour',
+      {'kind': 'custom', 'customLight': _green},
+      Alignment.centerLeft,
+      null,
+    ),
+    (
+      'light and dark side by side',
+      {
+        'kind': 'custom',
+        'customLight': _green,
+        'customDark': _violet,
+        'separateDark': true,
+      },
+      Alignment.centerLeft,
+      const [Color(0xFF3B6939), Color(0xFFE8B5EF)],
+    ),
+  ]) {
+    testWidgets('the swatch: $name', (tester) async {
+      final store = MemorySettingsStore();
+      if (config != null) await store.write('app.color_source', config);
+      await pumpSettings(
+        tester,
+        location: SettingsPaths.appearance,
+        size: const Size(400, 1800),
+        store: store,
+      );
+      final scheme = Theme.of(tester.element(find.byType(KColorSwatch)))
+          .colorScheme;
+      final paint = _swatch(tester);
+      expect(paint.begin, begin);
+      final (first, second) = (paint.colors.first, paint.colors.last);
+      if (config == null) {
+        expect([first, second], [scheme.primary, scheme.tertiary]);
+      } else if (colors == null) {
+        expect([first, second], [scheme.primary, scheme.primary]);
+      } else {
+        expect([first, second], colors);
+      }
+    });
+  }
+
+  testWidgets('linked: the dialog is titled Color, opens on the colour and '
+      'tones it for the theme in use', (tester) async {
+    final store = MemorySettingsStore();
+    await store.write('app.color_source', {
+      'kind': 'custom',
+      'customLight': _green,
+    });
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.appearance,
+      size: const Size(400, 1800),
+      store: store,
+      theme: buildHilodyTheme(brightness: Brightness.dark),
+    );
+    await tester.tap(find.text('Color'));
+    await tester.pumpAndSettle();
+    final titles = find.text('Color').evaluate().length;
+    await tester.tap(find.bySemanticsLabel('Light, #43A047'));
+    await tester.pumpAndSettle();
+    expect(find.text('Color'), findsNWidgets(titles + 1));
+    expect(_code(tester).value, const Color(_green));
+    expect(_code(tester).dot, const Color(0xFFA1D39A));
+  });
+
+  testWidgets('separate: the dark dialog opens on the dark colour', (
+    tester,
+  ) async {
+    await _open(
+      tester,
+      config: {
+        'kind': 'custom',
+        'customLight': _green,
+        'customDark': _violet,
+        'separateDark': true,
+      },
+    );
+    await tester.tap(find.bySemanticsLabel('Dark, #8E24AA'));
+    await tester.pumpAndSettle();
+    expect(_code(tester).value, const Color(_violet));
+  });
+
+  testWidgets('the card gets the playing cover and its seed', (tester) async {
+    const id = TrackId(1);
+    final dir = Directory.systemTemp.createTempSync('app_color_row');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = MemorySettingsStore();
+    await store.write('app.coverSeed', _violet);
+    await pumpSettings(
+      tester,
+      location: SettingsPaths.appearance,
+      size: const Size(400, 1800),
+      store: store,
+      overrides: [
+        appPathsProvider.overrideWithValue(TestAppPaths.under(dir)),
+        playerReadyProvider.overrideWithValue(true),
+        nowPlayingProvider.overrideWith(
+          (ref) => Stream.value(const NowPlaying(entryId: 1, trackId: id)),
+        ),
+        trackInfoProvider(id).overrideWith(
+          (ref) => Stream.value(
+            const TrackInfo(
+              id: id,
+              title: 'Blinding Lights',
+              status: TrackAvailability.present,
+              relPath: 'a.flac',
+              coverKey: 'ab/0123456789abcdef0123456789abcdef',
+            ),
+          ),
+        ),
+      ],
+    );
+    await tester.tap(find.text('Color'));
+    await tester.pumpAndSettle();
+    expect(_picker(tester).cover, isA<TrackCover>());
+    expect(_picker(tester).coverSeed, const Color(_violet));
   });
 
   testWidgets('the playing track: its title on the card, its colours and the '

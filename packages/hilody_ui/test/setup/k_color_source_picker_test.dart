@@ -266,6 +266,48 @@ void main() {
     expect(s.log, ['cover']);
   });
 
+  testWidgets('no wallpaper colour: Tab passes the card by, and its words and '
+      'picture are dimmed', (tester) async {
+    await _open(
+      tester,
+      size: _desktop,
+      setup: (s) => s
+        ..wallpaper = null
+        ..wallpaperCaption = 'Cần Android 12 trở lên',
+    );
+    bool focused(String title) =>
+        Focus.of(tester.element(find.text(title))).hasPrimaryFocus;
+    var reachedCover = false;
+    for (var i = 0; i < 6; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      reachedCover = reachedCover || focused('Ảnh bìa');
+      expect(focused('Hình nền máy'), isFalse);
+    }
+    expect(reachedCover, isTrue);
+
+    TextStyle style(String words) =>
+        tester.widget<Text>(find.text(words)).style!;
+    // Opaque ink of its own for the words, the picture at half.
+    expect(style('Ảnh bìa').color, isNot(style('Hình nền máy').color));
+    expect(style('Hình nền máy').color!.a, 1);
+    final reason = style('Cần Android 12 trở lên').color!;
+    expect(reason, isNot(style('Blinding Lights').color));
+    expect(reason.a, 1);
+    double fade(Type picture) => tester
+        .widget<Opacity>(
+          find
+              .ancestor(
+                of: find.byType(picture),
+                matching: find.byType(Opacity),
+              )
+              .first,
+        )
+        .opacity;
+    expect(fade(KColorWallpaperPreview), 0.5);
+    expect(fade(KColorCoverPreview), 1);
+  });
+
   testWidgets('the cover fills its picture; without one the logo shows', (
     tester,
   ) async {
@@ -324,6 +366,18 @@ void main() {
     final scheme = Theme.of(tester.element(tabs)).colorScheme;
     expect(
       tester.widget<KSegmented<bool>>(tabs).trackColor,
+      scheme.surfaceContainerHighest,
+    );
+    // And the control draws it.
+    expect(
+      tester
+          .widgetList<Container>(
+            find.descendant(of: tabs, matching: find.byType(Container)),
+          )
+          .map((c) => c.decoration)
+          .whereType<ShapeDecoration>()
+          .first
+          .color,
       scheme.surfaceContainerHighest,
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
