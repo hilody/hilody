@@ -6,7 +6,6 @@ import 'package:logging/logging.dart';
 import '../../../database/state/database_providers.dart';
 import '../../../foundation/domain/stored_data.dart';
 import '../../../foundation/async/cancel_token.dart';
-import '../../../media/domain/track_id.dart';
 import '../../../text/domain/dict_status.dart';
 import '../../../text/domain/inline_readings.dart';
 import '../../../text/domain/line_reading.dart';
@@ -20,90 +19,19 @@ import '../../domain/lyrics_status.dart';
 import '../../domain/reading/lyrics_reading.dart';
 import '../../domain/reading/reading_prefs.dart';
 import '../../domain/reading/ruby_coverage.dart';
-import '../lyrics_facts_provider.dart';
 import '../playing_lyrics_providers.dart';
 import 'reading_prefs_provider.dart';
+import 'reading_script_provider.dart';
 import 'reading_settings.dart';
 
+export 'reading_script_provider.dart'
+    show
+        LyricsReadingKey,
+        lyricsDetectedLangProvider,
+        lyricsEngineLangProvider,
+        lyricsReadingLangProvider;
+
 final _log = Logger('hilody.lyrics.reading');
-
-/// Identifies the lyrics and optional track whose transliteration is requested.
-typedef LyricsReadingKey = ({TrackId? trackId, Lyrics lyrics});
-
-/// The reading languages of [key], from its words, the track's language tag and
-/// the language its plugin declares (T7); `null` while the tag is read. [tag] is
-/// the language that decided, and what the engine is told: `yue` is not read on
-/// the device.
-final _readingScriptProvider = Provider.autoDispose
-    .family<({String? tag, DetectedReadingScript detected})?, LyricsReadingKey>(
-      (ref, key) {
-        final lines = _uniqueTrimmedLines(key.lyrics);
-        final id = key.trackId;
-        // Only Han-only lines depend on the tag: nothing else waits for it.
-        String? trackTag;
-        if (id != null && _containsHan(lines)) {
-          final facts = ref.watch(
-            lyricsFactsProvider(id).select(
-              (f) =>
-                  (ready: f.hasValue || f.hasError, tag: f.value?.languageTag),
-            ),
-          );
-          if (!facts.ready) return null;
-          trackTag = facts.tag?.trim().toLowerCase();
-        }
-        final tag = switch (trackTag) {
-          'jpn' || 'zho' || 'kor' || 'yue' => trackTag,
-          'cmn' => 'zho',
-          // Any other tag says nothing here: the plugin's language does.
-          _ => switch (primaryLanguage(
-            key.lyrics.online?.reading?.language ?? '',
-          )) {
-            'ja' => 'jpn',
-            'zh' || 'cmn' => 'zho',
-            'ko' => 'kor',
-            'yue' => 'yue',
-            _ => null,
-          },
-        };
-        return (
-          tag: tag,
-          detected: detectReadingScript(lines, trackLanguage: tag),
-        );
-      },
-    );
-
-/// A Cantonese song in Han only: nothing is read on the device.
-bool _isUnread(({String? tag, DetectedReadingScript detected}) script) =>
-    script.tag == 'yue' && script.detected.songLanguage == null;
-
-/// Language of the song for CJK font selection (lyric views set a matching
-/// `Locale`, even when transliteration is off or pending), or `null` for lyrics
-/// without one. Cantonese uses the Chinese fonts.
-final lyricsDetectedLangProvider = Provider.autoDispose
-    .family<ReadingLang?, LyricsReadingKey>((ref, key) {
-      final script = ref.watch(_readingScriptProvider(key));
-      if (script == null) return null;
-      return _isUnread(script) ? ReadingLang.zh : script.detected.songLanguage;
-    });
-
-/// Language the song's transliteration switches act on, or `null` when there is
-/// nothing to switch: a Cantonese song has only what its plugin sent.
-final lyricsReadingLangProvider = Provider.autoDispose
-    .family<ReadingLang?, LyricsReadingKey>((ref, key) {
-      final script = ref.watch(_readingScriptProvider(key));
-      if (script == null) return null;
-      if (!_isUnread(script)) return script.detected.songLanguage;
-      return key.lyrics.online?.reading == null ? null : ReadingLang.zh;
-    });
-
-/// Language the device reads the song in, or `null` when it reads nothing: a
-/// Cantonese song shows its plugin's reading, which has no styles and needs no
-/// dictionary.
-final lyricsEngineLangProvider = Provider.autoDispose
-    .family<ReadingLang?, LyricsReadingKey>(
-      (ref, key) =>
-          ref.watch(_readingScriptProvider(key))?.detected.songLanguage,
-    );
 
 /// Resolved phonetic readings for [key.lyrics] (applying per-track preferences
 /// when [key.trackId] is provided), filtered by the effective [ReadingPrefs].
@@ -113,10 +41,10 @@ final lyricsEngineLangProvider = Provider.autoDispose
 /// script is detected, or no line has a reading under the active style.
 final lyricsReadingProvider = Provider.autoDispose
     .family<AsyncValue<LyricsReading?>, LyricsReadingKey>((ref, key) {
-      final uniqueLines = _uniqueTrimmedLines(key.lyrics);
+      final uniqueLines = uniqueTrimmedLines(key.lyrics);
       if (uniqueLines.isEmpty) return const AsyncData<LyricsReading?>(null);
 
-      final script = ref.watch(_readingScriptProvider(key));
+      final script = ref.watch(readingScriptProvider(key));
       if (script == null) return const AsyncLoading<LyricsReading?>();
       final (:tag, :detected) = script;
       final songLang = ref.watch(lyricsReadingLangProvider(key));
@@ -131,7 +59,7 @@ final lyricsReadingProvider = Provider.autoDispose
         error: AsyncError<LyricsReading?>.new,
         data: (prefs) {
           if (!prefs.enabled) return const AsyncData<LyricsReading?>(null);
-          if (_isUnread(script)) {
+          if (isUnreadScript(script)) {
             // The plugin's reading as it was sent, or nothing.
             return AsyncData(
               prefs.isActiveFor(songLang) &&
@@ -180,15 +108,15 @@ final lyricsDictPromptProvider = Provider.autoDispose
     .family<ReadingLang?, LyricsReadingKey>((ref, key) {
       if (!ref.watch(dictionariesPublishedProvider)) return null;
 
-      final uniqueLines = _uniqueTrimmedLines(key.lyrics);
+      final uniqueLines = uniqueTrimmedLines(key.lyrics);
       if (uniqueLines.isEmpty) return null;
 
-      final script = ref.watch(_readingScriptProvider(key));
+      final script = ref.watch(readingScriptProvider(key));
       if (script == null) return null;
       final (:tag, :detected) = script;
       final lang = detected.songLanguage;
       if (lang == null || !lang.needsDictionary) return null;
-      if (!_containsHan(uniqueLines)) return null;
+      if (!anyContainsHan(uniqueLines)) return null;
 
       final prefs = key.trackId == null
           ? ref.watch(globalReadingPrefsProvider)
@@ -419,24 +347,6 @@ LyricsReading? _applyReadingPrefs(
     language: raw.language,
     byText: filtered,
   );
-}
-
-List<String> _uniqueTrimmedLines(Lyrics lyrics) {
-  final out = <String>[];
-  final seen = <String>{};
-  for (final line in lyrics.lines) {
-    final trimmed = line.text.trim();
-    if (trimmed.isEmpty || !seen.add(trimmed)) continue;
-    out.add(trimmed);
-  }
-  return out;
-}
-
-bool _containsHan(Iterable<String> lines) {
-  for (final line in lines) {
-    if (containsHan(line)) return true;
-  }
-  return false;
 }
 
 bool _hasUncoveredHan(
