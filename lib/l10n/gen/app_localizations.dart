@@ -17656,6 +17656,36 @@ abstract class AppLocalizations {
   /// **'The AI fetches data through the tools that are on. With a tool off, it does not fetch that data by itself.'**
   String get aiSetToolsHint;
 
+  /// No description provided for @aiSetToolsState.
+  ///
+  /// In en, this message translates to:
+  /// **'{on} of {total} on'**
+  String aiSetToolsState(int on, int total);
+
+  /// No description provided for @aiSetPromptsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} prompt} other{{count} prompts}}'**
+  String aiSetPromptsCount(int count);
+
+  /// No description provided for @aiSetPromptsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No prompts'**
+  String get aiSetPromptsNone;
+
+  /// No description provided for @aiSetPromptsToFix.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, other{{count} to fix}}'**
+  String aiSetPromptsToFix(int count);
+
+  /// No description provided for @aiSetPromptsAlert.
+  ///
+  /// In en, this message translates to:
+  /// **'A prompt needs fixing'**
+  String get aiSetPromptsAlert;
+
   /// No description provided for @aiSetToolsGroupRead.
   ///
   /// In en, this message translates to:

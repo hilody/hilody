@@ -11980,6 +11980,37 @@ class AppLocalizationsVi extends AppLocalizations {
       'AI tự lấy dữ liệu qua các công cụ đang bật. Công cụ tắt thì AI không tự lấy dữ liệu đó.';
 
   @override
+  String aiSetToolsState(int on, int total) {
+    return '$on / $total đang bật';
+  }
+
+  @override
+  String aiSetPromptsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count prompt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetPromptsNone => 'Chưa có prompt';
+
+  @override
+  String aiSetPromptsToFix(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count cần sửa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get aiSetPromptsAlert => 'Có prompt cần sửa';
+
+  @override
   String get aiSetToolsGroupRead => 'Đọc';
 
   @override
