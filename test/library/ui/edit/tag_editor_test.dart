@@ -1163,6 +1163,13 @@ void main() {
     await tester.tap(_field(.artist));
     await _type(tester, .artist, 'Ad');
     await suggest(tester, h);
+    // A row is selected, so Enter would pick it.
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.selected == true,
+      ),
+      findsOneWidget,
+    );
     await _type(tester, .artist, 'Adele; ');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
@@ -1273,22 +1280,37 @@ void main() {
     tester,
   ) async {
     final h = await pumpLibrary(tester);
-    final id = await _add(tester, h, 'a.mp3', _song);
-    await saveEdit(h, id, {
-      TrackEditField.trackNo: '9',
-      TrackEditField.trackTotal: '9',
-    });
-    await _open(tester, h, [id]);
-    // Both go back together: 1 of 4.
+    final ids = [
+      for (final total in [4, 8])
+        await _add(
+          tester,
+          h,
+          '$total.mp3',
+          TagFields(title: '$total', trackNo: 1, trackTotal: total),
+        ),
+    ];
+    const edits = [
+      {TrackEditField.trackNo: '3', TrackEditField.trackTotal: '12'},
+      {TrackEditField.trackNo: '9', TrackEditField.trackTotal: '12'},
+    ];
+    for (final (i, id) in ids.indexed) {
+      await saveEdit(h, id, edits[i]);
+    }
+    await _open(tester, h, ids);
+    expect(find.textContaining('above the total'), findsNothing);
     final undo = find.byWidgetPredicate(
       (w) => w is KIconButton && w.tooltip == 'Restore the original value',
     );
     await tester.ensureVisible(undo);
     await tester.pump();
-    expect(find.text('In the file: 1'), findsOneWidget);
-    await _type(tester, .trackNo, '7');
-    await _type(tester, .trackTotal, '5');
-    expect(find.text('Track number is above the total (5)'), findsOneWidget);
+    await tester.tap(undo);
+    await tester.pump();
+    // Song by song: 3 of 4 holds, 9 of 8 does not.
+    expect(find.text('Track number is above the total (8)'), findsOneWidget);
+    expect(_canSave(tester), isFalse);
+    for (final (i, id) in ids.indexed) {
+      expect(await _editsOf(tester, h, id), edits[i]);
+    }
   });
 
   testWidgets('the original line reads every song', (tester) async {
@@ -1535,7 +1557,7 @@ void main() {
           )
           .height,
     );
-    expect(find.byIcon(KIcons.expand), findsNothing);
+    expect(find.byIcon(KIcons.collapse), findsOneWidget);
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -3000));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(KIcons.copy));
@@ -1579,14 +1601,10 @@ void main() {
     final id = await _add(tester, h, 'a.mp3', _song);
     await _open(tester, h, [id]);
     await _type(tester, .releaseDate, '1');
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Semantics &&
-            w.properties.validationResult == SemanticsValidationResult.invalid,
-      ),
-      findsOneWidget,
-    );
+    SemanticsValidationResult said(TrackEditField f) =>
+        tester.getSemantics(_field(f)).validationResult;
+    expect(said(.releaseDate), SemanticsValidationResult.invalid);
+    expect(said(.title), SemanticsValidationResult.none);
     handle.dispose();
   });
 
