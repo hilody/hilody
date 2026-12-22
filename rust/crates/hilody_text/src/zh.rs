@@ -182,7 +182,7 @@ fn selector(c: char) -> bool {
 
 // A space separates pinyin from its neighbours, but not from the punctuation
 // that closes before it or opens after it.
-fn spaced(prev: char, next: char) -> bool {
+pub(crate) fn spaced(prev: char, next: char) -> bool {
     !prev.is_whitespace()
         && !next.is_whitespace()
         && !"([{（【「『《〈“‘".contains(prev)

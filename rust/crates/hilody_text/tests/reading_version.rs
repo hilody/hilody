@@ -3,7 +3,7 @@ use hilody_text::{ja, read_lines, zh, Cancel, Lang, READING_VERSION};
 mod support;
 use support::Fixture;
 
-const PINNED: (u32, u64) = (1, 0x37a2_767a_05d6_d839);
+const PINNED: (u32, u64) = (2, 0x2bb6_0197_83af_0a9f);
 
 fn sources(fixture: &str) -> Vec<String> {
     fixture

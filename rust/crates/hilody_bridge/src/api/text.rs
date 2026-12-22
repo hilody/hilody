@@ -344,7 +344,7 @@ mod tests {
         assert!(loaded.used_dictionary);
         assert_eq!(
             loaded.lines[0].as_ref().and_then(|r| r.text.as_deref()),
-            Some("yozoranohoshi")
+            Some("yozora no hoshi")
         );
         unload_text(TextLangDto::Ja).expect("unload");
         let ja = romanize_lines(
