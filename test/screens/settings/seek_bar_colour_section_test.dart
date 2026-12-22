@@ -565,10 +565,7 @@ void main() {
         stored: {_key: _paint('gradient', b: '#E53935')},
         brightness: Brightness.dark,
       );
-      expect(
-        find.textContaining('Your color is made lighter'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Your color is made lighter'), findsOneWidget);
     });
   });
 

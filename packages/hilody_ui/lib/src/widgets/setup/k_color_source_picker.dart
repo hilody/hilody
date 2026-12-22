@@ -100,40 +100,40 @@ class KColorSourcePicker extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-          kModalTitleRow(
-            context,
-            Text(
-              labels.title,
-              style: pickerTitleStyle(theme.textTheme, compact: compact),
-            ),
-            compact: compact,
-          ),
-          const KGap(KSpace.x2),
-          Text(labels.caption, style: pickerCaptionStyle(theme)),
-          const KGap(KSpace.x3),
-          KSegmented<bool>(
-            semanticLabel: labels.sourceGroup,
-            trackColor: sheet
-                ? null
-                : theme.colorScheme.surfaceContainerHighest,
-            value: custom,
-            segments: [
-              KSegment(value: false, label: labels.image),
-              KSegment(value: true, label: labels.custom),
-            ],
-            onChanged: (value) {
-              if (value == custom) return;
-              onSource(
-                value
-                    ? KColorSource.custom
-                    : imageSource == KColorSource.wallpaper &&
-                          wallpaperSeed != null
-                    ? KColorSource.wallpaper
-                    : KColorSource.cover,
-              );
-            },
-          ),
-          const KGap(KSpace.x4),
+                kModalTitleRow(
+                  context,
+                  Text(
+                    labels.title,
+                    style: pickerTitleStyle(theme.textTheme, compact: compact),
+                  ),
+                  compact: compact,
+                ),
+                const KGap(KSpace.x2),
+                Text(labels.caption, style: pickerCaptionStyle(theme)),
+                const KGap(KSpace.x3),
+                KSegmented<bool>(
+                  semanticLabel: labels.sourceGroup,
+                  trackColor: sheet
+                      ? null
+                      : theme.colorScheme.surfaceContainerHighest,
+                  value: custom,
+                  segments: [
+                    KSegment(value: false, label: labels.image),
+                    KSegment(value: true, label: labels.custom),
+                  ],
+                  onChanged: (value) {
+                    if (value == custom) return;
+                    onSource(
+                      value
+                          ? KColorSource.custom
+                          : imageSource == KColorSource.wallpaper &&
+                                wallpaperSeed != null
+                          ? KColorSource.wallpaper
+                          : KColorSource.cover,
+                    );
+                  },
+                ),
+                const KGap(KSpace.x4),
               ],
             ),
           ),
@@ -199,19 +199,19 @@ class KColorSourcePicker extends StatelessWidget {
     );
     return [
       _inset(
-      KColorFieldPair(
-        icon: separateDark ? null : KIcons.colorLink,
-        first: field(labels.light, light, Brightness.light, onPickLight),
-        second: separateDark
-            ? field(labels.dark, dark, Brightness.dark, onPickDark)
-            : field(
-                labels.dark,
-                light,
-                Brightness.dark,
-                onPickLight,
-                follows: true,
-              ),
-      ),
+        KColorFieldPair(
+          icon: separateDark ? null : KIcons.colorLink,
+          first: field(labels.light, light, Brightness.light, onPickLight),
+          second: separateDark
+              ? field(labels.dark, dark, Brightness.dark, onPickDark)
+              : field(
+                  labels.dark,
+                  light,
+                  Brightness.dark,
+                  onPickLight,
+                  follows: true,
+                ),
+        ),
       ),
       _switch(sheet),
       const KGap(KSpace.x2),
