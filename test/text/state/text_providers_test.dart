@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
+import 'package:hilody/src/text/data/dict_catalog_client.dart';
 import 'package:hilody/src/text/data/dict_downloader.dart';
 import 'package:hilody/src/text/data/romanizer_native.dart';
 import 'package:hilody/src/text/domain/dict_status.dart';
@@ -38,14 +39,31 @@ void main() {
                 },
             },
             unload: (_) async => bridge.add('unload'),
+            formatVersion: () => 7,
           )),
         ],
       );
     });
     tearDown(() => container.dispose());
 
-    test('romanizerProvider is the native engine', () {
-      expect(container.read(romanizerProvider), isA<RomanizerNative>());
+    test('romanizerProvider is the native engine over the dictionaries', () {
+      final romanizer = container.read(romanizerProvider) as RomanizerNative;
+      expect(
+        romanizer.dictionaries!(),
+        same(container.read(dictEngineProvider)),
+      );
+    });
+
+    test('the catalog asks the engine for the dictionary format', () {
+      final catalog = container.read(dictCatalogProvider) as DictDownloader;
+      expect(catalog.client.formatVersion(), 7);
+      final plain = ProviderContainer();
+      addTearDown(plain.dispose);
+      // A function as a matcher would be called: compare it.
+      expect(
+        plain.read(dictNativeProvider).formatVersion == dictionaryFormatVersion,
+        isTrue,
+      );
     });
 
     for (final lang in [ReadingLang.ja, ReadingLang.zh]) {

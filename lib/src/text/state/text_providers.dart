@@ -36,8 +36,18 @@ final textEngineVersionProvider = Provider<String>(
 /// The bridge calls of the dictionary lifecycle; a seam for tests.
 final dictNativeProvider =
     Provider<
-      ({Map<ReadingLang, LoadDictionary> loaders, UnloadDictionary unload})
-    >((ref) => (loaders: nativeDictLoaders, unload: nativeDictUnload));
+      ({
+        Map<ReadingLang, LoadDictionary> loaders,
+        UnloadDictionary unload,
+        int Function() formatVersion,
+      })
+    >(
+      (ref) => (
+        loaders: nativeDictLoaders,
+        unload: nativeDictUnload,
+        formatVersion: dictionaryFormatVersion,
+      ),
+    );
 
 /// The files on disk and what the engine holds of them, built together: each
 /// calls the other.
@@ -80,7 +90,7 @@ final dictCatalogProvider = Provider<DictCatalog>((ref) {
   final client = DictCatalogClient(
     fetcher: HttpFetcher(),
     cache: storage.cache,
-    formatVersion: dictionaryFormatVersion,
+    formatVersion: ref.watch(dictNativeProvider).formatVersion,
   );
   final catalog = DictDownloader(client, storage);
   engine.onLoadFailed = catalog.loadFailed;
