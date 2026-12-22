@@ -194,13 +194,23 @@ void main() {
       return served(h.zips[uri.toString()]!);
     };
 
-    final run = h.actions.updateAll.run();
+    final events = <String>[];
+    final run = h.actions.updateAll.run(
+      onStart: (id) => events.add('start $id'),
+      onDone: (id, _) => events.add('done $id'),
+    );
     final first = await started.future;
     h.downloads.cancel(repoInstallId(_repoUrl, first));
     final state = await run.timeout(const Duration(seconds: 2));
     gate.complete();
 
     expect(state.done, 2);
+    expect(events, [
+      for (final o in state.outcomes) ...[
+        'start ${o.installId}',
+        'done ${o.installId}',
+      ],
+    ]);
     expect(outcome(state, first).result, isA<InstallPrepareFailed>());
     expect(outcome(state, first == 'a' ? 'b' : 'a').result, isA<Installed>());
   });

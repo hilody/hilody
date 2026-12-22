@@ -590,7 +590,17 @@ void main() {
       );
       expect(updates.map((u) => u.row.id).toList(), ['eligible']);
 
-      final state = await actions.updateAll.run();
+      final events = <String>[];
+      final state = await actions.updateAll.run(
+        onStart: (id) => events.add('start $id'),
+        onDone: (id, _) => events.add('done $id'),
+      );
+      expect(events, [
+        for (final o in state.outcomes) ...[
+          'start ${o.installId}',
+          'done ${o.installId}',
+        ],
+      ]);
       expect(state.total, 1);
       expect(state.done, 1);
       expect(state.outcomes, hasLength(1));
