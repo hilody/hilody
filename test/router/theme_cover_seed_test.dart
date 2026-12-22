@@ -14,20 +14,25 @@ import 'package:hilody/src/platform/data/noop_window_close_guard.dart';
 import 'package:hilody/src/platform/state/device_id_provider.dart';
 import 'package:hilody/src/platform/state/platform_providers.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/platform/state/system_accent_provider.dart';
 import 'package:hilody/src/platform/state/window_close_provider.dart';
 import 'package:hilody/src/media/domain/cover_colors.dart';
+import 'package:hilody/src/platform/data/system_accent/unsupported_system_accent.dart';
+import 'package:hilody/src/platform/domain/system_accent.dart';
 import 'package:hilody/src/playback/state/playing_cover_colors.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/router/ui/app_theme_provider.dart';
 import 'package:hilody/src/router/ui/hilody_app.dart';
 import 'package:hilody/src/screens/settings/state/appearance_settings.dart';
 import 'package:hilody/src/screens/first_run/state/first_run_gate.dart';
+import 'package:hilody/src/screens/settings/state/app_color_settings.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../database/support/test_db.dart';
 import '../support/async_settle.dart';
 import '../support/fake_scan_commands.dart';
+import '../support/fake_system_accent.dart';
 import '../support/memory_settings_store.dart';
 import '../support/nav_fixture.dart';
 import '../support/test_app_paths.dart';
@@ -355,5 +360,182 @@ void main() {
       what: 'the stale cover seed to be cleared',
     );
     expect(settings.read('app.coverSeed'), isNull);
+  });
+
+  Color primaryOf(int seed, [Brightness brightness = Brightness.light]) =>
+      buildHilodyTheme(
+        brightness: brightness,
+        seed: Color(seed),
+      ).colorScheme.primary;
+
+  const wallpaper = 0xFF2E7D32;
+  const nextWallpaper = 0xFF6A1B9A;
+
+  testWidgets('wallpaper: the stored colour themes the first frame, and the '
+      'platform is asked only after it', (tester) async {
+    final accent = FakeSystemAccent();
+    addTearDown(accent.dispose);
+    var phase = SchedulerPhase.idle;
+    final settings = MemorySettingsStore()
+      ..write('app.color_source', {'kind': 'wallpaper'})
+      ..write('app.wallpaperSeed', wallpaper);
+    await _pump(
+      tester,
+      settings: settings,
+      firstRun: false,
+      extraFrame: false,
+      overrides: [
+        systemAccentSourceProvider.overrideWith((ref) {
+          phase = SchedulerBinding.instance.schedulerPhase;
+          return accent;
+        }),
+      ],
+    );
+    expect(phase, SchedulerPhase.postFrameCallbacks);
+    expect(_scheme(tester).primary, primaryOf(wallpaper));
+
+    // Not answered yet: the stored colour stays.
+    await tester.pump();
+    expect(settings.read('app.wallpaperSeed'), wallpaper);
+
+    accent.setAvailable(nextWallpaper);
+    await tester.pump();
+    await tester.pump();
+    expect(settings.read('app.wallpaperSeed'), nextWallpaper);
+    expect(_scheme(tester).primary, primaryOf(nextWallpaper));
+
+    accent.setUnavailable();
+    await tester.pump();
+    await tester.pump();
+    expect(settings.read('app.wallpaperSeed'), isNull);
+    expect(_scheme(tester).primary, primaryOf(hilodySeedArgb));
+  });
+
+  testWidgets('a wallpaper colour known before the shell mounts is stored', (
+    tester,
+  ) async {
+    final accent = FakeSystemAccent(SystemAccentAvailable(wallpaper));
+    addTearDown(accent.dispose);
+    final settings = MemorySettingsStore();
+    await _pump(
+      tester,
+      settings: settings,
+      firstRun: false,
+      overrides: [systemAccentSourceProvider.overrideWithValue(accent)],
+    );
+    expect(settings.read('app.wallpaperSeed'), wallpaper);
+  });
+
+  testWidgets('a resume before the shell does not open the platform source', (
+    tester,
+  ) async {
+    var opened = false;
+    await _pump(
+      tester,
+      settings: MemorySettingsStore(),
+      firstRun: true,
+      overrides: [
+        systemAccentSourceProvider.overrideWith((ref) {
+          opened = true;
+          return const UnsupportedSystemAccent();
+        }),
+      ],
+    );
+    for (final s in [AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pump();
+    expect(opened, isFalse);
+  });
+
+  testWidgets('custom: one colour for both themes, or one each', (
+    tester,
+  ) async {
+    final c = await _pump(
+      tester,
+      settings: MemorySettingsStore()
+        ..write('app.color_source', {
+          'kind': 'custom',
+          'customLight': wallpaper,
+          'customDark': nextWallpaper,
+        }),
+      firstRun: false,
+      extraFrame: false,
+    );
+    expect(_scheme(tester).primary, primaryOf(wallpaper));
+    await c.read(themeChoiceProvider.notifier).set(ThemeChoice.dark);
+    await tester.pump();
+    expect(_scheme(tester).primary, primaryOf(wallpaper, Brightness.dark));
+    await c.read(appColorConfigProvider.notifier).setSeparateDark(true);
+    await tester.pump();
+    expect(_scheme(tester).primary, primaryOf(nextWallpaper, Brightness.dark));
+  });
+
+  for (final kind in [AppColorKind.wallpaper, AppColorKind.custom]) {
+    testWidgets('a cover change does not rebuild the theme on ${kind.name}', (
+      tester,
+    ) async {
+      final settings = MemorySettingsStore()
+        ..write('app.color_source', {'kind': kind.name});
+      final c = await _pump(
+        tester,
+        settings: settings,
+        firstRun: false,
+        overrides: [
+          playingCoverColorsProvider.overrideWith((ref) => ref.watch(_cover)),
+        ],
+      );
+      // A rebuild that gives an equal theme notifies no observer, but it is
+      // a new instance.
+      final theme = c.read(appThemeProvider(Brightness.light));
+      c.read(_cover.notifier).state = const PlayingCoverColorsFound(
+        CoverColors(seed: stored, palette: [stored]),
+      );
+      await tester.pump();
+      await tester.pump();
+      // Still stored, for the way back to the cover.
+      expect(settings.read('app.coverSeed'), stored);
+      expect(c.read(appThemeProvider(Brightness.light)), same(theme));
+    });
+  }
+
+  testWidgets('coming back to the app asks the platform again', (tester) async {
+    final accent = FakeSystemAccent();
+    addTearDown(accent.dispose);
+    await _pump(
+      tester,
+      settings: MemorySettingsStore(),
+      firstRun: false,
+      overrides: [systemAccentSourceProvider.overrideWithValue(accent)],
+    );
+    expect(accent.refreshCount, 0);
+    for (final s in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(s);
+    }
+    await tester.pump();
+    expect(accent.refreshCount, 1);
+  });
+
+  testWidgets('the theme of the brightness no longer in use is disposed', (
+    tester,
+  ) async {
+    final c = await _pump(
+      tester,
+      settings: MemorySettingsStore(),
+      firstRun: false,
+    );
+    expect(c.read(appThemeProvider(Brightness.light).exists), isTrue);
+    expect(c.read(resolvedAppSeedProvider(Brightness.light).exists), isTrue);
+    await c.read(themeChoiceProvider.notifier).set(ThemeChoice.dark);
+    await tester.pump();
+    await tester.pump();
+    expect(c.read(appThemeProvider(Brightness.dark).exists), isTrue);
+    expect(c.read(appThemeProvider(Brightness.light).exists), isFalse);
+    expect(c.read(resolvedAppSeedProvider(Brightness.light).exists), isFalse);
   });
 }

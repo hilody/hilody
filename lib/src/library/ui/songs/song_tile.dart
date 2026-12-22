@@ -62,6 +62,7 @@ class SongTile extends ConsumerWidget {
     this.rank,
     this.onDelete,
     this.onUnavailableTap,
+    this.onPlay,
   });
 
   final TrackInfo info;
@@ -129,6 +130,10 @@ class SongTile extends ConsumerWidget {
   /// A tap on an [unavailable] row (no song to play). Also gives that row a
   /// ⋮ when [onMenu] is set; without it a missing row stays inert.
   final VoidCallback? onUnavailableTap;
+
+  /// Plays in place of the default (`ids` from [index]); a tap that selects,
+  /// or a song that cannot play, never reaches it.
+  final VoidCallback? onPlay;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -400,7 +405,7 @@ class SongTile extends ConsumerWidget {
           showTrackBlock(context, block);
           return;
         }
-        playFrom(ref, context, ids, index, playContext);
+        (onPlay ?? () => playFrom(ref, context, ids, index, playContext))();
     }
   }
 

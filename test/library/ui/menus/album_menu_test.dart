@@ -84,7 +84,6 @@ void main() {
         AddToPlaylistRequest(tracks: trackIds(3), sourceLabel: 'from Blue'),
       ),
     );
-    expect(spec.actionBar!.playlistDisabledReason, isNull);
   });
 
   test('add to playlist is disabled for an album without tracks', () {

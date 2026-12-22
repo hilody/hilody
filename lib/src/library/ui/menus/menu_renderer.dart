@@ -195,7 +195,6 @@ List<KMenuAction> _actionBar(
       icon: KIcons.playlistAdd,
       label: l10n.libraryMenuBarPlaylist,
       tooltip: l10n.libraryMenuAddToPlaylist,
-      disabledReason: bar.playlistDisabledReason,
       onRunOver: switch (bar.playlistAction) {
         final AddToPlaylistAction add => () => runner.runAddToPlaylistOver(
           add.request,
@@ -205,7 +204,7 @@ List<KMenuAction> _actionBar(
       },
       onPressed: switch (bar.playlistAction) {
         AddToPlaylistAction() || RunOverAction() => null,
-        null => bar.playlistDisabledReason == null ? () {} : null,
+        null => () {},
         final action => () => runner.run(action),
       },
     ),

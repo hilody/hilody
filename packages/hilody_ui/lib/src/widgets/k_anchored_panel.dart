@@ -31,6 +31,7 @@ Future<T?> showKAnchoredPanel<T>(
   FocusNode? returnFocus,
   ValueListenable<bool>? busy,
 }) {
+  final side = AnchoredPanelSide();
   // reuse-ok: kui-raw-dialog: modal surface owner: anchored panel route
   final result = showDialog<T>(
     context: context,
@@ -49,6 +50,7 @@ Future<T?> showKAnchoredPanel<T>(
           align: align,
           bottomInset: MediaQuery.paddingOf(context).bottom,
           stayBelow: stayBelow,
+          side: side,
         ),
         child: kAnchoredPanelMaterial(context, builder(context)),
       );

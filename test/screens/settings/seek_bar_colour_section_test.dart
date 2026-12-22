@@ -11,12 +11,15 @@ import 'package:hilody/src/playback/domain/seek_paint.dart';
 import 'package:hilody/src/playback/domain/waveform.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/waveform_providers.dart';
+import 'package:hilody/src/platform/domain/system_accent.dart';
 import 'package:hilody/src/platform/state/settings_providers.dart';
+import 'package:hilody/src/platform/state/system_accent_provider.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/seek_bar_colour_section.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/fake_system_accent.dart';
 import '../../support/icon_button_finders.dart';
 import '../../support/memory_settings_store.dart';
 import 'support/settings_host.dart';
@@ -24,7 +27,7 @@ import 'support/settings_host.dart';
 const _key = 'playback.seek_bar_paint';
 const _red = SeekBoxCustom(0xFFE53935);
 const _blue = SeekBoxCustom(0xFF3949AB);
-const _resetTip = 'Reset colour: App colour · One colour';
+const _resetTip = 'Reset color: App color · One color';
 
 /// One call of the fake colour dialog.
 class _Call {
@@ -33,6 +36,7 @@ class _Call {
     required this.initial,
     required this.appColor,
     required this.followsApp,
+    required this.wallpaperColor,
     required this.toned,
   });
 
@@ -40,6 +44,7 @@ class _Call {
   final Color initial;
   final Color? appColor;
   final bool followsApp;
+  final Color? wallpaperColor;
   final Color Function(Color)? toned;
 }
 
@@ -57,6 +62,7 @@ class _FakePicker {
     Color? appColor,
     bool followsApp = false,
     List<Color> suggestions = const [],
+    Color? wallpaperColor,
     Color Function(Color)? toned,
     required KColorPickerLabels labels,
   }) async {
@@ -66,6 +72,7 @@ class _FakePicker {
         initial: initial,
         appColor: appColor,
         followsApp: followsApp,
+        wallpaperColor: wallpaperColor,
         toned: toned,
       ),
     );
@@ -133,20 +140,20 @@ Finder _resetButton() => byIconButton(_resetTip);
 
 void main() {
   group('states', () {
-    testWidgets('defaults: one box on the app colour, no reset, no note', (
+    testWidgets('defaults: one box on the app color, no reset, no note', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
       await _pumpSection(tester);
       expect(find.text('Fill style'), findsOneWidget);
-      for (final label in ['One colour', 'Gradient', 'By height']) {
+      for (final label in ['One color', 'Gradient', 'By height']) {
         expect(find.text(label), findsOneWidget);
       }
-      expect(_box('Colour'), findsOneWidget);
-      expect(find.text('App colour · From the cover'), findsOneWidget);
+      expect(_box('Color'), findsOneWidget);
+      expect(find.text('App color · From cover art'), findsOneWidget);
       expect(_box('Start'), findsNothing);
       expect(_resetButton(), findsNothing);
-      expect(find.textContaining('Your colour is made'), findsNothing);
+      expect(find.textContaining('Your color is made'), findsNothing);
       semantics.dispose();
     });
 
@@ -160,23 +167,23 @@ void main() {
       expect(store.read(_key), containsPair('mode', 'gradient'));
       expect(_box('Start'), findsOneWidget);
       expect(_box('End'), findsOneWidget);
-      expect(_box('Colour'), findsNothing);
+      expect(_box('Color'), findsNothing);
       await tester.tap(find.text('By height'));
       await tester.pumpAndSettle();
       expect(_box('Low'), findsOneWidget);
       expect(_box('High'), findsOneWidget);
       expect(
-        find.text('Low bars take the low colour, tall bars the high colour.'),
+        find.text('Low bars take the low color, tall bars the high color.'),
         findsOneWidget,
       );
-      await tester.tap(find.text('One colour'));
+      await tester.tap(find.text('One color'));
       await tester.pumpAndSettle();
-      expect(_box('Colour'), findsOneWidget);
+      expect(_box('Color'), findsOneWidget);
       expect(_box('Low'), findsNothing);
       semantics.dispose();
     });
 
-    testWidgets('a picked colour shows its code and the toned dot', (
+    testWidgets('a picked color shows its code and the toned dot', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -249,7 +256,7 @@ void main() {
           .getSize(
             find
                 .ancestor(
-                  of: find.text('Colour').first,
+                  of: find.text('Color').first,
                   matching: find.byType(Row),
                 )
                 .first,
@@ -272,7 +279,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.read(_key), _paint('solid'));
       expect(_resetButton(), findsNothing);
-      expect(find.text('Colour reset.'), findsOneWidget);
+      expect(find.text('Color reset.'), findsOneWidget);
       await tester.tap(find.text('Undo'));
       await tester.pumpAndSettle();
       expect(store.read(_key), stored);
@@ -311,11 +318,12 @@ void main() {
           appColor,
           followsApp = false,
           suggestions = const [],
+          wallpaperColor,
           toned,
           required labels,
         }) => pending.future,
       );
-      await tester.tap(_box('Colour'));
+      await tester.tap(_box('Color'));
       await tester.pump();
       await tester.pumpWidget(const SizedBox());
       pending.complete(KColorChoice.custom(Color(_red.argb)));
@@ -326,8 +334,53 @@ void main() {
     });
   });
 
+  for (final (kind, line) in [
+    ('wallpaper', 'App color · From device wallpaper'),
+    ('custom', 'App color · Custom'),
+  ]) {
+    testWidgets('a box on the app color names its source: $kind', (
+      tester,
+    ) async {
+      await _pumpSection(
+        tester,
+        stored: {
+          'app.color_source': {'kind': kind},
+        },
+      );
+      expect(find.text(line), findsOneWidget);
+    });
+  }
+
   group('colour dialog', () {
-    testWidgets('opens on the app colour with the app tile chosen', (
+    for (final (name, accent, colour) in [
+      ('given', SystemAccentAvailable(0xFF4F7FC4), const Color(0xFF4F7FC4)),
+      (
+        'none',
+        const SystemAccentUnavailable(
+          SystemAccentUnavailableReason.unsupported,
+        ),
+        null,
+      ),
+    ]) {
+      testWidgets('the wallpaper color is suggested: $name', (tester) async {
+        final semantics = tester.ensureSemantics();
+        final source = FakeSystemAccent(accent);
+        addTearDown(source.dispose);
+        final picker = _FakePicker(null);
+        await _pumpSection(
+          tester,
+          picker: picker.call,
+          // A colour stored by an earlier launch is not offered.
+          stored: {'app.wallpaperSeed': 0xFF112233},
+          overrides: [systemAccentSourceProvider.overrideWithValue(source)],
+        );
+        await _tapBox(tester, 'Color');
+        expect(picker.calls.single.wallpaperColor, colour);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('opens on the app color with the app tile chosen', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -341,14 +394,14 @@ void main() {
       final scheme = Theme.of(tester.element(find.byType(KColorField).first))
           .colorScheme;
       final call = picker.calls.single;
-      expect(call.title, 'End colour');
+      expect(call.title, 'End color');
       expect(call.followsApp, isTrue);
       expect(call.appColor, scheme.tertiary);
       expect(call.initial, scheme.tertiary);
       semantics.dispose();
     });
 
-    testWidgets('titles and app colours follow the fill style', (tester) async {
+    testWidgets('titles and app colors follow the fill style', (tester) async {
       final semantics = tester.ensureSemantics();
       final picker = _FakePicker(null);
       await _pumpSection(
@@ -360,7 +413,7 @@ void main() {
           .colorScheme;
       await _tapBox(tester, 'Low');
       await _tapBox(tester, 'High');
-      expect(picker.calls.map((c) => c.title), ['Low colour', 'High colour']);
+      expect(picker.calls.map((c) => c.title), ['Low color', 'High color']);
       expect(picker.calls.map((c) => c.appColor), [
         scheme.tertiary,
         scheme.primary,
@@ -368,7 +421,7 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('a picked colour reopens as picked, toned for the dot', (
+    testWidgets('a picked color reopens as picked, toned for the dot', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -378,7 +431,7 @@ void main() {
         picker: picker.call,
         stored: {_key: _paint('solid', a: '#E53935')},
       );
-      await _tapBox(tester, 'Colour');
+      await _tapBox(tester, 'Color');
       final call = picker.calls.single;
       expect(call.followsApp, isFalse);
       expect(call.initial, const Color(0xFFE53935));
@@ -414,7 +467,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       final picker = _FakePicker(null);
       final store = await _pumpSection(tester, picker: picker.call);
-      await _tapBox(tester, 'Colour');
+      await _tapBox(tester, 'Color');
       expect(picker.calls, hasLength(1));
       expect(store.read(_key), isNull);
       expect(_resetButton(), findsNothing);
@@ -422,7 +475,7 @@ void main() {
     });
 
     testWidgets('the real dialog: Màu app tile then Chọn puts the box back on '
-        'the app colour', (tester) async {
+        'the app color', (tester) async {
       final semantics = tester.ensureSemantics();
       final store = MemorySettingsStore();
       await store.write(_key, _paint('solid', a: '#E53935'));
@@ -440,13 +493,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(box);
       await tester.pumpAndSettle();
-      expect(find.text('Colour code'), findsOneWidget);
-      await tester.tap(find.bySemanticsLabel('App colour').first);
+      expect(find.text('Color code'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('App color').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Choose'));
       await tester.pumpAndSettle();
       expect(store.read(_key), _paint('solid'));
-      expect(find.text('App colour · From the cover'), findsOneWidget);
+      expect(find.text('App color · From cover art'), findsOneWidget);
       semantics.dispose();
     });
   });
@@ -454,19 +507,19 @@ void main() {
   group('notes', () {
     final redNote = {_key: _paint('solid', a: '#E53935')};
 
-    testWidgets('dark theme, toning changed the colour: lighter', (
+    testWidgets('dark theme, toning changed the color: lighter', (
       tester,
     ) async {
       await _pumpSection(tester, stored: redNote, brightness: Brightness.dark);
       expect(
         find.text(
-          'Your colour is made lighter to read clearly on a dark background.',
+          'Your color is made lighter to read clearly on a dark background.',
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('light theme, toning changed the colour: darker', (
+    testWidgets('light theme, toning changed the color: darker', (
       tester,
     ) async {
       final toned = seekToneOf(const Color(0xFFE53935), Brightness.light);
@@ -474,13 +527,13 @@ void main() {
       expect(toned.toARGB32(), isNot(0xFFE53935));
       expect(
         find.text(
-          'Your colour is made darker to read clearly on a light background.',
+          'Your color is made darker to read clearly on a light background.',
         ),
         findsOneWidget,
       );
     });
 
-    testWidgets('toning left the colour as it was: the general line', (
+    testWidgets('toning left the color as it was: the general line', (
       tester,
     ) async {
       final toned = seekToneOf(const Color(0xFFE53935), Brightness.light);
@@ -490,7 +543,7 @@ void main() {
       await _pumpSection(tester, stored: {_key: _paint('solid', a: tonedHex)});
       expect(
         find.text(
-          'Your colour is made darker or lighter by the theme so it stays '
+          'Your color is made darker or lighter by the theme so it stays '
           'easy to read.',
         ),
         findsOneWidget,
@@ -503,7 +556,7 @@ void main() {
         stored: {_key: _paint('solid', b: '#E53935')},
         brightness: Brightness.dark,
       );
-      expect(find.textContaining('Your colour is made'), findsNothing);
+      expect(find.textContaining('Your color is made'), findsNothing);
     });
 
     testWidgets('a visible custom box B adds the note', (tester) async {
@@ -512,10 +565,7 @@ void main() {
         stored: {_key: _paint('gradient', b: '#E53935')},
         brightness: Brightness.dark,
       );
-      expect(
-        find.textContaining('Your colour is made lighter'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Your color is made lighter'), findsOneWidget);
     });
   });
 
@@ -583,7 +633,7 @@ void main() {
       );
       expect(find.textContaining(flatNote), findsNothing);
       expect(
-        find.text('Low bars take the low colour, tall bars the high colour.'),
+        find.text('Low bars take the low color, tall bars the high color.'),
         findsOneWidget,
       );
     });

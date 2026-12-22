@@ -36,24 +36,74 @@ Widget autoCoverArt({
     radius: radius,
     tiles: [
       for (final art in arts)
-        (context, w, h) {
-          final side = math.max(w, h);
-          // TrackCover draws a square; the tile crops it to w x h.
-          return ClipRect(
-            child: OverflowBox(
-              minWidth: side,
-              maxWidth: side,
-              minHeight: side,
-              maxHeight: side,
+        coverMosaicTile(
+          (side) => TrackCover(
+            art: art,
+            size: size,
+            dimension: side,
+            radius: BorderRadius.zero,
+          ),
+        ),
+    ],
+  );
+}
+
+/// A [KCoverMosaic] tile from a square [cover] of a given side, cropped to
+/// the tile's width x height.
+KCoverTileBuilder coverMosaicTile(Widget Function(double side) cover) =>
+    (context, w, h) {
+      final side = math.max(w, h);
+      return ClipRect(
+        child: OverflowBox(
+          minWidth: side,
+          maxWidth: side,
+          minHeight: side,
+          maxHeight: side,
+          child: cover(side),
+        ),
+      );
+    };
+
+/// The picture of a selection: the covers of its first songs ([arts], 1 to 4,
+/// in selection order). Unlike [autoCoverArt] every tile keeps its own seed. A
+/// small tile with no picture (none, not loaded or broken) is its plain pastel
+/// colour, without the note icon.
+Widget selectionCoverArt({
+  required List<TrackArt> arts,
+  required double dimension,
+}) {
+  const radius = BorderRadius.all(Radius.circular(10));
+  if (arts.length == 1) {
+    return TrackCover(
+      art: arts.single,
+      size: CoverSize.thumb,
+      dimension: dimension,
+      radius: radius,
+    );
+  }
+  return KCoverMosaic(
+    size: dimension,
+    radius: radius,
+    gap: KSpace.x1 / 2,
+    tiles: [
+      for (final art in arts.take(4))
+        coverMosaicTile(
+          (side) => Builder(
+            builder: (context) => ColoredBox(
+              color: KCoverPlaceholderColors.of(
+                art.seed,
+                Theme.of(context).brightness,
+              ).fill,
               child: TrackCover(
                 art: art,
-                size: size,
+                size: CoverSize.thumb,
                 dimension: side,
                 radius: BorderRadius.zero,
+                blankUntilImage: true,
               ),
             ),
-          );
-        },
+          ),
+        ),
     ],
   );
 }

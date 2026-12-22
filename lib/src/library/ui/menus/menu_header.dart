@@ -8,6 +8,7 @@ import '../../../media/domain/remote_covers.dart';
 import '../../../media/domain/track_art.dart';
 import '../../../playback/ui/track_cover.dart';
 import '../browse/item_covers.dart';
+import '../playlist_common/auto_cover_art.dart';
 import '../playlist_common/playlist_cover.dart';
 import 'menu_model.dart';
 
@@ -173,6 +174,12 @@ class MenuHeaderView extends StatelessWidget {
           dimension: side,
         );
       case MenuImage.tile:
+        // A selection: the covers of its songs; none read = the icon tile.
+        if (header.autoCovers.isNotEmpty) {
+          return ExcludeSemantics(
+            child: selectionCoverArt(arts: header.autoCovers, dimension: side),
+          );
+        }
         if (art == null) {
           final scheme = Theme.of(context).colorScheme;
           return _IconTile(

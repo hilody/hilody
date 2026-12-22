@@ -1941,9 +1941,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuBarNoFavoriteFolder => 'Chưa có cho thư mục';
 
   @override
-  String get libraryMenuBarInSelectionBar => 'Có ở thanh chọn';
-
-  @override
   String get libraryMenuBarAlreadyFavorites => 'Đã ở Yêu thích';
 
   @override
@@ -4321,6 +4318,80 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsAppearanceColorMotionTitle => 'Màu và chuyển động';
 
   @override
+  String get settingsAppearanceColor => 'Màu';
+
+  @override
+  String get settingsAppearanceColorDesc =>
+      'Màu của nút, mục đang chọn và nền Now Playing.';
+
+  @override
+  String get settingsAppearanceColorSourceGroup => 'Nguồn màu';
+
+  @override
+  String get settingsAppearanceColorImage => 'Theo ảnh';
+
+  @override
+  String get settingsAppearanceColorCustom => 'Tự chọn';
+
+  @override
+  String get settingsAppearanceColorImageGroup => 'Lấy màu từ';
+
+  @override
+  String get settingsAppearanceColorCover => 'Ảnh bìa';
+
+  @override
+  String get settingsAppearanceColorWallpaper => 'Hình nền máy';
+
+  @override
+  String get settingsAppearanceColorFromCover => 'Theo ảnh bìa';
+
+  @override
+  String get settingsAppearanceColorFromWallpaper => 'Theo hình nền máy';
+
+  @override
+  String get settingsAppearanceColorNoTrack => 'Chưa phát bài · màu mặc định';
+
+  @override
+  String get settingsAppearanceColorWallpaperAndroid => 'Màu Material You';
+
+  @override
+  String get settingsAppearanceColorWallpaperAccent => 'Màu nhấn của hệ thống';
+
+  @override
+  String get settingsAppearanceColorWallpaperNeedsAndroid12 =>
+      'Cần Android 12 trở lên';
+
+  @override
+  String get settingsAppearanceColorWallpaperUnsupported =>
+      'Hệ thống không cung cấp màu';
+
+  @override
+  String get settingsAppearanceColorImageNote =>
+      'Chưa phát bài hoặc không lấy được màu thì dùng màu mặc định của Hilody.';
+
+  @override
+  String get settingsAppearanceColorLight => 'Sáng';
+
+  @override
+  String get settingsAppearanceColorDark => 'Tối';
+
+  @override
+  String get settingsAppearanceColorFollowsLight => 'Theo màu Sáng';
+
+  @override
+  String get settingsAppearanceColorSeparateDark => 'Màu riêng cho theme tối';
+
+  @override
+  String get settingsAppearanceColorToneNote =>
+      'Màu được chỉnh đậm hay nhạt theo theme để luôn dễ đọc.';
+
+  @override
+  String get settingsAppearanceColorDialogLight => 'Màu · Sáng';
+
+  @override
+  String get settingsAppearanceColorDialogDark => 'Màu · Tối';
+
+  @override
   String get settingsAppearancePureBlack => 'Nền đen tuyền';
 
   @override
@@ -4593,6 +4664,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get settingsSeekBarColourFromApp => 'Màu app · Theo ảnh bìa';
 
   @override
+  String get settingsSeekBarColourFromAppWallpaper =>
+      'Màu app · Theo hình nền máy';
+
+  @override
+  String get settingsSeekBarColourFromAppCustom => 'Màu app · Tự chọn';
+
+  @override
   String get settingsSeekBarColourNoteLighter =>
       'Màu tự chọn được chỉnh sáng hơn để đọc rõ trên nền tối.';
 
@@ -4612,6 +4690,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsColourPickerCover => 'Bìa';
+
+  @override
+  String get settingsColourPickerWallpaper => 'Hình nền';
 
   @override
   String get settingsColourPickerWheel => 'Vòng sắc độ và độ đậm nhạt';

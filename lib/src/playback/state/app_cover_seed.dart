@@ -21,14 +21,12 @@ final Setting<int?> appCoverSeedSetting = Setting<int?>(
   encode: (v) => v,
 );
 
-/// The seed the app theme is built from, read synchronously from the settings
-/// store, so the first frame of a launch already has the last one. The root
-/// widget reads colours only from here: reading the playing cover directly
-/// would create the player while the root builds.
+/// The stored cover seed, read synchronously from the settings store, so the
+/// first frame of a launch already has the last one. Reading the playing cover
+/// directly would create the player while the root builds.
 ///
-/// This is the one place that decides where the theme seed comes from. Today
-/// it is the playing cover; a user-chosen seed per brightness (with a switch
-/// for "follow the cover") would be decided here too.
+/// Which seed the theme uses (cover, wallpaper or custom) is decided in
+/// `resolvedAppSeedProvider`.
 final appCoverSeedProvider = settingNotifierProvider(appCoverSeedSetting);
 
 /// Keeps the stored seed in step with the playing cover colours: [colours]

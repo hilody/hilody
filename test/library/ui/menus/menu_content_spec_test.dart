@@ -977,18 +977,6 @@ void main() {
         folder.actionBar!.favoriteDisabledReason,
         l10n.libraryMenuBarNoFavoriteFolder,
       );
-      final sel = buildSelectionMenu(
-        SelectionMenuData(
-          ids: trackIds(2),
-          durationMs: 1000,
-          allFavorite: false,
-        ),
-        env(),
-      );
-      expect(
-        sel.actionBar!.playlistDisabledReason,
-        l10n.libraryMenuBarInSelectionBar,
-      );
     });
 
     test(

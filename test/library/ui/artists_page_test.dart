@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/library/data/browse/song_ids_query.dart';
+import 'package:hilody/src/library/domain/browse/browse_items.dart';
 import 'package:hilody/src/library/domain/browse/list_sort.dart';
 import 'package:hilody/src/library/domain/browse/song_scope.dart';
 import 'package:hilody/src/library/domain/browse/sort_order.dart';
@@ -136,6 +137,74 @@ void main() {
     );
     expect(ascending.length, 3);
     expect(call.tracks, ascending.reversed.toList());
+    await unmountApp(tester);
+  });
+
+  testWidgets('play on an album artist row plays what its page plays', (
+    tester,
+  ) async {
+    final playback = FakePlaybackCommands();
+    final h = await _pump(tester, playback: playback);
+    Future<void> add(String title, String artist, String album, String owner) =>
+        addLibraryTrack(
+          h.db,
+          source: h.sourceId,
+          locator: '$album/$title.flac',
+          title: title,
+          artists: [artist],
+          album: album,
+          albumArtist: owner,
+        );
+    // Band owns an album and has no song of its own.
+    await add('A', 'Xuan', 'Hits', 'Band');
+    await add('B', 'Yen', 'Hits', 'Band');
+    // Mai owns "New" and "Old" and also sings on another owner's album; her
+    // page lists what she sings, not what she owns.
+    await add('Guest', 'Mai', 'Duets', 'Zed');
+    await add('Intro', 'Zed', 'New', 'Mai');
+    await h.container
+        .read(artistTabRoleProvider.notifier)
+        .set(ArtistRole.albumArtist);
+    final band = ArtistKey(groupKey('Band'));
+    final mai = ArtistKey(groupKey('Mai'));
+    final byTitle = SortOrder.by(SortCriterion.title, descending: true);
+    await h.container.read(detailSortOverridesProvider.notifier).set((
+      list: BrowseList.detailSongs,
+      item: band.encode(),
+    ), byTitle);
+    await h.settle(tester);
+
+    Future<PlayTracksCall> play(String name) async {
+      playback.calls.clear();
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ArtistTile, name),
+          matching: byIconButton('Play all songs'),
+        ),
+      );
+      await pumpUntil(
+        tester,
+        () => playback.calls.isNotEmpty,
+        what: 'play request for $name',
+      );
+      await settleIo(tester, rounds: 1);
+      return playback.calls.single as PlayTracksCall;
+    }
+
+    final owned = await songIds(h.db, SongScope.albumArtist(band), byTitle, '');
+    expect(owned.length, 2);
+    final call = await play('Band');
+    expect(call.tracks, owned);
+    expect(call.context.label, 'Band');
+
+    final sung = await songIds(
+      h.db,
+      SongScope.artist(mai),
+      defaultSortOf(BrowseList.detailSongs),
+      '',
+    );
+    expect(sung.length, 4);
+    expect((await play('Mai')).tracks, sung);
     await unmountApp(tester);
   });
 

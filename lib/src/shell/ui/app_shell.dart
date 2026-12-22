@@ -9,6 +9,9 @@ import '../../ai/state/chat_return.dart';
 import '../../ai/state/chat_view/page_suggestions.dart';
 import '../../ai/ui/play_context_label_sync.dart';
 import '../../extension/state/extension_providers.dart';
+import '../../platform/domain/system_accent.dart';
+import '../../platform/state/app_wallpaper_seed.dart';
+import '../../platform/state/system_accent_provider.dart';
 import '../../playback/state/app_cover_seed.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../../playback/state/playback_providers.dart';
@@ -35,6 +38,7 @@ class AppShell extends ConsumerStatefulWidget {
 class _AppShellState extends ConsumerState<AppShell> {
   NavHistory? _history;
   ProviderSubscription<PlayingCoverColors>? _coverColors;
+  ProviderSubscription<SystemAccentState>? _systemAccent;
   final _notices = GlobalKey<PlaybackNoticeListenerState>();
 
   /// A hand-over of the chat between the right panel and the `/chat` page.
@@ -65,6 +69,12 @@ class _AppShellState extends ConsumerState<AppShell> {
       _coverColors = ref.listenManual(
         playingCoverColorsProvider,
         (_, colors) => syncAppCoverSeed(ref, colors),
+        fireImmediately: true,
+      );
+      // Same for the wallpaper seed: it opens a platform channel or D-Bus.
+      _systemAccent = ref.listenManual(
+        systemAccentProvider,
+        (_, accent) => syncAppWallpaperSeed(ref, accent),
         fireImmediately: true,
       );
       _notices.currentState?.start();
@@ -118,6 +128,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   void dispose() {
     _router?.routerDelegate.removeListener(_onRoute);
     _coverColors?.close();
+    _systemAccent?.close();
     _history?.dispose();
     super.dispose();
   }

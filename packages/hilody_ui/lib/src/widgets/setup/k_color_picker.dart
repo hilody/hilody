@@ -16,6 +16,7 @@ class KColorPickerLabels {
     required this.suggestions,
     required this.app,
     required this.cover,
+    required this.wallpaper,
     required this.wheel,
     required this.code,
     required this.codeIncomplete,
@@ -31,6 +32,9 @@ class KColorPickerLabels {
 
   /// "Bìa": the tiles taken from the cover.
   final String cover;
+
+  /// "Hình nền": the tile of the system wallpaper colour.
+  final String wallpaper;
 
   /// Name of the hue ring and the saturation / value square, for screen
   /// readers.
@@ -52,7 +56,8 @@ class KColorPickerLabels {
 /// The one "pick a colour" dialog of the app, centred on both shells.
 ///
 /// Top to bottom: a row of suggestions (the first tile is "Màu app" when
-/// [appColor] is given, then [suggestions]), a hue ring with a saturation /
+/// [appColor] is given, then [suggestions], then [wallpaperColor]; no row when
+/// there is none), a hue ring with a saturation /
 /// value square (`flex_color_picker`, wheel only), the code field and
 /// Huỷ / Chọn. Nothing is saved before Chọn (or Enter in a full code): Huỷ,
 /// Esc, Back and a tap outside return null.
@@ -74,6 +79,7 @@ Future<KColorChoice?> showKColorPicker(
   String? appLabel,
   bool followsApp = false,
   List<Color> suggestions = const [],
+  Color? wallpaperColor,
   Color Function(Color)? toned,
   required KColorPickerLabels labels,
 }) {
@@ -91,6 +97,7 @@ Future<KColorChoice?> showKColorPicker(
       appLabel: appLabel ?? labels.app,
       followsApp: followsApp,
       suggestions: suggestions,
+      wallpaperColor: wallpaperColor,
       toned: toned,
       labels: labels,
     ),
@@ -109,6 +116,7 @@ class _ColorPickerDialog extends StatefulWidget {
     required this.appLabel,
     required this.followsApp,
     required this.suggestions,
+    required this.wallpaperColor,
     required this.toned,
     required this.labels,
   });
@@ -119,6 +127,7 @@ class _ColorPickerDialog extends StatefulWidget {
   final String appLabel;
   final bool followsApp;
   final List<Color> suggestions;
+  final Color? wallpaperColor;
   final Color Function(Color)? toned;
   final KColorPickerLabels labels;
 
@@ -152,6 +161,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
     final text = Theme.of(context).textTheme;
     final labels = widget.labels;
     final appColor = widget.appColor;
+    final wallpaper = widget.wallpaperColor;
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         KSpace.x6,
@@ -180,46 +190,64 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: KSpace.x3,
-                    children: [
-                      Text(
-                        labels.suggestions,
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                  if (appColor != null ||
+                      widget.suggestions.isNotEmpty ||
+                      wallpaper != null) ...[
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: KSpace.x3,
+                      runSpacing: KSpace.x1,
+                      children: [
+                        Text(
+                          labels.suggestions,
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      if (appColor != null)
-                        KColorPickerTileGroup(
-                          caption: labels.app,
-                          tiles: [
-                            KColorPickerTile(
-                              color: appColor,
-                              semanticLabel: widget.appLabel,
-                              selected: _app,
-                              isApp: true,
-                              onTap: _chooseApp,
-                            ),
-                          ],
-                        ),
-                      if (widget.suggestions.isNotEmpty)
-                        KColorPickerTileGroup(
-                          caption: labels.cover,
-                          tiles: [
-                            for (final c in widget.suggestions)
+                        if (appColor != null)
+                          KColorPickerTileGroup(
+                            caption: labels.app,
+                            tiles: [
                               KColorPickerTile(
-                                color: c,
-                                semanticLabel:
-                                    '${labels.cover} ${hexCodeOf(c)}',
-                                selected: !_app && _opaque(c) == _draft,
-                                onTap: () => _setCustom(c),
+                                color: appColor,
+                                semanticLabel: widget.appLabel,
+                                selected: _app,
+                                isApp: true,
+                                onTap: _chooseApp,
                               ),
-                          ],
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: KSpace.x3),
+                            ],
+                          ),
+                        if (widget.suggestions.isNotEmpty)
+                          KColorPickerTileGroup(
+                            caption: labels.cover,
+                            tiles: [
+                              for (final c in widget.suggestions)
+                                KColorPickerTile(
+                                  color: c,
+                                  semanticLabel:
+                                      '${labels.cover} ${hexCodeOf(c)}',
+                                  selected: !_app && _opaque(c) == _draft,
+                                  onTap: () => _setCustom(c),
+                                ),
+                            ],
+                          ),
+                        if (wallpaper != null)
+                          KColorPickerTileGroup(
+                            caption: labels.wallpaper,
+                            tiles: [
+                              KColorPickerTile(
+                                color: wallpaper,
+                                semanticLabel:
+                                    '${labels.wallpaper} ${hexCodeOf(wallpaper)}',
+                                selected: !_app && _opaque(wallpaper) == _draft,
+                                onTap: () => _setCustom(wallpaper),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: KSpace.x3),
+                  ],
                   Semantics(
                     label: labels.wheel,
                     child: Center(
@@ -246,8 +274,10 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
             ),
           ),
           const SizedBox(height: KSpace.x2),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          // One button per line when large text does not fit side by side.
+          OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
             spacing: KSpace.x2,
             children: [
               TextButton(

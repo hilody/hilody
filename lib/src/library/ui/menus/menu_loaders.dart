@@ -9,6 +9,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../database/state/database_providers.dart';
 import '../../../foundation/path/posix_path.dart' show normalizeRootPath;
 import '../../../media/domain/library_keys.dart';
+import '../../../media/domain/track_art.dart';
 import '../../../media/domain/track_info.dart';
 import '../../../platform/state/file_manager_provider.dart';
 import '../../data/browse/detail_queries.dart';
@@ -454,14 +455,16 @@ Future<MenuSpec> selectionMenuSpec(
     limit: menuLoadLimit,
   );
   List<String> titles = const [];
+  List<TrackArt> covers = const [];
   if (ids.isNotEmpty) {
     try {
       final rows = await container.read(trackRowLoaderProvider)(
         ids.take(12).toList(),
       );
       titles = [for (final row in rows) row.title];
+      covers = [for (final row in rows.take(4)) TrackArt.of(row)];
     } on Object catch (e, s) {
-      _log.warning('selection track titles failed', e, s);
+      _log.warning('selection track rows failed', e, s);
     }
   }
   final kinds = ids.isEmpty
@@ -480,6 +483,7 @@ Future<MenuSpec> selectionMenuSpec(
       allFavorite: ids.isNotEmpty && ids.every(favorites.contains),
       kinds: kinds,
       titles: titles,
+      covers: covers,
     ),
     env,
   );

@@ -45,9 +45,11 @@ import 'package:hilody/src/screens/now_playing/ui/now_playing_seek_slot.dart';
 
 import '../../../shell/support/player_panel_harness.dart';
 import '../../../support/async_settle.dart';
+import '../../../support/app_color_tint.dart';
 import '../support/lyrics_block.dart';
 import '../support/play_strip_checks.dart';
 
+import 'package:hilody/src/screens/settings/state/app_color_settings.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -822,6 +824,21 @@ void _pullTests() {
     expect(_screen, findsNothing);
     expect(find.byType(MobileNowPlaying), findsOneWidget);
   });
+
+  for (final kind in [AppColorKind.wallpaper, AppColorKind.custom]) {
+    testWidgets('the tint takes the app colours on ${kind.name}', (
+      tester,
+    ) async {
+      await _openScreen(tester, extra: appColorWithoutCover(kind));
+      expectAppColorTint(
+        tester,
+        find.descendant(
+          of: _screen,
+          matching: find.byType(CoverTintBackground),
+        ),
+      );
+    });
+  }
 
   testWidgets('Now Playing paints behind the tint halfway down', (
     tester,

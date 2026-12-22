@@ -6,7 +6,6 @@ import '../../../l10n/gen/app_localizations.dart';
 import '../../media/domain/cover_files.dart';
 import '../../media/domain/track_art.dart';
 import '../../playback/state/playback_providers.dart';
-import '../../playback/state/playing_cover_colors.dart';
 import '../../playback/state/track_info_providers.dart';
 import '../../playback/ui/play_pause_button.dart';
 import '../../playback/ui/playback_time_label.dart';
@@ -15,6 +14,7 @@ import '../../playback/ui/sleep_timer/sleep_timer_entries.dart';
 import '../../playback/ui/transport_buttons.dart';
 import '../../playback/ui/volume_control.dart';
 import '../../screens/now_playing/ui/favorite_button.dart';
+import '../../screens/settings/state/app_color_tint.dart';
 import '../../playback/state/now_playing_panel.dart';
 import '../state/right_panel.dart';
 import 'panel_toggle_button.dart';
@@ -41,7 +41,7 @@ class PlayerBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final cover = ref.watch(playingCoverColorsProvider);
+    final tint = watchNowPlayingTint(ref, scheme);
     // Same provider and widget as Now Playing, so a later drag-to-expand
     // shows one continuous tint. No colours: the flat surface, as before.
     // The divider is a foreground decoration: the tint's opaque base would
@@ -53,8 +53,8 @@ class PlayerBar extends ConsumerWidget {
       ),
       child: RepaintBoundary(
         child: CoverTintBackground(
-          palette: cover.palette,
-          loading: cover.isPending,
+          palette: tint.palette,
+          loading: tint.loading,
           strength: playerBarTintStrength,
           base: scheme.surfaceContainerLow,
           child: SizedBox(

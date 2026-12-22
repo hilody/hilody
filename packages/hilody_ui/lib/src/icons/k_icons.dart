@@ -274,6 +274,11 @@ abstract final class KIcons {
   static const IconData repository = FluentIcons.box_multiple_24_regular;
   static const IconData installFile = FluentIcons.document_add_24_regular;
   static const IconData installLink = FluentIcons.link_24_regular;
+
+  // App colour.
+  static const IconData colorSource = FluentIcons.color_fill_24_regular;
+  static const IconData colorLink = FluentIcons.link_24_regular;
+
   static const IconData pluginLogs =
       FluentIcons.document_bullet_list_24_regular;
   static const IconData sandbox = FluentIcons.shield_checkmark_24_regular;

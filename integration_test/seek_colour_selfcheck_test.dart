@@ -352,7 +352,7 @@ void main() {
     /// Every way into and out of the colour dialog on box A of the default
     /// paint, with the assertions of the spec.
     Future<void> dialogFlows(String prefix) async {
-      final labels = seekColourPickerLabels(l10n());
+      final labels = appColourPickerLabels(l10n());
       await setPaint(SeekPaint.defaults);
       await showSection();
 
@@ -553,7 +553,7 @@ void main() {
         );
         await openDialog(0);
         await shot('$prefix-dialog-${choice.name}');
-        await tester.tap(find.text(seekColourPickerLabels(l10n()).cancel));
+        await tester.tap(find.text(appColourPickerLabels(l10n()).cancel));
         await waitClosed('theme ${choice.name}');
       }
       await container.read(themeChoiceProvider.notifier).set(theme0);
@@ -687,7 +687,7 @@ void main() {
       await openDialog(0);
       drainErrors('$prefix-dialog-200');
       await shot('$prefix-dialog-200');
-      await tester.tap(find.text(seekColourPickerLabels(l10n()).cancel));
+      await tester.tap(find.text(appColourPickerLabels(l10n()).cancel));
       await waitClosed('200 %');
       await app.pumpUntil(
         () => find.byType(Navigator).evaluate().isNotEmpty,

@@ -41,7 +41,9 @@ class SelectAllShortcut {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.keyA) return false;
     final keyboard = HardwareKeyboard.instance;
+    // Plain Ctrl+A / ⌘+A only: Shift or Alt change the meaning of the chord.
     if (!keyboard.isControlPressed && !keyboard.isMetaPressed) return false;
+    if (keyboard.isShiftPressed || keyboard.isAltPressed) return false;
     if (!_context.mounted ||
         rootModalOpen(_context) ||
         ModalRoute.isCurrentOf(_context) == false ||

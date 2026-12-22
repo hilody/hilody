@@ -24,10 +24,14 @@ final _log = Logger('library.saved_queues');
 /// can never push it out of the 20. A queue with nothing playable, or one
 /// that is gone, says so and plays nothing. Toasts go to the root navigator,
 /// which outlives the row, page or menu that asked.
+///
+/// With [entryUid] (a tap on a row of the page) it starts at that entry's song
+/// and a success says nothing.
 Future<void> playSavedQueue(
   BuildContext context,
   String uid, {
   bool shuffle = false,
+  String? entryUid,
 }) async {
   final container = ProviderScope.containerOf(context, listen: false);
   final l10n = AppLocalizations.of(context);
@@ -58,6 +62,19 @@ Future<void> playSavedQueue(
       say(l10n.libraryNothingToPlay);
       return;
     }
+    // The place among the songs that play; by entry, as a song can be listed
+    // twice.
+    var start = 0;
+    if (entryUid != null) {
+      start = detail.entries
+          .where((e) => e.available)
+          .toList()
+          .indexWhere((e) => e.uid == entryUid);
+      if (start < 0) {
+        say(l10n.historyMissingTap);
+        return;
+      }
+    }
     // Named as the user saw it, before playing renames it to now.
     final name = savedQueueName(l10n, info.savedAt, today);
     // Touch first: a replay must not be pruned by the save of the queue it
@@ -73,8 +90,11 @@ Future<void> playSavedQueue(
       ids,
       savedQueuePlayContext(info),
       shuffle: shuffle,
+      startIndex: start,
     );
-    if (started) say(l10n.savedQueuePlaying(name, ids.length));
+    if (started && entryUid == null) {
+      say(l10n.savedQueuePlaying(name, ids.length));
+    }
   } on Object catch (e, s) {
     _log.warning('playing saved queue $uid failed', e, s);
     say(l10n.libraryPlayFailed);

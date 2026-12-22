@@ -13,16 +13,24 @@ enum KAnchorAlign {
   end,
 }
 
+/// The side of its anchor a panel opened on. One per opening: the delegate is
+/// rebuilt while the panel is open, so it cannot remember this itself.
+class AnchoredPanelSide {
+  bool? above;
+}
+
 /// Places a panel under [anchor] ([align]: left or right edges aligned),
 /// clamped to the screen and flipped above the anchor when there is no room
-/// below (or, with [stayBelow], kept under it and shortened). Used by the desktop popovers and panels that open from a row or an
-/// icon.
+/// below (or, with [stayBelow], kept under it and shortened). With no room on
+/// either side it stays under the anchor and moves up only as far as needed.
+/// Used by the desktop popovers and panels that open from a row or an icon.
 class AnchoredPanelLayout extends SingleChildLayoutDelegate {
   AnchoredPanelLayout(
     this.anchor, {
     this.align = KAnchorAlign.start,
     this.bottomInset = 0,
     this.stayBelow = false,
+    this.side,
   });
 
   final Rect anchor;
@@ -36,6 +44,10 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
   /// too tall. For a panel opened by a button that must stay visible and
   /// clickable.
   final bool stayBelow;
+
+  /// Keeps the side chosen at the first layout while the panel changes height;
+  /// null chooses it again on every layout.
+  final AnchoredPanelSide? side;
 
   /// Least height a [stayBelow] panel keeps when the anchor is almost at the
   /// bottom of the window, so the constraints stay valid.
@@ -80,12 +92,14 @@ class AnchoredPanelLayout extends SingleChildLayoutDelegate {
     final limit = size.height - KSpace.x4 - bottomInset;
     final below = _belowAnchor;
     if (stayBelow) return Offset(x, below);
-    final y = below + childSize.height <= limit
-        ? below
-        : (anchor.top - KSpace.x1 - childSize.height).clamp(
-            KSpace.x4,
-            size.height,
-          );
+    final top = anchor.top - KSpace.x1 - childSize.height;
+    final above =
+        side?.above ?? (below + childSize.height > limit && top >= KSpace.x4);
+    side?.above = above;
+    final y = (above ? top : math.min(below, limit - childSize.height)).clamp(
+      KSpace.x4,
+      size.height,
+    );
     return Offset(x, y);
   }
 

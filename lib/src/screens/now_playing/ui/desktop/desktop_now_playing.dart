@@ -8,9 +8,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../lyrics/state/playing_lyrics_providers.dart';
 import '../../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../../lyrics/ui/translation/translate_entry.dart';
-import '../../../../playback/state/playing_cover_colors.dart';
 import '../../../../playback/state/now_playing_panel.dart';
 import '../../../../playback/ui/sound/sound_button.dart';
+import '../../../settings/state/app_color_tint.dart';
 import '../../state/desktop_view.dart';
 import 'desktop_now_playing_body.dart';
 import 'now_playing_chrome.dart';
@@ -163,15 +163,15 @@ class _DesktopNowPlayingState extends ConsumerState<DesktopNowPlaying> {
 
   @override
   Widget build(BuildContext context) {
-    final cover = ref.watch(playingCoverColorsProvider);
+    final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
     final mode = ref.watch(nowPlayingViewModeProvider);
     return FocusScope(
       child: Focus(
         focusNode: _focus,
         onKeyEvent: _onKey,
         child: CoverTintBackground(
-          palette: cover.palette,
-          loading: cover.isPending,
+          palette: tint.palette,
+          loading: tint.loading,
           child: Scaffold(
             backgroundColor: Colors.transparent,
             body: DesktopNowPlayingBody(

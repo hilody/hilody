@@ -84,8 +84,9 @@ class _PanelHeader extends ConsumerWidget {
     final canSelectAll = ref.watch(
       activeTrackListProvider.select((ids) => ids != null && ids.isNotEmpty),
     );
-    return SizedBox(
+    return Container(
       height: KSelectionPanel.headerHeight,
+      padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
       child: Row(
         children: [
           _Button(
@@ -102,11 +103,14 @@ class _PanelHeader extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    l10n.librarySongCount(count),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleSmall,
+                  // Shrinks before it is cut: large text on a narrow phone.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.librarySongCount(count),
+                      maxLines: 1,
+                      style: textTheme.titleSmall,
+                    ),
                   ),
                   if (expanded && duration != null)
                     Text(
@@ -259,6 +263,10 @@ class _SelectedListState extends ConsumerState<_SelectedList> {
   );
   final ScrollController _scroll = ScrollController();
   List<TrackId>? _fed;
+
+  /// Songs swiped away whose slide-out still plays. A row remounted meanwhile
+  /// (its index moved) starts over, so the list builds these rows hidden.
+  final Set<TrackId> _leaving = {};
   int _first = 1 << 30;
   int _last = -1;
   double _extent = 1;
@@ -297,8 +305,10 @@ class _SelectedListState extends ConsumerState<_SelectedList> {
   /// deselected (`remove`, never a toggle).
   Future<bool> _deselect(TrackId id) async {
     final selection = ref.read(librarySelectionProvider.notifier);
+    setState(() => _leaving.add(id));
     await Future<void>.delayed(KMotion.fast);
     selection.remove(id);
+    _leaving.remove(id);
     return true;
   }
 
@@ -309,6 +319,10 @@ class _SelectedListState extends ConsumerState<_SelectedList> {
       _fed = ids;
       _window.setIds(ids);
     }
+    // A rescan renamed a song or its artist while the selection stayed.
+    ref.listen(songRowsRevisionProvider, (_, next) {
+      if (next.hasValue) _window.invalidate();
+    });
     final extent = KMediaCard.extentOf(MediaQuery.textScalerOf(context));
     _extent = extent;
     _first = 1 << 30;
@@ -335,15 +349,25 @@ class _SelectedListState extends ConsumerState<_SelectedList> {
         _first = math.min(_first, i);
         _last = math.max(_last, i);
         final info = _window.rowAt(i);
-        return KeyedSubtree(
+        final hidden = _leaving.contains(ids[i]);
+        return IgnorePointer(
           key: ValueKey(ids[i]),
-          child: info == null
-              ? const SongRowPlaceholder(filled: false)
-              : KSwipeActions.remove(
-                  label: AppLocalizations.of(context).libraryMenuDeselect,
-                  onRemove: () => _deselect(ids[i]),
-                  child: SelectedSongRow(info: info, index: i),
-                ),
+          ignoring: hidden,
+          child: AnimatedOpacity(
+            opacity: hidden ? 0 : 1,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : KMotion.fast,
+            child: info != null
+                ? KSwipeActions.remove(
+                    label: AppLocalizations.of(context).libraryMenuDeselect,
+                    onRemove: () => _deselect(ids[i]),
+                    child: SelectedSongRow(info: info, index: i),
+                  )
+                : _window.isFailed(i)
+                ? SongRowFailed(extent: extent, onRetry: _window.invalidate)
+                : const SongRowPlaceholder(filled: false),
+          ),
         );
       },
     );

@@ -30,6 +30,7 @@ Future<BuildContext> _pumpHost(
   WidgetTester t,
   ValueNotifier<ThemeMode> mode, {
   ThemeData? local,
+  ValueNotifier<Color>? seed,
 }) async {
   useWindow(t, const Size(400, 800));
   late BuildContext context;
@@ -42,14 +43,17 @@ Future<BuildContext> _pumpHost(
     ),
   );
   await t.pumpWidget(
-    ValueListenableBuilder<ThemeMode>(
-      valueListenable: mode,
-      builder: (_, value, _) => MaterialApp(
-        theme: buildHilodyTheme(brightness: Brightness.light),
-        darkTheme: buildHilodyTheme(brightness: Brightness.dark),
-        themeMode: value,
-        home: local == null ? body : Theme(data: local, child: body),
-      ),
+    ListenableBuilder(
+      listenable: Listenable.merge([mode, seed]),
+      builder: (_, _) {
+        final color = seed?.value ?? hilodySeed;
+        return MaterialApp(
+          theme: buildHilodyTheme(brightness: Brightness.light, seed: color),
+          darkTheme: buildHilodyTheme(brightness: Brightness.dark, seed: color),
+          themeMode: mode.value,
+          home: local == null ? body : Theme(data: local, child: body),
+        );
+      },
     ),
   );
   return context;
@@ -114,6 +118,35 @@ void main() {
     await t.pumpAndSettle();
     expect(_sheetFill(t, 'body'), dark.surfaceContainerLow);
   });
+
+  for (final theme in [ThemeMode.light, ThemeMode.dark]) {
+    testWidgets('an open sheet follows a new app color, ${theme.name}', (
+      t,
+    ) async {
+      const green = Color(0xFF43A047);
+      final mode = ValueNotifier(theme);
+      final seed = ValueNotifier(hilodySeed);
+      addTearDown(mode.dispose);
+      addTearDown(seed.dispose);
+      final context = await _pumpHost(t, mode, seed: seed);
+      showKSheet<void>(
+        context,
+        builder: (_) => const SizedBox(height: 200, child: Text('body')),
+      );
+      await t.pumpAndSettle();
+      final before = _sheetFill(t, 'body');
+      seed.value = green;
+      await t.pumpAndSettle();
+      final expected = buildHilodyTheme(
+        brightness: theme == ThemeMode.light
+            ? Brightness.light
+            : Brightness.dark,
+        seed: green,
+      ).colorScheme.surfaceContainerLow;
+      expect(expected, isNot(before));
+      expect(_sheetFill(t, 'body'), expected);
+    });
+  }
 
   testWidgets('a sheet opened under its own theme keeps it', (t) async {
     final mode = ValueNotifier(ThemeMode.light);

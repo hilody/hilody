@@ -10,10 +10,11 @@ import '../k_floating_block.dart';
 /// Frame of the floating multi-select panel: [header] (the controls row)
 /// and, when [expanded], a [body] list below it. No state, no music types.
 ///
+/// The corners are [KRadius.sm] everywhere, squarer than the mini player and
+/// bottom bar so the panel reads as a tool, not as a second player.
 /// Mobile: as wide as its parent (the dock or the sheet gives the margins),
-/// radius 20, elevation 3. [docked] (the mobile shell's dock): radius
-/// [KRadius.floating] on the shared [KFloatingBlock] look. Desktop: 440 wide,
-/// centred, radius 22, with a shadow. The body is a builder-based list from
+/// elevation 3. [docked] (the mobile shell's dock): the shared
+/// [KFloatingBlock] look. Desktop: 440 wide, centred, with a shadow. The body is a builder-based list from
 /// the caller; the frame gives it [bodyHeight] (clamped to [maxBodyHeight])
 /// so it scrolls inside the frame instead of laying out every row.
 class KSelectionPanel extends StatelessWidget {
@@ -63,9 +64,6 @@ class KSelectionPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final mobile = docked || FormFactor.of(context) == FormFactor.mobile;
     final scheme = Theme.of(context).colorScheme;
-    final radius = mobile
-        ? KRadius.lg
-        : const BorderRadius.all(Radius.circular(22));
     return LayoutBuilder(
       builder: (context, constraints) {
         final room = constraints.hasBoundedHeight
@@ -87,7 +85,7 @@ class KSelectionPanel extends StatelessWidget {
         );
         final panel = docked
             ? KFloatingBlock(
-                borderRadius: KRadius.floating,
+                borderRadius: KRadius.sm,
                 clipBehavior: Clip.antiAlias,
                 child: content,
               )
@@ -95,7 +93,7 @@ class KSelectionPanel extends StatelessWidget {
                 elevation: mobile ? 3 : 8,
                 shadowColor: scheme.shadow,
                 color: scheme.surfaceContainerHigh,
-                shape: RoundedRectangleBorder(borderRadius: radius),
+                shape: const RoundedRectangleBorder(borderRadius: KRadius.sm),
                 clipBehavior: Clip.antiAlias,
                 child: content,
               );

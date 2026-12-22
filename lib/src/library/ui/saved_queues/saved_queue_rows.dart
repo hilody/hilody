@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,7 @@ import '../playlists/page/playlist_page_states.dart' show PlaylistStateSliver;
 import '../selection/selection_inset.dart';
 import '../songs/song_tile.dart';
 import 'saved_queue_labels.dart';
+import 'saved_queue_play.dart';
 
 /// The songs part of a saved queue's page, as slivers: the bar
 /// `N songs, in played order` (no sort, filter or edit mode: the order is the
@@ -82,6 +85,15 @@ List<Widget> savedQueueSlivers(BuildContext context, PlaylistDetail detail) {
               index: placeOf[i],
               ids: ids,
               playContext: playContext,
+              // A plain play would let the replaced queue push this one, when
+              // it is the oldest, out of the saved queues.
+              onPlay: () => unawaited(
+                playSavedQueue(
+                  context,
+                  detail.summary.uid,
+                  entryUid: entry.uid,
+                ),
+              ),
               markCurrent: firstRow.contains(i),
               unavailable: !playable,
               onUnavailableTap: () =>
