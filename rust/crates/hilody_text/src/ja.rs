@@ -226,7 +226,7 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
     let by_word = engine.is_some();
     let mut text = String::with_capacity(joined.len());
     let mut rest = joined.as_str();
-    let mut segments = Vec::new();
+    let mut segments: Vec<SegmentOut> = Vec::new();
     let (mut src_start, mut src_end, mut end, mut copied) = (0, 0, 0, 0);
     // The first word of the group that ends at the next known boundary.
     let mut first = 0;
@@ -247,6 +247,9 @@ fn read_line(line: &str, engine: Option<&Segmenter>) -> Option<LineReadingOut> {
                 if text.ends_with('\'') {
                     text.pop();
                     end -= 1;
+                    if let Some(segment) = segments.last_mut() {
+                        segment.read_end = end;
+                    }
                 }
                 piece = piece.strip_prefix('\'').unwrap_or(piece);
             }

@@ -30,6 +30,21 @@ fn japanese_song_and_unloaded_fallback() {
             panic!("invalid case {case}")
         };
         let out = read(source);
+        // A segment never takes the space around its word, also where the
+        // apostrophe after ん was dropped.
+        let units: Vec<u16> = out
+            .text
+            .as_deref()
+            .unwrap_or_default()
+            .encode_utf16()
+            .collect();
+        for s in &out.segments {
+            let piece =
+                String::from_utf16_lossy(&units[s.read_start as usize..s.read_end as usize]);
+            if piece.trim() != piece {
+                failures.push(format!("{source}: segment {piece:?}"));
+            }
+        }
         let annotations = out
             .ruby
             .iter()
