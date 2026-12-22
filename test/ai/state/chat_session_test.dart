@@ -230,6 +230,14 @@ class _FlakySkipConversationStore extends ConversationStore {
   }
 }
 
+class _NoTitleStore extends ConversationStore {
+  _NoTitleStore(super.db);
+
+  @override
+  Future<bool> setAutoTitle(int id, String title) async =>
+      throw StateError('no title');
+}
+
 void main() {
   late ChatHarness t;
   late GateTool gateTool;
@@ -305,6 +313,23 @@ void main() {
     final user = (await transcript()).first;
     expect(user.parts.whereType<ChipPart>().single.kind, ChipKind.songs);
     expect(user.parts.whereType<DataPart>(), isNotEmpty);
+  });
+
+  test('a failed title write still counts the message as sent', () async {
+    t = await ChatHarness.create(makeStore: _NoTitleStore.new);
+    final attachments = t.container.read(chatAttachmentsProvider.notifier);
+    attachments.attachTarget(
+      const AskAiTarget.songs([AskAiTrack(id: 7, title: 'Song')]),
+    );
+
+    final sent = await t.sendAndWait('tell me');
+
+    expect(sent.userMessageId, isNotNull);
+    expect(t.container.read(chatAttachmentsProvider).attached, isEmpty);
+    final users = (await transcript()).where(
+      (m) => m.role == AiMessageRole.user,
+    );
+    expect(users, hasLength(1));
   });
 
   test('send is blocked while the plugin has no key', () async {
