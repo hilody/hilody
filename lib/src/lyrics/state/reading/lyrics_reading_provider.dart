@@ -12,7 +12,6 @@ import '../../../text/domain/inline_readings.dart';
 import '../../../text/domain/line_reading.dart';
 import '../../../text/domain/reading_script.dart';
 import '../../../text/domain/romanizer.dart';
-import '../../../text/domain/ruby_span.dart';
 import '../../../text/state/text_providers.dart';
 import '../../data/reading/cached_romanizer.dart';
 import '../../data/reading/reading_cache.dart';
