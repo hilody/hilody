@@ -80,9 +80,8 @@ class KColorSourcePicker extends StatelessWidget {
     final theme = Theme.of(context);
     final sheet = kHostIsSheet(context);
     final custom = source == KColorSource.custom;
-    final side = sheet ? KSpace.x6 : KSpace.x4;
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(side, KSpace.x4, side, KSpace.x4),
+      padding: const EdgeInsets.all(KSpace.x4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,

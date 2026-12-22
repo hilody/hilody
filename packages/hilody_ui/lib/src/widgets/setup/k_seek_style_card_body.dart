@@ -71,12 +71,17 @@ class SeekStyleCardBody extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final animate = !MediaQuery.disableAnimationsOf(context);
-    final titleStyle = text.bodyLarge!.copyWith(
-      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-      color: enabled
-          ? null
-          : KRowColors.disabledTitle(scheme, scheme.brightness),
-    );
+    // A full picture card is narrow and its name is long: smaller, and never
+    // cut.
+    final titleStyle = (fullPicture ? text.bodyMedium! : text.bodyLarge!)
+        .copyWith(
+          fontWeight: selected || fullPicture
+              ? FontWeight.w700
+              : FontWeight.w600,
+          color: enabled
+              ? null
+              : KRowColors.disabledTitle(scheme, scheme.brightness),
+        );
     final captionStyle = text.bodySmall!.copyWith(
       color: !enabled
           ? KRowColors.disabledSubtitle(scheme, scheme.brightness)
@@ -170,9 +175,9 @@ class SeekStyleCardBody extends StatelessWidget {
                         ),
                         child: Text(
                           title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          softWrap: false,
+                          maxLines: fullPicture ? null : 1,
+                          overflow: fullPicture ? null : TextOverflow.ellipsis,
+                          softWrap: fullPicture,
                           style: titleStyle,
                           // A fixed line height: stacked Vietnamese marks never
                           // make one card taller than the others.
@@ -243,8 +248,12 @@ class SeekStyleCardBody extends StatelessWidget {
                     child: ExcludeSemantics(
                       child: Text(
                         caption!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+                        // A full picture card says why it is off in full; its
+                        // other captions (a song title) get one more line.
+                        maxLines: !fullPicture ? 2 : (enabled ? 3 : null),
+                        overflow: fullPicture && !enabled
+                            ? null
+                            : TextOverflow.ellipsis,
                         style: captionStyle,
                         strutStyle: StrutStyle.fromTextStyle(
                           captionStyle,

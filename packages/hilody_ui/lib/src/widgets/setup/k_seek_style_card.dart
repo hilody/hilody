@@ -19,7 +19,7 @@ const double _ringOffset = 2;
 /// the end of its title line. [fallback] puts a passive ★ before the title.
 /// Both marks are pictures, never buttons: the whole card is the one button and
 /// nothing inside it takes focus. The title is one line with an ellipsis at
-/// every text scale.
+/// every text scale ([fullPicture] cards wrap it instead).
 ///
 /// Plain look ([customisable] false): no ⚙, no ★, no top-right badge, no well
 /// (the picture lies directly on a `surface` card); a tick at the end of the

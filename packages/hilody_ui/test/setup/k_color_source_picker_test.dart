@@ -1,5 +1,6 @@
 import 'dart:ui' show SemanticsFlags, Tristate;
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -9,6 +10,7 @@ import 'package:hilody_ui/src/widgets/setup/k_seek_style_card_parts.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../support/host.dart';
+import '../support/nunito.dart';
 import '../support/scaled_host.dart';
 
 const _labels = KColorSourceLabels(
@@ -46,6 +48,8 @@ class _State {
 
 Future<_State> _open(
   WidgetTester tester, {
+  KColorSourceLabels labels = _labels,
+  String coverCaption = 'Blinding Lights',
   Size size = _phone,
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -73,7 +77,7 @@ Future<_State> _open(
               builder: (_, {required compact}) => StatefulBuilder(
                 builder: (_, setState) => KColorSourcePicker(
                   compact: compact,
-                  labels: _labels,
+                  labels: labels,
                   source: s.source,
                   onSource: (v) => setState(() {
                     s.log.add(v.name);
@@ -81,7 +85,7 @@ Future<_State> _open(
                   }),
                   imageSource: s.imageSource,
                   cover: s.cover,
-                  coverCaption: 'Blinding Lights',
+                  coverCaption: coverCaption,
                   coverSeed: hilodySeed,
                   wallpaperCaption: s.wallpaperCaption,
                   wallpaperSeed: s.wallpaper,
@@ -357,5 +361,96 @@ void main() {
       tester.getCenter(find.byType(KColorSwatch)).dx,
       lessThan(tester.getCenter(find.byIcon(KIcons.chevronRight)).dx),
     );
+  });
+
+  group('card words with the real font', () {
+    setUpAll(loadBundledNunito);
+
+    const en = KColorSourceLabels(
+      title: 'Color',
+      caption: 'Color of buttons, selection and Now Playing.',
+      sourceGroup: 'Color source',
+      image: 'From an image',
+      custom: 'Custom',
+      imageGroup: 'Take the color from',
+      cover: 'Cover art',
+      wallpaper: 'Device wallpaper',
+      imageNote: 'The default color is used when nothing plays.',
+      light: 'Light',
+      dark: 'Dark',
+      followsLight: 'Follows Light',
+      separateDark: 'Separate color for the dark theme',
+      customNote: 'The color is adjusted for the theme.',
+    );
+
+    for (final (language, labels, noTrack, reasons) in [
+      (
+        'vi',
+        _labels,
+        'Chưa phát bài · màu mặc định',
+        ['Cần Android 12 trở lên', 'Hệ thống không cung cấp màu'],
+      ),
+      (
+        'en',
+        en,
+        'Nothing playing · default color',
+        ['Needs Android 12 or later', 'The system gives no color'],
+      ),
+    ]) {
+      for (final (name, size) in [
+        ('360 dp', const Size(360, 800)),
+        ('412 dp', const Size(412, 900)),
+        ('400 dp panel', _desktop),
+      ]) {
+        testWidgets('$language, $name: nothing is cut up to 200 %', (
+          tester,
+        ) async {
+          for (final scale in [1.0, 1.3, 1.5, 1.8, 2.0]) {
+            for (final reason in reasons) {
+              await _open(
+                tester,
+                size: size,
+                textScale: scale,
+                labels: labels,
+                coverCaption: noTrack,
+                setup: (s) => s
+                  ..wallpaper = null
+                  ..wallpaperCaption = reason,
+              );
+              expect(tester.takeException(), isNull);
+              for (final words in [
+                labels.cover,
+                labels.wallpaper,
+                noTrack,
+                reason,
+              ]) {
+                final p = tester.renderObject<RenderParagraph>(
+                  find.text(words),
+                );
+                final why = '"$words" at $scale';
+                expect(p.didExceedMaxLines, isFalse, reason: why);
+                // No word is broken in the middle either.
+                expect(
+                  p.getMinIntrinsicWidth(double.infinity),
+                  lessThanOrEqualTo(p.size.width + 0.5),
+                  reason: why,
+                );
+              }
+              await tester.pumpWidget(const SizedBox());
+            }
+          }
+        });
+      }
+    }
+
+    testWidgets('360 dp at 100 %: the names stay on one line, 16 dp in', (
+      tester,
+    ) async {
+      await _open(tester, size: const Size(360, 800), labels: en);
+      for (final words in [en.cover, en.wallpaper]) {
+        expect(tester.getSize(find.text(words)).height, 20, reason: words);
+      }
+      expect(tester.getTopLeft(find.byType(KColorCoverPreview)).dx, 16 + 12);
+    });
   });
 }
