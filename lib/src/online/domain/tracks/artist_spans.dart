@@ -1,3 +1,5 @@
+import '../../../media/domain/library_keys.dart';
+
 /// A stretch of an artist text: [text] as stored, and [ref] the index of the
 /// name (in the list given to [splitArtistText]) it is the whole of; null for
 /// text between names.
@@ -74,4 +76,29 @@ List<ArtistSpan> splitArtistText(String text, List<String> names) {
   }
   if (cursor < text.length) spans.add(ArtistSpan(text.substring(cursor)));
   return spans;
+}
+
+/// Which plugin artist each name of an edited credit still stands for, as an
+/// index into [plugin]; null for plain text. A name equal to a plugin name
+/// keeps that artist. The other names take the other artists in order, only
+/// when there are as many of each.
+List<int?> matchEditedArtists(List<String> shows, List<String> plugin) {
+  final left = [for (var k = 0; k < plugin.length; k++) k];
+  final out = List<int?>.filled(shows.length, null);
+  final unmatched = <int>[];
+  for (var i = 0; i < shows.length; i++) {
+    final key = groupKey(shows[i]);
+    final at = left.indexWhere((k) => groupKey(plugin[k]) == key);
+    if (at < 0) {
+      unmatched.add(i);
+    } else {
+      out[i] = left.removeAt(at);
+    }
+  }
+  if (unmatched.length == left.length) {
+    for (var j = 0; j < left.length; j++) {
+      out[unmatched[j]] = left[j];
+    }
+  }
+  return out;
 }

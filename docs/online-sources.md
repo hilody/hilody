@@ -319,6 +319,10 @@ tiles, top result, menus).
   only while `available` and declared (album via stored ref). `songWebLink`
   checks `persistableCoverUrl` (live: hosts + settings; removed/reinstalled:
   public host only, no settings). `composeSongLinks` runs no plugin/network.
+  An edited album name keeps the stored album link. For an edited artist
+  (`watchEditedArtists`) the stored names are matched against the plugin's: an
+  equal name keeps its link, the others take the remaining plugin artists in
+  order only when the counts are equal, else they are plain text.
 
 ## Fixtures
 

@@ -20,6 +20,12 @@ final storedCardRefsProvider = StreamProvider.autoDispose
       (ref, id) => watchCardRefs(ref.watch(appDatabaseProvider), id),
     );
 
+/// The credit of one song whose artist the user edited, live.
+final editedArtistsProvider = StreamProvider.autoDispose
+    .family<EditedArtists?, TrackId>(
+      (ref, id) => watchEditedArtists(ref.watch(appDatabaseProvider), id),
+    );
+
 /// The storage map text of a plugin, live.
 final _storageJsonProvider = StreamProvider.autoDispose.family<String, String>(
   (ref, installId) =>

@@ -144,4 +144,18 @@ void main() {
     const text = 'A•B、C';
     expect(splitArtistText(text, ['A', 'B']).map((s) => s.text).join(), text);
   });
+
+  test('names of an edited credit find their plugin artists', () {
+    for (final (shows, plugin, wanted) in [
+      (['Ed'], ['Ed Sheeran'], [0]),
+      (['Binz', 'Karik VN'], ['Binz', 'Karik'], [0, 1]),
+      (['Binz', 'Touliver'], ['Binz'], [0, null]),
+      (['Touliver'], ['Binz', 'Karik'], [null]),
+      (['Binz'], ['Binz', 'Karik'], [0]),
+      (['karik', 'Binz'], ['Binz', 'Karik'], [1, 0]),
+      (['A', 'B'], <String>[], [null, null]),
+    ]) {
+      expect(matchEditedArtists(shows, plugin), wanted, reason: '$shows');
+    }
+  });
 }

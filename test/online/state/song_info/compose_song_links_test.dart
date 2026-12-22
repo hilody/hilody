@@ -5,6 +5,7 @@ import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/online/data/lookup/link_rule_inputs.dart';
 import 'package:hilody/src/online/data/tracks/card_refs.dart';
+import 'package:hilody/src/online/data/tracks/card_refs_watch.dart';
 import 'package:hilody/src/online/state/song_info/compose_song_links.dart';
 
 const _rule = LinkRule(
@@ -44,7 +45,9 @@ OnlineSongLinks compose({
   bool albumPage = true,
   CardRefs refs = _refs,
   LinkRule? rule = _rule,
+  EditedArtists? edited,
 }) => composeSongLinks(
+  edited: edited,
   song: key ?? song(),
   state: state,
   hasArtistPage: artistPage,
@@ -60,6 +63,51 @@ List<String?> places(OnlineSongLinks l) => [
 ];
 
 void main() {
+  test('an edited credit keeps the plugin links of its artists', () {
+    OnlineSongLinks of(
+      String text,
+      List<String> shows, {
+      List<String>? original = const ['The Weeknd', 'Daft Punk'],
+      CardRefs refs = _refs,
+    }) => compose(
+      key: song(artist: text),
+      refs: refs,
+      edited: (shows: shows, original: original),
+    );
+
+    // A name holding a comma is one stored name, not two.
+    expect(places(of('Weeknd, The, Daft Punk', ['Weeknd, The', 'Daft Punk'])), [
+      '/a/inst/a1',
+      null,
+      '/a/inst/a2',
+    ]);
+    expect(places(of('Daft Punk', ['Daft Punk'])), ['/a/inst/a2']);
+    expect(places(of('Someone', ['Someone'])), [null]);
+    // The first artist of the plugin has no id: the second keeps its own.
+    const one = CardRefs(
+      artists: [RefEntry(id: 'a2', name: 'Daft Punk')],
+    );
+    expect(places(of('TW & DP', ['TW', 'DP'], refs: one)), [
+      null,
+      null,
+      '/a/inst/a2',
+    ]);
+    // Originals never recorded: only the artists with ids are known.
+    expect(places(of('TW & DP', ['TW', 'DP'], original: null)), [
+      '/a/inst/a1',
+      null,
+      '/a/inst/a2',
+    ]);
+  });
+
+  test('an edited album name keeps the plugin album link', () {
+    final l = compose(key: song(album: 'My album'));
+    expect(
+      (l.album!.name, l.album!.place!.location),
+      ('My album', '/b/inst/al1'),
+    );
+  });
+
   group('pages', () {
     test('an available source with the pages links artists and album', () {
       final l = compose();
