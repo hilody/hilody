@@ -141,11 +141,9 @@ class LyricsReading {
     final trimmed = lineText.trim();
     if (trimmed.isEmpty) return null;
 
-    final entry = byText[trimmed];
-    if (entry == null) return null;
-
-    final validTrimmed = entry.validatedFor(trimmed);
-    if (validTrimmed.isEmpty) return null;
+    // Sanitized when the map was built.
+    final validTrimmed = byText[trimmed];
+    if (validTrimmed == null) return null;
 
     if (trimmed == lineText) return validTrimmed;
 
