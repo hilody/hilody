@@ -37,7 +37,7 @@ Future<void> openMenu(
 /// for any `MenuAction.run` chosen in the menu to finish.
 ///
 /// [fallback] builds the menu shown when the song's data cannot be read (see
-/// [presentMenu]).
+/// [presentMenu]). [stillWanted] as there.
 ///
 /// A menu opened over the song info ([headerCloses]) has a `›` that only
 /// closes the menu (the info is right under it), and [beforeNavigate] runs
@@ -61,10 +61,17 @@ Future<void> openSongMenu(
   VoidCallback? cleanup,
   VoidCallback? onMenuDisposed,
   MenuSpec Function()? fallback,
+  bool Function()? stillWanted,
 }) {
   final liveLyrics = ValueNotifier<String>('');
   var stopped = false;
   VoidCallback? stopLyrics;
+  // Also stops the load still running behind a short menu.
+  void abandon() {
+    stopped = true;
+    stopLyrics?.call();
+    stopLyrics = null;
+  }
 
   return presentMenu(
     context,
@@ -78,14 +85,8 @@ Future<void> openSongMenu(
         beforeNavigate: beforeNavigate,
         useActionBar: queueButtons,
         liveLyricsLabel: liveLyrics,
-        onLyricsWatch: (stop) {
-          if (stopped) {
-            stop();
-          } else {
-            stopLyrics?.call();
-            stopLyrics = stop;
-          }
-        },
+        onLyricsWatch: (stop) => stopLyrics = stop,
+        abandoned: () => stopped,
       ),
       l10n: env.l10n,
       playlistGroup: playlistGroup,
@@ -98,13 +99,17 @@ Future<void> openSongMenu(
       tailGroup: tailGroup,
     ),
     viaKeyboard: viaKeyboard,
-    fallback: fallback,
+    fallback: fallback == null
+        ? null
+        : () {
+            abandon();
+            return fallback();
+          },
+    stillWanted: stillWanted,
     beforeNavigate: beforeNavigate,
     favoriteOf: favoriteRow ? info.id : null,
     cleanup: () {
-      stopped = true;
-      stopLyrics?.call();
-      stopLyrics = null;
+      abandon();
       cleanup?.call();
     },
     onMenuDisposed: () {

@@ -36,12 +36,14 @@ typedef MenuPageBuilder =
 /// **both** logical completion ([cleanup]) and route unmount from the overlay
 /// (or immediately if the route was never pushed), so live [ValueListenable]s
 /// stay valid through the exit animation and are disposed with no leak.
+/// [stillWanted] is asked once the page is built: false shows nothing.
 Future<void> presentMenuPage(
   BuildContext context,
   MenuPageBuilder build, {
   bool viaKeyboard = false,
   VoidCallback? cleanup,
   VoidCallback? onMenuDisposed,
+  bool Function()? stillWanted,
 }) async {
   var logicDone = false;
   var routeDisposed = false;
@@ -97,6 +99,7 @@ Future<void> presentMenuPage(
     page = built.$1;
     runner = built.$2;
     if (!root.mounted ||
+        !(stillWanted?.call() ?? true) ||
         (invokingRoute != null &&
             (!invokingRoute.isActive || !invokingRoute.isCurrent))) {
       abortBeforePush();

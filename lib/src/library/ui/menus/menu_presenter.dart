@@ -18,6 +18,10 @@ final _log = Logger('library.menu');
 /// How long a menu with a fallback waits for its data.
 const menuFallbackLimit = Duration(seconds: 1);
 
+/// Inside that second: what a menu can open without (music folders, plugin
+/// facts) is given up early. Short enough for both in a row to fit.
+const _optionalReadLimit = Duration(milliseconds: 400);
+
 /// Loads the menu data, builds the spec and shows it on the root navigator.
 /// A failure is logged and shown as a toast. The menu is shown and acted on
 /// through the root navigator's context, so a tile that went away meanwhile
@@ -25,6 +29,7 @@ const menuFallbackLimit = Duration(seconds: 1);
 ///
 /// With a [fallback], a load that fails, finds the item gone or takes over
 /// [menuFallbackLimit] shows that menu without a header instead of a toast.
+/// [stillWanted] is asked once the menu is ready: false opens nothing.
 Future<void> presentMenu(
   BuildContext context,
   Future<MenuSpec> Function(ProviderContainer container, MenuEnv env) build, {
@@ -35,6 +40,7 @@ Future<void> presentMenu(
   VoidCallback? cleanup,
   VoidCallback? onMenuDisposed,
   MenuSpec Function()? fallback,
+  bool Function()? stillWanted,
 }) {
   final AppLocalizations l10n;
   try {
@@ -56,7 +62,11 @@ Future<void> presentMenu(
         beforeNavigate: beforeNavigate,
       );
       Future<MenuSpec> load() async {
-        final env = await loadMenuEnv(container, l10n).timeout(menuLoadLimit);
+        final env = await loadMenuEnv(
+          container,
+          l10n,
+          optionalLimit: fallback == null ? null : _optionalReadLimit,
+        ).timeout(menuLoadLimit);
         return build(container, env).timeout(menuLoadLimit);
       }
 
@@ -102,7 +112,8 @@ Future<void> presentMenu(
         spec,
         l10n,
         runner,
-        onHeaderTap: onHeaderTap == null
+        // No header, so no Alt+Enter to what it would open either.
+        onHeaderTap: onHeaderTap == null || short
             ? null
             : (viaKeyboard) => onHeaderTap(root, viaKeyboard),
         favorite: live,
@@ -111,6 +122,7 @@ Future<void> presentMenu(
       return (page, runner);
     },
     viaKeyboard: viaKeyboard,
+    stillWanted: stillWanted,
     // Stop following favorites at logical completion; presentMenuPage defers
     // onMenuDisposed until both logical completion and route unmount.
     cleanup: () {

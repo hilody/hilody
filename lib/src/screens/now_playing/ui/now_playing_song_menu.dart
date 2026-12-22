@@ -22,6 +22,7 @@ import '../../../lyrics/ui/lyrics_for_track_modal.dart';
 import '../../../lyrics/ui/translation/translate_entry.dart';
 import '../../../lyrics/ui/translation/translate_labels.dart';
 import '../../../media/domain/track_info.dart';
+import '../../../playback/state/now_playing_panel.dart';
 import '../../../playback/state/playback_providers.dart';
 import '../../../playback/state/sleep_timer_provider.dart';
 import '../../../playback/state/track_info_providers.dart';
@@ -95,6 +96,11 @@ Future<void> _open(
   final container = ProviderScope.containerOf(context, listen: false);
   final l10n = AppLocalizations.of(context);
   final texts = SleepTimerTexts.of(context);
+  // A player collapsed during a read wants no menu over what is behind it.
+  final wasOpen = container.read(nowPlayingPanelProvider).open;
+  bool wanted() =>
+      context.mounted &&
+      (!wasOpen || container.read(nowPlayingPanelProvider).open);
 
   TrackInfo? info;
   _opening = true;
@@ -111,7 +117,7 @@ Future<void> _open(
   } finally {
     _opening = false;
   }
-  if (!context.mounted) return;
+  if (!context.mounted || !wanted()) return;
 
   final sleepLabel = _SleepTimerLabel(container, texts);
   // A "Go to" row closes Now Playing first: focus must not go back then.
@@ -166,6 +172,7 @@ Future<void> _open(
       info,
       viaKeyboard: viaKeyboard,
       beforeNavigate: beforeNavigate,
+      stillWanted: wanted,
       fallback: () {
         translateSubtitle.stopWatching();
         return shortMenu();

@@ -77,17 +77,19 @@ const _foldersWait = Duration(seconds: 2);
 ///
 /// [trash] defaults to the platform's [FileManager.canTrash] capability so the
 /// delete/trash label follows the OS rather than window width.
+/// [optionalLimit] shortens the reads a menu can open without.
 Future<MenuEnv> loadMenuEnv(
   ProviderContainer container,
   AppLocalizations l10n, {
   bool? trash,
+  Duration? optionalLimit,
 }) async {
   List<MusicFolder> folders;
   try {
     folders = await _first(
       container,
       musicFoldersProvider,
-      limit: _foldersWait,
+      limit: optionalLimit ?? _foldersWait,
     );
   } on TimeoutException {
     folders = const [];
@@ -97,6 +99,7 @@ Future<MenuEnv> loadMenuEnv(
   }
   final files = container.read(fileManagerProvider);
   return MenuEnv(
+    optionalLimit: optionalLimit,
     l10n: l10n,
     canReveal: files.canReveal,
     trash: trash ?? files.canTrash,
@@ -135,6 +138,7 @@ Future<MenuSpec> songMenuSpec(
   bool useActionBar = true,
   ValueNotifier<String>? liveLyricsLabel,
   void Function(VoidCallback stop)? onLyricsWatch,
+  bool Function()? abandoned,
 }) async {
   final db = container.read(appDatabaseProvider);
   final links = await trackLinks(db, info.id);
@@ -157,7 +161,8 @@ Future<MenuSpec> songMenuSpec(
       // The row stays, without a subtitle; the menu still opens.
       _log.warning('lyrics label of track ${info.id.value} failed', e, s);
     }
-    if (liveLyricsLabel != null) {
+    // Nobody is left to show it: no write, no watch.
+    if (liveLyricsLabel != null && !(abandoned?.call() ?? false)) {
       liveLyricsLabel.value = lyricsLabel ?? '';
       onLyricsWatch?.call(
         entry.watchLabel(db, container, info.id, env.l10n, (next) {
@@ -175,7 +180,12 @@ Future<MenuSpec> songMenuSpec(
       inLibrary: inLibrary,
       lyricsLabel: lyricsLabel,
       liveLyricsLabel: entry == null ? null : liveLyricsLabel,
-      online: await loadOnlineMenuFacts(container, info, links),
+      online: await loadOnlineMenuFacts(
+        container,
+        info,
+        links,
+        limit: env.optionalLimit,
+      ),
       cloud: await readCloudAccountState(
         container,
         info,

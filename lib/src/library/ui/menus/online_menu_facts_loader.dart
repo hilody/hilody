@@ -26,12 +26,13 @@ const _wait = Duration(seconds: 3);
 Future<OnlineMenuFacts?> loadOnlineMenuFacts(
   ProviderContainer container,
   TrackInfo info,
-  TrackLinks trackLinks,
-) async {
+  TrackLinks trackLinks, {
+  Duration? limit,
+}) async {
   final remote = info.remote;
   if (remote == null) return null;
   // One budget for the whole load: the source rows, then the port.
-  final end = DateTime.now().add(_wait);
+  final end = DateTime.now().add(limit ?? _wait);
   Duration left() {
     final d = end.difference(DateTime.now());
     return d.isNegative ? Duration.zero : d;

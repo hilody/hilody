@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
-import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show Provider, ProviderContainer;
+import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
@@ -10,6 +12,9 @@ import 'package:hilody/src/library/ui/library_locations.dart';
 import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/library/ui/menus/menu_page_presenter.dart';
+import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
+import 'package:hilody/src/library/domain/music_folder.dart';
+import 'package:hilody/src/library/state/music_folders_providers.dart';
 import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
 import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
@@ -53,6 +58,44 @@ class _Ask implements AskAiEntry {
       targets.add(target);
 }
 
+/// A lyrics entry whose label arrives when the test says, counting watches.
+class _SlowEntry implements SongLyricsEntry {
+  final gate = Completer<String?>();
+  int watches = 0;
+  int stops = 0;
+
+  @override
+  Future<String?> label(_, _, _, _) => gate.future;
+
+  @override
+  VoidCallback watchLabel(_, _, _, _, _) {
+    watches++;
+    return () => stops++;
+  }
+
+  @override
+  Future<bool> open(
+    BuildContext context,
+    TrackId id, {
+    VoidCallback? beforeNavigate,
+  }) async => false;
+}
+
+/// A plugin source that never says where its song links to.
+class _StuckLinks implements OnlineSongEntry {
+  @override
+  ProviderListenable<OnlineSongLinks> linksOf(OnlineSongKey song) =>
+      Provider((_) => const OnlineSongLinks());
+
+  @override
+  Future<OnlineSongLinks> readLinks(
+    ProviderContainer container,
+    OnlineSongKey song,
+  ) => Completer<OnlineSongLinks>().future;
+}
+
+const _plugin = RemoteTrackInfo(sourceId: 1, installId: 'audius', locator: 'x');
+
 /// The playing song read as a song of another kind.
 Override _infoAs({RemoteTrackInfo? remote, String? cloudSourceUid}) =>
     trackInfoProvider.overrideWith(
@@ -94,6 +137,7 @@ Future<UiHost> _pump(
   bool inLibrary = true,
   bool loadFails = false,
   bool loadHangs = false,
+  SongLyricsEntry lyrics = const LyricsSongEntry(),
   List<Override> extra = const [],
 }) async {
   final host = await pumpPlayerPanel(
@@ -106,7 +150,7 @@ Future<UiHost> _pump(
       sleepTimerProvider.overrideWith(FakeSleepTimer.new),
       ...sleepEstimates(),
       ...translationOverrides(),
-      songLyricsEntryProvider.overrideWithValue(const LyricsSongEntry()),
+      songLyricsEntryProvider.overrideWithValue(lyrics),
       if (!inLibrary)
         trackInfoProvider.overrideWith((ref, id) => Stream.value(null)),
       if (loadHangs)
@@ -879,17 +923,7 @@ void main() {
   group('Ask AI in the mobile menu', () {
     for (final (name, kind, inLibrary) in <(String, Override?, bool)>[
       ('a library song', null, true),
-      (
-        'a plugin song',
-        _infoAs(
-          remote: const RemoteTrackInfo(
-            sourceId: 1,
-            installId: 'audius',
-            locator: 'x',
-          ),
-        ),
-        true,
-      ),
+      ('a plugin song', _infoAs(remote: _plugin), true),
       ('a cloud song', _infoAs(cloudSourceUid: 'cloud-1'), true),
       ('a song that is gone', null, false),
     ]) {
@@ -900,6 +934,11 @@ void main() {
           inLibrary: inLibrary,
           extra: [askAiEntryProvider.overrideWithValue(ask), ?kind],
         );
+        // A plugin or cloud song outside the library keeps its full menu.
+        if (inLibrary) {
+          expect(find.byType(MenuHeaderView), findsOneWidget);
+          expect(find.text('Add to playlist…'), findsOneWidget);
+        }
         expect(find.text('Ask AI'), findsOneWidget);
         expect(find.text('Ask AI about this song'), findsNothing);
         expect(_y(tester, 'Ask AI'), greaterThan(_y(tester, 'Sleep timer')));
@@ -1000,6 +1039,143 @@ void main() {
       expect(find.byType(MenuHeaderView), findsNothing);
       expect(find.text('Add to playlist…'), findsNothing);
       expect(find.text('Could not open the menu'), findsNothing);
+    });
+  });
+
+  group('a short menu gives up the load behind it', () {
+    testWidgets('a lyrics label arriving later starts no watch, menu open or '
+        'closed', (tester) async {
+      for (final closeFirst in [false, true]) {
+        final entry = _SlowEntry();
+        await _pump(tester, lyrics: entry, open: false);
+        await tester.tap(byIconButton('More').first);
+        await settleIo(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await menuLoads(tester);
+        _expectFactless(tester);
+        if (closeFirst) {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        }
+        entry.gate.complete('Lyrics');
+        await settleIo(tester);
+        expect(entry.watches, 0, reason: 'closed first: $closeFirst');
+        expect(tester.takeException(), isNull);
+        await tester.pump(menuLoadLimit);
+        await _finish(tester);
+      }
+    });
+
+    testWidgets('a watch already running stops with the fallback', (
+      tester,
+    ) async {
+      final entry = _SlowEntry();
+      await _pump(
+        tester,
+        lyrics: entry,
+        open: false,
+        extra: [
+          _infoAs(remote: _plugin),
+          onlineSongEntryProvider.overrideWithValue(_StuckLinks()),
+        ],
+      );
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      // Late enough that the links read after it cannot end in time.
+      await tester.pump(const Duration(milliseconds: 800));
+      entry.gate.complete('Lyrics');
+      await settleIo(tester);
+      expect(entry.watches, 1);
+      await tester.pump(const Duration(milliseconds: 200));
+      await menuLoads(tester);
+      _expectFactless(tester);
+      expect(entry.stops, 1);
+      await tester.pump(menuLoadLimit);
+      await _finish(tester);
+    });
+  });
+
+  group('collapsing the player before the menu is ready opens none', () {
+    final slowFavorites = favoriteTrackIdsProvider.overrideWith(
+      (ref) => StreamController<Set<TrackId>>().stream,
+    );
+    for (final (name, infoHangs) in [
+      ('while the song info is read', true),
+      ('while the menu data is read', false),
+    ]) {
+      testWidgets(name, (tester) async {
+        await _pump(
+          tester,
+          loadHangs: infoHangs,
+          extra: [if (!infoHangs) slowFavorites],
+          open: false,
+        );
+        await tester.tap(byIconButton('More').first);
+        await settleIo(tester);
+        panelState(tester).goTo(0);
+        await settlePanel(tester);
+        await tester.pump(const Duration(seconds: 1));
+        await settleIo(tester);
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+        await tester.pump(menuLoadLimit);
+        await _finish(tester);
+      });
+    }
+
+    testWidgets('while the panel is still on its way down', (tester) async {
+      final entry = _SlowEntry();
+      await _pump(tester, lyrics: entry, open: false);
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      panelState(tester).goTo(0);
+      await tester.pump();
+      entry.gate.complete('Lyrics');
+      await settleIo(tester);
+      await settlePanel(tester);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      await _finish(tester);
+    });
+  });
+
+  group('slow optional reads leave the full menu', () {
+    final stuckFolders = musicFoldersProvider.overrideWith(
+      (ref) => StreamController<List<MusicFolder>>().stream,
+    );
+
+    testWidgets('music folders', (tester) async {
+      await _pump(tester, extra: [stuckFolders], open: false);
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await menuLoads(tester);
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      expect(find.text('Add to playlist…'), findsOneWidget);
+      await tester.pump(menuLoadLimit);
+      await _finish(tester);
+    });
+
+    testWidgets('music folders and plugin facts together', (tester) async {
+      await _pump(
+        tester,
+        open: false,
+        extra: [
+          stuckFolders,
+          _infoAs(remote: _plugin),
+          onlineSongEntryProvider.overrideWithValue(_StuckLinks()),
+        ],
+      );
+      await tester.tap(byIconButton('More').first);
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await settleIo(tester);
+      await tester.pump(const Duration(milliseconds: 400));
+      await menuLoads(tester);
+      expect(find.byType(MenuHeaderView), findsOneWidget);
+      expect(find.text('Add to playlist…'), findsOneWidget);
+      await tester.pump(menuLoadLimit);
+      await _finish(tester);
     });
   });
 
