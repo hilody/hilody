@@ -27,6 +27,7 @@ Future<void> downloadCatalogFont(
       showAppSnackBarOn(messenger, l10n.fontsDownloaded);
     case FontDownloadResult.failed:
       showAppSnackBarOn(messenger, l10n.fontsDownloadFailed(font.label));
+    case FontDownloadResult.cancelled:
     case FontDownloadResult.ignored:
       break;
   }

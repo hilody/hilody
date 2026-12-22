@@ -46,7 +46,7 @@ class _CatalogFontsBlockState extends ConsumerState<CatalogFontsBlock> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final installed = ref.watch(installedCatalogFontsProvider);
-    final downloading = ref.watch(fontDownloadsProvider);
+    final downloading = ref.watch(fontDownloadsProvider).running;
     final activeId = ref.watch(activeFontProvider).id;
     final registrar = ref.watch(fontLoaderProvider);
     final ordered = [
@@ -67,7 +67,7 @@ class _CatalogFontsBlockState extends ConsumerState<CatalogFontsBlock> {
             font,
             have: installed.contains(font.id),
             loaded: registrar.isFamilyLoaded(font.family),
-            busy: downloading.contains(font.id),
+            busy: downloading.containsKey(font.id),
             active: font.id == activeId,
           ),
       ],

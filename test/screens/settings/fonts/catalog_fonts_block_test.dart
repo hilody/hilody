@@ -10,6 +10,8 @@ import 'package:hilody/src/fonts/domain/font_catalog.dart';
 import 'package:hilody/src/fonts/state/font_downloads.dart';
 import 'package:hilody/src/fonts/state/font_providers.dart';
 import 'package:hilody/src/fonts/state/installed_catalog_fonts.dart';
+import 'package:hilody/src/foundation/async/cancel_token.dart';
+import 'package:hilody/src/foundation/async/download_progress.dart';
 import 'package:hilody/src/plugins/data/net/fetcher.dart';
 import 'package:hilody/src/screens/settings/settings_routes.dart';
 import 'package:hilody/src/screens/settings/ui/appearance/fonts/font_choice_row.dart';
@@ -36,7 +38,11 @@ class _FakeDownloader extends FontDownloader {
   final started = <String>[];
 
   @override
-  Future<void> download(CatalogFont font) async {
+  Future<void> download(
+    CatalogFont font, {
+    CancelToken? cancel,
+    void Function(DownloadProgress)? onProgress,
+  }) async {
     started.add(font.id);
     await gate.future;
     final e = error;
@@ -152,7 +158,7 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Downloading Lora')), findsOneWidget);
     semantics.dispose();
     expect(download('Lora'), findsNothing);
-    expect(h.container.read(fontDownloadsProvider), {'lora'});
+    expect(h.container.read(fontDownloadsProvider).running.keys, ['lora']);
     downloader.gate.complete();
     await tester.pump();
     await tester.pump();
@@ -160,7 +166,7 @@ void main() {
     expect(find.text('Font downloaded'), findsOneWidget);
     expect(delete('Lora'), findsOneWidget);
     expect(h.container.read(activeFontIdProvider), 'nunito');
-    expect(h.container.read(fontDownloadsProvider), isEmpty);
+    expect(h.container.read(fontDownloadsProvider).running, isEmpty);
   });
 
   testWidgets('a failed download says so and can be tried again', (
