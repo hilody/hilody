@@ -159,153 +159,163 @@ void main() {
     final installed = await installOps.install(package.token);
     expect(installed, isA<Installed>(), reason: '$installed');
 
-    // A phone keeps settings and plugins after the run.
-    addTearDown(() async {
+    try {
+      // ===== choose it ========================================================
+      final listed = container.listen(readingPluginsProvider, (_, _) {});
+      addTearDown(listed.close);
+      await app.pumpUntil(
+        () =>
+            listed.read().value?.any((p) => p.installId == installId) ?? false,
+        what: 'the sample plugin among the reading plugins',
+      );
+      final plugin = listed.read().value!.firstWhere(
+        (p) => p.installId == installId,
+      );
+      await container.read(readingEnabledProvider.notifier).set(true);
+      await container
+          .read(readingJaStyleProvider.notifier)
+          .set(JaReadingStyle.furiganaAndRomaji);
+      await container.read(readingAiPluginProvider.notifier).set(plugin.choice);
+      await container
+          .read(readingSourceProvider.notifier)
+          .set(ReadingSourceMode.aiPlugin);
+
+      // ===== helpers ==========================================================
+      final player = container.read(playerControllerProvider);
+      Future<void> playPaused(TrackId id) async {
+        await player.playTracks([
+          id,
+        ], context: const PlayContext(PlayContextKind.songs));
+        await app.pumpUntil(
+          () => container.read(nowPlayingProvider).value?.trackId == id,
+          what: 'track $id to be playing',
+          listen: [nowPlayingProvider],
+        );
+        await player.pause();
+      }
+
+      Future<void> settle() async {
+        for (var i = 0; i < 30; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          await tester.pump();
+        }
+      }
+
+      LyricsReading? reading() =>
+          container.read(playingLyricsReadingProvider).value;
+
+      // ===== Now Playing without the lyrics: nothing is sent ==================
+      await playPaused(songA);
+      // The mobile page opens its lyrics on a tap only; the desktop split view
+      // shows them at once.
+      if (desktop) {
+        container
+            .read(nowPlayingViewModeProvider.notifier)
+            .show(NowPlayingViewMode.coverOnly);
+      }
+      container.read(nowPlayingPanelProvider.notifier).open();
+      final page = find.byType(desktop ? DesktopNowPlaying : MobileNowPlaying);
+      await app.pumpUntil(
+        () => page.evaluate().isNotEmpty,
+        what: 'Now Playing',
+      );
+      final plan = container.listen(aiReadingPlanProvider(songA), (_, _) {});
+      addTearDown(plan.close);
+      // Everything a run needs is there, so "no run" is the closed lyrics.
+      await app.pumpUntil(
+        () =>
+            (plan.read()?.settled ?? false) &&
+            plan.read()?.service == installId,
+        what: 'a settled plan for the chosen plugin',
+      );
+      await settle();
+      expect(engine.romanizeRuns, 0, reason: 'the lyrics are not open');
+
+      // ===== open the lyrics ==================================================
+      if (desktop) {
+        container
+            .read(nowPlayingViewModeProvider.notifier)
+            .show(NowPlayingViewMode.split);
+      } else {
+        await openLyricsScreen(tester, app);
+      }
+      final watching = container.listen(
+        playingLyricsReadingProvider,
+        (_, _) {},
+      );
+      addTearDown(watching.close);
+      await app.pumpUntil(
+        () =>
+            reading()?.byText[_hanLine]?.text == 'ai yozora ni hoshi' &&
+            reading()?.byText[_badLine]?.text == 'sakura',
+        what: 'the plugin reading, with the engine for the bad line',
+      );
+      expect(
+        [for (final r in reading()!.byText[_hanLine]!.ruby) r.text],
+        ['よぞら', 'ほし'],
+      );
+      expect(engine.romanizeRuns, 1);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        find.textContaining('ai yozora ni hoshi', findRichText: true),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is KRubyText &&
+              w.spans.map((s) => s.text).join(',') == 'よぞら,ほし',
+        ),
+        findsOneWidget,
+      );
+      final credit = find.descendant(
+        of: find.byType(LyricsCreditLine),
+        matching: find.textContaining(_pluginName),
+      );
+      expect(credit, findsOneWidget);
+
+      // ===== a long song: several runs, every line ============================
+      await playPaused(songB);
+      await app.pumpUntil(
+        () => longLines.every(
+          (l) => reading()?.byText[l]?.text?.startsWith('ai ') ?? false,
+        ),
+        what: 'all $_longCount lines of the long song read by the plugin',
+      );
+      await settle();
+      expect(engine.romanizeRuns, greaterThan(2), reason: '1 + at least 2');
+      final afterLong = engine.romanizeRuns;
+
+      // ===== the first song again: saved, no run ==============================
+      await playPaused(songA);
+      await app.pumpUntil(
+        () => reading()?.byText[_hanLine]?.text == 'ai yozora ni hoshi',
+        what: 'the saved reading of the first song',
+      );
+      await settle();
+      expect(engine.romanizeRuns, afterLong);
+
+      // ===== back to Tự động: no run, on a never-read song too ================
+      await container
+          .read(readingSourceProvider.notifier)
+          .set(ReadingSourceMode.auto);
+      await playPaused(songC);
+      await app.pumpUntil(
+        () => reading()?.byText['まだ $nonce'] != null,
+        what: 'the on-device reading of the third song',
+      );
+      await settle();
+      expect(engine.romanizeRuns, afterLong);
+      expect(credit, findsNothing);
+    } finally {
+      // A phone keeps settings and plugins after the run. Not a tear-down: the
+      // app and its container are gone by then.
       await container
           .read(readingSourceProvider.notifier)
           .set(ReadingSourceMode.auto);
       await container.read(readingAiPluginProvider.notifier).set(null);
       await installOps.remove(installId);
-    });
-
-    // ===== choose it ========================================================
-    final listed = container.listen(readingPluginsProvider, (_, _) {});
-    addTearDown(listed.close);
-    await app.pumpUntil(
-      () => listed.read().value?.any((p) => p.installId == installId) ?? false,
-      what: 'the sample plugin among the reading plugins',
-    );
-    final plugin = listed.read().value!.firstWhere(
-      (p) => p.installId == installId,
-    );
-    await container.read(readingEnabledProvider.notifier).set(true);
-    await container
-        .read(readingJaStyleProvider.notifier)
-        .set(JaReadingStyle.furiganaAndRomaji);
-    await container.read(readingAiPluginProvider.notifier).set(plugin.choice);
-    await container
-        .read(readingSourceProvider.notifier)
-        .set(ReadingSourceMode.aiPlugin);
-
-    // ===== helpers ==========================================================
-    final player = container.read(playerControllerProvider);
-    Future<void> playPaused(TrackId id) async {
-      await player.playTracks([
-        id,
-      ], context: const PlayContext(PlayContextKind.songs));
-      await app.pumpUntil(
-        () => container.read(nowPlayingProvider).value?.trackId == id,
-        what: 'track $id to be playing',
-        listen: [nowPlayingProvider],
-      );
-      await player.pause();
     }
-
-    Future<void> settle() async {
-      for (var i = 0; i < 30; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        await tester.pump();
-      }
-    }
-
-    LyricsReading? reading() =>
-        container.read(playingLyricsReadingProvider).value;
-
-    // ===== Now Playing without the lyrics: nothing is sent ==================
-    await playPaused(songA);
-    // The mobile page opens its lyrics on a tap only; the desktop split view
-    // shows them at once.
-    if (desktop) {
-      container
-          .read(nowPlayingViewModeProvider.notifier)
-          .show(NowPlayingViewMode.coverOnly);
-    }
-    container.read(nowPlayingPanelProvider.notifier).open();
-    final page = find.byType(desktop ? DesktopNowPlaying : MobileNowPlaying);
-    await app.pumpUntil(() => page.evaluate().isNotEmpty, what: 'Now Playing');
-    final plan = container.listen(aiReadingPlanProvider(songA), (_, _) {});
-    addTearDown(plan.close);
-    // Everything a run needs is there, so "no run" is the closed lyrics.
-    await app.pumpUntil(
-      () =>
-          (plan.read()?.settled ?? false) && plan.read()?.service == installId,
-      what: 'a settled plan for the chosen plugin',
-    );
-    await settle();
-    expect(engine.romanizeRuns, 0, reason: 'the lyrics are not open');
-
-    // ===== open the lyrics ==================================================
-    if (desktop) {
-      container
-          .read(nowPlayingViewModeProvider.notifier)
-          .show(NowPlayingViewMode.split);
-    } else {
-      await openLyricsScreen(tester, app);
-    }
-    final watching = container.listen(playingLyricsReadingProvider, (_, _) {});
-    addTearDown(watching.close);
-    await app.pumpUntil(
-      () =>
-          reading()?.byText[_hanLine]?.text == 'ai yozora ni hoshi' &&
-          reading()?.byText[_badLine]?.text == 'sakura',
-      what: 'the plugin reading, with the engine for the bad line',
-    );
-    expect(
-      [for (final r in reading()!.byText[_hanLine]!.ruby) r.text],
-      ['よぞら', 'ほし'],
-    );
-    expect(engine.romanizeRuns, 1);
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(
-      find.textContaining('ai yozora ni hoshi', findRichText: true),
-      findsOneWidget,
-    );
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is KRubyText && w.spans.map((s) => s.text).join(',') == 'よぞら,ほし',
-      ),
-      findsOneWidget,
-    );
-    final credit = find.descendant(
-      of: find.byType(LyricsCreditLine),
-      matching: find.textContaining(_pluginName),
-    );
-    expect(credit, findsOneWidget);
-
-    // ===== a long song: several runs, every line ============================
-    await playPaused(songB);
-    await app.pumpUntil(
-      () => longLines.every(
-        (l) => reading()?.byText[l]?.text?.startsWith('ai ') ?? false,
-      ),
-      what: 'all $_longCount lines of the long song read by the plugin',
-    );
-    await settle();
-    expect(engine.romanizeRuns, greaterThan(2), reason: '1 + at least 2');
-    final afterLong = engine.romanizeRuns;
-
-    // ===== the first song again: saved, no run ==============================
-    await playPaused(songA);
-    await app.pumpUntil(
-      () => reading()?.byText[_hanLine]?.text == 'ai yozora ni hoshi',
-      what: 'the saved reading of the first song',
-    );
-    await settle();
-    expect(engine.romanizeRuns, afterLong);
-
-    // ===== back to Tự động: no run, on a never-read song too ================
-    await container
-        .read(readingSourceProvider.notifier)
-        .set(ReadingSourceMode.auto);
-    await playPaused(songC);
-    await app.pumpUntil(
-      () => reading()?.byText['まだ $nonce'] != null,
-      what: 'the on-device reading of the third song',
-    );
-    await settle();
-    expect(engine.romanizeRuns, afterLong);
-    expect(credit, findsNothing);
   });
 }
 
