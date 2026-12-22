@@ -183,7 +183,9 @@ class KCover extends StatelessWidget {
                   _LoadingBox(size: size),
                   AnimatedOpacity(
                     opacity: frame == null ? 0 : 1,
-                    duration: KMotion.normal,
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : KMotion.normal,
                     child: child,
                   ),
                 ],

@@ -1,10 +1,13 @@
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show TableUpdate, Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/src/database/app_database.dart';
-import 'package:hilody/src/database/tables.dart';
+import 'package:hilody/src/database/tables.dart' hide TrackEdits;
+import 'package:hilody/src/database/track_names_write.dart';
 import 'package:hilody/src/extension/domain/license.dart';
+import 'package:hilody/src/library/data/edits/track_edits_store.dart';
 import 'package:hilody/src/library/data/info/song_details_query.dart';
+import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/ui/menus/online_song_entry.dart';
 import 'package:hilody/src/media/domain/remote_sources.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -196,6 +199,76 @@ void main() {
     expect(l.album!.place!.location, contains('/album/al1'));
     expect(l.album!.place!.name, 'Starboy');
     expect(l.webLink, _web);
+  });
+
+  test('a saved artist edit keeps the link, watched and read once', () async {
+    final id = await addSong(await install(_a), extra: refs());
+    await watch(id);
+    await waitFor(full, 'the pages');
+
+    final db = w.db;
+    final track = await (db.select(
+      db.tracks,
+    )..where((t) => t.id.equals(id.value))).getSingle();
+    await writeTrackNames(
+      db,
+      id.value,
+      const TrackNames({
+        TrackNameTable.artists: [
+          (key: 'abel', name: 'Abel'),
+          (key: 'daft punk', name: 'Daft Punk'),
+        ],
+      }),
+      fresh: false,
+    );
+    await (db.update(db.tracks)..where((t) => t.id.equals(id.value))).write(
+      const TracksCompanion(artist: Value('Abel & Daft Punk')),
+    );
+    await upsertTrackEdit(
+      db,
+      trackUid: track.uid,
+      edits: TrackEdits({TrackEditField.artist: 'Abel & Daft Punk'}),
+      source: TrackSource(artists: ['The Weeknd', 'Daft Punk']),
+      sourceKind: TrackEditSourceKind.plugin,
+      now: 1,
+    );
+    // Menus and Now playing pass the stored artist text of the row.
+    Future<OnlineSongKey> rowKey() async {
+      final d = (await watchSongDetails(db, id).first)!;
+      final t = await (db.select(
+        db.tracks,
+      )..where((t) => t.id.equals(id.value))).getSingle();
+      return OnlineSongKey(
+        id: id,
+        remote: d.remote!,
+        artistText: t.artist,
+        albumName: t.album,
+      );
+    }
+
+    sub.close();
+    final key = await rowKey();
+    sub = w.container.listen(onlineSongLinksProvider(key), (_, _) {});
+    bool linked(OnlineSongLinks l) =>
+        places(l).length == 3 &&
+        places(l).first?.contains('/artist/a1') == true;
+    await waitFor(linked, 'the edited names to link');
+    expect(places(now())[2], contains('/artist/a2'));
+
+    // The same page sees a later change of the names, under the same key.
+    await writeTrackNames(
+      db,
+      id.value,
+      const TrackNames({
+        TrackNameTable.artists: [(key: 'daft punk', name: 'Daft Punk')],
+      }),
+      fresh: false,
+    );
+    db.notifyUpdates({const TableUpdate('track_artists')});
+    await waitFor((l) => !linked(l), 'the watched names to change');
+
+    final once = await const OnlineSongEntryImpl().readLinks(w.container, key);
+    expect(once, now());
   });
 
   test('before the source state is known nothing is linked', () async {

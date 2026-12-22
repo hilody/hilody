@@ -203,7 +203,7 @@ void main() {
     final image = pickedFile(dir, '1000006052.png');
     cover.sizes[image.file.path] = (w: 1179, h: 2556);
     picker.next = image;
-    await tester.tap(find.textContaining('Chọn ảnh'));
+    await tester.tap(find.byTooltip('Chọn ảnh từ máy…'));
     await flush(tester);
     final pickedRow = find.widgetWithText(SelectionRow, '1000006052.png');
     expect(find.text('Từ máy · 1179 × 2556'), findsOneWidget);

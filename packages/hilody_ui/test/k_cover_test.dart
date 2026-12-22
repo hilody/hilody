@@ -192,6 +192,28 @@ void main() {
     );
   });
 
+  testWidgets('reduced motion: a decoded image does not fade in', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      host(
+        Center(
+          child: KCover(
+            image: _PendingImage(Completer<ui.Image>().future),
+            size: 50,
+            placeholderSeed: 's',
+          ),
+        ),
+        reduceMotion: true,
+      ),
+    );
+    await tester.pump();
+    expect(
+      tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).duration,
+      Duration.zero,
+    );
+  });
+
   testWidgets('a null image shows the placeholder icon', (tester) async {
     await tester.pumpWidget(
       host(

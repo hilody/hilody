@@ -44,6 +44,9 @@ class TranslateNoteFieldState extends ConsumerState<TranslateNoteField> {
   bool _dirty = false;
   String? _error;
 
+  /// The [flush] under way: a second one waits for its result.
+  Future<bool>? _flushing;
+
   String? get _value => _text.text.trim().isEmpty ? null : _text.text;
 
   @override
@@ -72,28 +75,33 @@ class TranslateNoteFieldState extends ConsumerState<TranslateNoteField> {
     super.dispose();
   }
 
-  /// Saves the note when it was typed in. False when the store refused it
-  /// (the error line is showing).
-  Future<bool> flush() async {
-    if (!_dirty) return _error == null;
-    _dirty = false;
-    final l10n = AppLocalizations.of(context);
-    ConfigWrite result;
-    try {
-      result = await ref
-          .read(translationCommandsProvider)
-          .setNote(widget.installId, _value);
-    } on Object {
-      // The store does not throw by contract; shown like a refusal.
-      result = ConfigWrite.failed;
+  /// Saves the note when it was typed in, also what is typed while it saves.
+  /// False when the store refused it (the error line is showing and the next
+  /// call tries again).
+  Future<bool> flush() =>
+      _flushing ??= _flush().whenComplete(() => _flushing = null);
+
+  Future<bool> _flush() async {
+    var saved = _error == null;
+    while (_dirty) {
+      _dirty = false;
+      final l10n = AppLocalizations.of(context);
+      ConfigWrite result;
+      try {
+        result = await ref
+            .read(translationCommandsProvider)
+            .setNote(widget.installId, _value);
+      } on Object {
+        // The store does not throw by contract; shown like a refusal.
+        result = ConfigWrite.failed;
+      }
+      saved = result == ConfigWrite.written;
+      if (!saved) _dirty = true;
+      if (!mounted) break;
+      setState(() => _error = saved ? null : configWriteMessage(l10n, result));
+      if (!saved) break;
     }
-    if (!mounted) return result == ConfigWrite.written;
-    setState(
-      () => _error = result == ConfigWrite.written
-          ? null
-          : configWriteMessage(l10n, result),
-    );
-    return result == ConfigWrite.written;
+    return saved;
   }
 
   @override
@@ -101,7 +109,9 @@ class TranslateNoteFieldState extends ConsumerState<TranslateNoteField> {
     final l10n = AppLocalizations.of(context);
     ref.listen(translateTuneProvider(widget.installId), (_, next) {
       final stored = next.value?.note;
+      // While a write runs, the store may still report the note before it.
       if (stored != null &&
+          _flushing == null &&
           !_dirty &&
           !_focus.hasFocus &&
           stored != _text.text) {

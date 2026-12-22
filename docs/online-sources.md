@@ -181,6 +181,14 @@ nothing).
   `localStorage`. Refused `web_url` clears stale links. `LinkOpener`
   (`hilody/links` mobile, `gio open`/`xdg-open` Linux) opens validated `https`
   links without logging them.
+- **Saved tag edits (`online_track_edits.dart`, `online/data/edits/`).** Upsert,
+  insert and album refresh lay `track_edits` over the row in the same
+  transaction. The artist and album ids in `extra_tags` stay the plugin's own,
+  and the edit's `source` follows what the card says, so unlocking a field gives
+  the newest plugin value. A card that omits an artist or album never records an
+  edited column as the original ([library-scan.md](library-scan.md#saving-edits)).
+  A removed song added again starts from the recorded `source`, so a sparse
+  card keeps it.
 
 ## Remote cover cache and colours
 
@@ -311,6 +319,10 @@ tiles, top result, menus).
   only while `available` and declared (album via stored ref). `songWebLink`
   checks `persistableCoverUrl` (live: hosts + settings; removed/reinstalled:
   public host only, no settings). `composeSongLinks` runs no plugin/network.
+  An edited album name keeps the stored album link. For an edited artist
+  (`watchEditedArtists`) the stored names are matched against the plugin's: an
+  equal name keeps its link, the others take the remaining plugin artists in
+  order only when the counts are equal, else they are plain text.
 
 ## Fixtures
 

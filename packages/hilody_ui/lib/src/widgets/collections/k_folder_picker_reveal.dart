@@ -16,6 +16,9 @@ class KFolderPickerReveal {
   /// The tinted entry, null when none.
   String? id;
 
+  /// Outdates the retries queued by an earlier [start].
+  int _run = 0;
+
   final GlobalKey _rowKey = GlobalKey(debugLabel: 'KFolderPickerReveal');
 
   /// The key the row of [entryId] must carry: set only for the tinted entry,
@@ -44,6 +47,7 @@ class KFolderPickerReveal {
     this.id = id;
     _controller.forward(from: 0);
     _bringIntoView(
+      run: ++_run,
       count: count,
       index: index,
       scroll: scroll,
@@ -55,6 +59,7 @@ class KFolderPickerReveal {
   /// average row height puts it (the list's own estimate), then bring it fully
   /// in once it is there.
   void _bringIntoView({
+    required int run,
     required int count,
     required int index,
     required ScrollController scroll,
@@ -62,7 +67,7 @@ class KFolderPickerReveal {
     int attempt = 0,
   }) {
     SchedulerBinding.instance.addPostFrameCallback((_) {
-      if (!mounted()) return;
+      if (!mounted() || run != _run) return;
       final row = _rowKey.currentContext;
       if (row != null) {
         Scrollable.ensureVisible(row);
@@ -73,6 +78,7 @@ class KFolderPickerReveal {
       final perRow = (p.maxScrollExtent + p.viewportDimension) / count;
       scroll.jumpTo((index * perRow).clamp(0, p.maxScrollExtent));
       _bringIntoView(
+        run: run,
         count: count,
         index: index,
         scroll: scroll,
@@ -84,6 +90,7 @@ class KFolderPickerReveal {
 
   /// Another row was tapped: the tint goes off at once.
   void stop() {
+    _run++;
     id = null;
     _controller.stop();
   }

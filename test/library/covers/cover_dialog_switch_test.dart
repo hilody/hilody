@@ -108,7 +108,7 @@ void main() {
     final image = pickedFile(dir, 'IMG.jpg');
     cover.sizes[image.file.path] = (w: 3024, h: 4032);
     picker.next = image;
-    final f = find.textContaining('Chọn ảnh');
+    final f = find.byTooltip('Chọn ảnh từ máy…');
     await tester.scrollUntilVisible(f, 200, scrollable: scroller);
     expect(cover.previews, isEmpty);
     await tester.tap(f);
@@ -271,12 +271,12 @@ void main() {
     cover.sizes[image.file.path] = (w: 4000, h: 2000);
     picker.next = image;
     await tester.scrollUntilVisible(
-      find.textContaining('Chọn ảnh'),
+      find.byTooltip('Chọn ảnh từ máy…'),
       200,
       scrollable: scroller,
     );
     expect(cover.previews, isEmpty);
-    await tester.tap(find.textContaining('Chọn ảnh'));
+    await tester.tap(find.byTooltip('Chọn ảnh từ máy…'));
     await pumpUntil(
       tester,
       () => cover.previews.isNotEmpty,

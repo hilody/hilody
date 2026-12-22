@@ -315,7 +315,6 @@ Future<T?> kShowBottomSheet<T>(
     sheetAnimationStyle: KMotion.routeAnimationStyle(context),
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: KModal.sheetSurface(scheme),
     shape: KModal.sheetShape,
     constraints: const BoxConstraints(maxWidth: KLayout.sheet),
     builder: (context) {

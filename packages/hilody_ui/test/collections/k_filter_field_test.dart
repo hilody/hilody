@@ -52,6 +52,21 @@ void main() {
     );
   });
 
+  testWidgets('grows with the text so the whole line shows (200 %)', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    controller.text = 'Đường gợn';
+    await tester.pumpWidget(host(field(), textScale: 2));
+    await tester.pump();
+    final box = tester.getRect(find.byType(KFilterField));
+    final line = tester.getRect(find.byType(EditableText));
+    expect(line.height, closeTo(48, 1));
+    expect(box.top, lessThanOrEqualTo(line.top));
+    expect(box.bottom, greaterThanOrEqualTo(line.bottom));
+    expect(box.height, KFilterField.heightFor(const TextScaler.linear(2)));
+  });
+
   testWidgets('Enter reports the text as submitted', (tester) async {
     useWindow(tester, const Size(400, 800));
     final submitted = <String>[];
@@ -100,6 +115,21 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     expect(controller.text, '');
     expect(closed, 1);
+  });
+
+  testWidgets('Esc while composing is left to the input method', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(1300, 800));
+    var closed = 0;
+    await tester.pumpWidget(host(field(onClose: () => closed++)));
+    await tester.enterText(find.byType(TextField), 'viet');
+    controller.value = controller.value.copyWith(
+      composing: const TextRange(start: 0, end: 4),
+    );
+    expect(await tester.sendKeyEvent(LogicalKeyboardKey.escape), isFalse);
+    expect(controller.text, 'viet');
+    expect(closed, 0);
   });
 
   testWidgets('autofocus: false leaves the keyboard alone', (tester) async {

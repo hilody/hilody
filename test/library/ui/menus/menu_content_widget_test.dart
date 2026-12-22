@@ -534,8 +534,8 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          expect(find.text('Choose image from device…'), findsOneWidget);
-          expect(find.text('Choose image…'), findsNothing);
+          expect(find.byTooltip('Choose image from device…'), findsOneWidget);
+          expect(find.byTooltip('Choose image…'), findsNothing);
         },
       );
     }

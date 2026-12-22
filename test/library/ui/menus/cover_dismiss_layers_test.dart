@@ -271,7 +271,7 @@ void main() {
       cover.sizes[image.file.path] = (w: 100, h: 100);
       picker.next = image;
       expect(cover.previews, isEmpty);
-      await tester.tap(find.textContaining('Choose image'));
+      await tester.tap(find.byTooltip('Choose image from device…'));
       await pumpUntil(
         tester,
         () => cover.previews.isNotEmpty,
@@ -401,7 +401,7 @@ void main() {
         final image = pickedFile(dir, 'saved_$kind.png');
         cover.sizes[image.file.path] = (w: 100, h: 100);
         picker.next = image;
-        await tester.tap(find.textContaining('Choose image'));
+        await tester.tap(find.byTooltip('Choose image from device…'));
         await pumpUntil(
           tester,
           () => cover.previews.isNotEmpty,

@@ -45,7 +45,7 @@ void retranslateInBackground(
     }
     if (!started) return;
     end();
-    if (status is StatusReady) {
+    if (status is StatusReady && messenger.mounted) {
       final credit = container.read(translationCreditProvider(id));
       final installId = view.installId;
       final plugin = installId == null

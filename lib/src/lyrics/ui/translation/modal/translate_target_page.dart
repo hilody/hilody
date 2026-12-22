@@ -27,17 +27,25 @@ class TranslateTargetPage extends ConsumerStatefulWidget {
       _TranslateTargetPageState();
 }
 
-class _TranslateTargetPageState extends ConsumerState<TranslateTargetPage> {
+class _TranslateTargetPageState extends ConsumerState<TranslateTargetPage>
+    with KModalCloseOnce<TranslateTargetPage> {
   bool _failed = false;
+  bool _saving = false;
 
   Future<void> _pick(String code) async {
-    final navigator = Navigator.of(context);
-    final saved = await ref
-        .read(translationCommandsProvider)
-        .setTarget(widget.control.trackId, code);
+    if (_saving || closing) return;
+    _saving = true;
+    final bool saved;
+    try {
+      saved = await ref
+          .read(translationCommandsProvider)
+          .setTarget(widget.control.trackId, code);
+    } finally {
+      _saving = false;
+    }
     if (!mounted) return;
     if (saved) {
-      navigator.pop();
+      requestModalClose();
     } else {
       setState(() => _failed = true);
     }
@@ -56,7 +64,7 @@ class _TranslateTargetPageState extends ConsumerState<TranslateTargetPage> {
       children: [
         TranslatePageHeader(
           title: l10n.lyricsTranslateTargetTitle,
-          onClose: () => Navigator.of(context).pop(),
+          onClose: requestModalClose,
         ),
         if (_failed)
           TranslateCaption(l10n.lyricsTranslateTargetFailed, error: true),

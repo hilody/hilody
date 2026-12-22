@@ -96,7 +96,9 @@ Future<void> showSongInfo(
   // then the info closes with the location.
   void openLocation(String location, {String? extra}) {
     final route = infoRoute;
-    if (route == null || !route.isActive) return;
+    // Not current: closing already, or covered, and the pop would take the
+    // route on top instead.
+    if (route == null || !route.isCurrent) return;
     if (menuBelow) navigator.removeRouteBelow(route);
     navigator.pop(SongInfoResult.open(location, extra: extra));
   }

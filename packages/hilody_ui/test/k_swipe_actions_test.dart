@@ -307,6 +307,31 @@ void main() {
     });
   });
 
+  testWidgets('reduced motion: the icon grows at once', (tester) async {
+    useWindow(tester, const Size(_width, 800));
+    await tester.pumpWidget(
+      host(
+        KSwipeActions.capped(end: _action('Pin', []), child: _row),
+        reduceMotion: true,
+      ),
+    );
+    final g = await tester.startGesture(const Offset(300, 30));
+    await g.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    expect(
+      tester
+          .widget<AnimatedScale>(
+            find.descendant(
+              of: find.byType(KSwipeStrip),
+              matching: find.byType(AnimatedScale),
+            ),
+          )
+          .duration,
+      Duration.zero,
+    );
+    await g.cancel();
+  });
+
   group('no flicker', () {
     /// Pumps frame by frame, checking the invariants of every frame.
     Future<void> watch(

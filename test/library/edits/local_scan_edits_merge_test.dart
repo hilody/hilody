@@ -365,6 +365,14 @@ void main() {
       expect(reader.readCount, 3);
       await scan(3);
       expect(reader.readCount, 3);
+      // Removing the lyrics while the broken file changes drops the link.
+      await runTagPass(
+        folder,
+        SourceListing(files: [listed('keep.flac', mtime: 4)]),
+        passDeps(db, reader),
+      );
+      final unlinked = await db.select(db.trackDetails).getSingle();
+      expect((unlinked.lrcLocator, unlinked.comment), (null, null));
       final after = await trackAt(db, folder.sourceId, 'keep.flac');
       expect(
         (

@@ -125,6 +125,30 @@ void main() {
     );
   });
 
+  for (final (size, font, row) in [
+    (TranslationSize.small, 10.0, 40 / 3),
+    (TranslationSize.medium, 12.0, 16.0),
+    (TranslationSize.large, 14.0, 56 / 3),
+  ]) {
+    testWidgets('replace, size ${size.name}: the original is $font and the '
+        'block keeps its height', (tester) async {
+      final translated = ('Mỗi khi chiếc đài cũ vang lên ' * 8).trim();
+      await open(
+        tester,
+        view: readyView({_long: translated}),
+        replace: true,
+        size: size,
+        line: (_) => _long,
+      );
+      expect(text(tester, _long).style!.fontSize, font);
+      // Two rows of the small original, two of the translation.
+      expect(tester.getSize(find.text(_long)).height, closeTo(2 * row, 1));
+      expect(tester.getSize(find.text(translated)).height, 48);
+      expect(height(tester), 88);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('a right to left translation is laid out right to left, the '
       'line is not', (tester) async {
     await open(tester, view: readyView({'Line 3': 'שורה 3'}), target: 'he');

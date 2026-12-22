@@ -1,8 +1,10 @@
 import '../../../library/ui/menus/online_song_entry.dart';
+import '../../../media/domain/library_keys.dart';
 import '../../../media/domain/remote_sources.dart';
 import '../../../plugins/domain/package/host_rules.dart' show publicHostProblem;
 import '../../data/lookup/link_rule_inputs.dart';
 import '../../data/tracks/card_refs.dart';
+import '../../data/tracks/card_refs_watch.dart' show EditedArtists;
 import '../../domain/tracks/artist_spans.dart';
 import '../../domain/tracks/cover_rule.dart';
 
@@ -13,6 +15,7 @@ import '../../domain/tracks/cover_rule.dart';
 ///   is [TrackSourceState.available].
 /// - [hasArtistPage], [hasAlbumPage]: the plugin has that page.
 /// - [refs]: the ids stored for the song.
+/// - [edited]: the song's credit when the user edited its artist.
 /// - [liveRule]: the link rule inputs of the song's plugin while it is live
 ///   (same install, same account); null when they are not known (yet).
 /// - [artistLocation], [albumLocation]: the router location of a page of the
@@ -23,6 +26,7 @@ OnlineSongLinks composeSongLinks({
   required bool hasArtistPage,
   required bool hasAlbumPage,
   required CardRefs refs,
+  EditedArtists? edited,
   required LinkRule? liveRule,
   required String Function(String installId, String id) artistLocation,
   required String Function(String installId, String id) albumLocation,
@@ -32,20 +36,33 @@ OnlineSongLinks composeSongLinks({
   final text = song.artistText ?? '';
   final album = song.albumName;
   final albumRef = refs.album;
-  final spans = open && hasArtistPage && refs.artists.isNotEmpty
-      ? splitArtistText(text, [for (final a in refs.artists) a.name])
-      : splitArtistText(text, const []);
+  final linkable = open && hasArtistPage && refs.artists.isNotEmpty;
+  // An edited credit no longer has just the plugin's names; without the
+  // recorded originals the artists with ids are all that is known.
+  final names = !linkable
+      ? const <String>[]
+      : edited?.original ?? [for (final a in refs.artists) a.name];
+  final spans = edited == null
+      ? splitArtistText(text, names)
+      : splitEditedArtists(text, linkable ? edited.shows : const [], names);
+  final byName = {for (final a in refs.artists.reversed) groupKey(a.name): a.id};
+  final ids = !linkable
+      ? const <String?>[]
+      : edited == null
+      ? [for (final a in refs.artists) a.id]
+      : [for (final n in names) byName[groupKey(n)]];
   return OnlineSongLinks(
     artists: [
       for (final s in spans)
         OnlineTextPiece(
           s.text,
-          place: s.ref == null
-              ? null
-              : OnlinePlace(
-                  location: artistLocation(installId, refs.artists[s.ref!].id),
-                  name: s.text,
-                ),
+          place: switch (s.ref == null ? null : ids[s.ref!]) {
+            null => null,
+            final id => OnlinePlace(
+              location: artistLocation(installId, id),
+              name: s.text,
+            ),
+          },
         ),
     ],
     album: album == null || album.isEmpty

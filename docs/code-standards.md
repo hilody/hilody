@@ -48,12 +48,15 @@ CI jobs and release builds live in [docs/ci-and-builds.md](ci-and-builds.md).
   `lib/src/shell/`.
 - **Icon buttons and typography:** use `KIconButton` for plain icon buttons
   (icon + padding, no 48 dp box); reserve Material `IconButton.filled` /
-  `.filledTonal` (with a local style) for filled or tonal discs. Icon sizes
+  `.filledTonal` (with a local style) for filled or tonal discs, and
+  `.outlined` (hairline `outlineVariant` border, `KRadius.sm`) for the
+  icon-only main action in the head of a sheet or dialog. Icon sizes
   come from `KIconSize` (or derive from their container), never numeric
   literals. Text sizes come from `Theme.of(context).textTheme` roles; never
   write a `fontSize:` literal (set weight with `copyWith(fontWeight: ...)`).
 - **Review greps** for icon buttons, icon sizes, and font sizes (allowed hits:
   `iconButtonTheme` in `hilody_theme.dart`, filled/tonal `IconButton` variants,
+  the `.outlined` head action,
   the 72 dp Now Playing play disc button size, and `KIconSize` definitions):
 
   ```bash

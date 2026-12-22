@@ -154,9 +154,11 @@ SongDetails _build(
     title: r.read<String>('title'),
     coverKey: r.readNullable<String>('cover_key'),
     artists: artists,
-    // An online song has no artist rows; its text holds every name (the ids
-    // live in the extra tags).
-    artistText: artists.isEmpty ? r.readNullable<String>('artist') : null,
+    // A plugin song shows and links its whole text (the ids live in the extra
+    // tags), with or without artist rows.
+    artistText: sourceKind == 'plugin' || artists.isEmpty
+        ? r.readNullable<String>('artist')
+        : null,
     album: r.readNullable<String>('album'),
     albumKey: artistKey == null || titleKey == null
         ? null

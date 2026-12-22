@@ -33,6 +33,7 @@ import 'src/library/data/scan/ios_music_folder.dart';
 import 'src/library/library_extension.dart';
 import 'src/library/state/cloud/cloud_account_states_impl.dart';
 import 'src/library/state/cloud/cloud_play_touch.dart';
+import 'src/library/state/edit/track_edits_providers.dart';
 import 'src/library/ui/menus/ask_ai_entry.dart';
 import 'src/library/ui/menus/online_song_entry.dart';
 import 'src/library/ui/menus/song_lyrics_entry.dart';
@@ -45,6 +46,7 @@ import 'src/lyrics/ui/song_lyrics_entry_impl.dart';
 import 'src/media/state/remote_covers_provider.dart';
 import 'src/media/state/remote_cover_colors_provider.dart';
 import 'src/online/online_extension.dart';
+import 'src/online/state/online_data_providers.dart';
 import 'src/online/state/online_cover_providers.dart';
 import 'src/online/state/online_playback_providers.dart';
 import 'src/online/ui/cloud/cloud_routes.dart';
@@ -211,6 +213,11 @@ final remoteCoversOverride = remoteCoversProvider.overrideWith(
   (ref) => ref.read(onlineRemoteCoversProvider),
 );
 
+/// Tag edits of plugin songs are laid over their cards by the online module.
+final pluginTrackRebuilderOverride = pluginTrackRebuilderProvider.overrideWith(
+  (ref) => ref.read(onlineTrackRebuilderProvider),
+);
+
 /// Colours of plugin covers come from the online module, which computes and
 /// stores them. Read when colours are asked for; app-lifetime.
 final remoteCoverColorsOverride = remoteCoverColorsSourceProvider.overrideWith(
@@ -330,6 +337,7 @@ Widget buildHilodyRoot({
       ),
       remoteCoversOverride,
       remoteCoverColorsOverride,
+      pluginTrackRebuilderOverride,
       installedSkinSeekStylesOverride,
       ...overrides,
     ],

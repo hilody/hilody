@@ -66,6 +66,11 @@ const _path = '/settings/plugins/repositories';
 StoreFixture _fixture({FakeStoreOps? ops}) =>
     StoreFixture(repos: _repos, ops: ops);
 
+class _ThrowingDescribe extends FakeStoreOps {
+  @override
+  Future<RepoView?> describe(int repoId) async => throw StateError('db');
+}
+
 Future<void> _openAdd(WidgetTester tester) async {
   await tester.tap(find.byType(KFab));
   await tester.pumpAndSettle();
@@ -257,6 +262,46 @@ void main() {
   });
 
   group('add dialog', () {
+    testWidgets('an add that throws gives the dialog back with an error', (
+      tester,
+    ) async {
+      final ops = FakeStoreOps()..onAdd = (_) => throw StateError('boom');
+      await pumpPlugins(tester, _fixture(ops: ops), location: _path);
+      await _openAdd(tester);
+      await tester.enterText(
+        find.byType(TextField),
+        'https://x.example.com/plugins.json',
+      );
+      await tester.pump();
+      await tester.tap(_addButton);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<FilledButton>(_addButton).onPressed, isNotNull);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(TextField), findsNothing);
+    });
+
+    testWidgets('a describe that throws still closes: the repository is '
+        'added', (tester) async {
+      final ops = _ThrowingDescribe();
+      await pumpPlugins(tester, _fixture(ops: ops), location: _path);
+      await _openAdd(tester);
+      await tester.enterText(
+        find.byType(TextField),
+        'https://x.example.com/plugins.json',
+      );
+      await tester.pump();
+      await tester.tap(_addButton);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(TextField), findsNothing);
+      expect(
+        find.textContaining('https://x.example.com/plugins.json'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('Add is disabled while the field is empty', (tester) async {
       await pumpPlugins(tester, _fixture(), location: _path);
       await _openAdd(tester);

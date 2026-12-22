@@ -56,7 +56,9 @@ class KSwipeStrip extends StatelessWidget {
             children: [
               AnimatedScale(
                 scale: scaled ? 1.3 : 1,
-                duration: KMotion.fast,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : KMotion.fast,
                 child: Icon(icon, color: iconColor),
               ),
               Text(

@@ -228,6 +228,64 @@ void main() {
     );
 
     test(
+      'an untagged song that was read takes a new file name with new content',
+      () async {
+        final db = AppDatabase.file(dbFile);
+        addTearDown(db.close);
+        final src = await _seedWebDavSource(db, uid: 'src:untagged');
+        await listSong(db, src.sourceUid, 'a');
+        await EnrichRunner(
+          db,
+          (track, _) async =>
+              TagRead(path: track.locator, fields: const TagFields()),
+        ).run(src.sourceUid, CancelToken(), workers: 1);
+        final original = await db.select(db.tracks).getSingle();
+        expect(original.tagsVersion, cloudTagsVersion);
+        await upsertTrackEdit(
+          db,
+          trackUid: original.uid,
+          edits: TrackEdits({TrackEditField.comment: 'Note'}),
+          sourceKind: TrackEditSourceKind.file,
+          now: 2,
+        );
+        await listSong(db, src.sourceUid, 'b', etag: 'e2');
+        final moved = await db.select(db.tracks).getSingle();
+        expect(
+          (moved.id, moved.title, moved.titleSort, moved.titleSearch),
+          (original.id, 'b', 'b', 'b'),
+        );
+        expect(moved.songKey, songKey(title: 'b', artists: const []));
+      },
+    );
+
+    test('a second rename keeps a gain and a description', () async {
+      final db = AppDatabase.file(dbFile);
+      addTearDown(db.close);
+      final src = await _seedWebDavSource(db, uid: 'src:extra-only');
+      await listSong(db, src.sourceUid, 'a');
+      await EnrichRunner(
+        db,
+        (track, _) async => TagRead(
+          path: track.locator,
+          fields: const TagFields(description: 'D', rgTrackGain: -3),
+        ),
+      ).run(src.sourceUid, CancelToken(), workers: 1);
+      await upsertTrackEdit(
+        db,
+        trackUid: (await db.select(db.tracks).getSingle()).uid,
+        edits: TrackEdits({TrackEditField.comment: 'Note'}),
+        sourceKind: TrackEditSourceKind.file,
+        now: 2,
+      );
+      await listSong(db, src.sourceUid, 'b');
+      await listSong(db, src.sourceUid, 'c');
+      final extra = decodeExtraTags(
+        (await db.select(db.trackDetails).getSingle()).extraTags,
+      );
+      expect((extra.description, extra.rgTrackGain), ('D', -3));
+    });
+
+    test(
       'rename without raw source keeps enriched tags pending reread',
       () async {
         final db = AppDatabase.file(dbFile);
