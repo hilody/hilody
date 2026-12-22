@@ -171,12 +171,14 @@ void main() {
       const MenuOrigin.list(),
       env(),
     );
+    // Advanced holds the one edit row.
     expect(rowIds(spec.groups), [
       MenuItemId.library,
       MenuItemId.lyrics,
       MenuItemId.copy,
+      MenuItemId.advanced,
     ]);
-    expect(spec.advanced.expand((g) => g), isEmpty);
+    expect(rowIds(spec.advanced), [MenuItemId.edit]);
     expect(spec.queueIds, [TrackId(1)]);
     expect(spec.actionBar, isNotNull);
     expect(spec.favoriteClosesWhenOn, isTrue);
@@ -318,7 +320,7 @@ void main() {
         env(),
       );
       expect(hasRow(spec, MenuItemId.advanced), isTrue);
-      expect(rowIds(spec.advanced), [MenuItemId.library]);
+      expect(rowIds(spec.advanced), [MenuItemId.edit, MenuItemId.library]);
       expect(rowOf(spec, MenuItemId.library).title, 'Remove from library');
       // Not in root body anymore.
       expect(rowIds(spec.groups), isNot(contains(MenuItemId.library)));
@@ -430,7 +432,10 @@ void main() {
     'rows that are not built are dimmed with coming-soon inside Advanced',
     () {
       final spec = _menu();
-      for (final id in [MenuItemId.edit, MenuItemId.ai, MenuItemId.delete]) {
+      expect(rowOf(spec, MenuItemId.edit).active, isTrue);
+      expect(rowOf(spec, MenuItemId.edit).action, isA<RunAction>());
+      expect(rowIds(spec.groups), isNot(contains(MenuItemId.edit)));
+      for (final id in [MenuItemId.ai, MenuItemId.delete]) {
         expect(rowOf(spec, id).soon, isTrue, reason: '$id');
         expect(rowOf(spec, id).active, isFalse);
         expect(rowIds(spec.groups), isNot(contains(id)));
@@ -442,6 +447,22 @@ void main() {
       expect(rowOf(spec, MenuItemId.hide).action, isA<RunAction>());
     },
   );
+
+  test('a song whose file is gone dims "Edit song info" with the reason', () {
+    final spec = buildSongMenu(
+      SongMenuData(
+        info: trackInfo(status: TrackAvailability.missing),
+        links: trackLinks(),
+        favorite: false,
+        selected: false,
+      ),
+      const MenuOrigin.list(),
+      env(),
+    );
+    final row = rowOf(spec, MenuItemId.edit);
+    expect(row.enabled, isFalse);
+    expect(row.subtitle, 'File not found');
+  });
 
   test('the delete row follows trash capability', () {
     expect(rowOf(_menu(), MenuItemId.delete).title, 'Delete files from device');

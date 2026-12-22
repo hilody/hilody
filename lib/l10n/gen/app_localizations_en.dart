@@ -2166,6 +2166,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get libraryMenuEditAlbum => 'Edit album info';
 
   @override
+  String get libraryMenuEditNotInLibrary => 'Add to Library to edit';
+
+  @override
   String get libraryMenuSelect => 'Select';
 
   @override

@@ -3058,6 +3058,12 @@ abstract class AppLocalizations {
   /// **'Edit album info'**
   String get libraryMenuEditAlbum;
 
+  /// No description provided for @libraryMenuEditNotInLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Library to edit'**
+  String get libraryMenuEditNotInLibrary;
+
   /// No description provided for @libraryMenuSelect.
   ///
   /// In en, this message translates to:

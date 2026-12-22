@@ -60,7 +60,7 @@ class OnlineMenuFacts {
 ///   opening, falls back to stored `remote.webUrl`, and omits Link when neither
 ///   exists).
 /// - Group 4 (Advanced ›): A1 Source ("Open on <source>" for plugins),
-///   A4 Remove ("Remove from library" when [inLibrary])
+///   A3 Edit song info (dimmed outside the library), A4 Remove ("Remove from library" when [inLibrary])
 /// - Action bar (5 slots) when [useActionBar].
 MenuSpec buildOnlineSongMenuSpec({
   required TrackInfo info,
@@ -237,6 +237,7 @@ MenuSpec buildOnlineSongMenuSpec({
 
   final advanced = <List<MenuItemSpec>>[
     if (openOnRow != null) [openOnRow],
+    [editSongRow(l10n, info, inLibrary: inLibrary)],
     if (lyricsRow.soon) [lyricsRow],
     if (removeFromLibraryRow != null) [removeFromLibraryRow],
   ];

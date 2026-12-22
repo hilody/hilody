@@ -1991,6 +1991,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get libraryMenuEditAlbum => 'Sửa thông tin album';
 
   @override
+  String get libraryMenuEditNotInLibrary => 'Thêm vào Thư viện để sửa';
+
+  @override
   String get libraryMenuSelect => 'Chọn';
 
   @override

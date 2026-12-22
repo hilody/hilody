@@ -515,6 +515,7 @@
   "libraryMenuFavoriteAll": "Thêm tất cả vào Yêu thích",
   "libraryMenuEditSong": "Sửa thông tin bài",
   "libraryMenuEditAlbum": "Sửa thông tin album",
+  "libraryMenuEditNotInLibrary": "Thêm vào Thư viện để sửa",
   "libraryMenuSelect": "Chọn",
   "libraryMenuDeselect": "Bỏ chọn",
   "libraryMenuAskAiSong": "Hỏi AI về bài này",
