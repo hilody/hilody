@@ -3,9 +3,14 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
+import '../../../../media/domain/track_id.dart';
 import '../../../../plugins/state/store_ops.dart' show pluginIconProvider;
+import '../../../domain/translation/translation_status.dart';
+import '../../../state/translation/translation_credit_provider.dart';
+import '../../../state/translation/translation_providers.dart';
 import '../../../state/translation/translation_services_provider.dart';
 import '../../../state/translation/translation_tune_provider.dart';
+import '../../lyrics_spinner.dart';
 
 /// The picture of a translate plugin: its icon, else its first letter.
 class TranslateServiceIcon extends ConsumerWidget {
@@ -85,23 +90,56 @@ class TranslateServiceName extends StatelessWidget {
   );
 }
 
-/// The service row: icon, name with the AI tag, the scope (every song) and
-/// ›. Red "Chưa chọn dịch vụ" / "Dịch vụ mặc định đã bị gỡ…" without one.
-class TranslateServiceRow extends StatelessWidget {
+/// The service row: icon, name with the AI tag, the scope (every song), ↻ to
+/// translate again while a whole translation of this service is shown (a
+/// spinner while that runs) and ›. Red "Chưa chọn dịch vụ" / "Dịch vụ mặc định đã bị gỡ…" without one.
+class TranslateServiceRow extends ConsumerWidget {
   const TranslateServiceRow({
     super.key,
+    required this.trackId,
     required this.services,
     required this.onTap,
+    required this.onRetranslate,
   });
 
+  final TrackId trackId;
   final TranslateServices services;
   final VoidCallback onTap;
+  final VoidCallback onRetranslate;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final scheme = Theme.of(context).colorScheme;
     final service = services.current;
+    final running = ref.watch(
+      trackTranslationProvider(trackId).select(
+        (v) => switch (v.status) {
+          StatusLoading(:final background) => background,
+          _ => false,
+        },
+      ),
+    );
+    final again = ref.watch(
+      translationCreditProvider(trackId)
+          .select((c) => c != null && !c.other && !c.partial),
+    );
+    final rerun = running
+        // The status line below says what is running.
+        ? SizedBox.square(
+            dimension: KSpace.x10,
+            child: Center(
+              child: LyricsSpinner(size: KIconSize.sm, color: scheme.primary),
+            ),
+          )
+        : again
+        ? KIconButton(
+            icon: KIcons.refresh,
+            shape: KIconButtonShape.circle,
+            tooltip: l10n.lyricsTranslateRetranslate,
+            onPressed: onRetranslate,
+          )
+        : null;
     return Padding(
       padding: const EdgeInsets.only(bottom: KSpace.x1),
       child: KListRow(
@@ -119,7 +157,10 @@ class TranslateServiceRow extends StatelessWidget {
                 style: TextStyle(color: scheme.error),
               )
             : Text(l10n.lyricsTranslateServiceScope),
-        trailing: const Icon(KIcons.chevronRight),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [?rerun, const Icon(KIcons.chevronRight)],
+        ),
         onTap: onTap,
       ),
     );

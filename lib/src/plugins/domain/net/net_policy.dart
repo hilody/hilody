@@ -13,6 +13,10 @@ enum NetPolicy {
   /// A plugin zip a catalog points to.
   package(maxBytes: maxPackageBytes, fromCatalog: true),
 
+  /// A lyrics reading dictionary the signed catalog points to (64 MiB cap).
+  /// Slow links are fine: idle and 30-minute limits replace the 20 s total.
+  dictionary(maxBytes: 64 * 1024 * 1024, fromCatalog: true),
+
   /// An icon a catalog points to.
   icon(maxBytes: maxIconBytes, fromCatalog: true),
 

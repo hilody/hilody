@@ -36,6 +36,18 @@ String get translateSettingsLocation => lyricsTranslationSettingsLocation;
 String translatePluginPageLocation(String installId) =>
     pluginPageLocation(installId, section: pluginPageConfigSection);
 
+/// The "Phiên âm đang tắt" row: Cài đặt › Lời bài › Phiên âm.
+void openReadingSettings(
+  BuildContext context,
+  WidgetRef ref,
+  TranslateModalControl control,
+) => openFromTranslateModal(
+  ref,
+  control,
+  GoRouter.of(context),
+  lyricsReadingSettingsLocation,
+);
+
 /// "Mở kho plugin" / "Tải thêm plugin dịch".
 void openTranslateStore(
   BuildContext context,

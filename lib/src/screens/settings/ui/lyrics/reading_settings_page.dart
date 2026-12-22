@@ -6,18 +6,13 @@ import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../lyrics/domain/reading/reading_prefs.dart';
 import '../../../../lyrics/state/reading/lyrics_reading_provider.dart';
 import '../../../../lyrics/state/reading/reading_settings.dart';
+import '../../../../lyrics/ui/reading/reading_names.dart';
+import '../../../../text/domain/romanizer.dart';
 import '../../settings_routes.dart';
 import '../data/stored_data_row.dart';
 import '../settings_scaffold.dart';
 import 'lyrics_choice_row.dart';
 import 'reading_dictionary_section.dart';
-
-String readingSourceName(AppLocalizations l, ReadingSourceMode mode) =>
-    switch (mode) {
-      ReadingSourceMode.auto => l.lyricsReadingAuto,
-      ReadingSourceMode.onDeviceOnly => l.lyricsReadingLocal,
-      ReadingSourceMode.aiPlugin => l.lyricsReadingAi,
-    };
 
 class ReadingSettingsPage extends ConsumerWidget {
   const ReadingSettingsPage({super.key});
@@ -67,56 +62,34 @@ class _ReadingSections extends ConsumerWidget {
           children: [
             LyricsChoiceRow<JaReadingStyle>(
               glyph: 'あ',
-              title: l.lyricsLangJa,
+              title: readingLangName(l, ReadingLang.ja),
               caption: l.lyricsReadingJapaneseHint,
               provider: readingJaStyleProvider,
-              choices: [
-                LyricsChoice(
-                  JaReadingStyle.furiganaAndRomaji,
-                  l.lyricsReadingBoth,
-                  subtitle: l.lyricsSettingsDefault,
-                ),
-                LyricsChoice(
-                  JaReadingStyle.furiganaOnly,
-                  l.lyricsReadingFurigana,
-                ),
-                LyricsChoice(JaReadingStyle.romajiOnly, l.lyricsReadingRomaji),
-                LyricsChoice(JaReadingStyle.off, l.lyricsReadingNone),
-              ],
+              choices: _styles(
+                l,
+                JaReadingStyle.values,
+                ReadingPrefs.defaults.jaStyle,
+              ),
             ),
             LyricsChoiceRow<ZhReadingStyle>(
               glyph: '汉',
-              title: l.lyricsReadingChinese,
+              title: readingLangName(l, ReadingLang.zh),
               provider: readingZhStyleProvider,
-              choices: [
-                LyricsChoice(
-                  ZhReadingStyle.pinyinUnder,
-                  l.lyricsReadingPinyinUnder,
-                  subtitle: l.lyricsSettingsDefault,
-                ),
-                LyricsChoice(
-                  ZhReadingStyle.pinyinAbove,
-                  l.lyricsReadingPinyinAbove,
-                ),
-                LyricsChoice(
-                  ZhReadingStyle.pinyinBoth,
-                  l.lyricsReadingPinyinBoth,
-                ),
-                LyricsChoice(ZhReadingStyle.off, l.lyricsReadingNone),
-              ],
+              choices: _styles(
+                l,
+                ZhReadingStyle.values,
+                ReadingPrefs.defaults.zhStyle,
+              ),
             ),
             LyricsChoiceRow<KoReadingStyle>(
               glyph: '한',
-              title: l.lyricsLangKo,
+              title: readingLangName(l, ReadingLang.ko),
               provider: readingKoStyleProvider,
-              choices: [
-                LyricsChoice(
-                  KoReadingStyle.romaja,
-                  l.lyricsReadingRomaja,
-                  subtitle: l.lyricsSettingsDefault,
-                ),
-                LyricsChoice(KoReadingStyle.off, l.lyricsReadingNone),
-              ],
+              choices: _styles(
+                l,
+                KoReadingStyle.values,
+                ReadingPrefs.defaults.koStyle,
+              ),
             ),
           ],
         ),
@@ -153,13 +126,8 @@ class _ReadingSections extends ConsumerWidget {
                   LyricsChoice(
                     mode,
                     readingSourceName(l, mode),
-                    enabled: mode != ReadingSourceMode.aiPlugin,
-                    subtitle: switch (mode) {
-                      ReadingSourceMode.auto => l.lyricsReadingAutoDesc,
-                      ReadingSourceMode.onDeviceOnly =>
-                        l.lyricsReadingLocalDesc,
-                      ReadingSourceMode.aiPlugin => l.appComingSoon,
-                    },
+                    enabled: readingSourceAvailable(mode),
+                    subtitle: readingSourceDescription(l, mode),
                   ),
               ],
             ),
@@ -181,4 +149,17 @@ class _ReadingSections extends ConsumerWidget {
       ],
     );
   }
+
+  static List<LyricsChoice<T>> _styles<T extends Enum>(
+    AppLocalizations l,
+    List<T> values,
+    T fallback,
+  ) => [
+    for (final style in values)
+      LyricsChoice(
+        style,
+        readingStyleName(l, style),
+        subtitle: style == fallback ? l.lyricsSettingsDefault : null,
+      ),
+  ];
 }
