@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../layout/large_text.dart';
 import '../../tokens/k_icon_size.dart';
 import '../../tokens/k_space.dart';
-import '../k_gap.dart';
 import 'k_color_field.dart';
 
 /// Two [KColorField]s side by side, equally tall, with an optional [icon]
@@ -36,21 +35,24 @@ class KColorFieldPair extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: first),
-          if (icon == null)
-            const KGap(KSpace.x2)
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
-              child: Center(
-                child: ExcludeSemantics(
-                  child: Icon(
-                    icon,
-                    size: KIconSize.sm,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
+          // Without an icon the slot stays, so the boxes do not move.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: KSpace.x2),
+            child: SizedBox(
+              width: KIconSize.sm,
+              child: icon == null
+                  ? null
+                  : Center(
+                      child: ExcludeSemantics(
+                        child: Icon(
+                          icon,
+                          size: KIconSize.sm,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
             ),
+          ),
           Expanded(child: second),
         ],
       ),

@@ -328,6 +328,29 @@ void main() {
     expect(find.byType(HilodyLogo), findsOneWidget);
   });
 
+  testWidgets('the boxes sit on surface, the same distance apart linked or '
+      'not', (tester) async {
+    await _open(
+      tester,
+      size: _desktop,
+      setup: (s) => s.source = KColorSource.custom,
+    );
+    final fields = find.byType(KColorField);
+    final scheme = Theme.of(tester.element(fields.first)).colorScheme;
+    final box = tester.widget<DecoratedBox>(
+      find
+          .descendant(of: fields.first, matching: find.byType(DecoratedBox))
+          .first,
+    );
+    expect((box.decoration as ShapeDecoration).color, scheme.surface);
+    double gap() =>
+        tester.getRect(fields.last).left - tester.getRect(fields.first).right;
+    final linked = gap();
+    await tester.tap(find.text('Màu riêng cho theme tối'));
+    await tester.pumpAndSettle();
+    expect(gap(), linked);
+  });
+
   testWidgets('custom: linked boxes open the one colour, separate ones their '
       'own', (tester) async {
     final s = await _open(tester, setup: (s) => s.source = KColorSource.custom);
