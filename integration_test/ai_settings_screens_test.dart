@@ -236,6 +236,21 @@ void main() {
         await shot(tester, '05b-instructions-at-limit');
       });
 
+      testWidgets('05c the card of the sub-pages, a prompt to fix', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          store: _promptStore(const [
+            PromptTemplate(label: 'Weather', body: 'Is it {{weather}} now?'),
+          ]),
+        );
+        await aiSettingsReveal(tester, find.text(_l.aiSetPromptsTitle));
+        expect(find.text(_l.aiSetToolsTitle), findsOneWidget);
+        expect(find.byType(KAlertDot), findsOneWidget);
+        await shot(tester, '05c-sub-page-rows');
+      });
+
       testWidgets('06 tools: groups and the locked Thống kê nghe row', (
         tester,
       ) async {
