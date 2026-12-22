@@ -43,17 +43,28 @@ abstract interface class TranslationServices {
 
 /// [TranslationServices] over the plugin store.
 class PluginTranslationServices implements TranslationServices {
-  PluginTranslationServices({required this._rows, required this._config});
+  PluginTranslationServices({
+    required this._rows,
+    required this._config,
+    this.reading = false,
+  });
 
   final PluginRows _rows;
   final PluginConfigStore _config;
+
+  /// The `romanize` side: the `romanize` block, and only the model (style and
+  /// note are translation's) in the settings.
+  final bool reading;
 
   @override
   Future<ServiceSnapshot?> snapshot(String installId) async {
     final row = await _rows.liveById(installId);
     if (row == null || !(row.pluginKind?.isTranslation ?? false)) return null;
-    final spec = _rows.manifestOf(row)?.translate;
+    final manifest = _rows.manifestOf(row);
+    final spec = reading ? manifest?.romanize : manifest?.translate;
     if (spec == null) {
+      // An update may drop `romanize`: the plugin is gone for this job.
+      if (reading) return null;
       // A parsed translate row always has the block; stop the job with a
       // visible failure instead of guessing limits.
       throw StateError('translate plugin without a translate block');
@@ -67,11 +78,13 @@ class PluginTranslationServices implements TranslationServices {
       settingsJson: jsonEncode({
         'pluginVersion': row.version,
         'model': values['model'],
-        'style': values['style'],
-        'instructionHash':
-            instruction is String && instruction.trim().isNotEmpty
-            ? sha256.convert(utf8.encode(instruction.trim())).toString()
-            : null,
+        if (!reading) ...{
+          'style': values['style'],
+          'instructionHash':
+              instruction is String && instruction.trim().isNotEmpty
+              ? sha256.convert(utf8.encode(instruction.trim())).toString()
+              : null,
+        },
       }),
     );
   }
