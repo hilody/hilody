@@ -8556,20 +8556,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsTranslateDisplayReplace => 'Replace line';
 
   @override
-  String lyricsTranslateBy(String by) {
-    return 'Translated by $by';
-  }
-
-  @override
-  String lyricsTranslateByPartial(String by, int done, int total) {
-    return 'Translated by $by · $done/$total lines only';
-  }
-
-  @override
-  String get lyricsTranslateRedoing =>
-      'Translating again, the old translation stays';
-
-  @override
   String get lyricsTranslateRetranslate => 'Translate again';
 
   @override

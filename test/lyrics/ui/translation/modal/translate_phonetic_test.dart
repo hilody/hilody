@@ -12,6 +12,9 @@ import 'package:hilody/src/lyrics/domain/reading/reading_prefs.dart';
 import 'package:hilody/src/lyrics/state/lyrics_choice_commands.dart';
 import 'package:hilody/src/lyrics/state/reading/reading_prefs_provider.dart';
 import 'package:hilody/src/lyrics/state/reading/reading_settings.dart';
+import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_credit_provider.dart';
+import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/text/domain/line_reading.dart';
@@ -506,7 +509,20 @@ void main() {
     for (final locale in ['en', 'vi']) {
       testWidgets('fits at 200% text, $locale $shell', (tester) async {
         final h = host();
+        // Both blocks on, with a translation shown, so ↻ is on its row.
+        await h.turnOn();
+        h.setView(
+          const TranslationView(
+            status: TranslationStatus.ready(),
+            map: {_ja: 'Stars in the night sky'},
+            installId: 'google',
+          ),
+        );
+        h.setCredit(
+          const TranslationCredit(plugin: 'Google Translate', target: 'vi'),
+        );
         await h.open(tester, size: size, textScale: 2, locale: Locale(locale));
+        expect(tester.takeException(), isNull);
         final l = lookupAppLocalizations(Locale(locale));
         for (final button in [
           l.lyricsTranslatePhoneticBothShort,

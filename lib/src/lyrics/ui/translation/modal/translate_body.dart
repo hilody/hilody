@@ -67,7 +67,6 @@ class TranslateBody extends ConsumerWidget {
                 TranslatePreview(
                   control: control,
                   canChoose: services != null && !services.none,
-                  onRetranslate: retranslate,
                 ),
                 TranslateSectionTitle(l10n.lyricsTranslateSection),
                 TranslateLanguageRow(
@@ -84,7 +83,12 @@ class TranslateBody extends ConsumerWidget {
                           openTranslateStore(context, ref, control),
                     )
                   else ...[
-                    TranslateServiceRow(services: services, onTap: openService),
+                    TranslateServiceRow(
+                      trackId: control.trackId,
+                      services: services,
+                      onTap: openService,
+                      onRetranslate: retranslate,
+                    ),
                     if (current != null && current.ai)
                       TranslateTuneRow(
                         service: current,

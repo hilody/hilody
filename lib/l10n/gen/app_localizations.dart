@@ -11357,24 +11357,6 @@ abstract class AppLocalizations {
   /// **'Replace line'**
   String get lyricsTranslateDisplayReplace;
 
-  /// No description provided for @lyricsTranslateBy.
-  ///
-  /// In en, this message translates to:
-  /// **'Translated by {by}'**
-  String lyricsTranslateBy(String by);
-
-  /// No description provided for @lyricsTranslateByPartial.
-  ///
-  /// In en, this message translates to:
-  /// **'Translated by {by} · {done}/{total} lines only'**
-  String lyricsTranslateByPartial(String by, int done, int total);
-
-  /// No description provided for @lyricsTranslateRedoing.
-  ///
-  /// In en, this message translates to:
-  /// **'Translating again, the old translation stays'**
-  String get lyricsTranslateRedoing;
-
   /// No description provided for @lyricsTranslateRetranslate.
   ///
   /// In en, this message translates to:

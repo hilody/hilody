@@ -805,29 +805,6 @@
   "lyricsTranslateDisplay": "How the translation shows",
   "lyricsTranslateDisplayUnder": "Below line",
   "lyricsTranslateDisplayReplace": "Replace line",
-  "lyricsTranslateBy": "Translated by {by}",
-  "@lyricsTranslateBy": {
-    "placeholders": {
-      "by": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsTranslateByPartial": "Translated by {by} · {done}/{total} lines only",
-  "@lyricsTranslateByPartial": {
-    "placeholders": {
-      "by": {
-        "type": "String"
-      },
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsTranslateRedoing": "Translating again, the old translation stays",
   "lyricsTranslateRetranslate": "Translate again",
   "lyricsTranslateSection": "Translation",
   "lyricsTranslateSourceAuto": "Auto-detect",

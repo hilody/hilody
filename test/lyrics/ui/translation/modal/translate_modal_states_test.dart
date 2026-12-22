@@ -4,6 +4,8 @@ import 'package:hilody/src/lyrics/domain/translation/translation_status.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_credit_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_services_provider.dart';
 import 'package:hilody/src/lyrics/state/translation/translation_view.dart';
+import 'package:hilody/src/lyrics/ui/lyrics_spinner.dart';
+import 'package:hilody/src/lyrics/ui/translation/modal/translate_service_row.dart';
 import 'package:hilody/src/lyrics/ui/translation/modal/translate_retranslate.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +22,14 @@ TranslationView _ready({String? source = 'en', bool differ = false}) =>
       installId: 'google',
       settingsDiffer: differ,
     );
+
+/// The ↻ of the service row.
+final _again = find.descendant(
+  of: find.byType(TranslateServiceRow),
+  matching: find.byWidgetPredicate(
+    (w) => w is KIconButton && w.tooltip == 'Translate again',
+  ),
+);
 
 const _credit = TranslationCredit(plugin: 'Google Translate', target: 'vi');
 
@@ -42,7 +52,9 @@ void main() {
         // The sung line (index 1) with its translation under it.
         expect(find.text('Line 1'), findsOneWidget);
         expect(find.text('Dòng 1'), findsOneWidget);
-        expect(find.text('Translated by Google Translate'), findsOneWidget);
+        // Lyrics only in the preview; ↻ sits on the service row.
+        expect(find.textContaining('Translated by'), findsNothing);
+        expect(_again, findsOneWidget);
         expect(find.text('Japanese · detected'), findsOneWidget);
         expect(find.text('Google Translate'), findsOneWidget);
         expect(find.text('Default for every song'), findsOneWidget);
@@ -98,13 +110,11 @@ void main() {
         expect(find.text('AI'), findsOneWidget);
         expect(find.text('AI tuning'), findsOneWidget);
         expect(find.text('Model 0 · Natural'), findsOneWidget);
-        expect(
-          find.text('Translated by Gemini Translate · Model 0 · Natural'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Translated by'), findsNothing);
+        expect(_again, findsOneWidget);
       });
 
-      testWidgets('another plugin’s copy: credit and the bar offer a redo', (
+      testWidgets('another plugin’s copy: only the bar offers a redo', (
         tester,
       ) async {
         final host = TranslateHost();
@@ -127,11 +137,11 @@ void main() {
           ),
         );
         await host.open(tester, size: size);
-        // In the preview and as the bar's title.
         expect(
           find.text('Existing translation from Google Translate'),
-          findsNWidgets(2),
+          findsOneWidget,
         );
+        expect(_again, findsNothing);
         expect(
           find.text('Translate again with Gemini Translate'),
           findsOneWidget,
@@ -281,13 +291,41 @@ void main() {
         );
         await tester.pump();
         expect(find.text('Translating again… 12/24 lines'), findsOneWidget);
+        // A spinner where ↻ was; the status line carries the words.
         expect(
-          find.text('Translating again, the old translation stays'),
+          find.descendant(
+            of: find.byType(TranslateServiceRow),
+            matching: find.byType(LyricsSpinner),
+          ),
           findsOneWidget,
         );
+        expect(_again, findsNothing);
         await tester.tap(find.widgetWithText(KModalButton, 'Cancel'));
         await tester.pump();
         expect(host.calls, ['cancel']);
+      });
+
+      testWidgets('↻ on the service row runs, the rest of the row opens', (
+        tester,
+      ) async {
+        final host = TranslateHost();
+        await host.turnOn();
+        host.setView(_ready());
+        host.setCredit(_credit);
+        await host.open(tester, size: size);
+        expect(tester.getSize(_again), const Size.square(40));
+        expect(
+          tester.getSemantics(_again),
+          isSemantics(label: 'Translate again', isButton: true),
+        );
+        await tester.tap(_again);
+        await host.settle(tester);
+        expect(host.calls, ['retranslate']);
+        expect(find.text('Translation service'), findsNothing);
+        await tester.pump(retranslateStartWait);
+        await tester.tap(find.text('Default for every song'));
+        await host.settle(tester);
+        expect(find.text('Translation service'), findsOneWidget);
       });
 
       testWidgets('half done: counts, the reason and [Try again]', (
@@ -318,10 +356,7 @@ void main() {
           find.text('The rest failed: cannot reach Google Translate'),
           findsOneWidget,
         );
-        expect(
-          find.text('Translated by Google Translate · 6/16 lines only'),
-          findsOneWidget,
-        );
+        expect(_again, findsNothing);
         await tester.tap(find.widgetWithText(KModalButton, 'Try again'));
         expect(host.calls, ['retry']);
       });

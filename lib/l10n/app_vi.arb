@@ -5646,29 +5646,6 @@
   "lyricsTranslateDisplay": "Cách hiện bản dịch",
   "lyricsTranslateDisplayUnder": "Dưới dòng",
   "lyricsTranslateDisplayReplace": "Thay dòng",
-  "lyricsTranslateBy": "Dịch bởi {by}",
-  "@lyricsTranslateBy": {
-    "placeholders": {
-      "by": {
-        "type": "String"
-      }
-    }
-  },
-  "lyricsTranslateByPartial": "Dịch bởi {by} · dịch dở {done}/{total} dòng",
-  "@lyricsTranslateByPartial": {
-    "placeholders": {
-      "by": {
-        "type": "String"
-      },
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "lyricsTranslateRedoing": "Đang dịch lại, bản cũ vẫn hiện",
   "lyricsTranslateRetranslate": "Dịch lại",
   "lyricsTranslateSection": "Bản dịch",
   "lyricsTranslateSourceAuto": "Tự nhận",

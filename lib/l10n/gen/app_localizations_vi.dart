@@ -7882,19 +7882,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lyricsTranslateDisplayReplace => 'Thay dòng';
 
   @override
-  String lyricsTranslateBy(String by) {
-    return 'Dịch bởi $by';
-  }
-
-  @override
-  String lyricsTranslateByPartial(String by, int done, int total) {
-    return 'Dịch bởi $by · dịch dở $done/$total dòng';
-  }
-
-  @override
-  String get lyricsTranslateRedoing => 'Đang dịch lại, bản cũ vẫn hiện';
-
-  @override
   String get lyricsTranslateRetranslate => 'Dịch lại';
 
   @override
