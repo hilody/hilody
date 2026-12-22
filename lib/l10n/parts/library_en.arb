@@ -638,6 +638,30 @@
   "libraryInfoCodec": "Codec",
   "libraryInfoChannels": "Channels",
   "libraryInfoReplayGain": "ReplayGain",
+  "libraryInfoReplayGainTrack": "Track {gain} dB",
+  "@libraryInfoReplayGainTrack": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainAlbum": "Album {gain} dB",
+  "@libraryInfoReplayGainAlbum": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainR128": "{value} (R128)",
+  "@libraryInfoReplayGainR128": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoMusicFolder": "Music folder",
   "libraryInfoModified": "File modified",
   "libraryInfoAdded": "Added",

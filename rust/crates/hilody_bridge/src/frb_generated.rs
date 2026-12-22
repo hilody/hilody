@@ -41,7 +41,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -2022477789;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1764831985;
 
 // Section: executor
 
@@ -371,6 +371,35 @@ fn wire__crate__api__tags__detect_title_languages_impl(
         },
     )
 }
+fn wire__crate__api__text__dictionary_format_version_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "dictionary_format_version",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::text::dictionary_format_version())?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 fn wire__crate__api__covers__extract_covers_batch_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -479,6 +508,39 @@ fn wire__crate__api__native_info__init_app_impl(
                     let output_ok = Ok::<_, ()>({
                         crate::api::native_info::init_app();
                     })?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__text__load_ja_dictionary_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "load_ja_dictionary",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::error::NativeError>((move || {
+                    let output_ok = crate::api::text::load_ja_dictionary(api_path)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -769,6 +831,39 @@ let api_stream = decode_DartFn_Inputs_plugin_stream_call_Output_plugin_stream_re
                          let output_ok = Ok::<_, ()>(crate::api::plugin_stream::run_plugin_stream_script(api_request, api_options, api_fetch, api_stream).await)?;   std::result::Result::Ok(output_ok)
                     })().await)
                 } })
+}
+fn wire__crate__api__text__unload_text_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "unload_text",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_lang = <crate::api::text::TextLangDto>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, crate::api::error::NativeError>((move || {
+                    let output_ok = crate::api::text::unload_text(api_lang)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
 }
 fn wire__crate__api__text__verify_catalog_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
@@ -1157,6 +1252,13 @@ impl SseDecode for crate::api::lyrics::EmbeddedLyricsDto {
     }
 }
 
+impl SseDecode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_f64::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1402,6 +1504,7 @@ impl SseDecode for crate::api::error::NativeErrorKind {
             6 => crate::api::error::NativeErrorKind::Cancelled,
             7 => crate::api::error::NativeErrorKind::Timeout,
             8 => crate::api::error::NativeErrorKind::Panic,
+            9 => crate::api::error::NativeErrorKind::DictCrashed,
             _ => unreachable!("Invalid variant for NativeErrorKind: {}", inner),
         };
     }
@@ -1460,6 +1563,17 @@ impl SseDecode for Option<crate::api::lyrics::EmbeddedLyricsDto> {
             return Some(<crate::api::lyrics::EmbeddedLyricsDto>::sse_decode(
                 deserializer,
             ));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<f64>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -1556,6 +1670,19 @@ impl SseDecode for Option<crate::api::plugin_runtime::PluginScriptProblem> {
             return Some(
                 <crate::api::plugin_runtime::PluginScriptProblem>::sse_decode(deserializer),
             );
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<crate::api::tags::ReplayGainKindDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::api::tags::ReplayGainKindDto>::sse_decode(
+                deserializer,
+            ));
         } else {
             return None;
         }
@@ -1881,6 +2008,19 @@ impl SseDecode for crate::api::plugin_stream::PluginStreamReply {
     }
 }
 
+impl SseDecode for crate::api::text::ReadingBatchDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_lines =
+            <Vec<Option<crate::api::text::LineReadingDto>>>::sse_decode(deserializer);
+        let mut var_usedDictionary = <bool>::sse_decode(deserializer);
+        return crate::api::text::ReadingBatchDto {
+            lines: var_lines,
+            used_dictionary: var_usedDictionary,
+        };
+    }
+}
+
 impl SseDecode for crate::api::text::ReadingSegmentDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -1903,6 +2043,18 @@ impl SseDecode for (String, String) {
         let mut var_field0 = <String>::sse_decode(deserializer);
         let mut var_field1 = <String>::sse_decode(deserializer);
         return (var_field0, var_field1);
+    }
+}
+
+impl SseDecode for crate::api::tags::ReplayGainKindDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => crate::api::tags::ReplayGainKindDto::Rg,
+            1 => crate::api::tags::ReplayGainKindDto::R128,
+            _ => unreachable!("Invalid variant for ReplayGainKindDto: {}", inner),
+        };
     }
 }
 
@@ -1963,6 +2115,14 @@ impl SseDecode for crate::api::tags::TagFieldsDto {
         let mut var_compilation = <Option<bool>>::sse_decode(deserializer);
         let mut var_releaseTypes = <Vec<String>>::sse_decode(deserializer);
         let mut var_mbAlbumId = <Option<String>>::sse_decode(deserializer);
+        let mut var_rgTrackGain = <Option<f64>>::sse_decode(deserializer);
+        let mut var_rgTrackKind =
+            <Option<crate::api::tags::ReplayGainKindDto>>::sse_decode(deserializer);
+        let mut var_rgTrackPeak = <Option<f64>>::sse_decode(deserializer);
+        let mut var_rgAlbumGain = <Option<f64>>::sse_decode(deserializer);
+        let mut var_rgAlbumKind =
+            <Option<crate::api::tags::ReplayGainKindDto>>::sse_decode(deserializer);
+        let mut var_rgAlbumPeak = <Option<f64>>::sse_decode(deserializer);
         return crate::api::tags::TagFieldsDto {
             title: var_title,
             artists: var_artists,
@@ -1992,6 +2152,12 @@ impl SseDecode for crate::api::tags::TagFieldsDto {
             compilation: var_compilation,
             release_types: var_releaseTypes,
             mb_album_id: var_mbAlbumId,
+            rg_track_gain: var_rgTrackGain,
+            rg_track_kind: var_rgTrackKind,
+            rg_track_peak: var_rgTrackPeak,
+            rg_album_gain: var_rgAlbumGain,
+            rg_album_kind: var_rgAlbumKind,
+            rg_album_peak: var_rgAlbumPeak,
         };
     }
 }
@@ -2085,33 +2251,35 @@ fn pde_ffi_dispatcher_primary_impl(
         ),
         8 => wire__crate__api__covers__cover_colors_for_impl(port, ptr, rust_vec_len, data_len),
         9 => wire__crate__api__tags__detect_title_languages_impl(port, ptr, rust_vec_len, data_len),
-        10 => {
+        11 => {
             wire__crate__api__covers__extract_covers_batch_impl(port, ptr, rust_vec_len, data_len)
         }
-        11 => wire__crate__api__covers__import_cover_file_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__native_info__init_app_impl(port, ptr, rust_vec_len, data_len),
-        15 => {
+        12 => wire__crate__api__covers__import_cover_file_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__native_info__init_app_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__text__load_ja_dictionary_impl(port, ptr, rust_vec_len, data_len),
+        17 => {
             wire__crate__api__covers__prepare_cover_preview_impl(port, ptr, rust_vec_len, data_len)
         }
-        16 => {
+        18 => {
             wire__crate__api__lyrics__read_embedded_lyrics_impl(port, ptr, rust_vec_len, data_len)
         }
-        17 => wire__crate__api__tags__read_tags_batch_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__text__romanize_lines_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__plugin_runtime__run_plugin_script_impl(
+        19 => wire__crate__api__tags__read_tags_batch_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__text__romanize_lines_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__plugin_runtime__run_plugin_script_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        21 => wire__crate__api__plugin_stream__run_plugin_stream_script_impl(
+        23 => wire__crate__api__plugin_stream__run_plugin_stream_script_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        22 => wire__crate__api__text__verify_catalog_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__waveform__waveform_levels_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__text__unload_text_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__text__verify_catalog_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__waveform__waveform_levels_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2130,9 +2298,10 @@ fn pde_ffi_dispatcher_sync_impl(
         4 => wire__crate__api__waveform__WaveformJob_new_impl(ptr, rust_vec_len, data_len),
         5 => wire__crate__api__plugin_runtime__begin_plugin_job_impl(ptr, rust_vec_len, data_len),
         6 => wire__crate__api__plugin_runtime__cancel_plugin_job_impl(ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__native_info__native_versions_impl(ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__plugin_stream__plugin_job_events_impl(ptr, rust_vec_len, data_len),
-        18 => {
+        10 => wire__crate__api__text__dictionary_format_version_impl(ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__native_info__native_versions_impl(ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__plugin_stream__plugin_job_events_impl(ptr, rust_vec_len, data_len),
+        20 => {
             wire__crate__api__plugin_runtime__reset_plugin_runtime_impl(ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -2429,6 +2598,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::error::NativeErrorKind {
             Self::Cancelled => 6.into_dart(),
             Self::Timeout => 7.into_dart(),
             Self::Panic => 8.into_dart(),
+            Self::DictCrashed => 9.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -2842,6 +3012,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::plugin_stream::PluginStreamRe
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::text::ReadingBatchDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.lines.into_into_dart().into_dart(),
+            self.used_dictionary.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::text::ReadingBatchDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::text::ReadingBatchDto>
+    for crate::api::text::ReadingBatchDto
+{
+    fn into_into_dart(self) -> crate::api::text::ReadingBatchDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::text::ReadingSegmentDto {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -2861,6 +3052,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::text::ReadingSegmentDto>
     for crate::api::text::ReadingSegmentDto
 {
     fn into_into_dart(self) -> crate::api::text::ReadingSegmentDto {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::tags::ReplayGainKindDto {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self {
+            Self::Rg => 0.into_dart(),
+            Self::R128 => 1.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::tags::ReplayGainKindDto
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::tags::ReplayGainKindDto>
+    for crate::api::tags::ReplayGainKindDto
+{
+    fn into_into_dart(self) -> crate::api::tags::ReplayGainKindDto {
         self
     }
 }
@@ -2936,6 +3148,12 @@ impl flutter_rust_bridge::IntoDart for crate::api::tags::TagFieldsDto {
             self.compilation.into_into_dart().into_dart(),
             self.release_types.into_into_dart().into_dart(),
             self.mb_album_id.into_into_dart().into_dart(),
+            self.rg_track_gain.into_into_dart().into_dart(),
+            self.rg_track_kind.into_into_dart().into_dart(),
+            self.rg_track_peak.into_into_dart().into_dart(),
+            self.rg_album_gain.into_into_dart().into_dart(),
+            self.rg_album_kind.into_into_dart().into_dart(),
+            self.rg_album_peak.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3174,6 +3392,13 @@ impl SseEncode for crate::api::lyrics::EmbeddedLyricsDto {
     }
 }
 
+impl SseEncode for f64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_f64::<NativeEndian>(self).unwrap();
+    }
+}
+
 impl SseEncode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3370,6 +3595,7 @@ impl SseEncode for crate::api::error::NativeErrorKind {
                 crate::api::error::NativeErrorKind::Cancelled => 6,
                 crate::api::error::NativeErrorKind::Timeout => 7,
                 crate::api::error::NativeErrorKind::Panic => 8,
+                crate::api::error::NativeErrorKind::DictCrashed => 9,
                 _ => {
                     unimplemented!("");
                 }
@@ -3425,6 +3651,16 @@ impl SseEncode for Option<crate::api::lyrics::EmbeddedLyricsDto> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::lyrics::EmbeddedLyricsDto>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<f64> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <f64>::sse_encode(value, serializer);
         }
     }
 }
@@ -3505,6 +3741,16 @@ impl SseEncode for Option<crate::api::plugin_runtime::PluginScriptProblem> {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <crate::api::plugin_runtime::PluginScriptProblem>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<crate::api::tags::ReplayGainKindDto> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::api::tags::ReplayGainKindDto>::sse_encode(value, serializer);
         }
     }
 }
@@ -3764,6 +4010,14 @@ impl SseEncode for crate::api::plugin_stream::PluginStreamReply {
     }
 }
 
+impl SseEncode for crate::api::text::ReadingBatchDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Vec<Option<crate::api::text::LineReadingDto>>>::sse_encode(self.lines, serializer);
+        <bool>::sse_encode(self.used_dictionary, serializer);
+    }
+}
+
 impl SseEncode for crate::api::text::ReadingSegmentDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3779,6 +4033,22 @@ impl SseEncode for (String, String) {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.0, serializer);
         <String>::sse_encode(self.1, serializer);
+    }
+}
+
+impl SseEncode for crate::api::tags::ReplayGainKindDto {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                crate::api::tags::ReplayGainKindDto::Rg => 0,
+                crate::api::tags::ReplayGainKindDto::R128 => 1,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
     }
 }
 
@@ -3830,6 +4100,12 @@ impl SseEncode for crate::api::tags::TagFieldsDto {
         <Option<bool>>::sse_encode(self.compilation, serializer);
         <Vec<String>>::sse_encode(self.release_types, serializer);
         <Option<String>>::sse_encode(self.mb_album_id, serializer);
+        <Option<f64>>::sse_encode(self.rg_track_gain, serializer);
+        <Option<crate::api::tags::ReplayGainKindDto>>::sse_encode(self.rg_track_kind, serializer);
+        <Option<f64>>::sse_encode(self.rg_track_peak, serializer);
+        <Option<f64>>::sse_encode(self.rg_album_gain, serializer);
+        <Option<crate::api::tags::ReplayGainKindDto>>::sse_encode(self.rg_album_kind, serializer);
+        <Option<f64>>::sse_encode(self.rg_album_peak, serializer);
     }
 }
 

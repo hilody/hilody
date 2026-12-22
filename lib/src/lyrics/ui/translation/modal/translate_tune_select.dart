@@ -148,21 +148,13 @@ class _TuneSearchFieldState extends State<TuneSearchField> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      KSpace.x4,
-      KSpace.x1,
-      KSpace.x4,
-      KSpace.x2,
-    ),
-    child: KFilterField(
-      controller: _controller,
-      hint: widget.hint,
-      persistent: true,
-      autofocus: false,
-      onChanged: widget.onChanged,
-      onClose: () {},
-    ),
+  Widget build(BuildContext context) => KFilterField(
+    controller: _controller,
+    hint: widget.hint,
+    persistent: true,
+    autofocus: false,
+    onChanged: widget.onChanged,
+    onClose: () {},
   );
 }
 

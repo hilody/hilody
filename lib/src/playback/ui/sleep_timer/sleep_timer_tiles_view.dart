@@ -44,6 +44,14 @@ class SleepTimerTilesView extends ConsumerWidget {
     final l10n = texts.l10n;
     final running = ref.watch(sleepTimerProvider.select((s) => s.active));
     final desktop = FormFactor.of(context) == FormFactor.desktop;
+    final showRunning = running && !closing;
+    // Match the text after the timer icon or the back arrow.
+    final captionStart = onBack == null
+        ? KSpace.x4 + KSpace.x2 * 3 + KIconSize.md
+        : (desktop ? KSpace.x2 : KSpace.x3) +
+              KSpace.x3 +
+              KIconSize.md +
+              KSpace.x2;
     // Action rows span the whole sheet (they keep their own gutter), so only
     // the other content is padded. Bottom padding keeps the last row clear of
     // the card edge in the dialog form and adds breathing room in the sheet.
@@ -65,14 +73,23 @@ class SleepTimerTilesView extends ConsumerWidget {
               )
             else
               _Gutter(SleepTimerHeader(title: l10n.playbackSleepTimer)),
-            _Gutter(SleepTimerCaption(l10n.sleepTimerHint)),
-            if (running && !closing) ...[
-              const SizedBox(height: KSpace.x3),
+            Padding(
+              padding: EdgeInsetsDirectional.only(
+                start: captionStart,
+                end: KSpace.x4,
+                // The mobile back header includes its bottom gap.
+                top: onBack != null && !desktop ? 0 : KSpace.x2,
+              ),
+              child: SleepTimerCaption(l10n.sleepTimerHint),
+            ),
+            if (showRunning) ...[
+              const KGap(KSpace.x2),
               Focus(
                 focusNode: focus.runningCard,
                 child: _RunningCard(onTap: onRunning),
               ),
             ],
+            if (showRunning) const KGap(KSpace.x2),
             _Gutter(SleepTimerSection(l10n.sleepTimerSectionDuration)),
             _Gutter(
               SleepTimerClockBuilder(
@@ -103,6 +120,7 @@ class SleepTimerTilesView extends ConsumerWidget {
                 ),
               ),
             ),
+            const KGap(KSpace.x2),
             _Gutter(SleepTimerSection(l10n.sleepTimerSectionTracks)),
             _EndOfTrackRow(onStart: onStart),
             _EndOfAlbumRow(onStart: onStart),

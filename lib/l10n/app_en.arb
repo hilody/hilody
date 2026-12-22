@@ -1468,6 +1468,30 @@
   "libraryInfoCodec": "Codec",
   "libraryInfoChannels": "Channels",
   "libraryInfoReplayGain": "ReplayGain",
+  "libraryInfoReplayGainTrack": "Track {gain} dB",
+  "@libraryInfoReplayGainTrack": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainAlbum": "Album {gain} dB",
+  "@libraryInfoReplayGainAlbum": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainR128": "{value} (R128)",
+  "@libraryInfoReplayGainR128": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoMusicFolder": "Music folder",
   "libraryInfoModified": "File modified",
   "libraryInfoAdded": "Added",
@@ -2719,6 +2743,9 @@
     }
   },
   "playlistM3uExportFailed": "Couldn't save the file.",
+  "playlistDiscardTitle": "Discard selection?",
+  "playlistDiscardKeep": "Keep choosing",
+  "playlistDiscardConfirm": "Discard",
   "plScreensFavoritesLine": "Songs you tapped",
   "plScreensFavoritesLineSemantics": "Songs you liked",
   "plScreensDeleted": "Deleted “{name}”",
@@ -6154,6 +6181,9 @@
   "lyricsReadingClearDesc": "On-device and plugin transliterations for lyrics you opened. On-device transliterations regenerate when you open the lyrics.",
   "lyricsReadingClearTitle": "Clear transliterations?",
   "lyricsReadingClearMessage": "Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.",
+  "lyricsDiscardTitle": "Discard search results?",
+  "lyricsDiscardKeep": "Stay",
+  "lyricsDiscardConfirm": "Discard",
   "pluginsStoreTitle": "Plugin store",
   "pluginsFilterTooltip": "Filter",
   "pluginsFilterDiffersLabel": "differs from default",

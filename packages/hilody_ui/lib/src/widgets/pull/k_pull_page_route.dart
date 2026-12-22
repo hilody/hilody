@@ -48,11 +48,12 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
     CurveTween(curve: KMotion.dialogCurve),
   );
   late final FlutterView _view;
-  late final _metrics = _MetricsObserver(_didChangeMetrics);
+  late final _metrics = KModalMetricsObserver(_didChangeMetrics);
   late Size _lastSize;
   int? _pointer;
   KPullDrag? _drag;
   bool _popped = false;
+  bool _vanished = false;
   double _popDpPerSecond = 0;
 
   Size get _windowSize => _view.physicalSize / _view.devicePixelRatio;
@@ -62,6 +63,9 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
 
   @override
   bool get isDesktopDialogSurface => controller != null && !_isPage;
+
+  @override
+  bool get vanished => _vanished;
 
   @override
   bool get opaque => _isPage && !_pull.dragging;
@@ -194,7 +198,7 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
   void didComplete(T? result) {
     // removeRoute skips didPop and has no reverse transition.
     if (!_popped && controller != null) {
-      _popped = true;
+      _popped = _vanished = true;
       _interrupt();
       controller!.value = 0;
     }
@@ -330,13 +334,4 @@ class KPullPageRoute<T> extends PopupRoute<T> with KDesktopDialogStackMixin<T> {
       ],
     );
   }
-}
-
-// TransitionRoute and WidgetsBindingObserver have incompatible back gestures.
-class _MetricsObserver with WidgetsBindingObserver {
-  _MetricsObserver(this.onChange);
-  final VoidCallback onChange;
-
-  @override
-  void didChangeMetrics() => onChange();
 }

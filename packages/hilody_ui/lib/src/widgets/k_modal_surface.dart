@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show FlutterView;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,8 @@ import 'k_busy_modal_scope.dart';
 import 'k_dialog_stack.dart';
 import 'k_modal_esc_scope.dart';
 import 'k_row_edges.dart';
+import 'k_sheet_drag.dart';
+import 'k_sheet_extent.dart';
 import 'k_sheet_grip.dart';
 import 'k_sheet_stack.dart';
 
@@ -21,14 +24,15 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
     with KDesktopDialogStackMixin<T> {
   KStackedDialogRoute({
     required ColorScheme scheme,
-    required bool initialDesktop,
+    required FlutterView view,
     required bool reduceMotion,
     required CapturedThemes capturedThemes,
     required WidgetBuilder builder,
     required String barrierLabel,
     ValueListenable<bool>? busy,
   }) : _scheme = scheme,
-       _desktopSurface = initialDesktop,
+       _view = view,
+       _desktopSurface = _isDesktop(view),
        super(
          barrierDismissible: true,
          barrierLabel: barrierLabel,
@@ -39,32 +43,39 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
          },
          pageBuilder: (context, _, _) {
            final route = ModalRoute.of(context)! as KStackedDialogRoute<T>;
-           return Builder(
-             builder: (context) {
-               route._syncDesktop(FormFactor.of(context) == FormFactor.desktop);
-               Widget body = KModalEscScope(child: Builder(builder: builder));
-               if (busy != null) {
-                 body = KBusyModalScope(busy: busy, child: body);
-               }
-               return KDesktopDialogRecedeHost(
-                 route: route,
-                 child: SafeArea(child: capturedThemes.wrap(body)),
-               );
-             },
+           Widget body = KModalEscScope(child: Builder(builder: builder));
+           if (busy != null) {
+             body = KBusyModalScope(busy: busy, child: body);
+           }
+           return KDesktopDialogRecedeHost(
+             route: route,
+             child: SafeArea(child: capturedThemes.wrap(body)),
            );
          },
        );
 
   final ColorScheme _scheme;
+  final FlutterView _view;
+  late final _metrics = KModalMetricsObserver(_didChangeMetrics);
   bool _desktopSurface;
   KStackedSheetRoute<dynamic>? _prevMobileSheet;
 
-  void _syncDesktop(bool value) {
-    if (_desktopSurface == value) return;
-    _desktopSurface = value;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      notifyDesktopDialogSurfaceChanged();
-    });
+  static bool _isDesktop(FlutterView view) =>
+      FormFactor.fromWidth(view.physicalSize.width / view.devicePixelRatio) ==
+      FormFactor.desktop;
+
+  @override
+  void install() {
+    super.install();
+    WidgetsBinding.instance.addObserver(_metrics);
+  }
+
+  // Both barriers must agree on the owner before either builds after resize.
+  void _didChangeMetrics() {
+    final desktop = _isDesktop(_view);
+    if (_desktopSurface == desktop) return;
+    _desktopSurface = desktop;
+    notifyDesktopDialogSurfaceChanged();
   }
 
   @override
@@ -105,6 +116,7 @@ class KStackedDialogRoute<T> extends RawDialogRoute<T>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(_metrics);
     _prevMobileSheet = null;
     handleDialogDispose();
     super.dispose();
@@ -157,12 +169,11 @@ Future<T?> kShowDialogRoute<T>(
 }) {
   final reduce = MediaQuery.disableAnimationsOf(context);
   final scheme = Theme.of(context).colorScheme;
-  final desktop = FormFactor.of(context) == FormFactor.desktop;
   final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
   final themes = InheritedTheme.capture(from: context, to: navigator.context);
   final route = KStackedDialogRoute<T>(
     scheme: scheme,
-    initialDesktop: desktop,
+    view: View.of(context),
     reduceMotion: reduce,
     capturedThemes: themes,
     builder: builder,
@@ -269,20 +280,15 @@ Future<T?> kShowDialogCard<T>(
 /// bleed ([KRowEdges.fullBleed]), light scrim ([KModalScrim.light]), capped
 /// horizontally at [KLayout.sheet] and centred on wider screens.
 ///
-/// The sheet may use at most [maxHeightFraction] of the live window height,
-/// less while the keyboard is up (the box shrinks with the keyboard; with no
-/// text field it changes nothing), and fills that height when [fixedHeight].
-/// [bottomGap] sits under the content, above the keyboard and the system bottom
-/// inset (the keyboard covers that inset, so the two never add up).
-/// [keyboardAware] false leaves the sheet as it is while the keyboard is up (no
-/// shrinking); it still caps height at [maxHeightFraction] and pads the bottom
-/// by the largest system bottom inset plus [bottomGap].
-/// Internal to hilody_ui (not exported).
+/// Only a fixed sheet fills [maxHeightFraction]. Other sheets fit their
+/// content or open at a stop chosen by [KSheetExtent].
+/// [bottomGap] clears system insets and, if [keyboardAware], the keyboard.
 Future<T?> kShowBottomSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
-  required double maxHeightFraction,
+  double maxHeightFraction = .85,
   bool fixedHeight = false,
+  bool keepHeight = false,
   bool draggable = true,
   double bottomGap = KSpace.x2,
   bool useRootNavigator = true,
@@ -309,7 +315,6 @@ Future<T?> kShowBottomSheet<T>(
     sheetAnimationStyle: KMotion.routeAnimationStyle(context),
     isScrollControlled: true,
     useSafeArea: true,
-    enableDrag: draggable,
     backgroundColor: KModal.sheetSurface(scheme),
     shape: KModal.sheetShape,
     constraints: const BoxConstraints(maxWidth: KLayout.sheet),
@@ -320,6 +325,7 @@ Future<T?> kShowBottomSheet<T>(
           builder: builder,
           maxHeightFraction: maxHeightFraction,
           fixedHeight: fixedHeight,
+          keepHeight: keepHeight,
           draggable: draggable,
           bottomGap: bottomGap,
           keyboardAware: keyboardAware,
@@ -337,8 +343,9 @@ Future<T?> kShowBottomSheet<T>(
 Widget kBuildBottomSheetContent(
   BuildContext context, {
   required WidgetBuilder builder,
-  required double maxHeightFraction,
+  double maxHeightFraction = .85,
   required bool fixedHeight,
+  bool keepHeight = false,
   required bool draggable,
   required double bottomGap,
   required bool keyboardAware,
@@ -349,70 +356,60 @@ Widget kBuildBottomSheetContent(
   final maxHeight = stackedCap == null
       ? fractionCap
       : math.min(fractionCap, stackedCap);
-  // The keyboard shrinks the room the content may use.
-  if (!keyboardAware) {
-    // The route's safe area leaves the bottom alone: the last row must
-    // clear the system navigation area. Gesture navigation reports it
-    // differently per phone (padding, view padding or gesture insets,
-    // and MIUI full-screen gestures report none at all), so take the
-    // largest and keep [bottomGap] as the floor.
-    final media = MediaQuery.of(context);
-    final system = math.max(
-      media.padding.bottom,
-      math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
-    );
-    final bottom = system + bottomGap;
-    return KRowEdgesScope(
-      edges: KRowEdges.fullBleed,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: Padding(
-          padding: EdgeInsets.only(bottom: bottom),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  final media = MediaQuery.of(context);
+  final keyboard = keyboardAware ? media.viewInsets.bottom : 0.0;
+  // Gesture navigation may report a larger inset than the system padding.
+  final system = keyboardAware
+      ? media.padding.bottom
+      : math.max(
+          media.padding.bottom,
+          math.max(media.viewPadding.bottom, media.systemGestureInsets.bottom),
+        );
+  final grip = KSheetGrip(dismissible: draggable);
+  final body = _withoutBottomInset(context, builder);
+  final content = Padding(
+    padding: EdgeInsets.only(bottom: keyboard + system + bottomGap),
+    // A loose Flexible discards the minimum height. Pass the floor
+    // through to the body so pages can keep the footer at the bottom.
+    child: keepHeight && !fixedHeight
+        ? Stack(
+            fit: StackFit.passthrough,
             children: [
-              KSheetGrip(dismissible: draggable),
-              Flexible(child: _withoutBottomInset(context, builder)),
+              Positioned(top: 0, left: 0, right: 0, child: grip),
+              Padding(
+                padding: const EdgeInsets.only(top: KSheetGrip.height),
+                child: SizedBox(width: double.infinity, child: body),
+              ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-  final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-  // The route's safe area leaves the bottom alone, so the content clears
-  // the system navigation area here. Zero while the keyboard covers it.
-  final system = MediaQuery.paddingOf(context).bottom;
-  final paddingBottom = keyboard + system + bottomGap;
-  final available = math.max(
-    0.0,
-    math.min(maxHeight, windowHeight) - paddingBottom,
-  );
-  return KRowEdgesScope(
-    edges: KRowEdges.fullBleed,
-    child: ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Padding(
-        padding: EdgeInsets.only(bottom: paddingBottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: available,
-            minHeight: fixedHeight ? available : 0,
-          ),
-          child: Column(
+          )
+        : Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              KSheetGrip(dismissible: draggable),
+              grip,
               Flexible(
                 fit: fixedHeight ? FlexFit.tight : FlexFit.loose,
-                child: _withoutBottomInset(context, builder),
+                child: body,
               ),
             ],
           ),
-        ),
-      ),
+  );
+  return KSheetDrag(
+    enabled: draggable,
+    child: KRowEdgesScope(
+      edges: KRowEdges.fullBleed,
+      child: fixedHeight
+          ? ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: content,
+            )
+          : KSheetExtent(
+              ceiling: stackedCap,
+              keepHeight: keepHeight,
+              keyboard: keyboard,
+              draggable: draggable,
+              child: content,
+            ),
     ),
   );
 }

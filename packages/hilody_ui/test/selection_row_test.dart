@@ -87,9 +87,39 @@ void main() {
       tester.getTopLeft(find.text('One')).dx,
       tester.getTopLeft(find.text('Two')).dx,
     );
+    expect(tester.getSize(find.byType(SelectionRow).first).height, 48);
+  });
+
+  testWidgets('mobile: only single-line text choices use the 48 dp minimum', (
+    tester,
+  ) async {
+    useWindow(tester, const Size(400, 800));
+    const choices = Column(
+      children: [
+        SelectionRow(title: Text('One'), selected: false, multi: true),
+        SelectionRow(
+          title: Text('Two'),
+          selected: false,
+          leading: Icon(KIcons.add),
+        ),
+        SelectionRow(
+          title: Text('Three'),
+          selected: false,
+          subtitle: Text('Detail'),
+        ),
+      ],
+    );
+    await tester.pumpWidget(host(choices));
+    double height(int i) =>
+        tester.getRect(find.byType(SelectionRow).at(i)).height;
+    expect(height(0), 48);
+    expect(height(1), 56);
+    expect(height(2), greaterThanOrEqualTo(56));
+    await tester.pumpWidget(host(choices, textScale: 2));
+    expect(height(0), greaterThan(48));
     expect(
-      tester.getSize(find.byType(SelectionRow).first).height,
-      greaterThanOrEqualTo(56),
+      height(0),
+      greaterThanOrEqualTo(tester.getRect(find.text('One')).height + 16),
     );
   });
 

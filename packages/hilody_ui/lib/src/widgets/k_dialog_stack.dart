@@ -33,6 +33,9 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   Animation<double>? _listenedDialogReplacement;
   Animation<double>? _listenedDialogPrev;
   bool _lastLiveHasDialogBelow = false;
+  // Set when the route below left with this one: the next one down does not
+  // tell what is behind this card.
+  bool _backdropLeft = false;
   bool _dialogDisposed = false;
 
   final _DialogSignal _dialogVisualChange = _DialogSignal();
@@ -45,30 +48,36 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   /// (false for mobile bottom sheets and full-screen overlay pages).
   bool get isDesktopDialogSurface;
 
+  // A picker opened as a dialog keeps its card when the window narrows.
+  bool get ownsDialogCard =>
+      isDesktopDialogSurface || this is RawDialogRoute<dynamic>;
+
+  /// True once this route was taken away without an exit animation: its scrim
+  /// is gone at once, so a modal still closing above it takes the scrim back.
+  bool get vanished => false;
+
   bool get _isSelfLeaving {
     final status = animation?.status;
     return status == AnimationStatus.reverse ||
         status == AnimationStatus.dismissed;
   }
 
-  bool get _liveHasDesktopDialogBelow {
+  // Null once the route below is gone or on its way out.
+  bool? get _liveHasDesktopDialogBelow {
     final prev = _prevBackdrop;
-    if (prev == null || !prev.isActive) return false;
-    final hasSurface =
-        (prev is KDesktopDialogStackMixin<dynamic> &&
-            prev.isDesktopDialogSurface) ||
-        prev is KModalSheetSurface;
-    if (!hasSurface) return false;
+    if (prev == null || !prev.isActive) return null;
     final status = prev.animation?.status;
-    return status != AnimationStatus.reverse &&
-        status != AnimationStatus.dismissed;
+    if (status == AnimationStatus.reverse ||
+        status == AnimationStatus.dismissed) {
+      return null;
+    }
+    return (prev is KDesktopDialogStackMixin<dynamic> && prev.ownsDialogCard) ||
+        prev is KModalSheetSurface;
   }
 
   static bool _isModalOverlayChild(Route<dynamic>? route) {
     if (route is KDesktopDialogStackMixin<dynamic>) {
-      return route.isDesktopDialogSurface ||
-          route is KModalSheetSurface ||
-          route is RawDialogRoute<dynamic>;
+      return route.ownsDialogCard || route is KModalSheetSurface;
     }
     return route is KModalSheetSurface;
   }
@@ -77,25 +86,28 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   /// below this route, so this route must use a transparent barrier
   /// ([KModalScrim.none]) to avoid stacking a second dark scrim.
   ///
-  /// Once this route begins reversing, it keeps the barrier state it had
-  /// before leaving so simultaneous child+parent dismissal never doubles the
-  /// scrim mid-exit, while a surviving child still promotes to own the scrim
-  /// when its parent alone is removed.
+  /// While both routes leave together this one keeps the barrier state it had,
+  /// so the scrim never doubles mid-exit. A surviving child still promotes to
+  /// own the scrim when its parent alone is removed, and a leaving child still
+  /// follows a surviving parent that changes shape on a resize.
   bool get hasDesktopDialogBelow {
-    if (_isSelfLeaving) return _lastLiveHasDialogBelow;
-    _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow;
+    final live = _liveHasDesktopDialogBelow;
+    if (_isSelfLeaving && (live == null || _backdropLeft)) {
+      return _lastLiveHasDialogBelow;
+    }
+    _lastLiveHasDialogBelow = live ?? false;
     return _lastLiveHasDialogBelow;
   }
 
   /// True while a stacked child desktop dialog covers this route.
   bool get isCoveredByDesktopDialog =>
-      isDesktopDialogSurface &&
+      ownsDialogCard &&
       (_nextDialog != null || _replacingDialog != null) &&
       !isCurrent;
 
   /// Progress in `[0, 1]` of the stacked child desktop dialog above this route.
   double get dialogRecedeProgress {
-    if (!isDesktopDialogSurface) return 0.0;
+    if (!ownsDialogCard) return 0.0;
     final rep = _replacingDialog;
     if (rep != null) {
       final p = (rep.animation?.value ?? 1.0).clamp(0.0, 1.0);
@@ -116,7 +128,8 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
     _dialogVisualChange.ping();
     _prevDialog?._dialogVisualChange.ping();
     final next = _nextDialog;
-    if (next is KDesktopDialogStackMixin<dynamic>) {
+    // A closed dialog stays in [_nextDialog] until the route above changes.
+    if (next is KDesktopDialogStackMixin<dynamic> && !next._dialogDisposed) {
       next._dialogVisualChange.ping();
     }
   }
@@ -193,6 +206,7 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
   /// Invoke from [ModalRoute.didChangePrevious].
   void handleDialogDidChangePrevious(Route<dynamic>? previousRoute) {
     if (_dialogDisposed) return;
+    final leaver = _prevBackdrop;
     _prevDialog = previousRoute is KDesktopDialogStackMixin<dynamic>
         ? previousRoute
         : null;
@@ -201,8 +215,14 @@ mixin KDesktopDialogStackMixin<T> on ModalRoute<T> {
             previousRoute is KModalSheetSurface)
         ? previousRoute as ModalRoute<dynamic>
         : null;
-    if (!_isSelfLeaving) {
-      _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow;
+    if (_isSelfLeaving) {
+      _backdropLeft = true;
+      if (leaver is KDesktopDialogStackMixin<dynamic> && leaver.vanished) {
+        // What it borrowed its own scrim from may still be there.
+        _lastLiveHasDialogBelow = leaver.hasDesktopDialogBelow;
+      }
+    } else {
+      _lastLiveHasDialogBelow = _liveHasDesktopDialogBelow ?? false;
     }
     _syncDialogListeners();
     _dialogVisualChange.ping();
@@ -458,4 +478,13 @@ class _KDesktopDialogRecedeHostState extends State<KDesktopDialogRecedeHost>
       ),
     );
   }
+}
+
+// TransitionRoute and WidgetsBindingObserver have incompatible back gestures.
+class KModalMetricsObserver with WidgetsBindingObserver {
+  KModalMetricsObserver(this.onChange);
+  final VoidCallback onChange;
+
+  @override
+  void didChangeMetrics() => onChange();
 }

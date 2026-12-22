@@ -23,6 +23,7 @@ class DetailsPatch {
     this.extraTags = const Value.absent(),
     required this.lrcLocator,
     required this.lrcRevision,
+    this.preserveLrc = false,
   });
 
   /// Absent leaves the stored comment alone (sidecar-only updates).
@@ -33,6 +34,10 @@ class DetailsPatch {
   final Value<String?> extraTags;
   final String? lrcLocator;
   final String? lrcRevision;
+
+  /// When true, leaves stored `lrc_locator` and `lrc_revision` untouched
+  /// (used when a write does not own sidecar metadata).
+  final bool preserveLrc;
 }
 
 /// One track row ready for the writer.
@@ -79,6 +84,7 @@ BuiltTrack buildTrackRow({
   LrcMatch? lrc,
   StoredTrackRow? stored,
   LibraryReadRules? readRules,
+  TagFields? overrideFields,
 }) {
   return buildSnapshotRow(
     sourceId: folder.sourceId,
@@ -93,10 +99,13 @@ BuiltTrack buildTrackRow({
     lrc: lrc,
     stored: stored,
     readRules: readRules,
+    tagsVersion: tagsPassVersion,
+    overrideFields: overrideFields,
   );
 }
 
 BuiltTrack buildSnapshotRow({
+  String? uid,
   required int sourceId,
   required String sourceUid,
   required String locator,
@@ -106,9 +115,14 @@ BuiltTrack buildSnapshotRow({
   required String? revision,
   required TagRead read,
   required int now,
+  required int tagsVersion,
   LrcMatch? lrc,
   StoredTrackRow? stored,
   LibraryReadRules? readRules,
+  TagFields? overrideFields,
+  bool preserveLrcOnDetails = false,
+  bool forceWriteDetails = false,
+  bool editedDescription = false,
 }) {
   final rules = readRules ?? LibraryReadRules.defaults;
   final splitRules = rules.artistSplit;
@@ -116,7 +130,7 @@ BuiltTrack buildSnapshotRow({
   if (error != null && error.transient && stored != null) {
     throw ArgumentError('a transient error on an existing row is not written');
   }
-  final f = error == null ? read.fields : null;
+  final f = overrideFields ?? (error == null ? read.fields : null);
   final transientNew = error != null && error.transient;
 
   final title = _blank(f?.title) ?? fileStemOf(locator);
@@ -175,7 +189,7 @@ BuiltTrack buildSnapshotRow({
   final resetCovers = stored == null || stored.revision != revision;
 
   final row = TracksCompanion(
-    uid: Value(trackUid(sourceUid, locator)),
+    uid: Value(uid ?? trackUid(sourceUid, locator)),
     sourceId: Value(sourceId),
     locator: Value(locator),
     relPath: Value(relPath),
@@ -226,7 +240,7 @@ BuiltTrack buildSnapshotRow({
     compilation: Value(f?.compilation),
     releaseType: Value(f == null ? null : normalizeReleaseType(f.releaseTypes)),
     mbAlbumId: Value(_blank(f?.mbAlbumId)),
-    tagsVersion: Value(transientNew ? 0 : tagsPassVersion),
+    tagsVersion: Value(transientNew ? 0 : tagsVersion),
     keysVersion: const Value(libraryKeysVersion),
     scanError: Value(error?.kind),
     coverScanVersion: resetCovers ? const Value(0) : const Value.absent(),
@@ -237,10 +251,18 @@ BuiltTrack buildSnapshotRow({
 
   final comment = _blank(f?.comment);
   final extraTags = encodeExtraTags(
+    editedDescription: editedDescription,
     releaseDate: f?.releaseDate,
     description: f?.description,
+    rgTrackGain: f?.rgTrackGain,
+    rgTrackKind: f?.rgTrackKind,
+    rgTrackPeak: f?.rgTrackPeak,
+    rgAlbumGain: f?.rgAlbumGain,
+    rgAlbumKind: f?.rgAlbumKind,
+    rgAlbumPeak: f?.rgAlbumPeak,
   );
   final writeDetails =
+      forceWriteDetails ||
       comment != null ||
       extraTags != null ||
       lrc != null ||
@@ -259,6 +281,7 @@ BuiltTrack buildSnapshotRow({
             extraTags: Value(extraTags),
             lrcLocator: lrc?.locator,
             lrcRevision: lrc?.revision,
+            preserveLrc: preserveLrcOnDetails,
           )
         : null,
   );

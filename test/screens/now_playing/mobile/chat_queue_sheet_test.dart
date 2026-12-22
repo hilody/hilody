@@ -67,6 +67,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       await settleIo(tester);
       expect(find.byType(QueuePanel), findsOneWidget);
+      expect(tester.getSize(find.byType(BottomSheet)).height, 873);
       expect(find.byType(StripCover), findsNothing);
       if (navigate) {
         await tester.tap(

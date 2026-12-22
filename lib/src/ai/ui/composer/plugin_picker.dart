@@ -41,15 +41,7 @@ Future<void> showPluginPicker(
     anchor: anchor,
     selected: current,
     title: Text(l10n.aiChatPluginPickerTitle),
-    header: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        KSpace.x4,
-        KSpace.x2,
-        KSpace.x4,
-        KSpace.x2,
-      ),
-      child: Text(l10n.aiChatPluginPickerCaption),
-    ),
+    header: Text(l10n.aiChatPluginPickerCaption),
     options: [
       for (final p in plugins)
         SelectionOption<String>(

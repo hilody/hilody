@@ -2,8 +2,8 @@
 #
 # - hilody_media: tags, covers, waveform (lofty, symphonia, image). No FFI.
 # - hilody_plugin_runtime: untrusted plugin JS (QuickJS). No FFI.
-# - hilody_text: lyrics transliteration (kana, Korean RR, and future Japanese/
-#   Chinese dictionary engines). No FFI, no unsafe.
+# - hilody_text: Japanese Hepburn and IPADIC ruby, Korean RR, and a future
+#   Chinese dictionary engine. No FFI, no unsafe.
 # - hilody_bridge: the only cdylib / staticlib and the only crate that knows
 #   flutter_rust_bridge. It depends on the crates above; they never depend on
 #   each other.
@@ -25,6 +25,10 @@ publish = false
 
 # Every third-party version lives here, pinned exactly with the reason.
 [workspace.dependencies]
+# Japanese segmentation. Pin the on-disk format, mmap unpacked IPADIC,
+# omit embedded data and the analysis filter stack (including bitflags 1).
+lindera = { version = "=7.4.2", default-features = false, features = ["mmap"] }
+
 # The generated Dart code must come from the same codegen version, so the
 # crate pins the exact version (see flutter_rust_bridge.yaml and pubspec.yaml).
 flutter_rust_bridge = "=2.13.0"

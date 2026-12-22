@@ -773,3 +773,42 @@ fn m4a_reads_cpil_compilation_flag() {
         assert_eq!(tags.compilation, expected, "cpil={raw}");
     }
 }
+
+#[test]
+fn replay_gain_fixtures_read_flac_mp3_opus_and_absent() {
+    use hilody_media::tags::ReplayGainKind;
+
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/tags_fixtures");
+
+    let flac = read(&dir.join("rg.flac")).expect("read rg.flac");
+    assert_eq!(flac.rg_track_gain, Some(-7.21));
+    assert_eq!(flac.rg_track_kind, Some(ReplayGainKind::Rg));
+    assert_eq!(flac.rg_track_peak, Some(0.988542));
+    assert_eq!(flac.rg_album_gain, Some(-6.83));
+    assert_eq!(flac.rg_album_kind, Some(ReplayGainKind::Rg));
+    assert_eq!(flac.rg_album_peak, Some(0.991234));
+
+    let mp3 = read(&dir.join("rg.mp3")).expect("read rg.mp3");
+    assert_eq!(mp3.rg_track_gain, Some(-7.21));
+    assert_eq!(mp3.rg_track_kind, Some(ReplayGainKind::Rg));
+    assert_eq!(mp3.rg_track_peak, Some(0.988542));
+    assert_eq!(mp3.rg_album_gain, Some(-6.83));
+    assert_eq!(mp3.rg_album_kind, Some(ReplayGainKind::Rg));
+    assert_eq!(mp3.rg_album_peak, Some(0.991234));
+
+    let opus = read(&dir.join("r128.opus")).expect("read r128.opus");
+    assert_eq!(opus.rg_track_gain, Some(-10.0));
+    assert_eq!(opus.rg_track_kind, Some(ReplayGainKind::R128));
+    assert_eq!(opus.rg_track_peak, None);
+    assert_eq!(opus.rg_album_gain, Some(-9.38));
+    assert_eq!(opus.rg_album_kind, Some(ReplayGainKind::R128));
+    assert_eq!(opus.rg_album_peak, None);
+
+    let none = read(&dir.join("no_rg.flac")).expect("read no_rg.flac");
+    assert_eq!(none.rg_track_gain, None);
+    assert_eq!(none.rg_track_kind, None);
+    assert_eq!(none.rg_track_peak, None);
+    assert_eq!(none.rg_album_gain, None);
+    assert_eq!(none.rg_album_kind, None);
+    assert_eq!(none.rg_album_peak, None);
+}

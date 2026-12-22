@@ -164,14 +164,10 @@ final _rawLyricsReadingProvider = FutureProvider.autoDispose
         if (cancel.isCancelled) return null;
         final queries = {for (final (_, query) in entry.value) query}
             .toList(growable: false);
-        final results = await romanizer.read(
-          queries,
-          entry.key,
-          cancel: cancel,
-        );
+        final batch = await romanizer.read(queries, entry.key, cancel: cancel);
         if (cancel.isCancelled) return null;
         for (final (original, query) in entry.value) {
-          final found = results[query] ?? results[original];
+          final found = batch.lines[query] ?? batch.lines[original];
           if (found != null && !found.isEmpty) {
             engineByLine[original] = found;
             usedEngine = true;

@@ -17,6 +17,7 @@ pub enum NativeErrorKind {
     Cancelled,
     Timeout,
     Panic,
+    DictCrashed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

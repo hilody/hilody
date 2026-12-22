@@ -29,7 +29,6 @@ class KMenuRoute extends KStackedSheetRoute<void>
            child: kBuildBottomSheetContent(
              context,
              builder: (_) => menu,
-             maxHeightFraction: 0.85,
              fixedHeight: false,
              draggable: true,
              // Keep the last row above the gesture area even on phones reporting no inset.
@@ -225,8 +224,6 @@ class KMenuSubSheetRoute extends KStackedSheetRoute<void> {
            child: kBuildBottomSheetContent(
              context,
              builder: builder,
-             // Stacked cap (window - topInset - 6 - 24) governs sub-sheets.
-             maxHeightFraction: 1,
              fixedHeight: false,
              draggable: true,
              bottomGap: KSpace.x6,

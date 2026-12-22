@@ -5,6 +5,14 @@ import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  double contrast(Color a, Color b) {
+    final x = a.computeLuminance();
+    final y = b.computeLuminance();
+    final hi = x > y ? x : y;
+    final lo = x > y ? y : x;
+    return (hi + .05) / (lo + .05);
+  }
+
   test('fill is white 5 % on dark and black 4.5 % on light', () {
     expect(
       KRowColors.fill(Brightness.dark),
@@ -69,5 +77,32 @@ void main() {
         );
       }
     });
+  });
+
+  test('disabled title and subtitle meet their separate contrast floors', () {
+    for (final brightness in Brightness.values) {
+      final scheme = ColorScheme.fromSeed(
+        seedColor: const Color(0xFF3366CC),
+        brightness: brightness,
+      );
+      for (final (surface, selected) in [
+        (scheme.surfaceContainerLow, false),
+        (scheme.surfaceContainerHigh, false),
+        (scheme.surfaceContainerLowest, false),
+        (KRowColors.selected(scheme, brightness), true),
+      ]) {
+        final title = contrast(
+          KRowColors.disabledTitle(scheme, brightness, selected: selected),
+          surface,
+        );
+        final subtitle = contrast(
+          KRowColors.disabledSubtitle(scheme, brightness, selected: selected),
+          surface,
+        );
+        expect(title, greaterThanOrEqualTo(4.5));
+        expect(subtitle, greaterThanOrEqualTo(3));
+        expect(title / subtitle, greaterThanOrEqualTo(1.25));
+      }
+    }
   });
 }

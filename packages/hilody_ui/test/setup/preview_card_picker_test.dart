@@ -87,6 +87,11 @@ void main() {
     expect(find.byType(KSeekStyleCard), findsNWidgets(2));
     final a = tester.getRect(find.byType(KSeekStyleCard).first);
     final b = tester.getRect(find.byType(KSeekStyleCard).last);
+    final title = tester.getRect(find.text('Kiểu số thứ tự'));
+    final caption = tester.getRect(find.text('Chọn cách hiện số.'));
+    expect(caption.left, title.left);
+    expect(caption.top - title.bottom, 8);
+    expect(a.top - caption.bottom, 8);
     expect(b.top, greaterThan(a.bottom), reason: 'one card per row');
     expect(a.width, b.width);
     expect(a.left, b.left);

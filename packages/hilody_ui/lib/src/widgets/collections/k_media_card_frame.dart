@@ -6,7 +6,7 @@ import '../../tokens/k_shape.dart';
 import '../k_check_mark.dart';
 import '../k_icon_button_colors.dart';
 
-/// Frame of a `KMediaCard`: dim fade, hover and focus tracking, background
+/// Frame of a `KMediaCard`: hover and focus tracking, background
 /// material, gradient, text and icon colours, the focus ring and the tap ink.
 /// Package-private: not exported from the library.
 ///
@@ -24,7 +24,6 @@ class KMediaCardFrame extends StatefulWidget {
     required this.ink,
     required this.soft,
     required this.radius,
-    required this.dimmed,
     required this.onTap,
     required this.onLongPress,
     required this.builder,
@@ -38,7 +37,6 @@ class KMediaCardFrame extends StatefulWidget {
   final Color ink;
   final Color soft;
   final BorderRadius radius;
-  final bool dimmed;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final Widget Function(BuildContext context, bool engaged) builder;
@@ -129,93 +127,87 @@ class _KMediaCardFrameState extends State<KMediaCardFrame> {
     final ring =
         _primary &&
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
-    return AnimatedOpacity(
-      opacity: widget.dimmed ? 0.5 : 1,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : KMotion.fast,
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: Focus(
-          focusNode: _editNode,
-          canRequestFocus: _editOnly,
-          skipTraversal: !_editOnly,
-          onFocusChange: (v) => setState(() => _focused = v),
-          child: Listener(
-            // A click puts a focusable row in focus (an InkWell does not on
-            // its own), so an editing row can be driven by keys.
-            onPointerDown: widget.focusable
-                ? (_) => (_hasTap ? _node : _editNode).requestFocus()
-                : null,
-            child: Material(
-              color: widget.background,
-              shape: RoundedRectangleBorder(borderRadius: widget.radius),
-              clipBehavior: Clip.antiAlias,
-              child: Ink(
-                decoration: widget.gradient == null
-                    ? null
-                    : BoxDecoration(gradient: widget.gradient),
-                child: DefaultTextStyle.merge(
-                  style: TextStyle(color: widget.ink),
-                  child: IconTheme.merge(
-                    data: IconThemeData(color: widget.soft),
-                    // Light icon buttons read these: on a tinted row they keep
-                    // the row's ink instead of the theme colours.
-                    child: KIconButtonColors(
-                      rest: widget.soft,
-                      hover: widget.ink,
-                      child: InkWell(
-                        focusNode: _node,
-                        onTap: widget.onTap,
-                        onLongPress: widget.onLongPress,
-                        // Hover and press are a state layer over the fill; the
-                        // focus ring below replaces the default focus overlay.
-                        overlayColor: WidgetStateProperty.resolveWith((states) {
-                          if (states.contains(WidgetState.pressed)) {
-                            return scheme.onSurface.withValues(
-                              alpha: KRowColors.pressAlpha,
-                            );
-                          }
-                          if (states.contains(WidgetState.hovered)) {
-                            return scheme.onSurface.withValues(
-                              alpha: KRowColors.hoverAlpha,
-                            );
-                          }
-                          return Colors.transparent;
-                        }),
-                        child: Stack(
-                          fit: StackFit.passthrough,
-                          children: [
-                            widget.builder(context, _engaged),
-                            // Always present, so the content keeps its slot.
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    borderRadius: widget.radius,
-                                    border: ring
-                                        ? Border.all(
-                                            color: scheme.primary,
-                                            width: KMediaCardFrame.ringWidth,
-                                          )
-                                        : null,
-                                  ),
-                                  position: DecorationPosition.foreground,
-                                  child: widget.missing && !ring
-                                      ? CustomPaint(
-                                          key: KMediaCardFrame.dashedKey,
-                                          painter: _DashedBorderPainter(
-                                            color: scheme.outline,
-                                            radius: widget.radius,
-                                          ),
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Focus(
+        focusNode: _editNode,
+        canRequestFocus: _editOnly,
+        skipTraversal: !_editOnly,
+        onFocusChange: (v) => setState(() => _focused = v),
+        child: Listener(
+          // A click puts a focusable row in focus (an InkWell does not on
+          // its own), so an editing row can be driven by keys.
+          onPointerDown: widget.focusable
+              ? (_) => (_hasTap ? _node : _editNode).requestFocus()
+              : null,
+          child: Material(
+            color: widget.background,
+            shape: RoundedRectangleBorder(borderRadius: widget.radius),
+            clipBehavior: Clip.antiAlias,
+            child: Ink(
+              decoration: widget.gradient == null
+                  ? null
+                  : BoxDecoration(gradient: widget.gradient),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: widget.ink),
+                child: IconTheme.merge(
+                  data: IconThemeData(color: widget.soft),
+                  // Light icon buttons read these: on a tinted row they keep
+                  // the row's ink instead of the theme colours.
+                  child: KIconButtonColors(
+                    rest: widget.soft,
+                    hover: widget.ink,
+                    child: InkWell(
+                      focusNode: _node,
+                      onTap: widget.onTap,
+                      onLongPress: widget.onLongPress,
+                      // Hover and press are a state layer over the fill; the
+                      // focus ring below replaces the default focus overlay.
+                      overlayColor: WidgetStateProperty.resolveWith((states) {
+                        if (states.contains(WidgetState.pressed)) {
+                          return scheme.onSurface.withValues(
+                            alpha: KRowColors.pressAlpha,
+                          );
+                        }
+                        if (states.contains(WidgetState.hovered)) {
+                          return scheme.onSurface.withValues(
+                            alpha: KRowColors.hoverAlpha,
+                          );
+                        }
+                        return Colors.transparent;
+                      }),
+                      child: Stack(
+                        fit: StackFit.passthrough,
+                        children: [
+                          widget.builder(context, _engaged),
+                          // Always present, so the content keeps its slot.
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: widget.radius,
+                                  border: ring
+                                      ? Border.all(
+                                          color: scheme.primary,
+                                          width: KMediaCardFrame.ringWidth,
                                         )
                                       : null,
                                 ),
+                                position: DecorationPosition.foreground,
+                                child: widget.missing && !ring
+                                    ? CustomPaint(
+                                        key: KMediaCardFrame.dashedKey,
+                                        painter: _DashedBorderPainter(
+                                          color: scheme.outline,
+                                          radius: widget.radius,
+                                        ),
+                                      )
+                                    : null,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

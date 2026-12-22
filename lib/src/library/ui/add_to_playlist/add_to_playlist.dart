@@ -176,6 +176,13 @@ Future<bool> _flow(
       cancelLabel: content.cancelLabel,
       confirmLabel: content.confirmLabel,
       canConfirm: content.canConfirm,
+      askDiscard: (dialogContext) => confirmAction(
+        dialogContext,
+        title: l10n.playlistDiscardTitle,
+        confirmLabel: l10n.playlistDiscardConfirm,
+        cancelLabel: l10n.playlistDiscardKeep,
+        destructive: true,
+      ),
       confirm: step.call,
       // `step` bounds each read and the write itself; a timeout here would
       // cut off the user's answer to the question.

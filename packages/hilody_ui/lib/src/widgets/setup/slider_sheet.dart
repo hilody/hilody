@@ -125,7 +125,7 @@ class _SliderSheetBody extends StatelessWidget {
             child: title,
           ),
           if (caption != null) ...[
-            const KGap(KSpace.x1),
+            const KGap(KSpace.x2),
             DefaultTextStyle.merge(
               style: textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
@@ -134,7 +134,7 @@ class _SliderSheetBody extends StatelessWidget {
             ),
           ],
           for (var i = 0; i < sliders.length; i++) ...[
-            const KGap(KSpace.x4),
+            KGap(i == 0 && caption != null ? KSpace.x2 : KSpace.x4),
             sliders[i].build(autofocus: i == 0),
           ],
         ],

@@ -1,3 +1,4 @@
+import '../../../media/domain/replay_gain.dart';
 import '../../domain/cloud/source_error.dart';
 import 'subsonic_fingerprint.dart';
 
@@ -8,6 +9,77 @@ String? _text(Object? value) => switch (value) {
 };
 int? _number(Object? value) =>
     value is num && value.isFinite ? value.toInt() : null;
+
+double? _rgGain(Object? value) =>
+    value is num ? normalizeReplayGainDb(value) : null;
+
+double? _rgPeak(Object? value) =>
+    value is num ? normalizeReplayGainPeak(value) : null;
+
+Map<Object?, Object?>? _rgMap(Object? value) =>
+    value is Map<Object?, Object?> ? value : null;
+
+typedef _RgValues = ({
+  double? trackGain,
+  double? trackPeak,
+  double? albumGain,
+  double? albumPeak,
+});
+
+const _emptyRg = (
+  trackGain: null,
+  trackPeak: null,
+  albumGain: null,
+  albumPeak: null,
+);
+
+bool _isRawZero(Object? value) => value is num && value == 0;
+
+bool _isPlaceholderPeak(double? peak) => peak == null || peak == 1.0;
+
+_RgValues _parseReplayGain(Object? raw) {
+  final rg = _rgMap(raw);
+  if (rg == null) return _emptyRg;
+  final trackGain = _rgGain(rg['trackGain']);
+  final trackPeak = _rgPeak(rg['trackPeak']);
+  final albumGain = _rgGain(rg['albumGain']);
+  final albumPeak = _rgPeak(rg['albumPeak']);
+  // Older Navidrome emits zero gains with absent/0/1 peaks when tags are missing.
+  if (_isRawZero(rg['trackGain']) &&
+      (albumGain == null || _isRawZero(rg['albumGain'])) &&
+      _isPlaceholderPeak(trackPeak) &&
+      _isPlaceholderPeak(albumPeak)) {
+    return _emptyRg;
+  }
+  return (
+    trackGain: trackGain,
+    trackPeak: trackPeak,
+    albumGain: albumGain,
+    albumPeak: albumPeak,
+  );
+}
+
+bool _hasNonFinite(Object? value) => switch (value) {
+  num n => !n.isFinite,
+  Map m => m.values.any(_hasNonFinite),
+  List l => l.any(_hasNonFinite),
+  _ => false,
+};
+
+Object? _sanitizeNonFinite(Object? value) => switch (value) {
+  num n when !n.isFinite => null,
+  Map m => <String, dynamic>{
+    for (final e in m.entries) '${e.key}': _sanitizeNonFinite(e.value),
+  },
+  List l => [for (final v in l) _sanitizeNonFinite(v)],
+  _ => value,
+};
+
+Map<String, dynamic> _forFingerprint(Map<String, dynamic> song) {
+  final rg = song['replayGain'];
+  if (!_hasNonFinite(rg)) return song;
+  return {...song, 'replayGain': _sanitizeNonFinite(rg)};
+}
 
 List<String> _names(Object? objects, Object? fallback) {
   final names = <String>[];
@@ -37,7 +109,8 @@ final class SubsonicSong {
     this.locator,
     this.title,
     bool detail,
-  ) : revision = subsonicFingerprint(song, detail: detail),
+    _RgValues rg,
+  ) : revision = subsonicFingerprint(_forFingerprint(song), detail: detail),
       coverRef = _text(song['coverArt']),
       album = _text(song['album']),
       artists = _names(song['artists'], song['artist']),
@@ -52,7 +125,11 @@ final class SubsonicSong {
           : ((song['duration'] as num) * 1000).round(),
       size = _number(song['size']),
       bitrate = _number(song['bitRate']),
-      codec = _text(song['suffix']);
+      codec = _text(song['suffix']),
+      rgTrackGain = rg.trackGain,
+      rgTrackPeak = rg.trackPeak,
+      rgAlbumGain = rg.albumGain,
+      rgAlbumPeak = rg.albumPeak;
 
   factory SubsonicSong.fromJson(
     Map<String, dynamic> song, {
@@ -63,10 +140,17 @@ final class SubsonicSong {
     if (id == null || title == null) {
       throw const SourceError(SourceErrorKind.protocol);
     }
-    return SubsonicSong._(song, id, title, detail);
+    return SubsonicSong._(
+      song,
+      id,
+      title,
+      detail,
+      _parseReplayGain(song['replayGain']),
+    );
   }
   final String locator, title;
   final String? revision, coverRef, album, codec;
   final List<String> artists, albumArtists, genres, composers;
   final int? trackNo, discNo, year, durationMs, size, bitrate;
+  final double? rgTrackGain, rgTrackPeak, rgAlbumGain, rgAlbumPeak;
 }

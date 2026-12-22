@@ -11,7 +11,7 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 ## Connection, WAL, and schema guard
 
 - **Single file and bundled SQLite:** `AppDatabase` (`lib/src/database/app_database.dart`)
-  owns `hilody.db` and `schemaVersion` (currently `5`; every schema change
+  owns `hilody.db` and `schemaVersion` (currently `6`; every schema change
   bumps `schemaVersion` and adds an `onUpgrade` migration step). The app relies
   on the bundled `sqlite3` package (>= 3.44 required for aggregate `ORDER BY`
   such as `json_group_array(... ORDER BY ...)` in playlist and saved-queue SQL;
@@ -50,10 +50,11 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
 - **Isolate error boundary (`DriftRemoteException`):** File-DB errors cross the
   background isolate as `DriftRemoteException` (`remoteCause` is the
   `SqliteException` one level down; `beforeOpen` and schema-guard errors are
-  nested, so callers rely on `toString()`). **Current code status:** no shared
-  unwrap helper exists in `lib/src/database/` yet; `writeWithTrackUidFallback`
-  in `lib/src/database/track_snapshot.dart` still catches `SqliteException`
-  directly (known gap vs [code-standards.md](code-standards.md), audit 13-01).
+  nested, so callers rely on `toString()`). Shared helpers
+  `unwrapSqliteException` and `isSqliteUniqueConstraintError` in
+  `lib/src/database/sqlite_errors.dart` unwrap `DriftRemoteException` for both
+  `AppDatabase` migrations and `writeWithTrackUidFallback` in
+  `lib/src/database/track_snapshot.dart`.
 - **Migrations and schema guard:** `AppDatabase.migration` runs `onCreate`
   for fresh files, refuses downgrades (`from > to`) immediately with
   `newerSchemaMessage` without modifying the file or triggering old-schema
@@ -67,7 +68,8 @@ recovery in `lib/hilody_ios_start.dart`. Columns live in
   `lyrics_readings_lookup`, and `track_reading_prefs`, and drops and recreates
   `lyrics_pins` and `online_lyrics` (discarding pre-v5 rows in those two tables)
   with nullable `romanized_text`, `romanized_language`, and `ruby_json` plus
-  the updated `online_lyrics_status_columns` CHECK). A read-only
+  the updated `online_lyrics_status_columns` CHECK, `< 6` creates
+  `track_edits`). A read-only
   `preflightBaseline` compares the file with the supported baseline and refuses
   case-insensitive name collisions with the objects it creates; known additive
   gaps (missing indexes) are repaired and the new tables/indexes created inside
@@ -412,7 +414,7 @@ Owner: `library` (cloud tables: [cloud.md](cloud.md)).
 | `remote_library_folders` | synced | Selected cloud library folders | `remote_folder_key` (`source_id`, `folder_key`); FK `sources.id` CASCADE. |
 | `remote_scan_nodes` | per device | Cloud directory etag/generation checkpoints | PK `(source_id, node_key)`; FK `sources.id` CASCADE. |
 
-### Tracks and search (`library_track_tables.dart`, `library_track_search.drift`, `library_membership_triggers.drift`)
+### Tracks and search (`library_track_tables.dart`, `library_track_edits_tables.dart`, `library_track_search.drift`, `library_membership_triggers.drift`)
 
 Owner: `library` (scan passes: [library-scan.md](library-scan.md)).
 
@@ -420,6 +422,7 @@ Owner: `library` (scan passes: [library-scan.md](library-scan.md)).
 |---|---|---|---|
 | `tracks` | synced | Unified track catalog across local, cloud, and plugin sources | Unique `(source_id, locator)`, `uid`; CHECK `tracks_missing_since`, `status`, `rating` 0..100, bool flags; FK `sources.id` RESTRICT. Indexes: `tracks_status`, `tracks_added_at`, `tracks_album_key`, `tracks_album_base_title`, `tracks_language`, `tracks_cover_version`, `tracks_name_key`, `tracks_visible`, `tracks_online_library`, `tracks_excluded`. Triggers: `tracks_lib_insert`, `tracks_lib_update`, `tracks_search_insert`, `tracks_search_delete`, `tracks_search_update`. |
 | `track_details` | derived | Split cold per-track metadata (`comment`, `extra_tags`, `lrc_locator`, `lrc_revision`, `cover_src`) | PK `track_id`; owned child of `tracks` (RESTRICT). |
+| `track_edits` | per device | User-entered tag overrides (`edits` JSON) and last authoritative raw tag snapshot (`source` JSON, `source_kind`, `version`, `updated_at`) | PK `track_uid`; no FK (outlives transient tombstones and remote/plugin re-adds). |
 | `track_artists` | derived | Track artists in tag order (`position` from 0) | PK `(artist_key, track_id)`; `track_artists_track`; owned child of `tracks` (RESTRICT). |
 | `track_composers` | derived | Track composers in tag order | PK `(composer_key, track_id)`; `track_composers_track`; owned child of `tracks` (RESTRICT). |
 | `track_album_artists` | derived | Album owners in tag order (written only when album key present) | PK `(artist_key, track_id)`; `track_album_artists_track`; owned child of `tracks` (RESTRICT). |
@@ -508,7 +511,7 @@ Three planned groups remain uncoded (all lyrics/translation tables above are cod
   `track_duplicates.dart`, and `watchCustomCoverKey`
   (`custom_covers_store.dart`), which take `AppDatabase`.
 - **Barrel (`lib/src/database/database.dart`):** Exports `app_database.dart`,
-  all 36 coded Drift tables (`tables.dart`), and the core stores/helpers
+  all 37 coded Drift tables (`tables.dart`), and the core stores/helpers
   (including `saved_queue_store.dart`, `writeTrackNames` /
   `writeTrackNamesBatch` in `track_names_write.dart`, `runPlayStatsBulk` only
   from `play_stats_bulk.dart`, and `CustomCoverKinds` — the typed

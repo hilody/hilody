@@ -460,14 +460,13 @@ void main() {
       final host = await _pump(tester);
       await host.run(tester, () => host.h.c.stop());
       await _open(host, tester);
-      final row = _row('Repeat this song 1 more time').first;
+      final title = tester.element(find.text('Repeat this song 1 more time'));
       expect(
-        tester
-            .widget<Opacity>(
-              find.descendant(of: row, matching: find.byType(Opacity)).first,
-            )
-            .opacity,
-        lessThan(1),
+        DefaultTextStyle.of(title).style.color,
+        KRowColors.disabledTitle(
+          Theme.of(title).colorScheme,
+          Theme.of(title).brightness,
+        ),
       );
       expect(enabled(tester, plus()), isFalse);
       expect(enabled(tester, minus()), isFalse);

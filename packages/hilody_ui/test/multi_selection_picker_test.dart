@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:hilody_ui/src/widgets/k_sheet_grip.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/finders.dart';
@@ -61,6 +62,7 @@ Widget _opener(
   Widget title = const Text('Add to playlist'),
   String? note,
   String? confirmText,
+  Future<bool> Function(BuildContext)? askDiscard,
 }) => Builder(
   builder: (context) => TextButton(
     onPressed: () => run.result = showMultiSelectionPicker<String>(
@@ -81,6 +83,7 @@ Widget _opener(
       confirm: confirm,
       confirmTimeout: confirmTimeout,
       canConfirm: canConfirm,
+      askDiscard: askDiscard,
     ),
     child: const Text('open'),
   ),
@@ -105,6 +108,7 @@ Future<_Run> _show(
   double textScale = 1,
   String? note,
   String? confirmText,
+  Future<bool> Function(BuildContext)? askDiscard,
 }) async {
   useWindow(tester, size);
   final run = _Run();
@@ -124,6 +128,7 @@ Future<_Run> _show(
         title: title,
         note: note,
         confirmText: confirmText,
+        askDiscard: askDiscard,
       ),
       textScale: textScale,
     ),
@@ -658,10 +663,123 @@ void main() {
   });
 
   group('frame', () {
-    testWidgets('mobile: sheet fixed at 85 % of the height', (tester) async {
-      await _show(tester);
-      expect(find.byType(BottomSheet), findsOneWidget);
-      expect(tester.getSize(find.byType(BottomSheet)).height, 800 * 0.85);
+    final sheet = find.byType(BottomSheet);
+    SelectionOption<String> playlist(String name) => SelectionOption.media(
+      value: name,
+      mediaTitle: name,
+      filterText: name,
+      cover: SizedBox.expand(key: ValueKey('cover $name')),
+    );
+
+    testWidgets('mobile: two playlists fit and creating grows the sheet', (
+      tester,
+    ) async {
+      final run = await _show(
+        tester,
+        options: [playlist('Rock'), playlist('Jazz')],
+        filter: _filter(),
+        initial: {'Jazz'},
+        leadingAction: MultiSelectionAction(
+          title: const Text('New playlist'),
+          onPressed: (_) async => playlist('Chill'),
+        ),
+      );
+      final before = tester.getRect(sheet).height;
+      expect(before, 456);
+      await tester.tap(find.text('New playlist'));
+      await tester.pumpAndSettle();
+      final after = tester.getRect(sheet).height;
+
+      expect(after, greaterThan(before));
+      expect(after, _phone.height * .6);
+      await tester.tap(find.text('Add 2'));
+      await tester.pumpAndSettle();
+      expect(await run.result, {'Jazz', 'Chill'});
+    });
+
+    testWidgets('mobile: cover and add tile align with title', (tester) async {
+      await _show(
+        tester,
+        options: [playlist('Rock')],
+        initial: {'Rock'},
+        leadingAction: _action([]),
+      );
+      final left = tester.getRect(find.text('Add to playlist')).left;
+      final cover = tester
+          .getRect(find.byKey(const ValueKey('cover Rock')))
+          .left;
+      final tile = tester
+          .getRect(
+            find
+                .ancestor(
+                  of: find.byIcon(KIcons.add),
+                  matching: find.byType(DecoratedBox),
+                )
+                .first,
+          )
+          .left;
+
+      expect(tile, left);
+      expect(cover, left);
+      // The tint and the tap area still run from edge to edge.
+      final row = tester.getRect(find.byType(KMediaCard));
+      expect((row.left, row.right), (0, tester.view.physicalSize.width));
+    });
+
+    testWidgets('mobile: filtering holds height and footer above keyboard', (
+      tester,
+    ) async {
+      await _show(tester, filter: _filter(), initial: {'Jazz'});
+      final before = tester.getRect(sheet);
+      final bottom = tester.getRect(_confirmButton).bottom;
+      await tester.enterText(find.byType(KFilterField), 'Jazz');
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectionRow), findsOneWidget);
+      expect(tester.getRect(sheet), before);
+      expect(tester.getRect(_confirmButton).bottom, bottom);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_confirmButton).bottom, bottom - 300);
+      expect(tester.getRect(sheet).top, before.top - 300);
+      expect(find.text('Cancel').hitTestable(), findsOneWidget);
+      expect(find.text('Add 1').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('mobile: both stops keep actions and last row reachable', (
+      tester,
+    ) async {
+      await _show(
+        tester,
+        options: List.generate(50, (i) => playlist('Item $i')),
+        filter: _filter(),
+        initial: {'Item 0'},
+      );
+      for (final height in [480.0, 768.0]) {
+        expect(tester.getRect(sheet).height, height);
+        expect(find.text('Cancel').hitTestable(), findsOneWidget);
+        expect(find.text('Add 1').hitTestable(), findsOneWidget);
+        if (height == 480) {
+          await tester.dragFrom(
+            tester.getCenter(find.byType(KSheetGrip)),
+            const Offset(0, -360),
+          );
+          await tester.pumpAndSettle();
+        }
+      }
+      await tester.scrollUntilVisible(
+        find.text('Item 49'),
+        450,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Item 49').hitTestable(), findsOneWidget);
+      await tester.enterText(find.byType(KFilterField), 'Item 49');
+      await tester.pumpAndSettle();
+      expect(tester.getRect(sheet).height, 768);
+      expect(tester.getRect(_confirmButton).bottom, greaterThan(776));
     });
 
     testWidgets('mobile: the footer stays at the bottom with few rows', (
@@ -850,7 +968,66 @@ void main() {
     });
   });
 
+  testWidgets('a created row asks before a drag drops it, ticked or not', (
+    tester,
+  ) async {
+    var asks = 0;
+    await _show(
+      tester,
+      options: [_opt('Rock', 'Rock')],
+      leadingAction: _action([]),
+      askDiscard: (_) async {
+        asks++;
+        return false;
+      },
+    );
+    await tester.tap(find.text('New playlist'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New0'));
+    await tester.pumpAndSettle();
+    expect(_checked(tester, 'New0'), isFalse);
+    await tester.fling(
+      find.text('Add to playlist'),
+      const Offset(0, 200),
+      1500,
+    );
+    await tester.pumpAndSettle();
+    expect(asks, 1);
+    expect(find.text('Add to playlist'), findsOneWidget);
+  });
+
   group('live and anchored', () {
+    testWidgets('live creation reports the newly selected option', (
+      tester,
+    ) async {
+      useWindow(tester, _phone);
+      final seen = <Set<String>>[];
+      final created = <String>[];
+      await tester.pumpWidget(
+        host(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showMultiSelectionPicker<String>(
+                context,
+                title: const Text('Add to playlist'),
+                options: _options,
+                leadingAction: _action(created),
+                onChanged: seen.add,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New playlist'));
+      await tester.pumpAndSettle();
+      expect(seen, [
+        <String>{'New0'},
+      ]);
+    });
+
     testWidgets('desktop: panel under the anchor, right edges aligned', (
       tester,
     ) async {
@@ -983,7 +1160,20 @@ void main() {
         await tester.enterText(field, 'Ja');
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        await tester.scrollUntilVisible(
+          find.text('Jazz'),
+          50,
+          scrollable: find
+              .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
         expect(find.text('Jazz'), findsOneWidget);
+        expect(find.text('Jazz').hitTestable(), findsOneWidget);
+        expect(find.text('Cancel').hitTestable(), findsOneWidget);
+        expect(tester.getRect(_confirmButton).bottom, lessThanOrEqualTo(192));
       },
     );
   });

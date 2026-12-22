@@ -188,6 +188,7 @@ class WaveformRepository {
       case NativeErrorKind.unsupported:
       case NativeErrorKind.corrupt:
       case NativeErrorKind.tooLarge:
+      case NativeErrorKind.dictCrashed:
       case NativeErrorKind.panic:
         return const NoWaveform();
       case NativeErrorKind.io:

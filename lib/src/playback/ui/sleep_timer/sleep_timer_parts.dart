@@ -28,9 +28,15 @@ class SleepTimerHeader extends StatelessWidget {
         (desktop ? theme.textTheme.titleSmall : theme.textTheme.titleLarge)
             ?.copyWith(fontWeight: FontWeight.w700);
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Padding(
-          padding: const EdgeInsets.all(KSpace.x2),
+          padding: const EdgeInsets.fromLTRB(
+            KSpace.x2,
+            KSpace.x2,
+            KSpace.x2,
+            0,
+          ),
           child: Icon(
             icon,
             size: KIconSize.md,
@@ -105,7 +111,7 @@ class SleepTimerSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: KSpace.x4, bottom: KSpace.x2),
+      padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
       child: Semantics(
         header: true,
         child: Text(

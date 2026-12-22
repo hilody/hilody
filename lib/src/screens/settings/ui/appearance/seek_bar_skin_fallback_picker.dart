@@ -154,13 +154,10 @@ Future<void> showSeekBarSkinFallbackPicker(
     context,
     presentation: SelectionPickerPresentation.sheet,
     title: Text(l10n.settingsSeekBarFallbackPickerTitle),
-    header: Padding(
-      padding: const EdgeInsets.fromLTRB(KSpace.x4, 0, KSpace.x4, KSpace.x2),
-      child: Text(
-        l10n.skinsSeekBarFallbackPickerCaption,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(color: scheme.onSurfaceVariant),
-      ),
+    header: Text(
+      l10n.skinsSeekBarFallbackPickerCaption,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: scheme.onSurfaceVariant),
     ),
     closeTooltip: l10n.settingsSeekBarCustomiseClose,
     returnFocus: returnFocus,

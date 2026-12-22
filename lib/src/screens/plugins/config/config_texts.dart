@@ -1,4 +1,3 @@
-import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
@@ -44,13 +43,10 @@ String configRefusalText(AppLocalizations l10n, ConfigWrite result) =>
     };
 
 /// The field's own note, shown under a picker's title.
-Widget pickerCaption(BuildContext context, SelectField field) => Padding(
-  padding: const EdgeInsets.fromLTRB(KSpace.x4, 0, KSpace.x4, KSpace.x2),
-  child: Text(
-    field.subtitle ?? '',
-    style: Theme.of(context).textTheme.bodySmall
-        ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-  ),
+Widget pickerCaption(BuildContext context, SelectField field) => Text(
+  field.subtitle ?? '',
+  style: Theme.of(context).textTheme.bodySmall
+      ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
 );
 
 /// The line under an editor: the typed value's [issue], else the store's

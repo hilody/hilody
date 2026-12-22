@@ -1,6 +1,8 @@
 import 'package:hilody/src/library/domain/browse/menu_targets.dart';
 import 'package:hilody/src/library/domain/info/release_date.dart';
 import 'package:hilody/src/library/domain/info/song_details.dart';
+import 'package:hilody/src/library/domain/tags/extra_tags.dart'
+    show ReplayGainKind;
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
@@ -30,6 +32,12 @@ SongDetails fullDetails({
   String? path = '/home/u/Music/Blue/01 - Song.flac',
   bool languageDetected = true,
   int durationMs = 310000,
+  double? rgTrackGain = -7.21,
+  ReplayGainKind? rgTrackKind = ReplayGainKind.rg,
+  double? rgTrackPeak = 0.988542,
+  double? rgAlbumGain = -6.83,
+  ReplayGainKind? rgAlbumKind = ReplayGainKind.rg,
+  double? rgAlbumPeak = 0.991234,
 }) => SongDetails(
   id: TrackId(id),
   title: title,
@@ -65,6 +73,12 @@ SongDetails fullDetails({
   sampleRate: 96000,
   bitDepth: 24,
   channels: 2,
+  rgTrackGain: rgTrackGain,
+  rgTrackKind: rgTrackKind,
+  rgTrackPeak: rgTrackPeak,
+  rgAlbumGain: rgAlbumGain,
+  rgAlbumKind: rgAlbumKind,
+  rgAlbumPeak: rgAlbumPeak,
   path: path,
   sourceName: 'Music',
   sourceRoot: '/home/u/Music',
@@ -115,6 +129,8 @@ SongDetails onlineDetails({
   int? durationMs = 200000,
   String? format = 'MP3',
   int? bitDepth = 16,
+  double? rgTrackGain,
+  ReplayGainKind? rgTrackKind,
 }) => SongDetails(
   id: TrackId(id),
   title: title,
@@ -131,6 +147,8 @@ SongDetails onlineDetails({
   sampleRate: 44100,
   bitDepth: bitDepth,
   channels: 2,
+  rgTrackGain: rgTrackGain,
+  rgTrackKind: rgTrackKind,
   path: path,
   remote: RemoteTrackInfo(
     sourceId: 1,

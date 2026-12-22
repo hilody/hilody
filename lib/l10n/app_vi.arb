@@ -1468,6 +1468,30 @@
   "libraryInfoCodec": "Codec",
   "libraryInfoChannels": "Kênh",
   "libraryInfoReplayGain": "ReplayGain",
+  "libraryInfoReplayGainTrack": "Bài {gain} dB",
+  "@libraryInfoReplayGainTrack": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainAlbum": "Album {gain} dB",
+  "@libraryInfoReplayGainAlbum": {
+    "placeholders": {
+      "gain": {
+        "type": "String"
+      }
+    }
+  },
+  "libraryInfoReplayGainR128": "{value} (R128)",
+  "@libraryInfoReplayGainR128": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "libraryInfoMusicFolder": "Thư mục nhạc",
   "libraryInfoModified": "Ngày sửa tệp",
   "libraryInfoAdded": "Ngày thêm",
@@ -2719,6 +2743,9 @@
     }
   },
   "playlistM3uExportFailed": "Không lưu được tệp.",
+  "playlistDiscardTitle": "Bỏ lựa chọn?",
+  "playlistDiscardKeep": "Chọn tiếp",
+  "playlistDiscardConfirm": "Bỏ",
   "plScreensFavoritesLine": "Bài bạn bấm",
   "plScreensFavoritesLineSemantics": "Bài bạn bấm yêu thích",
   "plScreensDeleted": "Đã xoá “{name}”",
@@ -6119,6 +6146,9 @@
   "lyricsReadingClearDesc": "Phiên âm của các bài đã mở lời, trên máy và từ plugin. Phiên âm trên máy tạo lại khi mở lời.",
   "lyricsReadingClearTitle": "Xoá bản phiên âm?",
   "lyricsReadingClearMessage": "Bản lời đã giữ vẫn còn phiên âm. Phiên âm trên máy tạo lại khi mở lời. Phiên âm từ plugin chỉ có lại khi tìm lại lời.",
+  "lyricsDiscardTitle": "Bỏ kết quả tìm?",
+  "lyricsDiscardKeep": "Ở lại",
+  "lyricsDiscardConfirm": "Bỏ",
   "pluginsStoreTitle": "Kho plugin",
   "pluginsFilterTooltip": "Lọc",
   "pluginsFilterDiffersLabel": "đang lọc khác mặc định",

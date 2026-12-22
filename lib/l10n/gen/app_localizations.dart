@@ -3436,6 +3436,24 @@ abstract class AppLocalizations {
   /// **'ReplayGain'**
   String get libraryInfoReplayGain;
 
+  /// No description provided for @libraryInfoReplayGainTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Track {gain} dB'**
+  String libraryInfoReplayGainTrack(String gain);
+
+  /// No description provided for @libraryInfoReplayGainAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album {gain} dB'**
+  String libraryInfoReplayGainAlbum(String gain);
+
+  /// No description provided for @libraryInfoReplayGainR128.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} (R128)'**
+  String libraryInfoReplayGainR128(String value);
+
   /// No description provided for @libraryInfoMusicFolder.
   ///
   /// In en, this message translates to:
@@ -5195,6 +5213,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t save the file.'**
   String get playlistM3uExportFailed;
+
+  /// No description provided for @playlistDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard selection?'**
+  String get playlistDiscardTitle;
+
+  /// No description provided for @playlistDiscardKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep choosing'**
+  String get playlistDiscardKeep;
+
+  /// No description provided for @playlistDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get playlistDiscardConfirm;
 
   /// No description provided for @plScreensFavoritesLine.
   ///
@@ -12370,6 +12406,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Transliterations in lyrics you kept will remain. On-device transliterations regenerate when you open the lyrics. Plugin transliterations only return when you search for lyrics again.'**
   String get lyricsReadingClearMessage;
+
+  /// No description provided for @lyricsDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard search results?'**
+  String get lyricsDiscardTitle;
+
+  /// No description provided for @lyricsDiscardKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay'**
+  String get lyricsDiscardKeep;
+
+  /// No description provided for @lyricsDiscardConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get lyricsDiscardConfirm;
 
   /// No description provided for @pluginsStoreTitle.
   ///

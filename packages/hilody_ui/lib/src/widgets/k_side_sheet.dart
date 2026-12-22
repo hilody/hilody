@@ -101,12 +101,8 @@ Future<T?> showKSideSheet<T>(
 /// Width of the side sheet [showKAdaptiveSheet] opens on the desktop shell.
 const double _adaptiveSideWidth = 400;
 
-/// Max height of the bottom sheet [showKAdaptiveSheet] opens on the mobile
-/// shell.
-const double _adaptiveSheetHeight = 0.82;
-
-/// Options sheet that fits the shell: a bottom sheet with a grip (82 % high at
-/// most, swipe down closes) on the mobile shell, a 400 wide side sheet on the
+/// Options sheet that fits the shell: a bottom sheet with a grip (swipe
+/// down closes) on the mobile shell, a 400 wide side sheet on the
 /// desktop shell. Both are modal, sit above the whole window and return focus
 /// to [returnFocus]. The shell is chosen here, never by the caller.
 Future<T?> showKAdaptiveSheet<T>(
@@ -127,7 +123,6 @@ Future<T?> showKAdaptiveSheet<T>(
   return kShowBottomSheet<T>(
     context,
     builder: builder,
-    maxHeightFraction: _adaptiveSheetHeight,
     useRootNavigator: true,
     returnFocus: returnFocus,
     busy: busy,

@@ -25,7 +25,7 @@ typedef PickerBodyBuilder = Widget Function(
 /// width follow the content inside those limits. [insetRows] forwards row-edge
 /// inset styling to the anchored panel (false for non-row bodies such as
 /// sliders). [dialogMaxWidth] and [dialogMaxHeight] bound the centred dialog;
-/// [sheetFixedHeight] and [sheetMaxHeightFraction] apply to the bottom sheet.
+/// [keepHeight] keeps the bottom sheet from shrinking when filtering.
 Future<T?> showPickerFrame<T>(
   BuildContext context, {
   required PickerBodyBuilder body,
@@ -34,8 +34,7 @@ Future<T?> showPickerFrame<T>(
   bool insetRows = true,
   double dialogMaxWidth = KLayout.dialog,
   double? dialogMaxHeight,
-  bool sheetFixedHeight = false,
-  double sheetMaxHeightFraction = 0.85,
+  bool keepHeight = false,
   GlobalKey? anchor,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
   bool centred = false,
@@ -51,8 +50,7 @@ Future<T?> showPickerFrame<T>(
     return showKSheet<T>(
       context,
       builder: body,
-      fixedHeight: sheetFixedHeight,
-      maxHeightFraction: sheetMaxHeightFraction,
+      keepHeight: keepHeight,
       stacked: stacked,
       returnFocus: returnFocus,
       busy: busy,

@@ -110,7 +110,19 @@ void main() {
           ),
         ),
       );
-      await menuLoads(tester, until: find.text('Go to artist'));
+      await menuLoads(tester);
+      // Opens at 60 %: the row is further down.
+      await tester.scrollUntilVisible(
+        find.text('Go to artist'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Go to artist'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 600));

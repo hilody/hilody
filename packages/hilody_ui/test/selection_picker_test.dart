@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody_ui/hilody_ui.dart';
@@ -19,6 +20,8 @@ Widget _opener(
   Future<bool> Function(int)? confirm,
   Widget? header,
   GlobalKey? anchor,
+  ValueListenable<SelectionPickerState<int>>? live,
+  bool footer = false,
   Alignment align = Alignment.center,
   KAnchorAlign anchorAlign = KAnchorAlign.start,
   SelectionPickerPresentation presentation = SelectionPickerPresentation.auto,
@@ -37,6 +40,9 @@ Widget _opener(
             title: const Text('Pick'),
             header: header,
             confirm: confirm,
+            live: live,
+            confirmLabel: footer ? 'Confirm' : null,
+            cancelLabel: footer ? 'Cancel' : null,
             anchor: anchor,
             anchorAlign: anchorAlign,
             presentation: presentation,
@@ -137,6 +143,51 @@ void main() {
     expect(find.text('Pick'), findsNothing);
   });
 
+  for (final disabled in [false, true]) {
+    testWidgets(
+      'live footer clears a pending ${disabled ? 'disabled' : 'removed'} row',
+      (tester) async {
+        useWindow(tester, const Size(400, 800));
+        late Future<int?> result;
+        final live = ValueNotifier<SelectionPickerState<int>>(
+          const SelectionPickerState(options: _options, selected: 1),
+        );
+        addTearDown(live.dispose);
+        await tester.pumpWidget(
+          host(_opener((f) => result = f, live: live, footer: true)),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Two'));
+        await tester.pump();
+
+        live.value = SelectionPickerState<int>(
+          options: disabled
+              ? const [
+                  SelectionOption(value: 1, title: Text('One')),
+                  SelectionOption(value: 2, title: Text('Two'), enabled: false),
+                ]
+              : const [SelectionOption(value: 1, title: Text('One'))],
+          selected: 1,
+        );
+        live.notifyListeners();
+        await tester.pump();
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Confirm'),
+              )
+              .onPressed,
+          isNull,
+        );
+        await tester.tap(find.text('Confirm'), warnIfMissed: false);
+        await tester.pump();
+        expect(find.text('Pick'), findsOneWidget);
+        expect(result, isNotNull);
+      },
+    );
+  }
+
   testWidgets('second tap while confirm is pending is ignored', (tester) async {
     useWindow(tester, const Size(400, 800));
     final gate = Completer<bool>();
@@ -162,6 +213,31 @@ void main() {
     gate.complete(false);
     await tester.pumpAndSettle();
   });
+
+  for (final close in [false, true]) {
+    testWidgets('caption spacing with close=$close', (tester) async {
+      useWindow(tester, const Size(400, 800));
+      await tester.pumpWidget(
+        host(
+          _opener(
+            (_) {},
+            header: const Text('Caption'),
+            closeTooltip: close ? 'Close' : null,
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final title = tester.getRect(find.text('Pick'));
+      final caption = tester.getRect(find.text('Caption'));
+      expect(caption.left, title.left);
+      expect(caption.top - title.bottom, 8);
+      expect(
+        tester.getRect(find.byType(SelectionRow).first).top - caption.bottom,
+        8,
+      );
+    });
+  }
 
   testWidgets('header stays visible above the options', (tester) async {
     useWindow(tester, const Size(400, 800));

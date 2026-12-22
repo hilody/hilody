@@ -61,7 +61,7 @@ class OnlineMenuFacts {
 ///   exists).
 /// - Group 4 (Advanced ›): A1 Source ("Open on <source>" for plugins),
 ///   A4 Remove ("Remove from library" when [inLibrary])
-/// - Action bar (5 slots) when [useActionBar] and playable.
+/// - Action bar (5 slots) when [useActionBar].
 MenuSpec buildOnlineSongMenuSpec({
   required TrackInfo info,
   required TrackLinks trackLinks,
@@ -90,7 +90,7 @@ MenuSpec buildOnlineSongMenuSpec({
       : (pluginFacts?.sourceName ?? trackLinks.sourceName);
   final removed = pluginFacts?.state == TrackSourceState.removed;
   final playable = pluginFacts == null || pluginFacts.queueable;
-  final hasBar = useActionBar && playable;
+  final hasBar = useActionBar;
   final trimmedSource = sourceName?.trim();
   final nonEmptySource = trimmedSource == null || trimmedSource.isEmpty
       ? null
@@ -103,6 +103,9 @@ MenuSpec buildOnlineSongMenuSpec({
                 state: pluginFacts.state,
                 name: nonEmptySource,
               )));
+  final unavailableReason = playable
+      ? null
+      : (headerBlock?.message ?? l10n.libraryRowCannotPlay);
 
   // Destinations for "Đi tới".
   final goDestinations = <GoDestination>[];
@@ -310,6 +313,8 @@ MenuSpec buildOnlineSongMenuSpec({
         ? MenuActionBarSpec(
             kind: MenuBarKind.song,
             queueIds: [id],
+            playNextDisabledReason: unavailableReason,
+            enqueueDisabledReason: unavailableReason,
             favoriteIds: [id],
             favoriteOn: favorite,
             playlistAction: playlistAction,

@@ -456,5 +456,8 @@
       }
     }
   },
-  "playlistM3uExportFailed": "Không lưu được tệp."
+  "playlistM3uExportFailed": "Không lưu được tệp.",
+  "playlistDiscardTitle": "Bỏ lựa chọn?",
+  "playlistDiscardKeep": "Chọn tiếp",
+  "playlistDiscardConfirm": "Bỏ"
 }

@@ -38,7 +38,6 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
     super.constraints,
     Color? modalBarrierColor,
     super.isDismissible = true,
-    super.enableDrag = true,
     super.showDragHandle,
     super.isScrollControlled = true,
     super.scrollControlDisabledMaxHeightRatio,
@@ -60,6 +59,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
          modalBarrierColor: stacked
              ? KModalScrim.of(scheme, KModalScrim.none)
              : (modalBarrierColor ?? KModalScrim.of(scheme, KModalScrim.light)),
+         // KSheetDrag owns the drag; two sources would move the sheet twice.
+         enableDrag: false,
        );
 
   final ColorScheme _sheetScheme;
@@ -95,6 +96,9 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   Listenable? _listenedPrevDialogBox;
   Animation<double>? _listenedPrevDialogBoxAnim;
   bool _lastLiveHasDialogBoxBelow = false;
+
+  /// Fades out the darker scrim of a box that vanished below, not its own.
+  bool _tookDim = false;
   double? _measuredHeight;
   bool _disposed = false;
 
@@ -249,23 +253,27 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
         status == AnimationStatus.dismissed;
   }
 
-  bool get _liveHasDialogBoxBelow {
+  bool? get _liveHasDialogBoxBelow {
     final prev = _prevDialogBox;
-    if (prev == null || !prev.isDesktopDialogSurface || !prev.isActive) {
-      return false;
-    }
+    if (prev == null || !prev.isActive) return null;
     final status = prev.animation?.status;
-    return status != AnimationStatus.reverse &&
-        status != AnimationStatus.dismissed;
+    if (status == AnimationStatus.reverse ||
+        status == AnimationStatus.dismissed) {
+      return null;
+    }
+    return prev.ownsDialogCard;
   }
 
   /// True when an active, non-popping centred overlay box (such as
   /// `KPullPageRoute` at 600–1199 dp) sits directly below this sheet, so this
   /// sheet shares that box's scrim instead of drawing a second dark barrier.
   bool get _hasDialogBoxBelow {
-    if (stacked) return false;
-    if (_isSelfSheetLeaving) return _lastLiveHasDialogBoxBelow;
-    _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow;
+    if (_previousStacked != null) return false;
+    // A surviving page can still switch between full screen and a box
+    // during reverse. Freeze only when its route is leaving too.
+    final live = _liveHasDialogBoxBelow;
+    if (live == null && _isSelfSheetLeaving) return _lastLiveHasDialogBoxBelow;
+    _lastLiveHasDialogBoxBelow = live ?? false;
     return _lastLiveHasDialogBoxBelow;
   }
 
@@ -305,10 +313,7 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   // sheet surface fades. Once fully dimmed the dialog can paint both with
   // one barrier. A box below the chain already paints the background.
   bool get _canLendScrim =>
-      !_isSelfSheetLeaving &&
-      (stacked
-          ? (_previousStacked?._canLendScrim ?? false)
-          : !_hasDialogBoxBelow);
+      _previousStacked?._canLendScrim ?? !_hasDialogBoxBelow;
 
   double get _dialogTint {
     final dialog = _dialogCandidate;
@@ -338,6 +343,8 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   @override
   Color get barrierColor => _transparentBarrier
       ? KModalScrim.of(_sheetScheme, KModalScrim.none)
+      : _tookDim
+      ? KModalScrim.of(_sheetScheme, KModalScrim.dim)
       : super.barrierColor;
 
   @override
@@ -361,13 +368,18 @@ class KStackedSheetRoute<T> extends ModalBottomSheetRoute<T>
   void didChangePrevious(Route<dynamic>? previousRoute) {
     super.didChangePrevious(previousRoute);
     if (_disposed) return;
+    final leaver = _prevDialogBox;
     _prevDialogBox =
         previousRoute is KDesktopDialogStackMixin<dynamic> &&
             previousRoute is! KStackedSheetRoute<dynamic>
         ? previousRoute
         : null;
     if (!_isSelfSheetLeaving) {
-      _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow;
+      _lastLiveHasDialogBoxBelow = _liveHasDialogBoxBelow ?? false;
+    } else if (leaver != null && leaver.vanished) {
+      // What it borrowed its own scrim from may still be there.
+      _lastLiveHasDialogBoxBelow = leaver.hasDesktopDialogBelow;
+      _tookDim = !_lastLiveHasDialogBoxBelow;
     }
     _syncPrevDialogBoxListeners();
     _visualChange.ping();

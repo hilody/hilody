@@ -306,6 +306,11 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
 
     final randomActive = randomState.active;
     final randomCurrent = randomState.current;
+    // Read outside the card loop: the AOT compiler hoists the field reads above
+    // the type check there, which crashes iOS when nothing is drawn (null).
+    final showingSkinId = randomCurrent is DrawnSkin
+        ? randomCurrent.skin.installId
+        : null;
     final shown = resolved.shownMain;
     final shownBuiltin = shown is DrawnBuiltin ? shown.style : null;
     final selectedChoice = switch (shown) {
@@ -374,10 +379,7 @@ class _SeekBarSkinsPageState extends ConsumerState<SeekBarSkinsPage>
                   failures.isFailed(raw),
               star: star,
               randomActive: randomActive,
-              showingOnTrack:
-                  randomActive &&
-                  randomCurrent is DrawnSkin &&
-                  randomCurrent.skin.installId == raw.installId,
+              showingOnTrack: randomActive && showingSkinId == raw.installId,
             ),
         ],
       ),

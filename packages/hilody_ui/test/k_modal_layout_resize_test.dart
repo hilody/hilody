@@ -60,7 +60,7 @@ void main() {
     );
 
     testWidgets(
-      'layered menu (!keyboardAware) stays capped at 85 % and resizes live',
+      'layered menu (!keyboardAware) uses the low stop when it fits and resizes live',
       (tester) async {
         useWindow(tester, const Size(400, 600));
         final rows = [
@@ -80,21 +80,21 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           tester.getSize(find.byType(BottomSheet)).height,
-          closeTo(600 * 0.85, 1.0),
+          closeTo(600 * 0.60, 1.0),
         );
 
         _resize(tester, const Size(400, 900));
         await tester.pumpAndSettle();
         final tallHeight = tester.getSize(find.byType(BottomSheet)).height;
         expect(tallHeight, greaterThan(600 * 0.85 + 10));
-        expect(tallHeight, lessThanOrEqualTo(900 * 0.85 + 0.5));
+        expect(tallHeight, closeTo(900 * 0.60, 0.5));
         expect(tester.takeException(), isNull);
 
         _resize(tester, const Size(400, 300));
         await tester.pumpAndSettle();
         expect(
           tester.getSize(find.byType(BottomSheet)).height,
-          lessThanOrEqualTo(300 * 0.85 + 0.5),
+          closeTo(300 - 32, 0.5),
         );
         expect(tester.takeException(), isNull);
       },

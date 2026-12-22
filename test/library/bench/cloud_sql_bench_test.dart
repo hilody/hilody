@@ -14,6 +14,7 @@ import 'package:hilody/src/library/domain/scan/scan_folder.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/library/data/scan/track_row_builder.dart';
+import 'package:hilody/src/library/domain/cloud/cloud_versions.dart';
 import 'package:hilody/src/library/domain/scan/tag_read.dart';
 import 'package:sqlite3/sqlite3.dart' as raw;
 
@@ -320,7 +321,18 @@ Map<String, ChainStep> writes(int dav, int sub) {
       0,
       64,
     ))
-      item.built.row,
+      buildSnapshotRow(
+        sourceId: dav,
+        sourceUid: item.input.sourceUid,
+        locator: item.input.locator,
+        relPath: item.input.relPath,
+        mtimeMs: item.input.mtimeMs,
+        sizeBytes: item.input.sizeBytes,
+        revision: item.input.revision,
+        read: item.input.read,
+        now: item.input.now,
+        tagsVersion: item.input.tagsVersion,
+      ).row,
   ];
   Future<void> check(AppDatabase db, String predicate, int count) async {
     final r = await db
@@ -374,6 +386,7 @@ Map<String, ChainStep> writes(int dav, int sub) {
               ),
             ),
             now: 4,
+            tagsVersion: cloudTagsVersion,
           ).row,
       ], statusPolicy: SnapshotStatusPolicy.remoteRef);
       await db.customStatement(
