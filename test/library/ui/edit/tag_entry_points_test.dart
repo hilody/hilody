@@ -169,6 +169,13 @@ void main() {
     await _song(h, 'Perfect', kind: SourceKind.plugin, sourceRemoved: true);
     await _albumMenu(tester, h);
     expect(find.text('No song left to edit.'), findsOneWidget);
+    final row = find.ancestor(
+      of: find.text('Edit album info'),
+      matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.enabled != null,
+      ),
+    );
+    expect(tester.widget<Semantics>(row.first).properties.enabled, isFalse);
     await _tap(tester, find.text('Edit album info'));
     expect(_saveButton, findsNothing);
   });
