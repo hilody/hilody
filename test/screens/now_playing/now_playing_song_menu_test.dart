@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hilody/src/library/ui/info/song_info_view.dart';
+import 'package:hilody/src/library/domain/ask_ai_target.dart';
 import 'package:hilody/src/library/ui/library_locations.dart';
+import 'package:hilody/src/library/ui/menus/ask_ai_entry.dart';
 import 'package:hilody/src/library/ui/menus/menu_header.dart';
 import 'package:hilody/src/library/ui/menus/song_lyrics_entry.dart';
 import 'package:hilody/src/lyrics/domain/lyrics_status.dart';
@@ -12,14 +15,18 @@ import 'package:hilody/src/lyrics/state/track_lyrics_providers.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_for_track_body.dart';
 import 'package:hilody/src/lyrics/ui/lyrics_settings_link.dart';
 import 'package:hilody/src/lyrics/ui/song_lyrics_entry_impl.dart';
+import 'package:hilody/src/media/domain/remote_track_info.dart';
 import 'package:hilody/src/media/domain/track_info.dart';
+import 'package:hilody/src/playback/state/now_playing_panel.dart';
 import 'package:hilody/src/media/domain/library_keys.dart';
 import 'package:hilody/src/library/state/favorites_providers.dart';
 import 'package:hilody/src/playback/state/playback_providers.dart';
 import 'package:hilody/src/playback/state/sleep_timer_provider.dart';
 import 'package:hilody/src/playback/state/track_info_providers.dart';
+import 'package:hilody/src/screens/now_playing/ui/desktop/desktop_now_playing_header.dart';
 import 'package:hilody/src/screens/now_playing/ui/favorite_button.dart';
 import 'package:hilody/src/screens/now_playing/ui/mobile/mobile_now_playing.dart';
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_title_row.dart';
 import 'package:hilody/src/screens/now_playing/ui/now_playing_song_menu.dart';
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -30,10 +37,34 @@ import '../../lyrics/ui/translation/translation_ui_host.dart'
 import '../../playback/support/ui_host.dart';
 import '../../playback/ui/sleep_timer/sleep_timer_modal_host.dart';
 import '../../library/ui/info/song_info_harness.dart' show link;
+import '../../shell/support/desktop_now_playing_host.dart';
 import '../../shell/support/player_panel_harness.dart';
 import '../../support/async_settle.dart';
 import '../../support/icon_button_finders.dart';
 import 'support/song_menu_pump.dart';
+
+class _Ask implements AskAiEntry {
+  final targets = <AskAiTarget>[];
+
+  @override
+  Future<void> ask(BuildContext context, AskAiTarget target) async =>
+      targets.add(target);
+}
+
+/// The playing song read as a song of another kind.
+Override _infoAs({RemoteTrackInfo? remote, String? cloudSourceUid}) =>
+    trackInfoProvider.overrideWith(
+      (ref, id) => Stream.value(
+        TrackInfo(
+          id: id,
+          title: 'T0',
+          status: TrackAvailability.remote,
+          relPath: 'x.mp3',
+          remote: remote,
+          cloudSourceUid: cloudSourceUid,
+        ),
+      ),
+    );
 
 final _routes = <RouteBase>[
   GoRoute(
@@ -61,6 +92,7 @@ Future<UiHost> _pump(
   bool inLibrary = true,
   bool loadFails = false,
   bool loadHangs = false,
+  List<Override> extra = const [],
 }) async {
   final host = await pumpPlayerPanel(
     tester,
@@ -86,6 +118,7 @@ Future<UiHost> _pump(
       trackLyricsProvider.overrideWith(
         (ref, id) => off ? const LyricsOff(null) : LyricsShown(syncedLyrics(2)),
       ),
+      ...extra,
     ],
   );
   await host.run(tester, () async {
@@ -110,7 +143,7 @@ Future<UiHost> _pump(
 }
 
 Future<void> _openMenu(WidgetTester tester, {Finder? until}) async {
-  await tester.tap(byIconButton('More'));
+  await tester.tap(byIconButton('More').first);
   await menuLoads(tester, until: until);
 }
 
@@ -175,7 +208,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, size: const Size(360, 780), open: false);
-    final more = byIconButton('More');
+    final more = byIconButton('More').first;
     final page = Scrollable.of(tester.element(more)).position;
     expect(page.maxScrollExtent, greaterThan(56));
     page.jumpTo(page.maxScrollExtent);
@@ -419,10 +452,10 @@ void main() {
   testWidgets('a slow read: the short menu after one second, and a second '
       'tap in the wait never opens another', (tester) async {
     await _pump(tester, loadHangs: true, open: false);
-    await tester.tap(byIconButton('More'));
+    await tester.tap(byIconButton('More').first);
     await tester.pump(const Duration(milliseconds: 900));
     expect(find.byType(BottomSheet), findsNothing);
-    await tester.tap(byIconButton('More'));
+    await tester.tap(byIconButton('More').first);
     await tester.pump(const Duration(milliseconds: 100));
     await menuLoads(tester);
     _expectFactless(tester);
@@ -532,7 +565,7 @@ void main() {
     await tester.tap(find.text('Hide'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(byIconButton('More'));
+    await tester.tap(byIconButton('More').first);
     await tester.pump(const Duration(seconds: 1));
     await menuLoads(tester);
     _expectFactless(tester);
@@ -620,7 +653,7 @@ void main() {
       final node = Focus.of(
         tester.element(
           find.descendant(
-            of: byIconButton('More'),
+            of: byIconButton('More').first,
             matching: find.byType(Icon),
           ),
         ),
@@ -837,5 +870,83 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 1));
     });
+  });
+
+  group('Ask AI in the mobile menu', () {
+    for (final (name, kind, inLibrary) in <(String, Override?, bool)>[
+      ('a library song', null, true),
+      (
+        'a plugin song',
+        _infoAs(
+          remote: const RemoteTrackInfo(
+            sourceId: 1,
+            installId: 'audius',
+            locator: 'x',
+          ),
+        ),
+        true,
+      ),
+      ('a cloud song', _infoAs(cloudSourceUid: 'cloud-1'), true),
+      ('a song that is gone', null, false),
+    ]) {
+      testWidgets('$name has one row, about what is playing', (tester) async {
+        final ask = _Ask();
+        await _pump(
+          tester,
+          inLibrary: inLibrary,
+          extra: [askAiEntryProvider.overrideWithValue(ask), ?kind],
+        );
+        expect(find.text('Ask AI'), findsOneWidget);
+        expect(find.text('Ask AI about this song'), findsNothing);
+        expect(_y(tester, 'Ask AI'), greaterThan(_y(tester, 'Sleep timer')));
+        await tester.tap(find.text('Ask AI'));
+        await tester.pumpAndSettle();
+        expect(ask.targets.single, isA<AskAiNowPlaying>());
+        expect(find.byType(BottomSheet), findsNothing);
+        await _finish(tester);
+      });
+    }
+
+    testWidgets('desktop keeps the song menu\'s own row only', (tester) async {
+      final host = await pumpDesktopShell(
+        tester,
+        overrides: [askAiEntryProvider.overrideWithValue(_Ask())],
+      );
+      host.container.read(nowPlayingPanelProvider.notifier).open();
+      await tester.pump();
+      await settleSlide(tester);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(DesktopNowPlayingHeader),
+          matching: find.byIcon(KIcons.moreVert),
+        ),
+      );
+      await menuLoads(tester);
+      expect(find.text('Ask AI'), findsNothing);
+      expect(find.text('Ask AI about this song'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a ⋮ with a 48 target beside the heart opens the same menu', (
+    tester,
+  ) async {
+    await _pump(tester, open: false);
+    final more = find.descendant(
+      of: find.byType(NowPlayingTitleRow),
+      matching: byIconButton('More'),
+    );
+    final heart = tester.getRect(find.byType(FavoriteButton));
+    final target = tester.getRect(more);
+    expect(target.size, const Size(48, 48));
+    expect(target.left, greaterThanOrEqualTo(heart.right));
+    expect(target.center.dy, closeTo(heart.center.dy, 0.5));
+    final icon = tester.widget<Icon>(
+      find.descendant(of: more, matching: find.byType(Icon)),
+    );
+    expect(icon.size, KIconSize.lg);
+    await tester.tap(more);
+    await menuLoads(tester);
+    expect(find.text('Lyrics source'), findsOneWidget);
+    await _finish(tester);
   });
 }

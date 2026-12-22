@@ -33,7 +33,7 @@ Future<UiHost> _openMobileSheet(
     size: const Size(390, 900),
   );
   await openNowPlaying(tester);
-  await tester.tap(byIconButton('More'));
+  await tester.tap(byIconButton('More').first);
   await menuLoads(tester);
   return host;
 }

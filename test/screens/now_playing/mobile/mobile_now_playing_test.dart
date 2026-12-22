@@ -973,7 +973,9 @@ void main() {
       );
       final two = block();
       expect(two.top, closeTo(tester.getRect(find.text('Song')).top, 0.5));
-      expect(two.bottom, closeTo(tester.getRect(find.text('Art')).bottom, 0.5));
+      // The row is as high as the ⋮ target, 0.8 more than the two lines.
+      expect(two.height, 48);
+      expect(two.bottom, closeTo(tester.getRect(find.text('Art')).bottom, 1));
       expect(find.byIcon(KIcons.artists), findsNothing);
       info.shape = _bare;
       host.container.invalidate(trackInfoProvider);
@@ -1113,11 +1115,14 @@ void main() {
     expect(heart.size, next.size);
   });
 
-  testWidgets('the heart is at the end of the title row', (tester) async {
+  testWidgets('the heart and ⋮ are at the end of the title row', (
+    tester,
+  ) async {
     await _open(tester);
-    // Row(Expanded(title), heart): the button ends at the page padding.
-    final right = tester.getTopRight(find.byType(FavoriteButton)).dx;
-    expect(right, greaterThan(390 - 32));
+    // Row(Expanded(title), heart, ⋮): ⋮ ends at the page padding.
+    final more = tester.getRect(byIconButton('More').last);
+    expect(more.right, 390 - KSpace.x6);
+    expect(tester.getTopRight(find.byType(FavoriteButton)).dx, more.left);
   });
 
   testWidgets('controls: shuffle, previous, play, next, repeat in one row, '

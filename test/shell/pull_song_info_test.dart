@@ -106,7 +106,7 @@ void main() {
                 .first,
           );
         } else {
-          await t.tap(byIconButton('More'));
+          await t.tap(byIconButton('More').first);
         }
         await menuLoads(t, until: find.byType(MenuHeaderView));
         await _openInfo(t, _chevron);

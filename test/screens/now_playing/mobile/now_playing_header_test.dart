@@ -44,7 +44,7 @@ void main() {
       findsNothing,
     );
     final close = tester.getRect(byIconButton('Minimise'));
-    final more = tester.getRect(byIconButton('More'));
+    final more = tester.getRect(byIconButton('More').first);
     for (final state in [
       runningMinutes(),
       runningTracks(),
@@ -54,7 +54,7 @@ void main() {
       await tester.pump();
       expect(_headerDot, findsNothing);
       expect(tester.getRect(byIconButton('Minimise')), close);
-      expect(tester.getRect(byIconButton('More')), more);
+      expect(tester.getRect(byIconButton('More').first), more);
     }
   });
 
@@ -65,13 +65,13 @@ void main() {
         .colorScheme;
     final header = tester.getRect(find.byType(NowPlayingHeader));
     final close = tester.getRect(byIconButton('Minimise'));
-    final more = tester.getRect(byIconButton('More'));
+    final more = tester.getRect(byIconButton('More').first);
     expect(close.left, header.left + 16);
     expect(close.width, 40);
     expect(more.right, header.right - 16);
     expect(more.width, 40);
     final closeIcon = tester.getRect(find.byIcon(KIcons.collapse));
-    final moreIcon = tester.getRect(find.byIcon(KIcons.moreVert));
+    final moreIcon = tester.getRect(find.byIcon(KIcons.moreVert).first);
     expect(closeIcon.left, closeTo(header.left + 24, 0.01));
     expect(moreIcon.right, closeTo(header.right - 24, 0.01));
     expect(
@@ -79,7 +79,7 @@ void main() {
       scheme.onSurface,
     );
     expect(
-      tester.widget<Icon>(find.byIcon(KIcons.moreVert)).color,
+      tester.widget<Icon>(find.byIcon(KIcons.moreVert).first).color,
       scheme.onSurface,
     );
     final handle = tester.getRect(
@@ -115,7 +115,7 @@ void main() {
     );
     for (final tooltip in ['Minimise', 'More']) {
       expect(
-        tester.getSemantics(byIconButton(tooltip)),
+        tester.getSemantics(byIconButton(tooltip).first),
         isSemantics(label: tooltip, isButton: true, hasTapAction: true),
       );
     }

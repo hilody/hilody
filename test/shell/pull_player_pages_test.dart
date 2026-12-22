@@ -1,3 +1,4 @@
+import 'package:hilody/src/screens/now_playing/ui/mobile/now_playing_header.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/hilody.dart';
@@ -47,6 +48,11 @@ Future<void> _lyricsPage(WidgetTester t) async {
   expect(_lyrics, findsOneWidget);
 }
 
+final _headerMore = find.descendant(
+  of: find.byType(NowPlayingHeader),
+  matching: byIconButton('More'),
+);
+
 void main() {
   testWidgets(
     'collapsing the player removes open lyrics and restores the mini player',
@@ -64,9 +70,9 @@ void main() {
         t,
         _lyrics,
         find.byType(LyricsScreenHeader),
-        byIconButton('More'),
+        _headerMore,
       );
-      expect(byIconButton('More').hitTestable(), findsOneWidget);
+      expect(_headerMore.hitTestable(), findsOneWidget);
     },
   );
 
@@ -105,9 +111,9 @@ void main() {
       t,
       _lyrics,
       find.byType(LyricsScreenHeader),
-      byIconButton('More'),
+      _headerMore,
     );
-    expect(byIconButton('More').hitTestable(), findsOneWidget);
+    expect(_headerMore.hitTestable(), findsOneWidget);
   });
 
   testWidgets(

@@ -111,6 +111,9 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
         : ref.watch(trackInfoProvider(trackId)).value;
     final lineHidden = watchLineHidden();
     final tint = watchNowPlayingTint(ref, Theme.of(context).colorScheme);
+    void openMenu() => unawaited(
+      openNowPlayingSongMenu(context, closeNowPlaying: widget.onClose),
+    );
     return CoverTintBackground(
       palette: tint.palette,
       loading: tint.loading,
@@ -131,12 +134,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                 lineHidden: lineHidden,
                 header: NowPlayingHeader(
                   onClose: widget.onClose,
-                  onMore: () => unawaited(
-                    openNowPlayingSongMenu(
-                      context,
-                      closeNowPlaying: widget.onClose,
-                    ),
-                  ),
+                  onMore: openMenu,
                   dragHandle: (child) => Builder(
                     builder: (context) => KPullArea(
                       devices: const {PointerDeviceKind.mouse},
@@ -188,6 +186,7 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                             title: info?.title ?? '',
                             artist: info?.artist,
                             trackId: trackId,
+                            onMore: openMenu,
                             onTap: info == null
                                 ? null
                                 : () => unawaited(

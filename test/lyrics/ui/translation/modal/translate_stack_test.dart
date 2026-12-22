@@ -181,7 +181,7 @@ void main() {
       await openNowPlaying(tester);
 
       // L0: ⋮ Now Playing menu.
-      await tester.tap(byIconButton('More'));
+      await tester.tap(byIconButton('More').first);
       await menuLoads(tester);
       final sheets = find.byType(BottomSheet);
       expect(sheets, findsOneWidget);

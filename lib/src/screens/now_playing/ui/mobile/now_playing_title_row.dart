@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:hilody_ui/hilody_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +12,7 @@ import 'now_playing_text_styles.dart';
 import 'queue_strip.dart'
     show nowPlayingArtistLineHeight, nowPlayingTitleLineHeight;
 
-/// Title and artist in two reserved lines, with the ♥ beside them.
+/// Title and artist in two reserved lines, with the ♥ and ⋮ beside them.
 class NowPlayingTitleRow extends StatelessWidget {
   const NowPlayingTitleRow({
     super.key,
@@ -21,6 +23,7 @@ class NowPlayingTitleRow extends StatelessWidget {
     required this.artist,
     required this.trackId,
     this.onTap,
+    required this.onMore,
   });
 
   final FlightSource flight;
@@ -33,18 +36,26 @@ class NowPlayingTitleRow extends StatelessWidget {
   /// Tap on the two-line text block (excluding ♥); null leaves it inert.
   final VoidCallback? onTap;
 
-  /// Height of the two reserved lines at the current text scale.
+  /// The ⋮ button, there with or without a song.
+  final VoidCallback onMore;
+
+  /// Height of the two reserved lines at the current text scale, never under
+  /// the ⋮ button's touch target.
   static double heightFor(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
-    return _lineExtent(
-          scaler,
-          coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
-        ) +
-        _lineExtent(
-          scaler,
-          coverArtistStyle(text)?.copyWith(height: nowPlayingArtistLineHeight),
-        );
+    return math.max(
+      kMinInteractiveDimension,
+      _lineExtent(
+            scaler,
+            coverTitleStyle(text)?.copyWith(height: nowPlayingTitleLineHeight),
+          ) +
+          _lineExtent(
+            scaler,
+            coverArtistStyle(text)
+                ?.copyWith(height: nowPlayingArtistLineHeight),
+          ),
+    );
   }
 
   @override
@@ -116,7 +127,7 @@ class NowPlayingTitleRow extends StatelessWidget {
     );
     final labelParts = [if (title.isNotEmpty) title, ?a];
     return SizedBox(
-      height: titleExtent + artistExtent,
+      height: heightFor(context),
       child: Row(
         children: [
           Expanded(
@@ -140,6 +151,22 @@ class NowPlayingTitleRow extends StatelessWidget {
                 ),
               ),
             ),
+          KPanelFade(
+            progress: panelProgress,
+            fadeInStart: KPanelFeel.detailFadeInStart,
+            child: Align(
+              child: KIconButton(
+                icon: KIcons.moreVert,
+                size: KIconSize.lg,
+                padding: const EdgeInsets.all(
+                  (kMinInteractiveDimension - KIconSize.lg) / 2,
+                ),
+                tooltip: AppLocalizations.of(context).playbackMore,
+                color: scheme.onSurface,
+                onPressed: onMore,
+              ),
+            ),
+          ),
         ],
       ),
     );

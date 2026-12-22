@@ -162,7 +162,7 @@ void main() {
         final host = await _open(tester, size: size, bars: (0, 0));
         final page = _page(tester);
         final fits = size.width == 800;
-        expect(page.maxScrollExtent, closeTo(fits ? 0 : 25.2, .001));
+        expect(page.maxScrollExtent, closeTo(fits ? 0 : 26, .001));
         if (name == 'down') {
           page.jumpTo(page.maxScrollExtent);
           await tester.pump();
@@ -309,7 +309,7 @@ void main() {
       expect(_hasLine(tester), isTrue);
       expect(_cover(tester).width, 348);
       expect(_bar(tester).bottom, lessThanOrEqualTo(915 - 24));
-      expect(_page(tester).maxScrollExtent, closeTo(24.2, .001));
+      expect(_page(tester).maxScrollExtent, closeTo(25, .001));
     });
 
     testWidgets('360 x 800 with gesture bars: the line and a cover of 272', (

@@ -6,6 +6,8 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../library/domain/ask_ai_target.dart';
+import '../../../library/ui/menus/ask_ai_entry.dart';
 import '../../../library/ui/menus/menu_action_runner.dart';
 import '../../../library/ui/menus/menu_items.dart';
 import '../../../library/ui/menus/menu_model.dart';
@@ -37,6 +39,8 @@ bool _opening = false;
 /// Opens the ⋮ menu of Now Playing: the menu of the playing song, with
 /// "Sleep timer" before the lyrics row and "Translate lyrics…" and
 /// "Visual effects" (Pro) after it. Both shells call this one function.
+/// On mobile an app with a chat also gets "Ask AI" there, for every kind of
+/// song, in place of the song menu's own ask row.
 ///
 /// The menu keeps the song it was opened for, even if the queue moves on while
 /// it is open. It always opens: without the song's facts (not in the library,
@@ -121,6 +125,8 @@ Future<void> _open(
           navigated = true;
           closeNowPlaying();
         };
+  // Desktop has its own button in the header.
+  final askAi = keyHints ? null : container.read(askAiEntryProvider);
   final factless = <MenuItemSpec>[
     MenuItemSpec(
       MenuItemId.sleepTimer,
@@ -129,6 +135,15 @@ Future<void> _open(
       liveTitle: sleepLabel,
       action: MenuAction.runOver((ctx) => showSleepTimer(ctx, stacked: true)),
     ),
+    if (askAi != null)
+      MenuItemSpec(
+        MenuItemId.ai,
+        icon: KIcons.ai,
+        title: l10n.playbackAskAi,
+        action: MenuAction.run(
+          (ctx) => askAi.ask(ctx, const AskAiTarget.nowPlaying()),
+        ),
+      ),
     if (!keyHints && container.read(lyricsBlockHiddenProvider))
       showLyricsRow(l10n, container.read(lyricsHiddenProvider.notifier).show),
   ];
@@ -153,6 +168,7 @@ Future<void> _open(
       beforeNavigate: beforeNavigate,
       selectRow: false,
       queueButtons: false,
+      askRow: askAi == null,
       // The lyrics row follows the playing song, as the source button does.
       openLyrics: container.read(songLyricsEntryProvider) == null
           ? null
@@ -161,7 +177,8 @@ Future<void> _open(
               container,
               beforeNavigate: beforeNavigate,
             ),
-      // Context group: Sleep timer · [Show lyrics] · Translate · Visual effects.
+      // Context group: Sleep timer · [Ask AI] · [Show lyrics] · Translate ·
+      // Visual effects.
       leadingGroup: [
         ...factless,
         MenuItemSpec(

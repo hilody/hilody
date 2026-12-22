@@ -129,7 +129,7 @@ void main() {
     final host = await _pumpLinksHost(tester);
     await openNowPlaying(tester);
 
-    await tester.tap(byIconButton('More'));
+    await tester.tap(byIconButton('More').first);
     await menuLoads(tester);
     await tester.tap(find.text('Go to'));
     await tester.pump();
