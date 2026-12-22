@@ -92,7 +92,7 @@ final dictCatalogProvider = Provider<DictCatalog>((ref) {
     cache: storage.cache,
     formatVersion: ref.watch(dictNativeProvider).formatVersion,
   );
-  final catalog = DictDownloader(client, storage);
+  final catalog = DictDownloader(client, storage, broken: engine.isBroken);
   engine.onLoadFailed = catalog.loadFailed;
   ref.onDispose(catalog.dispose);
   return catalog;

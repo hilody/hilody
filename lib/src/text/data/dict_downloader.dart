@@ -45,8 +45,12 @@ Future<int> _install(
 /// the ZIP transfer runs outside the queue, so languages do not wait for each
 /// other's network.
 class DictDownloader implements DictCatalog {
-  DictDownloader(this.client, this.storage, {this.install = _install})
-    : _entries = client.cached() {
+  DictDownloader(
+    this.client,
+    this.storage, {
+    this.install = _install,
+    this.broken,
+  }) : _entries = client.cached() {
     for (final lang in ReadingLang.values) {
       _states[lang] = _read(lang);
     }
@@ -55,6 +59,10 @@ class DictDownloader implements DictCatalog {
   final DictCatalogClient client;
   final DictStorage storage;
   final InstallDictionary install;
+
+  /// Asked instead of looking for a load marker: a marker also exists while a
+  /// load is running.
+  final bool Function(ReadingLang)? broken;
   Map<ReadingLang, DictEntry> _entries;
   final _states = <ReadingLang, DictStatus>{};
   final _events = StreamController<(ReadingLang, DictStatus)>.broadcast();
@@ -93,7 +101,7 @@ class DictDownloader implements DictCatalog {
     try {
       final current = storage.current(lang);
       if (current != null) {
-        if (storage.marker(current.dir).existsSync()) {
+        if (broken?.call(lang) ?? storage.marker(current.dir).existsSync()) {
           return const DictError(DictErrorKind.loadFailed);
         }
         return DictDownloaded(

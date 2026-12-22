@@ -62,7 +62,7 @@ class DictEngine {
       if (--slot.readers == 0) {
         slot.drained?.complete();
         slot.drained = null;
-        if (slot.path != null) {
+        if (slot.path != null && !_disposed) {
           slot.timer = Timer(idle, () => unawaited(_drop(lang, slot)));
         }
       }
@@ -76,12 +76,21 @@ class DictEngine {
     if (slot == null || slot.held != null) return null;
     final dict = _installed(lang);
     if (dict == null) return null;
+    return _broken(slot, dict) ? null : dict.version;
+  }
+
+  /// Whether the installed dictionary of [lang] cannot be used. A marker of a
+  /// load that is running now does not count.
+  bool isBroken(ReadingLang lang) {
+    final slot = _slots[lang];
+    final dict = slot == null ? null : _installed(lang);
+    return dict != null && _broken(slot!, dict);
+  }
+
+  bool _broken(_Slot slot, InstalledDict dict) {
     final path = dict.dir.path;
-    if (slot.path == path) return dict.version;
-    if (slot.failed == path || storage().marker(dict.dir).existsSync()) {
-      return null;
-    }
-    return dict.version;
+    return slot.path != path &&
+        (slot.failed == path || storage().marker(dict.dir).existsSync());
   }
 
   /// Unloads [lang] after its running reads and keeps later ones waiting until
@@ -112,7 +121,10 @@ class DictEngine {
     }
   }
 
+  bool _disposed = false;
+
   void dispose() {
+    _disposed = true;
     for (final slot in _slots.values) {
       slot.timer?.cancel();
     }

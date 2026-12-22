@@ -41,7 +41,7 @@ typedef VerifyCatalog = Future<bool> Function({
 });
 
 /// Only freshly verified bytes may supply a download URL. The local cache
-/// supplies display sizes only, so opening settings needs neither Rust nor HTTP.
+/// supplies display sizes only, so opening settings needs no HTTP.
 class DictCatalogClient {
   DictCatalogClient({
     required this.fetcher,

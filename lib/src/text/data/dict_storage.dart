@@ -62,7 +62,9 @@ class DictStorage {
     final file = _pointer(lang);
     if (!file.existsSync()) return null;
     try {
-      if (jsonDecode(file.readAsStringSync()) case {
+      // Bytes first: reading a non-UTF-8 file as a string throws an IO error,
+      // which no repair could get past.
+      if (jsonDecode(utf8.decode(file.readAsBytesSync())) case {
         'id': final String id,
         'version': final String version,
         'size': final int size,
@@ -128,6 +130,9 @@ class DictStorage {
       if (token.isCancelled) return;
       await dir.rename(old.path);
     }
+    // Before the new files appear: a read may load them at once, and its
+    // marker must not be deleted. A replacement holds the reads back instead.
+    if (!replace) await _delete(marker(dir));
     try {
       await staged.rename(dir.path);
       if (token.isCancelled) {
@@ -148,8 +153,10 @@ class DictStorage {
       if (replace) await old.rename(dir.path);
       rethrow;
     }
-    await _delete(marker(dir));
-    if (replace) await old.delete(recursive: true);
+    if (replace) {
+      await _delete(marker(dir));
+      await old.delete(recursive: true);
+    }
   }
 
   Future<void> cleanTemps() async {

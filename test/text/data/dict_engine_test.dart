@@ -214,6 +214,23 @@ void _lifecycle(ReadingLang lang) {
     expect(calls, ['ko', 'load', lang.name]);
   });
 
+  test('a read that ends after dispose starts no idle timer', () async {
+    engine = DictEngine(
+      storage: () => storage,
+      loaders: {lang: (_) async {}},
+      unload: (_) async => calls.add('unload'),
+      idle: Duration.zero,
+    );
+    install();
+    final gate = Completer<void>();
+    final running = engine.read(lang, () => gate.future);
+    engine.dispose();
+    gate.complete();
+    await running;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    expect(calls, isEmpty);
+  });
+
   test('reads continue after a sweep and after a replacement', () async {
     install();
     Directory('${storage.root.path}/$id/bbbbbbbb').createSync();
