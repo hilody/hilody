@@ -77,6 +77,13 @@ void main() {
     }
   }
 
+  testWidgets('is 52 dp tall with a one line choice on desktop', (
+    tester,
+  ) async {
+    await pump(tester, 'Romaji');
+    expect(tester.getSize(find.byType(TranslateSwitchRow)).height, 52);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('grows without overflow at 200% on a 320 dp phone', (
     tester,
   ) async {
