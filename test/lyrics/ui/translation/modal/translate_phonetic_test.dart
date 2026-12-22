@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hilody/l10n/gen/app_localizations.dart';
 import 'package:hilody/src/database/app_database.dart';
@@ -68,6 +69,25 @@ class _RefusingOnceStore extends ReadingPrefsStore {
     if (_refused) return super.update(id, change, now: now);
     _refused = true;
     return false;
+  }
+}
+
+/// Holds every write until [gate] is completed.
+class _SlowStore extends ReadingPrefsStore {
+  _SlowStore(super.db);
+
+  final gate = Completer<void>();
+  var writes = 0;
+
+  @override
+  Future<bool> update(
+    TrackId id,
+    TrackReadingOverride Function(TrackReadingOverride current) change, {
+    required int now,
+  }) async {
+    writes++;
+    await gate.future;
+    return super.update(id, change, now: now);
   }
 }
 
@@ -290,6 +310,38 @@ void main() {
       await tap(tester, h, find.text('Furigana only'));
       expect(find.text('Transliteration style'), findsOneWidget);
       expect(find.text(_refused), findsOneWidget);
+      await unmount(tester);
+    });
+  });
+
+  group('while a choice is being saved', () {
+    testWidgets('a second pick is ignored', (tester) async {
+      final store = _SlowStore(db);
+      final h = host(store: store);
+      await h.open(tester);
+      await tap(tester, h, find.text('Furigana + Romaji'));
+      await tap(tester, h, find.text('Furigana only'));
+      await tap(tester, h, find.text('Romaji only'));
+      expect(store.writes, 1);
+      store.gate.complete();
+      await h.settle(tester);
+      expect((await rows()).single.style, 'furiganaOnly');
+      await unmount(tester);
+    });
+
+    testWidgets('Esc closes only the page', (tester) async {
+      final store = _SlowStore(db);
+      final h = host(store: store);
+      await h.open(tester);
+      await tap(tester, h, find.text('Furigana + Romaji'));
+      await tap(tester, h, find.text('Furigana only'));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      // The page is still on its way out when the write ends.
+      await tester.pump();
+      store.gate.complete();
+      await h.settle(tester);
+      expect(find.text('Transliteration style'), findsNothing);
+      expect(find.text('Translate lyrics'), findsOneWidget);
       await unmount(tester);
     });
   });
