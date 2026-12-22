@@ -92,6 +92,7 @@ Future<_Deck> _pump(
   Set<int> failing = const {},
   RemoteSources? sources,
   double inset = 0,
+  bool rowsFail = false,
   bool settle = true,
 }) async {
   final world = NotifierProvider<_Live, _World>(
@@ -139,7 +140,9 @@ Future<_Deck> _pump(
             }),
       ),
       streamingPluginRowsProvider.overrideWith(
-        (ref) => StreamController<List<StreamingPluginRow>>().stream,
+        (ref) => rowsFail
+            ? Stream.error(StateError('rows failed'))
+            : StreamController<List<StreamingPluginRow>>().stream,
       ),
     ],
   );
@@ -236,6 +239,24 @@ void main() {
     );
     await _toInfo(tester);
     expect(_shows('Thông tin bài, Audius'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('a plugin song whose plugin rows cannot be read: unknown, no '
+      'skeleton', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      infos: {1: _info(1, 'Perfect', plugin: true), 2: _blinding},
+      sources: RemoteSources.unknown,
+      rowsFail: true,
+      settle: false,
+    );
+    await tester.drag(find.byType(KBottomDeck), const Offset(120, 0));
+    await tester.pumpAndSettle();
+    final l10n = lookupAppLocalizations(const Locale('vi'));
+    expect(_shows('Thông tin bài, ${l10n.libraryInfoUnknown}'), findsOneWidget);
+    expect(find.byType(KSkeletonLine), findsNothing);
     handle.dispose();
   });
 

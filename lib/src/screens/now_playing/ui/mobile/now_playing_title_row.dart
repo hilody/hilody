@@ -117,7 +117,6 @@ class NowPlayingTitleRow extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (a == null) SizedBox(height: artistExtent),
                 ],
               );
             },
