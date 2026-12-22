@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../tokens/k_motion.dart';
@@ -10,7 +11,8 @@ import '../tokens/k_motion.dart';
 ///
 /// It draws in the nearest [Overlay], so the list moves, clips and closes with
 /// whatever that overlay covers. There is no barrier: a tap outside the list
-/// and the text field calls [onDismiss] and still reaches what is under it.
+/// and the text field calls [onDismiss] and still reaches what is under it; a
+/// drag does not.
 class KSuggestionAnchor extends StatefulWidget {
   const KSuggestionAnchor({
     super.key,
@@ -26,7 +28,7 @@ class KSuggestionAnchor extends StatefulWidget {
 
   static const double _gap = 6;
 
-  /// Room kept free at the top of the overlay.
+  /// Taken off the free height above [child].
   static const double _margin = 8;
 
   @override
@@ -40,6 +42,35 @@ class _KSuggestionAnchorState extends State<KSuggestionAnchor>
 
   /// The list on screen: the last one stays while it fades out.
   Widget? _shown;
+
+  /// Presses outside that may still become a tap.
+  final _presses = <int, PointerRoute>{};
+
+  /// Dismisses once [down] ends as a tap: lifted without passing the slop. A
+  /// drag (scroll, pull) or a cancelled pointer leaves the list open.
+  void _awaitTap(PointerDownEvent down) {
+    final slop = computeHitSlop(
+      down.kind,
+      MediaQuery.maybeGestureSettingsOf(context),
+    );
+    void route(PointerEvent event) {
+      final dragged = (event.position - down.position).distance > slop;
+      if (event is PointerUpEvent && !dragged) widget.onDismiss();
+      if (dragged || event is PointerUpEvent || event is PointerCancelEvent) {
+        _drop(down.pointer);
+      }
+    }
+
+    _presses[down.pointer] = route;
+    GestureBinding.instance.pointerRouter.addRoute(down.pointer, route);
+  }
+
+  void _drop(int pointer) {
+    final route = _presses.remove(pointer);
+    if (route != null) {
+      GestureBinding.instance.pointerRouter.removeRoute(pointer, route);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -75,6 +106,7 @@ class _KSuggestionAnchorState extends State<KSuggestionAnchor>
 
   @override
   void dispose() {
+    _presses.keys.toList().forEach(_drop);
     _motion.dispose();
     super.dispose();
   }
@@ -111,7 +143,7 @@ class _KSuggestionAnchorState extends State<KSuggestionAnchor>
                 // In the field's tap group: a tap here keeps the field
                 // focused, and one outside both is "outside".
                 child: TextFieldTapRegion(
-                  onTapOutside: closing ? null : (_) => widget.onDismiss(),
+                  onTapOutside: closing ? null : _awaitTap,
                   child: AnimatedBuilder(
                     animation: _motion,
                     builder: (context, child) => Transform.translate(

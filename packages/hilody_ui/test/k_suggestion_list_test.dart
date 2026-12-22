@@ -230,6 +230,148 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final width in [320.0, 360.0]) {
+    testWidgets('a long title without an icon is cut at $width, 200 %', (
+      tester,
+    ) async {
+      useWindow(tester, Size(width, 800));
+      await tester.pumpWidget(
+        host(
+          _list(
+            items: const [
+              KSuggestion(
+                value: 0,
+                title: '{{a_variable_with_a_very_long_name}}',
+                subtitle: 'about it',
+                code: true,
+              ),
+            ],
+          ),
+          textScale: 2,
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.textContaining('a_variable')).right,
+        lessThanOrEqualTo(
+          tester.getRect(find.byType(SingleChildScrollView)).right,
+        ),
+      );
+    });
+  }
+
+  testWidgets('keys faster than the scroll keep the selected row in view', (
+    tester,
+  ) async {
+    useWindow(tester, _desktop);
+    await tester.pumpWidget(host(_list(selected: 0)));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(host(_list(selected: 11)));
+    // The scroll has started, and row 1 is still in view.
+    await tester.pump(const Duration(milliseconds: 10));
+    await tester.pumpWidget(host(_list(selected: 1)));
+    await tester.pumpAndSettle();
+    _expectInView(tester, 1);
+  });
+
+  for (final (name, size, row, tint) in [
+    ('phone', _phone, 48.0, 48.0),
+    ('desktop', _desktop, 40.0, 36.0),
+  ]) {
+    testWidgets('a row with an icon is $row high on $name', (tester) async {
+      useWindow(tester, size);
+      await tester.pumpWidget(host(_list()));
+      double top(int i) => tester.getTopLeft(find.text('row $i')).dy;
+      expect(top(1) - top(0), row);
+      expect(
+        tester
+            .getSize(
+              find
+                  .ancestor(
+                    of: find.text('row 0'),
+                    matching: find.byType(Material),
+                  )
+                  .first,
+            )
+            .height,
+        tint,
+      );
+    });
+  }
+
+  testWidgets('a row made taller by large text takes the place of the title', (
+    tester,
+  ) async {
+    useWindow(tester, _phone);
+    // Room for a minimum row under the title, not for a 200 % one.
+    await tester.pumpWidget(
+      host(_list(height: 2 * KSpace.x2 + 90), textScale: 2),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Skills').hitTestable(), findsNothing);
+    final box = _scrollRect(tester);
+    for (final part in [find.byIcon(KIcons.skill), find.text('about 0')]) {
+      expect(tester.getRect(part.first).bottom, lessThanOrEqualTo(box.bottom));
+      expect(tester.getRect(part.first).top, greaterThanOrEqualTo(box.top));
+    }
+  });
+
+  testWidgets('new values without a selected row start at the top', (
+    tester,
+  ) async {
+    useWindow(tester, _desktop);
+    await tester.pumpWidget(host(_list()));
+    await tester.drag(find.text('row 3'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(host(_list(items: _items(12).sublist(1))));
+    await tester.pumpAndSettle();
+    _expectInView(tester, 1);
+  });
+
+  testWidgets('new values scroll to the selected row', (tester) async {
+    useWindow(tester, _desktop);
+    await tester.pumpWidget(host(_list(selected: 0)));
+    await tester.pumpAndSettle();
+    await tester.drag(find.text('row 3'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    // As many rows, with other values.
+    await tester.pumpWidget(
+      host(_list(selected: 0, items: _items(13).sublist(1))),
+    );
+    await tester.pumpAndSettle();
+    _expectInView(tester, 1);
+  });
+
+  testWidgets('the selected row, the footer and its line are coloured', (
+    tester,
+  ) async {
+    useWindow(tester, _desktop);
+    await tester.pumpWidget(host(_list(selected: 0)));
+    final scheme = Theme.of(tester.element(find.text('row 0'))).colorScheme;
+    for (final text in ['row 0', 'about 0']) {
+      expect(
+        tester.widget<Text>(find.text(text)).style!.color,
+        scheme.onSecondaryContainer,
+      );
+    }
+    final footer = tester.widget<InkWell>(
+      find.ancestor(of: find.text('Manage'), matching: find.byType(InkWell)),
+    );
+    expect(footer.hoverColor, scheme.primary.withValues(alpha: 0.08));
+    expect(footer.highlightColor, scheme.primary.withValues(alpha: 0.12));
+    final line = tester.widget<Divider>(find.byType(Divider));
+    expect((line.height, line.thickness), (9, 1));
+    final hint = tester.widget<Text>(find.text('Esc closes')).style!;
+    final title = tester.widget<Text>(find.text('Skills')).style!;
+    expect(hint.fontSize, title.fontSize);
+    expect(hint.fontWeight, FontWeight.w400);
+    expect(
+      tester.getTopLeft(find.text('Esc closes')).dx -
+          tester.getTopRight(find.text('Skills')).dx,
+      greaterThanOrEqualTo(KSpace.x2),
+    );
+  });
+
   testWidgets('the key hint is for the desktop shell only', (tester) async {
     useWindow(tester, _phone);
     await tester.pumpWidget(host(_list()));

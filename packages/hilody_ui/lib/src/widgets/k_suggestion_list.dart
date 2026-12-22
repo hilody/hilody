@@ -1,6 +1,4 @@
-import 'dart:math' as math;
-
-import 'package:flutter/rendering.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../layout/form_factor.dart';
@@ -10,6 +8,7 @@ import '../tokens/k_motion.dart';
 import '../tokens/k_shape.dart';
 import '../tokens/k_space.dart';
 import 'k_anchored_panel.dart';
+import 'k_suggestion_column.dart';
 
 /// One row of a [KSuggestionList].
 class KSuggestion<T> {
@@ -100,19 +99,17 @@ class KSuggestionList<T> extends StatefulWidget {
 class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
   final _scroll = ScrollController();
   final _selectedRow = GlobalKey();
+  final _rowHeight = KRowHeight();
   double? _viewport;
-
-  @override
-  void initState() {
-    super.initState();
-    _showSelected(animate: false);
-  }
 
   @override
   void didUpdateWidget(KSuggestionList<T> old) {
     super.didUpdateWidget(old);
-    if (old.selected != widget.selected ||
-        old.items.length != widget.items.length) {
+    final sameValues = listEquals(
+      [for (final item in old.items) item.value],
+      [for (final item in widget.items) item.value],
+    );
+    if (old.selected != widget.selected || !sameValues) {
       _showSelected(animate: true);
     }
   }
@@ -123,26 +120,34 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
     super.dispose();
   }
 
-  /// Scrolls just enough to have the selected row whole in view.
+  /// Scrolls just enough to have the selected row whole in view; with none
+  /// selected, back to the top.
   void _showSelected({required bool animate}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final row = _selectedRow.currentContext?.findRenderObject();
-      if (!mounted || row == null || !_scroll.hasClients) return;
-      final duration = !animate || MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : KMotion.fast;
-      // Each does nothing for a row on the other side of the box.
-      for (final policy in const [
-        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-      ]) {
-        _scroll.position.ensureVisible(
-          row,
-          duration: duration,
-          alignmentPolicy: policy,
-        );
-      }
-    });
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (!mounted || !_scroll.hasClients) return;
+        // Stops a scroll that is still running towards an older row.
+        _scroll.jumpTo(_scroll.offset);
+        if (widget.selected == null) return _scroll.jumpTo(0);
+        final row = _selectedRow.currentContext?.findRenderObject();
+        if (row == null) return;
+        final duration = !animate || MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : KMotion.fast;
+        // Each does nothing for a row on the other side of the box.
+        for (final policy in const [
+          ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ]) {
+          _scroll.position.ensureVisible(
+            row,
+            duration: duration,
+            alignmentPolicy: policy,
+          );
+        }
+      })
+      // The metrics notification comes after its frame: ask for the next one.
+      ..ensureVisualUpdate();
   }
 
   @override
@@ -164,24 +169,30 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (i, item) in widget.items.indexed)
-            _Row(
-              key: i == widget.selected ? _selectedRow : null,
-              item: item,
-              selected: i == widget.selected,
-              extent: rowExtent,
-              onTap: item.enabled ? () => widget.onChoose(item.value) : null,
+            KRowProbe(
+              height: i == (widget.selected ?? 0) ? _rowHeight : null,
+              child: _Row(
+                key: i == widget.selected ? _selectedRow : null,
+                item: item,
+                selected: i == widget.selected,
+                extent: rowExtent,
+                onTap: item.enabled ? () => widget.onChoose(item.value) : null,
+              ),
             ),
           if (widget.items.isEmpty && widget.emptyText != null)
-            ConstrainedBox(
-              constraints: BoxConstraints(minHeight: rowExtent),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  heightFactor: 1,
-                  child: Text(
-                    widget.emptyText!,
-                    style: text.bodyMedium?.copyWith(color: muted),
+            KRowProbe(
+              height: _rowHeight,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: rowExtent),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: KSpace.x4),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: Text(
+                      widget.emptyText!,
+                      style: text.bodyMedium?.copyWith(color: muted),
+                    ),
                   ),
                 ),
               ),
@@ -204,7 +215,7 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
         // the jump would cut the scroll animation short.
         if (n.metrics.viewportDimension == _viewport) return false;
         _viewport = n.metrics.viewportDimension;
-        _showSelected(animate: false);
+        if (widget.selected != null) _showSelected(animate: false);
         return false;
       },
       child: list,
@@ -218,7 +229,8 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
         context,
         Padding(
           padding: const EdgeInsets.symmetric(vertical: KSpace.x2),
-          child: _SuggestionColumn(
+          child: KSuggestionColumn(
+            rowHeight: _rowHeight,
             rowExtent: rowExtent,
             maxRowsExtent: (rows + 0.5) * rowExtent,
             children: [
@@ -230,7 +242,7 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
                 child: Wrap(
                   alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: KSpace.x3,
+                  spacing: KSpace.x2,
                   children: [
                     Text(
                       widget.title,
@@ -241,7 +253,10 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
                     if (hint != null)
                       Text(
                         hint,
-                        style: text.labelSmall?.copyWith(color: muted),
+                        style: text.labelMedium?.copyWith(
+                          color: muted,
+                          fontWeight: FontWeight.w400,
+                        ),
                       ),
                   ],
                 ),
@@ -254,10 +269,15 @@ class _KSuggestionListState<T> extends State<KSuggestionList<T>> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Divider(height: 1, color: scheme.outlineVariant),
+                    Divider(
+                      height: 2 * KSpace.x1 + 1,
+                      thickness: 1,
+                      color: scheme.outlineVariant,
+                    ),
                     _Tappable(
                       extent: rowExtent,
                       onTap: footer.onTap,
+                      stateColor: scheme.primary,
                       label: footer.label,
                       child: Row(
                         children: [
@@ -299,6 +319,7 @@ class _Tappable extends StatelessWidget {
     required this.label,
     required this.child,
     this.selected,
+    this.stateColor,
   });
 
   final double extent;
@@ -309,6 +330,9 @@ class _Tappable extends StatelessWidget {
   final bool? selected;
   final Widget child;
 
+  /// Colour of the hover and press layers; null is `onSurface`.
+  final Color? stateColor;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -316,6 +340,7 @@ class _Tappable extends StatelessWidget {
     // 36 of a 40 dp desktop row is tinted.
     final gap = desktop ? KSpace.x1 / 2 : 0.0;
     final radius = desktop ? KRadius.xs : BorderRadius.zero;
+    final layer = stateColor ?? scheme.onSurface;
     return Semantics(
       button: true,
       enabled: onTap != null,
@@ -338,8 +363,8 @@ class _Tappable extends StatelessWidget {
             // Taking focus would pull the cursor out of the field.
             canRequestFocus: false,
             borderRadius: radius,
-            hoverColor: scheme.onSurface.withValues(alpha: 0.08),
-            highlightColor: scheme.onSurface.withValues(alpha: 0.12),
+            hoverColor: layer.withValues(alpha: 0.08),
+            highlightColor: layer.withValues(alpha: 0.12),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: extent - 2 * gap),
               child: Padding(
@@ -382,6 +407,7 @@ class _Row<T> extends StatelessWidget {
         item.enabled ? child : Opacity(opacity: _dimmed, child: child);
     final icon = item.icon;
     final subtitle = item.subtitle;
+    final onTint = selected ? scheme.onSecondaryContainer : null;
     final title = dim(
       Text(
         item.title,
@@ -393,7 +419,10 @@ class _Row<T> extends StatelessWidget {
                 fontFamilyFallback: KFont.monoFallback,
                 color: scheme.primary,
               )
-            : text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+            : text.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: onTint,
+              ),
       ),
     );
     final second = subtitle == null
@@ -402,24 +431,37 @@ class _Row<T> extends StatelessWidget {
             subtitle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: text.bodySmall?.copyWith(
+              color: onTint ?? scheme.onSurfaceVariant,
+            ),
           );
     final Widget content;
     if (icon == null) {
-      content = Row(
-        children: [
-          // The title keeps its width while the line has room for it.
-          Flexible(flex: 0, child: title),
-          if (second != null) ...[
-            const SizedBox(width: KSpace.x3),
-            Expanded(child: second),
+      // The title keeps its width while the line has room for it, and is cut
+      // at the width of the row.
+      content = LayoutBuilder(
+        builder: (context, line) => Row(
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: line.maxWidth),
+              child: title,
+            ),
+            // The gap is inside, so it gives way with the description.
+            if (second != null)
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.only(start: KSpace.x3),
+                  child: second,
+                ),
+              ),
           ],
-        ],
+        ),
       );
     } else {
       final tile = desktop ? 28.0 : 32.0;
       content = Padding(
-        padding: const EdgeInsets.symmetric(vertical: KSpace.x1 / 2),
+        // A desktop row is 40: two lines of text and no more.
+        padding: EdgeInsets.symmetric(vertical: desktop ? 0 : KSpace.x1 / 2),
         child: Row(
           children: [
             dim(
@@ -457,128 +499,4 @@ class _Row<T> extends StatelessWidget {
       child: content,
     );
   }
-}
-
-/// Title, rows and button, in that order. The rows take what the other two
-/// leave; when that is less than one row the button goes, then the title.
-class _SuggestionColumn extends MultiChildRenderObjectWidget {
-  const _SuggestionColumn({
-    required this.rowExtent,
-    required this.maxRowsExtent,
-    required super.children,
-  });
-
-  final double rowExtent;
-  final double maxRowsExtent;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderSuggestionColumn(rowExtent, maxRowsExtent);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    _RenderSuggestionColumn renderObject,
-  ) => renderObject.update(rowExtent, maxRowsExtent);
-}
-
-class _ColumnParentData extends ContainerBoxParentData<RenderBox> {
-  bool shown = true;
-}
-
-class _RenderSuggestionColumn extends RenderBox
-    with
-        ContainerRenderObjectMixin<RenderBox, _ColumnParentData>,
-        RenderBoxContainerDefaultsMixin<RenderBox, _ColumnParentData> {
-  _RenderSuggestionColumn(this._rowExtent, this._maxRowsExtent);
-
-  double _rowExtent;
-  double _maxRowsExtent;
-
-  void update(double rowExtent, double maxRowsExtent) {
-    if (rowExtent == _rowExtent && maxRowsExtent == _maxRowsExtent) return;
-    _rowExtent = rowExtent;
-    _maxRowsExtent = maxRowsExtent;
-    markNeedsLayout();
-  }
-
-  @override
-  void setupParentData(RenderBox child) {
-    if (child.parentData is! _ColumnParentData) {
-      child.parentData = _ColumnParentData();
-    }
-  }
-
-  @override
-  void performLayout() {
-    final width = constraints.maxWidth;
-    final title = firstChild!;
-    final rows = childAfter(title)!;
-    final footer = lastChild!;
-    final loose = BoxConstraints.tightFor(width: width);
-    title.layout(loose, parentUsesSize: true);
-    footer.layout(loose, parentUsesSize: true);
-    final room = constraints.maxHeight;
-    final withFooter =
-        title.size.height + footer.size.height + _rowExtent <= room;
-    final withTitle = withFooter || title.size.height + _rowExtent <= room;
-    final titleHeight = withTitle ? title.size.height : 0.0;
-    final footerHeight = withFooter ? footer.size.height : 0.0;
-    rows.layout(
-      BoxConstraints(
-        minWidth: width,
-        maxWidth: width,
-        maxHeight: math.max(
-          0,
-          math.min(_maxRowsExtent, room - titleHeight - footerHeight),
-        ),
-      ),
-      parentUsesSize: true,
-    );
-    var y = 0.0;
-    for (final (child, shown) in [
-      (title, withTitle),
-      (rows, true),
-      (footer, withFooter),
-    ]) {
-      final data = child.parentData! as _ColumnParentData
-        ..shown = shown
-        ..offset = Offset(0, y);
-      if (data.shown) y += child.size.height;
-    }
-    size = constraints.constrain(Size(width, y));
-  }
-
-  Iterable<RenderBox> get _shown sync* {
-    for (var c = firstChild; c != null; c = childAfter(c)) {
-      if ((c.parentData! as _ColumnParentData).shown) yield c;
-    }
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    for (final c in _shown) {
-      context.paintChild(
-        c,
-        offset + (c.parentData! as _ColumnParentData).offset,
-      );
-    }
-  }
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
-    for (final c in _shown) {
-      final hit = result.addWithPaintOffset(
-        offset: (c.parentData! as _ColumnParentData).offset,
-        position: position,
-        hitTest: (result, local) => c.hitTest(result, position: local),
-      );
-      if (hit) return true;
-    }
-    return false;
-  }
-
-  @override
-  void visitChildrenForSemantics(RenderObjectVisitor visitor) =>
-      _shown.forEach(visitor);
 }
