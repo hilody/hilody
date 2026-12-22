@@ -12,6 +12,7 @@ import 'package:hilody/src/library/domain/scan/read_rules.dart';
 import 'package:hilody/src/library/domain/tags/track_edit_op.dart';
 import 'package:hilody/src/library/domain/tags/track_edits.dart';
 import 'package:hilody/src/library/ui/info/open_song_info.dart';
+import 'package:hilody/src/library/ui/info/song_info_actions.dart';
 import 'package:hilody/src/library/ui/menus/open_menu.dart';
 import 'package:hilody/src/media/domain/track_id.dart';
 import 'package:hilody/src/playback/data/track_info_rows.dart';
@@ -275,6 +276,25 @@ void main() {
       find.descendant(of: _row('Album artist'), matching: find.text('Ed')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('the menu of the info page names the song as saved', (
+    tester,
+  ) async {
+    final h = await pumpLibrary(tester, height: 2400);
+    final id = await _song(h);
+    await _info(tester, h, id);
+    var old = 'Perfect';
+    for (final title in const ['First rename', 'Second rename']) {
+      await _edit(tester, h, id, {TrackEditField.title: title});
+      await _io(tester);
+      await _press(tester, find.byType(SongInfoMoreButton));
+      expect(find.text('Advanced'), findsOneWidget);
+      expect(find.text(old), findsNothing, reason: title);
+      h.router.routerDelegate.navigatorKey.currentState!.pop();
+      await _io(tester);
+      old = title;
+    }
   });
 
   testWidgets('a song whose file is gone has dimmed pencils', (tester) async {

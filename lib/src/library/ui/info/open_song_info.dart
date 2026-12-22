@@ -138,6 +138,7 @@ Future<void> showSongInfo(
               playlistGroup: playlistGroup,
               favoriteRow: favoriteRow,
               headerCloses: true,
+              reread: true,
               beforeNavigate: () {
                 closeInfo();
                 beforeNavigate?.call();
