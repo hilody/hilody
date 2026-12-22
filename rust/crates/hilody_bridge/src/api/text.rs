@@ -8,7 +8,7 @@
 use ed25519_dalek::{Signature, VerifyingKey};
 use flutter_rust_bridge::frb;
 use hilody_text::ja::{self, LoadError};
-use hilody_text::{Cancel, Lang, LineReadingOut, RubyOut, SegmentOut};
+use hilody_text::{zh, Cancel, Lang, LineReadingOut, RubyOut, SegmentOut};
 
 use crate::error::{NativeError, NativeErrorKind};
 use crate::guard::guarded;
@@ -132,11 +132,24 @@ impl From<LineReadingOut> for LineReadingDto {
 
 /// Load an immutable, unpacked IPADIC directory on the interactive pool.
 pub fn load_ja_dictionary(path: String) -> Result<(), NativeError> {
+    load_on_interactive(path, "IPADIC", ja::load_dictionary)
+}
+
+/// Load an immutable, unpacked zh-jieba directory on the interactive pool.
+pub fn load_zh_dictionary(path: String) -> Result<(), NativeError> {
+    load_on_interactive(path, "zh-jieba", zh::load_dictionary)
+}
+
+fn load_on_interactive(
+    path: String,
+    name: &'static str,
+    load: fn(&std::path::Path) -> Result<(), LoadError>,
+) -> Result<(), NativeError> {
     run_on_interactive(move || {
-        ja::load_dictionary(std::path::Path::new(&path)).map_err(|err| match err {
+        load(std::path::Path::new(&path)).map_err(|err| match err {
             LoadError::DictCrashed => NativeError::new(
                 NativeErrorKind::DictCrashed,
-                "previous IPADIC load did not finish",
+                format!("previous {name} load did not finish"),
                 false,
             ),
             LoadError::Io(err) => err.into(),
@@ -148,8 +161,10 @@ pub fn load_ja_dictionary(path: String) -> Result<(), NativeError> {
 /// Wait for active batches before releasing the dictionary mapping.
 pub fn unload_text(lang: TextLangDto) -> Result<(), NativeError> {
     run_on_interactive(move || {
-        if lang == TextLangDto::Ja {
-            ja::unload();
+        match lang {
+            TextLangDto::Ja => ja::unload(),
+            TextLangDto::Zh => zh::unload(),
+            TextLangDto::Ko => {}
         }
         Ok(())
     })
@@ -337,14 +352,31 @@ mod tests {
             Some("夜空no星")
         );
 
-        let zh = romanize_lines(
-            vec!["你好世界".into()],
-            TextLangDto::Zh,
-            &RomanizeJob::new(),
-        )
-        .expect("zh stub");
         assert!(!ja.used_dictionary);
-        assert_eq!(zh.lines, vec![None]);
+    }
+
+    #[test]
+    fn chinese_dictionary_lifecycle() {
+        let read = || {
+            romanize_lines(
+                vec!["你好世界".into()],
+                TextLangDto::Zh,
+                &RomanizeJob::new(),
+            )
+            .expect("zh")
+        };
+        let fixture = support::Fixture::zh("bridge-zh");
+        load_zh_dictionary(fixture.path().to_string_lossy().into_owned()).expect("install");
+        let loaded = read();
+        assert!(loaded.used_dictionary);
+        assert_eq!(
+            loaded.lines[0].as_ref().and_then(|r| r.text.as_deref()),
+            Some("nǐhǎo shìjiè")
+        );
+        unload_text(TextLangDto::Zh).expect("unload");
+        let unloaded = read();
+        assert!(!unloaded.used_dictionary);
+        assert_eq!(unloaded.lines, vec![None]);
     }
 
     #[test]

@@ -277,7 +277,10 @@ One Cargo workspace (`rust/Cargo.toml`) with four crates:
 
 - `rust/crates/hilody_media`: pure Rust tags, covers, and waveform decoding (no FFI).
 - `rust/crates/hilody_plugin_runtime`: QuickJS sandbox for untrusted plugin scripts (no FFI).
-- `rust/crates/hilody_text`: pure Rust lyrics transliteration (Japanese Hepburn and IPADIC ruby, Korean Revised Romanization, no FFI, no `unsafe`).
+- `rust/crates/hilody_text`: pure Rust lyrics transliteration (Japanese Hepburn and
+  IPADIC ruby, Chinese pinyin with traditional-to-simplified lookup, Korean
+  Revised Romanization, no FFI, no `unsafe`). The Japanese and Chinese
+  dictionaries are downloaded lindera mmap packs, built by `tool/dicts/`.
 - `rust/crates/hilody_bridge`: the sole `cdylib`/`staticlib` and the only crate
   using `flutter_rust_bridge`; depends on the crates above (they never depend
   on each other), owns the panic guard, error DTO (`NativeError`), and pools.
