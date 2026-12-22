@@ -65,6 +65,23 @@ final Setting<ReadingSourceMode> readingSourceSetting = _enumSetting(
   ReadingPrefs.defaults.source,
 );
 
+/// The AI plugin for every song; null = none chosen.
+final Setting<AiPluginChoice?> readingAiPluginSetting =
+    Setting<AiPluginChoice?>(
+      'lyrics.reading.ai_plugin',
+      null,
+      decode: (json) => switch (json) {
+        null => null,
+        {'id': final String id, 'installedAt': final int at} => (
+          installId: id,
+          installedAt: at,
+        ),
+        _ => throw FormatException('not a plugin choice: $json'),
+      },
+      encode: (v) =>
+          v == null ? null : {'id': v.installId, 'installedAt': v.installedAt},
+    );
+
 /// Whether the user dismissed the one-time Japanese dictionary download notice.
 final Setting<bool> readingJaDictPromptDismissedSetting = _boolSetting(
   'lyrics.reading.dict_prompt_dismissed_ja',
@@ -92,6 +109,7 @@ final readingZhStyleProvider = settingNotifierProvider(readingZhStyleSetting);
 final readingKoStyleProvider = settingNotifierProvider(readingKoStyleSetting);
 final readingSizeProvider = settingNotifierProvider(readingSizeSetting);
 final readingSourceProvider = settingNotifierProvider(readingSourceSetting);
+final readingAiPluginProvider = settingNotifierProvider(readingAiPluginSetting);
 final readingJaDictPromptDismissedProvider = settingNotifierProvider(
   readingJaDictPromptDismissedSetting,
 );

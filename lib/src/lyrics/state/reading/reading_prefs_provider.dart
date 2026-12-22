@@ -21,6 +21,7 @@ final globalReadingPrefsProvider = Provider<ReadingPrefs>(
     koStyle: ref.watch(readingKoStyleProvider),
     size: ref.watch(readingSizeProvider),
     source: ref.watch(readingSourceProvider),
+    aiPlugin: ref.watch(readingAiPluginProvider),
   ),
 );
 

@@ -21,6 +21,7 @@ class ReadingCommands {
           enabled: enabled,
           style: style?.name ?? now.style,
           source: now.source,
+          aiPlugin: now.aiPlugin,
         ),
       );
 
@@ -31,16 +32,30 @@ class ReadingCommands {
       enabled: now.enabled,
       style: style?.name,
       source: now.source,
+      aiPlugin: now.aiPlugin,
     ),
   );
 
-  /// Null goes back to the source of every song.
+  /// Null goes back to the source of every song. The song's own AI plugin
+  /// lasts only while its source stays the AI one.
   Future<bool> setTrackSource(TrackId id, ReadingSourceMode? source) => _update(
     id,
     (now) => TrackReadingOverride(
       enabled: now.enabled,
       style: now.style,
       source: source,
+      aiPlugin: source == ReadingSourceMode.aiPlugin ? now.aiPlugin : null,
+    ),
+  );
+
+  /// This song reads with [plugin]: source and plugin in one write.
+  Future<bool> setTrackAiPlugin(TrackId id, AiPluginChoice plugin) => _update(
+    id,
+    (now) => TrackReadingOverride(
+      enabled: now.enabled,
+      style: now.style,
+      source: ReadingSourceMode.aiPlugin,
+      aiPlugin: plugin,
     ),
   );
 
