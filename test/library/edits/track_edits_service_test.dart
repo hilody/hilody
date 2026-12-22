@@ -1042,6 +1042,29 @@ void main() {
       },
     );
 
+    test('back on the original name asks nothing and merges nothing', () async {
+      final a = await add('a/1.flac', song('1', id: 'm1'));
+      final b = await add('b/2.flac', song('2', id: 'm2'));
+      await passes();
+      final split = await keys([a, b]);
+      await rename([b], 'Else');
+      await rename([b]);
+      expect(await idOf(b), 'm2');
+      expect(await keys([a, b]), split);
+    });
+
+    test('a later save puts a lost override back in the row', () async {
+      await add('a/1.flac', song('1', id: 'm1'));
+      final b = await add('b/2.flac', song('2', album: 'Other', id: 'm2'));
+      await passes();
+      await rename([b]);
+      await db.customStatement("UPDATE tracks SET mb_album_id = 'm2'");
+      await service().save([
+        op(b, {F.comment: 'c'}),
+      ]);
+      expect(await idOf(b), 'm1');
+    });
+
     test('takes no id from an album without one', () async {
       final a = await add('a/1.flac', song('1'));
       final b = await add('b/2.flac', song('2', album: 'Other', id: 'm2'));
@@ -1060,7 +1083,11 @@ void main() {
         final a = await add('a/1.flac', song('1', id: 'm1', year: 2001));
         final a2 = await add('a/2.flac', song('2', id: 'm1'));
         final c = await add('c/3.flac', song('3', id: 'm3'));
+        final hidden = await add('e/5.flac', song('5', id: 'm1'));
         final b = await add('b/4.flac', song('4', album: 'Other'));
+        await db.customStatement(
+          'UPDATE tracks SET dup_hidden = 1 WHERE id = $hidden',
+        );
         await passes();
         final split = await keys([a, a2, c]);
         expect(split.toSet(), hasLength(2));

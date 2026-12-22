@@ -411,6 +411,12 @@ void main() {
       ),
     ]);
     await check();
+    // A row the cleanup removed comes back with the override.
+    await db.customStatement(
+      "UPDATE tracks SET locator = 'gone', uid = 'gone' WHERE locator = 't1'",
+    );
+    await writer.upsertCards(install, [card()]);
+    await check();
   });
 
   test('a various artists edit has the same key after a refresh', () async {
