@@ -6,10 +6,14 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hilody_ui/hilody_ui.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../l10n/gen/app_localizations.dart';
 import '../../../../library/ui/info/open_song_info.dart';
+import '../../../../library/ui/menus/menu_presenter.dart';
+import '../../../../media/domain/track_id.dart';
+import '../../../../media/domain/track_info.dart';
 import '../../../../lyrics/state/translation/translation_settings.dart';
 import '../../../../lyrics/ui/lyrics_card.dart';
 import '../../../../lyrics/ui/now_playing_lyric_line.dart';
@@ -27,6 +31,8 @@ import 'now_playing_cover.dart';
 import 'now_playing_deck.dart';
 import 'now_playing_title_row.dart';
 import 'queue_strip.dart' show nowPlayingFlightLook;
+
+final _log = Logger('MobileNowPlaying');
 
 /// Gaps of the block from the title to the sound bar, named once so the
 /// column and the height reserved for the cover read the same numbers.
@@ -98,6 +104,33 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
   /// Keeps the deck's page when it moves between pinned and scrolled.
   final _deckKey = GlobalKey();
 
+  /// Song info from the title or the deck. A song not read yet gets a short
+  /// wait and then says why nothing opens. [openSongInfo] keeps a second tap
+  /// from opening a second page.
+  Future<void> _openInfo(TrackId id) async {
+    final l10n = AppLocalizations.of(context);
+    final wanted = playerStillOpen(context);
+    TrackInfo? info;
+    var failed = false;
+    try {
+      info = await ref
+          .read(trackInfoProvider(id).future)
+          .timeout(menuFallbackLimit);
+    } on Object catch (e, s) {
+      _log.warning('reading the song for its info failed', e, s);
+      failed = true;
+    }
+    if (!mounted || !wanted()) return;
+    if (info == null) {
+      showAppSnackBar(
+        context,
+        failed ? l10n.libraryInfoLoadFailed : l10n.libraryNotFoundMessage,
+      );
+      return;
+    }
+    await openSongInfo(context, info, beforeNavigate: widget.onClose);
+  }
+
   @override
   ValueListenable<bool>? settledOf(MobileNowPlaying widget) => widget.settled;
 
@@ -115,11 +148,9 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
     void openMenu() => unawaited(
       openNowPlayingSongMenu(context, closeNowPlaying: widget.onClose),
     );
-    final openInfo = info == null
+    final openInfo = trackId == null
         ? null
-        : () => unawaited(
-            openSongInfo(context, info, beforeNavigate: widget.onClose),
-          );
+        : () => unawaited(_openInfo(trackId));
     return CoverTintBackground(
       palette: tint.palette,
       loading: tint.loading,
@@ -230,9 +261,11 @@ class _MobileNowPlayingState extends ConsumerState<MobileNowPlaying>
                   key: _deckKey,
                   progress: widget.panelProgress,
                   fadeInStart: KPanelFeel.tilesFadeInStart,
-                  child: NowPlayingDeck(
-                    onQueue: widget.onQueue ?? () {},
-                    onInfo: () => openInfo?.call(),
+                  child: _Padded(
+                    child: NowPlayingDeck(
+                      onQueue: widget.onQueue ?? () {},
+                      onInfo: () => openInfo?.call(),
+                    ),
                   ),
                 ),
               ),

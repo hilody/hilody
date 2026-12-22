@@ -85,6 +85,16 @@ Future<void> openNowPlayingSongMenu(
   }
 }
 
+/// Asked after a read: is the player the tap came from still up? A collapsed
+/// one wants nothing over what is behind it.
+bool Function() playerStillOpen(BuildContext context) {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final wasOpen = container.read(nowPlayingPanelProvider).open;
+  return () =>
+      context.mounted &&
+      (!wasOpen || container.read(nowPlayingPanelProvider).open);
+}
+
 Future<void> _open(
   BuildContext context, {
   required VoidCallback? closeNowPlaying,
@@ -96,11 +106,7 @@ Future<void> _open(
   final container = ProviderScope.containerOf(context, listen: false);
   final l10n = AppLocalizations.of(context);
   final texts = SleepTimerTexts.of(context);
-  // A player collapsed during a read wants no menu over what is behind it.
-  final wasOpen = container.read(nowPlayingPanelProvider).open;
-  bool wanted() =>
-      context.mounted &&
-      (!wasOpen || container.read(nowPlayingPanelProvider).open);
+  final wanted = playerStillOpen(context);
 
   TrackInfo? info;
   _opening = true;

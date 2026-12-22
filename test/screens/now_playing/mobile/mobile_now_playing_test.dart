@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -214,6 +215,19 @@ Finder _inTitleRow(String text) => find.descendant(
   of: find.byType(NowPlayingTitleRow),
   matching: find.text(text),
 );
+
+/// 24 from both sides like the title, at most 640 wide and centred.
+void _expectDeckInColumn(WidgetTester tester, double width) {
+  // The card itself: the widget around it takes the width it is given.
+  final deck = tester.getRect(
+    find
+        .descendant(of: find.byType(KBottomDeck), matching: find.byType(Column))
+        .first,
+  );
+  final side = math.max(KSpace.x6, (width - KLayout.sheet) / 2);
+  expect(deck.left, side);
+  expect(deck.right, width - side);
+}
 
 Offset _coverCentre(WidgetTester tester) =>
     tester.getCenter(find.byType(NowPlayingCover));
@@ -741,6 +755,7 @@ void main() {
       expect(bar.top, closeTo(play.bottom + NowPlayingSoundBar.gap, 0.001));
       expect(bar.height, closeTo(NowPlayingSoundBar.height, 0.001));
       expect(tester.getRect(find.byType(NowPlayingDeck)).bottom, height);
+      _expectDeckInColumn(tester, width);
       // 12 outside the 24 column of the page on both sides.
       final tiles = tester.getRect(find.byType(NowPlayingSeekControls));
       expect(
@@ -1288,6 +1303,100 @@ void main() {
     expect(find.byType(SongInfoView), findsOneWidget);
   });
 
+  group('the song info asked for before the song is read', () {
+    const gone = 'This is no longer in your library.';
+    const failed = 'Could not read the song info';
+    Future<void> thongTin(WidgetTester tester) => tester.tap(byQueueCard());
+    Future<void> title(WidgetTester tester) => tester.tapAt(
+      tester.getTopLeft(find.byType(NowPlayingTitleRow)) + const Offset(20, 12),
+    );
+    Future<void> toThongTin(WidgetTester tester) async {
+      await tester.drag(find.byType(KBottomDeck), const Offset(120, 0));
+      await tester.pumpAndSettle();
+    }
+
+    for (final (entry, prepare, tap) in [
+      ('Thông tin', toThongTin, thongTin),
+      ('the title', (WidgetTester _) async {}, title),
+    ]) {
+      for (final (state, stream, toast) in [
+        ('loading', () => StreamController<TrackInfo?>().stream, failed),
+        ('missing', () => Stream<TrackInfo?>.value(null), gone),
+        ('failed', () => Stream<TrackInfo?>.error(StateError('x')), failed),
+      ]) {
+        testWidgets('$entry on a $state song says so', (tester) async {
+          final info = _SwitchableInfo()..stream = stream;
+          await _open(tester, overrides: [info.override]);
+          await prepare(tester);
+          await tap(tester);
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(find.text(toast), findsOneWidget);
+          expect(find.byType(SongInfoView), findsNothing);
+          await tester.pump(const Duration(minutes: 1));
+        });
+      }
+
+      testWidgets('$entry opens one page when the song arrives', (
+        tester,
+      ) async {
+        final reads = StreamController<TrackInfo?>();
+        final info = _SwitchableInfo()..stream = () => reads.stream;
+        final host = await _open(tester, overrides: [info.override]);
+        await prepare(tester);
+        await tap(tester);
+        await tester.pump(const Duration(milliseconds: 100));
+        await tap(tester);
+        reads.add(
+          TrackInfo(
+            id: host.container.read(nowPlayingProvider).value!.trackId!,
+            title: 'Song',
+            status: TrackAvailability.present,
+            relPath: 'song.flac',
+          ),
+        );
+        await settleIo(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(find.byType(SongInfoView), findsOneWidget);
+        Navigator.of(tester.element(find.byType(SongInfoView))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(SongInfoView), findsNothing);
+        await tester.pump(const Duration(minutes: 1));
+      });
+    }
+
+    testWidgets('a player collapsed during the wait opens nothing', (
+      tester,
+    ) async {
+      final reads = StreamController<TrackInfo?>();
+      final info = _SwitchableInfo()..stream = () => reads.stream;
+      final host = await _open(tester, overrides: [info.override]);
+      final id = host.container.read(nowPlayingProvider).value!.trackId!;
+      await toThongTin(tester);
+      await thongTin(tester);
+      await tester.pump();
+      // Still on its way down when the song arrives.
+      panelState(tester).goTo(0);
+      await tester.pump();
+      reads.add(
+        TrackInfo(
+          id: id,
+          title: 'Song',
+          status: TrackAvailability.present,
+          relPath: 'song.flac',
+        ),
+      );
+      await settleIo(tester);
+      await settlePanel(tester);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(find.byType(SongInfoView), findsNothing);
+      expect(find.text(failed), findsNothing);
+      await tester.pump(const Duration(minutes: 1));
+    });
+  });
+
   testWidgets('playback ticks rebuild nothing in the deck', (tester) async {
     final host = await _open(tester);
     await _loadDuration(tester, host);
@@ -1508,6 +1617,18 @@ void main() {
         tester.getTopLeft(find.byType(NowPlayingSeekSlot)).dy,
         lessThan(before),
       );
+    });
+
+    testWidgets('a scrolled deck stands in the page column too', (
+      tester,
+    ) async {
+      await _open(tester, size: const Size(390, 420));
+      await tester.scrollUntilVisible(
+        find.byType(NowPlayingDeck),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      _expectDeckInColumn(tester, 390);
     });
 
     testWidgets('a tall screen keeps the cover at its cap', (tester) async {
